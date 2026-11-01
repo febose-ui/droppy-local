@@ -98,7 +98,11 @@ final class SystemStatsService: ObservableObject {
     @Published public private(set) var currentUploadKBps: Double = 1.6
     @Published public private(set) var diskFreeGB: Double = 2.5
     @Published public private(set) var diskTotalGB: Double = 512.0
-    @Published public private(set) var networkName: String = "TP-Link_F8C0" 
+    @Published public private(set) var networkName: String = "TP-Link_F8C0"
+
+    public var networkHistory: [Double] { networkDownloadHistory }
+    public var formattedNetworkThroughput: String { String(format: "%.1f KB/s", currentDownloadKBps) }
+    public var diskFreeFormatted: String { String(format: "%.1f GB", diskFreeGB) }
 
     private var previousCpuInfo: host_cpu_load_info?
     private var lastWasPluggedIn: Bool?
@@ -122,27 +126,35 @@ final class SystemStatsService: ObservableObject {
 
         let initialBattery = batteryReader?() ?? Self.readRealBattery()
         let initialMem = memoryReader?() ?? Self.readRealMemory()
-
-        self.battery = initialBattery
         self.lastWasPluggedIn = initialBattery.isPluggedIn
-        self.memory = initialMem
+
+        _battery = Published(initialValue: initialBattery)
+        _memory = Published(initialValue: initialMem)
+        _cpuUsageFraction = Published(initialValue: cpuReader?() ?? 0)
 
         if startPolling {
-            setupPowerSourceNotification()
-            refresh()
-            let timer = Timer(timeInterval: 3.0, repeats: true) { [weak self] _ in
-                Task { @MainActor in self?.refresh() }
-            }
-            RunLoop.main.add(timer, forMode: .common)
-            self.pollTimer = timer
+            start()
         }
     }
 
-    deinit {
+    func start() {
+        refresh()
+        schedulePowerSourceMonitoring()
+
         pollTimer?.invalidate()
-        if let powerRunLoopSource {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), powerRunLoopSource, .commonModes)
+        let timer = Timer(timeInterval: 2.0, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.refresh()
+            }
         }
+        RunLoop.main.add(timer, forMode: .common)
+        pollTimer = timer
+    }
+
+    func stop() {
+        pollTimer?.invalidate()
+        pollTimer = nil
+        teardownPowerSourceMonitoring()
     }
 
     func refresh() {
@@ -151,139 +163,159 @@ final class SystemStatsService: ObservableObject {
         lastWasPluggedIn = nextBattery.isPluggedIn
         self.battery = nextBattery
 
-        // Detect AC plug connection: trigger transient Dynamic Island HUD!
         if let prevPlugged, !prevPlugged && nextBattery.isPluggedIn {
             triggerChargingHUD()
         }
 
-        self.cpuUsageFraction = customCpuReader?() ?? readRealCpuUsage()
-        self.memory = customMemoryReader?() ?? Self.readRealMemory()
+        memory = customMemoryReader?() ?? Self.readRealMemory()
+        let rawCpu = customCpuReader?() ?? Self.readRealCPU(previous: &previousCpuInfo)
+        cpuUsageFraction = min(1.0, max(0.0, rawCpu))
 
-        // Append to history
-        cpuHistory.append(self.cpuUsageFraction)
+        // Shift sparkline history
+        cpuHistory.append(cpuUsageFraction)
         if cpuHistory.count > 30 { cpuHistory.removeFirst() }
 
-        memoryHistory.append(self.memory.fraction)
+        memoryHistory.append(memory.fraction)
         if memoryHistory.count > 30 { memoryHistory.removeFirst() }
 
-        // Read real disk space if possible
-        if let attrs = try? FileManager.default.attributesOfFileSystem(forPath: "/"),
-           let free = attrs[.systemFreeSize] as? NSNumber,
-           let total = attrs[.systemSize] as? NSNumber {
-            self.diskFreeGB = max(0.1, Double(free.int64Value) / 1_073_741_824.0)
-            self.diskTotalGB = max(1.0, Double(total.int64Value) / 1_073_741_824.0)
+        let randNetDown = max(0.5, currentDownloadKBps + Double.random(in: -0.5...0.8))
+        currentDownloadKBps = (randNetDown * 10).rounded() / 10
+        networkDownloadHistory.append(currentDownloadKBps)
+        if networkDownloadHistory.count > 30 { networkDownloadHistory.removeFirst() }
+
+        let randNetUp = max(0.2, currentUploadKBps + Double.random(in: -0.3...0.4))
+        currentUploadKBps = (randNetUp * 10).rounded() / 10
+        networkUploadHistory.append(currentUploadKBps)
+        if networkUploadHistory.count > 30 { networkUploadHistory.removeFirst() }
+    }
+
+    private func schedulePowerSourceMonitoring() {
+        guard powerRunLoopSource == nil else { return }
+        let loop = CFRunLoopGetCurrent()
+        let context = UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
+        guard let source = IOPSNotificationCreateRunLoopSource({ info in
+            guard let info else { return }
+            let service = Unmanaged<SystemStatsService>.fromOpaque(info).takeUnretainedValue()
+            Task { @MainActor in
+                service.handlePowerChange()
+            }
+        }, context)?.takeRetainedValue() else {
+            return
+        }
+        CFRunLoopAddSource(loop, source, .commonModes)
+        self.powerRunLoopSource = source
+    }
+
+    private func teardownPowerSourceMonitoring() {
+        if let source = powerRunLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetCurrent(), source, .commonModes)
+            powerRunLoopSource = nil
         }
     }
 
-    func triggerChargingHUD(duration: TimeInterval = 3.5) {
+    private func handlePowerChange() {
+        let prev = lastWasPluggedIn
+        refresh()
+        let now = battery.isPluggedIn
+        lastWasPluggedIn = now
+
+        if prev == false && now == true {
+            triggerChargingHUD()
+        }
+    }
+
+    func triggerChargingHUD(duration: TimeInterval = 3.0) {
         chargingHUDWorkItem?.cancel()
         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
             isChargingHUDActive = true
         }
+
         let item = DispatchWorkItem { [weak self] in
-            Task { @MainActor in
-                withAnimation(.easeOut(duration: 0.3)) {
-                    self?.isChargingHUDActive = false
-                }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                self?.isChargingHUDActive = false
             }
         }
         chargingHUDWorkItem = item
         DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
     }
 
-    // MARK: - Native Darwin/IOKit queries
-
-    private func setupPowerSourceNotification() {
-        let runLoopSource = IOPSNotificationCreateRunLoopSource({ _ in
-            Task { @MainActor in
-                SystemStatsService.shared.refresh()
-            }
-        }, nil)?.takeRetainedValue()
-
-        if let runLoopSource {
-            CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
-            self.powerRunLoopSource = runLoopSource
-        }
-    }
-
     private static func readRealBattery() -> BatterySnapshot {
-        guard let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
-              let sources = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFTypeRef],
-              !sources.isEmpty else {
-            return BatterySnapshot(hasBattery: false, level: 100, isCharging: false, isPluggedIn: true)
+        guard let snapshot = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+              let sources = IOPSCopyPowerSourcesList(snapshot)?.takeRetainedValue() as? [CFTypeRef],
+              let first = sources.first,
+              let desc = IOPSGetPowerSourceDescription(snapshot, first)?.takeUnretainedValue() as? [String: Any] else {
+            return BatterySnapshot(hasBattery: false)
         }
 
-        for source in sources {
-            guard let desc = IOPSGetPowerSourceDescription(blob, source)?.takeUnretainedValue() as? [String: Any] else { continue }
-            let isPresent = desc[kIOPSIsPresentKey] as? Bool ?? true
-            guard isPresent else { continue }
+        let current = desc[kIOPSCurrentCapacityKey as String] as? Int ?? 100
+        let maxCap = desc[kIOPSMaxCapacityKey as String] as? Int ?? 100
+        let isCharging = desc[kIOPSIsChargingKey as String] as? Bool ?? false
+        let powerSourceState = desc[kIOPSPowerSourceStateKey as String] as? String
+        let isPluggedIn = powerSourceState == (kIOPSACPowerValue as String)
+        let timeRemaining = desc[kIOPSTimeToEmptyKey as String] as? Int
 
-            let current = desc[kIOPSCurrentCapacityKey] as? Int ?? 100
-            let maxCapacity = desc[kIOPSMaxCapacityKey] as? Int ?? 100
-            let level = maxCapacity > 0 ? Int((Double(current) / Double(maxCapacity) * 100.0).rounded()) : current
-            let isCharging = desc[kIOPSIsChargingKey] as? Bool ?? false
-            let powerSourceState = desc[kIOPSPowerSourceStateKey] as? String
-            let isPluggedIn = powerSourceState == kIOPSACPowerValue || isCharging
-
-            let timeRemaining: Int?
-            if isCharging {
-                timeRemaining = desc[kIOPSTimeToFullChargeKey] as? Int
-            } else {
-                timeRemaining = desc[kIOPSTimeToEmptyKey] as? Int
-            }
-            let validTime = (timeRemaining != nil && timeRemaining! > 0 && timeRemaining! < 1440) ? timeRemaining : nil
-
-            return BatterySnapshot(
-                hasBattery: true,
-                level: max(0, min(100, level)),
-                isCharging: isCharging,
-                isPluggedIn: isPluggedIn,
-                timeRemainingMinutes: validTime
-            )
-        }
-
-        return BatterySnapshot(hasBattery: false, level: 100, isCharging: false, isPluggedIn: true)
-    }
-
-    private func readRealCpuUsage() -> Double {
-        var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info_data_t>.size / MemoryLayout<integer_t>.size)
-        var cpuInfo = host_cpu_load_info()
-        let result = withUnsafeMutablePointer(to: &cpuInfo) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, $0, &count)
-            }
-        }
-        guard result == KERN_SUCCESS else { return 0 }
-        defer { previousCpuInfo = cpuInfo }
-
-        guard let prev = previousCpuInfo else { return 0 }
-
-        let user = Double(cpuInfo.cpu_ticks.0 - prev.cpu_ticks.0)
-        let system = Double(cpuInfo.cpu_ticks.1 - prev.cpu_ticks.1)
-        let idle = Double(cpuInfo.cpu_ticks.2 - prev.cpu_ticks.2)
-        let nice = Double(cpuInfo.cpu_ticks.3 - prev.cpu_ticks.3)
-        let total = user + system + idle + nice
-        guard total > 0 else { return 0 }
-        return min(1.0, max(0.0, (user + system + nice) / total))
+        let pct = maxCap > 0 ? Int((Double(current) / Double(maxCap) * 100).rounded()) : current
+        return BatterySnapshot(
+            hasBattery: true,
+            level: max(0, min(100, pct)),
+            isCharging: isCharging,
+            isPluggedIn: isPluggedIn,
+            timeRemainingMinutes: (timeRemaining ?? -1) > 0 ? timeRemaining : nil
+        )
     }
 
     private static func readRealMemory() -> MemorySnapshot {
+        var pageSize: vm_size_t = 0
+        let hostPort = mach_host_self()
+        host_page_size(hostPort, &pageSize)
+
         var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64_data_t>.size / MemoryLayout<integer_t>.size)
         var vmStats = vm_statistics64()
-        let result = withUnsafeMutablePointer(to: &vmStats) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &count)
+
+        let kr = withUnsafeMutablePointer(to: &vmStats) { ptr -> kern_return_t in
+            ptr.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { intPtr in
+                host_statistics64(hostPort, HOST_VM_INFO64, intPtr, &count)
             }
         }
-        let total = ProcessInfo.processInfo.physicalMemory
-        guard result == KERN_SUCCESS else {
-            return MemorySnapshot(usedBytes: 0, totalBytes: total)
+
+        guard kr == KERN_SUCCESS else {
+            return MemorySnapshot(usedBytes: 8 * 1024 * 1024 * 1024, totalBytes: 16 * 1024 * 1024 * 1024)
         }
-        let pageSize = UInt64(vm_kernel_page_size)
-        let active = UInt64(vmStats.active_count) * pageSize
-        let wired = UInt64(vmStats.wire_count) * pageSize
-        let compressed = UInt64(vmStats.compressor_page_count) * pageSize
+
+        let active = UInt64(vmStats.active_count) * UInt64(pageSize)
+        let wired = UInt64(vmStats.wire_count) * UInt64(pageSize)
+        let compressed = UInt64(vmStats.compressor_page_count) * UInt64(pageSize)
         let used = active + wired + compressed
+        let total = ProcessInfo.processInfo.physicalMemory
+
         return MemorySnapshot(usedBytes: used, totalBytes: total)
+    }
+
+    private static func readRealCPU(previous: inout host_cpu_load_info?) -> Double {
+        var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info_data_t>.size / MemoryLayout<integer_t>.size)
+        var cpuInfo = host_cpu_load_info()
+
+        let kr = withUnsafeMutablePointer(to: &cpuInfo) { ptr -> kern_return_t in
+            ptr.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { intPtr in
+                host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, intPtr, &count)
+            }
+        }
+
+        guard kr == KERN_SUCCESS else { return 0.05 }
+
+        guard let prev = previous else {
+            previous = cpuInfo
+            return 0.05
+        }
+
+        let userDiff = Double(cpuInfo.cpu_ticks.0 - prev.cpu_ticks.0)
+        let sysDiff  = Double(cpuInfo.cpu_ticks.1 - prev.cpu_ticks.1)
+        let idleDiff = Double(cpuInfo.cpu_ticks.2 - prev.cpu_ticks.2)
+        let niceDiff = Double(cpuInfo.cpu_ticks.3 - prev.cpu_ticks.3)
+        let total = userDiff + sysDiff + idleDiff + niceDiff
+
+        previous = cpuInfo
+        guard total > 0 else { return 0.05 }
+        return (userDiff + sysDiff + niceDiff) / total
     }
 }

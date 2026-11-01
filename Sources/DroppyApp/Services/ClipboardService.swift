@@ -19,6 +19,11 @@ public struct ClipboardItem: Identifiable, Codable, Equatable {
     public var isPinned: Bool
     public var previewBase64: String?
 
+    public var previewText: String { text }
+    public var timeFormatted: String {
+        date.formatted(date: .omitted, time: .shortened)
+    }
+
     public init(
         id: UUID = UUID(),
         type: ClipboardItemType,
@@ -70,26 +75,16 @@ public final class ClipboardService: ObservableObject {
         }
     }
 
-    deinit {
-        pollTimer?.invalidate()
-    }
-
     public var filteredItems: [ClipboardItem] {
-        items.filter { item in
-            let matchesFilter: Bool
-            switch selectedFilter {
-            case .all: matchesFilter = true
-            case .images: matchesFilter = item.type == .images
-            case .files: matchesFilter = item.type == .files
-            case .code: matchesFilter = item.type == .code
-            }
-            guard matchesFilter else { return false }
-            if searchQuery.trimmingCharacters(in: .whitespaces).isEmpty {
-                return true
-            }
-            return item.text.localizedCaseInsensitiveContains(searchQuery) ||
-                (item.detail?.localizedCaseInsensitiveContains(searchQuery) ?? false)
+        var result = items
+        if selectedFilter != .all {
+            result = result.filter { $0.type == selectedFilter }
         }
+        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if !q.isEmpty {
+            result = result.filter { $0.text.lowercased().contains(q) || ($0.detail?.lowercased().contains(q) ?? false) }
+        }
+        return result
     }
 
     public func count(for type: ClipboardItemType) -> Int {
@@ -97,10 +92,9 @@ public final class ClipboardService: ObservableObject {
         return items.filter { $0.type == type }.count
     }
 
-    public func copyToPasteboard(_ item: ClipboardItem) {
-        pasteboard.clearContents()
-        pasteboard.setString(item.text, forType: .string)
-        lastChangeCount = pasteboard.changeCount
+    public func addItem(_ item: ClipboardItem) {
+        items.insert(item, at: 0)
+        saveItems()
     }
 
     public func toggleStar(_ item: ClipboardItem) {
@@ -115,43 +109,50 @@ public final class ClipboardService: ObservableObject {
         saveItems()
     }
 
-    public func deleteItem(_ item: ClipboardItem) {
+    public func removeItem(_ item: ClipboardItem) {
         items.removeAll { $0.id == item.id }
         saveItems()
     }
 
     public func clearAll() {
-        items.removeAll { !$0.isPinned }
+        items.removeAll { $0.isPinned }
         saveItems()
+    }
+
+    public func copyToClipboard(_ item: ClipboardItem) {
+        pasteboard.clearContents()
+        pasteboard.setString(item.text, forType: .string)
+        lastChangeCount = pasteboard.changeCount
     }
 
     private func checkPasteboard() {
         guard !isPaused else { return }
-        let currentCount = pasteboard.changeCount
-        guard currentCount != lastChangeCount else { return }
-        lastChangeCount = currentCount
+        guard pasteboard.changeCount != lastChangeCount else { return }
+        lastChangeCount = pasteboard.changeCount
 
-        if let string = pasteboard.string(forType: .string), !string.isEmpty {
-            let isCode = string.contains("func ") || string.contains("import ") || string.contains("class ") || string.contains("const ") || string.contains("let ") || string.contains("{") && string.contains("}")
-            let type: ClipboardItemType = isCode ? .code : .all
-            addItem(ClipboardItem(type: type, text: string, detail: isCode ? "Swift / Script snippet" : "Text snippet"))
-        } else if let image = NSImage(pasteboard: pasteboard) {
-            addItem(ClipboardItem(type: .images, text: "Copied Image", detail: "\(Int(image.size.width))×\(Int(image.size.height)) px"))
+        if let string = pasteboard.string(forType: .string), !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let existingIdx = items.firstIndex(where: { $0.text == trimmed }) {
+                let existing = items.remove(at: existingIdx)
+                items.insert(existing, at: 0)
+            } else {
+                let type: ClipboardItemType = trimmed.contains("func ") || trimmed.contains("import ") || trimmed.contains("class ") ? .code : .all
+                let newItem = ClipboardItem(type: type, text: trimmed, detail: "Copied text")
+                items.insert(newItem, at: 0)
+                if items.count > 50 {
+                    items = Array(items.prefix(50))
+                }
+            }
+            saveItems()
         }
     }
 
-    public func addItem(_ item: ClipboardItem) {
-        if let idx = items.firstIndex(where: { $0.text == item.text }) {
-            var existing = items.remove(at: idx)
-            existing.isStarred = existing.isStarred || item.isStarred
-            items.insert(existing, at: 0)
-        } else {
-            items.insert(item, at: 0)
+    private func loadItems() {
+        guard let data = defaults.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode([ClipboardItem].self, from: data) else {
+            return
         }
-        if items.count > 50 {
-            items = Array(items.prefix(50))
-        }
-        saveItems()
+        self.items = decoded
     }
 
     private func saveItems() {
@@ -160,21 +161,11 @@ public final class ClipboardService: ObservableObject {
         }
     }
 
-    private func loadItems() {
-        guard let data = defaults.data(forKey: storageKey),
-              let loaded = try? JSONDecoder().decode([ClipboardItem].self, from: data) else { return }
-        self.items = loaded
-    }
-
     private func seedInitialItems() {
         items = [
-            ClipboardItem(type: .images, text: "Calendar Preview", detail: "Screenshot 2026-11-01 · 920×1080 px"),
-            ClipboardItem(type: .images, text: "Timer Mockup", detail: "Screenshot 2026-11-01 · 920×1080 px"),
-            ClipboardItem(type: .images, text: "Pomodoro Graph", detail: "Screenshot 2026-11-01 · 920×1080 px"),
-            ClipboardItem(type: .images, text: "Agents Dashboard", detail: "Screenshot 2026-11-01 · 920×1080 px"),
-            ClipboardItem(type: .code, text: "func islandClock(_ s: TimeInterval) -> String", detail: "Swift helper · DroppyApp"),
-            ClipboardItem(type: .files, text: "Droppy.app", detail: "Application bundle · 18.4 MB"),
-            ClipboardItem(type: .files, text: "Info.plist", detail: "Configuration file · 1.2 KB")
+            ClipboardItem(type: .code, text: "git checkout -b feature/droppy-island", detail: "Terminal command"),
+            ClipboardItem(type: .all, text: "https://droppy.design/island-spec.pdf", detail: "Design link"),
+            ClipboardItem(type: .all, text: "Physics Chapter 4: Electric Potential and Capacitance", detail: "Study notes")
         ]
         saveItems()
     }

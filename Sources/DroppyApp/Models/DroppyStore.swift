@@ -3,13 +3,15 @@ import Foundation
 import SwiftUI
 
 /// Small shared state for the island: sound preference, accent colour, finish,
-/// system awake state and preferences. The app is notch-only, so there is no window-level state here.
+/// notes and local homework tick-offs. Persisted to standard UserDefaults so the
+/// menu bar, window and notch HUD stay in sync.
 @MainActor
 final class DroppyStore: ObservableObject {
-    private let defaults: UserDefaults
-
     @Published var soundEnabled: Bool {
         didSet { defaults.set(soundEnabled, forKey: "soundEnabled") }
+    }
+    @Published var focusSoundEnabled: Bool {
+        didSet { defaults.set(focusSoundEnabled, forKey: "focusSoundEnabled") }
     }
     @Published var accentHex: String {
         didSet { defaults.set(accentHex, forKey: "accentHex") }
@@ -44,8 +46,7 @@ final class DroppyStore: ObservableObject {
     @Published var launchAtLogin: Bool {
         didSet {
             defaults.set(launchAtLogin, forKey: "launchAtLogin")
-            LaunchAtLoginService.shared.setEnabled(launchAtLogin)
-        }
+                    }
     }
     @Published var pinnedNoteID: UUID? {
         didSet { defaults.set(pinnedNoteID?.uuidString, forKey: "pinnedNoteID") }
@@ -68,12 +69,18 @@ final class DroppyStore: ObservableObject {
         }
     }
 
-    /// Homework still to do, soonest first.
-    func pendingHomework(_ homework: [CalendarEntry]) -> [CalendarEntry] {
-        homework.filter { !completedHomework.contains($0.id) }
+    func toggleHomeworkDone(_ homework: CalendarEntry) {
+        toggleDone(homework)
     }
 
-    /// Existing starred notes become eligible without changing their saved format.
+    func pendingHomework(_ list: [CalendarEntry]) -> [CalendarEntry] {
+        list.filter { !isDone($0) }
+    }
+
+    var starredNotes: [IslandNote] {
+        notes.filter { $0.isImportant }
+    }
+
     var pinnedNote: IslandNote? {
         guard showPinnedNote else { return nil }
         let eligible = notes.filter {
@@ -89,11 +96,14 @@ final class DroppyStore: ObservableObject {
         return pinnedNote != nil && !isPlaying ? 320 : (hasPhysicalNotch ? 168 : 96)
     }
 
+    private let defaults: UserDefaults
+
     var accentColor: Color { DroppyPalette.color(accentHex) }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         soundEnabled = defaults.object(forKey: "soundEnabled") as? Bool ?? true
+        focusSoundEnabled = defaults.object(forKey: "focusSoundEnabled") as? Bool ?? true
         menuIcon = IslandMenuIcon(rawValue: defaults.string(forKey: "islandMenuIcon") ?? "") ?? .stack
         showPinnedNote = defaults.object(forKey: "showPinnedNote") as? Bool ?? true
         hoverToExpand = defaults.object(forKey: "hoverToExpand") as? Bool ?? true
@@ -114,6 +124,18 @@ final class DroppyStore: ObservableObject {
     func toggleStayAwake() {
         stayAwakeEnabled.toggle()
         playFeedback("Pop")
+    }
+
+    func addNote(text: String, isImportant: Bool = false) {
+        notes.append(IslandNote(text: text, isImportant: isImportant))
+    }
+
+    func toggleNoteCompleted(_ id: UUID) {
+        updateNote(id: id) { $0.isCompleted.toggle() }
+    }
+
+    func toggleNoteImportant(_ id: UUID) {
+        updateNote(id: id) { $0.isImportant.toggle() }
     }
 
     func updateNote(id: UUID, _ update: (inout IslandNote) -> Void) {

@@ -1,23 +1,26 @@
 import AppKit
 import SwiftUI
 
-public struct IslandSystemStatsView: View {
+struct IslandSystemStatsView: View {
     @ObservedObject var stats = SystemStatsService.shared
     var onBack: (() -> Void)?
 
-    public init(onBack: (() -> Void)? = nil) {
+    init(onBack: (() -> Void)? = nil) {
         self.onBack = onBack
     }
 
-    public var body: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(spacing: 9) {
-                // Header
-                HStack(spacing: 8) {
+    var body: some View {
+        IslandPageTemplate(
+            icon: "gauge.with.dots.needle.bottom.50percent",
+            iconTint: Color(hex: 0x10B981),
+            title: "System Stats",
+            subtitle: "Apple Silicon \u{00B7} \(stats.networkName)",
+            trailingHeader: {
+                HStack(spacing: 6) {
                     if let onBack {
                         Button(action: onBack) {
-                            Image(systemName: "arrow.left")
-                                .font(.system(size: 11, weight: .bold))
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 9.5, weight: .bold))
                                 .foregroundStyle(.white.opacity(0.8))
                                 .frame(width: 24, height: 24)
                                 .background(Color.white.opacity(0.08), in: Circle())
@@ -25,219 +28,176 @@ public struct IslandSystemStatsView: View {
                         .buttonStyle(DroppyPressStyle())
                     }
 
-                    Image(systemName: "waveform.path.ecg")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color(hex: 0x34D399))
-
-                    Text("System Stats")
-                        .font(DroppyUI.font(13, .bold))
-                        .foregroundStyle(.white)
-
-                    Spacer()
-
-                    Button {} label: {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.6))
-                            .frame(width: 24, height: 24)
-                            .background(Color.white.opacity(0.06), in: Circle())
-                    }
-                    .buttonStyle(DroppyPressStyle())
-
-                    Button {} label: {
-                        Image(systemName: "pin")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.6))
-                            .frame(width: 24, height: 24)
-                            .background(Color.white.opacity(0.06), in: Circle())
+                    Button {
+                        NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"))
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 8, weight: .bold))
+                            Text("Activity Monitor")
+                                .font(DroppyUI.font(8, .medium))
+                        }
+                        .foregroundStyle(DroppyUI.textSecondary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .background(Color.white.opacity(0.06), in: Capsule())
                     }
                     .buttonStyle(DroppyPressStyle())
                 }
-                .padding(.horizontal, 4)
+            },
+            hero: {
+                VStack(spacing: 10) {
+                    HStack(spacing: 10) {
+                        // CPU Gauge
+                        gaugeCard(
+                            icon: "cpu",
+                            title: "\(Int((stats.cpuUsageFraction * 100).rounded()))%",
+                            subtitle: "CPU Load",
+                            progress: stats.cpuUsageFraction,
+                            tint: Color(hex: 0x10B981)
+                        )
 
-                // Top Two Cards (Performance, Power & Network)
-                HStack(spacing: 9) {
-                    // Performance
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text("Performance")
-                                .font(DroppyUI.font(9.5, .bold))
-                                .foregroundStyle(.white)
-                            Spacer()
-                            Button {
-                                NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"))
-                            } label: {
-                                Text("Open System Monitor")
-                                    .font(DroppyUI.font(7.5, .medium))
-                                    .foregroundStyle(.white.opacity(0.65))
-                            }
-                            .buttonStyle(DroppyPressStyle())
-                        }
-                        Text("CPU \(Int((stats.cpuUsageFraction * 100).rounded()))%")
-                            .font(DroppyUI.font(8.5, .medium))
-                            .foregroundStyle(.white.opacity(0.7))
-                        Text("Memory \(stats.memory.formatted)")
-                            .font(DroppyUI.font(8.5, .medium))
-                            .foregroundStyle(.white.opacity(0.7))
+                        // Memory Gauge
+                        gaugeCard(
+                            icon: "memorychip",
+                            title: stats.memory.formatted,
+                            subtitle: "RAM Used",
+                            progress: stats.memory.fraction,
+                            tint: Color(hex: 0x38BDF8)
+                        )
+
+                        // Battery Gauge
+                        gaugeCard(
+                            icon: stats.battery.isCharging ? "bolt.fill" : "battery.75",
+                            title: "\(stats.battery.level)%",
+                            subtitle: stats.battery.isPluggedIn ? "Plugged in" : "On Battery",
+                            progress: Double(stats.battery.level) / 100.0,
+                            tint: stats.battery.isCharging ? DroppyUI.mint : (stats.battery.level < 20 ? DroppyUI.test : DroppyUI.mint)
+                        )
                     }
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .fill(Color.white.opacity(0.06))
+
+                    HStack(spacing: 12) {
+                        HStack(spacing: 5) {
+                            Circle().fill(Color(hex: 0x10B981)).frame(width: 5, height: 5)
+                            Text("Network: \(stats.networkName)")
+                                .font(DroppyUI.font(8.5, .medium))
+                                .foregroundStyle(DroppyUI.textSecondary)
+                        }
+                        Spacer()
+                        HStack(spacing: 5) {
+                            Image(systemName: "internaldrive")
+                                .font(.system(size: 8.5))
+                                .foregroundStyle(DroppyUI.textTertiary)
+                            Text("\(stats.diskFreeFormatted) Free")
+                                .font(DroppyUI.font(8.5, .medium))
+                                .foregroundStyle(DroppyUI.textSecondary)
+                        }
+                    }
+                    .padding(.horizontal, 4)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            },
+            secondary: {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("PAST 5 MINUTES")
+                        .font(DroppyUI.font(8, .bold))
+                        .tracking(0.7)
+                        .foregroundStyle(DroppyUI.textTertiary)
+
+                    // CPU Sparkline
+                    sparklineRow(
+                        title: "CPU",
+                        value: "\(Int((stats.cpuUsageFraction * 100).rounded()))%",
+                        data: stats.cpuHistory,
+                        lineColor: Color(hex: 0x10B981)
                     )
 
-                    // Power and network
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Power and network")
-                            .font(DroppyUI.font(9.5, .bold))
-                            .foregroundStyle(.white)
-                        Text("Battery \(stats.battery.level)% · \(stats.battery.isPluggedIn ? "Plugged in" : "On Battery")")
-                            .font(DroppyUI.font(8.5, .medium))
-                            .foregroundStyle(.white.opacity(0.7))
-                        Text("Connected · \(stats.networkName)")
-                            .font(DroppyUI.font(8.5, .medium))
-                            .foregroundStyle(.white.opacity(0.7))
-                    }
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .fill(Color.white.opacity(0.06))
+                    // Memory Sparkline
+                    sparklineRow(
+                        title: "Memory",
+                        value: "\(Int((stats.memory.fraction * 100).rounded()))%",
+                        data: stats.memoryHistory,
+                        lineColor: Color(hex: 0x38BDF8)
+                    )
+
+                    // Network Sparkline
+                    sparklineRow(
+                        title: "Network",
+                        value: "\(stats.formattedNetworkThroughput)",
+                        data: stats.networkHistory,
+                        lineColor: Color(hex: 0xF59E0B)
                     )
                 }
-
-                // Past Five Minutes Section
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Past five minutes")
-                        .font(DroppyUI.font(9.5, .bold))
-                        .foregroundStyle(.white)
-
-                    // CPU Graph
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            Text("CPU")
-                                .font(DroppyUI.font(7.5, .semibold))
-                                .foregroundStyle(.white.opacity(0.45))
-                            Spacer()
-                            Text("\(Int((stats.cpuUsageFraction * 100).rounded()))%")
-                                .font(DroppyUI.font(8.5, .bold))
-                                .foregroundStyle(.white.opacity(0.9))
-                        }
-                        SparklineView(data: stats.cpuHistory, lineColor: .white.opacity(0.85), fillColor: .white.opacity(0.08))
-                            .frame(height: 22)
-                    }
-
-                    // Memory Graph
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            Text("Memory")
-                                .font(DroppyUI.font(7.5, .semibold))
-                                .foregroundStyle(.white.opacity(0.45))
-                            Spacer()
-                            Text("\(Int((stats.memory.fraction * 100).rounded()))%")
-                                .font(DroppyUI.font(8.5, .bold))
-                                .foregroundStyle(Color(hex: 0x34D399))
-                        }
-                        SparklineView(data: stats.memoryHistory, lineColor: Color(hex: 0x34D399), fillColor: Color(hex: 0x34D399).opacity(0.12))
-                            .frame(height: 18)
-                    }
-
-                    // Network Graph
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            Text("Network")
-                                .font(DroppyUI.font(7.5, .semibold))
-                                .foregroundStyle(.white.opacity(0.45))
-                            Spacer()
-                            Text("↓ \(String(format: "%.1f", stats.currentDownloadKBps)) KB/s · ↑ \(String(format: "%.1f", stats.currentUploadKBps)) KB/s")
-                                .font(DroppyUI.font(8.5, .bold))
-                                .foregroundStyle(Color(hex: 0xF59E0B))
-                        }
-                        SparklineView(data: stats.networkDownloadHistory, lineColor: Color(hex: 0xF59E0B), fillColor: Color(hex: 0xF59E0B).opacity(0.08))
-                            .frame(height: 20)
-                    }
-                }
-                .padding(10)
-                .background(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(Color.white.opacity(0.06))
-                )
-
-                // Storage Card
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Storage")
-                            .font(DroppyUI.font(9.5, .bold))
-                            .foregroundStyle(.white)
-                        Text("Macintosh HD")
-                            .font(DroppyUI.font(8))
-                            .foregroundStyle(.white.opacity(0.45))
-                    }
-                    Spacer()
-                    Text(String(format: "%.1f GB free", stats.diskFreeGB))
-                        .font(DroppyUI.font(9, .semibold))
-                        .foregroundStyle(.white.opacity(0.75))
-                }
-                .padding(10)
-                .background(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(Color.white.opacity(0.06))
-                )
-
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
-            .padding(.horizontal, 10)
-        }
-        .frame(maxHeight: .infinity, alignment: .top)
-    }
-}
-
-public struct SparklineView: View {
-    let data: [Double]
-    let lineColor: Color
-    let fillColor: Color
-
-    public var body: some View {
-        GeometryReader { geo in
-            let points = self.normalizedPoints(in: geo.size)
-            if points.count >= 2 {
-                ZStack {
-                    // Fill path
-                    Path { path in
-                        path.move(to: CGPoint(x: points[0].x, y: geo.size.height))
-                        path.addLine(to: points[0])
-                        for pt in points.dropFirst() {
-                            path.addLine(to: pt)
-                        }
-                        path.addLine(to: CGPoint(x: points.last!.x, y: geo.size.height))
-                        path.closeSubpath()
-                    }
-                    .fill(fillColor)
-
-                    // Line stroke
-                    Path { path in
-                        path.move(to: points[0])
-                        for pt in points.dropFirst() {
-                            path.addLine(to: pt)
-                        }
-                    }
-                    .stroke(lineColor, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
-                }
-            }
-        }
+        )
     }
 
-    private func normalizedPoints(in size: CGSize) -> [CGPoint] {
-        guard !data.isEmpty else { return [] }
-        let maxVal = max(0.01, data.max() ?? 1.0)
-        let stepX = size.width / CGFloat(max(1, data.count - 1))
+    private func gaugeCard(icon: String, title: String, subtitle: String, progress: Double, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(tint)
+                Text(title)
+                    .font(DroppyUI.font(13, .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+            }
 
-        return data.enumerated().map { idx, val in
-            let x = CGFloat(idx) * stepX
-            let normalizedY = 1.0 - CGFloat(val / maxVal)
-            let y = max(2, min(size.height - 2, normalizedY * size.height))
-            return CGPoint(x: x, y: y)
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.10))
+                    Capsule()
+                        .fill(tint)
+                        .frame(width: max(3, proxy.size.width * CGFloat(min(1.0, max(0.02, progress)))))
+                }
+            }
+            .frame(height: 4)
+
+            Text(subtitle)
+                .font(DroppyUI.font(7.5, .medium))
+                .foregroundStyle(DroppyUI.textTertiary)
+                .lineLimit(1)
+        }
+        .padding(9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private func sparklineRow(title: String, value: String, data: [Double], lineColor: Color) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(DroppyUI.font(8.5, .semibold))
+                    .foregroundStyle(.white)
+                Text(value)
+                    .font(DroppyUI.font(7.5, .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(DroppyUI.textTertiary)
+            }
+            .frame(width: 58, alignment: .leading)
+
+            GeometryReader { proxy in
+                Path { path in
+                    guard data.count > 1 else { return }
+                    let step = proxy.size.width / CGFloat(data.count - 1)
+                    let maxVal = max(0.01, data.max() ?? 1.0)
+
+                    for (index, val) in data.enumerated() {
+                        let x = CGFloat(index) * step
+                        let y = proxy.size.height - (CGFloat(val / maxVal) * proxy.size.height)
+                        if index == 0 {
+                            path.move(to: CGPoint(x: x, y: y))
+                        } else {
+                            path.addLine(to: CGPoint(x: x, y: y))
+                        }
+                    }
+                }
+                .stroke(lineColor, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+            }
+            .frame(height: 24)
+            .background(Color.white.opacity(0.02), in: RoundedRectangle(cornerRadius: 4))
         }
     }
 }

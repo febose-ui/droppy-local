@@ -5,41 +5,52 @@ import SwiftUI
 struct NotchHUDView: View {
     enum Tab: String, CaseIterable, Identifiable {
         case today
-        case calendar
-        case homework
-        case notes
         case focus
         case home
+        case homework
+        case notes
+        case stats
+        case clipboard
+        case calendar
 
         var id: String { rawValue }
 
         var icon: String {
             switch self {
-            case .today: "sun.max"
-            case .calendar: "calendar"
+            case .today: "sun.max.fill"
+            case .focus: "timer"
+            case .home: "music.note"
             case .homework: "checklist"
             case .notes: "note.text"
-            case .focus: "timer"
-            case .home: "play.fill"
+            case .stats: "gauge.with.dots.needle.bottom.50percent"
+            case .clipboard: "doc.on.clipboard.fill"
+            case .calendar: "calendar"
             }
         }
 
         var shortLabel: String {
             switch self {
-            case .notes: "Notes"
+            case .today: "Today"
+            case .focus: "Focus"
             case .home: "Music"
-            default: label
+            case .homework: "Tasks"
+            case .notes: "Notes"
+            case .stats: "Stats"
+            case .clipboard: "Clips"
+            case .calendar: "Cal"
             }
         }
 
         var label: String {
             switch self {
             case .today: "Today"
+            case .focus: "Focus & Pomodoro"
+            case .home: "Now Playing"
+            case .homework: "Homework & Tasks"
+            case .notes: "Notes & To-dos"
+            case .stats: "System Stats"
+            case .clipboard: "Clipboard History"
             case .calendar: "Calendar"
-            case .homework: "Homework"
-            case .notes: "Notes & to-dos"
-            case .focus: "Focus"
-            case .home: "Now playing"
             }
         }
     }
@@ -77,9 +88,18 @@ struct NotchHUDView: View {
         self.onExpand = onExpand
         self.onContentHeight = onContentHeight
         self.onPreferredWidth = onPreferredWidth
-        _tab = State(initialValue: initialTab)
-        _activeTool = State(initialValue: initialTool)
-        _showClipboard = State(initialValue: initialClipboard)
+        if initialClipboard {
+            _tab = State(initialValue: .clipboard)
+        } else if let initialTool {
+            switch initialTool {
+            case .timer, .pomodoro:
+                _tab = State(initialValue: .focus)
+            case .stats, .agents:
+                _tab = State(initialValue: .stats)
+            }
+        } else {
+            _tab = State(initialValue: initialTab)
+        }
     }
 
     private var geometry: NotchGeometry { NotchDetector.geometry(for: screenModel.screen) }
@@ -119,7 +139,7 @@ struct NotchHUDView: View {
         .onAppear {
             onPreferredWidth?(460)
         }
-        .onChange(of: tab) { _, newValue in
+        .onChange(of: tab) { _, _ in
             onPreferredWidth?(460)
             island.lastInteraction = Date()
         }
@@ -152,17 +172,17 @@ struct NotchHUDView: View {
     // MARK: Small panel
 
     private var expandedPanel: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             panelContent
             bottomNavigation
         }
         .padding(.top, topInset + 4)
-        .padding(.horizontal, 18)
-        .padding(.bottom, 13)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
         .frame(maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: geometry.expandedCornerRadius, style: .continuous))
         .background {
-            IslandPanelChrome(finish: store.finish, accent: store.accentColor, cornerRadius: geometry.expandedCornerRadius, followsArtwork: tab == .home && activeTool == nil && !showClipboard)
+            IslandPanelChrome(finish: store.finish, accent: store.accentColor, cornerRadius: geometry.expandedCornerRadius, followsArtwork: tab == .home)
         }
         .background {
             GeometryReader { proxy in
@@ -181,48 +201,11 @@ struct NotchHUDView: View {
     /// late — the same re-layout lag the tab strip below avoids.
     private var panelContent: some View {
         VStack(spacing: 0) {
-            if showClipboard {
-                IslandClipboardView(onBack: {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                        showClipboard = false
-                    }
-                })
-            } else if let tool = activeTool {
-                switch tool {
-                case .timer:
-                    IslandTimerView(onBack: {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                            activeTool = nil
-                        }
-                    })
-                case .pomodoro:
-                    IslandPomodoroDetailView(store: store, onBack: {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                            activeTool = nil
-                        }
-                    })
-                case .stats:
-                    IslandSystemStatsView(onBack: {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                            activeTool = nil
-                        }
-                    })
-                case .agents:
-                    IslandAgentsView(onBack: {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                            activeTool = nil
-                        }
-                    })
-                }
-            } else {
-                panelBody(for: tab)
-            }
+            panelBody(for: tab)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .frame(height: Self.unifiedContentHeight, alignment: .top)
-        .animation(.easeOut(duration: 0.2), value: tab)
-        .animation(.easeOut(duration: 0.2), value: activeTool)
-        .animation(.easeOut(duration: 0.2), value: showClipboard)
+        .animation(.easeOut(duration: 0.18), value: tab)
     }
 
     @ViewBuilder
@@ -230,18 +213,25 @@ struct NotchHUDView: View {
         switch tab {
         case .today:
             IslandTodayView(store: store, calendar: calendar, open: { target in
-                self.tab = target
-                island.lastInteraction = Date()
-            }, openTool: { tool in
-                withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                    self.activeTool = tool
+                withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
+                    self.tab = target
                 }
+                island.lastInteraction = Date()
             })
-        case .calendar: IslandCalendarView(accent: store.accentColor, calendar: monthCalendar)
-        case .homework: homeworkPanel
-        case .notes: IslandNotesView(store: store, island: island)
-        case .focus: IslandFocusPanel(store: store, calendar: calendar)
-        case .home: IslandMusicPanel(accent: store.accentColor)
+        case .focus:
+            IslandPomodoroDetailView(store: store)
+        case .home:
+            IslandMusicPanel(accent: store.accentColor)
+        case .homework:
+            homeworkPanel
+        case .notes:
+            IslandNotesView(store: store, island: island)
+        case .stats:
+            IslandSystemStatsView()
+        case .clipboard:
+            IslandClipboardView()
+        case .calendar:
+            IslandCalendarView(accent: store.accentColor, calendar: monthCalendar)
         }
     }
 
@@ -253,406 +243,223 @@ struct NotchHUDView: View {
     private var homeworkPanel: some View {
         let pending = pendingHomework
         let nextTest = calendar.upcomingTests(after: Date()).first { !store.isDone($0) }
-        return VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 6) {
-                Text("Homework")
-                    .font(DroppyUI.font(11, .semibold))
-                    .foregroundStyle(.white)
-                Text(pending.isEmpty ? "all done" : "\(pending.count) to do")
-                    .font(DroppyUI.font(8.5))
-                    .foregroundStyle(.white.opacity(0.35))
-                Spacer()
-                Text("Next 10 days")
-                    .font(DroppyUI.font(8))
-                    .foregroundStyle(.white.opacity(0.28))
-            }
+        let topTask = pending.first
 
-            if !calendar.homework.isEmpty {
-                HStack(spacing: 6) {
-                    homeworkStat(homeworkCount(dayOffset: 0), "today", tint: DroppyUI.amber)
-                    homeworkStat(homeworkCount(dayOffset: 1), "tomorrow", tint: store.accentColor)
-                    homeworkStat(doneHomework.count, "done", tint: store.accentColor)
-                }
-                .padding(.bottom, 2)
-            }
-
-            if let nextTest {
-                testBanner(nextTest)
-                // Revision only matters when the test is close; a mock months away
-                // gets the banner and nothing more.
-                if nextTest.start < Date().addingTimeInterval(14 * 24 * 3600),
-                   let subject = RevisionSubject.matching(nextTest.homeworkParts.subject ?? nextTest.title) {
-                    revisionCard(test: nextTest, subject: subject)
-                }
-            }
-
-            if calendar.homework.isEmpty {
-                VStack(spacing: 8) {
-                    Spacer(minLength: 0)
-                    HStack(spacing: 6) {
-                        Circle().fill(.white.opacity(0.25)).frame(width: 4, height: 4)
-                        Text("Nothing due — enjoy the gap.")
-                            .font(DroppyUI.font(9.5))
-                            .foregroundStyle(.white.opacity(0.45))
-                    }
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    Spacer(minLength: 0)
-                }
-                .frame(maxHeight: .infinity)
-            } else {
-                ScrollView {
+        return IslandPageTemplate(
+            icon: "checklist",
+            iconTint: DroppyUI.amber,
+            title: "Homework & Tasks",
+            subtitle: "\(pending.count) to do \u{00B7} \(doneHomework.count) completed",
+            trailingHeader: {
+                TagPill(text: "\(pending.count) due", tint: DroppyUI.amber)
+            },
+            hero: {
+                if let nextTest {
                     VStack(alignment: .leading, spacing: 6) {
-                        ForEach(visibleHomework.groups) { group in
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(group.label.uppercased())
-                                    .font(DroppyUI.font(7, .bold))
-                                    .tracking(0.6)
-                                    .foregroundStyle(.white.opacity(0.32))
-                                    .padding(.leading, 7)
-                            ForEach(group.items) { item in
-                                homeworkRow(item)
-                            }
+                        HStack {
+                            Text("UPCOMING TEST")
+                                .font(DroppyUI.font(7.5, .bold))
+                                .tracking(0.7)
+                                .foregroundStyle(DroppyUI.test)
+                            Spacer()
+                            Text(islandShortTime(nextTest.start))
+                                .font(DroppyUI.font(8, .medium))
+                                .foregroundStyle(DroppyUI.textTertiary)
+                        }
+                        Text(nextTest.homeworkParts.title)
+                            .font(DroppyUI.font(11, .bold))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                        if let subject = RevisionSubject.matching(nextTest.homeworkParts.subject ?? nextTest.title) {
+                            HStack(spacing: 5) {
+                                Circle().fill(subjectColor(subject.name)).frame(width: 5, height: 5)
+                                Text("Revising \(subject.name)")
+                                    .font(DroppyUI.font(8.5, .semibold))
+                                    .foregroundStyle(subjectColor(subject.name))
                             }
                         }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                } else if let task = topTask {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            let subject = task.homeworkParts.subject ?? "Task"
+                            let tint = subjectColor(subject)
+                            HStack(spacing: 4) {
+                                Circle().fill(tint).frame(width: 5, height: 5)
+                                Text(subject.uppercased())
+                                    .font(DroppyUI.font(7.5, .bold))
+                                    .tracking(0.7)
+                                    .foregroundStyle(tint)
+                            }
+                            Spacer()
+                            Text(islandShortTime(task.start))
+                                .font(DroppyUI.font(8, .medium))
+                                .foregroundStyle(DroppyUI.textTertiary)
+                        }
+
+                        Text(task.homeworkParts.title)
+                            .font(DroppyUI.font(11, .bold))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+
+                        Spacer(minLength: 0)
+
+                        HStack {
+                            Button {
+                                store.toggleHomeworkDone(task)
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 8, weight: .bold))
+                                    Text("Mark Complete")
+                                        .font(DroppyUI.font(9, .bold))
+                                }
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(DroppyUI.amber, in: Capsule())
+                            }
+                            .buttonStyle(DroppyPressStyle())
+
+                            Spacer()
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                } else {
+                    VStack(spacing: 6) {
+                        Spacer(minLength: 0)
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 26))
+                            .foregroundStyle(DroppyUI.mint)
+                        Text("All homework caught up!")
+                            .font(DroppyUI.font(11, .semibold))
+                            .foregroundStyle(.white)
+                        Text("No pending tasks due in the next 10 days")
+                            .font(DroppyUI.font(9))
+                            .foregroundStyle(DroppyUI.textTertiary)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .scrollIndicators(.hidden)
-                .frame(maxHeight: .infinity)
-                if visibleHomework.hidden > 0 {
-                    Button {
-                        withAnimation(.easeOut(duration: 0.2)) { showAllHomework = true }
-                    } label: {
-                        Text("+\(visibleHomework.hidden) more")
-                            .font(DroppyUI.font(8, .semibold))
-                            .foregroundStyle(DroppyUI.textSecondary)
-                            .padding(.leading, 12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
+            },
+            secondary: {
+                if calendar.homework.isEmpty {
+                    VStack(spacing: 6) {
+                        Spacer(minLength: 0)
+                        Text("Nothing due \u{2014} enjoy the gap.")
+                            .font(DroppyUI.font(10))
+                            .foregroundStyle(DroppyUI.textTertiary)
+                        Spacer(minLength: 0)
                     }
-                    .buttonStyle(DroppyPressStyle())
-                    .help("Show every item")
-                } else if showAllHomework, calendar.homework.count > 6 {
-                    Button {
-                        withAnimation(.easeOut(duration: 0.2)) { showAllHomework = false }
-                    } label: {
-                        Text("Show less")
-                            .font(DroppyUI.font(8, .semibold))
-                            .foregroundStyle(DroppyUI.textSecondary)
-                            .padding(.leading, 12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        VStack(spacing: 5) {
+                            ForEach(pending.prefix(12)) { item in
+                                homeworkRow(item)
+                            }
+                        }
                     }
-                    .buttonStyle(DroppyPressStyle())
+                    .frame(maxHeight: .infinity)
                 }
             }
-        }
+        )
         .task { await revision.refresh() }
     }
 
-    private func testBanner(_ test: CalendarEntry) -> some View {
-        let days = Calendar.current.dateComponents(
-            [.day],
-            from: Calendar.current.startOfDay(for: Date()),
-            to: Calendar.current.startOfDay(for: test.start)
-        ).day ?? 0
-        let when = days <= 0 ? "today" : days == 1 ? "tomorrow" : "in \(days) days"
-        return HStack(spacing: 8) {
-            Text("TEST")
-                .font(DroppyUI.font(7, .bold))
-                .tracking(0.6)
-                .foregroundStyle(DroppyUI.test)
-                .padding(.horizontal, 5)
-                .frame(height: 15)
-                .background(DroppyUI.test.opacity(0.14), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-            Text(test.homeworkParts.title)
-                .font(DroppyUI.font(9.5, .semibold))
-                .foregroundStyle(DroppyUI.text)
-                .lineLimit(1)
-            Spacer(minLength: 4)
-            Text("\(test.start.formatted(.dateTime.weekday(.abbreviated).day())) · \(when)")
-                .font(DroppyUI.font(8.5, .semibold).monospacedDigit())
-                .foregroundStyle(days <= 2 ? DroppyUI.test : DroppyUI.textSecondary)
-                .fixedSize()
-        }
-        .padding(.horizontal, 9)
-        .frame(height: 30)
-        .background(DroppyUI.cardRaised, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(DroppyUI.stroke, lineWidth: 1)
-        }
-    }
-
-    /// Revision for the next test: what StudyEnhanced has for that subject, and a
-    /// focus session that carries the subject with it.
-    private func revisionCard(test: CalendarEntry, subject: RevisionSubject) -> some View {
-        let decks = revision.topics(for: subject, stage: RevisionSubject.stage(namedIn: test.title))
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                IconBadge(symbol: "book.closed", tint: store.accentColor, size: 18)
-                Text("REVISE · \(subject.name.uppercased())")
-                    .font(DroppyUI.font(7, .bold))
-                    .tracking(0.6)
-                    .foregroundStyle(store.accentColor)
-                Spacer(minLength: 4)
-                Text(subject.code)
-                    .font(DroppyUI.font(8, .semibold).monospacedDigit())
-                    .foregroundStyle(DroppyUI.textTertiary)
-                    .fixedSize()
-            }
-
-            if decks.isEmpty {
-                Text("No \(subject.name) decks in StudyEnhanced yet")
-                    .font(DroppyUI.font(9))
-                    .foregroundStyle(DroppyUI.textSecondary)
-            } else {
-                ForEach(decks.prefix(2)) { deck in
-                    HStack(spacing: 6) {
-                        Text(deck.title)
-                            .font(DroppyUI.font(9.5))
-                            .foregroundStyle(DroppyUI.text)
-                            .lineLimit(1)
-                        Spacer(minLength: 4)
-                        Text(deck.cardsDone == 0 ? "not started" : "\(deck.cardsDone) cards done")
-                            .font(DroppyUI.font(8).monospacedDigit())
-                            .foregroundStyle(deck.cardsDone > 0 ? store.accentColor : DroppyUI.textTertiary)
-                            .fixedSize()
-                    }
-                }
-            }
-
-            Button { startRevision(subject) } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "play.fill").font(.system(size: 8, weight: .bold))
-                    Text("Start focus · \(subject.name)")
-                        .font(DroppyUI.font(9.5, .semibold))
-                }
-                .foregroundStyle(DroppyPalette.onAccent(store.accentHex))
-                .frame(maxWidth: .infinity)
-                .frame(height: 26)
-                .background(store.accentColor, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(.white.opacity(0.18), lineWidth: 0.5)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(DroppyPressStyle())
-            .modifier(HoverSheen(radius: 9, amount: 0.10))
-            .help("Start a focus session for \(subject.name)")
-        }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 8)
-        .background(DroppyUI.cardRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(DroppyUI.stroke, lineWidth: 1)
-        }
-    }
-
-    private func startRevision(_ subject: RevisionSubject) {
-        PomodoroTimer.shared.startRevising(subject.name)
-        store.playFeedback("Pop")
-        tab = .focus
-    }
-
     private func homeworkStat(_ count: Int, _ label: String, tint: Color) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
+        HStack(spacing: 4) {
             Text("\(count)")
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .contentTransition(.numericText())
-                .foregroundStyle(count > 0 ? tint : DroppyUI.textTertiary)
+                .font(DroppyUI.font(11, .bold))
+                .foregroundStyle(tint)
             Text(label)
                 .font(DroppyUI.font(8.5, .medium))
-                .foregroundStyle(DroppyUI.textSecondary)
-                .lineLimit(1)
-            Spacer(minLength: 0)
+                .foregroundStyle(.white.opacity(0.55))
         }
-        .padding(.horizontal, 10)
-        .frame(height: 30)
-        .frame(maxWidth: .infinity)
-        .background(
-            Color.white.opacity(0.045),
-            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(DroppyUI.stroke, lineWidth: 1)
-        }
-    }
-
-    private func homeworkCount(dayOffset: Int) -> Int {
-        let days = Calendar.current
-        guard let day = days.date(byAdding: .day, value: dayOffset, to: days.startOfDay(for: Date())) else { return 0 }
-        return pendingHomework.filter { days.isDate($0.start, inSameDayAs: day) }.count
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(Color.white.opacity(0.05), in: Capsule())
     }
 
     private func homeworkRow(_ item: CalendarEntry) -> some View {
-        let parts = item.homeworkParts
-        let tint = subjectTint(item)
-        let done = store.isDone(item)
-        let isSoon = !done && (Calendar.current.isDateInToday(item.start) || Calendar.current.isDateInTomorrow(item.start))
+        let isDone = store.isDone(item)
+        let subject = item.homeworkParts.subject ?? "General"
+        let tint = subjectColor(subject)
 
-        return Button {
-            if let link = item.link { NSWorkspace.shared.open(link) }
-        } label: {
-            HStack(spacing: 7) {
-                Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                        store.toggleDone(item)
-                    }
-                    store.playFeedback("Pop")
-                } label: {
-                    Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                        .contentTransition(.symbolEffect(.replace))
-                        .font(.system(size: 13, weight: .light))
-                        .foregroundStyle(done ? store.accentColor : DroppyUI.textSecondary)
-                        .frame(width: 18, height: 24)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(DroppyPressStyle())
-                .help(done ? "Mark as not done" : "Mark as done")
-                .accessibilityLabel(done ? "Mark \(parts.title) as not done" : "Mark \(parts.title) as done")
-
-                RoundedRectangle(cornerRadius: 1.5)
-                    .fill(tint.opacity(done ? 0.35 : 1))
-                    .frame(width: 2.5, height: 24)
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 5) {
-                        if item.isAssessment && !done {
-                            Text("TEST")
-                                .font(DroppyUI.font(6.5, .bold))
-                                .tracking(0.5)
-                                .foregroundStyle(DroppyUI.test)
-                                .padding(.horizontal, 4)
-                                .frame(height: 12)
-                                .background(DroppyUI.test.opacity(0.14), in: RoundedRectangle(cornerRadius: 3, style: .continuous))
-                        }
-                        Text(parts.title)
-                            .font(DroppyUI.font(9.5, .semibold))
-                            .strikethrough(done)
-                            .foregroundStyle(.white.opacity(done ? 0.4 : 0.9))
-                            .lineLimit(1)
-                    }
-                    Text(parts.subject ?? "Homework")
-                        .font(DroppyUI.font(8))
-                        .foregroundStyle(tint.opacity(done ? 0.35 : 0.75))
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                Text(done ? item.start.formatted(.dateTime.weekday(.abbreviated)) : item.start.formatted(date: .omitted, time: .shortened))
-                    .font(DroppyUI.font(8, .semibold).monospacedDigit())
-                    .foregroundStyle(isSoon ? DroppyUI.amber : .white.opacity(done ? 0.3 : 0.45))
-                    .padding(.horizontal, 6)
-                    .frame(height: 16)
-                    .background(
-                        (isSoon ? DroppyUI.amber : Color.white).opacity(isSoon ? 0.14 : 0.06),
-                        in: Capsule()
-                    )
+        return HStack(spacing: 8) {
+            Button {
+                store.toggleHomeworkDone(item)
+            } label: {
+                Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 11))
+                    .foregroundStyle(isDone ? DroppyUI.mint : DroppyUI.textTertiary)
             }
-            .padding(.leading, 3)
-            .padding(.trailing, 7)
-            .padding(.vertical, 4)
-            .modifier(HoverRowStyle())
-        }
-        .buttonStyle(DroppyPressStyle())
-        .help(item.link == nil ? "" : "Open in Canvas")
-    }
+            .buttonStyle(DroppyPressStyle())
 
-    /// Homework still to do, grouped under its due day, soonest first, then
-    /// one "Done" group. The day lives in the header, so rows carry the time.
-    private var homeworkGroups: [HomeworkGroup] {
-        let days = Calendar.current
-        var groups = Dictionary(grouping: pendingHomework) { days.startOfDay(for: $0.start) }
-            .sorted { $0.key < $1.key }
-            .map { day, items in
-                let label: String
-                if days.isDateInToday(day) { label = "Today" }
-                else if days.isDateInTomorrow(day) { label = "Tomorrow" }
-                else { label = day.formatted(.dateTime.weekday(.wide).day()) }
-                return HomeworkGroup(id: "\(day.timeIntervalSince1970)", label: label, items: items.sorted { $0.start < $1.start })
+            Circle()
+                .fill(tint)
+                .frame(width: 4, height: 4)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.homeworkParts.title)
+                    .font(DroppyUI.font(9.5, .medium))
+                    .strikethrough(isDone)
+                    .foregroundStyle(isDone ? DroppyUI.textTertiary : .white)
+                    .lineLimit(1)
+                Text("\(subject) \u{00B7} \(islandShortTime(item.start))")
+                    .font(DroppyUI.font(7.5))
+                    .foregroundStyle(DroppyUI.textTertiary)
             }
-        let done = doneHomework.sorted { $0.start < $1.start }
-        if !done.isEmpty {
-            groups.append(HomeworkGroup(id: "done", label: "Done", items: done))
+
+            Spacer(minLength: 0)
         }
-        return groups
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(Color.white.opacity(0.03), in: RoundedRectangle(cornerRadius: 6))
     }
 
-    private var visibleHomework: (groups: [HomeworkGroup], hidden: Int) {
-        if showAllHomework { return (homeworkGroups, 0) }
-        var budget = 6
-        var groups: [HomeworkGroup] = []
-        for group in homeworkGroups where budget > 0 {
-            let items = group.items.prefix(budget)
-            groups.append(HomeworkGroup(id: group.id, label: group.label, items: Array(items)))
-            budget -= items.count
-        }
-        let shown = groups.reduce(0) { $0 + $1.items.count }
-        return (groups, calendar.homework.count - shown)
-    }
-
-    /// Per-subject tint, matching the palette the timetable itself uses, so the
-    /// homework list reads like the calendar's day schedule.
-    private func subjectTint(_ item: CalendarEntry) -> Color {
-        let subject = item.homeworkParts.subject?.lowercased() ?? ""
-        if subject.contains("math") { return Color(hex: "#8B5CF6") }
-        if subject.contains("computer") { return Color(hex: "#0A84FF") }
-        if subject.contains("geog") { return Color(hex: "#32D74B") }
-        if subject.contains("global") || subject.contains("perspectives") { return Color(hex: "#FF9F0A") }
+    private func subjectColor(_ subject: String) -> Color {
+        let lower = subject.lowercased()
+        if lower.contains("math") { return Color(hex: 0x8B5CF6) }
+        if lower.contains("computer") { return Color(hex: 0x0A84FF) }
+        if lower.contains("geog") { return Color(hex: 0x32D74B) }
+        if lower.contains("global") || lower.contains("perspectives") { return Color(hex: 0xFF9F0A) }
         return DroppyUI.amber
     }
 
-    private struct HomeworkGroup: Identifiable {
-        let id: String
-        let label: String
-        let items: [CalendarEntry]
-    }
+    // MARK: Unified Bottom Navigation Bar
 
-    // MARK: Tiny tab strip
-
-    private var tabCapsule: some View {
+    private var bottomNavigation: some View {
         HStack(spacing: 2) {
             ForEach(Tab.allCases) { item in
+                let isSelected = tab == item
                 Button {
-                    tab = item
-                    island.lastInteraction = Date()
-                    store.playFeedback("Pop")
-                } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: item.icon)
-                            .font(.system(size: 12, weight: tab == item ? .semibold : .medium))
-                            .foregroundStyle(tab == item ? store.accentColor : DroppyUI.textSecondary)
-                            .shadow(color: tab == item ? store.accentColor.opacity(0.4) : .clear, radius: 4)
-                        Text(item.shortLabel)
-                            .font(DroppyUI.font(8, tab == item ? .bold : .medium))
+                    withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
+                        tab = item
+                        island.lastInteraction = Date()
+                        store.playFeedback("Pop")
                     }
-                    .foregroundStyle(tab == item ? DroppyUI.text : DroppyUI.textSecondary)
+                } label: {
+                    VStack(spacing: 2) {
+                        Image(systemName: item.icon)
+                            .font(.system(size: 11, weight: isSelected ? .bold : .medium))
+                            .foregroundStyle(isSelected ? .white : .white.opacity(0.42))
+                        Text(item.shortLabel)
+                            .font(DroppyUI.font(7.5, isSelected ? .bold : .medium))
+                            .foregroundStyle(isSelected ? .white : .white.opacity(0.38))
+                    }
                     .frame(maxWidth: .infinity)
-                    .frame(height: 40)
+                    .frame(height: 34)
                     .background {
-                        if tab == item {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(
-                                    LinearGradient(
-                                        colors: [.white.opacity(0.14), .white.opacity(0.06)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
+                        if isSelected {
+                            Capsule()
+                                .fill(Color.white.opacity(0.18))
                                 .overlay {
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .strokeBorder(
-                                            LinearGradient(
-                                                colors: [.white.opacity(0.18), .white.opacity(0.06)],
-                                                startPoint: .top,
-                                                endPoint: .bottom
-                                            ),
-                                            lineWidth: 1
-                                        )
+                                    Capsule()
+                                        .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
                                 }
-                                .matchedGeometryEffect(id: "tab", in: tabSelection)
+                                .matchedGeometryEffect(id: "activeTabCapsule", in: tabSelection)
                         }
                     }
                     .contentShape(Rectangle())
@@ -661,21 +468,19 @@ struct NotchHUDView: View {
                            pendingHomework.contains(where: { Calendar.current.isDateInToday($0.start) }) {
                             Circle()
                                 .fill(DroppyUI.amber)
-                                .frame(width: 4.5, height: 4.5)
-                                .shadow(color: DroppyUI.amber.opacity(0.85), radius: 2.5)
-                                .offset(x: -3, y: 2)
+                                .frame(width: 4, height: 4)
+                                .offset(x: -3, y: 3)
                         }
                     }
                 }
                 .buttonStyle(DroppyPressStyle())
-                .modifier(HoverSheen(radius: 12, amount: 0.05))
                 .help(item.label)
             }
         }
-        .padding(4)
-        .background(DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(3)
+        .background(DroppyUI.cardSunken, in: Capsule())
         .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            Capsule()
                 .strokeBorder(
                     LinearGradient(
                         stops: [
@@ -685,139 +490,11 @@ struct NotchHUDView: View {
                         startPoint: .top,
                         endPoint: .bottom
                     ),
-                    lineWidth: 1
+                    lineWidth: 0.5
                 )
         }
-        .animation(.spring(response: 0.28, dampingFraction: 0.86), value: tab)
+        .animation(.spring(response: 0.26, dampingFraction: 0.82), value: tab)
     }
-
-    private var bottomNavigation: some View {
-        Group {
-            if activeTool != nil || showClipboard {
-                VStack(spacing: 7) {
-                    if let currentTool = activeTool {
-                        HStack(spacing: 6) {
-                            ForEach(ToolView.allCases) { item in
-                                Button {
-                                    withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
-                                        activeTool = item
-                                    }
-                                } label: {
-                                    Text(item.rawValue)
-                                        .font(DroppyUI.font(9, currentTool == item ? .bold : .medium))
-                                        .foregroundStyle(currentTool == item ? .white : .white.opacity(0.45))
-                                        .padding(.horizontal, 9)
-                                        .padding(.vertical, 4)
-                                        .background(
-                                            currentTool == item ? Color.white.opacity(0.18) : Color.white.opacity(0.06),
-                                            in: Capsule()
-                                        )
-                                }
-                                .buttonStyle(DroppyPressStyle())
-                            }
-                        }
-                    }
-
-                    HStack(spacing: 24) {
-                        dockButton(icon: "house.fill", isSelected: activeTool == nil && !showClipboard) {
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                                activeTool = nil
-                                showClipboard = false
-                                tab = .today
-                            }
-                        }
-
-                        dockButton(icon: "tray.fill", isSelected: activeTool == nil && !showClipboard && tab == .homework) {
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                                activeTool = nil
-                                showClipboard = false
-                                tab = .homework
-                            }
-                        }
-
-                        dockButton(icon: "square.grid.2x2.fill", isSelected: activeTool != nil) {
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                                showClipboard = false
-                                if activeTool == nil {
-                                    activeTool = .timer
-                                }
-                            }
-                        }
-
-                        dockButton(icon: "doc.on.clipboard.fill", isSelected: showClipboard) {
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                                activeTool = nil
-                                showClipboard = true
-                            }
-                        }
-
-                        dockButton(icon: "gearshape.fill", isSelected: false) {
-                            store.playFeedback("Pop")
-                        }
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 7)
-                    .background(DroppyUI.cardSunken, in: Capsule())
-                    .overlay {
-                        Capsule()
-                            .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
-                    }
-                }
-            } else {
-                HStack(spacing: 6) {
-                    tabCapsule
-
-                    Button {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                            activeTool = .timer
-                        }
-                    } label: {
-                        Image(systemName: "square.grid.2x2.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(DroppyUI.textSecondary)
-                            .frame(width: 32, height: 40)
-                            .background(DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
-                            }
-                    }
-                    .buttonStyle(DroppyPressStyle())
-                    .help("Tools: Timer, Pomodoro, System Stats, Agents")
-
-                    Button {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                            showClipboard = true
-                        }
-                    } label: {
-                        Image(systemName: "doc.on.clipboard.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(DroppyUI.textSecondary)
-                            .frame(width: 32, height: 40)
-                            .background(DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
-                            }
-                    }
-                    .buttonStyle(DroppyPressStyle())
-                    .help("Clipboard")
-                }
-            }
-        }
-    }
-
-    private func dockButton(icon: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon)
-                .font(.system(size: 13, weight: isSelected ? .bold : .medium))
-                .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.45))
-                .frame(width: 24, height: 24)
-                .background(isSelected ? Color.white.opacity(0.18) : Color.clear, in: Circle())
-        }
-        .buttonStyle(DroppyPressStyle())
-    }
-
 }
 
 // MARK: - Compact pill
@@ -838,51 +515,42 @@ private struct IslandCompactPill: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let notchWidth = geometry.compactFrame.width
-            let wing = max(46, (proxy.size.width - notchWidth) / 2)
-            // One identity per wing state, so swapping content (charging, music starts,
-            // focus begins, note pinned) crossfades instead of hard-cutting.
-            let isChargingHUD = stats.isChargingHUDActive
-            let leftID = isChargingHUD ? "charging" : (player.isPlaying ? "music" : (store.pinnedNote.map { "note-\($0.id)" } ?? "date"))
-            let rightID = isChargingHUD ? "battery" : (player.isPlaying ? "music" : (pomodoro.isRunning ? "focus" : "clock"))
+            let wing = max(38, (proxy.size.width - geometry.compactFrame.width) / 2)
+            let leftID = player.isPlaying ? "music" : (stats.battery.hasBattery ? "battery" : "notes")
+            let rightID = pomodoro.isRunning ? "focus" : "cal"
 
             HStack(spacing: 0) {
+                // Left wing: Artwork or battery / notes
                 HStack(spacing: 6) {
-                    if isChargingHUD {
-                        Image(systemName: "bolt.fill")
-                            .font(.system(size: 9.5, weight: .bold))
-                            .foregroundStyle(DroppyUI.mint)
-                        Text("Charging")
-                            .font(DroppyUI.font(9.5, .semibold))
-                            .foregroundStyle(DroppyUI.mint)
-                    } else if player.isPlaying {
-                        ArtworkTile(cornerRadius: 4)
-                            .frame(width: 18, height: 18)
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    .strokeBorder(.white.opacity(0.14), lineWidth: 0.5)
-                            }
-                        LiveWaveform()
-                            .frame(width: 20, height: 11)
-                    } else if let note = store.pinnedNote {
-                        Button(action: onOpenNotes) {
-                            HStack(spacing: 5) {
-                                Image(systemName: "pin.fill")
-                                    .font(.system(size: 9))
-                                    .foregroundStyle(store.accentColor)
-                                Text(note.text)
-                                    .font(DroppyUI.font(9.5, .medium))
-                                    .foregroundStyle(DroppyUI.text)
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                            }
-                            .contentShape(Rectangle())
+                    if player.isPlaying {
+                        ArtworkTile(cornerRadius: 4.5)
+                            .frame(width: 14, height: 14)
+                        WaveformBadge(player: player, height: 9, width: 11)
+                    } else if stats.battery.hasBattery {
+                        HStack(spacing: 3) {
+                            Image(systemName: stats.battery.isCharging ? "bolt.fill" : "battery.75")
+                                .font(.system(size: 7.5, weight: .bold))
+                                .foregroundStyle(stats.battery.isCharging ? DroppyUI.mint : DroppyUI.textTertiary)
+                            Text("\(stats.battery.level)%")
+                                .font(DroppyUI.font(8.5, .semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(DroppyUI.textSecondary)
                         }
-                        .buttonStyle(.plain)
-                        .help(note.text + " — click to open Notes")
-                        .accessibilityLabel("Pinned note: " + note.text)
                     } else {
-                        IslandDate()
+                        Button(action: onOpenNotes) {
+                            HStack(spacing: 3) {
+                                Image(systemName: "note.text")
+                                    .font(.system(size: 7.5))
+                                    .foregroundStyle(store.accentColor)
+                                if let note = store.pinnedNote {
+                                    Text(note.text)
+                                        .font(DroppyUI.font(9))
+                                        .foregroundStyle(DroppyUI.textSecondary)
+                                        .lineLimit(1)
+                                }
+                            }
+                        }
+                        .buttonStyle(DroppyPressStyle())
                     }
                 }
                 .id(leftID)
@@ -891,42 +559,23 @@ private struct IslandCompactPill: View {
                 .padding(.leading, 12)
                 .frame(width: wing, alignment: .leading)
 
-                Spacer(minLength: 0)
+                Spacer(minLength: geometry.compactFrame.width)
 
+                // Right wing: Focus timer or next calendar event / clock
                 HStack(spacing: 6) {
-                    if isChargingHUD {
-                        Text("\(stats.battery.level)%")
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(.white)
-                        Image(systemName: "battery.100.bolt")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(DroppyUI.mint)
-                    } else if player.isPlaying {
-                        Text(player.trackName)
-                            .font(DroppyUI.font(9.5, .medium))
-                            .foregroundStyle(.white.opacity(0.78))
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                            .contentTransition(.opacity)
-                            .animation(.easeOut(duration: 0.2), value: player.trackName)
-                        Button { player.playPause() } label: {
-                            Image(systemName: "pause.fill")
-                                .font(.system(size: 7.5, weight: .bold))
+                    if pomodoro.isRunning {
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(store.accentColor)
+                                .frame(width: 4.5, height: 4.5)
+                            Text(islandClock(pomodoro.remaining))
+                                .font(DroppyUI.font(9.5, .semibold))
+                                .monospacedDigit()
                                 .foregroundStyle(.white)
-                                .frame(width: 15, height: 15)
-                                .background(.white.opacity(0.14), in: Circle())
-                                .contentShape(Circle())
                         }
-                        .buttonStyle(DroppyPressStyle())
-                        .help("Pause")
-                    } else if pomodoro.isRunning {
-                        Text("\(pomodoro.phase == .focus ? "Focus" : "Rest") \(islandClock(pomodoro.remaining))")
-                            .font(DroppyUI.font(9.5, .medium))
-                            .monospacedDigit()
-                            .foregroundStyle(.white.opacity(0.8))
-                            .lineLimit(1)
-                        Button { pomodoro.toggle() } label: {
+                        Button {
+                            pomodoro.pause()
+                        } label: {
                             Image(systemName: "pause.fill")
                                 .font(.system(size: 7.5, weight: .bold))
                                 .foregroundStyle(.white)
@@ -937,8 +586,6 @@ private struct IslandCompactPill: View {
                         .buttonStyle(DroppyPressStyle())
                         .help("Pause focus timer")
                     } else {
-                        // Re-evaluated each minute so the pill moves on to the next
-                        // entry without waiting for a calendar refresh.
                         TimelineView(.periodic(from: .now, by: 60)) { context in
                             HStack(spacing: 6) {
                                 if let event = calendar.upcomingEvent(after: context.date) {
@@ -1016,108 +663,118 @@ private struct IslandCompactPill: View {
     }
 }
 
-// MARK: - Music
+// MARK: - Standardized Music Panel
 
 private struct IslandMusicPanel: View {
     let accent: Color
     @ObservedObject private var player = NowPlayingService.shared
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            VStack(spacing: 12) {
-                HStack(spacing: 11) {
-                ArtworkTile(cornerRadius: 10)
-                    .frame(width: 44, height: 44)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(.white.opacity(0.13), lineWidth: 0.5)
-                    }
-                    .shadow(color: (player.artworkTint ?? .black).opacity(0.5), radius: 8, y: 3)
+        IslandPageTemplate(
+            icon: "music.note",
+            iconTint: Color(hex: 0xEC4899),
+            title: "Now Playing",
+            subtitle: player.source != nil ? (player.isPlaying ? "Playing in \(player.source!)" : "Paused \u{00B7} \(player.source!)") : "Apple Music & Spotify",
+            trailingHeader: {
+                WaveformBadge(player: player, height: 12, width: 16)
+            },
+            hero: {
+                VStack(spacing: 8) {
+                    HStack(spacing: 10) {
+                        ArtworkTile(cornerRadius: 10)
+                            .frame(width: 48, height: 48)
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(.white.opacity(0.15), lineWidth: 0.5)
+                            }
+                            .shadow(color: (player.artworkTint ?? .black).opacity(0.5), radius: 8, y: 3)
 
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(player.trackName)
-                        .font(DroppyUI.font(12.5, .semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .contentTransition(.opacity)
-                    Text(player.artistName)
-                        .font(DroppyUI.font(10))
-                        .foregroundStyle(.white.opacity(0.5))
-                        .lineLimit(1)
-                        .contentTransition(.opacity)
-                    if let source = player.source {
-                        Text(player.isPlaying ? "Playing in \(source)" : "Paused · \(source)")
-                            .font(DroppyUI.font(8, .medium))
-                            .foregroundStyle(DroppyUI.textTertiary)
-                            .lineLimit(1)
-                            .padding(.top, 1)
-                    }
-                }
-                .animation(.easeOut(duration: 0.2), value: player.trackName)
-                .animation(.easeOut(duration: 0.2), value: player.artistName)
-
-                Spacer(minLength: 6)
-
-                HStack(spacing: 14) {
-                    compactIcon("backward.fill", size: 10.5) { player.previous() }
-                    Button { player.playPause() } label: {
-                        Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 24, height: 24)
-                            .background(.white.opacity(0.14), in: Circle())
-                            .overlay { Circle().strokeBorder(.white.opacity(0.14), lineWidth: 0.5) }
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(DroppyPressStyle())
-                    .modifier(HoverSheen(radius: 99, amount: 0.08))
-                    compactIcon("forward.fill", size: 10.5) { player.next() }
-                }
-
-                if let source = player.source, let icon = player.sourceIcon(for: source) {
-                    Image(nsImage: icon)
-                        .resizable()
-                        .interpolation(.high)
-                        .frame(width: 13, height: 13)
-                        .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
-                        .help(source)
-                }
-
-                WaveformBadge(player: player, height: 12, width: 15)
-                    .padding(.leading, 2)
-            }
-
-            HStack(spacing: 6) {
-                Text(islandClock(player.elapsed))
-                GeometryReader { proxy in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(.white.opacity(0.16))
-                        Capsule()
-                            .fill(.white.opacity(0.9))
-                            .frame(width: max(3, proxy.size.width * player.progress))
-                    }
-                    .contentShape(Rectangle())
-                    .gesture(
-                        DragGesture(minimumDistance: 0).onEnded { value in
-                            player.seek(toFraction: value.location.x / max(1, proxy.size.width))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(player.trackName)
+                                .font(DroppyUI.font(12, .semibold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                            Text(player.artistName)
+                                .font(DroppyUI.font(9.5))
+                                .foregroundStyle(.white.opacity(0.55))
+                                .lineLimit(1)
+                            if let source = player.source {
+                                Text(source)
+                                    .font(DroppyUI.font(8, .medium))
+                                    .foregroundStyle(DroppyUI.textTertiary)
+                            }
                         }
-                    )
-                }
-                .frame(height: 3)
-                Text("-" + islandClock(max(0, player.duration - player.elapsed)))
-            }
-            .font(.system(size: 7.5, weight: .medium, design: .monospaced))
-            .foregroundStyle(.white.opacity(0.42))
 
-            if player.source != nil {
-                IslandVolumeSlider(player: player, tint: .white.opacity(0.85))
-                    .padding(.top, 2)
+                        Spacer(minLength: 4)
+
+                        HStack(spacing: 10) {
+                            compactIcon("backward.fill", size: 10) { player.previous() }
+                            Button { player.playPause() } label: {
+                                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 26, height: 26)
+                                    .background(.white.opacity(0.18), in: Circle())
+                                    .overlay { Circle().strokeBorder(.white.opacity(0.15), lineWidth: 0.5) }
+                            }
+                            .buttonStyle(DroppyPressStyle())
+                            compactIcon("forward.fill", size: 10) { player.next() }
+                        }
+                    }
+
+                    // Graduated Volume Ruler
+                    IslandVolumeSlider(player: player, tint: .white.opacity(0.85))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            },
+            secondary: {
+                VStack(spacing: 10) {
+                    // Track duration timeline scrubber
+                    HStack(spacing: 6) {
+                        Text(islandClock(player.elapsed))
+                        GeometryReader { proxy in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(.white.opacity(0.14))
+                                Capsule()
+                                    .fill(LinearGradient(colors: [Color(hex: 0xEC4899), .white], startPoint: .leading, endPoint: .trailing))
+                                    .frame(width: max(3, proxy.size.width * player.progress))
+                            }
+                            .contentShape(Rectangle())
+                            .gesture(
+                                DragGesture(minimumDistance: 0).onEnded { value in
+                                    player.seek(toFraction: value.location.x / max(1, proxy.size.width))
+                                }
+                            )
+                        }
+                        .frame(height: 4)
+                        Text("-" + islandClock(max(0, player.duration - player.elapsed)))
+                    }
+                    .font(.system(size: 8, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.45))
+
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("AUDIO OUTPUT")
+                                .font(DroppyUI.font(7.5, .bold))
+                                .tracking(0.7)
+                                .foregroundStyle(DroppyUI.textTertiary)
+                            Text("MacBook Built-in Speakers \u{00B7} Lossless")
+                                .font(DroppyUI.font(9, .semibold))
+                                .foregroundStyle(.white.opacity(0.85))
+                        }
+                        Spacer()
+                        Image(systemName: "airplayaudio")
+                            .font(.system(size: 13))
+                            .foregroundStyle(DroppyUI.textTertiary)
+                    }
+                    .padding(8)
+                    .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(maxHeight: .infinity)
+        )
     }
 
     private func compactIcon(_ symbol: String, size: CGFloat, action: @escaping () -> Void) -> some View {
@@ -1125,219 +782,20 @@ private struct IslandMusicPanel: View {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .medium))
                 .foregroundStyle(.white.opacity(0.82))
-                .frame(width: 20, height: 20)
-                .contentShape(Rectangle())
+                .frame(width: 22, height: 22)
+                .background(Color.white.opacity(0.06), in: Circle())
         }
         .buttonStyle(DroppyPressStyle())
-        .modifier(HoverSheen(radius: 99, amount: 0.06))
     }
 }
 
-// MARK: - Focus
-
-private struct IslandFocusPanel: View {
-    @ObservedObject var store: DroppyStore
-    @ObservedObject var calendar: CalendarService
-    @ObservedObject private var pomodoro = PomodoroTimer.shared
-
-    var body: some View {
-        let tint = pomodoro.phase == .focus ? store.accentColor : DroppyUI.rest
-        let onTint = DroppyPalette.onAccent(pomodoro.phase == .focus ? store.accentHex : DroppyUI.restHex)
-        return VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            HStack(alignment: .center, spacing: 16) {
-                ZStack {
-                    Circle().stroke(.white.opacity(0.09), lineWidth: 6)
-                    Circle()
-                        .trim(from: 0, to: max(0.002, pomodoro.progress))
-                        .stroke(tint, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    VStack(spacing: 0) {
-                        Text(islandClock(pomodoro.remaining))
-                            .font(.system(size: 24, weight: .semibold, design: .rounded))
-                            .tracking(-0.6)
-                            .monospacedDigit()
-                            .foregroundStyle(.white)
-                        Text(pomodoro.isRunning ? "running" : "paused")
-                            .font(DroppyUI.font(8, .medium))
-                            .foregroundStyle(pomodoro.isRunning ? tint : DroppyUI.textTertiary)
-                    }
-                }
-                .frame(width: 104, height: 104)
-                .animation(.easeOut(duration: 0.4), value: pomodoro.progress)
-
-                VStack(alignment: .leading, spacing: 9) {
-                    HStack(spacing: 4) {
-                        lengthMenu(.focus, title: "Focus", minutes: pomodoro.focusMinutes, choices: [15, 20, 25, 30, 45, 50, 60, 90], tint: store.accentColor)
-                        lengthMenu(.rest, title: "Rest", minutes: pomodoro.restMinutes, choices: [5, 10, 15, 20, 30], tint: DroppyUI.rest)
-                    }
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        if let subject = pomodoro.revisionSubject, pomodoro.phase == .focus {
-                            focusDetail("book.closed", "Revising \(subject)")
-                        }
-                        focusDetail(
-                            "clock",
-                            pomodoro.isRunning
-                                ? "Ends at \(islandShortTime(Date().addingTimeInterval(pomodoro.remaining)))"
-                                : "\(Int((pomodoro.total / 60).rounded())) min \(pomodoro.phase == .focus ? "session" : "break")"
-                        )
-                        if let event = calendar.upcomingEvent(after: Date()) {
-                            focusDetail(
-                                "calendar",
-                                event.start <= Date() ? "\(event.title) until \(islandShortTime(event.end))" : "Next: \(event.title) at \(islandShortTime(event.start))"
-                            )
-                        }
-                        if let note = store.pinnedNote {
-                            focusDetail("pin", note.text)
-                        }
-                    }
-
-                    HStack(spacing: 4) {
-                        Text("Add time")
-                            .font(DroppyUI.font(8.5, .medium))
-                            .foregroundStyle(DroppyUI.textTertiary)
-                            .padding(.trailing, 2)
-                        ForEach([1, 5, 10], id: \.self) { minutes in
-                            Button { pomodoro.addTime(TimeInterval(minutes * 60)) } label: {
-                                Text("+\(minutes)m")
-                                    .font(DroppyUI.font(9, .semibold).monospacedDigit())
-                                    .foregroundStyle(DroppyUI.text)
-                                    .padding(.horizontal, 8)
-                                    .frame(height: 20)
-                                    .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                            .strokeBorder(DroppyUI.stroke, lineWidth: 1)
-                                    }
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(DroppyPressStyle())
-                            .modifier(HoverSheen(radius: 7))
-                            .help("Add \(minutes) minute\(minutes == 1 ? "" : "s") to this \(pomodoro.phase == .focus ? "session" : "break")")
-                            .disabled(pomodoro.total >= PomodoroTimer.maximumDuration)
-                        }
-                    }
-
-                    HStack(spacing: 8) {
-                        Button { pomodoro.toggle() } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: pomodoro.isRunning ? "pause.fill" : "play.fill")
-                                    .contentTransition(.symbolEffect(.replace))
-                                    .font(.system(size: 9.5, weight: .bold))
-                                Text(pomodoro.isRunning ? "Pause" : "Start")
-                                    .font(DroppyUI.font(10, .semibold))
-                                    .contentTransition(.opacity)
-                            }
-                            .foregroundStyle(onTint)
-                            .padding(.horizontal, 14)
-                            .frame(height: 28)
-                            .background(
-                                tint,
-                                in: RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            )
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                    .strokeBorder(.white.opacity(0.18), lineWidth: 0.5)
-                            }
-                            .contentShape(Capsule())
-                        }
-                        .buttonStyle(DroppyPressStyle())
-                        .modifier(HoverSheen(radius: 11, amount: 0.10))
-
-                        focusIcon("arrow.counterclockwise") { pomodoro.reset() }
-                            .help("Reset")
-                        focusIcon("forward.end.fill") { pomodoro.skip() }
-                            .help(pomodoro.phase == .focus ? "Skip to rest" : "Skip to focus")
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.vertical, 2)
-            Spacer(minLength: 0)
-        }
-        .frame(maxHeight: .infinity)
-        // Phase flips (focus ⇄ rest) retint the ring, button and chips in one
-        // smooth pass instead of snapping, without touching the per-second tick.
-        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: pomodoro.phase)
-        .animation(.easeOut(duration: 0.2), value: pomodoro.isRunning)
-    }
-
-    /// The phase chip doubles as a menu for that phase's standard length.
-    private func lengthMenu(_ phase: PomodoroTimer.Phase, title: String, minutes: Int, choices: [Int], tint: Color) -> some View {
-        let active = pomodoro.phase == phase
-        return Menu {
-            ForEach(choices, id: \.self) { choice in
-                Button {
-                    pomodoro.setMinutes(choice, for: phase)
-                } label: {
-                    if choice == minutes {
-                        Label("\(choice) minutes", systemImage: "checkmark")
-                    } else {
-                        Text("\(choice) minutes")
-                    }
-                }
-            }
-        } label: {
-            HStack(spacing: 3) {
-                Text("\(title) · \(minutes)")
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 6, weight: .bold))
-            }
-            .font(DroppyUI.font(8.5, .semibold))
-            .foregroundStyle(active ? tint : DroppyUI.textTertiary)
-            .padding(.horizontal, 8)
-            .frame(height: 18)
-            .background((active ? tint : .white).opacity(active ? 0.15 : 0.05), in: Capsule())
-            .contentShape(Capsule())
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .modifier(HoverSheen(radius: 99, amount: 0.06))
-        .help("\(title) length")
-    }
-
-    private func focusDetail(_ symbol: String, _ text: String) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: symbol)
-                .font(.system(size: 8.5, weight: .medium))
-                .foregroundStyle(DroppyUI.textTertiary)
-                .frame(width: 12)
-            Text(text)
-                .font(DroppyUI.font(9.5))
-                .foregroundStyle(DroppyUI.textSecondary)
-                .lineLimit(1)
-        }
-    }
-
-    private func focusIcon(_ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.white.opacity(0.75))
-                .frame(width: 26, height: 26)
-                .background(.white.opacity(0.07), in: Circle())
-                .contentShape(Circle())
-        }
-        .buttonStyle(DroppyPressStyle())
-        .modifier(HoverSheen(radius: 99, amount: 0.06))
-    }
-}
 
 // MARK: - Panel chrome
-//
-// Glass, hairline and shadows for the open island. Tinted by album art, so it
-// observes the player itself; the shadows are cast by a plain shape rather than
-// by the live content, so they are not re-blurred whenever the content changes.
 
 private struct IslandPanelChrome: View {
     let finish: IslandFinish
     let accent: Color
     let cornerRadius: CGFloat
-    /// Only the Music tab takes on the album art's colour; everywhere else the
-    /// glass stays neutral so the accent and the timetable colours read cleanly.
     var followsArtwork = false
     @ObservedObject private var player = NowPlayingService.shared
 
@@ -1384,7 +842,6 @@ func islandShortTime(_ date: Date) -> String {
 }
 
 extension CalendarService {
-    /// The entry on now, or the next one today.
     func upcomingEvent(after date: Date) -> CalendarEntry? {
         entries.first { $0.end > date }
     }
@@ -1414,15 +871,13 @@ private struct IslandDate: View {
     }
 }
 
-private struct NotchContentHeightKey: PreferenceKey {
+struct NotchContentHeightKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = max(value, nextValue())
     }
 }
 
-/// The display the island currently lives on, so the content can recompute its
-/// notch inset when displays change.
 @MainActor
 final class IslandScreenModel: ObservableObject {
     @Published var screen: NSScreen
@@ -1432,8 +887,6 @@ final class IslandScreenModel: ObservableObject {
     }
 }
 
-/// Slim volume row for the Music tab. Drags update the published value right
-/// away; the service debounces the actual AppleScript call.
 private struct IslandVolumeSlider: View {
     @ObservedObject var player: NowPlayingService
     var tint: Color
@@ -1452,3 +905,4 @@ private struct IslandVolumeSlider: View {
         )
     }
 }
+

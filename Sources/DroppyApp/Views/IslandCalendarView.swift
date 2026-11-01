@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// A compact calendar for the island: the week strip, the next class, and the
-/// selected day's schedule. No giant grid — just what's on and what's next.
+/// A compact calendar for the island formatted with IslandPageTemplate:
+/// Hero Card (Week strip & next up event) and Secondary Card (Day schedule).
 struct IslandCalendarView: View {
     var accent: Color = DroppyUI.accent
     @ObservedObject var calendar: CalendarService
@@ -27,11 +27,6 @@ struct IslandCalendarView: View {
         dayEvents.filter { !$0.isAllDay }
     }
 
-    private var listedEvents: [CalendarEntry] {
-        guard !isPastDay, let nextUp else { return timedEvents }
-        return timedEvents.filter { $0.id != nextUp.id }
-    }
-
     private var isPastDay: Bool {
         calendarSystem.startOfDay(for: selected) < calendarSystem.startOfDay(for: Date())
     }
@@ -45,20 +40,106 @@ struct IslandCalendarView: View {
     }
 
     var body: some View {
-        VStack(spacing: 8) {
-            header
-            weekStrip
-
-            if calendar.accessDenied {
-                accessMessage
-            } else {
-                if !isPastDay, let nextUp {
-                    nextCard(nextUp)
+        IslandPageTemplate(
+            icon: "calendar",
+            iconTint: Color(hex: 0x3B82F6),
+            title: "Calendar & Schedule",
+            subtitle: selected.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)),
+            trailingHeader: {
+                if !calendarSystem.isDateInToday(selected) {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.14)) { selected = Date() }
+                    } label: {
+                        Text("Today")
+                            .font(DroppyUI.font(8, .semibold))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Color.white.opacity(0.08), in: Capsule())
+                    }
+                    .buttonStyle(DroppyPressStyle())
                 }
-                schedule
+            },
+            hero: {
+                VStack(spacing: 8) {
+                    // Week Days Strip
+                    HStack(spacing: 4) {
+                        ForEach(weekDays, id: \.self) { day in
+                            dayPill(day)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+
+                    // Next Event or Summary
+                    if let nextUp {
+                        HStack(spacing: 8) {
+                            Circle()
+                                .fill(Color(hex: nextUp.colorHex ?? "#3B82F6"))
+                                .frame(width: 6, height: 6)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(nextUp.title)
+                                    .font(DroppyUI.font(11, .bold))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                                if let loc = nextUp.location, !loc.isEmpty {
+                                    Text(loc)
+                                        .font(DroppyUI.font(8.5))
+                                        .foregroundStyle(DroppyUI.textSecondary)
+                                }
+                            }
+
+                            Spacer()
+
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text("\(islandShortTime(nextUp.start)) – \(islandShortTime(nextUp.end))")
+                                    .font(DroppyUI.font(9, .medium))
+                                    .foregroundStyle(DroppyUI.textSecondary)
+                                Text("Next event")
+                                    .font(DroppyUI.font(7.5, .bold))
+                                    .foregroundStyle(Color(hex: 0x3B82F6))
+                            }
+                        }
+                        .padding(8)
+                        .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+                    } else {
+                        VStack(spacing: 4) {
+                            Spacer(minLength: 0)
+                            Text("No upcoming events for this day")
+                                .font(DroppyUI.font(9.5))
+                                .foregroundStyle(DroppyUI.textTertiary)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            },
+            secondary: {
+                if dayEvents.isEmpty {
+                    VStack(spacing: 6) {
+                        Spacer(minLength: 0)
+                        Image(systemName: "calendar")
+                            .font(.system(size: 24, weight: .light))
+                            .foregroundStyle(DroppyUI.textTertiary)
+                        Text("No schedule for \(selected.formatted(.dateTime.weekday(.wide)))")
+                            .font(DroppyUI.font(11, .semibold))
+                            .foregroundStyle(.white)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        VStack(spacing: 5) {
+                            ForEach(dayEvents) { event in
+                                eventRow(event)
+                            }
+                        }
+                    }
+                    .frame(maxHeight: .infinity)
+                }
             }
-        }
-        .frame(maxHeight: .infinity, alignment: .top)
+        )
         .task(id: weekStart) {
             await calendar.refresh(weekContaining: selected)
         }
@@ -66,306 +147,71 @@ struct IslandCalendarView: View {
             guard granted else { return }
             Task { await calendar.refresh(weekContaining: selected) }
         }
-        .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in
-            Task { await calendar.refresh(weekContaining: selected) }
-        }
     }
 
-    // MARK: Header
+    private func dayPill(_ day: Date) -> some View {
+        let isToday = calendarSystem.isDateInToday(day)
+        let isSelected = calendarSystem.isDate(day, inSameDayAs: selected)
+        let dayLetter = day.formatted(.dateTime.weekday(.narrow))
+        let dayNumber = calendarSystem.component(.day, from: day)
 
-    private var header: some View {
-        HStack(spacing: 6) {
-            Text(selected.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                .font(DroppyUI.font(10.5, .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-
-            if !calendarSystem.isDateInToday(selected) {
-                Button {
-                    withAnimation(.easeOut(duration: 0.14)) { selected = Date() }
-                } label: {
-                    Text("Today")
-                        .font(DroppyUI.font(8, .semibold))
-                        .foregroundStyle(.white.opacity(0.65))
-                        .padding(.horizontal, 7)
-                        .frame(height: 17)
-                        .background(.white.opacity(0.06), in: Capsule())
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(DroppyPressStyle())
-                .modifier(HoverSheen(radius: 99, amount: 0.06))
+        return Button {
+            withAnimation(.easeOut(duration: 0.15)) { selected = day }
+        } label: {
+            VStack(spacing: 2) {
+                Text(dayLetter)
+                    .font(DroppyUI.font(7.5, .bold))
+                    .foregroundStyle(isSelected ? .white : DroppyUI.textTertiary)
+                Text("\(dayNumber)")
+                    .font(DroppyUI.font(10, isSelected ? .bold : .medium))
+                    .foregroundStyle(isSelected ? .white : (isToday ? accent : .white.opacity(0.8)))
+                Circle()
+                    .fill(isToday ? accent : Color.clear)
+                    .frame(width: 3, height: 3)
             }
-
-            Spacer(minLength: 6)
-
-            Button {
-                withAnimation(.easeOut(duration: 0.14)) { shiftWeek(-1) }
-            } label: {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 7.5, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.5))
-                    .frame(width: 17, height: 17)
-                    .background(.white.opacity(0.055), in: Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(DroppyPressStyle())
-            .modifier(HoverSheen(radius: 99, amount: 0.06))
-
-            Button {
-                withAnimation(.easeOut(duration: 0.14)) { shiftWeek(1) }
-            } label: {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 7.5, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.5))
-                    .frame(width: 17, height: 17)
-                    .background(.white.opacity(0.055), in: Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(DroppyPressStyle())
-            .modifier(HoverSheen(radius: 99, amount: 0.06))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 4)
+            .background(
+                isSelected ? Color.white.opacity(0.18) : Color.white.opacity(0.04),
+                in: RoundedRectangle(cornerRadius: 6)
+            )
         }
+        .buttonStyle(DroppyPressStyle())
     }
 
-    private var weekStrip: some View {
-        HStack(spacing: 3) {
-            ForEach(weekDays, id: \.self) { day in
-                let isToday = calendarSystem.isDateInToday(day)
-                let isSelected = calendarSystem.isDate(day, inSameDayAs: selected)
-                let hasEvents = calendar.hasEvents(on: day)
-
-                Button {
-                    withAnimation(.easeOut(duration: 0.14)) { selected = day }
-                } label: {
-                    VStack(spacing: 2) {
-                        Text(day.formatted(.dateTime.weekday(.narrow)).uppercased())
-                            .font(DroppyUI.font(7, .semibold))
-                            .foregroundStyle(isToday ? accent : .white.opacity(0.35))
-                        Text(day.formatted(.dateTime.day()))
-                            .font(.system(size: 10, weight: isSelected || isToday ? .bold : .medium, design: .rounded))
-                            .foregroundStyle(isToday || isSelected ? .white : .white.opacity(0.75))
-                        Circle()
-                            .fill(hasEvents ? (isToday ? accent : .white.opacity(0.55)) : .clear)
-                            .frame(width: 3, height: 3)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 38)
-                    .background {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(isSelected ? accent.opacity(0.22) : Color.white.opacity(0.035))
-                    }
-                    .overlay {
-                        if isSelected {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .strokeBorder(accent.opacity(0.45), lineWidth: 1)
-                        }
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(DroppyPressStyle())
-                .modifier(HoverSheen(radius: 8, amount: 0.05))
-            }
-        }
-    }
-
-    // MARK: Next up
-
-    private func nextCard(_ event: CalendarEntry) -> some View {
-        let color = Color(hex: event.colorHex ?? "#0A84FF")
-        let startsIn = event.start.timeIntervalSinceNow
-        let inProgress = event.start <= Date() && event.end > Date()
-        let countdown: String = {
-            if inProgress {
-                let remaining = Int(event.end.timeIntervalSinceNow / 60)
-                return remaining <= 1 ? "ending" : "ends in \(remaining)m"
-            }
-            guard calendarSystem.isDateInToday(selected) else {
-                return "at \(event.start.formatted(date: .omitted, time: .shortened))"
-            }
-            let minutes = Int(startsIn / 60)
-            if minutes <= 0 { return "now" }
-            if minutes < 60 { return "in \(minutes)m" }
-            if minutes < 24 * 60 { return "in \(minutes / 60)h \(minutes % 60)m" }
-            return "in \(minutes / (24 * 60))d"
-        }()
-
-        return HStack(spacing: 9) {
-            RoundedRectangle(cornerRadius: 2)
-                .fill(color)
-                .frame(width: 3, height: 34)
+    private func eventRow(_ event: CalendarEntry) -> some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(Color(hex: event.colorHex ?? "#3B82F6"))
+                .frame(width: 4, height: 4)
 
             VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 5) {
-                    Text(inProgress ? "ON NOW" : "NEXT")
-                        .font(DroppyUI.font(7, .bold))
-                        .tracking(0.5)
-                        .foregroundStyle(color)
-                    if !countdown.isEmpty {
-                        Text(countdown)
-                            .font(DroppyUI.font(8, .semibold))
-                            .foregroundStyle(.white.opacity(0.45))
-                    }
-                }
-                Text(event.title)
-                    .font(DroppyUI.font(11.5, .semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                Text(detail(event))
-                    .font(DroppyUI.font(8.5))
-                    .foregroundStyle(.white.opacity(0.45))
-                    .lineLimit(1)
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 7)
-        .background(DroppyUI.cardRaised, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(DroppyUI.stroke, lineWidth: 1)
-        }
-    }
-
-    // MARK: Schedule
-
-    private var schedule: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            if dayEvents.isEmpty {
-                VStack(spacing: 8) {
-                    Spacer(minLength: 0)
-                    HStack(spacing: 6) {
-                        Circle().fill(.white.opacity(0.25)).frame(width: 4, height: 4)
-                        Text("No classes — a free day.")
-                            .font(DroppyUI.font(9.5))
-                            .foregroundStyle(.white.opacity(0.45))
-                    }
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    Spacer(minLength: 0)
-                }
-                .frame(maxHeight: .infinity)
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 3) {
-                        if !allDayEvents.isEmpty {
-                            HStack(spacing: 5) {
-                                Text("ALL DAY")
-                                    .font(DroppyUI.font(7, .bold))
-                                    .foregroundStyle(.white.opacity(0.35))
-                                Text(allDayEvents.map(\.title).joined(separator: " · "))
-                                    .font(DroppyUI.font(9))
-                                    .foregroundStyle(.white.opacity(0.8))
-                                    .lineLimit(1)
-                            }
-                            .padding(.bottom, 1)
-                        }
-
-                        ForEach(listedEvents) { event in
-                            row(event)
-                        }
-                    }
-                }
-                .scrollIndicators(.hidden)
-                .frame(maxHeight: .infinity)
-            }
-        }
-        .frame(maxHeight: .infinity)
-    }
-
-    private func row(_ event: CalendarEntry) -> some View {
-        let color = Color(hex: event.colorHex ?? "#0A84FF")
-        let now = Date()
-        let isPast = event.end < now && calendarSystem.isDateInToday(selected)
-        let isNow = event.start <= now && event.end > now && calendarSystem.isDateInToday(selected)
-
-        return HStack(spacing: 7) {
-            Text(event.start.formatted(date: .omitted, time: .shortened))
-                .font(.system(size: 8, weight: .medium, design: .monospaced))
-                .foregroundStyle(isNow ? color : .white.opacity(0.4))
-                .frame(width: 38, alignment: .leading)
-
-            RoundedRectangle(cornerRadius: 1.5)
-                .fill(color)
-                .frame(width: 2.5, height: 18)
-
-            VStack(alignment: .leading, spacing: 0) {
                 Text(event.title)
                     .font(DroppyUI.font(9.5, .semibold))
-                    .foregroundStyle(.white.opacity(isPast ? 0.45 : 0.9))
+                    .foregroundStyle(.white)
                     .lineLimit(1)
-                if let location = event.location, !location.isEmpty {
-                    Text(location)
-                        .font(DroppyUI.font(8))
-                        .foregroundStyle(.white.opacity(isPast ? 0.25 : 0.4))
-                        .lineLimit(1)
+                if let loc = event.location, !loc.isEmpty {
+                    Text(loc)
+                        .font(DroppyUI.font(7.5))
+                        .foregroundStyle(DroppyUI.textTertiary)
                 }
             }
 
-            Spacer(minLength: 0)
+            Spacer()
 
-            if isNow {
-                Text("now")
-                    .font(DroppyUI.font(7.5, .semibold))
-                    .foregroundStyle(color)
-            }
+            Text("\(islandShortTime(event.start)) – \(islandShortTime(event.end))")
+                .font(DroppyUI.font(8))
+                .foregroundStyle(DroppyUI.textSecondary)
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 3)
-        .modifier(HoverRowStyle(base: isNow ? 0.06 : 0.03, radius: 6))
-        .opacity(isPast ? 0.75 : 1)
-        .onTapGesture {
-            NSWorkspace.shared.open(URL(string: "ical://")!)
-        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(Color.white.opacity(0.03), in: RoundedRectangle(cornerRadius: 6))
     }
 
-    // MARK: Access
-
-    private var accessMessage: some View {
-        VStack(spacing: 6) {
-            Text("Calendar access is off.")
-                .font(DroppyUI.font(9.5, .medium))
-                .foregroundStyle(.white.opacity(0.55))
-            Button {
-                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!)
-            } label: {
-                Text("Open Settings")
-                    .font(DroppyUI.font(8.5, .semibold))
-                    .foregroundStyle(.white.opacity(0.9))
-                    .padding(.horizontal, 9)
-                    .frame(height: 19)
-                    .background(accent.opacity(0.35), in: Capsule())
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(DroppyPressStyle())
-            .modifier(HoverSheen(radius: 99, amount: 0.08))
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 70)
-    }
-
-    // MARK: Helpers
-
-    private func detail(_ event: CalendarEntry) -> String {
-        var parts = [timeRange(event)]
-        if let location = event.location, !location.isEmpty {
-            parts.append(location)
-        }
-        return parts.joined(separator: " · ")
-    }
-
-    private func timeRange(_ event: CalendarEntry) -> String {
-        let start = event.start.formatted(date: .omitted, time: .shortened)
-        let end = event.end.formatted(date: .omitted, time: .shortened)
-        return "\(start) – \(end)"
-    }
-
-    private func shiftWeek(_ delta: Int) {
-        guard let next = calendarSystem.date(byAdding: .weekOfYear, value: delta, to: selected) else { return }
-        selected = next
-    }
-
-    static func monday(of date: Date) -> Date {
-        var calendar = Calendar.current
-        calendar.firstWeekday = 2
-        return calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? date
+    private static func monday(of date: Date) -> Date {
+        let cal = Calendar.current
+        var comps = cal.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
+        comps.weekday = 2
+        return cal.date(from: comps) ?? date
     }
 }

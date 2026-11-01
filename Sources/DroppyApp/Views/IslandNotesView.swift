@@ -17,87 +17,113 @@ struct IslandNotesView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Notes & to-dos")
-                        .font(DroppyUI.font(16, .semibold))
-                        .tracking(-0.4)
-                    Text("Clear your head. Keep what matters.")
-                        .font(DroppyUI.font(10))
-                        .foregroundStyle(DroppyUI.textSecondary)
-                }
-                Spacer()
-                TagPill(text: "\(store.notes.filter { !$0.isCompleted }.count) to do", tint: store.accentColor)
-            }
-            .padding(.bottom, 4)
-            HStack(spacing: 8) {
-                Image(systemName: "plus").font(.system(size: 11, weight: .medium)).foregroundStyle(DroppyUI.textTertiary)
-                TextField("Add a note or to-do…", text: $draft)
-                    .textFieldStyle(.plain)
-                    .font(DroppyUI.font(12))
-                    .focused($editing, equals: .draft)
-                    .onSubmit(addNote)
-                    .accessibilityLabel("New note or to-do")
-                Button { important.toggle() } label: {
-                    Image(systemName: important ? "star.fill" : "star")
-                        .foregroundStyle(important ? DroppyUI.amber : DroppyUI.textSecondary)
-                        .frame(width: 26, height: 28)
-                }
-                .help("Mark new note as important")
-                .accessibilityLabel("Mark new note as important")
-                Button(action: addNote) {
-                    Text("Add")
-                        .font(DroppyUI.font(10, .semibold))
-                        .foregroundStyle(DroppyUI.text)
-                        .padding(.horizontal, 12)
-                        .frame(height: 28)
-                        .background(store.accentColor.opacity(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.20 : 0.75), in: RoundedRectangle(cornerRadius: 8))
-                        .modifier(HoverSheen(radius: 8, amount: 0.10))
-                }
-                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .help("Add note")
-                .accessibilityLabel("Add note")
-            }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 7)
-            .background(DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: 12))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(editing != nil ? store.accentColor.opacity(0.55) : DroppyUI.stroke, lineWidth: 1)
-            }
-
-            if store.notes.isEmpty {
+        IslandPageTemplate(
+            icon: "note.text",
+            iconTint: Color(hex: 0xFBBF24),
+            title: "Notes & To-Dos",
+            subtitle: "\(store.notes.filter { !$0.isCompleted }.count) pending \u{00B7} \(store.starredNotes.count) starred",
+            trailingHeader: {
+                TagPill(text: "\(store.notes.filter { !$0.isCompleted }.count) to do", tint: Color(hex: 0xFBBF24))
+            },
+            hero: {
                 VStack(spacing: 8) {
-                    Spacer(minLength: 0)
-                    Image(systemName: "square.and.pencil")
-                        .font(.system(size: 24, weight: .light))
-                        .foregroundStyle(store.accentColor)
-                    Text("A little room to think")
-                        .font(DroppyUI.font(13, .medium))
-                    Text("Add your first thought above. Star it to keep it beside the notch.")
-                        .font(DroppyUI.font(10))
-                        .foregroundStyle(DroppyUI.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: 270)
-                    Spacer(minLength: 0)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: 7) {
-                        ForEach(orderedIDs, id: \.self) { id in
-                            noteRow(id)
+                    // Quick Note Composer
+                    HStack(spacing: 6) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(DroppyUI.textTertiary)
+
+                        TextField("Add a note or to-do…", text: $draft)
+                            .textFieldStyle(.plain)
+                            .font(DroppyUI.font(10.5))
+                            .focused($editing, equals: .draft)
+                            .onSubmit(addNote)
+
+                        Button { important.toggle() } label: {
+                            Image(systemName: important ? "star.fill" : "star")
+                                .font(.system(size: 9.5))
+                                .foregroundStyle(important ? DroppyUI.amber : DroppyUI.textTertiary)
+                                .frame(width: 22, height: 22)
                         }
+
+                        Button(action: addNote) {
+                            Text("Add")
+                                .font(DroppyUI.font(9, .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(
+                                    store.accentColor.opacity(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.25 : 0.85),
+                                    in: Capsule()
+                                )
+                        }
+                        .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+
+                    // Pinned / Active Note Spotlight
+                    if let pinned = store.pinnedNote {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "pin.fill")
+                                    .font(.system(size: 7.5))
+                                    .foregroundStyle(Color(hex: 0xFBBF24))
+                                Text("PINNED NOTE")
+                                    .font(DroppyUI.font(7, .bold))
+                                    .tracking(0.7)
+                                    .foregroundStyle(Color(hex: 0xFBBF24))
+                            }
+                            Text(pinned.text)
+                                .font(DroppyUI.font(10, .medium))
+                                .foregroundStyle(.white)
+                                .lineLimit(2)
+                        }
+                        .padding(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(hex: 0xFBBF24).opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                    } else {
+                        VStack(spacing: 3) {
+                            Spacer(minLength: 0)
+                            Text("Star any note to pin it here")
+                                .font(DroppyUI.font(9))
+                                .foregroundStyle(DroppyUI.textTertiary)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
-                .scrollIndicators(.hidden)
-                .frame(maxHeight: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            },
+            secondary: {
+                if store.notes.isEmpty {
+                    VStack(spacing: 6) {
+                        Spacer(minLength: 0)
+                        Image(systemName: "square.and.pencil")
+                            .font(.system(size: 24, weight: .light))
+                            .foregroundStyle(Color(hex: 0xFBBF24).opacity(0.8))
+                        Text("No notes saved")
+                            .font(DroppyUI.font(11, .semibold))
+                            .foregroundStyle(.white)
+                        Text("Add your thoughts or to-dos in the field above")
+                            .font(DroppyUI.font(9))
+                            .foregroundStyle(DroppyUI.textTertiary)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        VStack(spacing: 5) {
+                            ForEach(orderedIDs, id: \.self) { id in
+                                noteRow(id)
+                            }
+                        }
+                    }
+                    .frame(maxHeight: .infinity)
+                }
             }
-        }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .foregroundStyle(DroppyUI.text)
-        .buttonStyle(DroppyPressStyle())
+        )
         .onChange(of: editing) { _, value in
             island.isEditingNotes = value != nil
             island.lastInteraction = Date()
@@ -110,90 +136,51 @@ struct IslandNotesView: View {
         if let note = store.notes.first(where: { $0.id == id }) {
             HStack(spacing: 8) {
                 Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                        store.updateNote(id: id) { $0.isCompleted.toggle() }
-                    }
+                    store.toggleNoteCompleted(id)
                 } label: {
                     Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
-                        .contentTransition(.symbolEffect(.replace))
-                        .font(.system(size: 16, weight: .light))
-                        .foregroundStyle(note.isCompleted ? DroppyUI.mint : DroppyUI.textSecondary)
-                        .frame(width: 24, height: 30)
-                }
-                .accessibilityLabel(note.isCompleted ? "Mark incomplete" : "Complete to-do")
-                VStack(alignment: .leading, spacing: 4) {
-                    if store.pinnedNote?.id == note.id {
-                        Text("PINNED TO ISLAND")
-                            .font(DroppyUI.font(7, .semibold))
-                            .tracking(1)
-                            .foregroundStyle(store.accentColor)
-                    }
-                    TextField("Note", text: Binding(
-                        get: { store.notes.first(where: { $0.id == id })?.text ?? "" },
-                        set: { text in store.updateNote(id: id) { $0.text = text } }
-                    ))
-                        .textFieldStyle(.plain)
-                        .font(DroppyUI.font(12))
-                        .strikethrough(note.isCompleted)
-                        .foregroundStyle(note.isCompleted ? DroppyUI.textTertiary : DroppyUI.text)
-                        .focused($editing, equals: .note(id))
-                }
-                if note.isImportant && !note.isCompleted {
-                    Button { store.pinnedNoteID = note.id } label: {
-                        Image(systemName: store.pinnedNote?.id == note.id ? "pin.fill" : "pin")
-                            .symbolEffect(.bounce, value: store.pinnedNote?.id == note.id)
-                            .font(.system(size: 10))
-                            .foregroundStyle(store.pinnedNote?.id == note.id ? store.accentColor : DroppyUI.textTertiary)
-                            .frame(width: 23, height: 28)
-                    }
-                    .accessibilityLabel("Pin note to island")
-                    .help("Show this note beside the notch")
-                }
-                Button { store.updateNote(id: id) { $0.isImportant.toggle() } } label: {
-                    Image(systemName: note.isImportant ? "star.fill" : "star")
-                        .symbolEffect(.bounce, value: note.isImportant)
                         .font(.system(size: 11))
-                        .foregroundStyle(note.isImportant ? DroppyUI.amber : DroppyUI.textTertiary)
-                        .frame(width: 23, height: 28)
+                        .foregroundStyle(note.isCompleted ? DroppyUI.mint : DroppyUI.textTertiary)
                 }
-                .accessibilityLabel("Toggle important")
-                .help("Star to keep this note beside the notch")
-                Menu {
-                    Button("Delete note", role: .destructive) {
-                        withAnimation(.easeOut(duration: 0.2)) { store.deleteNote(id: id) }
-                    }
+                .buttonStyle(DroppyPressStyle())
+
+                Text(note.text)
+                    .font(DroppyUI.font(9.5))
+                    .strikethrough(note.isCompleted)
+                    .foregroundStyle(note.isCompleted ? DroppyUI.textTertiary : .white)
+                    .lineLimit(1)
+
+                Spacer(minLength: 0)
+
+                Button {
+                    store.toggleNoteImportant(id)
                 } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 12))
-                        .foregroundStyle(DroppyUI.textSecondary)
-                        .frame(width: 22, height: 28)
+                    Image(systemName: note.isImportant ? "star.fill" : "star")
+                        .font(.system(size: 9))
+                        .foregroundStyle(note.isImportant ? DroppyUI.amber : DroppyUI.textTertiary)
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .accessibilityLabel("Note actions")
+                .buttonStyle(DroppyPressStyle())
+
+                Button {
+                    store.deleteNote(id: id)
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 8))
+                        .foregroundStyle(DroppyUI.textTertiary)
+                }
+                .buttonStyle(DroppyPressStyle())
             }
-            .padding(.horizontal, 9)
-            .frame(minHeight: 50)
-            .background(store.pinnedNote?.id == note.id ? store.accentColor.opacity(0.07) : .clear,
-                        in: RoundedRectangle(cornerRadius: 12))
-            .modifier(HoverRowStyle(base: 0.025, hover: 0.06, radius: 12))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(store.pinnedNote?.id == note.id ? store.accentColor.opacity(0.2) : DroppyUI.stroke.opacity(0.45), lineWidth: 1)
-                    .allowsHitTesting(false)
-            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
         }
     }
 
     private func addNote() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-            store.notes.append(IslandNote(text: text, isImportant: important))
-        }
+        store.addNote(text: text, isImportant: important)
         draft = ""
         important = false
-        island.lastInteraction = Date()
     }
 }
