@@ -1,0 +1,139 @@
+import AppKit
+import Foundation
+import SwiftUI
+
+/// Small shared state for the island: sound preference, accent colour, finish,
+/// system awake state and preferences. The app is notch-only, so there is no window-level state here.
+@MainActor
+final class DroppyStore: ObservableObject {
+    private let defaults: UserDefaults
+
+    @Published var soundEnabled: Bool {
+        didSet { defaults.set(soundEnabled, forKey: "soundEnabled") }
+    }
+    @Published var accentHex: String {
+        didSet { defaults.set(accentHex, forKey: "accentHex") }
+    }
+    @Published var finish: IslandFinish {
+        didSet { defaults.set(finish.rawValue, forKey: "islandFinish") }
+    }
+
+    @Published var notes: [IslandNote] {
+        didSet {
+            if let data = try? JSONEncoder().encode(notes) {
+                defaults.set(data, forKey: "islandNotes.v1")
+            }
+        }
+    }
+
+    @Published var menuIcon: IslandMenuIcon {
+        didSet { defaults.set(menuIcon.rawValue, forKey: "islandMenuIcon") }
+    }
+    @Published var showPinnedNote: Bool {
+        didSet { defaults.set(showPinnedNote, forKey: "showPinnedNote") }
+    }
+    @Published var hoverToExpand: Bool {
+        didSet { defaults.set(hoverToExpand, forKey: "hoverToExpand") }
+    }
+    @Published var stayAwakeEnabled: Bool {
+        didSet {
+            defaults.set(stayAwakeEnabled, forKey: "stayAwakeEnabled")
+            AwakeService.shared.setActive(stayAwakeEnabled)
+        }
+    }
+    @Published var launchAtLogin: Bool {
+        didSet {
+            defaults.set(launchAtLogin, forKey: "launchAtLogin")
+            LaunchAtLoginService.shared.setEnabled(launchAtLogin)
+        }
+    }
+    @Published var pinnedNoteID: UUID? {
+        didSet { defaults.set(pinnedNoteID?.uuidString, forKey: "pinnedNoteID") }
+    }
+    /// Homework the user has ticked off, by timetable entry ID. Droppy never
+    /// writes back to StudyEnhanced or Canvas; this is local only.
+    @Published private(set) var completedHomework: Set<String> {
+        didSet { defaults.set(Array(completedHomework).sorted(), forKey: "homeworkDone.v1") }
+    }
+
+    func isDone(_ homework: CalendarEntry) -> Bool {
+        completedHomework.contains(homework.id)
+    }
+
+    func toggleDone(_ homework: CalendarEntry) {
+        if completedHomework.contains(homework.id) {
+            completedHomework.remove(homework.id)
+        } else {
+            completedHomework.insert(homework.id)
+        }
+    }
+
+    /// Homework still to do, soonest first.
+    func pendingHomework(_ homework: [CalendarEntry]) -> [CalendarEntry] {
+        homework.filter { !completedHomework.contains($0.id) }
+    }
+
+    /// Existing starred notes become eligible without changing their saved format.
+    var pinnedNote: IslandNote? {
+        guard showPinnedNote else { return nil }
+        let eligible = notes.filter {
+            $0.isImportant && !$0.isCompleted && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        return eligible.first { $0.id == pinnedNoteID } ?? eligible.first
+    }
+
+    func compactExtraWidth(hasPhysicalNotch: Bool, isPlaying: Bool) -> CGFloat {
+        if SystemStatsService.shared.isChargingHUDActive {
+            return hasPhysicalNotch ? 240 : 180
+        }
+        return pinnedNote != nil && !isPlaying ? 320 : (hasPhysicalNotch ? 168 : 96)
+    }
+
+    var accentColor: Color { DroppyPalette.color(accentHex) }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        soundEnabled = defaults.object(forKey: "soundEnabled") as? Bool ?? true
+        menuIcon = IslandMenuIcon(rawValue: defaults.string(forKey: "islandMenuIcon") ?? "") ?? .stack
+        showPinnedNote = defaults.object(forKey: "showPinnedNote") as? Bool ?? true
+        hoverToExpand = defaults.object(forKey: "hoverToExpand") as? Bool ?? true
+        stayAwakeEnabled = defaults.object(forKey: "stayAwakeEnabled") as? Bool ?? false
+        launchAtLogin = defaults.object(forKey: "launchAtLogin") as? Bool ?? false
+        pinnedNoteID = defaults.string(forKey: "pinnedNoteID").flatMap(UUID.init(uuidString:))
+        completedHomework = Set(defaults.stringArray(forKey: "homeworkDone.v1") ?? [])
+        notes = defaults.data(forKey: "islandNotes.v1")
+            .flatMap { try? JSONDecoder().decode([IslandNote].self, from: $0) } ?? []
+        accentHex = defaults.string(forKey: "accentHex") ?? DroppyPalette.defaultAccent
+        finish = IslandFinish(rawValue: defaults.string(forKey: "islandFinish") ?? "") ?? .dynamic
+
+        if stayAwakeEnabled {
+            AwakeService.shared.setActive(true)
+        }
+    }
+
+    func toggleStayAwake() {
+        stayAwakeEnabled.toggle()
+        playFeedback("Pop")
+    }
+
+    func updateNote(id: UUID, _ update: (inout IslandNote) -> Void) {
+        guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
+        update(&notes[index])
+    }
+
+    func deleteNote(id: UUID) {
+        notes.removeAll { $0.id == id }
+    }
+
+    func playFeedback(_ name: String) {
+        guard soundEnabled else { return }
+        NSSound(named: NSSound.Name(name))?.play()
+    }
+}
+
+struct IslandNote: Identifiable, Codable {
+    var id = UUID()
+    var text: String
+    var isImportant = false
+    var isCompleted = false
+}

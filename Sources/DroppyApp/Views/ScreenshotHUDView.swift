@@ -1,0 +1,112 @@
+import AppKit
+import SwiftUI
+
+public struct ScreenshotHUDView: View {
+    @ObservedObject var monitor = ScreenshotMonitorService.shared
+
+    public init() {}
+
+    public var body: some View {
+        HStack(spacing: 12) {
+            // Thumbnail
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color(hex: 0x1E1E22))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
+                    )
+
+                if let img = monitor.latestScreenshot?.image {
+                    Image(nsImage: img)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 44, height: 44)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                } else {
+                    Image(systemName: "photo")
+                        .font(.system(size: 18))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+            }
+            .frame(width: 44, height: 44)
+
+            // Text Info
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Screenshot")
+                    .font(DroppyUI.font(13, .bold))
+                    .foregroundStyle(.white)
+
+                Text(monitor.latestScreenshot?.filename ?? "Screenshot.png")
+                    .font(DroppyUI.font(9))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 4)
+
+            // Action Buttons: Text, Pin, Shelf, Copy, ✕
+            HStack(spacing: 6) {
+                pillButton(monitor.isExtractingText ? "Extracting..." : "Text") {
+                    monitor.extractText()
+                }
+
+                pillButton("Pin") {
+                    monitor.pinScreenshot()
+                }
+
+                pillButton("Shelf") {
+                    monitor.dismiss()
+                }
+
+                // Copy button (prominent white)
+                Button {
+                    monitor.copyToPasteboard()
+                } label: {
+                    Text("Copy")
+                        .font(DroppyUI.font(10, .bold))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
+                        .background(Color.white, in: Capsule())
+                }
+                .buttonStyle(DroppyPressStyle())
+
+                // Close button
+                Button {
+                    monitor.dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .frame(width: 24, height: 24)
+                        .background(Color.white.opacity(0.08), in: Circle())
+                }
+                .buttonStyle(DroppyPressStyle())
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(Color(hex: 0x0E0F12).opacity(0.96))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
+                )
+                .shadow(color: .black.opacity(0.6), radius: 16, y: 6)
+        )
+    }
+
+    private func pillButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(DroppyUI.font(9.5, .medium))
+                .foregroundStyle(.white.opacity(0.85))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Color.white.opacity(0.1), in: Capsule())
+        }
+        .buttonStyle(DroppyPressStyle())
+    }
+}

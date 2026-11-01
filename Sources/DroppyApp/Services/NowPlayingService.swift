@@ -1,0 +1,349 @@
+import AppKit
+import Foundation
+import SwiftUI
+
+/// Shared now-playing state for Music and Spotify.
+/// Polls with osascript on a background process so the UI thread never blocks.
+/// Only queries an app that is already running, because `tell application` would launch it.
+@MainActor
+final class NowPlayingService: ObservableObject {
+    static let shared = NowPlayingService()
+
+    @Published private(set) var trackName = "Nothing playing"
+    @Published private(set) var artistName = "Open Music or Spotify"
+    @Published private(set) var isPlaying = false
+    @Published private(set) var source: String?
+    @Published private(set) var elapsed: TimeInterval = 0
+    @Published private(set) var duration: TimeInterval = 0
+    @Published private(set) var volume: Double = 0.5
+    private var volumeUpdateTask: Task<Void, Never>?
+    private var volumeRevision = 0
+    @Published private(set) var errorMessage: String?
+    @Published private(set) var artwork: NSImage?
+    @Published private(set) var artworkTint: Color?
+
+    private var timer: Timer?
+    private var pollInterval: TimeInterval = 10
+    private var inFlight = false
+    private var refreshPending = false
+    private var commandRevision = 0
+    private var artworkKey: String?
+    private var appIconCache: [String: NSImage] = [:]
+    private var launchObserver: NSObjectProtocol?
+
+    typealias ScriptExecutor = (String, @escaping @MainActor (String?) -> Void) -> Void
+    private let scriptExecutor: ScriptExecutor?
+    private let playersProvider: (() -> [String])?
+    private let automaticallyPoll: Bool
+
+    init(automaticallyPoll: Bool = true, playerProvider: (() -> String?)? = nil, playersProvider: (() -> [String])? = nil, scriptExecutor: ScriptExecutor? = nil) {
+        self.automaticallyPoll = automaticallyPoll
+        if let playersProvider {
+            self.playersProvider = playersProvider
+        } else if let playerProvider {
+            self.playersProvider = { playerProvider().map { [$0] } ?? [] }
+        } else {
+            self.playersProvider = nil
+        }
+        self.scriptExecutor = scriptExecutor
+        guard automaticallyPoll else { return }
+        schedule(10)
+        refresh()
+
+        // Poll immediately when a supported player is launched.
+        launchObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didLaunchApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  app.bundleIdentifier == "com.spotify.client" || app.bundleIdentifier == "com.apple.Music" else {
+                return
+            }
+            Task { @MainActor in self?.refresh() }
+        }
+    }
+
+    /// Adaptive polling: fast while playing, slow while paused, very slow when idle.
+    private func schedule(_ interval: TimeInterval) {
+        timer?.invalidate()
+        pollInterval = interval
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.refresh() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    private func adjustPolling() {
+        guard automaticallyPoll else { return }
+        let next: TimeInterval = source == nil ? 10 : (isPlaying ? 1.5 : 4)
+        if abs(next - pollInterval) > 0.1 {
+            schedule(next)
+        }
+    }
+
+    /// Kept for source compatibility with views that start and stop on appear.
+    func start() { refresh() }
+    func stop() {}
+
+    /// The icon of the app that is playing, cached per source.
+    func sourceIcon(for source: String) -> NSImage? {
+        if let cached = appIconCache[source] { return cached }
+        let bundleID = source == "Spotify" ? "com.spotify.client" : "com.apple.Music"
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
+            return nil
+        }
+        let icon = NSWorkspace.shared.icon(forFile: url.path)
+        icon.size = NSSize(width: 32, height: 32)
+        appIconCache[source] = icon
+        return icon
+    }
+
+    var progress: Double {
+        guard duration > 0 else { return 0 }
+        return min(1, max(0, elapsed / duration))
+    }
+
+    func playPause() { send("playpause") }
+    func next() { send("next track") }
+    func previous() { send("previous track") }
+
+    func setVolume(_ fraction: Double) {
+        guard let app = source, fraction.isFinite else { return }
+        volume = min(1, max(0, fraction))
+        let target = Int((volume * 100).rounded())
+        volumeUpdateTask?.cancel()
+        volumeRevision += 1
+        let revision = volumeRevision
+        volumeUpdateTask = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
+            guard let self else { return }
+            self.commandRevision += 1
+            self.run("tell application \"\(app)\" to set sound volume to \(target)") { [weak self] in
+                guard let self, self.volumeRevision == revision else { return }
+                self.volumeUpdateTask = nil
+                self.refresh()
+            }
+        }
+    }
+
+    func seek(toFraction fraction: Double) {
+        guard let app = source, duration > 0, fraction.isFinite else { return }
+        commandRevision += 1
+        let target = duration * min(1, max(0, fraction))
+        run("tell application \"\(app)\" to set player position to \(target)") { [weak self] in self?.refresh() }
+    }
+
+    private func send(_ command: String) {
+        guard let app = source else { return }
+        commandRevision += 1
+        run("tell application \"\(app)\" to \(command)") { [weak self] in
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(250))
+                self?.refresh()
+            }
+        }
+    }
+
+    func refresh() {
+        guard !inFlight else { refreshPending = true; return }
+        defer { adjustPolling() }
+        let running = runningPlayers()
+        guard !running.isEmpty else {
+            clearTrack(source: nil)
+            return
+        }
+
+        inFlight = true
+        let revision = commandRevision
+        // Ask the app we're already showing first, so a paused source stays put,
+        // but switch when another running player is the one actually playing.
+        var ordered = running
+        if let source, let index = ordered.firstIndex(of: source) {
+            ordered.insert(ordered.remove(at: index), at: 0)
+        }
+        poll(ordered, fallback: nil, revision: revision)
+    }
+
+    private func trackScript(for app: String) -> String {
+        """
+        tell application "\(app)"
+            if player state is stopped then return ""
+            set t to current track
+            return (name of t) & "|||" & (artist of t) & "|||" & (player state as string) & "|||" & (player position as string) & "|||" & ((duration of t) as string) & "|||" & (sound volume as string)
+        end tell
+        """
+    }
+
+    private static func reportsPlaying(_ output: String?) -> Bool {
+        guard let parts = output?.components(separatedBy: "|||"), parts.count >= 3 else { return false }
+        return parts[2].lowercased() == "playing"
+    }
+
+    private func poll(_ apps: [String], fallback: (app: String, output: String)?, revision: Int) {
+        let app = apps[0]
+        execute(trackScript(for: app)) { [weak self] output in
+            guard let self else { return }
+            let remaining = Array(apps.dropFirst())
+            if !remaining.isEmpty, !Self.reportsPlaying(output) {
+                let paused = (output?.isEmpty == false) ? (app: app, output: output!) : nil
+                self.poll(remaining, fallback: fallback ?? paused, revision: revision)
+                return
+            }
+            if Self.reportsPlaying(output) || fallback == nil {
+                self.apply(output, from: app, revision: revision)
+            } else if let fallback {
+                self.apply(fallback.output, from: fallback.app, revision: revision)
+            }
+        }
+    }
+
+    private func apply(_ output: String?, from app: String, revision: Int) {
+        inFlight = false
+        defer {
+            adjustPolling()
+            if refreshPending {
+                refreshPending = false
+                refresh()
+            }
+        }
+        guard revision == commandRevision else { refreshPending = true; return }
+        guard let output, !output.isEmpty else {
+            clearTrack(source: app)
+            return
+        }
+        let parts = output.components(separatedBy: "|||")
+        guard parts.count == 5 || parts.count == 6 else { clearTrack(source: app); return }
+        if parts.count == 6, volumeUpdateTask == nil {
+            let volume = min(1, Self.seconds(parts[5]) / 100)
+            if self.volume != volume { self.volume = volume }
+        }
+        let rawDuration = Self.seconds(parts[4])
+        if source != app { source = app }
+        if trackName != parts[0] { trackName = parts[0] }
+        if artistName != parts[1] { artistName = parts[1] }
+        let playing = parts[2].lowercased() == "playing"
+        if isPlaying != playing { isPlaying = playing }
+        let elapsed = Self.seconds(parts[3])
+        if self.elapsed != elapsed { self.elapsed = elapsed }
+        // Spotify reports duration in milliseconds, Music in seconds.
+        let duration = app == "Spotify" ? rawDuration / 1000 : rawDuration
+        if self.duration != duration { self.duration = duration }
+        if errorMessage != nil { errorMessage = nil }
+
+        let key = "\(app)|\(parts[0])|\(parts[1])"
+        if key != artworkKey {
+            artworkKey = key
+            updateArtwork(nil)
+            loadArtwork(app: app, key: key)
+        }
+    }
+
+    static func seconds(_ text: String) -> Double {
+        guard let value = Double(text.replacingOccurrences(of: ",", with: ".")), value.isFinite else { return 0 }
+        return max(0, value)
+    }
+
+    private func clearTrack(source: String?) {
+        if self.source != source {
+            volumeUpdateTask?.cancel()
+            volumeUpdateTask = nil
+        }
+        if self.source != source { self.source = source }
+        if isPlaying { isPlaying = false }
+        if trackName != "Nothing playing" { trackName = "Nothing playing" }
+        if artistName != "Open Music or Spotify" { artistName = "Open Music or Spotify" }
+        if elapsed != 0 { elapsed = 0 }
+        if duration != 0 { duration = 0 }
+        if artwork != nil { updateArtwork(nil) }
+        artworkKey = nil
+        if source == nil { errorMessage = nil }
+    }
+
+    private func updateArtwork(_ image: NSImage?) {
+        artwork = image
+        artworkTint = image.map { Color(nsColor: $0.droppyAverageColor) }
+    }
+
+    /// Spotify exposes an artwork URL. Music exposes raw image data, which is written to a temp file.
+    private func loadArtwork(app: String, key: String) {
+        if app == "Spotify" {
+            execute("tell application \"Spotify\" to return artwork url of current track", reportsErrors: false) { [weak self] urlString in
+                guard let self, self.artworkKey == key, let urlString, let url = URL(string: urlString) else { return }
+                Task { @MainActor in
+                    guard let result = try? await URLSession.shared.data(from: url),
+                          let image = NSImage(data: result.0), self.artworkKey == key else { return }
+                    self.updateArtwork(image)
+                }
+            }
+        } else {
+            let path = (NSTemporaryDirectory() as NSString).appendingPathComponent("droppy-artwork-\(UUID().uuidString).bin")
+            let script = """
+            tell application "Music"
+                set d to raw data of artwork 1 of current track
+                set fh to open for access POSIX file "\(path)" with write permission
+                set eof of fh to 0
+                write d to fh
+                close access fh
+                return "ok"
+            end tell
+            """
+            execute(script, reportsErrors: false) { [weak self] result in
+                defer { try? FileManager.default.removeItem(atPath: path) }
+                guard let self, result == "ok", self.artworkKey == key else { return }
+                self.updateArtwork(NSImage(contentsOfFile: path))
+            }
+        }
+    }
+
+    /// Supported players that are already running (never launches one).
+    private func runningPlayers() -> [String] {
+        if let playersProvider { return playersProvider() }
+        let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        var players: [String] = []
+        if running.contains("com.spotify.client") { players.append("Spotify") }
+        if running.contains("com.apple.Music") { players.append("Music") }
+        return players
+    }
+
+    private func run(_ script: String, completion: @escaping @MainActor () -> Void) {
+        execute(script) { _ in
+            Task { @MainActor in completion() }
+        }
+    }
+
+    private func execute(_ script: String, reportsErrors: Bool = true, completion: @escaping @MainActor (String?) -> Void) {
+        if let scriptExecutor { scriptExecutor(script, completion); return }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        process.arguments = ["-e", script]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        // Drain stdout while the child runs: waiting for termination first can
+        // deadlock when metadata exceeds the pipe buffer. Bound hung players too.
+        DispatchQueue.global(qos: .utility).async {
+            do {
+                try process.run()
+                let timeout = DispatchWorkItem { if process.isRunning { process.terminate() } }
+                DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 8, execute: timeout)
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                process.waitUntilExit()
+                timeout.cancel()
+                let output = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+                let success = process.terminationStatus == 0
+                Task { @MainActor in
+                    let message = "Unable to control player. Check Music & Spotify automation access."
+                    if !success, reportsErrors, self.errorMessage != message { self.errorMessage = message }
+                    completion(success ? output : nil)
+                }
+            } catch {
+                Task { @MainActor in
+                    if reportsErrors, self.errorMessage != "Unable to contact player" { self.errorMessage = "Unable to contact player" }
+                    completion(nil)
+                }
+            }
+        }
+    }
+}

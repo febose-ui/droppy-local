@@ -1,0 +1,19 @@
+# Xcode / Swift
+.build/
+build/
+DerivedData/
+*.xcuserstate
+project.xcworkspace/
+xcuserdata/
+
+# Node
+node_modules/
+dist/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Temp / Snapshots
+/tmp/

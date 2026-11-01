@@ -1,0 +1,172 @@
+import Foundation
+
+/// Reads the school timetable that StudyEnhanced keeps in its local WebKit
+/// storage. Read-only: Droppy never writes to another app's data.
+actor TimetableSource {
+    static let shared = TimetableSource()
+
+    private(set) var events: [CalendarEntry] = []
+    private(set) var available = false
+    private var lastLoaded: Date?
+
+    private let storagePaths: [String]?
+
+    init(storagePaths: [String]? = nil) { self.storagePaths = storagePaths }
+
+    private let key = "cadence_curated_schedule_v11"
+    private let includedCategories: Set<String> = [
+        "sch-tutor-time", "sch-computer-science", "sch-geography",
+        "sch-global-perspectives", "sch-maths", "sch-year-group",
+        "sch-rise", "sch-break", "sch-lunch", "sch-free",
+        "exams", "canvas-homework", "tutor",
+    ]
+
+    private let colours: [String: String] = [
+        "sch-tutor-time": "#3B5BDB",
+        "sch-computer-science": "#0A84FF",
+        "sch-geography": "#32D74B",
+        "sch-global-perspectives": "#FF9F0A",
+        "sch-maths": "#8B5CF6",
+        "sch-year-group": "#64D2FF",
+        "sch-rise": "#FF453A",
+        "sch-break": "#5E5CE6",
+        "sch-lunch": "#FF2D92",
+        "sch-free": "#D4B106",
+        "exams": "#FF453A",
+        "canvas-homework": "#FF9F0A",
+        "tutor": "#AF52DE",
+    ]
+
+    func reloadIfNeeded() {
+        if let lastLoaded, Date().timeIntervalSince(lastLoaded) < 20 { return }
+        lastLoaded = Date()
+
+        guard let data = readValue() else {
+            available = false
+            events = []
+            return
+        }
+
+        guard let text = StudyEnhancedStorage.text(from: data),
+              let parsed = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [[String: Any]] else {
+            available = false
+            events = []
+            return
+        }
+
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+
+        var loaded: [CalendarEntry] = []
+        for item in parsed {
+            guard let date = item["date"] as? String,
+                  let startTime = item["startTime"] as? String,
+                  let category = item["category"] as? String,
+                  includedCategories.contains(category) else { continue }
+            guard let start = formatter.date(from: "\(date) \(startTime)") else { continue }
+
+            let endTime = item["endTime"] as? String ?? startTime
+            let end = formatter.date(from: "\(date) \(endTime)") ?? start.addingTimeInterval(3600)
+            let title = (item["title"] as? String ?? "Untitled").trimmingCharacters(in: .whitespacesAndNewlines)
+            let location = (item["location"] as? String)?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+
+            loaded.append(CalendarEntry(
+                id: item["id"] as? String ?? UUID().uuidString,
+                title: clean(title),
+                start: start,
+                end: end,
+                isAllDay: false,
+                calendarName: "School",
+                colorHex: colours[category] ?? "#0A84FF",
+                location: (location?.isEmpty ?? true) ? nil : location,
+                category: category,
+                link: (item["link"] as? String).flatMap(URL.init(string:))
+            ))
+        }
+
+        events = loaded.sorted { $0.start < $1.start }
+        available = true
+    }
+
+    func events(from start: Date, to end: Date) -> [CalendarEntry] {
+        reloadIfNeeded()
+        return events.filter { ($0.end > start || $0.start >= start) && $0.start < end }
+    }
+
+    func upcomingHomework(days: Int = 10) -> [CalendarEntry] {
+        reloadIfNeeded()
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        guard let end = calendar.date(byAdding: .day, value: days, to: today) else { return [] }
+        return events
+            .filter {
+                $0.category == "canvas-homework"
+                    && !Self.isSupportSession($0.title)
+                    && $0.start >= today
+                    && $0.start < end
+            }
+            .sorted { $0.start < $1.start }
+    }
+
+    /// Canvas files timetabled support lessons ("Mathematics support lesson",
+    /// "A-Level support session") under homework. They are lessons, not
+    /// assignments, so the island never lists them as work.
+    private static func isSupportSession(_ title: String) -> Bool {
+        let lowered = title.lowercased()
+        return lowered.contains("support lesson") || lowered.contains("support session")
+    }
+
+    private func clean(_ title: String) -> String {
+        let scalars = title.unicodeScalars.drop { !CharacterSet.alphanumerics.contains($0) && !$0.isASCII }
+        let trimmed = String(String.UnicodeScalarView(scalars))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? title : trimmed
+    }
+
+    // MARK: Storage
+
+    private func readValue() -> Data? {
+        for path in databasePaths() where !path.isEmpty {
+            if let data = query(path: path) { return data }
+        }
+        return nil
+    }
+
+    private func databasePaths() -> [String] {
+        if let storagePaths { return storagePaths }
+        return StudyEnhancedStorage.databasePaths()
+    }
+
+    private func query(path: String) -> Data? {
+        // WebKit owns the live database; ask the system sqlite3 CLI for the value
+        // as hex so NUL bytes in the stored JSON survive the pipe.
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+        process.arguments = [
+            "-readonly",
+            "-cmd", ".timeout 1000",
+            path,
+            "SELECT hex(value) FROM ItemTable WHERE key = '\(key)' LIMIT 1;",
+        ]
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+        } catch {
+            return nil
+        }
+        // Drain the pipe before waiting: the hex blob is larger than the pipe buffer.
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { return nil }
+
+        guard let text = String(data: data, encoding: .utf8)?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+            !text.isEmpty else { return nil }
+        return Data(hexString: text)
+    }
+}
