@@ -274,18 +274,23 @@ struct IslandTodayView: View {
                     .tracking(0.6)
                     .foregroundStyle(DroppyUI.textTertiary)
                 ForEach(future.prefix(2)) { entry in
-                    HStack(spacing: 4) {
-                        Circle()
-                            .fill(store.accentColor)
-                            .frame(width: 4, height: 4)
-                        Text(entry.title)
-                            .font(DroppyUI.font(8.5, .semibold))
-                            .foregroundStyle(DroppyUI.textSecondary)
-                            .lineLimit(1)
-                        Text(shortTime(entry.start))
-                            .font(DroppyUI.font(8))
-                            .foregroundStyle(DroppyUI.textTertiary)
+                    Button {
+                        open(.calendar)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(store.accentColor)
+                                .frame(width: 4, height: 4)
+                            Text(entry.title)
+                                .font(DroppyUI.font(8.5, .semibold))
+                                .foregroundStyle(DroppyUI.textSecondary)
+                                .lineLimit(1)
+                            Text(shortTime(entry.start))
+                                .font(DroppyUI.font(8))
+                                .foregroundStyle(DroppyUI.textTertiary)
+                        }
                     }
+                    .buttonStyle(DroppyPressStyle())
                 }
                 Spacer(minLength: 0)
             }

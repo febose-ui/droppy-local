@@ -3,6 +3,7 @@ import SwiftUI
 public struct IslandTimerView: View {
     @ObservedObject var timer = TimerService.shared
     var onBack: (() -> Void)?
+    @State private var isPinned: Bool = false
 
     private let presets: [Int] = [1, 3, 5, 10, 15, 25, 45, 60]
 
@@ -35,23 +36,31 @@ public struct IslandTimerView: View {
 
                 Spacer()
 
-                Button {} label: {
-                    Image(systemName: "magnifyingglass")
+                Button {
+                    timer.setPreset(minutes: 25)
+                } label: {
+                    Image(systemName: "gobackward")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.6))
                         .frame(width: 24, height: 24)
                         .background(Color.white.opacity(0.06), in: Circle())
                 }
                 .buttonStyle(DroppyPressStyle())
+                .help("Reset to 25m default")
 
-                Button {} label: {
-                    Image(systemName: "pin")
+                Button {
+                    withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                        isPinned.toggle()
+                    }
+                } label: {
+                    Image(systemName: isPinned ? "pin.fill" : "pin")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(isPinned ? Color(hex: 0xF59E0B) : .white.opacity(0.6))
                         .frame(width: 24, height: 24)
-                        .background(Color.white.opacity(0.06), in: Circle())
+                        .background(isPinned ? Color(hex: 0xF59E0B).opacity(0.2) : Color.white.opacity(0.06), in: Circle())
                 }
                 .buttonStyle(DroppyPressStyle())
+                .help("Pin timer HUD")
             }
             .padding(.horizontal, 4)
 
