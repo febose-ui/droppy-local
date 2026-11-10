@@ -10,9 +10,21 @@ enum IslandReview {
         guard ProcessInfo.processInfo.environment["DROPPY_ISLAND_REVIEW"] != nil else { return false }
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        let domain = "DroppyApp.IslandReview"
+        let domain = FileManager.default.temporaryDirectory.appendingPathComponent("DroppyIslandReview-\(UUID().uuidString)").path
         let defaults = UserDefaults(suiteName: domain)!
-        defaults.removePersistentDomain(forName: domain)
+        let oldArguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        defer {
+            UserDefaults.standard.setVolatileDomain(oldArguments, forName: UserDefaults.argumentDomain)
+            defaults.removePersistentDomain(forName: domain)
+            CFPreferencesSynchronize(domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+            try? FileManager.default.removeItem(atPath: domain + ".plist")
+        }
+        func previewSize(_ value: String?) {
+            var arguments = oldArguments
+            if let value { arguments["settings.shelf.size"] = value }
+            UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+            NotificationCenter.default.post(name: UserDefaults.didChangeNotification, object: UserDefaults.standard)
+        }
         let screen = NSScreen.screens.first!
         let panel = NotchPanel(store: DroppyStore(defaults: defaults), screen: screen)
 
@@ -33,14 +45,28 @@ enum IslandReview {
         func after(_ delay: TimeInterval, _ work: @escaping @MainActor () -> Void) {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { onMain(work) }
         }
-        after(1.0) { panel.setExpanded(true) }
+        after(1.0) {
+            panel.setExpanded(true)
+            print("programmatic-open nap-held=\(NapGate.shared.isHeld)")
+        }
         after(2.5) { panel.setExpanded(false) }
-        after(2.6) { panel.setExpanded(true) } // reopened while still closing
-        after(4.0) { UserDefaults.standard.set("Large", forKey: "settings.shelf.size") }
-        after(4.8) { UserDefaults.standard.removeObject(forKey: "settings.shelf.size") }
+        after(2.6) {
+            panel.setExpanded(true)
+            print("programmatic-reopen nap-held=\(NapGate.shared.isHeld)")
+        } // reopened while still closing
+        after(4.0) { previewSize("Large") }
+        after(4.8) { previewSize(nil) }
         after(5.6) { panel.island.destination = .shelf(.widgets) }
         after(6.4) { panel.setExpanded(false) }
-        after(7.6) { app.terminate(nil) }
+        after(7.6) {
+            panel.close()
+            log.invalidate()
+            app.stop(nil)
+            if let event = NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [],
+                timestamp: 0, windowNumber: 0, context: nil, subtype: 0, data1: 0, data2: 0) {
+                app.postEvent(event, atStart: false)
+            }
+        }
         withExtendedLifetime(log) { app.run() }
         return true
     }

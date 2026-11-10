@@ -219,6 +219,10 @@ final class NotchPanel: NSPanel {
         unmountWorkItem = nil
         let spring = Animation.spring(response: SettingsKey.islandSpringResponse, dampingFraction: 0.8)
         if expanded {
+            // Keyboard/menu opens have no mouse event to wake the idle watch.
+            // Hold responsiveness through the morph, then back off on unmount.
+            NapGate.shared.hold("notch-\(displayID)", true)
+            schedulePointerTimer(every: Self.activePointerInterval)
             NotchFocus.isClosed = false
             waitingForPointerUntil = byPointer ? nil : Date().addingTimeInterval(Self.pointerGrace)
             withAnimation(spring) {
@@ -264,6 +268,7 @@ final class NotchPanel: NSPanel {
         measuredHeight = Self.restingHeight(shelfEnabled: SettingsKey.bool(SettingsKey.shelfEnabled, default: true), current: measuredHeight)
         reportedHeight = measuredHeight
         updateGeometry(animated: false)
+        pointerMoved()
     }
 
     /// Without auto-collapse, or before the pointer arrives, a click elsewhere
