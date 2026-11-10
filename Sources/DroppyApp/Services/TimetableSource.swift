@@ -114,7 +114,7 @@ actor TimetableSource {
     /// Canvas files timetabled support lessons ("Mathematics support lesson",
     /// "A-Level support session") under homework. They are lessons, not
     /// assignments, so the island never lists them as work.
-    private static func isSupportSession(_ title: String) -> Bool {
+    nonisolated static func isSupportSession(_ title: String) -> Bool {
         let lowered = title.lowercased()
         return lowered.contains("support lesson") || lowered.contains("support session")
     }

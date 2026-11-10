@@ -11,6 +11,7 @@ struct MenuBarPopupView: View {
     @ObservedObject private var stats = SystemStatsService.shared
     let onShowNotch: () -> Void
     let onQuit: () -> Void
+    var onOpenSettings: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -119,7 +120,7 @@ struct MenuBarPopupView: View {
                 HStack(spacing: 8) {
                     if stats.battery.hasBattery {
                         HStack(spacing: 5) {
-                            Image(systemName: stats.battery.isCharging ? "bolt.fill" : "battery.100")
+                            Image(systemName: stats.battery.symbolName)
                                 .font(.system(size: 9.5, weight: .bold))
                                 .foregroundStyle(stats.battery.isCharging ? DroppyUI.mint : DroppyUI.textSecondary)
                             Text("\(stats.battery.level)%")
@@ -167,6 +168,8 @@ struct MenuBarPopupView: View {
                 Spacer()
                 Text("⇧⌘D to open")
                 Spacer()
+                Button("Settings…", action: onOpenSettings)
+                    .foregroundStyle(DroppyUI.textSecondary)
                 Button("Quit", action: onQuit)
                     .foregroundStyle(DroppyUI.textSecondary)
             }
@@ -232,7 +235,7 @@ struct MenuBarPopupView: View {
 
     private func finishChoice(_ finish: IslandFinish) -> some View {
         let selected = store.finish == finish
-        let title = finish == .dynamic ? "Charcoal" : finish == .liquid ? "Glass" : "Black"
+        let title = finish.shortName
         return Button {
             withAnimation(.easeInOut(duration: 0.25)) { store.finish = finish }
         } label: {
@@ -240,10 +243,19 @@ struct MenuBarPopupView: View {
                 RoundedRectangle(cornerRadius: 7)
                     .fill(finish == .dynamic ? Color(hex: "#1A1A1E") : .black)
                     .frame(width: 37, height: 17)
-                    .overlay(alignment: .bottom) {
-                        if finish == .liquid {
-                            Capsule().fill(store.accentColor.opacity(0.8))
-                                .frame(width: 25, height: 5).blur(radius: 3)
+                    .overlay {
+                        // Glass shows as the accent coming through: from the
+                        // lower half for Dynamic, all the way up for Liquid.
+                        if finish.isGlass {
+                            LinearGradient(
+                                stops: [
+                                    .init(color: store.accentColor.opacity(finish == .liquid ? 0.35 : 0), location: 0),
+                                    .init(color: store.accentColor.opacity(finish == .liquid ? 0.45 : 0), location: 0.4),
+                                    .init(color: store.accentColor.opacity(0.6), location: 1),
+                                ],
+                                startPoint: .top, endPoint: .bottom
+                            )
+                            .clipShape(RoundedRectangle(cornerRadius: 7))
                         }
                     }
                     .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(DroppyUI.strokeStrong, lineWidth: 1) }

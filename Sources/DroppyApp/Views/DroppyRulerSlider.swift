@@ -73,6 +73,10 @@ public struct DroppyRulerSlider: View {
                                     Text("\(Int(tickVal))")
                                         .font(.system(size: 7.5, weight: .semibold, design: .rounded))
                                         .foregroundStyle(activeColor.opacity(0.75))
+                                        // Ticks are narrower than "100"; let the label
+                                        // overflow its column instead of wrapping digits.
+                                        .fixedSize()
+                                        .frame(width: max(1, tickSpacing), height: 10)
                                 } else {
                                     Spacer().frame(height: 10)
                                 }

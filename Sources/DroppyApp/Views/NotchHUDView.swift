@@ -3,56 +3,67 @@ import SwiftUI
 /// A notch-first island: a pill that hugs the camera housing and a small panel
 /// that opens just beneath it. Calendar, player and droplets — no app window.
 struct NotchHUDView: View {
+    /// Declaration order is the tab strip's left-to-right order.
     enum Tab: String, CaseIterable, Identifiable {
         case today
-        case focus
-        case home
         case homework
+        case focus
         case notes
-        case stats
+        case home
         case clipboard
-        case calendar
+        case stats
+        case agents
+        case shelf
 
         var id: String { rawValue }
 
         var icon: String {
             switch self {
-            case .today: "sun.max.fill"
+            case .shelf: "tray.fill"
+            case .today: "calendar"
             case .focus: "timer"
             case .home: "music.note"
             case .homework: "checklist"
             case .notes: "note.text"
             case .stats: "gauge.with.dots.needle.bottom.50percent"
+            case .agents: "sparkles"
             case .clipboard: "doc.on.clipboard.fill"
-            case .calendar: "calendar"
             }
         }
 
         var shortLabel: String {
             switch self {
-            case .today: "Today"
+            case .shelf: "Shelf"
+            case .today: "Schedule"
             case .focus: "Focus"
             case .home: "Music"
-            case .homework: "Tasks"
+            case .homework: "Homework"
             case .notes: "Notes"
             case .stats: "Stats"
+            case .agents: "Agents"
             case .clipboard: "Clips"
-            case .calendar: "Cal"
             }
         }
 
         var label: String {
             switch self {
-            case .today: "Today"
+            case .shelf: "Shelf"
+            case .today: "Schedule"
             case .focus: "Focus & Pomodoro"
             case .home: "Now Playing"
             case .homework: "Homework & Tasks"
             case .notes: "Notes & To-dos"
             case .stats: "System Stats"
+            case .agents: "Agents"
             case .clipboard: "Clipboard History"
-            case .calendar: "Calendar"
             }
         }
+    }
+
+    /// A place to open at, for shortcuts and the menu bar.
+    enum Destination: Equatable {
+        case clipboard
+        case shelf(ShelfPage)
     }
 
     enum ToolView: String, CaseIterable, Identifiable {
@@ -69,17 +80,15 @@ struct NotchHUDView: View {
     @ObservedObject var screenModel: IslandScreenModel
     @ObservedObject private var calendar = CalendarService.shared
     @ObservedObject private var revision = RevisionService.shared
-    @StateObject private var monthCalendar = CalendarService()
     let onExpand: (Bool) -> Void
     var onContentHeight: ((CGFloat) -> Void)?
     var onPreferredWidth: ((CGFloat) -> Void)?
     @State private var tab: Tab = .today
-    @State private var activeTool: ToolView? = nil
-    @State private var showClipboard: Bool = false
+    @AppStorage("settings.shelf.enabled") private var shelfEnabled = true
+    @AppStorage("settings.shelf.fileTray") private var showFileTray = true
     @ObservedObject private var screenshotMonitor = ScreenshotMonitorService.shared
     @State private var lastCalendarRefresh = Date.distantPast
     @State private var showAllHomework = false
-    @Namespace private var tabSelection
 
     init(store: DroppyStore, island: IslandState, screenModel: IslandScreenModel, onExpand: @escaping (Bool) -> Void, initialTab: Tab = .today, initialTool: ToolView? = nil, initialClipboard: Bool = false, onContentHeight: ((CGFloat) -> Void)? = nil, onPreferredWidth: ((CGFloat) -> Void)? = nil) {
         self.store = store
@@ -94,8 +103,10 @@ struct NotchHUDView: View {
             switch initialTool {
             case .timer, .pomodoro:
                 _tab = State(initialValue: .focus)
-            case .stats, .agents:
+            case .stats:
                 _tab = State(initialValue: .stats)
+            case .agents:
+                _tab = State(initialValue: .agents)
             }
         } else {
             _tab = State(initialValue: initialTab)
@@ -108,27 +119,12 @@ struct NotchHUDView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if island.isExpanded {
+        ZStack(alignment: .top) {
+            if !island.isExpanded {
+                closedIsland
+            }
+            if island.isExpanded || island.isPanelMounted {
                 expandedPanel
-                    // Emerges from the notch on open and retracts into it on
-                    // close; the window frame spring below carries the travel.
-                    .transition(.asymmetric(
-                        insertion: .opacity.combined(with: .offset(y: -6)),
-                        removal: .opacity.combined(with: .offset(y: -6))
-                    ))
-            } else if screenshotMonitor.isHUDVisible {
-                ScreenshotHUDView()
-                    .padding(.top, topInset)
-                    .transition(.asymmetric(
-                        insertion: .opacity.combined(with: .scale(scale: 0.95)),
-                        removal: .opacity.combined(with: .scale(scale: 0.95))
-                    ))
-            } else {
-                IslandCompactPill(store: store, geometry: geometry, onExpand: onExpand) {
-                    tab = .notes
-                    onExpand(true)
-                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -143,15 +139,31 @@ struct NotchHUDView: View {
             onPreferredWidth?(460)
             island.lastInteraction = Date()
         }
-        .onChange(of: monthCalendar.accessGranted) { _, granted in
-            guard granted else { return }
-            Task { await calendar.refreshIfAuthorized() }
-        }
         .task {
             refreshCalendar()
         }
         .onChange(of: island.isExpanded) { _, expanded in
-            if expanded { refreshCalendar() }
+            if expanded {
+                refreshCalendar()
+            }
+        }
+        .onChange(of: island.isPanelMounted) { _, mounted in
+            // The notch always opens on the shelf, as in the recording.
+            if !mounted, shelfEnabled { tab = .shelf }
+        }
+        .onChange(of: island.destination) { _, destination in
+            guard let destination else { return }
+            switch destination {
+            case .clipboard: tab = .clipboard
+            case .shelf: if shelfEnabled { tab = .shelf }
+            }
+            island.lastInteraction = Date()
+            // Long enough for a shelf opening now to read it; cleared so asking
+            // for the same place again counts as a change.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { island.destination = nil }
+        }
+        .onChange(of: shelfEnabled) { _, enabled in
+            if !enabled, tab == .shelf { tab = .today }
         }
         .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in
             // The timetable read spawns sqlite3, so the collapsed pill (which only
@@ -169,43 +181,91 @@ struct NotchHUDView: View {
         Task { await calendar.refreshIfAuthorized() }
     }
 
-    // MARK: Small panel
-
-    private var expandedPanel: some View {
-        VStack(spacing: 10) {
-            panelContent
-            bottomNavigation
-        }
-        .padding(.top, topInset + 4)
-        .padding(.horizontal, 16)
-        .padding(.bottom, 12)
-        .frame(maxWidth: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: geometry.expandedCornerRadius, style: .continuous))
-        .background {
-            IslandPanelChrome(finish: store.finish, accent: store.accentColor, cornerRadius: geometry.expandedCornerRadius, followsArtwork: tab == .home)
-        }
-        .background {
-            GeometryReader { proxy in
-                Color.clear.preference(key: NotchContentHeightKey.self, value: proxy.size.height)
+    @ViewBuilder
+    private var closedIsland: some View {
+        if screenshotMonitor.isHUDVisible {
+            ScreenshotHUDView()
+                .padding(.top, topInset)
+                .padding(.horizontal, 10)
+                .transition(.asymmetric(
+                    insertion: .opacity.combined(with: .scale(scale: 0.95)),
+                    removal: .opacity.combined(with: .scale(scale: 0.95))
+                ))
+        } else {
+            IslandCompactPill(store: store, geometry: geometry, onExpand: onExpand) {
+                tab = .notes
+                onExpand(true)
             }
+            .frame(width: island.compactSize.width, height: island.compactSize.height)
+            .contentShape(Rectangle())
+            .onDrop(
+                of: [.fileURL],
+                isTargeted: Binding(get: { false }, set: { if $0 { openForDrop() } }),
+                perform: { ShelfTrayStore.shared.accept($0) }
+            )
+            .transition(.opacity)
         }
     }
 
-    /// Unified content height for all tabs so the island window maintains
-    /// a consistent, solid size without jumping or resizing between tabs.
-    static let unifiedContentHeight: CGFloat = 375
+    // MARK: Small panel
 
-    /// The new tab fades in and rises a few points. The old tab is removed
-    /// instantly (`.identity`): animating its exit would keep the measured
-    /// height on the old layout for the duration, so the window would resize
-    /// late — the same re-layout lag the tab strip below avoids.
-    private var panelContent: some View {
-        VStack(spacing: 0) {
-            panelBody(for: tab)
+    /// Everything open is one shape with one page control. The Music page is
+    /// reached from Now Playing's artwork, unless the shelf is off.
+    private var expandedPanel: some View {
+        let page = tab == .shelf && !shelfEnabled ? Tab.today : tab
+        return ShelfPanel(
+            topInset: topInset,
+            collapsedSize: island.compactSize,
+            isOpen: island.isExpanded,
+            island: island,
+            accent: store.accentColor,
+            navItems: navItems,
+            activeNav: page == .shelf ? nil : page.rawValue,
+            schoolPage: page == .shelf ? nil : AnyView(panelBody(for: page)),
+            showsShelfPages: shelfEnabled,
+            highlightsNowPlaying: shelfEnabled && page == .home,
+            finish: store.finish,
+            onShowShelf: { if tab != .shelf { select(.shelf) } },
+            onOpenMusic: { select(.home) },
+            onOpenTab: { select($0) },
+            store: store,
+            startsOpen: !island.isPanelMounted,
+            onClipboard: { select(.clipboard) },
+            onAudioControl: {
+                onExpand(false)
+                NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.audioControl)
+            },
+            onInteraction: { island.lastInteraction = Date() }
+        )
+    }
+
+    private var navItems: [IslandNavItem] {
+        Tab.allCases
+            .filter { $0 != .shelf && ($0 != .home || !shelfEnabled) }
+            .map { item in
+                IslandNavItem(
+                    id: item.rawValue,
+                    symbol: item.icon,
+                    title: item.label,
+                    caption: item.shortLabel,
+                    badge: item == .homework && pendingHomework.contains { Calendar.current.isDateInToday($0.start) }
+                ) { select(item) }
+            }
+    }
+
+    /// A file dragged onto the closed notch opens where it can be dropped:
+    /// the shelf's Tray, or Clips with the tray switched off.
+    private func openForDrop() {
+        tab = shelfEnabled && showFileTray ? .shelf : .clipboard
+        island.lastInteraction = Date()
+        onExpand(true)
+    }
+
+    private func select(_ target: Tab) {
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
+            tab = target
+            island.lastInteraction = Date()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .frame(height: Self.unifiedContentHeight, alignment: .top)
-        .animation(.easeOut(duration: 0.18), value: tab)
     }
 
     @ViewBuilder
@@ -220,6 +280,8 @@ struct NotchHUDView: View {
             })
         case .focus:
             IslandPomodoroDetailView(store: store)
+        case .agents:
+            IslandAgentsView()
         case .home:
             IslandMusicPanel(accent: store.accentColor)
         case .homework:
@@ -229,9 +291,10 @@ struct NotchHUDView: View {
         case .stats:
             IslandSystemStatsView()
         case .clipboard:
-            IslandClipboardView()
-        case .calendar:
-            IslandCalendarView(accent: store.accentColor, calendar: monthCalendar)
+            IslandClipboardView(clipboard: .shared, island: island)
+        case .shelf:
+            // Drawn by `expandedPanel`; only reached with the shelf switched off.
+            EmptyView()
         }
     }
 
@@ -243,7 +306,6 @@ struct NotchHUDView: View {
     private var homeworkPanel: some View {
         let pending = pendingHomework
         let nextTest = calendar.upcomingTests(after: Date()).first { !store.isDone($0) }
-        let topTask = pending.first
 
         return IslandPageTemplate(
             icon: "checklist",
@@ -253,119 +315,73 @@ struct NotchHUDView: View {
             trailingHeader: {
                 TagPill(text: "\(pending.count) due", tint: DroppyUI.amber)
             },
-            hero: {
-                if let nextTest {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text("UPCOMING TEST")
-                                .font(DroppyUI.font(7.5, .bold))
-                                .tracking(0.7)
-                                .foregroundStyle(DroppyUI.test)
-                            Spacer()
-                            Text(islandShortTime(nextTest.start))
-                                .font(DroppyUI.font(8, .medium))
-                                .foregroundStyle(DroppyUI.textTertiary)
-                        }
-                        Text(nextTest.homeworkParts.title)
-                            .font(DroppyUI.font(11, .bold))
-                            .foregroundStyle(.white)
-                            .lineLimit(2)
-                        if let subject = RevisionSubject.matching(nextTest.homeworkParts.subject ?? nextTest.title) {
-                            HStack(spacing: 5) {
-                                Circle().fill(subjectColor(subject.name)).frame(width: 5, height: 5)
-                                Text("Revising \(subject.name)")
-                                    .font(DroppyUI.font(8.5, .semibold))
-                                    .foregroundStyle(subjectColor(subject.name))
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                } else if let task = topTask {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            let subject = task.homeworkParts.subject ?? "Task"
-                            let tint = subjectColor(subject)
-                            HStack(spacing: 4) {
-                                Circle().fill(tint).frame(width: 5, height: 5)
-                                Text(subject.uppercased())
-                                    .font(DroppyUI.font(7.5, .bold))
-                                    .tracking(0.7)
-                                    .foregroundStyle(tint)
-                            }
-                            Spacer()
-                            Text(islandShortTime(task.start))
-                                .font(DroppyUI.font(8, .medium))
-                                .foregroundStyle(DroppyUI.textTertiary)
-                        }
-
-                        Text(task.homeworkParts.title)
-                            .font(DroppyUI.font(11, .bold))
-                            .foregroundStyle(.white)
-                            .lineLimit(2)
-
-                        Spacer(minLength: 0)
-
-                        HStack {
-                            Button {
-                                store.toggleHomeworkDone(task)
-                            } label: {
-                                HStack(spacing: 5) {
-                                    Image(systemName: "checkmark")
-                                        .font(.system(size: 8, weight: .bold))
-                                    Text("Mark Complete")
-                                        .font(DroppyUI.font(9, .bold))
-                                }
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .background(DroppyUI.amber, in: Capsule())
-                            }
-                            .buttonStyle(DroppyPressStyle())
-
-                            Spacer()
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                } else {
-                    VStack(spacing: 6) {
-                        Spacer(minLength: 0)
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 26))
-                            .foregroundStyle(DroppyUI.mint)
-                        Text("All homework caught up!")
-                            .font(DroppyUI.font(11, .semibold))
-                            .foregroundStyle(.white)
-                        Text("No pending tasks due in the next 10 days")
-                            .font(DroppyUI.font(9))
-                            .foregroundStyle(DroppyUI.textTertiary)
-                        Spacer(minLength: 0)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            },
-            secondary: {
-                if calendar.homework.isEmpty {
-                    VStack(spacing: 6) {
-                        Spacer(minLength: 0)
-                        Text("Nothing due \u{2014} enjoy the gap.")
-                            .font(DroppyUI.font(10))
-                            .foregroundStyle(DroppyUI.textTertiary)
-                        Spacer(minLength: 0)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    ScrollView(.vertical, showsIndicators: false) {
-                        VStack(spacing: 5) {
-                            ForEach(pending.prefix(12)) { item in
-                                homeworkRow(item)
-                            }
-                        }
-                    }
-                    .frame(maxHeight: .infinity)
+            card: {
+                VStack(spacing: 10) {
+                    if let nextTest { nextTestBanner(nextTest) }
+                    homeworkList(pending: pending)
                 }
             }
         )
         .task { await revision.refresh() }
+    }
+
+    private func nextTestBanner(_ test: CalendarEntry) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text("Upcoming test")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(DroppyUI.test)
+                Spacer()
+                Text(islandDueLabel(test.start))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+            Text(test.homeworkDisplayTitle)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+            if let subject = RevisionSubject.matching(test.homeworkParts.subject ?? test.title) {
+                Text("Revising \(subject.name)")
+                    .font(.system(size: 11))
+                    .foregroundStyle(subjectColor(subject.name))
+            }
+            Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5).padding(.top, 7)
+        }
+    }
+
+    @ViewBuilder
+    private func homeworkList(pending: [CalendarEntry]) -> some View {
+        let done = doneHomework
+        if calendar.homework.isEmpty || (pending.isEmpty && done.isEmpty) {
+            VStack(spacing: 6) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 26))
+                    .foregroundStyle(DroppyUI.mint)
+                Text("All caught up")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                Text("Nothing due in the next 10 days")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 0) {
+                    ForEach(pending) { homeworkRow($0) }
+                    if !done.isEmpty {
+                        Text("Done")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.55))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 10)
+                            .padding(.bottom, 2)
+                        ForEach(done) { homeworkRow($0) }
+                    }
+                }
+            }
+            .frame(maxHeight: .infinity)
+        }
     }
 
     private func homeworkStat(_ count: Int, _ label: String, tint: Color) -> some View {
@@ -385,38 +401,38 @@ struct NotchHUDView: View {
     private func homeworkRow(_ item: CalendarEntry) -> some View {
         let isDone = store.isDone(item)
         let subject = item.homeworkParts.subject ?? "General"
-        let tint = subjectColor(subject)
 
-        return HStack(spacing: 8) {
+        return HStack(spacing: 10) {
             Button {
-                store.toggleHomeworkDone(item)
+                withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) { store.toggleHomeworkDone(item) }
             } label: {
                 Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 11))
-                    .foregroundStyle(isDone ? DroppyUI.mint : DroppyUI.textTertiary)
+                    .font(.system(size: 15))
+                    .foregroundStyle(isDone ? DroppyUI.mint : .white.opacity(0.4))
+                    .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(DroppyPressStyle())
+            .help(isDone ? "Mark as not done" : "Mark complete")
 
-            Circle()
-                .fill(tint)
-                .frame(width: 4, height: 4)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(item.homeworkParts.title)
-                    .font(DroppyUI.font(9.5, .medium))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(item.homeworkDisplayTitle)
+                    .font(.system(size: 13, weight: .medium))
                     .strikethrough(isDone)
-                    .foregroundStyle(isDone ? DroppyUI.textTertiary : .white)
+                    .foregroundStyle(isDone ? .white.opacity(0.4) : .white)
                     .lineLimit(1)
-                Text("\(subject) \u{00B7} \(islandShortTime(item.start))")
-                    .font(DroppyUI.font(7.5))
-                    .foregroundStyle(DroppyUI.textTertiary)
+                HStack(spacing: 5) {
+                    Circle().fill(subjectColor(subject)).frame(width: 5, height: 5)
+                    Text("\(subject) \u{00B7} \(islandDueLabel(item.start))")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                }
             }
 
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .background(Color.white.opacity(0.03), in: RoundedRectangle(cornerRadius: 6))
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
     }
 
     private func subjectColor(_ subject: String) -> Color {
@@ -426,74 +442,6 @@ struct NotchHUDView: View {
         if lower.contains("geog") { return Color(hex: 0x32D74B) }
         if lower.contains("global") || lower.contains("perspectives") { return Color(hex: 0xFF9F0A) }
         return DroppyUI.amber
-    }
-
-    // MARK: Unified Bottom Navigation Bar
-
-    private var bottomNavigation: some View {
-        HStack(spacing: 2) {
-            ForEach(Tab.allCases) { item in
-                let isSelected = tab == item
-                Button {
-                    withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
-                        tab = item
-                        island.lastInteraction = Date()
-                        store.playFeedback("Pop")
-                    }
-                } label: {
-                    VStack(spacing: 2) {
-                        Image(systemName: item.icon)
-                            .font(.system(size: 11, weight: isSelected ? .bold : .medium))
-                            .foregroundStyle(isSelected ? .white : .white.opacity(0.42))
-                        Text(item.shortLabel)
-                            .font(DroppyUI.font(7.5, isSelected ? .bold : .medium))
-                            .foregroundStyle(isSelected ? .white : .white.opacity(0.38))
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 34)
-                    .background {
-                        if isSelected {
-                            Capsule()
-                                .fill(Color.white.opacity(0.18))
-                                .overlay {
-                                    Capsule()
-                                        .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
-                                }
-                                .matchedGeometryEffect(id: "activeTabCapsule", in: tabSelection)
-                        }
-                    }
-                    .contentShape(Rectangle())
-                    .overlay(alignment: .topTrailing) {
-                        if item == .homework,
-                           pendingHomework.contains(where: { Calendar.current.isDateInToday($0.start) }) {
-                            Circle()
-                                .fill(DroppyUI.amber)
-                                .frame(width: 4, height: 4)
-                                .offset(x: -3, y: 3)
-                        }
-                    }
-                }
-                .buttonStyle(DroppyPressStyle())
-                .help(item.label)
-            }
-        }
-        .padding(3)
-        .background(DroppyUI.cardSunken, in: Capsule())
-        .overlay {
-            Capsule()
-                .strokeBorder(
-                    LinearGradient(
-                        stops: [
-                            .init(color: .white.opacity(0.12), location: 0),
-                            .init(color: .white.opacity(0.04), location: 1)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: 0.5
-                )
-        }
-        .animation(.spring(response: 0.26, dampingFraction: 0.82), value: tab)
     }
 }
 
@@ -511,24 +459,67 @@ private struct IslandCompactPill: View {
     @ObservedObject private var pomodoro = PomodoroTimer.shared
     @ObservedObject private var calendar = CalendarService.shared
     @ObservedObject private var stats = SystemStatsService.shared
+    @ObservedObject private var live = LiveActivityCenter.shared
     @State private var pillHovering = false
 
     var body: some View {
         GeometryReader { proxy in
             let wing = max(38, (proxy.size.width - geometry.compactFrame.width) / 2)
-            let leftID = player.isPlaying ? "music" : (stats.battery.hasBattery ? "battery" : "notes")
-            let rightID = pomodoro.isRunning ? "focus" : "cal"
+            let pinned = store.pinnedNote
+            let activity = live.isShown(on: geometry.screen) ? live.current : nil
+            let leftID = activity != nil ? "live\(activity!.id)" : player.isPlaying ? "music"
+                : stats.isChargingHUDActive ? "charging"
+                : pinned != nil ? "note"
+                : (stats.battery.hasBattery ? "battery" : "notes")
+            let rightID = activity != nil ? "live\(activity!.id)" : pomodoro.isRunning ? "focus" : "cal"
 
             HStack(spacing: 0) {
-                // Left wing: Artwork or battery / notes
+                // Left wing, in the same priority `DroppyStore.compactExtraWidth`
+                // sizes the window for: player, charging, pinned note, battery.
                 HStack(spacing: 6) {
-                    if player.isPlaying {
+                    if let activity {
+                        HStack(spacing: 5) {
+                            Image(systemName: activity.symbol)
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(Color(hex: activity.tint))
+                            Text(activity.title)
+                                .font(DroppyUI.font(9, .semibold))
+                                .foregroundStyle(.white.opacity(0.9))
+                                .lineLimit(1)
+                        }
+                    } else if player.isPlaying {
                         ArtworkTile(cornerRadius: 4.5)
                             .frame(width: 14, height: 14)
                         WaveformBadge(player: player, height: 9, width: 11)
+                    } else if stats.isChargingHUDActive {
+                        HStack(spacing: 4) {
+                            Image(systemName: "bolt.fill")
+                                .font(.system(size: 8, weight: .bold))
+                                .foregroundStyle(DroppyUI.mint)
+                            Text("Charging \u{00B7} \(stats.battery.level)%")
+                                .font(DroppyUI.font(9, .semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(.white.opacity(0.86))
+                                .lineLimit(1)
+                        }
+                    } else if let pinned {
+                        Button(action: onOpenNotes) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "pin.fill")
+                                    .font(.system(size: 7.5))
+                                    .foregroundStyle(store.accentColor)
+                                Text(pinned.text)
+                                    .font(DroppyUI.font(9))
+                                    .foregroundStyle(DroppyUI.textSecondary)
+                                    .lineLimit(1)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(DroppyPressStyle())
+                        .help("Open Notes")
                     } else if stats.battery.hasBattery {
                         HStack(spacing: 3) {
-                            Image(systemName: stats.battery.isCharging ? "bolt.fill" : "battery.75")
+                            Image(systemName: stats.battery.symbolName)
                                 .font(.system(size: 7.5, weight: .bold))
                                 .foregroundStyle(stats.battery.isCharging ? DroppyUI.mint : DroppyUI.textTertiary)
                             Text("\(stats.battery.level)%")
@@ -538,19 +529,12 @@ private struct IslandCompactPill: View {
                         }
                     } else {
                         Button(action: onOpenNotes) {
-                            HStack(spacing: 3) {
-                                Image(systemName: "note.text")
-                                    .font(.system(size: 7.5))
-                                    .foregroundStyle(store.accentColor)
-                                if let note = store.pinnedNote {
-                                    Text(note.text)
-                                        .font(DroppyUI.font(9))
-                                        .foregroundStyle(DroppyUI.textSecondary)
-                                        .lineLimit(1)
-                                }
-                            }
+                            Image(systemName: "note.text")
+                                .font(.system(size: 7.5))
+                                .foregroundStyle(store.accentColor)
                         }
                         .buttonStyle(DroppyPressStyle())
+                        .help("Open Notes")
                     }
                 }
                 .id(leftID)
@@ -563,7 +547,9 @@ private struct IslandCompactPill: View {
 
                 // Right wing: Focus timer or next calendar event / clock
                 HStack(spacing: 6) {
-                    if pomodoro.isRunning {
+                    if let activity {
+                        LiveActivityDetail(activity: activity)
+                    } else if pomodoro.isRunning {
                         HStack(spacing: 4) {
                             Circle()
                                 .fill(store.accentColor)
@@ -658,7 +644,38 @@ private struct IslandCompactPill: View {
             .onHover { hovering in
                 withAnimation(.easeOut(duration: 0.18)) { pillHovering = hovering }
             }
-            .help("Click or hover to open Droppy")
+        }
+    }
+}
+
+/// The right-hand side of a Live Activity on the closed notch.
+private struct LiveActivityDetail: View {
+    let activity: LiveActivityCenter.Activity
+
+    var body: some View {
+        if let level = activity.level {
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.2))
+                    Capsule().fill(.white).frame(width: proxy.size.width * level)
+                }
+            }
+            .frame(width: 56, height: 4)
+        } else if let volume = activity.ejectVolume {
+            Button { LiveActivityCenter.shared.eject(volume) } label: {
+                Text("Eject")
+                    .font(DroppyUI.font(9, .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 7)
+                    .frame(height: 16)
+                    .background(.white.opacity(0.18), in: Capsule())
+            }
+            .buttonStyle(DroppyPressStyle())
+        } else if let detail = activity.detail {
+            Text(detail)
+                .font(DroppyUI.font(9, .medium))
+                .foregroundStyle(.white.opacity(0.7))
+                .lineLimit(1)
         }
     }
 }
@@ -758,14 +775,20 @@ private struct IslandMusicPanel: View {
                                 .font(DroppyUI.font(7.5, .bold))
                                 .tracking(0.7)
                                 .foregroundStyle(DroppyUI.textTertiary)
-                            Text("MacBook Built-in Speakers \u{00B7} Lossless")
+                            Text(AudioOutput.currentDeviceName() ?? "Unknown output")
                                 .font(DroppyUI.font(9, .semibold))
                                 .foregroundStyle(.white.opacity(0.85))
                         }
                         Spacer()
-                        Image(systemName: "airplayaudio")
-                            .font(.system(size: 13))
-                            .foregroundStyle(DroppyUI.textTertiary)
+                        Button {
+                            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension")!)
+                        } label: {
+                            Image(systemName: "airplayaudio")
+                                .font(.system(size: 13))
+                                .foregroundStyle(DroppyUI.textTertiary)
+                        }
+                        .buttonStyle(DroppyPressStyle())
+                        .help("Choose output in Sound settings")
                     }
                     .padding(8)
                     .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
@@ -790,46 +813,6 @@ private struct IslandMusicPanel: View {
 }
 
 
-// MARK: - Panel chrome
-
-private struct IslandPanelChrome: View {
-    let finish: IslandFinish
-    let accent: Color
-    let cornerRadius: CGFloat
-    var followsArtwork = false
-    @ObservedObject private var player = NowPlayingService.shared
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        let artTint = followsArtwork ? player.artworkTint : nil
-        ZStack {
-            shape
-                .fill(Color.black)
-                .shadow(color: .black.opacity(0.65), radius: 36, y: 16)
-                .shadow(color: .black.opacity(0.35), radius: 8, y: 3)
-            IslandBackground(
-                finish: finish,
-                cornerRadius: cornerRadius,
-                tint: artTint ?? accent,
-                artwork: followsArtwork ? player.artwork : nil
-            )
-            shape.strokeBorder(
-                LinearGradient(
-                    stops: [
-                        .init(color: .white.opacity(0.20), location: 0.0),
-                        .init(color: .white.opacity(0.08), location: 0.18),
-                        .init(color: .white.opacity(0.05), location: 0.82),
-                        .init(color: .white.opacity(0.02), location: 1.0)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ),
-                lineWidth: 1
-            )
-        }
-    }
-}
-
 // MARK: - Shared helpers
 
 func islandClock(_ seconds: TimeInterval) -> String {
@@ -839,6 +822,18 @@ func islandClock(_ seconds: TimeInterval) -> String {
 
 func islandShortTime(_ date: Date) -> String {
     date.formatted(date: .omitted, time: .shortened)
+}
+
+/// "Today 9:00", "Tomorrow 9:00", "Wed 9:00": homework spans ten days, so a
+/// bare time doesn't say when something is due.
+func islandDueLabel(_ date: Date, now: Date = Date()) -> String {
+    let calendar = Calendar.current
+    let time = islandShortTime(date)
+    if calendar.isDate(date, inSameDayAs: now) { return "Today \(time)" }
+    if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: tomorrow) {
+        return "Tomorrow \(time)"
+    }
+    return "\(date.formatted(.dateTime.weekday(.abbreviated))) \(time)"
 }
 
 extension CalendarService {

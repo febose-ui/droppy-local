@@ -10,6 +10,16 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
     @ViewBuilder let trailingHeader: () -> TrailingHeader
     @ViewBuilder let hero: () -> HeroContent
     @ViewBuilder let secondary: () -> SecondaryContent
+    /// False on a single-card page, where the hero card takes the secondary's space too.
+    var showsSecondary = true
+
+    static var headerHeight: CGFloat { 30 }
+    static var heroHeight: CGFloat { 136 }
+    static var secondaryHeight: CGFloat { 180 }
+    static var cardPadding: CGFloat { 0 }
+    static var spacing: CGFloat { 12 }
+    /// The body's height when it is the only section on the page.
+    static var singleCardHeight: CGFloat { heroHeight + spacing + secondaryHeight }
 
     init(
         icon: String,
@@ -29,26 +39,18 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
         self.secondary = secondary
     }
 
+    /// Sits straight on the island's black shape, as the shelf's pages do:
+    /// sections are set apart by space and a hairline, not by cards.
     var body: some View {
-        VStack(spacing: 9) {
-            // 1. UNIFORM HEADER ROW (Height 28pt)
+        VStack(spacing: Self.spacing) {
             HStack(spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(iconTint.opacity(0.18))
-                        .frame(width: 24, height: 24)
-                    Image(systemName: icon)
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(iconTint)
-                }
-
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text(title)
-                        .font(DroppyUI.font(12.5, .bold))
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
                     Text(subtitle)
-                        .font(DroppyUI.font(8.5, .medium))
-                        .foregroundStyle(DroppyUI.textTertiary)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.55))
                         .lineLimit(1)
                 }
 
@@ -56,60 +58,55 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
 
                 trailingHeader()
             }
-            .frame(height: 28)
-            .padding(.horizontal, 2)
+            .frame(height: Self.headerHeight)
 
-            // 2. UNIFORM HERO CARD (Height 136pt)
             VStack(spacing: 0) {
                 hero()
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 136)
-            .padding(11)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            stops: [
-                                .init(color: Color.white.opacity(0.10), location: 0),
-                                .init(color: Color.white.opacity(0.04), location: 1)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(
-                                LinearGradient(
-                                    stops: [
-                                        .init(color: Color.white.opacity(0.16), location: 0),
-                                        .init(color: Color.white.opacity(0.05), location: 1)
-                                    ],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                ),
-                                lineWidth: 1
-                            )
-                    )
-            )
+            .frame(height: showsSecondary ? Self.heroHeight : Self.singleCardHeight)
 
-            // 3. UNIFORM SECONDARY CARD (Height 180pt)
-            VStack(spacing: 0) {
-                secondary()
+            if showsSecondary {
+                VStack(spacing: 0) {
+                    secondary()
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: Self.secondaryHeight)
+                .overlay(alignment: .top) {
+                    Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5).offset(y: -Self.spacing / 2)
+                }
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 180)
-            .padding(11)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.white.opacity(0.05))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
-                    )
-            )
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
+}
+
+extension IslandPageTemplate where SecondaryContent == EmptyView {
+    /// A page whose body is one card: the card takes the hero and secondary space,
+    /// and the page keeps the same total height.
+    init(
+        icon: String,
+        iconTint: Color,
+        title: String,
+        subtitle: String,
+        @ViewBuilder trailingHeader: @escaping () -> TrailingHeader = { EmptyView() },
+        @ViewBuilder card: @escaping () -> HeroContent
+    ) {
+        self.init(
+            icon: icon, iconTint: iconTint, title: title, subtitle: subtitle,
+            trailingHeader: trailingHeader, hero: card, secondary: { EmptyView() }
+        )
+        showsSecondary = false
+    }
+}
+
+/// Height of every templated page: header, hero card and secondary card with
+/// their padding and spacing. The island reserves exactly this much so the
+/// secondary card never runs under the tab bar.
+enum IslandPageMetrics {
+    static let totalHeight: CGFloat = {
+        typealias T = IslandPageTemplate<EmptyView, EmptyView, EmptyView>
+        return T.headerHeight + T.spacing * 2
+            + T.heroHeight + T.secondaryHeight + T.cardPadding * 4
+    }()
 }

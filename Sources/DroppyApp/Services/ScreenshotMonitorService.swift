@@ -6,13 +6,15 @@ import Vision
 public struct ScreenshotItem: Identifiable, Equatable {
     public let id: UUID
     public let filename: String
+    public var url: URL?
     public let timestamp: Date
     public let image: NSImage?
     public var extractedText: String?
 
-    public init(id: UUID = UUID(), filename: String, timestamp: Date = Date(), image: NSImage? = nil, extractedText: String? = nil) {
+    public init(id: UUID = UUID(), filename: String, url: URL? = nil, timestamp: Date = Date(), image: NSImage? = nil, extractedText: String? = nil) {
         self.id = id
         self.filename = filename
+        self.url = url
         self.timestamp = timestamp
         self.image = image
         self.extractedText = extractedText
@@ -29,29 +31,49 @@ public final class ScreenshotMonitorService: ObservableObject {
 
     private var source: DispatchSourceFileSystemObject?
     private var desktopFolderURL: URL?
+    private var lastShownURL: URL?
+    private var dismissWorkItem: DispatchWorkItem?
+    /// The HUD hides itself after this long unless the pointer is on it.
+    static let visibleDuration: TimeInterval = 8
+    /// Set by the island while the pointer rests on the HUD.
+    public var isHovered = false {
+        didSet { if !isHovered, isHUDVisible { scheduleDismiss() } }
+    }
 
-    public init() {
-        // Prepare demo/seed screenshot matching screenshot 7
-        latestScreenshot = ScreenshotItem(
-            filename: "Screenshot 2026-11-01 224425.png",
-            timestamp: Date(),
-            image: NSImage(systemSymbolName: "slider.horizontal.below.rectangle", accessibilityDescription: nil)
-        )
-        startMonitoring()
+    public init(startMonitoring: Bool = true) {
+        if startMonitoring { self.startMonitoring() }
     }
 
     deinit {
         source?.cancel()
     }
 
-    public func triggerHUD(filename: String = "Screenshot 2026-11-01 224425.png", image: NSImage? = nil) {
-        latestScreenshot = ScreenshotItem(filename: filename, timestamp: Date(), image: image)
+    public func triggerHUD(filename: String, url: URL? = nil, image: NSImage? = nil) {
+        latestScreenshot = ScreenshotItem(filename: filename, url: url, timestamp: Date(), image: image)
         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
             isHUDVisible = true
         }
+        scheduleDismiss()
+    }
+
+    private func scheduleDismiss() {
+        dismissWorkItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            Task { @MainActor in
+                guard let self, !self.isHovered, !self.isExtractingText else {
+                    self?.scheduleDismiss()
+                    return
+                }
+                self.dismiss()
+            }
+        }
+        dismissWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.visibleDuration, execute: item)
     }
 
     public func dismiss() {
+        dismissWorkItem?.cancel()
+        dismissWorkItem = nil
         withAnimation(.easeOut(duration: 0.2)) {
             isHUDVisible = false
         }
@@ -61,7 +83,9 @@ public final class ScreenshotMonitorService: ObservableObject {
         guard let item = latestScreenshot else { return }
         let pb = NSPasteboard.general
         pb.clearContents()
-        if let img = item.image {
+        if let url = item.url, let img = item.image {
+            pb.writeObjects([url as NSURL, img])
+        } else if let img = item.image {
             pb.writeObjects([img])
         } else {
             pb.setString(item.filename, forType: .string)
@@ -73,7 +97,7 @@ public final class ScreenshotMonitorService: ObservableObject {
         guard let item = latestScreenshot else { return }
         ClipboardService.shared.addItem(ClipboardItem(
             type: .images,
-            text: item.filename,
+            text: item.url?.path ?? item.filename,
             detail: "Pinned Screenshot",
             isPinned: true
         ))
@@ -85,8 +109,7 @@ public final class ScreenshotMonitorService: ObservableObject {
               let tiffData = image.tiffRepresentation,
               let bitmap = NSBitmapImageRep(data: tiffData),
               let cgImage = bitmap.cgImage else {
-            // Mock extracted text if real image is not a photo
-            self.latestScreenshot?.extractedText = "Screenshot text recognized successfully."
+            latestScreenshot?.extractedText = "Couldn't read this screenshot"
             return
         }
 
@@ -111,14 +134,39 @@ public final class ScreenshotMonitorService: ObservableObject {
         }
     }
 
+    /// Where macOS saves screenshots: the user's choice in the Screenshot
+    /// app's Options (`com.apple.screencapture location`), else the Desktop.
+    private static func screenshotFolder() -> URL? {
+        if let custom = UserDefaults(suiteName: "com.apple.screencapture")?.string(forKey: "location"),
+           !custom.isEmpty {
+            let url = URL(fileURLWithPath: (custom as NSString).expandingTildeInPath, isDirectory: true)
+            var isDirectory: ObjCBool = false
+            if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue {
+                return url
+            }
+        }
+        return FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
+    }
+
     private func startMonitoring() {
-        let desktop = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
-        guard let desktopURL = desktop else { return }
+        guard let desktopURL = Self.screenshotFolder() else { return }
         self.desktopFolderURL = desktopURL
 
-        let fd = open(desktopURL.path, O_EVTONLY)
-        guard fd >= 0 else { return }
+        // open() on a protected folder blocks until the user answers macOS's
+        // access prompt, and an ad-hoc signed rebuild is asked again each time.
+        // Off the main thread, so the island still appears in the meantime.
+        Task.detached(priority: .utility) { [weak self] in
+            let fd = open(desktopURL.path, O_EVTONLY)
+            guard fd >= 0 else { return }
+            guard let self else {
+                close(fd)
+                return
+            }
+            await self.watch(fileDescriptor: fd)
+        }
+    }
 
+    private func watch(fileDescriptor fd: Int32) {
         let s = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: .write, queue: .main)
         s.setEventHandler { [weak self] in
             Task { @MainActor in
@@ -144,9 +192,11 @@ public final class ScreenshotMonitorService: ObservableObject {
             }
             .sorted(by: { $0.1 > $1.1 })
 
-        if let newest = sorted.first, Date().timeIntervalSince(newest.1) < 5 {
+        // Any write to the folder fires this; only announce each screenshot once.
+        if let newest = sorted.first, Date().timeIntervalSince(newest.1) < 5, newest.0 != lastShownURL {
+            lastShownURL = newest.0
             let image = NSImage(contentsOf: newest.0)
-            triggerHUD(filename: newest.0.lastPathComponent, image: image)
+            triggerHUD(filename: newest.0.lastPathComponent, url: newest.0, image: image)
         }
     }
 }

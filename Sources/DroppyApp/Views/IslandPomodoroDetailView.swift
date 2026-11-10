@@ -5,13 +5,19 @@ struct IslandPomodoroDetailView: View {
     @ObservedObject var pomodoro = PomodoroTimer.shared
     var onBack: (() -> Void)?
 
-    @State private var rulerValue: Double = 38.0
-
     init(store: DroppyStore, onBack: (() -> Void)? = nil) {
         self.store = store
         self.onBack = onBack
-        _rulerValue = State(initialValue: Double(pomodoro.focusMinutes))
     }
+
+    private var subtitle: String {
+        if let subject = pomodoro.revisionSubject { return "Revising \(subject)" }
+        if pomodoro.isRunning { return "Active session \u{00B7} \(pomodoro.phase == .focus ? "Focus" : "Break")" }
+        return pomodoro.phase == .focus ? "Ready to focus \u{00B7} Set duration" : "Break \u{00B7} Set duration"
+    }
+
+    /// The ruler edits the length of whichever phase is showing.
+    private var rulerRange: ClosedRange<Double> { pomodoro.phase == .focus ? 10...90 : 1...30 }
 
     private let daysOfWeek = ["M", "T", "W", "T", "F", "S", "S"]
 
@@ -20,7 +26,7 @@ struct IslandPomodoroDetailView: View {
             icon: "timer",
             iconTint: Color(hex: 0x8B5CF6),
             title: "Focus & Pomodoro",
-            subtitle: pomodoro.isRunning ? "Active session · \(pomodoro.phase == .focus ? "Focus" : "Break")" : "Ready to focus · Set duration",
+            subtitle: subtitle,
             trailingHeader: {
                 HStack(spacing: 6) {
                     if let onBack {
@@ -99,14 +105,22 @@ struct IslandPomodoroDetailView: View {
                     // Ruler Slider
                     DroppyRulerSlider(
                         value: Binding(
-                            get: { Double(pomodoro.focusMinutes) },
+                            get: {
+                                let minutes = pomodoro.phase == .focus ? pomodoro.focusMinutes : pomodoro.restMinutes
+                                return min(rulerRange.upperBound, max(rulerRange.lowerBound, Double(minutes)))
+                            },
                             set: { newMins in
-                                pomodoro.setFocusDurationMinutes(Int(newMins))
+                                pomodoro.setMinutes(Int(newMins.rounded()), for: pomodoro.phase)
+                                // While idle, the readout follows the ruler even if
+                                // the paused session had already run for a while.
+                                if !pomodoro.isRunning, pomodoro.remaining != pomodoro.duration(for: pomodoro.phase) {
+                                    pomodoro.reset()
+                                }
                             }
                         ),
-                        range: 10...60,
+                        range: rulerRange,
                         step: 1,
-                        majorStep: 5,
+                        majorStep: pomodoro.phase == .focus ? 10 : 5,
                         tintColor: Color(hex: 0x38BDF8),
                         showsReadout: false
                     )
@@ -153,7 +167,7 @@ struct IslandPomodoroDetailView: View {
                                 .font(DroppyUI.font(8, .bold))
                                 .tracking(0.7)
                                 .foregroundStyle(DroppyUI.textTertiary)
-                            Text("\(pomodoro.focusStreakDays)-day streak \u{00B7} \(pomodoro.weeklyFocusMinutes.reduce(0, +)) min total")
+                            Text("\(pomodoro.focusStreakDays)-day streak \u{00B7} \(pomodoro.totalMinutesThisWeek) min total")
                                 .font(DroppyUI.font(9.5, .semibold))
                                 .foregroundStyle(.white)
                         }
@@ -161,10 +175,12 @@ struct IslandPomodoroDetailView: View {
                     }
 
                     // 7-day Bar chart
+                    let weekly = pomodoro.weeklyFocusMinutes
+                    let todayIndex = pomodoro.todayWeekIndex
                     HStack(alignment: .bottom, spacing: 10) {
                         ForEach(0..<7, id: \.self) { index in
-                            let mins = index < pomodoro.weeklyFocusMinutes.count ? pomodoro.weeklyFocusMinutes[index] : 0
-                            let maxMins = max(60, pomodoro.weeklyFocusMinutes.max() ?? 60)
+                            let mins = weekly[index]
+                            let maxMins = max(60, weekly.max() ?? 60)
                             let heightRatio = CGFloat(mins) / CGFloat(maxMins)
 
                             VStack(spacing: 4) {
@@ -180,12 +196,12 @@ struct IslandPomodoroDetailView: View {
                                                 endPoint: .bottom
                                             )
                                         )
-                                        .frame(width: 22, height: max(6, 50 * heightRatio))
+                                        .frame(width: 22, height: mins > 0 ? max(6, 50 * heightRatio) : 0)
                                 }
 
                                 Text(daysOfWeek[index])
                                     .font(DroppyUI.font(8, .bold))
-                                    .foregroundStyle(index == 4 ? Color(hex: 0x38BDF8) : DroppyUI.textTertiary)
+                                    .foregroundStyle(index == todayIndex ? Color(hex: 0x38BDF8) : DroppyUI.textTertiary)
                             }
                         }
                     }

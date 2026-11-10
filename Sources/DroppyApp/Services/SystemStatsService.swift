@@ -1,5 +1,6 @@
 import Foundation
 import IOKit.ps
+import Darwin
 import MachO
 import SwiftUI
 
@@ -26,6 +27,18 @@ public struct BatterySnapshot: Equatable {
             return h > 0 ? "\(h)h \(m)m remaining" : "\(m)m remaining"
         } else {
             return "On battery"
+        }
+    }
+
+    /// Battery glyph matched to the charge level.
+    public var symbolName: String {
+        if isCharging { return "battery.100.bolt" }
+        switch level {
+        case ..<13: return "battery.0"
+        case ..<38: return "battery.25"
+        case ..<63: return "battery.50"
+        case ..<88: return "battery.75"
+        default: return "battery.100"
         }
     }
 
@@ -74,36 +87,34 @@ final class SystemStatsService: ObservableObject {
     @Published private(set) var memory: MemorySnapshot
     @Published var isChargingHUDActive: Bool = false
 
-    @Published public private(set) var cpuHistory: [Double] = [
-        0.12, 0.15, 0.19, 0.14, 0.16, 0.18, 0.13, 0.15, 0.22, 0.17,
-        0.16, 0.18, 0.14, 0.15, 0.20, 0.19, 0.24, 0.18, 0.15, 0.19,
-        0.16, 0.21, 0.17, 0.25, 0.22, 0.18, 0.20, 0.19, 0.23, 0.19
-    ]
-    @Published public private(set) var memoryHistory: [Double] = [
-        0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50,
-        0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50,
-        0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50
-    ]
-    @Published public private(set) var networkDownloadHistory: [Double] = [
-        1.2, 2.1, 4.5, 1.8, 0.9, 1.5, 3.2, 8.4, 2.1, 1.0,
-        1.4, 2.2, 5.1, 1.8, 0.8, 1.2, 3.4, 7.8, 1.9, 1.1,
-        2.5, 4.1, 1.2, 0.9, 1.5, 3.8, 8.1, 2.2, 1.4, 4.1
-    ]
-    @Published public private(set) var networkUploadHistory: [Double] = [
-        0.8, 1.1, 1.5, 0.8, 0.6, 0.9, 1.2, 2.4, 1.1, 0.7,
-        0.9, 1.2, 1.8, 0.9, 0.5, 0.8, 1.4, 2.1, 1.0, 0.8,
-        1.1, 1.6, 0.8, 0.6, 0.9, 1.5, 2.3, 1.2, 0.9, 1.6
-    ]
-    @Published public private(set) var currentDownloadKBps: Double = 4.1
-    @Published public private(set) var currentUploadKBps: Double = 1.6
-    @Published public private(set) var diskFreeGB: Double = 2.5
-    @Published public private(set) var diskTotalGB: Double = 512.0
-    @Published public private(set) var networkName: String = "TP-Link_F8C0"
+    /// Samples taken every `pollInterval`; the stats tab draws them as sparklines.
+    static let historyLength = 30
+    static let pollInterval: TimeInterval = 2
+    @Published public private(set) var cpuHistory: [Double] = []
+    @Published public private(set) var memoryHistory: [Double] = []
+    @Published public private(set) var networkDownloadHistory: [Double] = []
+    @Published public private(set) var networkUploadHistory: [Double] = []
+    @Published public private(set) var currentDownloadKBps: Double = 0
+    @Published public private(set) var currentUploadKBps: Double = 0
+    @Published public private(set) var diskFreeGB: Double = 0
+    @Published public private(set) var diskTotalGB: Double = 0
+    /// The active connection type ("Wi-Fi", "Ethernet"), or "Offline". The
+    /// Wi-Fi network name needs Location permission, so it is not read.
+    @Published public private(set) var networkName: String = "Offline"
+    /// "Apple M2", "Intel Core i7" and so on, read once from sysctl.
+    let chipName: String = SystemStatsService.readChipName()
 
     public var networkHistory: [Double] { networkDownloadHistory }
-    public var formattedNetworkThroughput: String { String(format: "%.1f KB/s", currentDownloadKBps) }
+    public var formattedNetworkThroughput: String { Self.formatRate(currentDownloadKBps) }
+    public var formattedUploadThroughput: String { Self.formatRate(currentUploadKBps) }
     public var diskFreeFormatted: String { String(format: "%.1f GB", diskFreeGB) }
 
+    static func formatRate(_ kbps: Double) -> String {
+        kbps >= 1024 ? String(format: "%.1f MB/s", kbps / 1024) : String(format: "%.0f KB/s", kbps)
+    }
+
+    private var previousNetwork: (counters: NetworkCounters, at: Date)?
+    private var lastDiskRead = Date.distantPast
     private var previousCpuInfo: host_cpu_load_info?
     private var lastWasPluggedIn: Bool?
     private var chargingHUDWorkItem: DispatchWorkItem?
@@ -142,7 +153,7 @@ final class SystemStatsService: ObservableObject {
         schedulePowerSourceMonitoring()
 
         pollTimer?.invalidate()
-        let timer = Timer(timeInterval: 2.0, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: Self.pollInterval, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.refresh()
             }
@@ -171,22 +182,85 @@ final class SystemStatsService: ObservableObject {
         let rawCpu = customCpuReader?() ?? Self.readRealCPU(previous: &previousCpuInfo)
         cpuUsageFraction = min(1.0, max(0.0, rawCpu))
 
-        // Shift sparkline history
-        cpuHistory.append(cpuUsageFraction)
-        if cpuHistory.count > 30 { cpuHistory.removeFirst() }
+        append(cpuUsageFraction, to: &cpuHistory)
+        append(memory.fraction, to: &memoryHistory)
 
-        memoryHistory.append(memory.fraction)
-        if memoryHistory.count > 30 { memoryHistory.removeFirst() }
+        // Custom readers mean a test is driving the service; leave the machine's
+        // network and disk alone so results don't depend on the host.
+        guard customCpuReader == nil, customMemoryReader == nil, customBatteryReader == nil else { return }
 
-        let randNetDown = max(0.5, currentDownloadKBps + Double.random(in: -0.5...0.8))
-        currentDownloadKBps = (randNetDown * 10).rounded() / 10
-        networkDownloadHistory.append(currentDownloadKBps)
-        if networkDownloadHistory.count > 30 { networkDownloadHistory.removeFirst() }
+        let counters = Self.readNetworkCounters()
+        let now = Date()
+        if let previous = previousNetwork {
+            let elapsed = max(0.001, now.timeIntervalSince(previous.at))
+            // Counters reset when an interface goes down; treat that as no traffic.
+            let down = counters.received >= previous.counters.received ? Double(counters.received - previous.counters.received) : 0
+            let up = counters.sent >= previous.counters.sent ? Double(counters.sent - previous.counters.sent) : 0
+            currentDownloadKBps = down / 1024 / elapsed
+            currentUploadKBps = up / 1024 / elapsed
+            append(currentDownloadKBps, to: &networkDownloadHistory)
+            append(currentUploadKBps, to: &networkUploadHistory)
+        }
+        previousNetwork = (counters, now)
+        if networkName != counters.connection { networkName = counters.connection }
 
-        let randNetUp = max(0.2, currentUploadKBps + Double.random(in: -0.3...0.4))
-        currentUploadKBps = (randNetUp * 10).rounded() / 10
-        networkUploadHistory.append(currentUploadKBps)
-        if networkUploadHistory.count > 30 { networkUploadHistory.removeFirst() }
+        if now.timeIntervalSince(lastDiskRead) > 30 {
+            lastDiskRead = now
+            let values = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
+            if let free = values?.volumeAvailableCapacityForImportantUsage { diskFreeGB = Double(free) / 1_000_000_000 }
+            if let total = values?.volumeTotalCapacity { diskTotalGB = Double(total) / 1_000_000_000 }
+        }
+    }
+
+    private func append(_ value: Double, to history: inout [Double]) {
+        history.append(value)
+        if history.count > Self.historyLength { history.removeFirst(history.count - Self.historyLength) }
+    }
+
+    struct NetworkCounters {
+        var received: UInt64 = 0
+        var sent: UInt64 = 0
+        var connection = "Offline"
+    }
+
+    /// Byte counters summed over the physical interfaces that are up (en*),
+    /// skipping loopback, VPN tunnels and bridges so traffic isn't counted twice.
+    private static func readNetworkCounters() -> NetworkCounters {
+        var result = NetworkCounters()
+        var head: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&head) == 0, let first = head else { return result }
+        defer { freeifaddrs(head) }
+        var activeNames: [String] = []
+        for pointer in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            let entry = pointer.pointee
+            guard let addr = entry.ifa_addr, addr.pointee.sa_family == UInt8(AF_LINK),
+                  let data = entry.ifa_data?.assumingMemoryBound(to: if_data.self) else { continue }
+            let name = String(cString: entry.ifa_name)
+            let flags = Int32(entry.ifa_flags)
+            guard name.hasPrefix("en"), flags & IFF_UP != 0, flags & IFF_RUNNING != 0 else { continue }
+            result.received &+= UInt64(data.pointee.ifi_ibytes)
+            result.sent &+= UInt64(data.pointee.ifi_obytes)
+            if data.pointee.ifi_ibytes > 0 || data.pointee.ifi_obytes > 0 { activeNames.append(name) }
+        }
+        // en0 is the built-in Wi-Fi on every Mac laptop and Apple silicon desktop.
+        if activeNames.contains("en0") {
+            result.connection = "Wi-Fi"
+        } else if !activeNames.isEmpty {
+            result.connection = "Ethernet"
+        }
+        return result
+    }
+
+    private static func readChipName() -> String {
+        var size = 0
+        guard sysctlbyname("machdep.cpu.brand_string", nil, &size, nil, 0) == 0, size > 0 else { return "Mac" }
+        var buffer = [CChar](repeating: 0, count: size)
+        guard sysctlbyname("machdep.cpu.brand_string", &buffer, &size, nil, 0) == 0 else { return "Mac" }
+        let name = String(cString: buffer)
+            .replacingOccurrences(of: "(R)", with: "")
+            .replacingOccurrences(of: "(TM)", with: "")
+            .components(separatedBy: " CPU").first ?? ""
+        return name.isEmpty ? "Mac" : name
     }
 
     private func schedulePowerSourceMonitoring() {
@@ -225,6 +299,7 @@ final class SystemStatsService: ObservableObject {
     }
 
     func triggerChargingHUD(duration: TimeInterval = 3.0) {
+        guard SettingsKey.bool(SettingsKey.batteryStatus, default: true) else { return }
         chargingHUDWorkItem?.cancel()
         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
             isChargingHUDActive = true
@@ -252,7 +327,8 @@ final class SystemStatsService: ObservableObject {
         let isCharging = desc[kIOPSIsChargingKey as String] as? Bool ?? false
         let powerSourceState = desc[kIOPSPowerSourceStateKey as String] as? String
         let isPluggedIn = powerSourceState == (kIOPSACPowerValue as String)
-        let timeRemaining = desc[kIOPSTimeToEmptyKey as String] as? Int
+        // While charging, the useful figure is time to full, not time to empty.
+        let timeRemaining = desc[(isCharging ? kIOPSTimeToFullChargeKey : kIOPSTimeToEmptyKey) as String] as? Int
 
         let pct = maxCap > 0 ? Int((Double(current) / Double(maxCap) * 100).rounded()) : current
         return BatterySnapshot(
@@ -279,7 +355,7 @@ final class SystemStatsService: ObservableObject {
         }
 
         guard kr == KERN_SUCCESS else {
-            return MemorySnapshot(usedBytes: 8 * 1024 * 1024 * 1024, totalBytes: 16 * 1024 * 1024 * 1024)
+            return MemorySnapshot(usedBytes: 0, totalBytes: ProcessInfo.processInfo.physicalMemory)
         }
 
         let active = UInt64(vmStats.active_count) * UInt64(pageSize)
@@ -301,21 +377,23 @@ final class SystemStatsService: ObservableObject {
             }
         }
 
-        guard kr == KERN_SUCCESS else { return 0.05 }
+        guard kr == KERN_SUCCESS else { return 0 }
 
         guard let prev = previous else {
             previous = cpuInfo
-            return 0.05
+            return 0
         }
 
-        let userDiff = Double(cpuInfo.cpu_ticks.0 - prev.cpu_ticks.0)
-        let sysDiff  = Double(cpuInfo.cpu_ticks.1 - prev.cpu_ticks.1)
-        let idleDiff = Double(cpuInfo.cpu_ticks.2 - prev.cpu_ticks.2)
-        let niceDiff = Double(cpuInfo.cpu_ticks.3 - prev.cpu_ticks.3)
+        // The tick counters are 32-bit and wrap after a few weeks of uptime;
+        // wrapping subtraction keeps the delta right instead of trapping.
+        let userDiff = Double(cpuInfo.cpu_ticks.0 &- prev.cpu_ticks.0)
+        let sysDiff  = Double(cpuInfo.cpu_ticks.1 &- prev.cpu_ticks.1)
+        let idleDiff = Double(cpuInfo.cpu_ticks.2 &- prev.cpu_ticks.2)
+        let niceDiff = Double(cpuInfo.cpu_ticks.3 &- prev.cpu_ticks.3)
         let total = userDiff + sysDiff + idleDiff + niceDiff
 
         previous = cpuInfo
-        guard total > 0 else { return 0.05 }
+        guard total > 0 else { return 0 }
         return (userDiff + sysDiff + niceDiff) / total
     }
 }

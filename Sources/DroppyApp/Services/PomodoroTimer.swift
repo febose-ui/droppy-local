@@ -14,7 +14,10 @@ final class PomodoroTimer: ObservableObject {
     static let maximumDuration: TimeInterval = 3 * 60 * 60
 
     init(now: @escaping () -> Date = Date.init, defaults: UserDefaults = .standard, playAlarm: @escaping () -> Void = {
-        guard UserDefaults.standard.object(forKey: "soundEnabled") as? Bool ?? true else { return }
+        // Both the global sound switch and Focus's own speaker toggle must be on.
+        let defaults = UserDefaults.standard
+        guard defaults.object(forKey: "soundEnabled") as? Bool ?? true,
+              defaults.object(forKey: "focusSoundEnabled") as? Bool ?? true else { return }
         NSSound(named: "Glass")?.play()
     }) {
         self.now = now
@@ -27,6 +30,7 @@ final class PomodoroTimer: ObservableObject {
         restMinutes = min(60, max(1, rest))
         remaining = TimeInterval(focusLength * 60)
         total = TimeInterval(focusLength * 60)
+        focusLog = (defaults.dictionary(forKey: "focusLog.v1") as? [String: Int]) ?? [:]
         restoreSession()
     }
 
@@ -46,16 +50,74 @@ final class PomodoroTimer: ObservableObject {
     /// revision card. Cleared when the session ends or is reset.
     @Published private(set) var revisionSubject: String?
 
-    @Published public private(set) var focusStreakDays: Int = 1
-    @Published public private(set) var weeklyFocusMinutes: [Int] = [0, 0, 0, 0, 0, 137, 0]
-    @Published public private(set) var totalMinutesThisWeek: Int = 137
+    /// Minutes of completed focus per day, keyed "yyyy-MM-dd" in local time.
+    @Published private var focusLog: [String: Int]
 
-    public func setFocusDurationMinutes(_ mins: Int) {
-        let clamped = min(180, max(1, mins))
-        setMinutes(clamped, for: .focus)
+    private static func dayKey(_ date: Date, calendar: Calendar = .current) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
-    public func setPhase(_ newPhase: Phase) {
+    private var mondayFirstCalendar: Calendar {
+        var calendar = Calendar.current
+        calendar.firstWeekday = 2
+        return calendar
+    }
+
+    /// Focus minutes for Monday…Sunday of the current week.
+    var weeklyFocusMinutes: [Int] {
+        let calendar = mondayFirstCalendar
+        guard let week = calendar.dateInterval(of: .weekOfYear, for: now()) else { return Array(repeating: 0, count: 7) }
+        return (0..<7).map { offset in
+            guard let day = calendar.date(byAdding: .day, value: offset, to: week.start) else { return 0 }
+            return focusLog[Self.dayKey(day)] ?? 0
+        }
+    }
+
+    var totalMinutesThisWeek: Int { weeklyFocusMinutes.reduce(0, +) }
+
+    /// Index of today in `weeklyFocusMinutes` (0 = Monday).
+    var todayWeekIndex: Int {
+        (Calendar.current.component(.weekday, from: now()) + 5) % 7
+    }
+
+    /// Consecutive days with any completed focus, ending today (or yesterday,
+    /// so the streak doesn't read zero before today's first session).
+    var focusStreakDays: Int {
+        let calendar = Calendar.current
+        var day = calendar.startOfDay(for: now())
+        if (focusLog[Self.dayKey(day)] ?? 0) == 0 {
+            guard let yesterday = calendar.date(byAdding: .day, value: -1, to: day) else { return 0 }
+            day = yesterday
+        }
+        var streak = 0
+        while (focusLog[Self.dayKey(day)] ?? 0) > 0 {
+            streak += 1
+            guard let previous = calendar.date(byAdding: .day, value: -1, to: day) else { break }
+            day = previous
+        }
+        return streak
+    }
+
+    private func logFocus(seconds: TimeInterval) {
+        let minutes = Int((seconds / 60).rounded())
+        guard minutes > 0 else { return }
+        let key = Self.dayKey(now())
+        focusLog[key, default: 0] += minutes
+        // Keep about two months so the dictionary stays small.
+        if focusLog.count > 62 {
+            for old in focusLog.keys.sorted().dropLast(62) { focusLog.removeValue(forKey: old) }
+        }
+        defaults.set(focusLog, forKey: "focusLog.v1")
+    }
+
+    func setFocusDurationMinutes(_ mins: Int) {
+        setMinutes(mins, for: .focus)
+    }
+
+    /// Moves to the other phase. Only acts when the phase actually changes.
+
+    func setPhase(_ newPhase: Phase) {
         guard phase != newPhase else { return }
         skip()
     }
@@ -218,6 +280,7 @@ final class PomodoroTimer: ObservableObject {
         guard let endDate else { return }
         remaining = max(0, endDate.timeIntervalSince(now()))
         if remaining <= 0 {
+            if phase == .focus { logFocus(seconds: total) }
             playAlarm()
             skip()
         }

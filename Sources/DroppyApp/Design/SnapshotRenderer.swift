@@ -22,6 +22,7 @@ enum SnapshotRenderer {
         store.notes = [
             IslandNote(text: "Bring notes for tomorrow’s class", isImportant: true),
             IslandNote(text: "Review the geography case study"),
+            IslandNote(text: "Email Mr Patel about the mock exam date and whether the practice papers are on Canvas"),
             IslandNote(text: "Pack school bag", isCompleted: true)
         ]
 
@@ -36,13 +37,55 @@ enum SnapshotRenderer {
         render(NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }), size: compactSize, to: url.appendingPathComponent("notch-compact.png"))
 
         island.isExpanded = true
-        for tab in NotchHUDView.Tab.allCases {
+        // Clips renders from fixtures further down, so the live copy history never reaches a PNG.
+        for tab in NotchHUDView.Tab.allCases where tab != .clipboard {
             render(
                 NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: tab),
                 size: notchSize(),
                 to: url.appendingPathComponent("notch-\(tab.rawValue).png")
             )
         }
+
+        for (page, filename) in [(ShelfPage.nowPlaying, "notch-shelf-home.png"), (.widgets, "notch-shelf-widgets.png")] {
+            island.destination = .shelf(page)
+            render(
+                NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .shelf),
+                size: notchSize(),
+                to: url.appendingPathComponent(filename)
+            )
+        }
+        // Playing Next, from a fixed queue so no real player is asked.
+        NowPlayingService.shared.seedQueueForPreview([
+            QueuedTrack(id: 2, name: "Low Tide", artist: "Harbor Lights"),
+            QueuedTrack(id: 3, name: "Violet Hour", artist: "Nova Coast"),
+            QueuedTrack(id: 4, name: "Paper Planes", artist: "The Quiet Hours"),
+            QueuedTrack(id: 5, name: "Dunes", artist: "Golden Field"),
+        ])
+        HomeQueueState.shared.rows = 4
+        HomeQueueState.shared.isOpen = true
+        island.destination = .shelf(.nowPlaying)
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .shelf),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-shelf-queue.png")
+        )
+        HomeQueueState.shared.isOpen = false
+        NowPlayingService.shared.seedQueueForPreview([])
+        island.destination = nil
+
+        // Fixed fixtures, so the render never shows what's really running.
+        let agentsNow = Date()
+        AgentMonitor.shared.seedForPreview([
+            AgentSession(id: "a", tool: .claude, project: "droppy", task: "Add an agents page to the island that shows what each one is doing",
+                         activity: "Editing ShelfPanel.swift", isWorking: true,
+                         startedAt: agentsNow.addingTimeInterval(-6120), statusSince: agentsNow.addingTimeInterval(-252)),
+            AgentSession(id: "b", tool: .codex, project: "Eaon-Trading", task: "Write a test suite for the calendar bridge",
+                         activity: "Running a command", isWorking: true,
+                         startedAt: agentsNow.addingTimeInterval(-1500), statusSince: agentsNow.addingTimeInterval(-48)),
+            AgentSession(id: "c", tool: .claude, project: "GrokBot", task: "Bring the local build up to parity",
+                         activity: nil, isWorking: false,
+                         startedAt: agentsNow.addingTimeInterval(-7400), statusSince: agentsNow.addingTimeInterval(-540)),
+        ])
 
         // Render newly added tool and screenshot views
         for tool in NotchHUDView.ToolView.allCases {
@@ -60,10 +103,27 @@ enum SnapshotRenderer {
             )
         }
 
+        // Clips render from fixed entries in their own preferences domain, so the PNGs never show real copies.
+        let clipsDomain = "DroppyApp.SnapshotClips"
+        let clipsDefaults = UserDefaults(suiteName: clipsDomain)!
+        clipsDefaults.removePersistentDomain(forName: clipsDomain)
+        defer { clipsDefaults.removePersistentDomain(forName: clipsDomain) }
+        let clipsPageSize = CGSize(width: 460, height: IslandPageMetrics.totalHeight + 36)
         render(
-            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialClipboard: true),
-            size: notchSize(),
-            to: url.appendingPathComponent("notch-clipboard.png")
+            IslandClipboardView(clipboard: ClipboardService(startMonitoring: false, defaults: clipsDefaults), island: IslandState())
+                .padding(18)
+                .background(IslandBackground(finish: store.finish, cornerRadius: 24)),
+            size: clipsPageSize,
+            to: url.appendingPathComponent("clips-empty.png")
+        )
+        let clips = ClipboardService(startMonitoring: false, defaults: clipsDefaults)
+        addClipFixtures(to: clips)
+        render(
+            IslandClipboardView(clipboard: clips, island: IslandState())
+                .padding(18)
+                .background(IslandBackground(finish: store.finish, cornerRadius: 24)),
+            size: clipsPageSize,
+            to: url.appendingPathComponent("clips-page.png")
         )
 
         render(
@@ -122,14 +182,71 @@ enum SnapshotRenderer {
                 location: item.3.isEmpty ? nil : item.3
             ))
         }
+        // The rest of the week too, so the week grid and the day list both have content.
+        let lessons: [(String, Int, Int, String, String)] = [
+            ("Maths", 9, 0, "Z2.10 · Mr Amado", "#8B5CF6"),
+            ("Physics", 10, 15, "Lab 3", "#FF453A"),
+            ("Break", 11, 30, "", "#5E5CE6"),
+            ("English Literature", 12, 0, "Z1.02", "#FFD60A"),
+            ("Chemistry", 13, 30, "Lab 1", "#64D2FF"),
+            ("Geography", 14, 45, "Z2.04 · Miss D'agostino", "#32D74B"),
+            ("Computer Science", 15, 30, "Z2.09 · Miss Gjorgjev", "#0A84FF"),
+        ]
+        for offset in 1...6 {
+            guard let dayStart = Calendar.current.date(byAdding: .day, value: offset, to: Calendar.current.startOfDay(for: today)) else { continue }
+            // Some days are full enough to hit the grid's "+N more", others are light.
+            for (index, item) in lessons.prefix(offset % 3 == 0 ? 3 : lessons.count).enumerated() {
+                guard let start = Calendar.current.date(bySettingHour: item.1, minute: item.2, second: 0, of: dayStart) else { continue }
+                sample.append(CalendarEntry(
+                    id: "week-\(offset)-\(index)", title: item.0, start: start, end: start.addingTimeInterval(3600),
+                    isAllDay: false, calendarName: "School", colorHex: item.4,
+                    location: item.3.isEmpty ? nil : item.3
+                ))
+            }
+        }
         previewCalendar.seedForPreview(sample)
         render(
-            IslandCalendarView(accent: DroppyUI.accent, calendar: previewCalendar)
+            IslandTodayView(store: store, calendar: previewCalendar, open: { _ in })
                 .padding(14)
                 .background(IslandBackground(finish: .dynamic, cornerRadius: 24)),
-            size: CGSize(width: 460, height: 300),
+            size: CGSize(width: 460, height: IslandPageMetrics.totalHeight + 28),
             to: url.appendingPathComponent("calendar-day.png")
         )
+        // A day with something in every category.
+        let categoriesCalendar = CalendarService()
+        let categorised: [(String, Int, Int, String?, String, String)] = [
+            ("Computer Science", 8, 30, "Z2.09", "#0A84FF", "sch-computer-science"),
+            ("Maths Cycle Test", 10, 0, "Hall", "#FF453A", "exams"),
+            ("Break", 11, 0, nil, "#5E5CE6", "sch-break"),
+            ("Geography", 11, 30, "Z2.04", "#32D74B", "sch-geography"),
+            ("Lunch", 13, 0, nil, "#FF2D92", "sch-lunch"),
+            ("Rivers essay draft [Grade 11 A Level Geography]", 17, 0, nil, "#FF9F0A", "canvas-homework"),
+            ("Problem Set 3 [Grade 11 A Level Computer Science]", 23, 0, nil, "#FF9F0A", "canvas-homework"),
+        ]
+        categoriesCalendar.seedForPreview(categorised.enumerated().compactMap { index, item in
+            guard let start = Calendar.current.date(bySettingHour: item.1, minute: item.2, second: 0, of: today) else { return nil }
+            return CalendarEntry(
+                id: "category-\(index)", title: item.0, start: start, end: start.addingTimeInterval(3600),
+                isAllDay: false, calendarName: "School", colorHex: item.4, location: item.3, category: item.5
+            )
+        })
+        render(
+            IslandTodayView(store: store, calendar: categoriesCalendar, open: { _ in })
+                .padding(14)
+                .background(IslandBackground(finish: .dynamic, cornerRadius: 24)),
+            size: CGSize(width: 460, height: IslandPageMetrics.totalHeight + 28),
+            to: url.appendingPathComponent("today-categories.png")
+        )
+        // Browsing another day: the header reads "Schedule" and offers a way back to today.
+        if let wednesday = Calendar.current.date(byAdding: .day, value: 2, to: today) {
+            render(
+                IslandTodayView(store: store, calendar: previewCalendar, open: { _ in }, initialDay: wednesday)
+                    .padding(14)
+                    .background(IslandBackground(finish: .dynamic, cornerRadius: 24)),
+                size: CGSize(width: 460, height: IslandPageMetrics.totalHeight + 28),
+                to: url.appendingPathComponent("schedule-day.png")
+            )
+        }
 
         // School views: a ticked-off homework item, and Today after school with
         // the next day's timetable (seeded, so it renders at any time of day).
@@ -247,6 +364,23 @@ enum SnapshotRenderer {
     private static func notchSize() -> CGSize {
         let geometry = NotchDetector.geometry()
         return CGSize(width: min(460, geometry.expandedFrame.width), height: geometry.expandedFrame.height)
+    }
+
+    /// A link, a real file, a file that is gone (Missing), code, a pinned line and a fresh copy.
+    private static func addClipFixtures(to clipboard: ClipboardService) {
+        // Oldest first: each one added lands in front of the last.
+        let now = Date()
+        func ago(_ minutes: Double) -> Date { now.addingTimeInterval(-minutes * 60) }
+        clipboard.addItem(ClipboardItem(type: .images, text: "/Users/example/Desktop/Screenshot 09.41.png", detail: "Copied file", date: ago(190)))
+        clipboard.addItem(ClipboardItem(type: .files, text: "/etc/hosts", detail: "Added file", date: ago(64)))
+        clipboard.addItem(ClipboardItem(type: .code, text: "git checkout -b feature/clips-files", detail: "Copied text", date: ago(21)))
+        clipboard.addItem(ClipboardItem(type: .all, text: "Bring the calculator for Thursday’s maths test", detail: "Copied text", date: ago(14)))
+        clipboard.addItem(ClipboardItem(type: .all, text: "#6E7BF2", detail: "Copied text", date: ago(9)))
+        clipboard.addItem(ClipboardItem(type: .all, text: "https://getdroppy.app/island", detail: "Copied text", date: ago(6)))
+        clipboard.addItem(ClipboardItem(
+            type: .all, text: "Physics Chapter 4: electric potential and capacitance",
+            detail: "Copied text", date: ago(2), isPinned: true
+        ))
     }
 
     private static func render<V: View>(_ view: V, size: CGSize, to url: URL) {

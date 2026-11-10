@@ -1,0 +1,479 @@
+import AppKit
+import SwiftUI
+
+/// Counts direction changes of a dragged pointer. A shake is three quick
+/// reversals, each travelling at least `minimumTravel` points.
+struct ShakeDetector {
+    var minimumTravel: CGFloat
+    var requiredReversals = 3
+    var window: TimeInterval = 0.6
+
+    private var extreme: CGFloat?
+    private var direction: CGFloat = 0
+    private var reversals: [TimeInterval] = []
+
+    init(minimumTravel: CGFloat) {
+        self.minimumTravel = minimumTravel
+    }
+
+    /// Basket pane's Shake sensitivity, Gentle through Strong.
+    static func travel(forSensitivity level: Int) -> CGFloat {
+        [25, 40, 60, 90, 130][min(max(level, 0), 4)]
+    }
+
+    mutating func reset() {
+        extreme = nil
+        direction = 0
+        reversals.removeAll()
+    }
+
+    /// True on the sample that completes a shake.
+    mutating func feed(x: CGFloat, at time: TimeInterval) -> Bool {
+        guard let last = extreme else {
+            extreme = x
+            return false
+        }
+        let delta = x - last
+        guard delta != 0 else { return false }
+        let heading: CGFloat = delta > 0 ? 1 : -1
+
+        if direction == 0 {
+            if abs(delta) >= minimumTravel {
+                direction = heading
+                extreme = x
+            }
+            return false
+        }
+        if heading == direction {
+            extreme = x
+            return false
+        }
+        guard abs(delta) >= minimumTravel else { return false }
+
+        direction = heading
+        extreme = x
+        reversals.append(time)
+        reversals.removeAll { time - $0 > window }
+        guard reversals.count >= requiredReversals else { return false }
+        reset()
+        return true
+    }
+}
+
+/// Which basket a shake should bring up.
+enum BasketSlots {
+    static let maximum = 4
+
+    static func choose(visible: Set<Int>, filled: Set<Int>, multi: Bool) -> Int {
+        guard multi else { return 0 }
+        if let empty = visible.sorted().first(where: { !filled.contains($0) }) { return empty }
+        if let parked = filled.subtracting(visible).min() { return parked }
+        if let free = (0..<maximum).first(where: { !visible.contains($0) }) { return free }
+        return visible.max() ?? 0
+    }
+}
+
+@MainActor
+final class BasketModel: ObservableObject {
+    @Published var store: ShelfTrayStore
+    @Published var isTucked = false
+
+    var onClose: () -> Void = {}
+    var onEmptied: () -> Void = {}
+    var onPointer: (Bool) -> Void = { _ in }
+
+    init(store: ShelfTrayStore) {
+        self.store = store
+    }
+}
+
+@MainActor
+final class BasketPanel: NSPanel {
+    static let fullSize = NSSize(width: 264, height: 180)
+    static let tuckedSize = NSSize(width: 56, height: 56)
+    private static let idleDelay: TimeInterval = 4
+
+    let model: BasketModel
+    private var isPointerInside = false
+    private var tuckWorkItem: DispatchWorkItem?
+
+    init(model: BasketModel) {
+        self.model = model
+        super.init(
+            contentRect: NSRect(origin: .zero, size: Self.fullSize),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        backgroundColor = .clear
+        isOpaque = false
+        hasShadow = true
+        isFloatingPanel = true
+        // After `isFloatingPanel`, which resets the level.
+        level = .statusBar
+        hidesOnDeactivate = false
+        isReleasedWhenClosed = false
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
+        contentView = NotchHostingView(rootView: BasketView(model: model))
+        model.onPointer = { [weak self] inside in self?.pointerChanged(inside) }
+    }
+
+    override var canBecomeKey: Bool { true }
+
+    func present(near point: NSPoint) {
+        model.isTucked = false
+        setFrame(Self.frame(of: Self.fullSize, centredOn: point), display: true)
+        if !isVisible { alphaValue = 0 }
+        orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.16
+            animator().alphaValue = 1
+        }
+    }
+
+    func dismiss() {
+        tuckWorkItem?.cancel()
+        orderOut(nil)
+    }
+
+    /// Auto-hide's idle clock. A basket under the pointer never tucks.
+    func scheduleTuck() {
+        tuckWorkItem?.cancel()
+        guard isVisible, !isPointerInside, !model.isTucked, !model.store.items.isEmpty,
+              SettingsKey.bool(SettingsKey.basketAutoHide, default: false) else { return }
+        let item = DispatchWorkItem { [weak self] in
+            Task { @MainActor in self?.setTucked(true) }
+        }
+        tuckWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.idleDelay, execute: item)
+    }
+
+    private func pointerChanged(_ inside: Bool) {
+        isPointerInside = inside
+        if inside {
+            tuckWorkItem?.cancel()
+            if model.isTucked { setTucked(false) }
+        } else {
+            scheduleTuck()
+        }
+    }
+
+    private func setTucked(_ tucked: Bool) {
+        guard tucked != model.isTucked else { return }
+        let centre = NSPoint(x: frame.midX, y: frame.midY)
+        model.isTucked = tucked
+        let target = Self.frame(of: tucked ? Self.tuckedSize : Self.fullSize, centredOn: centre)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.18
+            animator().setFrame(target, display: true)
+        }
+    }
+
+    /// Centred on the point and kept fully on that display.
+    private static func frame(of size: NSSize, centredOn point: NSPoint) -> NSRect {
+        let bounds = NSScreen.screens.first { NSMouseInRect(point, $0.frame, false) }?.visibleFrame
+            ?? NSScreen.main?.visibleFrame
+            ?? NSRect(origin: .zero, size: size)
+        return NSRect(
+            x: min(max(point.x - size.width / 2, bounds.minX), bounds.maxX - size.width),
+            y: min(max(point.y - size.height / 2, bounds.minY), bounds.maxY - size.height),
+            width: size.width,
+            height: size.height
+        )
+    }
+}
+
+/// Watches for file drags from any app. The drag pasteboard needs no
+/// permission, unlike an event tap, which an ad-hoc signed build would lose
+/// on every rebuild.
+@MainActor
+final class BasketController {
+    private let ownStores: [ShelfTrayStore]
+    private var panels: [BasketPanel] = []
+    private let dragBoard = NSPasteboard(name: .drag)
+    private var lastChange: Int
+    private var idleTimer: Timer?
+    private var dragTimer: Timer?
+    private var detector = ShakeDetector(minimumTravel: 60)
+
+    init() {
+        lastChange = dragBoard.changeCount
+        ownStores = (0..<BasketSlots.maximum).map {
+            ShelfTrayStore(key: "basket.slot\($0).v1", copiesFolderName: "BasketCopies\($0)")
+        }
+        panels = ownStores.enumerated().map { [unowned self] index, _ in
+            let model = BasketModel(store: self.store(forSlot: index))
+            let panel = BasketPanel(model: model)
+            model.onClose = { [weak panel] in
+                guard let panel else { return }
+                // A synced basket is showing the tray; closing it isn't clearing it.
+                if panel.model.store !== ShelfTrayStore.shared { panel.model.store.clear() }
+                panel.dismiss()
+            }
+            model.onEmptied = { [weak self, weak panel] in
+                guard let self, let panel, self.dragTimer == nil else { return }
+                panel.dismiss()
+            }
+            return panel
+        }
+    }
+
+    private func store(forSlot slot: Int) -> ShelfTrayStore {
+        slot == 0 && SettingsKey.bool(SettingsKey.basketSyncShelf, default: false) ? .shared : ownStores[slot]
+    }
+
+    func applySettings() {
+        for (slot, panel) in panels.enumerated() {
+            let store = store(forSlot: slot)
+            if panel.model.store !== store { panel.model.store = store }
+        }
+        if SettingsKey.bool(SettingsKey.basketEnabled, default: true) {
+            guard idleTimer == nil else { return }
+            lastChange = dragBoard.changeCount
+            let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+                Task { @MainActor in self?.checkForDrag() }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            idleTimer = timer
+        } else {
+            idleTimer?.invalidate()
+            idleTimer = nil
+            endDrag()
+            panels.forEach { $0.dismiss() }
+        }
+    }
+
+    private func checkForDrag() {
+        guard dragTimer == nil, NSEvent.pressedMouseButtons & 1 != 0 else { return }
+        let change = dragBoard.changeCount
+        guard change != lastChange else { return }
+        lastChange = change
+        guard TrayDragSource.activeDrags == 0, dragBoard.types?.contains(.fileURL) == true else { return }
+        beginDrag()
+    }
+
+    /// The Keyboard shortcuts rows: call one up, make another, put them away.
+    func callToPointer() {
+        guard SettingsKey.bool(SettingsKey.basketEnabled, default: true) else { return }
+        presentBasket()
+    }
+
+    func newAtPointer() {
+        guard SettingsKey.bool(SettingsKey.basketEnabled, default: true),
+              let free = panels.indices.first(where: { !panels[$0].isVisible && panels[$0].model.store.items.isEmpty })
+        else { return }
+        panels[free].present(near: NSEvent.mouseLocation)
+    }
+
+    func gatherAtPointer() {
+        let point = NSEvent.mouseLocation
+        for (index, panel) in panels.filter(\.isVisible).enumerated() {
+            panel.present(near: NSPoint(x: point.x + CGFloat(index) * 28, y: point.y - CGFloat(index) * 28))
+        }
+    }
+
+    func putAway() {
+        panels.forEach { $0.dismiss() }
+    }
+
+    private func beginDrag() {
+        FileDragState.shared.isDragging = true
+        detector.reset()
+        detector.minimumTravel = ShakeDetector.travel(forSensitivity: Int(SettingsKey.double(SettingsKey.basketShake, default: 2)))
+        if SettingsKey.bool(SettingsKey.basketInstant, default: false), !panels.contains(where: \.isVisible) {
+            presentBasket()
+        }
+        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.sampleDrag() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        dragTimer = timer
+    }
+
+    private func sampleDrag() {
+        guard NSEvent.pressedMouseButtons & 1 != 0 else {
+            endDrag()
+            return
+        }
+        if detector.feed(x: NSEvent.mouseLocation.x, at: ProcessInfo.processInfo.systemUptime) {
+            presentBasket()
+        }
+    }
+
+    private func endDrag() {
+        guard dragTimer != nil else { return }
+        dragTimer?.invalidate()
+        dragTimer = nil
+        FileDragState.shared.isDragging = false
+        // Dropped files arrive asynchronously, so give them a moment.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
+            Task { @MainActor in
+                guard let self, self.dragTimer == nil else { return }
+                for panel in self.panels where panel.isVisible {
+                    if panel.model.store.items.isEmpty { panel.dismiss() } else { panel.scheduleTuck() }
+                }
+            }
+        }
+    }
+
+    private func presentBasket() {
+        let point = NSEvent.mouseLocation
+        guard !panels.contains(where: { $0.isVisible && $0.frame.contains(point) }) else { return }
+        let visible = Set(panels.indices.filter { panels[$0].isVisible })
+        let filled = Set(panels.indices.filter { !panels[$0].model.store.items.isEmpty })
+        let slot = BasketSlots.choose(
+            visible: visible,
+            filled: filled,
+            multi: SettingsKey.bool(SettingsKey.basketMulti, default: true)
+        )
+        panels[slot].present(near: point)
+    }
+}
+
+// MARK: - View
+
+struct BasketView: View {
+    @ObservedObject var model: BasketModel
+
+    var body: some View {
+        BasketContent(model: model, store: model.store)
+    }
+}
+
+private struct BasketContent: View {
+    @ObservedObject var model: BasketModel
+    @ObservedObject var store: ShelfTrayStore
+    @State private var isDropTargeted = false
+
+    private let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+    private let well = RoundedRectangle(cornerRadius: 16, style: .continuous)
+
+    var body: some View {
+        Group {
+            if model.isTucked { tucked } else { full }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black, in: shape)
+        .overlay { shape.strokeBorder(.white.opacity(isDropTargeted ? 0.4 : 0.1), lineWidth: 1) }
+        .contentShape(shape)
+        .onHover { model.onPointer($0) }
+        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { store.accept($0) }
+        .onChange(of: isDropTargeted) { _, targeted in
+            if targeted { model.onPointer(true) }
+        }
+        .onChange(of: store.items.isEmpty) { _, empty in
+            if empty { model.onEmptied() }
+        }
+        .environment(\.colorScheme, .dark)
+    }
+
+    private var tucked: some View {
+        ZStack(alignment: .topTrailing) {
+            Image(systemName: "basket.fill")
+                .font(.system(size: 20))
+                .foregroundStyle(.white.opacity(0.8))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Text("\(store.items.count)")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(minWidth: 16, minHeight: 16)
+                .background(Color(hex: "#1219ED"), in: Circle())
+                .padding(6)
+        }
+    }
+
+    private var full: some View {
+        VStack(spacing: 8) {
+            header
+            well
+                .stroke(.white.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [7, 5]))
+                .overlay {
+                    if store.items.isEmpty { emptyState } else { files }
+                }
+            // Beside the well, not on it: a basket opens under the pointer, and
+            // a file let go there must land in the basket, not on a tile.
+            QuickActionsBar()
+        }
+        .padding(10)
+    }
+
+    private var header: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "basket.fill").font(.system(size: 11))
+            Text(store.items.isEmpty ? "Basket" : "\(store.items.count) file\(store.items.count == 1 ? "" : "s")")
+                .font(.system(size: 12, weight: .semibold))
+            Spacer()
+            Button(action: model.onClose) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .bold))
+                    .frame(width: 20, height: 20)
+                    .background(.white.opacity(0.12), in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(DroppyPressStyle())
+            .help(store === ShelfTrayStore.shared ? "Close" : "Clear and close")
+        }
+        .foregroundStyle(.white.opacity(0.8))
+        .padding(.horizontal, 4)
+        .frame(height: 22)
+        .background { WindowDragHandle() }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 5) {
+            Image(systemName: "basket.fill").font(.system(size: 21))
+            Text("Drop files here").font(.system(size: 12, weight: .semibold))
+        }
+        .foregroundStyle(.white.opacity(0.45))
+    }
+
+    private var files: some View {
+        ScrollView(showsIndicators: false) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(72), spacing: 6), count: 3), spacing: 6) {
+                ForEach(store.items) { TrayFileTile(item: $0, tray: store) }
+            }
+            .padding(.vertical, 6)
+        }
+        .clipShape(well)
+    }
+}
+
+/// Drags the borderless window, without making its file tiles drag it too.
+private struct WindowDragHandle: NSViewRepresentable {
+    func makeNSView(context: Context) -> HandleView { HandleView() }
+    func updateNSView(_ view: HandleView, context: Context) {}
+
+    final class HandleView: NSView {
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
+    }
+}
+
+// MARK: - Review
+
+@MainActor
+enum BasketReview {
+    /// `DROPPY_BASKET_REVIEW=empty|files|tucked`, from fixtures, never live files.
+    static func runIfRequested() -> Bool {
+        guard let mode = ProcessInfo.processInfo.environment["DROPPY_BASKET_REVIEW"] else { return false }
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+
+        let domain = "DroppyApp.BasketReview"
+        let defaults = UserDefaults(suiteName: domain)!
+        defaults.removePersistentDomain(forName: domain)
+        let store = ShelfTrayStore(defaults: defaults)
+        if mode != "empty" {
+            store.add(["/System/Applications/Notes.app", "/System/Applications/Mail.app", "/etc/hosts", "/etc/ssh/ssh_config"].map(URL.init(fileURLWithPath:)))
+        }
+
+        let model = BasketModel(store: store)
+        model.isTucked = mode == "tucked"
+        let panel = BasketPanel(model: model)
+        panel.level = .normal
+        panel.setFrame(NSRect(origin: NSPoint(x: 40, y: 40), size: mode == "tucked" ? BasketPanel.tuckedSize : BasketPanel.fullSize), display: true)
+        panel.orderBack(nil)
+        withExtendedLifetime(panel) { app.run() }
+        return true
+    }
+}

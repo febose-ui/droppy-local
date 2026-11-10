@@ -1,0 +1,222 @@
+import SwiftUI
+
+/// Every destination in the Settings window. `appearance` and `permissions`
+/// are sub-pages of General; the sidebar keeps General highlighted for them.
+enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
+    case general, store, shelf, basket, clipboard, lockScreen, shortcuts, liveActivities, about
+    case audioControl, converter
+    case appearance, permissions
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .store: "Droplet Store"
+        case .shelf: "Shelf"
+        case .basket: "Basket"
+        case .clipboard: "Clipboard"
+        case .lockScreen: "Lock screen"
+        case .shortcuts: "Shortcuts"
+        case .liveActivities: "Live Activities"
+        case .about: "About"
+        case .audioControl: "Audio Control"
+        case .converter: "Converter"
+        case .appearance: "Appearance"
+        case .permissions: "Permissions"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .general: "gearshape.fill"
+        case .store: "drop.fill"
+        case .shelf: "tray.fill"
+        case .basket: "basket.fill"
+        case .clipboard: "clipboard.fill"
+        case .lockScreen: "lock.fill"
+        case .shortcuts: "command"
+        case .liveActivities: "timer"
+        case .about: "info"
+        case .audioControl: "slider.vertical.3"
+        case .converter: "arrow.left.arrow.right"
+        case .appearance: "paintbrush.pointed.fill"
+        case .permissions: "checkmark.shield.fill"
+        }
+    }
+
+    var tint: [Color] {
+        switch self {
+        case .general: [Color(hex: "#8E8E93"), Color(hex: "#5E5E63")]
+        case .store: [Color(hex: "#5B5BF0"), Color(hex: "#7C3AED")]
+        case .shelf: [Color(hex: "#6366F1"), Color(hex: "#4338CA")]
+        case .basket: [Color(hex: "#FFB020"), Color(hex: "#F97316")]
+        case .clipboard: [Color(hex: "#5EEAD4"), Color(hex: "#22A6C7")]
+        case .lockScreen: [Color(hex: "#8E8E93"), Color(hex: "#55555A")]
+        case .shortcuts: [Color(hex: "#5B8DF6"), Color(hex: "#3F5FE0")]
+        case .liveActivities: [Color(hex: "#C026D3"), Color(hex: "#7C3AED")]
+        case .about: [Color(hex: "#4ADE80"), Color(hex: "#16A34A")]
+        case .audioControl: [Color(hex: "#FB923C"), Color(hex: "#C2410C")]
+        case .converter: [Color(hex: "#34D399"), Color(hex: "#0F766E")]
+        case .appearance: [Color(hex: "#F472B6"), Color(hex: "#DB2777")]
+        case .permissions: [Color(hex: "#4ADE80"), Color(hex: "#16A34A")]
+        }
+    }
+
+    /// The sidebar row that stays lit for this page.
+    var sidebarRow: SettingsRoute {
+        switch self {
+        case .appearance, .permissions: .general
+        default: self
+        }
+    }
+
+    /// Words the sidebar search matches against.
+    var keywords: String {
+        switch self {
+        case .general: "launch login visibility menu bar dock icon appearance permissions notch right-click reveal haptic mission control screenshots hide apps file handling auto-remove protect originals quick actions automation ocr smart export tracked folders language"
+        case .store: "droplets install community plugins local handbook repository"
+        case .shelf: "size widgets custom favorites behavior auto-collapse collapse delay auto-expand animation speed gestures navigation file tray retention sync basket keyboard shortcuts"
+        case .basket: "instant appear shake sensitivity auto-hide sync shelf multi-basket keyboard shortcuts"
+        case .clipboard: "locations appearance layout type filters titles source animation tags favorite auto-focus history limit entries pinned duplicates import privacy passwords excluded"
+        case .lockScreen: "high alert artwork now playing edge sliders volume brightness screensaver awake widget backgrounds timer status"
+        case .shortcuts: "hyper key shelf basket clipboard live activities keyboard"
+        case .liveActivities: "multi volume brightness keyboard battery file tray caps lock recording screen updates airpods headphones focus internet vpn wi-fi drives meetings pomodoro calendar notifications terminal agents external displays physical notch fullscreen backlight media"
+        case .about: "version update channel privacy tracking data troubleshooting export import reset changelog introduction"
+        case .audioControl: "volumes paused apps system sounds curve reset"
+        case .converter: "files convert"
+        case .appearance: "accent colour color surface finish menu icon theme"
+        case .permissions: "calendar automation accessibility access"
+        }
+    }
+
+    static let sidebarGroups: [[SettingsRoute]] = [
+        [.general, .store],
+        [.shelf, .basket, .clipboard, .lockScreen],
+        [.shortcuts, .liveActivities, .about],
+    ]
+    static let dropletRows: [SettingsRoute] = [.audioControl, .converter]
+}
+
+@MainActor
+final class SettingsModel: ObservableObject {
+    @Published private(set) var route: SettingsRoute = .general
+    @Published var search = ""
+    @Published var storeQuery = ""
+    @Published var storeSort: DropletSort = .popular
+    @Published var toast: String?
+    @Published var shortcutSheet: ShortcutGroup?
+
+    private var backStack: [SettingsRoute] = []
+    private var forwardStack: [SettingsRoute] = []
+    private var toastTask: Task<Void, Never>?
+
+    var canGoBack: Bool { !backStack.isEmpty }
+    var canGoForward: Bool { !forwardStack.isEmpty }
+
+    func go(_ destination: SettingsRoute) {
+        guard destination != route else { return }
+        backStack.append(route)
+        forwardStack.removeAll()
+        route = destination
+    }
+
+    func goBack() {
+        guard let previous = backStack.popLast() else { return }
+        forwardStack.append(route)
+        route = previous
+    }
+
+    func goForward() {
+        guard let next = forwardStack.popLast() else { return }
+        backStack.append(route)
+        route = next
+    }
+
+    /// A control whose feature does not exist in this app yet says so, rather
+    /// than sitting there doing nothing when clicked.
+    func notBuilt(_ name: String) {
+        show("\(name) isn’t connected yet")
+    }
+
+    func show(_ message: String) {
+        toastTask?.cancel()
+        withAnimation(.easeOut(duration: 0.18)) { toast = message }
+        toastTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_800_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeIn(duration: 0.2)) { self?.toast = nil }
+        }
+    }
+
+    func matches(_ row: SettingsRoute) -> Bool {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !query.isEmpty else { return true }
+        return row.title.lowercased().contains(query) || row.keywords.contains(query)
+    }
+}
+
+/// Preference keys the rest of the app reads. Everything else in the window
+/// is stored under `settings.*` too, but nothing consumes it yet.
+enum SettingsKey {
+    static let menuBarIcon = "settings.general.menuBarIcon"
+    static let dockIcon = "settings.general.dockIcon"
+    static let rightClickNotch = "settings.general.rightClickNotch"
+    static let hapticFeedback = "settings.general.haptics"
+    static let hideInMissionControl = "settings.general.hideInMissionControl"
+    static let hideFromScreenshots = "settings.general.hideFromScreenshots"
+    static let autoCollapse = "settings.shelf.autoCollapse"
+    static let collapseDelay = "settings.shelf.collapseDelay"
+    static let shelfAnimationSpeed = "settings.shelf.animationSpeed"
+    static let historyLimit = "settings.clipboard.historyLimit"
+    static let noEntryLimit = "settings.clipboard.noEntryLimit"
+    static let clearOnQuit = "settings.clipboard.clearOnQuit"
+    static let rejectDuplicates = "settings.clipboard.rejectDuplicates"
+    static let keepEntriesFor = "settings.clipboard.keepFor"
+    static let rightClickReveal = "settings.general.rightClickReveal"
+    static let holdToReveal = "settings.general.holdReveal"
+    static let hideInApps = "settings.general.hideInApps"
+    static let autoRemove = "settings.general.autoRemove"
+    static let protectOriginals = "settings.general.protectOriginals"
+    static let excludedApps = "settings.clipboard.excludedApps"
+    static let batteryStatus = "settings.live.battery"
+    static let basketEnabled = "settings.basket.enabled"
+    static let basketInstant = "settings.basket.instant"
+    static let basketShake = "settings.basket.shake"
+    static let basketAutoHide = "settings.basket.autoHide"
+    static let basketSyncShelf = "settings.basket.syncShelf"
+    static let basketMulti = "settings.basket.multi"
+    static let shelfEnabled = "settings.shelf.enabled"
+    static let convertFormat = "settings.converter.format"
+    static let convertQuality = "settings.converter.quality"
+    static let smartExport = "settings.general.smartExport"
+    static let smartExportFolder = "settings.general.smartExportFolder"
+    static let trackedFolderList = "settings.general.trackedFolderList"
+    static let clipboardMenuBar = "settings.clipboard.locationMenuBar"
+    static let clipboardShelfMenu = "settings.clipboard.locationShelf"
+
+    static func bool(_ key: String, default fallback: Bool) -> Bool {
+        UserDefaults.standard.object(forKey: key) as? Bool ?? fallback
+    }
+
+    static func double(_ key: String, default fallback: Double) -> Double {
+        UserDefaults.standard.object(forKey: key) as? Double ?? fallback
+    }
+
+    /// App lists are one bundle identifier per line, so `@AppStorage` can hold them.
+    static func bundleIDs(_ key: String, defaults: UserDefaults = .standard) -> [String] {
+        (defaults.string(forKey: key) ?? "").split(separator: "\n").map(String.init)
+    }
+
+    /// Spring response for the island, from the Shelf pane's four speeds.
+    static var islandSpringResponse: Double { springResponse(forKey: shelfAnimationSpeed) }
+
+    static func springResponse(forKey key: String) -> Double {
+        switch (UserDefaults.standard.object(forKey: key) as? Int) ?? 1 {
+        case 0: 0.55
+        case 2: 0.26
+        case 3: 0.18
+        default: 0.35
+        }
+    }
+}

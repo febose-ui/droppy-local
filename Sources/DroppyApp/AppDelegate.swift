@@ -1,26 +1,40 @@
 import AppKit
-import Carbon.HIToolbox
 import Combine
 import SwiftUI
 
-/// Notch-only app: one island per display, a menu bar item for preferences,
-/// and the floating player. There is deliberately no application window.
+/// One island per display, a menu bar item, the floating player and a single
+/// Settings window. The island is the app; Settings only opens on request.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let store = DroppyStore()
     private var statusItem: NSStatusItem?
+    private var clipboardStatusItem: NSStatusItem?
     private var iconObserver: AnyCancellable?
     private var notchPanels: [NotchPanel] = []
     private var floatingPlayerPanel: FloatingPlayerPanel?
     private var menuPanel: NSPanel?
-    private let hotKeys = HotKeyCenter()
+    private var basket: BasketController?
     /// Display IDs and frames the current islands were built for.
     private var panelLayout: [DisplayLayout] = []
     private var menuOutsideMonitor: Any?
     private var displaySyncTimer: Timer?
     private let displaySummary = DisplaySummary()
+    private lazy var settingsWindow = SettingsWindowController(store: store) { [weak self] in
+        self?.activeNotchPanel?.setExpanded(true)
+    }
+    private var settingsObserver: NSObjectProtocol?
+    private var appliedDockIcon: Bool?
+
+    /// App Nap throttles the timers of a background app, and this app is always
+    /// in the background: the pointer checks ran seconds late, so hovering the
+    /// notch seemed to do nothing.
+    private var noNap: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        noNap = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
+            reason: "Watching the pointer at the notch"
+        )
         // One island per Mac: a second copy would stack panels on the notch.
         if let identifier = Bundle.main.bundleIdentifier {
             let others = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
@@ -45,10 +59,85 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: .droppyOpenNotch,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(openSettings(_:)),
+            name: .droppyOpenSettings,
+            object: nil
+        )
         setupStatusItem()
+        setupMainMenu()
         setupHotkeys()
         startDisplaySync()
         showIntroIfNeeded()
+        basket = BasketController()
+        LiveActivityCenter.shared.start()
+        applySettings()
+        settingsObserver = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.applySettings() }
+        }
+        if ProcessInfo.processInfo.environment["DROPPY_OPEN_SETTINGS"] != nil {
+            openSettings()
+        }
+        // Review only: opens the shelf and holds it open for a capture.
+        if ProcessInfo.processInfo.environment["DROPPY_OPEN_SHELF"] != nil, let panel = activeNotchPanel {
+            panel.island.lastInteraction = .distantFuture
+            panel.setExpanded(true)
+        }
+    }
+
+    /// Pushes the Settings window's choices onto the live app.
+    private func applySettings() {
+        basket?.applySettings()
+        TrackedFolders.shared.applySettings()
+        ShortcutCenter.shared.reloadIfChanged()
+        applyClipboardStatusItem()
+        // Setting isVisible writes to defaults itself, which would land back here.
+        let menuBarIcon = SettingsKey.bool(SettingsKey.menuBarIcon, default: true)
+        if statusItem?.isVisible != menuBarIcon { statusItem?.isVisible = menuBarIcon }
+        let dockIcon = SettingsKey.bool(SettingsKey.dockIcon, default: false)
+        if appliedDockIcon != dockIcon {
+            appliedDockIcon = dockIcon
+            NSApp.setActivationPolicy(dockIcon ? .regular : .accessory)
+        }
+        notchPanels.forEach { $0.applySettings() }
+    }
+
+    @objc private func openSettings(_ sender: Any? = nil) {
+        hideMenu()
+        settingsWindow.show((sender as? Notification)?.object as? SettingsRoute)
+    }
+
+    /// Key equivalents for the Settings window, including paste in its search
+    /// fields; an accessory app has none of these by default.
+    private func setupMainMenu() {
+        let main = NSMenu()
+        func submenu(_ title: String, _ items: [NSMenuItem]) {
+            let holder = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            let menu = NSMenu(title: title)
+            items.forEach(menu.addItem)
+            holder.submenu = menu
+            main.addItem(holder)
+        }
+        let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings(_:)), keyEquivalent: ",")
+        settings.target = self
+        submenu("Droppy", [settings, .separator(), NSMenuItem(title: "Quit Droppy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")])
+        submenu("File", [NSMenuItem(title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")])
+        submenu("Edit", [
+            NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"),
+            NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "Z"),
+            .separator(),
+            NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"),
+            NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"),
+            NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"),
+            NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"),
+        ])
+        submenu("View", [NSMenuItem(title: "Toggle Sidebar", action: #selector(NSSplitViewController.toggleSidebar(_:)), keyEquivalent: "s")])
+        submenu("Window", [NSMenuItem(title: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"), NSMenuItem(title: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")])
+        submenu("Help", [])
+        NSApp.mainMenu = main
     }
 
     private func showIntroIfNeeded() {
@@ -60,7 +149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Leave it open if the user is already using it.
             guard let panel = self?.activeNotchPanel,
                   !panel.frame.contains(NSEvent.mouseLocation),
-                  !panel.island.isEditingNotes else { return }
+                  !panel.island.isEditingText else { return }
             panel.setExpanded(false)
         }
     }
@@ -86,7 +175,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         AwakeService.shared.setActive(false)
-        hotKeys.unregisterAll()
+        ShortcutCenter.shared.stop()
+        if SettingsKey.bool(SettingsKey.clearOnQuit, default: false) {
+            ClipboardService.shared.clearAll()
+        }
+        if let settingsObserver { NotificationCenter.default.removeObserver(settingsObserver) }
         if let menuOutsideMonitor { NSEvent.removeMonitor(menuOutsideMonitor) }
         displaySyncTimer?.invalidate()
         NotificationCenter.default.removeObserver(self)
@@ -120,6 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             panel.close()
         }
         notchPanels = NSScreen.screens.map { NotchPanel(store: store, screen: $0) }
+        notchPanels.forEach { $0.applySettings() }
         panelLayout = DisplayLayout.current()
         displaySummary.count = NSScreen.screens.count
     }
@@ -151,6 +245,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             onQuit: {
                 NSApp.terminate(nil)
+            },
+            onOpenSettings: { [weak self] in
+                self?.openSettings()
             }
         ))
         menuPanel = panel
@@ -171,13 +268,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func setupHotkeys() {
-        let modifiers = cmdKey | shiftKey
-        hotKeys.register(keyCode: kVK_ANSI_D, modifiers: modifiers) { [weak self] in
-            self?.activeNotchPanel?.toggle()
+        ShortcutCenter.shared.perform = { [weak self] in self?.performShortcut($0) }
+        ShortcutCenter.shared.registerAll()
+    }
+
+    private func performShortcut(_ action: ShortcutAction) {
+        switch action {
+        case .toggleIsland: activeNotchPanel?.toggle()
+        case .shelfNowPlaying: activeNotchPanel?.open(at: .shelf(.nowPlaying))
+        case .shelfTray: activeNotchPanel?.open(at: .shelf(.tray))
+        case .shelfWidgets: activeNotchPanel?.open(at: .shelf(.widgets))
+        case .floatingPlayer: floatingPlayerPanel?.toggle()
+        case .callBasket: basket?.callToPointer()
+        case .closeBaskets: basket?.putAway()
+        case .newBasket: basket?.newAtPointer()
+        case .gatherBaskets: basket?.gatherAtPointer()
+        case .openClipboard: activeNotchPanel?.open(at: .clipboard)
+        case .pauseClipboard: ClipboardService.shared.isPaused.toggle()
+        case .clearClipboard: ClipboardService.shared.clearAll()
         }
-        hotKeys.register(keyCode: kVK_ANSI_P, modifiers: modifiers) { [weak self] in
-            self?.floatingPlayerPanel?.toggle()
+    }
+
+    /// Clipboard pane's "Menu bar" location.
+    private func applyClipboardStatusItem() {
+        let wanted = SettingsKey.bool(SettingsKey.clipboardMenuBar, default: false)
+        if wanted, clipboardStatusItem == nil {
+            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+            item.button?.image = NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: "Clipboard")
+            item.button?.image?.isTemplate = true
+            item.button?.target = self
+            item.button?.action = #selector(clipboardItemClicked)
+            clipboardStatusItem = item
+        } else if !wanted, let item = clipboardStatusItem {
+            NSStatusBar.system.removeStatusItem(item)
+            clipboardStatusItem = nil
         }
+    }
+
+    @objc private func clipboardItemClicked() {
+        activeNotchPanel?.open(at: .clipboard)
     }
 
     @objc private func statusItemClicked() {
@@ -218,6 +347,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 extension Notification.Name {
     static let droppyOpenNotch = Notification.Name("droppy.openNotch")
+    static let droppyOpenSettings = Notification.Name("droppy.openSettings")
 }
 
 /// One display as the islands see it; a change in either value needs a rebuild.

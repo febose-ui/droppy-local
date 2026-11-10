@@ -46,7 +46,9 @@ final class DroppyStore: ObservableObject {
     @Published var launchAtLogin: Bool {
         didSet {
             defaults.set(launchAtLogin, forKey: "launchAtLogin")
-                    }
+            guard launchAtLogin != oldValue else { return }
+            LaunchAtLoginService.shared.setEnabled(launchAtLogin)
+        }
     }
     @Published var pinnedNoteID: UUID? {
         didSet { defaults.set(pinnedNoteID?.uuidString, forKey: "pinnedNoteID") }
@@ -89,11 +91,15 @@ final class DroppyStore: ObservableObject {
         return eligible.first { $0.id == pinnedNoteID } ?? eligible.first
     }
 
-    func compactExtraWidth(hasPhysicalNotch: Bool, isPlaying: Bool) -> CGFloat {
+    /// Must follow the left wing's priority in `IslandCompactPill`: player,
+    /// then the charging badge, then the pinned note, then battery / clock.
+    func compactExtraWidth(hasPhysicalNotch: Bool, isPlaying: Bool, isLive: Bool = false) -> CGFloat {
+        if isLive { return hasPhysicalNotch ? 240 : 180 }
+        if isPlaying { return hasPhysicalNotch ? 168 : 96 }
         if SystemStatsService.shared.isChargingHUDActive {
             return hasPhysicalNotch ? 240 : 180
         }
-        return pinnedNote != nil && !isPlaying ? 320 : (hasPhysicalNotch ? 168 : 96)
+        return pinnedNote != nil ? 320 : (hasPhysicalNotch ? 168 : 96)
     }
 
     private let defaults: UserDefaults
@@ -118,6 +124,12 @@ final class DroppyStore: ObservableObject {
 
         if stayAwakeEnabled {
             AwakeService.shared.setActive(true)
+        }
+        // The system's login-item list is the truth: the user can remove Droppy
+        // in System Settings, and the stored flag would otherwise disagree.
+        let loginService = LaunchAtLoginService.shared
+        if loginService.isSupported, loginService.isEnabled != launchAtLogin {
+            launchAtLogin = loginService.isEnabled
         }
     }
 
@@ -145,6 +157,11 @@ final class DroppyStore: ObservableObject {
 
     func deleteNote(id: UUID) {
         notes.removeAll { $0.id == id }
+    }
+
+    /// Removes every finished note; pending ones stay.
+    func clearCompletedNotes() {
+        notes.removeAll { $0.isCompleted }
     }
 
     func playFeedback(_ name: String) {

@@ -2,7 +2,11 @@ import AppKit
 import SwiftUI
 
 enum IslandFinish: String, CaseIterable, Identifiable {
+    /// Flat charcoal, the default. Its raw value predates Dynamic Glass.
     case dynamic
+    /// Droppy's Dynamic Glass: black at the notch, melting into glass.
+    case dynamicGlass
+    /// Clear glass all the way down, black only where it meets the notch.
     case liquid
     case solid
 
@@ -11,7 +15,18 @@ enum IslandFinish: String, CaseIterable, Identifiable {
     var name: String {
         switch self {
         case .dynamic: "Charcoal"
+        case .dynamicGlass: "Dynamic Glass"
         case .liquid: "Liquid Glass"
+        case .solid: "Black"
+        }
+    }
+
+    /// Short enough for the menu popup's four thumbnails.
+    var shortName: String {
+        switch self {
+        case .dynamic: "Charcoal"
+        case .dynamicGlass: "Dynamic"
+        case .liquid: "Liquid"
         case .solid: "Black"
         }
     }
@@ -19,10 +34,61 @@ enum IslandFinish: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .dynamic: "circle.lefthalf.filled"
+        case .dynamicGlass: "circle.bottomhalf.filled"
         case .liquid: "drop.fill"
         case .solid: "circle.fill"
         }
     }
+
+    var isGlass: Bool { self == .dynamicGlass || self == .liquid }
+
+    /// How much black lies over the glass down an open island of `height`,
+    /// whose notch takes the first `topInset` points. Every finish is solid
+    /// black across the notch, then eases (never steps) towards its lip value:
+    /// flat finishes only in the last stretch, Dynamic Glass all the way down
+    /// from just under the notch, Liquid Glass within the first third.
+    func blackStops(topInset: CGFloat, height: CGFloat) -> [(location: CGFloat, opacity: Double)] {
+        let notch = min(0.9, max(0, topInset / max(1, height)))
+        switch self {
+        case .dynamic, .solid:
+            return Self.easedStops(from: 0.8, to: 1, lip: 0.62)
+        case .dynamicGlass:
+            return Self.easedStops(from: max(notch, 0.16), to: 1, lip: 0.04)
+        case .liquid:
+            return Self.easedStops(from: notch, to: min(1, notch + 0.34), lip: 0.14)
+        }
+    }
+
+    /// Black at 1 until `from`, then down to `lip` at `to` along a smootherstep
+    /// curve. Its slope is zero at both ends, so there is no line where the
+    /// melt begins or ends, and it is sampled finely enough not to show facets.
+    static func easedStops(from: CGFloat, to: CGFloat, lip: Double, samples: Int = 24) -> [(location: CGFloat, opacity: Double)] {
+        let start = min(max(0, from), 1)
+        let end = min(max(start, to), 1)
+        var stops: [(location: CGFloat, opacity: Double)] = start > 0 ? [(0, 1)] : []
+        for index in 0...samples {
+            let t = Double(index) / Double(samples)
+            let eased = t * t * t * (t * (t * 6 - 15) + 10)
+            stops.append((start + (end - start) * CGFloat(t), 1 - (1 - lip) * eased))
+        }
+        if end < 1 { stops.append((1, lip)) }
+        return stops
+    }
+}
+
+/// The desktop behind the island, blurred. SwiftUI's own materials don't
+/// promise to reach behind a window, so the glass finishes ask AppKit.
+struct GlassBackdrop: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .hudWindow
+        view.blendingMode = .behindWindow
+        view.state = .active
+        view.appearance = NSAppearance(named: .vibrantDark)
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
 
 enum IslandMenuIcon: String, CaseIterable, Identifiable {
@@ -80,7 +146,7 @@ struct IslandBackground: View {
         case .solid:
             Color.black
                 .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        case .liquid:
+        case .dynamicGlass, .liquid:
             glass
         }
     }

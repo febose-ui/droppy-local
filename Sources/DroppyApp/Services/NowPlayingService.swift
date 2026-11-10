@@ -2,6 +2,13 @@ import AppKit
 import Foundation
 import SwiftUI
 
+/// One upcoming track. `id` is its position in the player's current playlist.
+struct QueuedTrack: Identifiable, Equatable {
+    let id: Int
+    let name: String
+    let artist: String
+}
+
 /// Shared now-playing state for Music and Spotify.
 /// Polls with osascript on a background process so the UI thread never blocks.
 /// Only queries an app that is already running, because `tell application` would launch it.
@@ -21,6 +28,12 @@ final class NowPlayingService: ObservableObject {
     @Published private(set) var errorMessage: String?
     @Published private(set) var artwork: NSImage?
     @Published private(set) var artworkTint: Color?
+    /// The tracks after this one, for Playing Next. Empty with `upNextNote`
+    /// saying why when the player doesn't share them.
+    @Published private(set) var upNext: [QueuedTrack] = []
+    @Published private(set) var upNextNote: String?
+    @Published private(set) var upNextArtwork: [Int: NSImage] = [:]
+    private var queueRevision = 0
 
     private var timer: Timer?
     private var pollInterval: TimeInterval = 10
@@ -133,6 +146,102 @@ final class NowPlayingService: ObservableObject {
         commandRevision += 1
         let target = duration * min(1, max(0, fraction))
         run("tell application \"\(app)\" to set player position to \(target)") { [weak self] in self?.refresh() }
+    }
+
+    // MARK: Playing Next
+
+    /// Music only says which playlist it is in, not its Up Next queue, so this
+    /// is the next tracks of that playlist in order. With shuffle on that order
+    /// is not what will play, and Spotify shares nothing, so both say so.
+    func refreshQueue() {
+        queueRevision += 1
+        let revision = queueRevision
+        guard let app = source else { setQueue([], note: "Nothing playing"); return }
+        guard app == "Music" else { setQueue([], note: "\(app) doesn't share what's next"); return }
+        execute(Self.queueScript(limit: 4), reportsErrors: false) { [weak self] output in
+            guard let self, self.queueRevision == revision else { return }
+            guard let output else { self.setQueue([], note: "Music isn't sharing what's next"); return }
+            if output == "shuffle" { self.setQueue([], note: "Shuffle is on, so the order isn't known"); return }
+            let tracks = Self.parseQueue(output)
+            self.setQueue(tracks, note: tracks.isEmpty ? "Nothing queued after this" : nil)
+            self.loadQueueArtwork(tracks, revision: revision)
+        }
+    }
+
+    func play(_ track: QueuedTrack) {
+        guard source == "Music" else { return }
+        commandRevision += 1
+        run("tell application \"Music\" to play track \(track.id) of current playlist") { [weak self] in
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(250))
+                self?.refresh()
+                self?.refreshQueue()
+            }
+        }
+    }
+
+    private func setQueue(_ tracks: [QueuedTrack], note: String?) {
+        if upNext != tracks {
+            upNext = tracks
+            let kept = Set(tracks.map(\.id))
+            upNextArtwork = upNextArtwork.filter { kept.contains($0.key) }
+        }
+        if upNextNote != note { upNextNote = note }
+    }
+
+    static func queueScript(limit: Int) -> String {
+        """
+        tell application "Music"
+            if player state is stopped then return ""
+            if shuffle enabled then return "shuffle"
+            set i to index of current track
+            set p to current playlist
+            set n to count of tracks of p
+            set out to ""
+            repeat with k from (i + 1) to (i + \(limit))
+                if k > n then exit repeat
+                set t to track k of p
+                set out to out & k & "|||" & (name of t) & "|||" & (artist of t) & linefeed
+            end repeat
+            return out
+        end tell
+        """
+    }
+
+    static func parseQueue(_ output: String) -> [QueuedTrack] {
+        output.split(whereSeparator: \.isNewline).compactMap { line in
+            let parts = line.components(separatedBy: "|||")
+            guard parts.count == 3, let index = Int(parts[0].trimmingCharacters(in: .whitespaces)), !parts[1].isEmpty else { return nil }
+            return QueuedTrack(id: index, name: parts[1], artist: parts[2])
+        }
+    }
+
+    private func loadQueueArtwork(_ tracks: [QueuedTrack], revision: Int) {
+        for track in tracks where upNextArtwork[track.id] == nil {
+            let path = (NSTemporaryDirectory() as NSString).appendingPathComponent("droppy-queue-\(UUID().uuidString).bin")
+            let script = """
+            tell application "Music"
+                set d to raw data of artwork 1 of track \(track.id) of current playlist
+                set fh to open for access POSIX file "\(path)" with write permission
+                set eof of fh to 0
+                write d to fh
+                close access fh
+                return "ok"
+            end tell
+            """
+            execute(script, reportsErrors: false) { [weak self] result in
+                defer { try? FileManager.default.removeItem(atPath: path) }
+                guard let self, result == "ok", self.queueRevision == revision,
+                      let image = NSImage(contentsOfFile: path) else { return }
+                self.upNextArtwork[track.id] = image
+            }
+        }
+    }
+
+    /// Fixed queue for snapshots, so a render never asks a real player.
+    func seedQueueForPreview(_ tracks: [QueuedTrack], note: String? = nil) {
+        queueRevision += 1
+        setQueue(tracks, note: note)
     }
 
     private func send(_ command: String) {

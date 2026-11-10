@@ -238,8 +238,46 @@ extension CalendarEntry {
         return words.contains { ["test", "tests", "exam", "exams", "quiz", "mock", "mocks"].contains(String($0)) }
     }
 
+    /// A Canvas deadline, as opposed to something happening at a time. Canvas
+    /// also files timetabled support lessons under homework; those aren't.
+    var isHomeworkDeadline: Bool {
+        category == "canvas-homework" && !TimetableSource.isSupportSession(title)
+    }
+
+    var scheduleCategory: ScheduleCategory {
+        if isAssessment { return .test }
+        if isHomeworkDeadline { return .homework }
+        switch category {
+        case "sch-break", "sch-lunch", "sch-free": return .breaks
+        case nil: return .event
+        default: return .lesson
+        }
+    }
+
+    /// The title without the class code Canvas appends, "(11R/Geog-A/S)".
+    var homeworkDisplayTitle: String {
+        homeworkParts.title
+            .replacingOccurrences(of: #"\s*\(\d{1,2}[A-Za-z]*/[^)]*\)\s*$"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+    }
+
     var homeworkShortSubject: String? {
         homeworkParts.subject?.split(separator: " ").first.map(String.init)
+    }
+}
+
+/// What a schedule entry is, in the order the day lists them.
+enum ScheduleCategory: String, CaseIterable, Sendable {
+    case test, homework, lesson, breaks, event
+
+    var title: String {
+        switch self {
+        case .test: "Tests"
+        case .homework: "Homework"
+        case .lesson: "Lessons"
+        case .breaks: "Breaks"
+        case .event: "Events"
+        }
     }
 }
 

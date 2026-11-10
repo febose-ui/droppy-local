@@ -1,0 +1,312 @@
+import AppKit
+import Carbon.HIToolbox
+import SwiftUI
+
+/// A key plus Carbon modifiers, stored as "keyCode:modifiers".
+struct KeyCombo: Equatable {
+    var keyCode: Int
+    var modifiers: Int
+
+    init(keyCode: Int, modifiers: Int) {
+        self.keyCode = keyCode
+        self.modifiers = modifiers
+    }
+
+    init?(stored: String) {
+        let parts = stored.split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2 else { return nil }
+        self.init(keyCode: parts[0], modifiers: parts[1])
+    }
+
+    /// What the recorder keeps. A bare letter would stop that letter working
+    /// everywhere, so it needs ⌘, ⌃ or ⌥; function keys don't.
+    init?(event: NSEvent) {
+        let flags = event.modifierFlags
+        var modifiers = 0
+        if flags.contains(.command) { modifiers |= cmdKey }
+        if flags.contains(.shift) { modifiers |= shiftKey }
+        if flags.contains(.option) { modifiers |= optionKey }
+        if flags.contains(.control) { modifiers |= controlKey }
+        let code = Int(event.keyCode)
+        guard modifiers & (cmdKey | optionKey | controlKey) != 0 || Self.functionKeys[code] != nil else { return nil }
+        self.init(keyCode: code, modifiers: modifiers)
+    }
+
+    var stored: String { "\(keyCode):\(modifiers)" }
+
+    var display: String {
+        var parts: [String] = []
+        if modifiers & controlKey != 0 { parts.append("⌃") }
+        if modifiers & optionKey != 0 { parts.append("⌥") }
+        if modifiers & shiftKey != 0 { parts.append("⇧") }
+        if modifiers & cmdKey != 0 { parts.append("⌘") }
+        parts.append(Self.keyName(keyCode))
+        return parts.joined(separator: " ")
+    }
+
+    private static let functionKeys: [Int: String] = [
+        kVK_F1: "F1", kVK_F2: "F2", kVK_F3: "F3", kVK_F4: "F4", kVK_F5: "F5", kVK_F6: "F6",
+        kVK_F7: "F7", kVK_F8: "F8", kVK_F9: "F9", kVK_F10: "F10", kVK_F11: "F11", kVK_F12: "F12",
+    ]
+
+    private static let namedKeys: [Int: String] = [
+        kVK_Space: "Space", kVK_Return: "↩", kVK_Tab: "⇥", kVK_Delete: "⌫", kVK_Escape: "⎋",
+        kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓",
+    ]
+
+    private static let letters: [Int: String] = [
+        kVK_ANSI_A: "A", kVK_ANSI_B: "B", kVK_ANSI_C: "C", kVK_ANSI_D: "D", kVK_ANSI_E: "E", kVK_ANSI_F: "F",
+        kVK_ANSI_G: "G", kVK_ANSI_H: "H", kVK_ANSI_I: "I", kVK_ANSI_J: "J", kVK_ANSI_K: "K", kVK_ANSI_L: "L",
+        kVK_ANSI_M: "M", kVK_ANSI_N: "N", kVK_ANSI_O: "O", kVK_ANSI_P: "P", kVK_ANSI_Q: "Q", kVK_ANSI_R: "R",
+        kVK_ANSI_S: "S", kVK_ANSI_T: "T", kVK_ANSI_U: "U", kVK_ANSI_V: "V", kVK_ANSI_W: "W", kVK_ANSI_X: "X",
+        kVK_ANSI_Y: "Y", kVK_ANSI_Z: "Z", kVK_ANSI_0: "0", kVK_ANSI_1: "1", kVK_ANSI_2: "2", kVK_ANSI_3: "3",
+        kVK_ANSI_4: "4", kVK_ANSI_5: "5", kVK_ANSI_6: "6", kVK_ANSI_7: "7", kVK_ANSI_8: "8", kVK_ANSI_9: "9",
+        kVK_ANSI_Minus: "-", kVK_ANSI_Equal: "=", kVK_ANSI_Comma: ",", kVK_ANSI_Period: ".", kVK_ANSI_Slash: "/",
+        kVK_ANSI_Semicolon: ";", kVK_ANSI_Quote: "'", kVK_ANSI_LeftBracket: "[", kVK_ANSI_RightBracket: "]",
+        kVK_ANSI_Backslash: "\\", kVK_ANSI_Grave: "`",
+    ]
+
+    private static func keyName(_ code: Int) -> String {
+        functionKeys[code] ?? namedKeys[code] ?? letters[code] ?? "Key \(code)"
+    }
+}
+
+/// The groups the Settings window's "Set up" buttons open.
+enum ShortcutGroup: String, Identifiable {
+    case shelf, basket, multiBasket, clipboard
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .shelf: "Shelf shortcuts"
+        case .basket: "Basket shortcuts"
+        case .multiBasket: "Multi-Basket shortcuts"
+        case .clipboard: "Clipboard shortcuts"
+        }
+    }
+
+    var actions: [ShortcutAction] { ShortcutAction.allCases.filter { $0.group == self } }
+}
+
+enum ShortcutAction: String, CaseIterable, Identifiable {
+    case toggleIsland, shelfNowPlaying, shelfTray, shelfWidgets, floatingPlayer
+    case callBasket, closeBaskets
+    case newBasket, gatherBaskets
+    case openClipboard, pauseClipboard, clearClipboard
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .toggleIsland: "Open or close the notch"
+        case .shelfNowPlaying: "Open Now Playing"
+        case .shelfTray: "Open File Tray"
+        case .shelfWidgets: "Open Widgets"
+        case .floatingPlayer: "Floating player"
+        case .callBasket: "Call the basket"
+        case .closeBaskets: "Put baskets away"
+        case .newBasket: "New basket"
+        case .gatherBaskets: "Bring baskets to the pointer"
+        case .openClipboard: "Open history"
+        case .pauseClipboard: "Pause or resume recording"
+        case .clearClipboard: "Clear history, except pinned"
+        }
+    }
+
+    var group: ShortcutGroup {
+        switch self {
+        case .toggleIsland, .shelfNowPlaying, .shelfTray, .shelfWidgets, .floatingPlayer: .shelf
+        case .callBasket, .closeBaskets: .basket
+        case .newBasket, .gatherBaskets: .multiBasket
+        case .openClipboard, .pauseClipboard, .clearClipboard: .clipboard
+        }
+    }
+
+    var defaultCombo: KeyCombo? {
+        switch self {
+        case .toggleIsland: KeyCombo(keyCode: kVK_ANSI_D, modifiers: cmdKey | shiftKey)
+        case .floatingPlayer: KeyCombo(keyCode: kVK_ANSI_P, modifiers: cmdKey | shiftKey)
+        case .openClipboard: KeyCombo(keyCode: kVK_Space, modifiers: optionKey | shiftKey)
+        default: nil
+        }
+    }
+
+    var storageKey: String { "settings.shortcut.\(rawValue)" }
+}
+
+/// Registers the shortcuts the Settings window has chosen.
+@MainActor
+final class ShortcutCenter: ObservableObject {
+    static let shared = ShortcutCenter()
+    static let none = "none"
+
+    @Published private(set) var combos: [ShortcutAction: KeyCombo] = [:]
+    /// Shortcuts macOS refused, usually because another app owns them.
+    @Published private(set) var refused: Set<ShortcutAction> = []
+
+    var perform: (ShortcutAction) -> Void = { _ in }
+
+    private let hotKeys = HotKeyCenter()
+    private let defaults: UserDefaults
+    private var isSuspended = false
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        combos = Self.load(from: defaults)
+    }
+
+    static func load(from defaults: UserDefaults) -> [ShortcutAction: KeyCombo] {
+        var result: [ShortcutAction: KeyCombo] = [:]
+        for action in ShortcutAction.allCases {
+            let stored = defaults.string(forKey: action.storageKey)
+            let combo = stored == nil ? action.defaultCombo : KeyCombo(stored: stored!)
+            if let combo { result[action] = combo }
+        }
+        return result
+    }
+
+    /// Clearing keeps "none" so a default doesn't come back.
+    func set(_ combo: KeyCombo?, for action: ShortcutAction) {
+        if let combo {
+            for (other, existing) in combos where existing == combo && other != action {
+                defaults.set(Self.none, forKey: other.storageKey)
+            }
+        }
+        defaults.set(combo?.stored ?? Self.none, forKey: action.storageKey)
+        combos = Self.load(from: defaults)
+        registerAll()
+    }
+
+    /// The recorder needs the keys for itself.
+    func suspend() {
+        isSuspended = true
+        hotKeys.unregisterAll()
+    }
+
+    func resume() {
+        isSuspended = false
+        registerAll()
+    }
+
+    /// For changes made elsewhere: import, hard reset.
+    func reloadIfChanged() {
+        let latest = Self.load(from: defaults)
+        guard latest != combos else { return }
+        combos = latest
+        registerAll()
+    }
+
+    func registerAll() {
+        guard !isSuspended else { return }
+        hotKeys.unregisterAll()
+        var failed: Set<ShortcutAction> = []
+        for (action, combo) in combos {
+            let ok = hotKeys.register(keyCode: combo.keyCode, modifiers: combo.modifiers) { [weak self] in
+                self?.perform(action)
+            }
+            if !ok { failed.insert(action) }
+        }
+        refused = failed
+    }
+
+    func stop() {
+        hotKeys.unregisterAll()
+    }
+
+    /// Clipboard's row: the main shortcut, then how many more are set.
+    func summary(for group: ShortcutGroup) -> String? {
+        let set = group.actions.compactMap { action in combos[action].map { (action, $0) } }
+        guard let first = set.first else { return nil }
+        return set.count > 1 ? "\(first.1.display)  +\(set.count - 1)" : first.1.display
+    }
+}
+
+struct ShortcutsSheet: View {
+    let group: ShortcutGroup
+    @ObservedObject private var center = ShortcutCenter.shared
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(group.title).font(.system(size: 15, weight: .semibold))
+            VStack(spacing: 8) {
+                ForEach(group.actions) { action in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(action.title).font(.system(size: 13))
+                            if center.refused.contains(action) {
+                                Text("Another app is using this one.")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(Color(hex: "#FF9F0A"))
+                            }
+                        }
+                        Spacer()
+                        ShortcutField(action: action)
+                    }
+                }
+            }
+            HStack {
+                Text("Click a shortcut, then press the keys. Delete clears it, Esc cancels.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 440)
+    }
+}
+
+private struct ShortcutField: View {
+    let action: ShortcutAction
+    @ObservedObject private var center = ShortcutCenter.shared
+    @State private var isRecording = false
+    @State private var monitor: Any?
+
+    var body: some View {
+        Button(action: toggleRecording) {
+            Text(isRecording ? "Press keys…" : center.combos[action]?.display ?? "Record")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(isRecording || center.combos[action] == nil ? .secondary : .primary)
+                .frame(minWidth: 110)
+                .frame(height: 24)
+                .background(.white.opacity(isRecording ? 0.16 : 0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onDisappear(perform: stop)
+    }
+
+    private func toggleRecording() {
+        if isRecording { stop() } else { start() }
+    }
+
+    private func start() {
+        center.suspend()
+        isRecording = true
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            switch Int(event.keyCode) {
+            case kVK_Escape:
+                stop()
+            case kVK_Delete, kVK_ForwardDelete:
+                center.set(nil, for: action)
+                stop()
+            default:
+                guard let combo = KeyCombo(event: event) else { return nil }
+                center.set(combo, for: action)
+                stop()
+            }
+            return nil
+        }
+    }
+
+    private func stop() {
+        guard isRecording else { return }
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        isRecording = false
+        center.resume()
+    }
+}

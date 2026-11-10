@@ -1,0 +1,277 @@
+import AppKit
+import Combine
+import CoreAudio
+import Network
+
+/// Short-lived messages shown on the closed notch. Everything here comes from
+/// public system APIs, so nothing needs a permission the app doesn't have.
+@MainActor
+final class LiveActivityCenter: ObservableObject {
+    static let shared = LiveActivityCenter()
+
+    struct Activity: Identifiable, Equatable {
+        let id = UUID()
+        let symbol: String
+        let tint: String
+        let title: String
+        var detail: String?
+        var level: Double?
+        var ejectVolume: URL?
+    }
+
+    @Published private(set) var current: Activity?
+
+    private var hideWorkItem: DispatchWorkItem?
+    private var pathMonitor: NWPathMonitor?
+    private var lastPath: PathSummary?
+    private var capsTimer: Timer?
+    private var capsLock = false
+    private var trayObserver: AnyCancellable?
+    private var outputDevice = AudioObjectID(kAudioObjectUnknown)
+    private var inputDevice = AudioObjectID(kAudioObjectUnknown)
+    private var lastVolume: Float?
+    private var micRunning = false
+    private var isStarted = false
+
+    private struct PathSummary: Equatable {
+        var online: Bool
+        var wifi: Bool
+        var vpn: Bool
+    }
+
+    func start() {
+        guard !isStarted else { return }
+        isStarted = true
+        watchNetwork()
+        watchCapsLock()
+        watchDrives()
+        watchAudio()
+        var known = ShelfTrayStore.shared.items.count
+        trayObserver = ShelfTrayStore.shared.$items
+            .receive(on: RunLoop.main)
+            .sink { [weak self] items in
+                if items.count > known, NotchFocus.isClosed {
+                    let added = items.count - known
+                    self?.post("fileTray", symbol: "tray.fill", tint: "#6BC5FF", title: "Added to Tray", detail: "\(added) file\(added == 1 ? "" : "s")")
+                }
+                known = items.count
+            }
+    }
+
+    /// Always shown: the app reporting on something the user just asked for.
+    func announce(_ title: String, symbol: String, tint: String) {
+        show(Activity(symbol: symbol, tint: tint, title: title), for: 2.4)
+    }
+
+    /// `key` is the Live Activities pane's switch for this kind of activity.
+    func post(_ key: String, symbol: String, tint: String, title: String, detail: String? = nil, level: Double? = nil, ejectVolume: URL? = nil, duration: TimeInterval = 2.4) {
+        guard SettingsKey.bool("settings.live.\(key)", default: true), !hiddenByFullscreen else { return }
+        show(Activity(symbol: symbol, tint: tint, title: title, detail: detail, level: level, ejectVolume: ejectVolume), for: duration)
+    }
+
+    private func show(_ activity: Activity, for duration: TimeInterval) {
+        current = activity
+        hideWorkItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { self?.current = nil }
+        }
+        hideWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
+    }
+
+    func eject(_ volume: URL) {
+        hideWorkItem?.cancel()
+        current = nil
+        Task.detached(priority: .userInitiated) {
+            try? NSWorkspace.shared.unmountAndEjectDevice(at: volume)
+        }
+    }
+
+    /// Which island shows the short overlays, from "Show compact HUDs on".
+    func isShown(on screen: NSScreen) -> Bool {
+        guard current != nil else { return false }
+        switch UserDefaults.standard.string(forKey: "settings.live.hudDisplay") ?? "Under pointer" {
+        case "Main display": return screen == NSScreen.screens.first
+        case "All displays": return true
+        default:
+            let mouse = NSEvent.mouseLocation
+            return NSMouseInRect(mouse, screen.frame, false)
+        }
+    }
+
+    /// A normal-layer window covering the whole display is a fullscreen app.
+    private var hiddenByFullscreen: Bool {
+        guard (UserDefaults.standard.string(forKey: "settings.live.fullscreen") ?? "Hide all") == "Hide all",
+              let screen = NSScreen.main else { return false }
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return windows.contains { window in
+            guard (window[kCGWindowLayer as String] as? Int) == 0,
+                  let bounds = window[kCGWindowBounds as String] as? [String: CGFloat] else { return false }
+            return bounds["Width"] == screen.frame.width && bounds["Height"] == screen.frame.height
+        }
+    }
+
+    // MARK: Network
+
+    private func watchNetwork() {
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            let summary = PathSummary(
+                online: path.status == .satisfied,
+                wifi: path.usesInterfaceType(.wifi),
+                vpn: path.availableInterfaces.first?.type == .other
+            )
+            Task { @MainActor in self?.networkChanged(summary) }
+        }
+        monitor.start(queue: DispatchQueue(label: "droppy.live.network", qos: .utility))
+        pathMonitor = monitor
+    }
+
+    private func networkChanged(_ path: PathSummary) {
+        defer { lastPath = path }
+        guard let previous = lastPath, previous != path else { return }
+        if previous.online != path.online {
+            post("offline", symbol: path.online ? "wifi" : "wifi.slash", tint: path.online ? "#34D399" : "#FF453A",
+                 title: path.online ? "Back online" : "No internet")
+        } else if previous.vpn != path.vpn {
+            post("vpn", symbol: "lock.shield.fill", tint: "#5E9BFF", title: path.vpn ? "VPN connected" : "VPN disconnected")
+        } else if previous.wifi != path.wifi {
+            post("wifi", symbol: path.wifi ? "wifi" : "wifi.slash", tint: "#5E9BFF", title: path.wifi ? "Wi-Fi connected" : "Wi-Fi off")
+        }
+    }
+
+    // MARK: Caps Lock
+
+    /// Read from the session state: a key event monitor would need permission.
+    private func watchCapsLock() {
+        capsLock = CGEventSource.flagsState(.combinedSessionState).contains(.maskAlphaShift)
+        let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.checkCapsLock() }
+        }
+        timer.tolerance = 0.05
+        RunLoop.main.add(timer, forMode: .common)
+        capsTimer = timer
+    }
+
+    private func checkCapsLock() {
+        let on = CGEventSource.flagsState(.combinedSessionState).contains(.maskAlphaShift)
+        guard on != capsLock else { return }
+        capsLock = on
+        post("capsLock", symbol: on ? "capslock.fill" : "capslock", tint: on ? "#34D399" : "#8E8E93", title: "Caps Lock", detail: on ? "On" : "Off")
+    }
+
+    // MARK: Drives
+
+    private func watchDrives() {
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] note in
+            guard let url = note.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL else { return }
+            MainActor.assumeIsolated { self?.driveMounted(url) }
+        }
+    }
+
+    private func driveMounted(_ url: URL) {
+        let values = try? url.resourceValues(forKeys: [.volumeIsEjectableKey, .volumeIsRemovableKey, .volumeLocalizedNameKey, .volumeIsInternalKey])
+        guard values?.volumeIsEjectable == true || values?.volumeIsRemovable == true || values?.volumeIsInternal == false else { return }
+        let duration = Double((UserDefaults.standard.string(forKey: "settings.live.driveDuration") ?? "6s").dropLast()) ?? 6
+        post("drives", symbol: "externaldrive.fill", tint: "#FFB020", title: values?.volumeLocalizedName ?? url.lastPathComponent, ejectVolume: url, duration: duration)
+    }
+
+    // MARK: Audio
+
+    private func address(_ selector: AudioObjectPropertySelector, scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> AudioObjectPropertyAddress {
+        AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+    }
+
+    private func watchAudio() {
+        let queue = DispatchQueue.main
+        var output = address(kAudioHardwarePropertyDefaultOutputDevice)
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &output, queue) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.outputChanged(announce: true) }
+        }
+        var input = address(kAudioHardwarePropertyDefaultInputDevice)
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &input, queue) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.inputChanged() }
+        }
+        outputChanged(announce: false)
+        inputChanged()
+    }
+
+    private func defaultDevice(_ selector: AudioObjectPropertySelector) -> AudioObjectID {
+        var device = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        var property = address(selector)
+        AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &property, 0, nil, &size, &device)
+        return device
+    }
+
+    private func outputChanged(announce: Bool) {
+        let device = defaultDevice(kAudioHardwarePropertyDefaultOutputDevice)
+        guard device != outputDevice else { return }
+        outputDevice = device
+        lastVolume = volume(of: device)
+        var property = address(0x766D_7663 /* 'vmvc', virtual main volume */, scope: kAudioDevicePropertyScopeOutput)
+        let watched = device
+        AudioObjectAddPropertyListenerBlock(device, &property, DispatchQueue.main) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.volumeChanged(on: watched) }
+        }
+        guard announce, isBluetooth(device) else { return }
+        let name = AudioOutput.currentDeviceName() ?? "Headphones"
+        post("airpods", symbol: name.localizedCaseInsensitiveContains("airpods") ? "airpods" : "headphones", tint: "#FFFFFF", title: name, detail: "Connected")
+    }
+
+    private func isBluetooth(_ device: AudioObjectID) -> Bool {
+        var transport: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        var property = address(kAudioDevicePropertyTransportType)
+        AudioObjectGetPropertyData(device, &property, 0, nil, &size, &transport)
+        return transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE
+    }
+
+    private func volume(of device: AudioObjectID) -> Float? {
+        var value: Float32 = 0
+        var size = UInt32(MemoryLayout<Float32>.size)
+        var property = address(0x766D_7663, scope: kAudioDevicePropertyScopeOutput)
+        guard AudioObjectGetPropertyData(device, &property, 0, nil, &size, &value) == noErr else { return nil }
+        return value
+    }
+
+    private func volumeChanged(on device: AudioObjectID) {
+        guard device == outputDevice, let level = volume(of: device), level != lastVolume else { return }
+        lastVolume = level
+        post("volume", symbol: level == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill", tint: "#FFFFFF", title: "Volume", level: Double(level), duration: 1.4)
+    }
+
+    private func inputChanged() {
+        let device = defaultDevice(kAudioHardwarePropertyDefaultInputDevice)
+        guard device != inputDevice, device != AudioObjectID(kAudioObjectUnknown) else { return }
+        inputDevice = device
+        micRunning = isRunning(device)
+        var property = address(kAudioDevicePropertyDeviceIsRunningSomewhere)
+        let watched = device
+        AudioObjectAddPropertyListenerBlock(device, &property, DispatchQueue.main) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.micChanged(on: watched) }
+        }
+    }
+
+    private func isRunning(_ device: AudioObjectID) -> Bool {
+        var running: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        var property = address(kAudioDevicePropertyDeviceIsRunningSomewhere)
+        AudioObjectGetPropertyData(device, &property, 0, nil, &size, &running)
+        return running != 0
+    }
+
+    private func micChanged(on device: AudioObjectID) {
+        guard device == inputDevice else { return }
+        let running = isRunning(device)
+        guard running != micRunning else { return }
+        micRunning = running
+        post("recording", symbol: running ? "mic.fill" : "mic.slash.fill", tint: running ? "#FF9F0A" : "#8E8E93", title: "Microphone", detail: running ? "In use" : "Off")
+    }
+}
+
+/// Whether every island is closed, for messages that only matter then.
+@MainActor
+enum NotchFocus {
+    static var isClosed = true
+}

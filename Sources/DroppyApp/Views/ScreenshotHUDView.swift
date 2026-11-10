@@ -37,7 +37,7 @@ public struct ScreenshotHUDView: View {
                     .font(DroppyUI.font(13, .bold))
                     .foregroundStyle(.white)
 
-                Text(monitor.latestScreenshot?.filename ?? "Screenshot.png")
+                Text(monitor.latestScreenshot?.extractedText ?? monitor.latestScreenshot?.filename ?? "Screenshot")
                     .font(DroppyUI.font(9))
                     .foregroundStyle(.white.opacity(0.5))
                     .lineLimit(1)
@@ -45,19 +45,17 @@ public struct ScreenshotHUDView: View {
 
             Spacer(minLength: 4)
 
-            // Action Buttons: Text, Pin, Shelf, Copy, ✕
+            // Action Buttons: Text, Pin, Copy, ✕
             HStack(spacing: 6) {
-                pillButton(monitor.isExtractingText ? "Extracting..." : "Text") {
+                pillButton(textButtonTitle) {
                     monitor.extractText()
                 }
+                .help("Recognise the text and copy it")
 
                 pillButton("Pin") {
                     monitor.pinScreenshot()
                 }
-
-                pillButton("Shelf") {
-                    monitor.dismiss()
-                }
+                .help("Keep it pinned in Clipboard history")
 
                 // Copy button (prominent white)
                 Button {
@@ -96,6 +94,12 @@ public struct ScreenshotHUDView: View {
                 )
                 .shadow(color: .black.opacity(0.6), radius: 16, y: 6)
         )
+        .onHover { monitor.isHovered = $0 }
+    }
+
+    private var textButtonTitle: String {
+        if monitor.isExtractingText { return "Reading\u{2026}" }
+        return monitor.latestScreenshot?.extractedText == nil ? "Text" : "Copied"
     }
 
     private func pillButton(_ title: String, action: @escaping () -> Void) -> some View {

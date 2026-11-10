@@ -12,9 +12,13 @@ public final class TimerService: ObservableObject {
         public var id: String { rawValue }
     }
 
-    @Published public var mode: Mode = .timer
-    @Published public private(set) var remaining: TimeInterval = 63 * 60 + 47 // Default ~1:03:47 from screenshot
-    @Published public private(set) var initialDuration: TimeInterval = 63 * 60 + 47
+    @Published public var mode: Mode = .timer {
+        // Stop the clock that was running before switching, while `mode`
+        // still names it; otherwise pause() settles the wrong one.
+        willSet { if newValue != mode { pause() } }
+    }
+    @Published public private(set) var remaining: TimeInterval = 10 * 60
+    @Published public private(set) var initialDuration: TimeInterval = 10 * 60
     @Published public private(set) var isRunning: Bool = false
     @Published public private(set) var stopwatchElapsed: TimeInterval = 0
 
@@ -53,7 +57,9 @@ public final class TimerService: ObservableObject {
     public func adjust(minutes: Int) {
         let delta = TimeInterval(minutes * 60)
         if mode == .timer {
+            if isRunning, let targetDate { remaining = max(0, targetDate.timeIntervalSinceNow) }
             remaining = max(0, remaining + delta)
+            initialDuration = max(initialDuration, remaining)
             if isRunning {
                 targetDate = Date().addingTimeInterval(remaining)
             }
@@ -70,6 +76,9 @@ public final class TimerService: ObservableObject {
 
     public func start() {
         guard !isRunning else { return }
+        // A finished timer starts over rather than ringing again at once.
+        if mode == .timer, remaining <= 0 { remaining = initialDuration }
+        guard mode == .stopwatch || remaining > 0 else { return }
         isRunning = true
         if mode == .timer {
             targetDate = Date().addingTimeInterval(remaining)
@@ -119,7 +128,9 @@ public final class TimerService: ObservableObject {
             remaining = rem
             if rem <= 0 {
                 pause()
-                NSSound(named: "Glass")?.play()
+                if UserDefaults.standard.object(forKey: "soundEnabled") as? Bool ?? true {
+                    NSSound(named: "Glass")?.play()
+                }
             }
         } else {
             guard let startDate = stopwatchStartDate else { return }

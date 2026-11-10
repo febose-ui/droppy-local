@@ -1,0 +1,243 @@
+import AppKit
+import AVFoundation
+import ImageIO
+import UniformTypeIdentifiers
+import Vision
+
+/// What a Quick Action tile does with the files dropped on it.
+enum QuickAction: String, CaseIterable, Identifiable {
+    case tray, airDrop, convert, mail, messages, copy, ocr, reveal, trash
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .tray: "Add to Tray"
+        case .airDrop: "AirDrop"
+        case .convert: "Convert"
+        case .mail: "Mail"
+        case .messages: "Messages"
+        case .copy: "Copy"
+        case .ocr: "Copy Text (OCR)"
+        case .reveal: "Show in Finder"
+        case .trash: "Move to Trash"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .tray: "tray.and.arrow.down.fill"
+        case .airDrop: "dot.radiowaves.left.and.right"
+        case .convert: "arrow.triangle.2.circlepath"
+        case .mail: "envelope.fill"
+        case .messages: "message.fill"
+        case .copy: "doc.on.doc.fill"
+        case .ocr: "text.viewfinder"
+        case .reveal: "folder.fill"
+        case .trash: "trash.fill"
+        }
+    }
+
+    static let storageKey = "settings.general.quickTiles"
+    static let maximumTiles = 5
+    static let defaultTiles: [QuickAction] = [.tray, .airDrop, .convert]
+
+    static func parse(_ stored: String?) -> [QuickAction] {
+        guard let stored else { return defaultTiles }
+        return stored.split(separator: ",").compactMap { QuickAction(rawValue: String($0)) }
+    }
+
+    static func serialize(_ tiles: [QuickAction]) -> String {
+        tiles.map(\.rawValue).joined(separator: ",")
+    }
+}
+
+@MainActor
+enum FileActions {
+    static func perform(_ action: QuickAction, on urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        switch action {
+        case .tray: ShelfTrayStore.shared.add(urls)
+        case .airDrop: NSSharingService(named: .sendViaAirDrop)?.perform(withItems: urls)
+        case .mail: NSSharingService(named: .composeEmail)?.perform(withItems: urls)
+        case .messages: NSSharingService(named: .composeMessage)?.perform(withItems: urls)
+        case .copy:
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.writeObjects(urls as [NSURL])
+        case .reveal: NSWorkspace.shared.activateFileViewerSelecting(urls)
+        case .trash: NSWorkspace.shared.recycle(urls)
+        case .convert: Task { await convert(urls) }
+        case .ocr: Task { await copyText(from: urls) }
+        }
+    }
+
+    static func convert(_ urls: [URL]) async {
+        let settings = FileConverter.Settings.current
+        var finished = 0
+        for url in urls {
+            if (try? await FileConverter.convert(url, settings: settings)) != nil { finished += 1 }
+        }
+        LiveActivityCenter.shared.announce(
+            finished == 0 ? "Couldn’t convert that" : "Converted \(finished) file\(finished == 1 ? "" : "s")",
+            symbol: finished == 0 ? "exclamationmark.triangle.fill" : "arrow.triangle.2.circlepath",
+            tint: finished == 0 ? "#FF9F0A" : "#34D399"
+        )
+    }
+
+    static func copyText(from urls: [URL]) async {
+        var pieces: [String] = []
+        for url in urls {
+            if let text = await TextRecognizer.text(in: url), !text.isEmpty { pieces.append(text) }
+        }
+        guard !pieces.isEmpty else {
+            LiveActivityCenter.shared.announce("No text found", symbol: "text.viewfinder", tint: "#FF9F0A")
+            return
+        }
+        let text = pieces.joined(separator: "\n\n")
+        if SettingsKey.bool("settings.general.autoOCR", default: false) {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            LiveActivityCenter.shared.announce("Text copied", symbol: "text.viewfinder", tint: "#34D399")
+        } else {
+            ClipboardService.shared.addItem(ClipboardItem(type: .all, text: text, detail: "Text from image"))
+            LiveActivityCenter.shared.announce("Text saved to Clips", symbol: "text.viewfinder", tint: "#34D399")
+        }
+    }
+}
+
+enum TextRecognizer {
+    /// Off the main actor: recognition takes noticeable time on a large image.
+    static func text(in url: URL) async -> String? {
+        await Task.detached(priority: .userInitiated) {
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+            let request = VNRecognizeTextRequest()
+            request.usesLanguageCorrection = true
+            try? VNImageRequestHandler(cgImage: image).perform([request])
+            return request.results?.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+        }.value
+    }
+}
+
+/// Images between common formats, video to MP4, audio to M4A. Never writes
+/// over anything: a taken name gets a number.
+enum FileConverter {
+    enum Failure: Error { case unsupported, unreadable, exportFailed }
+
+    enum ImageFormat: String, CaseIterable {
+        case png = "PNG", jpeg = "JPEG", heic = "HEIC", tiff = "TIFF"
+
+        var type: UTType {
+            switch self {
+            case .png: .png
+            case .jpeg: .jpeg
+            case .heic: .heic
+            case .tiff: .tiff
+            }
+        }
+
+        var fileExtension: String {
+            switch self {
+            case .png: "png"
+            case .jpeg: "jpg"
+            case .heic: "heic"
+            case .tiff: "tiff"
+            }
+        }
+    }
+
+    struct Settings: Sendable {
+        var format: ImageFormat = .png
+        var quality = 0.85
+        var folder: URL?
+
+        @MainActor
+        static var current: Settings {
+            let defaults = UserDefaults.standard
+            var settings = Settings()
+            settings.format = ImageFormat(rawValue: defaults.string(forKey: SettingsKey.convertFormat) ?? "") ?? .png
+            settings.quality = SettingsKey.double(SettingsKey.convertQuality, default: 0.85)
+            if SettingsKey.bool(SettingsKey.smartExport, default: false),
+               let path = defaults.string(forKey: SettingsKey.smartExportFolder) {
+                settings.folder = URL(fileURLWithPath: path, isDirectory: true)
+            }
+            return settings
+        }
+    }
+
+    static func uniqueDestination(for source: URL, extension ext: String, in folder: URL?) -> URL {
+        let directory = folder ?? source.deletingLastPathComponent()
+        let base = source.deletingPathExtension().lastPathComponent
+        var candidate = directory.appendingPathComponent(base).appendingPathExtension(ext)
+        var number = 2
+        while FileManager.default.fileExists(atPath: candidate.path) {
+            candidate = directory.appendingPathComponent("\(base) \(number)").appendingPathExtension(ext)
+            number += 1
+        }
+        return candidate
+    }
+
+    @discardableResult
+    static func convert(_ url: URL, settings: Settings) async throws -> URL {
+        let type = (try? url.resourceValues(forKeys: [.contentTypeKey]).contentType) ?? UTType(filenameExtension: url.pathExtension)
+        if type?.conforms(to: .image) == true {
+            return try await Task.detached(priority: .userInitiated) { try convertImage(url, settings: settings) }.value
+        }
+        if type?.conforms(to: .movie) == true {
+            return try await exportMedia(url, preset: AVAssetExportPresetHighestQuality, type: .mp4, ext: "mp4", settings: settings)
+        }
+        if type?.conforms(to: .audio) == true {
+            return try await exportMedia(url, preset: AVAssetExportPresetAppleM4A, type: .m4a, ext: "m4a", settings: settings)
+        }
+        throw Failure.unsupported
+    }
+
+    static func convertImage(_ url: URL, settings: Settings) throws -> URL {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw Failure.unreadable }
+        let output = uniqueDestination(for: url, extension: settings.format.fileExtension, in: settings.folder)
+        guard let destination = CGImageDestinationCreateWithURL(output as CFURL, settings.format.type.identifier as CFString, 1, nil) else {
+            throw Failure.exportFailed
+        }
+        let properties = [kCGImageDestinationLossyCompressionQuality: settings.quality] as CFDictionary
+        CGImageDestinationAddImage(destination, image, properties)
+        guard CGImageDestinationFinalize(destination) else { throw Failure.exportFailed }
+        return output
+    }
+
+    private static func exportMedia(_ url: URL, preset: String, type: AVFileType, ext: String, settings: Settings) async throws -> URL {
+        let output = uniqueDestination(for: url, extension: ext, in: settings.folder)
+        guard let session = AVAssetExportSession(asset: AVURLAsset(url: url), presetName: preset) else { throw Failure.exportFailed }
+        session.outputURL = output
+        session.outputFileType = type
+        await session.export()
+        guard session.status == .completed else { throw Failure.exportFailed }
+        return output
+    }
+}
+
+extension Array where Element == NSItemProvider {
+    /// Reads the file URLs out of a drop, all at once.
+    func loadFileURLs(_ completion: @escaping @MainActor ([URL]) -> Void) -> Bool {
+        let files = filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !files.isEmpty else { return false }
+        let group = DispatchGroup()
+        let lock = NSLock()
+        nonisolated(unsafe) var urls: [URL] = []
+        for provider in files {
+            group.enter()
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                if let url {
+                    lock.lock()
+                    urls.append(url)
+                    lock.unlock()
+                }
+                group.leave()
+            }
+        }
+        group.notify(queue: .main) {
+            MainActor.assumeIsolated { completion(urls) }
+        }
+        return true
+    }
+}

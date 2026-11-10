@@ -252,6 +252,18 @@ final class RegressionTests: XCTestCase {
     }
 
     @MainActor
+    func testIslandCalendarHidesTutorTimeAndHomework() {
+        let service = CalendarService()
+        let today = Calendar.current.startOfDay(for: Date())
+        func entry(_ id: String, _ category: String) -> CalendarEntry {
+            CalendarEntry(id: id, title: id, start: today.addingTimeInterval(9 * 3600), end: today.addingTimeInterval(10 * 3600),
+                          isAllDay: false, calendarName: "School", colorHex: nil, location: nil, category: category)
+        }
+        service.seedForPreview([entry("maths", "sch-maths"), entry("tutor", "sch-tutor-time"), entry("essay", "canvas-homework")])
+        XCTAssertEqual(service.islandSchedule(on: today).map(\.id), ["maths"])
+    }
+
+    @MainActor
     func testMediaNumbersHandleLocaleAndInvalidValues() {
         XCTAssertEqual(NowPlayingService.seconds("123,5"), 123.5)
         XCTAssertEqual(NowPlayingService.seconds("123.5"), 123.5)
@@ -706,5 +718,149 @@ final class RegressionTests: XCTestCase {
         // Extra width must be at least 180 on external display / non-notch Mac
         let extraWidthStandard = store.compactExtraWidth(hasPhysicalNotch: false, isPlaying: false)
         XCTAssertGreaterThanOrEqual(extraWidthStandard, 180)
+    }
+
+    @MainActor
+    func testClipboardClearKeepsPinnedAndNeverSeedsDemoClips() {
+        let name = "DroppyTests.\(UUID())"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        let clipboard = ClipboardService(startMonitoring: false, defaults: defaults)
+        XCTAssertTrue(clipboard.items.isEmpty)
+
+        clipboard.addItem(ClipboardItem(type: .all, text: "keep me", isPinned: true))
+        for index in 0..<(ClipboardService.maximumItems + 5) {
+            clipboard.addItem(ClipboardItem(type: .all, text: "clip \(index)"))
+        }
+        // The cap never drops a pinned clip.
+        XCTAssertEqual(clipboard.items.count, ClipboardService.maximumItems)
+        XCTAssertTrue(clipboard.items.contains { $0.text == "keep me" })
+
+        clipboard.clearAll()
+        XCTAssertEqual(clipboard.items.map(\.text), ["keep me"])
+        XCTAssertEqual(ClipboardService(startMonitoring: false, defaults: defaults).items.map(\.text), ["keep me"])
+    }
+
+    @MainActor
+    func testCompletedFocusIsLoggedForTheWeekAndStreak() {
+        let name = "DroppyTests.\(UUID())"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        let calendar = Calendar.current
+        // A Wednesday at 10:00 local time.
+        var date = calendar.date(from: DateComponents(year: 2026, month: 10, day: 28, hour: 10))!
+        let timer = PomodoroTimer(now: { date }, defaults: defaults, playAlarm: {})
+        XCTAssertEqual(timer.totalMinutesThisWeek, 0)
+        XCTAssertEqual(timer.focusStreakDays, 0)
+        XCTAssertEqual(timer.todayWeekIndex, 2)
+
+        timer.start()
+        date.addTimeInterval(25 * 60)
+        timer.tick()
+        XCTAssertEqual(timer.phase, .rest)
+        XCTAssertEqual(timer.weeklyFocusMinutes, [0, 0, 25, 0, 0, 0, 0])
+
+        // A finished rest is not focus time.
+        timer.start()
+        date.addTimeInterval(5 * 60)
+        timer.tick()
+        XCTAssertEqual(timer.totalMinutesThisWeek, 25)
+
+        // Next day: yesterday's session still counts toward the streak.
+        date = calendar.date(byAdding: .day, value: 1, to: date)!
+        let reloaded = PomodoroTimer(now: { date }, defaults: defaults, playAlarm: {})
+        XCTAssertEqual(reloaded.focusStreakDays, 1)
+        XCTAssertEqual(reloaded.weeklyFocusMinutes[2], 25)
+    }
+
+    @MainActor
+    func testCompactWidthFollowsPillPriority() {
+        let name = "DroppyTests.\(UUID())"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        let store = DroppyStore(defaults: defaults)
+        store.notes = [IslandNote(text: "Revise", isImportant: true)]
+        // Another test's charging badge may still be showing on the shared service.
+        SystemStatsService.shared.isChargingHUDActive = false
+
+        // The pill draws the player first, so the window must not reserve the
+        // wide pinned-note or charging space while music plays.
+        XCTAssertEqual(store.compactExtraWidth(hasPhysicalNotch: true, isPlaying: true), 168)
+        XCTAssertEqual(store.compactExtraWidth(hasPhysicalNotch: true, isPlaying: false), 320)
+        store.showPinnedNote = false
+        XCTAssertEqual(store.compactExtraWidth(hasPhysicalNotch: true, isPlaying: false), 168)
+    }
+
+    @MainActor
+    func testFinishedCountdownRestartsInsteadOfRingingAgain() {
+        let timer = TimerService()
+        timer.setPreset(minutes: 1)
+        timer.adjust(minutes: -1)
+        XCTAssertEqual(timer.remaining, 0)
+        timer.start()
+        XCTAssertTrue(timer.isRunning)
+        XCTAssertEqual(timer.remaining, 60)
+
+        // Switching mode stops the running countdown.
+        timer.mode = .stopwatch
+        XCTAssertFalse(timer.isRunning)
+        XCTAssertEqual(timer.remaining, 60, accuracy: 1)
+    }
+
+    func testBatterySymbolTracksLevel() {
+        XCTAssertEqual(BatterySnapshot(hasBattery: true, level: 23).symbolName, "battery.25")
+        XCTAssertEqual(BatterySnapshot(hasBattery: true, level: 95).symbolName, "battery.100")
+        XCTAssertEqual(BatterySnapshot(hasBattery: true, level: 50, isCharging: true).symbolName, "battery.100.bolt")
+    }
+
+    @MainActor
+    func testClipsTakeDroppedFilesAndFlagMissingOnes() throws {
+        let name = "DroppyTests.\(UUID())"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("DroppyClips.\(UUID())", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let text = folder.appendingPathComponent("notes.txt")
+        let picture = folder.appendingPathComponent("shot.png")
+        try Data("hello".utf8).write(to: text)
+        try Data("not really a png".utf8).write(to: picture)
+
+        let clipboard = ClipboardService(startMonitoring: false, defaults: defaults)
+        clipboard.isPaused = true
+        clipboard.addFiles([text, picture])
+        // Files are kept while copy tracking is paused, in the order they were given.
+        XCTAssertEqual(clipboard.items.map(\.text), [text.path, picture.path])
+        XCTAssertEqual(clipboard.items.map(\.type), [.files, .images])
+
+        // Adding a file again moves it to the top rather than duplicating it.
+        clipboard.addFiles([picture])
+        XCTAssertEqual(clipboard.items.map(\.text), [picture.path, text.path])
+
+        XCTAssertFalse(clipboard.items.contains { clipboard.isMissing($0) })
+        try FileManager.default.removeItem(at: text)
+        XCTAssertEqual(clipboard.items.filter { clipboard.isMissing($0) }.map(\.text), [text.path])
+        XCTAssertEqual(
+            ClipboardService(startMonitoring: false, defaults: defaults).items.map(\.text),
+            [picture.path, text.path]
+        )
+    }
+
+    @MainActor
+    func testClearDoneRemovesOnlyFinishedNotes() {
+        let name = "DroppyTests.\(UUID())"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        let store = DroppyStore(defaults: defaults)
+        store.notes = [
+            IslandNote(text: "Keep", isImportant: true),
+            IslandNote(text: "Finished", isCompleted: true),
+            IslandNote(text: "Keep too")
+        ]
+        store.clearCompletedNotes()
+        XCTAssertEqual(store.notes.map(\.text), ["Keep", "Keep too"])
+        XCTAssertEqual(DroppyStore(defaults: defaults).notes.map(\.text), ["Keep", "Keep too"])
     }
 }
