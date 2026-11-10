@@ -5,12 +5,13 @@ import SwiftUI
 enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
     case general, store, shelf, basket, clipboard, lockScreen, shortcuts, liveActivities, about
     case audioControl, converter
-    case appearance, permissions
+    case appearance, permissions, account
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .account: "Local Account"
         case .general: "General"
         case .store: "Droplet Store"
         case .shelf: "Shelf"
@@ -29,6 +30,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
 
     var symbol: String {
         switch self {
+        case .account: "person.crop.circle.fill"
         case .general: "gearshape.fill"
         case .store: "drop.fill"
         case .shelf: "tray.fill"
@@ -47,6 +49,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
 
     var tint: [Color] {
         switch self {
+        case .account: [Color(hex: "#34D399"), Color(hex: "#0F766E")]
         case .general: [Color(hex: "#8E8E93"), Color(hex: "#5E5E63")]
         case .store: [Color(hex: "#5B5BF0"), Color(hex: "#7C3AED")]
         case .shelf: [Color(hex: "#6366F1"), Color(hex: "#4338CA")]
@@ -74,6 +77,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
     /// Words the sidebar search matches against.
     var keywords: String {
         switch self {
+        case .account: "profile local account name delete sync icloud"
         case .general: "launch login visibility menu bar dock icon appearance permissions notch right-click reveal haptic mission control screenshots hide apps file handling auto-remove protect originals quick actions automation ocr smart export tracked folders language"
         case .store: "droplets install community plugins local handbook repository"
         case .shelf: "size widgets custom favorites behavior auto-collapse collapse delay auto-expand animation speed gestures navigation file tray retention sync basket keyboard shortcuts"
@@ -91,7 +95,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
     }
 
     static let sidebarGroups: [[SettingsRoute]] = [
-        [.general, .store],
+        [.general, .account, .store],
         [.shelf, .basket, .clipboard, .lockScreen],
         [.shortcuts, .liveActivities, .about],
     ]

@@ -13,12 +13,14 @@ struct NotchHUDView: View {
         case clipboard
         case stats
         case agents
+        case droplets
         case shelf
 
         var id: String { rawValue }
 
         var icon: String {
             switch self {
+            case .droplets: "puzzlepiece.extension.fill"
             case .shelf: "tray.fill"
             case .today: "calendar"
             case .focus: "timer"
@@ -33,6 +35,7 @@ struct NotchHUDView: View {
 
         var shortLabel: String {
             switch self {
+            case .droplets: "Droplets"
             case .shelf: "Shelf"
             case .today: "Schedule"
             case .focus: "Focus"
@@ -47,6 +50,7 @@ struct NotchHUDView: View {
 
         var label: String {
             switch self {
+            case .droplets: "Droplets"
             case .shelf: "Shelf"
             case .today: "Schedule"
             case .focus: "Focus & Pomodoro"
@@ -290,6 +294,8 @@ struct NotchHUDView: View {
             })
         case .focus:
             IslandPomodoroDetailView(store: store)
+        case .droplets:
+            IslandLocalDropletsView()
         case .agents:
             IslandAgentsView()
         case .home:

@@ -6,6 +6,7 @@ struct SettingsRootView: View {
     let version: String
     let onReplayIntro: () -> Void
 
+    @ObservedObject private var account = LocalAccount.shared
     @ObservedObject private var clipboard = ClipboardService.shared
     @State private var storeScrolled = false
     @AppStorage("settings.shelf.enabled") private var shelfEnabled = true
@@ -73,8 +74,8 @@ struct SettingsRootView: View {
 
     private var sidebar: some View {
         List(selection: sidebarSelection) {
-            // This build has no account: the header names it and leads to About.
-            Button { model.go(.about) } label: {
+            // The identity is local to this clone.
+            Button { model.go(.account) } label: {
                 HStack(spacing: 10) {
                     Circle()
                         .fill(Color.white.opacity(0.28))
@@ -85,8 +86,8 @@ struct SettingsRootView: View {
                                 .foregroundStyle(.white.opacity(0.85))
                         }
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("Droppy Local").font(.system(size: 13, weight: .semibold))
-                        Text("Local build, no account").font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                        Text(account.profile?.name ?? "Droppy Local").font(.system(size: 13, weight: .semibold))
+                        Text(account.profile == nil ? "Create local account" : "Local account").font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
                     }
                 }
             }
@@ -117,6 +118,7 @@ struct SettingsRootView: View {
     @ViewBuilder
     private var detail: some View {
         switch model.route {
+        case .account: LocalAccountPane()
         case .general: GeneralPane(store: store)
         case .store: DropletStorePane { storeScrolled = $0 < -90 }
         case .shelf: ShelfPane(store: store)

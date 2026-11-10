@@ -57,13 +57,29 @@ timeouts. No runtime token is read or stored. Missing tools, unavailable
 databases and changed schemas produce no Grok sessions. Waiting for input
 or computer takeover is shown as idle, rather than counted as active work.
 
-Settings has no account service. The header opens About; the former account
-and droplet Delete controls were removed. Clipboard sync uses iCloud Drive
-(text only), and Lyrics has explicit Install/Remove actions. Removing it
-cancels its request and clears its cache immediately. Other supported built-ins
-use Open; unsupported store entries (including per-app Audio Control) are
-disabled rather than labelled installed.
-These are limitations, not completed account or third-party store services.
+Settings → Local Account creates, renames and deletes a local identity (name
+and ID only). It is independent of official Droppy accounts. Deleting it leaves
+notes, files, history and iCloud data intact. The account pane also exposes
+clipboard sync, which uses the Apple Account configured in macOS.
+
+## Local droplets
+
+Settings → Droplet Store → Local droplets imports JSON packages, previews the
+name/author, and installs a private copy. The Droplets island page renders their
+text and links. Remove deletes only the installed copy; importing the same ID
+updates it. See [the example](examples/study-links.droplet.json).
+
+Version 1 requires `version: 1`, an `id` of 1–64 lowercase letters/digits/hyphens,
+`name` and `author` (1–80 characters), and 1–12 `rows`. Each row has `label`
+(1–80 characters), `value` (up to 500 characters), and an optional HTTPS `link`
+(up to 2048 characters, without embedded credentials). Files must be regular
+JSON files no larger than 64 KB. Up to 100 droplets can be installed.
+
+This runtime renders static text and links. It does not execute scripts, load
+native code, fetch live data or support official Droppy plugin packages.
+Installed copies live in `~/Library/Application Support/local.febose.droppy/LocalDroplets`.
+Lyrics retains its separate Install/Remove action and opt-in online lookup.
+Other supported built-ins use Open; unavailable catalog entries remain disabled.
 
 Website assets and node_modules are ignored, but remain on disk for local
 website work. Ignoring them does not shrink historical Git objects.

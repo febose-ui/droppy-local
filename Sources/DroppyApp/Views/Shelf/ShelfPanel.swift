@@ -277,24 +277,33 @@ struct ShelfPanel: View {
 
     /// The island's only navigation: the shelf's pages, then the school pages.
     private var pager: some View {
-        HStack(spacing: 2) {
-            ForEach(pages) { item in
-                pagerButton(
-                    id: item.rawValue, symbol: item.symbol, title: item.title, caption: item.caption,
-                    isActive: (!isSchool && activePage == item) || (highlightsNowPlaying && item == .nowPlaying)
-                ) { go(to: item) }
-            }
-            if !pages.isEmpty, !navItems.isEmpty {
-                Rectangle().fill(.white.opacity(0.16)).frame(width: 1, height: 14).padding(.horizontal, 3)
-            }
-            ForEach(navItems) { item in
-                pagerButton(id: item.id, symbol: item.symbol, title: item.title, caption: item.caption, isActive: activeNav == item.id, badge: item.badge) {
-                    onInteraction()
-                    item.action()
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 2) {
+                    ForEach(pages) { item in
+                        pagerButton(
+                            id: item.rawValue, symbol: item.symbol, title: item.title, caption: item.caption,
+                            isActive: (!isSchool && activePage == item) || (highlightsNowPlaying && item == .nowPlaying)
+                        ) { go(to: item) }.id(item.rawValue)
+                    }
+                    if !pages.isEmpty, !navItems.isEmpty {
+                        Rectangle().fill(.white.opacity(0.16)).frame(width: 1, height: 14).padding(.horizontal, 3)
+                    }
+                    ForEach(navItems) { item in
+                        pagerButton(id: item.id, symbol: item.symbol, title: item.title, caption: item.caption, isActive: activeNav == item.id, badge: item.badge) {
+                            onInteraction()
+                            item.action()
+                        }.id(item.id)
+                    }
                 }
+                .padding(.horizontal, 3)
             }
+            .onChange(of: activeNav) { _, id in
+                if let id { withAnimation { proxy.scrollTo(id, anchor: .center) } }
+            }
+            .onAppear { if let activeNav { proxy.scrollTo(activeNav, anchor: .center) } }
         }
-        .padding(.horizontal, 3)
+        .frame(maxWidth: ShelfMetrics.schoolWidth)
         .frame(height: ShelfMetrics.pagerHeight)
         .background(Color.black.opacity(0.28), in: pagerShape)
         .background(.ultraThinMaterial, in: pagerShape)

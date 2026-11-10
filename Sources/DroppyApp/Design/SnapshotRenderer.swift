@@ -18,7 +18,10 @@ enum SnapshotRenderer {
         let previewDefaults = UserDefaults(suiteName: previewDomain)!
         previewDefaults.removePersistentDomain(forName: previewDomain)
         defer { previewDefaults.removePersistentDomain(forName: previewDomain) }
+        LocalDroplets.shared.seedForPreview([LocalDroplet(version: 1, id: "study-links", name: "Study links", author: "Local example", rows: [.init(label: "Revision", value: "Open reference", link: "https://example.com")])])
         let store = DroppyStore(defaults: previewDefaults)
+        let accountModel = SettingsModel()
+        render(LocalAccountPane().environmentObject(accountModel).preferredColorScheme(.dark), size: CGSize(width: 704, height: 900), to: url.appendingPathComponent("settings-local-account.png"))
         store.notes = [
             IslandNote(text: "Bring notes for tomorrow’s class", isImportant: true),
             IslandNote(text: "Review the geography case study"),

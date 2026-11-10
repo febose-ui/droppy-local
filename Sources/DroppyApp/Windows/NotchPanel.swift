@@ -392,6 +392,8 @@ final class NotchPanel: NSPanel {
 
     /// One page per horizontal trackpad swipe, on the shelf's Gestures setting.
     private func trackSwipe(_ event: NSEvent) {
+        // The pager owns horizontal scrolling in its footer.
+        guard event.locationInWindow.y > ShelfMetrics.pagerHeight + 8 else { return }
         guard event.hasPreciseScrollingDeltas, event.momentumPhase == [],
               SettingsKey.bool("settings.shelf.gestures", default: true) else { return }
         if event.phase == .began {

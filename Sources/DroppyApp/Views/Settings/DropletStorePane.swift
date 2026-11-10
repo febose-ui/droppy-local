@@ -169,6 +169,7 @@ struct DropletStorePane: View {
                 .frame(height: 0)
 
                 hero
+                LocalDropletsSettings().padding(.top, 20)
                 LazyVStack(spacing: 0) {
                     ForEach(visible) { DropletRow(item: $0) }
                 }
