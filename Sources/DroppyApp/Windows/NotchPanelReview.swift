@@ -19,7 +19,7 @@ enum IslandReview {
         var last = ""
         let start = Date()
         let log = Timer(timeInterval: 0.02, repeats: true) { _ in
-            MainActor.assumeIsolated {
+            onMain {
                 let line = "\(Int(panel.frame.width))x\(Int(panel.frame.height)) expanded=\(panel.island.isExpanded) mounted=\(panel.island.isPanelMounted)"
                 if line != last {
                     print(String(format: "%.2f ", Date().timeIntervalSince(start)) + line)
@@ -31,7 +31,7 @@ enum IslandReview {
         RunLoop.main.add(log, forMode: .common)
 
         func after(_ delay: TimeInterval, _ work: @escaping @MainActor () -> Void) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { MainActor.assumeIsolated(work) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { onMain(work) }
         }
         after(1.0) { panel.setExpanded(true) }
         after(2.5) { panel.setExpanded(false) }

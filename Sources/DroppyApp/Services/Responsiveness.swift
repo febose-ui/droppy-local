@@ -145,3 +145,22 @@ final class TickerMemory<Value>: @unchecked Sendable {
     var value: Value
     init(_ value: Value) { self.value = value }
 }
+
+/// Runs `work` on the main actor from a callback whose thread is not
+/// guaranteed (Core Audio listeners, Carbon hot keys, dispatch sources,
+/// notification blocks). On the main thread it runs at once, so timing and
+/// cancellation of main-queue work items stay as they were; anywhere else it
+/// hops with a Task instead of trapping the way `MainActor.assumeIsolated` would.
+func onMain(_ work: @escaping @MainActor () -> Void) {
+    if Thread.isMainThread {
+        MainActor.assumeIsolated(work)
+    } else {
+        let box = UncheckedWork(work)
+        Task { @MainActor in box.work() }
+    }
+}
+
+private struct UncheckedWork: @unchecked Sendable {
+    let work: @MainActor () -> Void
+    init(_ work: @escaping @MainActor () -> Void) { self.work = work }
+}

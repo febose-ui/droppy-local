@@ -43,4 +43,22 @@ final class ResponsivenessTests: XCTestCase {
         let text = try String(contentsOf: log, encoding: .utf8)
         XCTAssertTrue(text.contains("main thread stalled"), text)
     }
+
+    @MainActor
+    func testOnMainRunsAtOnceOnMain() {
+        var ran = false
+        onMain { ran = true }
+        XCTAssertTrue(ran)
+    }
+
+    func testOnMainHopsFromABackgroundCallbackWithoutTrapping() {
+        let done = expectation(description: "hopped")
+        DispatchQueue.global().async {
+            onMain {
+                XCTAssertTrue(Thread.isMainThread)
+                done.fulfill()
+            }
+        }
+        wait(for: [done], timeout: 2)
+    }
 }

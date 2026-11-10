@@ -239,7 +239,7 @@ final class NotchPanel: NSPanel {
                 return
             }
             let item = DispatchWorkItem { [weak self] in
-                MainActor.assumeIsolated { self?.unmountPanel() }
+                onMain { self?.unmountPanel() }
             }
             unmountWorkItem = item
             DispatchQueue.main.asyncAfter(deadline: .now() + SettingsKey.islandSpringResponse * 1.2, execute: item)

@@ -38,7 +38,7 @@ final class TrackedFolders {
         known[path] = names
         let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .rename], queue: .main)
         source.setEventHandler { [weak self] in
-            MainActor.assumeIsolated { self?.folderChanged(path) }
+            onMain { self?.folderChanged(path) }
         }
         source.setCancelHandler { close(descriptor) }
         source.resume()

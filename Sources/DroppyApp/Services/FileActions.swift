@@ -236,7 +236,7 @@ extension Array where Element == NSItemProvider {
             }
         }
         group.notify(queue: .main) {
-            MainActor.assumeIsolated { completion(urls) }
+            onMain { completion(urls) }
         }
         return true
     }

@@ -75,7 +75,7 @@ final class LiveActivityCenter: ObservableObject {
         current = activity
         hideWorkItem?.cancel()
         let item = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated { self?.current = nil }
+            onMain { self?.current = nil }
         }
         hideWorkItem = item
         DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
@@ -203,7 +203,7 @@ final class LiveActivityCenter: ObservableObject {
     private func watchDrives() {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) { [weak self] note in
             guard let url = note.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL else { return }
-            MainActor.assumeIsolated { self?.driveMounted(url) }
+            onMain { self?.driveMounted(url) }
         }
     }
 
@@ -224,11 +224,11 @@ final class LiveActivityCenter: ObservableObject {
         let queue = DispatchQueue.main
         var output = address(kAudioHardwarePropertyDefaultOutputDevice)
         AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &output, queue) { [weak self] _, _ in
-            MainActor.assumeIsolated { self?.outputChanged(announce: true) }
+            onMain { self?.outputChanged(announce: true) }
         }
         var input = address(kAudioHardwarePropertyDefaultInputDevice)
         AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &input, queue) { [weak self] _, _ in
-            MainActor.assumeIsolated { self?.inputChanged() }
+            onMain { self?.inputChanged() }
         }
         outputChanged(announce: false)
         inputChanged()
@@ -250,7 +250,7 @@ final class LiveActivityCenter: ObservableObject {
         var property = address(0x766D_7663 /* 'vmvc', virtual main volume */, scope: kAudioDevicePropertyScopeOutput)
         let watched = device
         AudioObjectAddPropertyListenerBlock(device, &property, DispatchQueue.main) { [weak self] _, _ in
-            MainActor.assumeIsolated { self?.volumeChanged(on: watched) }
+            onMain { self?.volumeChanged(on: watched) }
         }
         guard announce, isBluetooth(device) else { return }
         let name = AudioOutput.currentDeviceName() ?? "Headphones"
@@ -287,7 +287,7 @@ final class LiveActivityCenter: ObservableObject {
         var property = address(kAudioDevicePropertyDeviceIsRunningSomewhere)
         let watched = device
         AudioObjectAddPropertyListenerBlock(device, &property, DispatchQueue.main) { [weak self] _, _ in
-            MainActor.assumeIsolated { self?.micChanged(on: watched) }
+            onMain { self?.micChanged(on: watched) }
         }
     }
 

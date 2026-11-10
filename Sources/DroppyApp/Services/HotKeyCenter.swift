@@ -58,7 +58,7 @@ final class HotKeyCenter {
             guard status == noErr else { return status }
             let center = Unmanaged<HotKeyCenter>.fromOpaque(context).takeUnretainedValue()
             let id = hotKeyID.id
-            MainActor.assumeIsolated { center.handlers[id]?() }
+            onMain { center.handlers[id]?() }
             return noErr
         }, 1, &spec, context, &eventHandler)
     }
