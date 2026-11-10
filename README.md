@@ -43,7 +43,8 @@ Main-thread stalls of 2s or more are logged to `~/Library/Logs/DroppyLocal/hangs
 
 - `Sources/DroppyApp/` — the app (`AppDelegate.swift`, `Windows/`, `Views/`, `Services/`, `Models/`, `Design/`)
 - `Tests/DroppyAppTests/` — XCTest suite
-- `index.html`, `.reference/` — a mirror of the getdroppy.app home page (`npm run build`); its `public/` assets are re-mirrored, not tracked
+- `~/droppy-website/` — website, reference capture and Node dependencies, moved outside this repository
+- `.build/`, `build/` — generated caches (on this machine, symlinks into `~/Library/Caches/DroppyLocal/`)
 
 `AGENTS.md` is the detailed working guide for agents editing this repo.
 
@@ -81,5 +82,6 @@ Installed copies live in `~/Library/Application Support/local.febose.droppy/Loca
 Lyrics retains its separate Install/Remove action and opt-in online lookup.
 Other supported built-ins use Open; unavailable catalog entries remain disabled.
 
-Website assets and node_modules are ignored, but remain on disk for local
-website work. Ignoring them does not shrink historical Git objects.
+Website files and node_modules were moved intact to `~/droppy-website`.
+Generated Swift artifacts live in `~/Library/Caches/DroppyLocal` through ignored
+symlinks. Git history is retained; historical website objects still occupy `.git`.
