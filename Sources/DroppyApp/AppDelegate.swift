@@ -49,7 +49,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The agents show on the pill and in the menu bar, so they are read
         // for the whole app, not only while their page is open.
         agentMenuBarItem.onOpenAgents = { [weak self] in self?.openAgents() }
-        agentMenuBarItem.start()
+        setupStatusItem()
+        agentMenuBarItem.onOpenDroppyMenu = { [weak self] in self?.statusItemClicked() }
+        agentMenuBarItem.onOpenSettings = { [weak self] in self?.openSettings() }
+        agentMenuBarItem.start(hostItem: statusItem)
         AgentMonitor.shared.startBackgroundPolling()
         LyricsService.shared.start()
         NotificationCenter.default.addObserver(
@@ -74,7 +77,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let raw = note.userInfo?["tab"] as? String, let tab = NotchHUDView.Tab(rawValue: raw) else { return }
             Task { @MainActor in self?.activeNotchPanel?.open(at: .page(tab)) }
         }
-        setupStatusItem()
         setupMainMenu()
         setupHotkeys()
         startDisplaySync()
@@ -109,7 +111,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applyClipboardStatusItem()
         // Setting isVisible writes to defaults itself, which would land back here.
         let menuBarIcon = SettingsKey.bool(SettingsKey.menuBarIcon, default: true)
-        if statusItem?.isVisible != menuBarIcon { statusItem?.isVisible = menuBarIcon }
+        if statusItem?.isVisible != menuBarIcon {
+            statusItem?.isVisible = menuBarIcon
+            agentMenuBarItem.refreshPresentation()
+        }
         let dockIcon = SettingsKey.bool(SettingsKey.dockIcon, default: false)
         if appliedDockIcon != dockIcon {
             appliedDockIcon = dockIcon

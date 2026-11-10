@@ -35,7 +35,10 @@ rollout count once. The pill shows count and current request. The menu bar uses
 a compact count by default, with task text in the menu/tooltip; a toggle adds
 task text to its title if there is enough space. macOS controls item placement.
 
-Click the pill count or a session menu entry to activate its owning app. Claude
+Click the pill count or a session menu entry to activate its owning app. The
+count’s disclosure also opens agent actions directly in the visible pill.
+The normal Droppy status item hosts the session menu when its icon is enabled;
+that menu retains Settings, Quit and Open Droppy menu. Claude
 Code can activate its owning terminal through process ancestry. Installed T3,
 Grok Bot Local and Codex apps are opened when available. A missing app falls
 back to Agents. A standalone Codex CLI rollout has no owning PID in its log;

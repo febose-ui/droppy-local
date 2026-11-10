@@ -9,6 +9,9 @@ final class AgentMenuBarItem: NSObject {
     static let enabledKey = "settings.agents.menuBarItem"
 
     var onOpenAgents: () -> Void = {}
+    var onOpenDroppyMenu: () -> Void = {}
+    var onOpenSettings: () -> Void = {}
+    private weak var hostItem: NSStatusItem?
     private var item: NSStatusItem?
     private var observer: AnyCancellable?
     private var shown: [AgentSession] = []
@@ -16,7 +19,8 @@ final class AgentMenuBarItem: NSObject {
     private var appliedEnabled = true
     private var appliedShowsTask = false
 
-    func start(monitor: AgentMonitor? = nil) {
+    func start(monitor: AgentMonitor? = nil, hostItem: NSStatusItem? = nil) {
+        self.hostItem = hostItem
         if preferencesObserver == nil {
             preferencesObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
                 onMain {
@@ -36,17 +40,21 @@ final class AgentMenuBarItem: NSObject {
         shown = sessions
         appliedEnabled = SettingsKey.bool(Self.enabledKey, default: true)
         guard !sessions.isEmpty, appliedEnabled else {
-            if let item { NSStatusBar.system.removeStatusItem(item) }
-            item = nil
+            releaseItem()
             return
         }
-        let item = item ?? NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        let target = hostItem.flatMap { $0.isVisible ? $0 : nil }
+        if let item, (target != nil && item !== target) || (target == nil && item === hostItem) {
+            releaseItem()
+        }
+        let item = target ?? item ?? NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         self.item = item
-        item.autosaveName = "DroppyLocalAgents"
+        item.length = NSStatusItem.variableLength
+        if item !== hostItem { item.autosaveName = "DroppyLocalAgents" }
         let working = sessions.filter(\.isWorking).count
         let image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: "Agents")
         image?.isTemplate = true
-        item.button?.image = image
+        if item !== hostItem { item.button?.image = image }
         item.button?.imagePosition = .imageLeading
         let task = sessions.first(where: \.isWorking)?.task ?? ""
         appliedShowsTask = SettingsKey.bool("settings.agents.taskInMenuBar", default: false)
@@ -64,6 +72,23 @@ final class AgentMenuBarItem: NSObject {
                 }
             }
         }
+    }
+
+    /// A hidden primary icon may still need a separate agent item. Called after
+    /// AppDelegate applies its visibility preference, not on a polling timer.
+    func refreshPresentation() { update(shown) }
+
+    private func releaseItem() {
+        guard let item else { return }
+        if item === hostItem {
+            item.menu = nil
+            item.button?.title = ""
+            item.button?.toolTip = AppIdentity.displayName
+            item.length = 30
+        } else {
+            NSStatusBar.system.removeStatusItem(item)
+        }
+        self.item = nil
     }
 
     private func menu(for sessions: [AgentSession]) -> NSMenu {
@@ -89,8 +114,23 @@ final class AgentMenuBarItem: NSObject {
         let all = NSMenuItem(title: "Open Agents", action: #selector(open), keyEquivalent: "")
         all.target = self
         menu.addItem(all)
+        if item === hostItem {
+            menu.addItem(.separator())
+            let droppy = NSMenuItem(title: "Open Droppy menu…", action: #selector(openDroppy), keyEquivalent: "")
+            droppy.target = self
+            menu.addItem(droppy)
+            let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: "")
+            settings.target = self
+            menu.addItem(settings)
+            let quit = NSMenuItem(title: "Quit Droppy Local", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+            quit.target = NSApp
+            menu.addItem(quit)
+        }
         return menu
     }
+
+    @objc private func openDroppy() { onOpenDroppyMenu() }
+    @objc private func openSettings() { onOpenSettings() }
 
     @objc private func open() { onOpenAgents() }
 

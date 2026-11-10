@@ -57,6 +57,12 @@ extension NotchPanel {
     }
 
     func pointerMoved() {
+        if IslandMenuTracking.shared.isTracking {
+            hoverStartedAt = nil
+            collapseWorkItem?.cancel()
+            collapseWorkItem = nil
+            return
+        }
         guard !isHiddenByUser, !isHiddenForApp else {
             schedulePointerTimer(every: Self.idlePointerInterval)
             NapGate.shared.hold("notch-\(displayID)", false)
@@ -141,7 +147,7 @@ extension NotchPanel {
             Task { @MainActor in
                 guard let self else { return }
                 self.collapseWorkItem = nil
-                guard !(self.island.isEditingText && self.isKeyWindow) else { return }
+                guard !IslandMenuTracking.shared.isTracking, !(self.island.isEditingText && self.isKeyWindow) else { return }
                 // Came back during the delay: stay open.
                 guard !Self.pointerHolds(NSEvent.mouseLocation, frame: self.frame) else { return }
                 self.setExpanded(false)

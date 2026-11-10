@@ -64,10 +64,17 @@ struct IslandCompactPill: View {
                         }
                     } else if let working {
                         // How many agents are working and what the latest is on.
-                        Button {
-                            if let lead = agents.sessions.first(where: \.isWorking) {
-                                AgentLauncher.open(lead, fallback: onOpenAgents)
-                            } else { onOpenAgents() }
+                        Menu {
+                            ForEach(agents.sessions) { session in
+                                Button("\(session.tool.rawValue) · \(session.project) — \(session.task.prefix(56))") {
+                                    AgentLauncher.open(session, fallback: onOpenAgents)
+                                }
+                            }
+                            Divider()
+                            Button("Open Agents", action: onOpenAgents)
+                            Button("Settings…") {
+                                NotificationCenter.default.post(name: .droppyOpenSettings, object: nil)
+                            }
                         } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: "sparkles")
@@ -84,6 +91,13 @@ struct IslandCompactPill: View {
                             }
                             .contentShape(Rectangle())
                         }
+                        primaryAction: {
+                            if let lead = agents.sessions.first(where: \.isWorking) {
+                                AgentLauncher.open(lead, fallback: onOpenAgents)
+                            } else { onOpenAgents() }
+                        }
+                        .menuStyle(.borderlessButton)
+                        .menuIndicator(.visible)
                         .buttonStyle(DroppyPressStyle())
                         .help("\(working.working) working \u{00B7} \(working.tool.rawValue) in \(working.project)")
                     } else if let pinned {

@@ -62,3 +62,9 @@ Final installed-release sample (`idle-final.csv`): 36 samples / 180.141s; cpu_pe
 This final window ran from 17:22:40 UTC for 180s with the same single active T3 session. The panel was confirmed closed (499×32) afterward, no compilation or UI exercise occurred during sampling, and no >100ms run-loop log entry fell within the window. CPU fell about 69.5% and interrupt wakeups about 69.2% versus baseline; physical footprint increased from 33.8 to 38.4 MiB. These are app-process counters, not total system/child energy. Energy Impact remains unavailable.
 
 Build-cache symlinks are explicitly ignored (directory-only ignore rules do not cover symlinks). Final installer, signature, preference fingerprint, tests and all recorded limits were checked before tagging v1.0.0.
+
+## Post-release follow-up: accessible agent menu
+
+The normal Droppy status item now hosts agent sessions while it is visible; the menu preserves Settings, Quit and access to the original Droppy popup. A separate agent item is used only if the primary icon is hidden. This reduces duplicate menu-bar items, but the merged item still landed under the island on this machine, so native placement is not claimed fixed.
+
+The visible closed-pill count now also exposes a native menu disclosure with session actions, Open Agents and Settings, retaining its primary click-to-open behavior. A native menu-tracking guard prevents hover-open/auto-collapse from removing menu anchors. The live accessibility tree exposes the count popup, primary button and disclosure; the disclosure is visibly rendered. The automation snapshot did not expose popup contents after pressing it, so complete popup interaction remains unverified. Debug/release: 132/132 each; release bundle installed. Nested-menu tracking has a regression test. The v1.0.0 tag is unchanged; these are follow-up commits.
