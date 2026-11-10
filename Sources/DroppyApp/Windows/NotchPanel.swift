@@ -2,29 +2,6 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// Per-display island state, so each screen opens and closes independently.
-@MainActor
-final class IslandState: ObservableObject {
-    @Published var isExpanded = false
-    /// Stays true through the close, so the open panel can retract into the
-    /// notch instead of being cut off when the window shrinks.
-    @Published var isPanelMounted = false
-    /// The closed pill's size; the window can be larger while it animates.
-    @Published var compactSize = CGSize(width: 340, height: 32)
-    /// Something other than the hover asked for a particular place to open.
-    @Published var destination: NotchHUDView.Destination?
-    /// Horizontal trackpad swipes over the shelf: -1 back, +1 forward.
-    let swipes = PassthroughSubject<Int, Never>()
-    /// Timestamp of the last in-panel interaction. The panel shrinks when you
-    /// switch tabs, so hold it open briefly instead of collapsing under the pointer.
-    var lastInteraction = Date.distantPast
-    /// True while a text field in the island (a note, or the Clips search) has focus.
-    /// It keeps the island open while typing.
-    var isEditingText = false
-    /// Gives the island the keyboard, for a field that focuses itself.
-    var makeKey: () -> Void = {}
-}
-
 @MainActor
 final class NotchPanel: NSPanel {
     let display: NSScreen
@@ -34,27 +11,27 @@ final class NotchPanel: NSPanel {
     }
     let island = IslandState()
 
-    private let store: DroppyStore
+    let store: DroppyStore
     private let screenModel: IslandScreenModel
-    private var geometry: NotchGeometry
-    private var collapseWorkItem: DispatchWorkItem?
+    var geometry: NotchGeometry
+    var collapseWorkItem: DispatchWorkItem?
     private var heightWorkItem: DispatchWorkItem?
     private var measuredHeight: CGFloat = 320
     private var reportedHeight: CGFloat = 320
     private var unmountWorkItem: DispatchWorkItem?
-    private var pointerTimer: Timer?
-    private var pointerInterval: TimeInterval = 0
-    private var pointerMonitors: [Any] = []
-    private var lastPointerEvent: TimeInterval = 0
-    private var hoverStartedAt: Date?
+    var pointerTimer: Timer?
+    var pointerInterval: TimeInterval = 0
+    var pointerMonitors: [Any] = []
+    var lastPointerEvent: TimeInterval = 0
+    var hoverStartedAt: Date?
     /// Opened by keyboard or menu, with the pointer elsewhere: wait for it.
-    private var waitingForPointerUntil: Date?
+    var waitingForPointerUntil: Date?
     private var outsideClickMonitor: Any?
     private var swipeTravel: CGFloat = 0
     private var swipeFired = false
-    private var guardFrame: NSRect?
+    var guardFrame: NSRect?
     private var holdWorkItem: DispatchWorkItem?
-    private var isHiddenForApp = false
+    var isHiddenForApp = false
     private var preferredWidth: CGFloat = 460
     private var playerObserver: AnyCancellable?
     private var storeObserver: AnyCancellable?
@@ -343,7 +320,7 @@ final class NotchPanel: NSPanel {
         applyHiddenAlpha()
     }
 
-    private func applyHiddenAlpha() {
+    func applyHiddenAlpha() {
         let target: CGFloat = isHiddenForApp || isHiddenOnExternal ? 0 : isHiddenByUser ? 0.01 : 1
         if alphaValue != target { alphaValue = target }
     }
@@ -428,137 +405,6 @@ final class NotchPanel: NSPanel {
         swipeFired = true
         island.lastInteraction = Date()
         island.swipes.send(swipeTravel < 0 ? 1 : -1)
-    }
-
-    // MARK: Pointer
-
-    /// Far from the notch the pointer is followed by its move events; this slow
-    /// tick only catches anything they miss. Near it, or with the island open,
-    /// the fast tick runs the hover dwell and auto-collapse.
-    private static let idlePointerInterval: TimeInterval = 2
-    private static let activePointerInterval: TimeInterval = 0.04
-    private static let pointerGrace: TimeInterval = 5
-    /// A short rest on the notch, so brushing past doesn't flash it open.
-    static let hoverDwell: TimeInterval = 0.12
-
-    private func schedulePointerTimer(every interval: TimeInterval) {
-        guard interval != pointerInterval else { return }
-        pointerInterval = interval
-        pointerTimer?.invalidate()
-        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.pointerMoved() }
-        }
-        timer.tolerance = interval * 0.2
-        RunLoop.main.add(timer, forMode: .common)
-        pointerTimer = timer
-    }
-
-    /// Mouse moves anywhere (global) and over our own windows (local). Neither
-    /// needs Accessibility permission, unlike key monitors.
-    private func installPointerMonitors() {
-        let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
-        if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] _ in
-            self?.pointerEvent()
-        }) { pointerMonitors.append(global) }
-        if let local = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] event in
-            self?.pointerEvent()
-            return event
-        }) { pointerMonitors.append(local) }
-    }
-
-    /// Moves arrive at the display's refresh rate; one check per frame is plenty.
-    private func pointerEvent() {
-        let now = ProcessInfo.processInfo.systemUptime
-        guard now - lastPointerEvent >= 1.0 / 60 else { return }
-        lastPointerEvent = now
-        pointerMoved()
-    }
-
-    /// The closed pill on this display, whatever size the window is right now.
-    private var compactHotZone: NSRect {
-        let geometry = NotchDetector.geometry(for: display)
-        let size = island.compactSize
-        return NSRect(x: geometry.compactFrame.midX - size.width / 2, y: geometry.compactFrame.maxY - size.height,
-                      width: size.width, height: size.height).insetBy(dx: -6, dy: -5)
-    }
-
-    private func pointerMoved() {
-        guard !isHiddenByUser, !isHiddenForApp else {
-            schedulePointerTimer(every: Self.idlePointerInterval)
-            NapGate.shared.hold("notch-\(displayID)", false)
-            return
-        }
-        if CGDisplayIsBuiltin(displayID) == 0 { applyHiddenAlpha() }
-        let mouseNow = NSEvent.mouseLocation
-        let isNear = island.isPanelMounted || compactHotZone.insetBy(dx: -20, dy: -20).contains(mouseNow)
-        schedulePointerTimer(every: isNear ? Self.activePointerInterval : Self.idlePointerInterval)
-        NapGate.shared.hold("notch-\(displayID)", isNear)
-
-        if island.isExpanded && island.isEditingText && isKeyWindow {
-            collapseWorkItem?.cancel()
-            collapseWorkItem = nil
-            return
-        }
-
-        let mouse = NSEvent.mouseLocation
-
-        if island.isExpanded {
-            // Stay open if the pointer is inside the card, or in the area the card
-            // just vacated by shrinking (a tab switch shouldn't close it).
-            let inVacatedArea = (guardFrame?.contains(mouse) ?? false)
-                && Self.vacatedAreaHolds(lastInteraction: island.lastInteraction, now: Date())
-            if frame.contains(mouse) || inVacatedArea {
-                waitingForPointerUntil = nil
-                collapseWorkItem?.cancel()
-                collapseWorkItem = nil
-                return
-            }
-            if let until = waitingForPointerUntil {
-                if Date() < until { return }
-                waitingForPointerUntil = nil
-            }
-            if Date().timeIntervalSince(island.lastInteraction) > 0.4,
-               SettingsKey.bool(SettingsKey.autoCollapse, default: true) {
-                scheduleCollapse()
-            }
-            return
-        }
-
-        // Closed. The window can still be large while it finishes closing, so
-        // only the pill's own area counts.
-        guard NSMouseInRect(mouse, display.frame, false), compactHotZone.contains(mouse),
-              NotchDetector.isPointerAtTop(of: display) else {
-            hoverStartedAt = nil
-            return
-        }
-
-        // The screenshot HUD sits where the pill was; resting on its buttons
-        // must not open the island underneath them.
-        guard store.hoverToExpand, !ScreenshotMonitorService.shared.isHUDVisible else { return }
-
-        if let hoverStartedAt {
-            if Date().timeIntervalSince(hoverStartedAt) >= Self.hoverDwell {
-                self.hoverStartedAt = nil
-                setExpanded(true, byPointer: true)
-            }
-        } else {
-            hoverStartedAt = Date()
-        }
-    }
-
-    private func scheduleCollapse() {
-        guard collapseWorkItem == nil else { return }
-        let delay = SettingsKey.double(SettingsKey.collapseDelay, default: 0.1)
-        let workItem = DispatchWorkItem { [weak self] in
-            Task { @MainActor in
-                guard let self else { return }
-                self.collapseWorkItem = nil
-                guard !(self.island.isEditingText && self.isKeyWindow) else { return }
-                self.setExpanded(false)
-            }
-        }
-        collapseWorkItem = workItem
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
     }
 
     // MARK: Layout
@@ -661,55 +507,4 @@ final class NotchPanel: NSPanel {
         updateGeometry(animated: false)
         if !isVisible { orderFrontRegardless() }
     }
-}
-
-/// Runs the real panel through open, close and reopen from throwaway
-/// preferences, printing every window size: `DROPPY_ISLAND_REVIEW=1`.
-@MainActor
-enum IslandReview {
-    static func runIfRequested() -> Bool {
-        guard ProcessInfo.processInfo.environment["DROPPY_ISLAND_REVIEW"] != nil else { return false }
-        let app = NSApplication.shared
-        app.setActivationPolicy(.accessory)
-        let domain = "DroppyApp.IslandReview"
-        let defaults = UserDefaults(suiteName: domain)!
-        defaults.removePersistentDomain(forName: domain)
-        let screen = NSScreen.screens.first!
-        let panel = NotchPanel(store: DroppyStore(defaults: defaults), screen: screen)
-
-        var last = ""
-        let start = Date()
-        let log = Timer(timeInterval: 0.02, repeats: true) { _ in
-            MainActor.assumeIsolated {
-                let line = "\(Int(panel.frame.width))x\(Int(panel.frame.height)) expanded=\(panel.island.isExpanded) mounted=\(panel.island.isPanelMounted)"
-                if line != last {
-                    print(String(format: "%.2f ", Date().timeIntervalSince(start)) + line)
-                    fflush(stdout)
-                    last = line
-                }
-            }
-        }
-        RunLoop.main.add(log, forMode: .common)
-
-        func after(_ delay: TimeInterval, _ work: @escaping @MainActor () -> Void) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { MainActor.assumeIsolated(work) }
-        }
-        after(1.0) { panel.setExpanded(true) }
-        after(2.5) { panel.setExpanded(false) }
-        after(2.6) { panel.setExpanded(true) } // reopened while still closing
-        after(4.0) { UserDefaults.standard.set("Large", forKey: "settings.shelf.size") }
-        after(4.8) { UserDefaults.standard.removeObject(forKey: "settings.shelf.size") }
-        after(5.6) { panel.island.destination = .shelf(.widgets) }
-        after(6.4) { panel.setExpanded(false) }
-        after(7.6) { app.terminate(nil) }
-        withExtendedLifetime(log) { app.run() }
-        return true
-    }
-}
-
-/// SwiftUI controls inside a borderless, non-activating panel otherwise swallow
-/// the first click (it activates the window instead of pressing the button).
-@MainActor
-final class NotchHostingView<Content: View>: NSHostingView<Content> {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }

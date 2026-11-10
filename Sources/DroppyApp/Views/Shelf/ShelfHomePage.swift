@@ -1,0 +1,367 @@
+import AppKit
+import SwiftUI
+import Combine
+import UniformTypeIdentifiers
+
+/// Whether Home is showing Playing Next, and how many tracks it lists. Kept
+/// apart from the player so the panel resizes without observing every poll.
+@MainActor
+final class HomeQueueState: ObservableObject {
+    static let shared = HomeQueueState()
+    @Published var isOpen = false
+    @Published var rows = 0
+
+    static let rowHeight: CGFloat = 42
+    static let maxRows = 4
+
+    /// Home's height: the day strip when closed, the queue (or one line saying
+    /// why there isn't one) when open.
+    var homeHeight: CGFloat {
+        guard isOpen else { return ShelfPage.nowPlaying.size.height }
+        let list = rows > 0 ? 22 + CGFloat(min(rows, Self.maxRows)) * Self.rowHeight : 46
+        return ShelfMetrics.homeControlsBottom + 23 + list + 24
+    }
+}
+
+/// The first page, laid out like Droppy's Now Playing: artwork and waveform,
+/// the scrubber, then queue, transport and output on one row. Under it sits the
+/// day (lesson, homework, focus), or Playing Next while the queue is open.
+struct ShelfHomePage: View {
+    let accent: Color
+    let store: DroppyStore?
+    var onOpenMusic: () -> Void = {}
+    var onOpen: (NotchHUDView.Tab) -> Void = { _ in }
+    @ObservedObject private var player = NowPlayingService.shared
+    @ObservedObject private var queue = HomeQueueState.shared
+    @State private var output = AudioOutput.currentDevice()
+    @State private var outputs: [AudioOutput.Device] = []
+
+    var body: some View {
+        VStack(spacing: 0) {
+            playerRow
+            progressRow.padding(.top, 10)
+            controlRow.padding(.top, 6)
+            Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5).padding(.top, 12).padding(.bottom, 10)
+            if queue.isOpen {
+                PlayingNextList(player: player)
+                    .transition(.opacity)
+            } else if let store {
+                HomeDayStrip(store: store, onOpen: onOpen)
+                    .padding(.top, 2)
+                    .transition(.opacity)
+            }
+        }
+        .padding(.top, ShelfMetrics.homeTop)
+        .padding(.horizontal, ShelfMetrics.schoolInset)
+        .frame(width: ShelfPage.nowPlaying.size.width, height: queue.homeHeight, alignment: .top)
+        .onChange(of: player.trackName) { _, _ in
+            if queue.isOpen { player.refreshQueue() }
+        }
+        .onChange(of: player.upNext.count, initial: true) { _, count in
+            if queue.rows != count {
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { queue.rows = count }
+            }
+        }
+    }
+
+    private var playerRow: some View {
+        HStack(spacing: 12) {
+            Button(action: onOpenMusic) {
+                ArtworkTile(cornerRadius: 10)
+                    .frame(width: 48, height: 48)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            .buttonStyle(DroppyPressStyle())
+            .help("Volume and output")
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(player.trackName)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text(player.artistName)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 6)
+
+            HomeWaveform(isPlaying: player.isPlaying, tint: player.artworkTint ?? accent)
+                .frame(width: 26, height: 16)
+                .padding(.bottom, 16)
+        }
+    }
+
+    private var progressRow: some View {
+        HStack(spacing: 8) {
+            Text(islandClock(player.elapsed))
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.16))
+                    Capsule().fill(.white.opacity(0.85))
+                        .frame(width: max(5, proxy.size.width * player.progress))
+                }
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onEnded { value in
+                    player.seek(toFraction: value.location.x / max(1, proxy.size.width))
+                })
+            }
+            .frame(height: 5)
+            Text("-" + islandClock(max(0, player.duration - player.elapsed)))
+        }
+        .font(.system(size: 11))
+        .monospacedDigit()
+        .foregroundStyle(.white.opacity(0.55))
+    }
+
+    /// Queue on the left, output on the right, transport dead centre between.
+    private var controlRow: some View {
+        ZStack {
+            HStack(spacing: 18) {
+                control("backward.fill", size: 17) { player.previous() }
+                control(player.isPlaying ? "pause.fill" : "play.fill", size: 23) { player.playPause() }
+                    .contentTransition(.symbolEffect(.replace))
+                control("forward.fill", size: 17) { player.next() }
+            }
+            HStack {
+                queueButton
+                Spacer()
+                outputMenu
+            }
+        }
+        .frame(height: 32)
+    }
+
+    private var queueButton: some View {
+        Button {
+            let opening = !queue.isOpen
+            if opening { player.refreshQueue() }
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) { queue.isOpen = opening }
+        } label: {
+            Image(systemName: "list.bullet")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.white.opacity(queue.isOpen ? 1 : 0.6))
+                .frame(width: 34, height: 32)
+                .background {
+                    if queue.isOpen {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.16))
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(DroppyPressStyle())
+        .help("Playing Next")
+    }
+
+    private var outputMenu: some View {
+        Menu {
+            ForEach(outputs) { device in
+                Button {
+                    if AudioOutput.setDefault(device.id) { output = device }
+                } label: {
+                    Label(device.name, systemImage: device.id == output?.id ? "checkmark" : device.symbol)
+                }
+            }
+            Divider()
+            Button("Volume…", action: onOpenMusic)
+        } label: {
+            Image(systemName: output?.symbol ?? "laptopcomputer")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(.white.opacity(0.6))
+                .frame(width: 34, height: 32)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(output.map { "Playing on \($0.name)" } ?? "Sound output")
+        .onAppear {
+            outputs = AudioOutput.devices()
+            output = AudioOutput.currentDevice()
+        }
+    }
+
+    private func control(_ symbol: String, size: CGFloat, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size))
+                .foregroundStyle(.white)
+                .frame(width: 38, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(DroppyPressStyle())
+    }
+}
+
+/// The small equaliser beside the title. It moves while music plays and rests
+/// as short bars when paused, tinted from the artwork.
+struct HomeWaveform: View {
+    let isPlaying: Bool
+    let tint: Color
+    private let weights: [CGFloat] = [0.5, 0.85, 0.6, 1.0, 0.7, 0.4]
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 0.1, paused: !isPlaying)) { context in
+            let time = context.date.timeIntervalSinceReferenceDate
+            HStack(alignment: .center, spacing: 2) {
+                ForEach(weights.indices, id: \.self) { index in
+                    let phase = isPlaying ? sin(time * 7 + Double(index) * 1.7) * 0.5 + 0.5 : 0.12
+                    Capsule()
+                        .fill(tint)
+                        .frame(width: 2.5, height: 3 + 12 * weights[index] * CGFloat(phase))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .opacity(isPlaying ? 1 : 0.55)
+    }
+}
+
+/// What plays after this track. Clicking one plays it now.
+struct PlayingNextList: View {
+    @ObservedObject var player: NowPlayingService
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if player.upNext.isEmpty {
+                Text(player.upNextNote ?? "Looking for what's next…")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .center)
+            } else {
+                Text("Playing Next")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .frame(height: 16)
+                    .padding(.bottom, 6)
+                ForEach(player.upNext.prefix(HomeQueueState.maxRows)) { track in
+                    row(track)
+                }
+            }
+        }
+    }
+
+    private func row(_ track: QueuedTrack) -> some View {
+        Button { player.play(track) } label: {
+            HStack(spacing: 10) {
+                Group {
+                    if let image = player.upNextArtwork[track.id] {
+                        Image(nsImage: image).resizable().scaledToFill()
+                    } else {
+                        ZStack {
+                            Color.white.opacity(0.08)
+                            Image(systemName: "music.note")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.4))
+                        }
+                    }
+                }
+                .frame(width: 32, height: 32)
+                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(track.name)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Text(track.artist)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 6)
+            .frame(height: HomeQueueState.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .modifier(HoverRowStyle(base: 0))
+        .padding(.horizontal, -6)
+        .help("Play \(track.name)")
+    }
+}
+
+/// Lesson, homework and focus on Home. Each one opens its full page.
+struct HomeDayStrip: View {
+    @ObservedObject var store: DroppyStore
+    let onOpen: (NotchHUDView.Tab) -> Void
+    @ObservedObject private var calendar = CalendarService.shared
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            HStack(alignment: .top, spacing: 14) {
+                lesson(at: context.date)
+                homework
+                HomeFocusBlock { onOpen(.focus) }
+            }
+        }
+    }
+
+    private func lesson(at now: Date) -> some View {
+        let next = calendar.islandSchedule(on: now).first { !$0.isAllDay && $0.end > now }
+        return HomeBlock(
+            label: next.map { $0.start <= now ? "Now" : "Next" } ?? "Today",
+            tint: next == nil ? nil : Color(hex: 0x3B82F6),
+            value: next?.title ?? "No more lessons",
+            detail: next.map { "\(islandShortTime($0.start)) – \(islandShortTime($0.end))" } ?? "See your day"
+        ) { onOpen(.today) }
+    }
+
+    private var homework: some View {
+        let pending = store.pendingHomework(calendar.homework)
+        return HomeBlock(
+            label: "Homework",
+            tint: pending.isEmpty ? nil : DroppyUI.amber,
+            value: pending.isEmpty ? "All done" : "\(pending.count) to do",
+            detail: pending.first?.homeworkDisplayTitle ?? "Nothing due"
+        ) { onOpen(.homework) }
+    }
+}
+
+/// Apart from the strip so the focus tick only redraws this.
+struct HomeFocusBlock: View {
+    let action: () -> Void
+    @ObservedObject private var pomodoro = PomodoroTimer.shared
+
+    var body: some View {
+        HomeBlock(
+            label: "Focus",
+            tint: pomodoro.isRunning ? DroppyUI.mint : nil,
+            value: pomodoro.isRunning ? islandClock(pomodoro.remaining) : "Ready",
+            detail: pomodoro.isRunning ? "In session" : "Start a session",
+            action: action
+        )
+    }
+}
+
+struct HomeBlock: View {
+    let label: String
+    let tint: Color?
+    let value: String
+    let detail: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(tint ?? .white.opacity(0.55))
+                Text(value)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                Text(detail)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(DroppyPressStyle())
+    }
+}
