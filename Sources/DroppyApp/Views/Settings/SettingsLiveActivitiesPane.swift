@@ -32,6 +32,15 @@ struct LiveActivitiesPane: View {
                     live("External drives", "Connected, with an Eject button", "drives")
                 }
             }
+            SSection(title: "Agent monitor") {
+                SCard {
+                    ForEach(AgentSession.Tool.allCases, id: \.self) { tool in
+                        SToggleRow(tool == .claude ? "Claude Code" : tool.rawValue,
+                                   key: AgentVisibility.key(tool), on: true,
+                                   help: "Show this source in Agents, the closed pill and menu bar. Turning it off stops reading it.")
+                    }
+                }
+            }
             SSection(title: "Droplets") {
                 SCard {
                     droplet("Meetings", "Call time and live audio", "phone.fill", Color(hex: "#30D158"))

@@ -736,7 +736,7 @@ final class SettingsTests: XCTestCase {
     }
 
     func testAgentMonitorPublishesOnlyRealChanges() {
-        let monitor = AgentMonitor()
+        let monitor = AgentMonitor(defaults: freshDefaults())
         var summaries = 0
         let observation = monitor.$summary.dropFirst().sink { _ in summaries += 1 }
         let first = [agent("a", working: true, activity: "Reading a file")]

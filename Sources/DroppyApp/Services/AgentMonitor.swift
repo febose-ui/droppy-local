@@ -3,7 +3,7 @@ import Foundation
 
 /// One coding agent on this Mac, as its own records describe it.
 struct AgentSession: Identifiable, Equatable, Sendable {
-    enum Tool: String, Sendable {
+    enum Tool: String, Sendable, CaseIterable {
         case claude = "Claude"
         case codex = "Codex"
         case t3 = "T3 Code"
@@ -22,6 +22,7 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     /// When it last started working, or last went idle.
     let statusSince: Date
     var nativeSessionID: String? = nil
+    var processID: Int32? = nil
 }
 
 /// What the closed pill and the menu bar say: how many are working, and the
@@ -59,6 +60,8 @@ final class AgentMonitor: ObservableObject {
         didSet { if isPageVisible, !oldValue { pollNow() } }
     }
 
+    private let defaults: UserDefaults
+    private var enabledTools: Set<AgentSession.Tool>
     private let reader: AgentActivityReader
     private var previewMode = false
     private var loop: Task<Void, Never>?
@@ -66,17 +69,22 @@ final class AgentMonitor: ObservableObject {
     private var quietPolls = 0
     private var hasLoaded = false
 
-    init(reader: AgentActivityReader = AgentActivityReader()) {
+    init(reader: AgentActivityReader = AgentActivityReader(), defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        self.enabledTools = AgentVisibility.enabled(in: defaults)
         self.reader = reader
     }
 
     func refresh() async {
         guard !previewMode else { return }
-        apply(await reader.sessions(now: Date(), pageVisible: isPageVisible))
+        let latest = await reader.sessions(now: Date(), pageVisible: isPageVisible, tools: enabledTools)
+        guard !Task.isCancelled else { return }
+        apply(latest)
     }
 
     /// Takes a fresh reading, and says so on the pill when an agent finishes.
-    func apply(_ latest: [AgentSession], announce: Bool = true) {
+    func apply(_ incoming: [AgentSession], announce: Bool = true) {
+        let latest = incoming.filter { enabledTools.contains($0.tool) }
         let finished = hasLoaded ? Self.finished(from: sessions, to: latest) : []
         hasLoaded = true
         if latest != sessions { sessions = latest }
@@ -105,7 +113,7 @@ final class AgentMonitor: ObservableObject {
     }
 
     func startBackgroundPolling() {
-        guard loop == nil, !previewMode else { return }
+        guard loop == nil, !previewMode, !enabledTools.isEmpty else { return }
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
@@ -120,6 +128,16 @@ final class AgentMonitor: ObservableObject {
                 _ = await pause.value
             }
         }
+    }
+
+    func settingsChanged() {
+        let next = AgentVisibility.enabled(in: defaults)
+        guard next != enabledTools, !previewMode else { return }
+        enabledTools = next
+        apply(sessions, announce: false)
+        if next.isEmpty { stopBackgroundPolling() }
+        else if loop == nil { startBackgroundPolling() }
+        else { pollNow() }
     }
 
     func stopBackgroundPolling() {
@@ -186,9 +204,9 @@ actor AgentActivityReader {
     }
 
     /// Working first, then whichever changed most recently.
-    func sessions(now: Date, pageVisible: Bool = false) -> [AgentSession] {
+    func sessions(now: Date, pageVisible: Bool = false, tools: Set<AgentSession.Tool> = Set(AgentSession.Tool.allCases)) -> [AgentSession] {
         var grok: [AgentSession] = []
-        if home == FileManager.default.homeDirectoryForCurrentUser {
+        if tools.contains(.grok), home == FileManager.default.homeDirectoryForCurrentUser {
             let interval: TimeInterval = grokCache.contains(where: \.isWorking) ? 10 : 60
             if pageVisible || grokReadAt == nil || now.timeIntervalSince(grokReadAt!) >= interval {
                 grokCache = GrokAgentReader.sessions()
@@ -196,7 +214,7 @@ actor AgentActivityReader {
             }
             grok = grokCache
         }
-        return Self.uniqueSessions(claudeSessions() + codexSessions(now: now) + t3Sessions(now: now) + grok).sorted {
+        return Self.uniqueSessions((tools.contains(.claude) ? claudeSessions() : []) + (tools.contains(.codex) ? codexSessions(now: now) : []) + (tools.contains(.t3) ? t3Sessions(now: now) : []) + grok).sorted {
             if $0.isWorking != $1.isWorking { return $0.isWorking }
             if $0.statusSince != $1.statusSince { return $0.statusSince > $1.statusSince }
             return $0.id < $1.id
@@ -237,7 +255,8 @@ actor AgentActivityReader {
                     isWorking: isWorking,
                     startedAt: startedAt,
                     statusSince: record.statusUpdatedAt.map { Date(timeIntervalSince1970: $0 / 1000) } ?? startedAt,
-                    nativeSessionID: record.sessionId.lowercased()
+                    nativeSessionID: record.sessionId.lowercased(),
+                    processID: record.pid
                 )
             }
     }

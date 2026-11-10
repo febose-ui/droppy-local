@@ -1,0 +1,16 @@
+import Foundation
+
+enum AgentVisibility {
+    static func key(_ tool: AgentSession.Tool) -> String {
+        switch tool {
+        case .claude: "settings.agents.show.claude"
+        case .codex: "settings.agents.show.codex"
+        case .t3: "settings.agents.show.t3"
+        case .grok: "settings.agents.show.grok"
+        }
+    }
+
+    static func enabled(in defaults: UserDefaults) -> Set<AgentSession.Tool> {
+        Set(AgentSession.Tool.allCases.filter { defaults.object(forKey: key($0)) as? Bool ?? true })
+    }
+}

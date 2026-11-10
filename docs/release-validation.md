@@ -40,3 +40,11 @@ Energy Impact unavailable: powermetrics requires root and sudo -n requires a pas
 Moved, rather than deleted, index.html, public/, node_modules/, dist/, .reference/ and all website package/Vite/TypeScript/CSS configuration to `~/droppy-website/` (about 411 MiB). Moved generated `.build` and `build` into `~/Library/Caches/DroppyLocal/SwiftBuild` and `Bundles`; ignored symlinks preserve existing build commands. No application source depends on the website paths.
 
 The app working folder shrank from 1,226,636 KiB (1198 MiB) to 143,308 KiB (140 MiB), about 88%. About 137 MiB of that is retained Git history; Sources/ is 1600 KiB and Tests/ is 124 KiB. No history was rewritten. Debug/release tests after the move: 128/128 each, 0 failures; bundle succeeded using the external cache. Nothing was deleted from the website copy on disk.
+
+## 5. Agent controls and navigation
+
+Settings → Live Activities → Agent monitor now selects Claude Code, Codex, T3 Code and Grok Bot independently. Defaults show all; disabled sources are skipped by their readers, filtered from counts immediately, and all-off cancels the polling loop. Missing directories and application targets are tested. T3-owned provider rollouts count once when both sources are enabled.
+
+Clicking the pill's working count opens the lead session's owner; individual menu entries open their source app. Claude Code records include a PID so the launcher can activate its owning GUI terminal via process ancestry. T3/Grok Local/Codex app paths are resolved only if present; missing apps show an unavailable activity and fall back to Agents. No unsupported deep-link URL is invented. The menu bar now shows count plus truncated current task; the menu/tooltip retain more text. Menu-item visibility reacts immediately to its preference. Shortcut hints reflect configured bindings.
+
+Debug/release: 131/131 each, 0 failures; release bundle built and installed. The launch-target and selection logic is covered by fixtures; UI click-through itself is subject to the focus/runtime limitations noted above.

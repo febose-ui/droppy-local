@@ -99,6 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Pushes the Settings window's choices onto the live app.
     private func applySettings() {
+        AgentMonitor.shared.settingsChanged()
         basket?.applySettings()
         NotchCover.shared.apply()
         ClipboardSync.shared.apply()

@@ -8,6 +8,7 @@ final class DisplaySummary: ObservableObject {
 struct MenuBarPopupView: View {
     @ObservedObject var store: DroppyStore
     @ObservedObject var displays: DisplaySummary
+    @ObservedObject private var shortcuts = ShortcutCenter.shared
     @ObservedObject private var stats = SystemStatsService.shared
     let onShowNotch: () -> Void
     let onQuit: () -> Void
@@ -34,7 +35,7 @@ struct MenuBarPopupView: View {
                         .frame(width: 30, height: 30)
                         .modifier(HoverRowStyle(radius: 10))
                 }
-                .help("Open island · ⇧⌘D")
+                .help("Open island · \(shortcuts.combos[.toggleIsland]?.display ?? "No shortcut")")
                 .accessibilityLabel("Open island")
             }
 
@@ -166,7 +167,7 @@ struct MenuBarPopupView: View {
             HStack {
                 Label("\(displays.count) display\(displays.count == 1 ? "" : "s")", systemImage: "display")
                 Spacer()
-                Text("⇧⌘D to open")
+                Text(shortcuts.combos[.toggleIsland].map { "\($0.display) to open" } ?? "Open from the menu bar")
                 Spacer()
                 Button("Settings…", action: onOpenSettings)
                     .foregroundStyle(DroppyUI.textSecondary)

@@ -12,8 +12,18 @@ final class AgentMenuBarItem: NSObject {
     private var item: NSStatusItem?
     private var observer: AnyCancellable?
     private var shown: [AgentSession] = []
+    private var preferencesObserver: NSObjectProtocol?
+    private var appliedEnabled = true
 
     func start(monitor: AgentMonitor? = nil) {
+        if preferencesObserver == nil {
+            preferencesObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                onMain {
+                    guard let self, self.appliedEnabled != SettingsKey.bool(Self.enabledKey, default: true) else { return }
+                    self.update(self.shown)
+                }
+            }
+        }
         observer = (monitor ?? AgentMonitor.shared).$sessions
             .removeDuplicates()
             .receive(on: RunLoop.main)
@@ -22,7 +32,8 @@ final class AgentMenuBarItem: NSObject {
 
     private func update(_ sessions: [AgentSession]) {
         shown = sessions
-        guard !sessions.isEmpty, SettingsKey.bool(Self.enabledKey, default: true) else {
+        appliedEnabled = SettingsKey.bool(Self.enabledKey, default: true)
+        guard !sessions.isEmpty, appliedEnabled else {
             if let item { NSStatusBar.system.removeStatusItem(item) }
             item = nil
             return
@@ -34,8 +45,9 @@ final class AgentMenuBarItem: NSObject {
         image?.isTemplate = true
         item.button?.image = image
         item.button?.imagePosition = .imageLeading
-        item.button?.title = working > 0 ? " \(working)" : ""
-        item.button?.toolTip = Self.headline(sessions)
+        let task = sessions.first(where: \.isWorking)?.task ?? ""
+        item.button?.title = working > 0 ? " \(working) · \(task.prefix(24))" : ""
+        item.button?.toolTip = Self.headline(sessions) + (task.isEmpty ? "" : " — " + String(task.prefix(160)))
         item.menu = menu(for: sessions)
     }
 
@@ -47,7 +59,8 @@ final class AgentMenuBarItem: NSObject {
         menu.addItem(.separator())
         let now = Date()
         for session in sessions.prefix(12) {
-            let entry = NSMenuItem(title: Self.title(for: session), action: #selector(open), keyEquivalent: "")
+            let entry = NSMenuItem(title: Self.title(for: session), action: #selector(openSession(_:)), keyEquivalent: "")
+            entry.representedObject = session.id
             if #available(macOS 14.4, *) {
                 entry.subtitle = Self.subtitle(for: session, now: now)
             } else {
@@ -65,6 +78,12 @@ final class AgentMenuBarItem: NSObject {
     }
 
     @objc private func open() { onOpenAgents() }
+
+    @objc private func openSession(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String,
+              let session = shown.first(where: { $0.id == id }) else { onOpenAgents(); return }
+        AgentLauncher.open(session, fallback: onOpenAgents)
+    }
 
     static func headline(_ sessions: [AgentSession]) -> String {
         let working = sessions.filter(\.isWorking).count

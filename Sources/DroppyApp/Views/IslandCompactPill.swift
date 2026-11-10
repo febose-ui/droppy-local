@@ -64,7 +64,11 @@ struct IslandCompactPill: View {
                         }
                     } else if let working {
                         // How many agents are working and what the latest is on.
-                        Button(action: onOpenAgents) {
+                        Button {
+                            if let lead = agents.sessions.first(where: \.isWorking) {
+                                AgentLauncher.open(lead, fallback: onOpenAgents)
+                            } else { onOpenAgents() }
+                        } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: "sparkles")
                                     .font(.system(size: 8, weight: .bold))
