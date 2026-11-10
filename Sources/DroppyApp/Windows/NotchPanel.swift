@@ -273,7 +273,7 @@ final class NotchPanel: NSPanel {
         outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             Task { @MainActor in
                 guard let self, self.island.isExpanded,
-                      !self.frame.contains(NSEvent.mouseLocation),
+                      !Self.pointerHolds(NSEvent.mouseLocation, frame: self.frame, margin: 0),
                       !self.island.isEditingText else { return }
                 if self.waitingForPointerUntil != nil || !SettingsKey.bool(SettingsKey.autoCollapse, default: true) {
                     self.setExpanded(false)
@@ -381,7 +381,7 @@ final class NotchPanel: NSPanel {
         let item = DispatchWorkItem { [weak self] in
             Task { @MainActor in
                 guard let self, NSEvent.pressedMouseButtons & 1 != 0,
-                      self.frame.contains(NSEvent.mouseLocation) else { return }
+                      Self.pointerHolds(NSEvent.mouseLocation, frame: self.frame, margin: 0) else { return }
                 if self.isHiddenByUser { self.isHiddenByUser = false }
                 self.setExpanded(true)
             }

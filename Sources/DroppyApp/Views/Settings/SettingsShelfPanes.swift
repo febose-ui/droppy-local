@@ -69,7 +69,7 @@ struct ShelfPane: View {
             SSection(title: "Behavior") {
                 SCard {
                     SToggleRow("Auto-collapse", key: SettingsKey.autoCollapse, on: true, help: "Close the shelf when the pointer leaves it.")
-                    SSliderRow("Collapse delay", key: SettingsKey.collapseDelay, range: 0.1...2, initial: 0.1, help: "How long to wait before closing.") { value in
+                    SSliderRow("Collapse delay", key: SettingsKey.collapseDelay, range: 0.1...2, initial: NotchPanel.defaultCollapseDelay, help: "How long to wait before closing.") { value in
                         value.formatted(.number.precision(.fractionLength(2))) + "s"
                     }
                     SRow(title: "Auto-expand", help: "Open the shelf when the pointer rests on the notch.") { SSwitch(isOn: $store.hoverToExpand) }

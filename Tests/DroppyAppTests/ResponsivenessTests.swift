@@ -62,3 +62,25 @@ final class ResponsivenessTests: XCTestCase {
         wait(for: [done], timeout: 2)
     }
 }
+
+@MainActor
+final class NotchPointerTests: XCTestCase {
+    private let island = NSRect(x: 500, y: 700, width: 460, height: 200) // top edge at y = 900
+
+    func testPointerAgainstTheTopOfTheScreenStaysOnTheIsland() {
+        XCTAssertFalse(island.contains(NSPoint(x: 700, y: 900)), "the old test dropped the top edge")
+        XCTAssertTrue(NotchPanel.pointerHolds(NSPoint(x: 700, y: 900), frame: island))
+        XCTAssertTrue(NotchPanel.pointerHolds(NSPoint(x: 960, y: 900), frame: island), "top corner")
+    }
+
+    func testSmallWobblePastAnEdgeIsForgivenButLeavingIsNot() {
+        XCTAssertTrue(NotchPanel.pointerHolds(NSPoint(x: 700, y: 690), frame: island))
+        XCTAssertTrue(NotchPanel.pointerHolds(NSPoint(x: 970, y: 800), frame: island))
+        XCTAssertFalse(NotchPanel.pointerHolds(NSPoint(x: 700, y: 650), frame: island))
+        XCTAssertFalse(NotchPanel.pointerHolds(NSPoint(x: 1000, y: 800), frame: island))
+    }
+
+    func testLeavingWaitsLongerByDefault() {
+        XCTAssertGreaterThanOrEqual(NotchPanel.defaultCollapseDelay, 0.5)
+    }
+}

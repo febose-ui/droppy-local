@@ -157,7 +157,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
             // Leave it open if the user is already using it.
             guard let panel = self?.activeNotchPanel,
-                  !panel.frame.contains(NSEvent.mouseLocation),
+                  !NotchPanel.pointerHolds(NSEvent.mouseLocation, frame: panel.frame),
                   !panel.island.isEditingText else { return }
             panel.setExpanded(false)
         }

@@ -81,7 +81,7 @@ extension NotchPanel {
             // just vacated by shrinking (a tab switch shouldn't close it).
             let inVacatedArea = (guardFrame?.contains(mouse) ?? false)
                 && Self.vacatedAreaHolds(lastInteraction: island.lastInteraction, now: Date())
-            if frame.contains(mouse) || inVacatedArea {
+            if Self.pointerHolds(mouse, frame: frame) || inVacatedArea {
                 waitingForPointerUntil = nil
                 collapseWorkItem?.cancel()
                 collapseWorkItem = nil
@@ -120,14 +120,30 @@ extension NotchPanel {
         }
     }
 
+    /// Room around the open island that still counts as on it, so a pointer
+    /// that wobbles just past an edge while moving between controls stays put.
+    static let leaveMargin: CGFloat = 14
+    /// Collapse delay when the Shelf pane's slider was never moved.
+    static let defaultCollapseDelay: TimeInterval = 0.5
+
+    /// Inclusive on every edge: `NSRect.contains` leaves out the top edge, and
+    /// a pointer pushed against the top of the screen sits exactly there, so
+    /// the island closed under it and the pill reopened it, over and over.
+    static func pointerHolds(_ mouse: NSPoint, frame: NSRect, margin: CGFloat = leaveMargin) -> Bool {
+        let area = frame.insetBy(dx: -margin, dy: -margin)
+        return mouse.x >= area.minX && mouse.x <= area.maxX && mouse.y >= area.minY && mouse.y <= area.maxY
+    }
+
     func scheduleCollapse() {
         guard collapseWorkItem == nil else { return }
-        let delay = SettingsKey.double(SettingsKey.collapseDelay, default: 0.1)
+        let delay = SettingsKey.double(SettingsKey.collapseDelay, default: Self.defaultCollapseDelay)
         let workItem = DispatchWorkItem { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
                 self.collapseWorkItem = nil
                 guard !(self.island.isEditingText && self.isKeyWindow) else { return }
+                // Came back during the delay: stay open.
+                guard !Self.pointerHolds(NSEvent.mouseLocation, frame: self.frame) else { return }
                 self.setExpanded(false)
             }
         }
