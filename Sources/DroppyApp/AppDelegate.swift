@@ -30,7 +30,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // App Nap stays on while idle; `NapGate` holds it off only while the
         // pointer is near a notch or an island is open.
-        MainThreadWatchdog.shared.start()
+        MainRunLoopMonitor.shared.start()
+        if ProcessInfo.processInfo.environment["DROPPY_WATCHDOG_PINGS"] == "1" {
+            MainThreadWatchdog.shared.start()
+        }
         // One island per Mac: a second copy would stack panels on the notch.
         if let identifier = Bundle.main.bundleIdentifier {
             let others = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
@@ -123,9 +126,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// fields; an accessory app has none of these by default.
     private func setupMainMenu() {
         let main = NSMenu()
+        if #available(macOS 15.2, *) { main.automaticallyInsertsWritingToolsItems = false }
         func submenu(_ title: String, _ items: [NSMenuItem]) {
             let holder = NSMenuItem(title: title, action: nil, keyEquivalent: "")
             let menu = NSMenu(title: title)
+            if #available(macOS 15.2, *) { menu.automaticallyInsertsWritingToolsItems = false }
             items.forEach(menu.addItem)
             holder.submenu = menu
             main.addItem(holder)

@@ -1,60 +1,92 @@
+import AppKit
 import Foundation
 
-/// General pane's Tracked folders: new files in the listed folders land in the tray.
+/// Directory enumeration and permission-sensitive opens stay off the UI actor.
 @MainActor
 final class TrackedFolders {
     static let shared = TrackedFolders()
-
     private var sources: [String: DispatchSourceFileSystemObject] = [:]
     private var known: [String: Set<String>] = [:]
+    private var generations: [String: UUID] = [:]
+    private var refreshing: Set<String> = []
+    private var dirty: Set<String> = []
+    private let defaults: UserDefaults
+    private let onFiles: @MainActor ([URL]) -> Void
+    var watchedPaths: Set<String> { Set(sources.keys) }
+
+    init(defaults: UserDefaults = .standard, onFiles: @escaping @MainActor ([URL]) -> Void = { ShelfTrayStore.shared.add($0) }) {
+        self.defaults = defaults
+        self.onFiles = onFiles
+    }
 
     func applySettings() {
-        let wanted = SettingsKey.bool("settings.general.trackedFolders", default: false)
-            ? Set(SettingsKey.bundleIDs(SettingsKey.trackedFolderList))
-            : []
-        for (path, source) in sources where !wanted.contains(path) {
-            source.cancel()
-            sources[path] = nil
-            known[path] = nil
-        }
-        for path in wanted where sources[path] == nil {
-            watch(path)
-        }
+        let wanted = defaults.bool(forKey: "settings.general.trackedFolders")
+            ? Set(SettingsKey.bundleIDs(SettingsKey.trackedFolderList, defaults: defaults)) : []
+        for path in Array(generations.keys) where !wanted.contains(path) { cancel(path) }
+        for path in wanted where generations[path] == nil { watch(path) }
     }
 
-    /// Opened off the main thread: Desktop and Documents can wait on a
-    /// permission prompt, which would otherwise freeze the island.
+    func stop() { for path in Array(generations.keys) { cancel(path) } }
+
+    private func cancel(_ path: String) {
+        generations[path] = nil
+        sources.removeValue(forKey: path)?.cancel()
+        known[path] = nil
+        refreshing.remove(path)
+        dirty.remove(path)
+    }
+
     private func watch(_ path: String) {
-        sources[path] = nil
+        let generation = UUID()
+        generations[path] = generation
         Task.detached(priority: .utility) { [weak self] in
             let descriptor = open(path, O_EVTONLY)
-            guard descriptor >= 0 else { return }
+            guard descriptor >= 0 else { await self?.cancelFailedOpen(path, generation: generation); return }
             let names = Self.listing(of: path)
-            await self?.begin(path, descriptor: descriptor, names: names)
+            guard let self else { close(descriptor); return }
+            await self.begin(path, descriptor: descriptor, names: names, generation: generation)
         }
     }
 
-    private func begin(_ path: String, descriptor: Int32, names: Set<String>) {
+    private func cancelFailedOpen(_ path: String, generation: UUID) {
+        if generations[path] == generation { cancel(path) }
+    }
+
+    private func begin(_ path: String, descriptor: Int32, names: Set<String>, generation: UUID) {
+        guard generations[path] == generation else { close(descriptor); return }
         known[path] = names
-        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .rename], queue: .main)
+        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .rename], queue: .global(qos: .utility))
         source.setEventHandler { [weak self] in
-            onMain { self?.folderChanged(path) }
+            Task { @MainActor in
+                guard self?.generations[path] == generation else { return }
+                self?.folderChanged(path, generation: generation)
+            }
         }
         source.setCancelHandler { close(descriptor) }
-        source.resume()
         sources[path] = source
+        source.resume()
+        folderChanged(path, generation: generation)
     }
 
     nonisolated private static func listing(of path: String) -> Set<String> {
-        let entries = (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []
-        return Set(entries.filter { !$0.hasPrefix(".") })
+        Set(((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).filter { !$0.hasPrefix(".") })
     }
 
-    private func folderChanged(_ path: String) {
-        let names = Self.listing(of: path)
+    private func folderChanged(_ path: String, generation: UUID) {
+        guard !refreshing.contains(path) else { dirty.insert(path); return }
+        refreshing.insert(path)
+        Task.detached(priority: .utility) { [weak self] in
+            let names = Self.listing(of: path)
+            await self?.finish(path, names: names, generation: generation)
+        }
+    }
+
+    private func finish(_ path: String, names: Set<String>, generation: UUID) {
+        guard generations[path] == generation else { return }
+        refreshing.remove(path)
         let fresh = names.subtracting(known[path] ?? [])
         known[path] = names
-        guard !fresh.isEmpty else { return }
-        ShelfTrayStore.shared.add(fresh.sorted().map { URL(fileURLWithPath: path).appendingPathComponent($0) })
+        if !fresh.isEmpty { onFiles(fresh.sorted().map { URL(fileURLWithPath: path).appendingPathComponent($0) }) }
+        if dirty.remove(path) != nil { folderChanged(path, generation: generation) }
     }
 }
