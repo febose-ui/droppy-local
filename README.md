@@ -46,3 +46,19 @@ Main-thread stalls of 2s or more are logged to `~/Library/Logs/DroppyLocal/hangs
 - `index.html`, `.reference/` — a mirror of the getdroppy.app home page (`npm run build`); its `public/` assets are re-mirrored, not tracked
 
 `AGENTS.md` is the detailed working guide for agents editing this repo.
+
+## Current limits
+
+The agent monitor reads Claude Code, Codex and T3 Code in the background and
+shows active work in the closed island and menu bar. Grok Bot is not integrated:
+its local service uses authenticated API routes rather than the session-file
+feeds used by the other integrations.
+
+Settings has no account service. The header opens About; the former account
+and droplet Delete controls were removed. Clipboard sync uses iCloud Drive
+(text only), and Lyrics can be installed locally. Other supported built-ins
+open their pages; unsupported store entries are disabled rather than installed.
+These are limitations, not completed account or third-party store services.
+
+Website assets and node_modules are ignored, but remain on disk for local
+website work. Ignoring them does not shrink historical Git objects.
