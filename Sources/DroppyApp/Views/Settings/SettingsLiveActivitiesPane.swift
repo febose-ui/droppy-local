@@ -34,6 +34,9 @@ struct LiveActivitiesPane: View {
             }
             SSection(title: "Agent monitor") {
                 SCard {
+                    SToggleRow("Show agent menu bar item", key: AgentMenuBarItem.enabledKey, on: true)
+                    SToggleRow("Show task in menu bar title", key: "settings.agents.taskInMenuBar", on: false,
+                               help: "Uses more menu bar space. The task is always available in the menu and tooltip.")
                     ForEach(AgentSession.Tool.allCases, id: \.self) { tool in
                         SToggleRow(tool == .claude ? "Claude Code" : tool.rawValue,
                                    key: AgentVisibility.key(tool), on: true,

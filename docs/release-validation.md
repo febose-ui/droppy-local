@@ -48,3 +48,17 @@ Settings → Live Activities → Agent monitor now selects Claude Code, Codex, T
 Clicking the pill's working count opens the lead session's owner; individual menu entries open their source app. Claude Code records include a PID so the launcher can activate its owning GUI terminal via process ancestry. T3/Grok Local/Codex app paths are resolved only if present; missing apps show an unavailable activity and fall back to Agents. No unsupported deep-link URL is invented. The menu bar now shows count plus truncated current task; the menu/tooltip retain more text. Menu-item visibility reacts immediately to its preference. Shortcut hints reflect configured bindings.
 
 Debug/release: 131/131 each, 0 failures; release bundle built and installed. The launch-target and selection logic is covered by fixtures; UI click-through itself is subject to the focus/runtime limitations noted above.
+
+## 6. Final release verification
+
+Version is 1.0.0. Added scripts/install.sh, which checks the source/destination local bundle IDs before updating /Applications/Droppy Local.app. Installed signature verifies successfully; final debug and release suites each pass 131 tests with 0 failures. Official preference fingerprint still matches the start of the pass.
+
+Final menu-bar follow-up: long task titles consumed too much space, so task-in-title is now opt-in and the default is a compact count. Validation reports isVisible=true, title=" 1", one working session, and the correct current request in its menu. However the actual item frame was x=789..836, underneath the island on this crowded bar. Its visible placement cannot be confirmed merely from isVisible; the UI tools do not support Command-dragging menu items. Public autosaveName now preserves a user-chosen position. The owner may need to Command-drag the item outside the island; no private position preferences were written.
+
+The alternate native UI reader exposed the live count/task button and its T3 application target; the count click was exercised and the T3 window was observed. No thread-specific deep link was tested. Actual four-provider simultaneous work, official-app coexistence, Finder-to-shelf dragging, physical Caps Lock and a stable Energy Impact value remain unverified for the reasons above. Local pasteboard/filesystem/drop-provider tests are not claimed as physical GUI drag validation.
+
+Final installed-release sample (`idle-final.csv`): 36 samples / 180.141s; cpu_percent=0.01397, interrupt_wakeups_s=4.40290, package_idle_wakeups_s=0.86609, footprint_mib=38.38308.
+
+This final window ran from 17:22:40 UTC for 180s with the same single active T3 session. The panel was confirmed closed (499×32) afterward, no compilation or UI exercise occurred during sampling, and no >100ms run-loop log entry fell within the window. CPU fell about 69.5% and interrupt wakeups about 69.2% versus baseline; physical footprint increased from 33.8 to 38.4 MiB. These are app-process counters, not total system/child energy. Energy Impact remains unavailable.
+
+Build-cache symlinks are explicitly ignored (directory-only ignore rules do not cover symlinks). Final installer, signature, preference fingerprint, tests and all recorded limits were checked before tagging v1.0.0.

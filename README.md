@@ -1,87 +1,104 @@
-# Droppy Local
+# Droppy Local 1.0.0
 
-A personal macOS notch app (Swift/SwiftUI) modelled on Droppy: shelf, file
-tray, Basket, clipboard history, Now Playing, school timetable and homework,
-focus timer, system stats and a coding-agent monitor, all living in the notch.
-It has its own identity (`local.febose.droppy`, "Droppy Local") and never
-touches the official Droppy app or its preferences.
+A personal Swift/SwiftUI macOS notch app: shelf, file tray, Basket, clipboard,
+Now Playing, timetable/homework, focus, notes, system stats, and agent monitoring.
+Its bundle ID is `local.febose.droppy`. Normal launch does not read or import the
+official Droppy preference domain. It is independent of the official service.
 
-Requires macOS 14 or later and Swift 6 (Xcode 26 toolchain).
+Requires macOS 14+ and the Swift 6 / Xcode 26 toolchain used for this build.
 
-## Build and run
-
-```bash
-scripts/bundle.sh            # release build, wrapped as "build/Droppy Local.app"
-open "build/Droppy Local.app"
-```
-
-`scripts/bundle.sh debug` builds the debug configuration. `scripts/relaunch.sh`
-rebuilds, quits only a running Droppy Local and opens the new build. Run the
-app as a bundle: a bare `.build/*/DroppyApp` has no status item.
-
-## Test
+## Build, install and test
 
 ```bash
+scripts/bundle.sh                 # build/Droppy Local.app, release by default
+scripts/install.sh                # build, install in /Applications, and launch
+scripts/relaunch.sh               # rebuild and launch the development bundle
 swift test
 swift test -c release
 ```
 
-Tests use throwaway preference domains that are removed afterwards, and never
-send playback commands.
+Pass `debug` to a build/install/relaunch script for debug builds. The installer
+checks both bundle identities before updating the local app. Tests use isolated
+preference domains, temporary files and named pasteboards, and send no playback
+commands. Run the bundle rather than the bare executable.
 
-## Review without the running app
+Default shortcuts: **⌃⌥⌘D** island, **⌃⌥⌘P** player, **⌃⌥⌘Space** clipboard.
+Settings → Shortcuts can change them; existing saved bindings are preserved.
+Login items use this app’s own `SMAppService.mainApp` identity.
 
-```bash
-DROPPY_SNAPSHOT_DIR=/tmp/droppy-snapshots swift run DroppyApp   # every island page as PNGs
-DROPPY_SETTINGS_REVIEW=general .build/release/DroppyApp          # one Settings pane
-DROPPY_ISLAND_REVIEW=1 .build/release/DroppyApp                  # open/close cycle, prints window sizes
-```
+## Agents
 
-Main-thread stalls of 2s or more are logged to `~/Library/Logs/DroppyLocal/hangs.log`.
+Claude Code, Codex, T3 Code and Grok Bot are read in the background. Select
+sources in Settings → Live Activities → Agent monitor. Disabled sources are not
+read; disabling all four stops the loop. A T3 run and its recorded provider
+rollout count once. The pill shows count and current request. The menu bar uses
+a compact count by default, with task text in the menu/tooltip; a toggle adds
+task text to its title if there is enough space. macOS controls item placement.
 
-## Layout
+Click the pill count or a session menu entry to activate its owning app. Claude
+Code can activate its owning terminal through process ancestry. Installed T3,
+Grok Bot Local and Codex apps are opened when available. A missing app falls
+back to Agents. A standalone Codex CLI rollout has no owning PID in its log;
+without a Codex app it uses that fallback. Thread deep links are not guessed.
 
-- `Sources/DroppyApp/` — the app (`AppDelegate.swift`, `Windows/`, `Views/`, `Services/`, `Models/`, `Design/`)
-- `Tests/DroppyAppTests/` — XCTest suite
-- `~/droppy-website/` — website, reference capture and Node dependencies, moved outside this repository
-- `.build/`, `build/` — generated caches (on this machine, symlinks into `~/Library/Caches/DroppyLocal/`)
+Readers tolerate missing folders/apps and changed private formats. T3 uses
+read-only SQLite with WAL visibility. Grok uses Homebrew `psql` and the OS user’s
+existing local trust connection to `grokbot` on localhost:5432; no app token is
+read or stored. Readers are bounded and back off when idle. These integrations
+can need updates when the source applications change their private formats.
 
-`AGENTS.md` is the detailed working guide for agents editing this repo.
+## Local account and droplets
 
-## Current limits
+Settings → Local Account creates, renames and deletes a name/UUID stored on this
+Mac. Deletion preserves notes, files, history and iCloud data. Clipboard sync
+uses the Apple Account configured in macOS (text only); it is independent of the
+local profile and off by default.
 
-The agent monitor reads Claude Code, Codex, T3 Code and Grok Bot in the
-background and shows active work in the closed island and menu bar. Grok Bot
-uses Homebrew `psql` and the OS user’s existing local trust connection to the
-`grokbot` database on localhost:5432, with read-only transactions and short
-timeouts. No runtime token is read or stored. Missing tools, unavailable
-databases and changed schemas produce no Grok sessions. Waiting for input
-or computer takeover is shown as idle, rather than counted as active work.
-
-Settings → Local Account creates, renames and deletes a local identity (name
-and ID only). It is independent of official Droppy accounts. Deleting it leaves
-notes, files, history and iCloud data intact. The account pane also exposes
-clipboard sync, which uses the Apple Account configured in macOS.
-
-## Local droplets
-
-Settings → Droplet Store → Local droplets imports JSON packages, previews the
-name/author, and installs a private copy. The Droplets island page renders their
-text and links. Remove deletes only the installed copy; importing the same ID
-updates it. See [the example](examples/study-links.droplet.json).
+Settings → Droplet Store → Local droplets imports, previews, installs, updates
+and removes JSON text/link widgets. Their page is in the island. Imports are
+copied; removal leaves the original file intact. See
+[the example](examples/study-links.droplet.json).
 
 Version 1 requires `version: 1`, an `id` of 1–64 lowercase letters/digits/hyphens,
-`name` and `author` (1–80 characters), and 1–12 `rows`. Each row has `label`
-(1–80 characters), `value` (up to 500 characters), and an optional HTTPS `link`
-(up to 2048 characters, without embedded credentials). Files must be regular
-JSON files no larger than 64 KB. Up to 100 droplets can be installed.
+`name` and `author` (1–80 characters), and 1–12 `rows`. Rows have a `label`
+(1–80 characters), `value` (up to 500), and optional HTTPS `link` (up to 2048,
+without embedded credentials). Files must be regular JSON files up to 64 KB.
+Up to 100 packages can be installed under
+`~/Library/Application Support/local.febose.droppy/LocalDroplets`.
 
-This runtime renders static text and links. It does not execute scripts, load
-native code, fetch live data or support official Droppy plugin packages.
-Installed copies live in `~/Library/Application Support/local.febose.droppy/LocalDroplets`.
-Lyrics retains its separate Install/Remove action and opt-in online lookup.
-Other supported built-ins use Open; unavailable catalog entries remain disabled.
+The runtime does not execute code, fetch live widget data or support official
+Droppy plugins/accounts. Lyrics retains its separate opt-in online installation.
+Unsupported catalog entries remain disabled.
 
-Website files and node_modules were moved intact to `~/droppy-website`.
-Generated Swift artifacts live in `~/Library/Caches/DroppyLocal` through ignored
-symlinks. Git history is retained; historical website objects still occupy `.git`.
+## Performance and review
+
+See [release validation](docs/release-validation.md) and the raw CSVs in
+`docs/measurements/` for measured CPU, wakeups and footprint, methodology,
+per-item test results, unresolved first-use stalls and automation limits.
+Energy Impact was unavailable without root/stable Activity Monitor access;
+no estimated score is substituted.
+
+Main-run-loop turns over 100 ms emit signposts and append to
+`~/Library/Logs/DroppyLocal/hangs.log`. This observer adds no timer. For an
+unrecovered hang, `DROPPY_WATCHDOG_PINGS=1` enables the optional 1 Hz watchdog.
+
+```bash
+DROPPY_SNAPSHOT_DIR=/tmp/droppy-snapshots swift run DroppyApp
+DROPPY_SETTINGS_REVIEW=account .build/release/DroppyApp
+DROPPY_ISLAND_REVIEW=1 .build/release/DroppyApp
+.build/release/DroppyApp --agent-report   # read-only live session report
+clang -O2 scripts/idle-sample.c -o /tmp/droppy-idle-sample
+/tmp/droppy-idle-sample PID 180           # per-process CSV, no root
+```
+
+## Folder layout
+
+- `Sources/DroppyApp/`, `Tests/`, `Package.swift`, `scripts/` — native app
+- `examples/`, `docs/` — local package example and validation evidence
+- `~/droppy-website/` — website, reference capture and Node dependencies, moved intact outside this repo
+- `.build/`, `build/` — ignored generated files; on this machine they link into `~/Library/Caches/DroppyLocal/`
+
+The checkout is about 140 MiB, mostly retained Git history; native Sources/ is
+about 1.6 MiB. History was not rewritten. Fresh clones use ordinary generated
+build directories unless moved to an external cache. `AGENTS.md` is the detailed
+working guide.

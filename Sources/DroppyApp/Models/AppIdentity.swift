@@ -3,6 +3,7 @@ import Foundation
 /// This build's own identity. It used to carry the official app's bundle id,
 /// which meant both apps read and wrote one preferences file.
 enum AppIdentity {
+    static let releaseVersion = "1.0.0"
     static let bundleID = "local.febose.droppy"
     static let displayName = "Droppy Local"
     /// The id this build used before 2026-11-10: the official app's.

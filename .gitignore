@@ -1,6 +1,6 @@
 # Xcode / Swift
-.build/
-build/
+.build
+build
 DerivedData/
 *.xcuserstate
 project.xcworkspace/
