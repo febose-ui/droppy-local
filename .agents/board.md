@@ -206,3 +206,9 @@
 - Menu initialization precedes panel creation; public AppKit probe ruled out an Edit-menu rename/removal workaround. Opt-in ValidationRecorder logs actual shortcut dispatch, Caps changes and drop providers off-main, with no contents; ordering/permissions regression added. README, AGENTS and release-validation document usage and limits.
 - Debug/release 139/139 each, 0 failures; release bundle/install succeeded, signature valid; official preference fingerprint unchanged. Installed warm startup menu 20ms, ready 283ms. Normal local app relaunched without diagnostic logging after checks.
 - Global key/Caps requests produced no callback events; Finder drag failed in runtime, no accepted drop. No new crash report; >100ms busy turns persist. Physical-input verification, native status placement, absent official-app coexistence and Energy Impact remain open. No new idle benchmark or retagging. Claims released after all edits stopped.
+
+
+### 2026-11-10 19:07 — Codex media lifecycle and measurements
+- NowPlayingService stops its timer without a player, watches launch/quit, permits timer coalescing and cleans up observers. MediaLifecycleTests simulates launch/quit/restart and quit during a pending read without playback commands. README/AGENTS and release-validation updated.
+- Debug/release 141/141 each, 0 failures; release bundle/install succeeded, signature valid, official preference hash unchanged. Installed app left running; no pointer/keyboard synthesis. No >100ms turn in any new sampling window; startup 310ms remains.
+- Preserved three 180s CSVs plus weighted JSON: before/after/warm CPU 0.02516/0.02234/0.03072%, interrupt wakes 7.71/10.57/13.56 per second, physical footprint 30.591/34.659/33.452 MiB. No overall idle win established; Spotify remained open and host input was not suppressed. No-player path tested but not benchmarked; other recorded UI/official-app/Energy Impact limits remain. No retagging. Claims released after all edits stopped.

@@ -36,13 +36,14 @@ final class NowPlayingService: ObservableObject {
     private var queueRevision = 0
 
     private var timer: Timer?
-    private var pollInterval: TimeInterval = 10
+    private(set) var scheduledPollInterval: TimeInterval?
     private var inFlight = false
     private var refreshPending = false
     private var commandRevision = 0
     private var artworkKey: String?
     private var appIconCache: [String: NSImage] = [:]
-    private var launchObserver: NSObjectProtocol?
+    private var lifecycleObservers: [NSObjectProtocol] = []
+    private var workspaceCenter: NotificationCenter?
 
     typealias ScriptExecutor = (String, @escaping @MainActor (String?) -> Void) -> Void
     private let scriptExecutor: ScriptExecutor?
@@ -60,20 +61,15 @@ final class NowPlayingService: ObservableObject {
         }
         self.scriptExecutor = scriptExecutor
         guard automaticallyPoll else { return }
-        schedule(10)
-        refresh()
-
-        // Poll immediately when a supported player is launched.
-        launchObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didLaunchApplicationNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] note in
-            guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-                  app.bundleIdentifier == "com.spotify.client" || app.bundleIdentifier == "com.apple.Music" else {
-                return
-            }
-            Task { @MainActor in self?.refresh() }
+        // No player means no media timer. Workspace events wake us immediately
+        // when a supported app starts and clear its state when it quits.
+        let center = NSWorkspace.shared.notificationCenter
+        workspaceCenter = center
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+            lifecycleObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                let bundleID = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
+                Task { @MainActor in self?.playerLifecycleChanged(bundleIdentifier: bundleID) }
+            })
         }
 
         // Both players announce track and play/pause changes, so those show at
@@ -85,6 +81,20 @@ final class NowPlayingService: ObservableObject {
                 Task { @MainActor in self?.refresh() }
             })
         }
+        refresh()
+    }
+
+    deinit {
+        timer?.invalidate()
+        if let workspaceCenter {
+            lifecycleObservers.forEach { workspaceCenter.removeObserver($0) }
+        }
+        playerObservers.forEach { DistributedNotificationCenter.default().removeObserver($0) }
+    }
+
+    func playerLifecycleChanged(bundleIdentifier: String?) {
+        guard bundleIdentifier == "com.spotify.client" || bundleIdentifier == "com.apple.Music" else { return }
+        refresh()
     }
 
     private var playerObservers: [NSObjectProtocol] = []
@@ -111,18 +121,25 @@ final class NowPlayingService: ObservableObject {
     /// Adaptive polling: fast while playing, slow while paused, very slow when idle.
     private func schedule(_ interval: TimeInterval) {
         timer?.invalidate()
-        pollInterval = interval
+        scheduledPollInterval = interval
         let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
         }
+        timer.tolerance = interval * 0.25
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }
 
     private func adjustPolling() {
         guard automaticallyPoll else { return }
+        guard source != nil else {
+            timer?.invalidate()
+            timer = nil
+            scheduledPollInterval = nil
+            return
+        }
         let next = Self.pollInterval(hasSource: source != nil, isPlaying: isPlaying, watched: !watchers.isEmpty)
-        if abs(next - pollInterval) > 0.1 {
+        if scheduledPollInterval.map({ abs(next - $0) > 0.1 }) ?? true {
             schedule(next)
         }
     }

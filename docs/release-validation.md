@@ -107,3 +107,25 @@ Installed warm launch at 18:44:45 UTC: menu setup 19.987ms; startup-ready 282.54
 Busy run-loop turns of 342ms at launch and 199ms during interaction were still recorded. Earlier sampling attributed startup framework cost to AppKit/WritingToolsUI; these new elapsed turns have not been CPU-attributed and must not be called fixed. Official-app coexistence, physical Caps/global shortcut/drop checks, status-item placement and Energy Impact remain limited as previously recorded. No new idle benchmark was run; tagged-v1.0.0 CSVs remain the source of the earlier before/after numbers.
 
 Debug and release suites each passed **139 tests, 0 failures**. Release bundle/install succeeded; installed signature verified; official preference SHA fingerprint unchanged. The existing v1.0.0 tag stays unchanged.
+
+
+## Post-release follow-up: media lifecycle and current measurements
+
+`NowPlayingService` no longer schedules a media poll when no supported player is running. Workspace launch/termination notifications restart polling or clear stale playback. Running paused/stopped players retain a recovery poll; active timers allow 25% tolerance. Notification tokens and timers are cleaned up when a service is released. Two lifecycle regressions simulate start/stop/restart and a quit arriving during a pending read; they issue no live playback commands.
+
+Debug/release suites: **141 tests each, 0 failures**. Release bundle/install succeeded and the installed signature verified. Official preference SHA matched before/after. No pointer or keyboard input was synthesized during this follow-up, following the current project instructions.
+
+Current measurements use the same non-root `scripts/idle-sample.c` counters, sampled every five seconds for three minutes. All visible island windows were closed at 499×32; Spotify was running at the start and end. The first updated sample followed installation and a 60s settle; the repeat reused the warmed process. No build or test ran during these windows. Ordinary host input and other app activity were not suppressed, so these are observational closed-pill measurements, not controlled causal benchmarks. Global input monitors may still deliver host activity to this app.
+
+| Metric (time-weighted mean) | Before | After install | After, warm |
+| --- | ---: | ---: | ---: |
+| CPU % | 0.02516 | 0.02234 | 0.03072 |
+| Interrupt wakeups/s | 7.71039 | 10.57442 | 13.56001 |
+| Package-idle wakeups/s | 0.31086 | 4.06326 | 4.84008 |
+| Physical footprint MiB | 30.591 | 34.659 | 33.452 |
+
+Raw files: `idle-post-release-before.csv` (about 18:52:12–18:55:12 UTC), `idle-post-release-after.csv` (18:59:26–19:02:26) and `idle-post-release-after-warm.csv` (19:02:50–19:05:50), under `docs/measurements/`; `media-idle-summary.json` contains interval-weighted means. All samples were on 2026-11-10.
+
+**No overall idle-cost improvement was established in the player-open configuration.** Wakeups rose in both updated samples; warming did not reverse that. The no-player path's timer removal is covered by lifecycle tests, but that condition was not benchmarked because the owner's Spotify was left running. Timer phase/coalescing, process age and uncontrolled host activity limit attribution; the increased counters must not be presented as a win. App CPU excludes child processes, footprint is physical memory rather than RSS, and Energy Impact remains unavailable. The earlier v1.0.0 CSVs remain intact and describe their own build/conditions.
+
+No >100ms main-run-loop log entries fell within any of these three windows. Startup still logged a 310ms turn at 18:58:10, before sampling. Physical-input coverage, native status-item placement, absent official-app coexistence and cold-start framework cost remain unresolved as previously recorded. The v1.0.0 tag was not moved.

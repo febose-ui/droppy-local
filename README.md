@@ -81,6 +81,11 @@ per-item test results, unresolved first-use stalls and automation limits.
 Energy Impact was unavailable without root/stable Activity Monitor access;
 no estimated score is substituted.
 
+Media polling stops entirely when neither Music nor Spotify is running.
+Workspace launch/quit notifications resume polling or clear the old track;
+active media timers allow coalescing. A stopped or paused running player keeps
+its recovery poll.
+
 Clipboard capture reads promised data, converts images and writes its cache on
 a serialized worker. Pending captures respect clear/removal and retain capture
 time when ordering history. Cache deletion is confined to its exact directory.

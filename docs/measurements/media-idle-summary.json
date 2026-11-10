@@ -1,0 +1,23 @@
+{
+  "before": {
+    "cpu_percent": 0.025157559895197294,
+    "interrupt_wakeups_s": 7.710393884361746,
+    "package_idle_wakeups_s": 0.31086012045651357,
+    "footprint_mib": 30.590838888025402,
+    "seconds": 180.148
+  },
+  "after": {
+    "cpu_percent": 0.02233841801135701,
+    "interrupt_wakeups_s": 10.574421720648559,
+    "package_idle_wakeups_s": 4.06325800941422,
+    "footprint_mib": 34.659254505892214,
+    "seconds": 180.153
+  },
+  "after-warm": {
+    "cpu_percent": 0.030716872741603347,
+    "interrupt_wakeups_s": 13.560006706168373,
+    "package_idle_wakeups_s": 4.8400827152380375,
+    "footprint_mib": 33.45239692275243,
+    "seconds": 180.161
+  }
+}
