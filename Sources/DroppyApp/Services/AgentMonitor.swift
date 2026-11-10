@@ -21,6 +21,7 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     let startedAt: Date
     /// When it last started working, or last went idle.
     let statusSince: Date
+    var nativeSessionID: String? = nil
 }
 
 /// What the closed pill and the menu bar say: how many are working, and the
@@ -37,7 +38,7 @@ struct AgentSummary: Equatable {
         self.working = working.count
         tool = lead.tool
         project = lead.project
-        task = lead.activity ?? lead.task
+        task = lead.task.isEmpty ? (lead.activity ?? "Working") : lead.task
     }
 }
 
@@ -142,7 +143,7 @@ final class AgentMonitor: ObservableObject {
 
 /// Reads what Claude Code, Codex and T3 Code record about their sessions.
 /// Read-only: files are opened for reading, and T3's database is opened
-/// `immutable`, which takes no lock and writes no journal or shared-memory file.
+/// read-only so committed WAL updates remain visible without writing the database.
 actor AgentActivityReader {
     /// A Codex session has no process record, so one counts as around until
     /// its log has been quiet this long.
@@ -172,7 +173,7 @@ actor AgentActivityReader {
     private let home: URL
     private let isAlive: @Sendable (Int32) -> Bool
     private var cache: [URL: (modified: Date, digest: Digest)] = [:]
-    private var t3Cache: (modified: Date, runs: [T3Run])?
+    private var t3Cache: (modified: Date, walModified: Date?, runs: [T3Run])?
 
     init(
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
@@ -185,11 +186,18 @@ actor AgentActivityReader {
     /// Working first, then whichever changed most recently.
     func sessions(now: Date) -> [AgentSession] {
         let grok = home == FileManager.default.homeDirectoryForCurrentUser ? GrokAgentReader.sessions() : []
-        return (claudeSessions() + codexSessions(now: now) + t3Sessions(now: now) + grok).sorted {
+        return Self.uniqueSessions(claudeSessions() + codexSessions(now: now) + t3Sessions(now: now) + grok).sorted {
             if $0.isWorking != $1.isWorking { return $0.isWorking }
             if $0.statusSince != $1.statusSince { return $0.statusSince > $1.statusSince }
             return $0.id < $1.id
         }
+    }
+
+    /// A T3 run and its provider rollout are one logical agent. Only dedupe
+    /// when the provider's native identity is explicitly recorded by T3.
+    static func uniqueSessions(_ sessions: [AgentSession]) -> [AgentSession] {
+        let managed = Set(sessions.filter { $0.tool == .t3 }.compactMap(\.nativeSessionID))
+        return sessions.filter { $0.tool == .t3 || $0.nativeSessionID.map { !managed.contains($0) } ?? true }
     }
 
     // MARK: Claude Code
@@ -218,7 +226,8 @@ actor AgentActivityReader {
                     activity: isWorking ? digest.activity : nil,
                     isWorking: isWorking,
                     startedAt: startedAt,
-                    statusSince: record.statusUpdatedAt.map { Date(timeIntervalSince1970: $0 / 1000) } ?? startedAt
+                    statusSince: record.statusUpdatedAt.map { Date(timeIntervalSince1970: $0 / 1000) } ?? startedAt,
+                    nativeSessionID: record.sessionId.lowercased()
                 )
             }
     }
@@ -288,7 +297,8 @@ actor AgentActivityReader {
                     activity: digest.isWorking ? digest.activity : nil,
                     isWorking: digest.isWorking,
                     startedAt: startedAt,
-                    statusSince: digest.statusSince ?? modified
+                    statusSince: digest.statusSince ?? modified,
+                    nativeSessionID: UUID(uuidString: String(file.deletingPathExtension().lastPathComponent.suffix(36)))?.uuidString.lowercased()
                 )
             }
         }
@@ -352,6 +362,8 @@ actor AgentActivityReader {
         let created: String?
         let project: String?
         let root: String?
+        let prompt: String?
+        let nativeID: String?
     }
 
     private static let t3Finished: Set<String> = ["completed", "cancelled", "failed", "interrupted"]
@@ -363,12 +375,14 @@ actor AgentActivityReader {
         guard let modified = (try? database.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else {
             return []
         }
+        let wal = URL(fileURLWithPath: database.path + "-wal")
+        let walModified = (try? wal.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
         let runs: [T3Run]
-        if let cached = t3Cache, cached.modified == modified {
+        if let cached = t3Cache, cached.modified == modified, cached.walModified == walModified {
             runs = cached.runs
         } else {
             runs = Self.readT3(database, since: now.addingTimeInterval(-86400))
-            t3Cache = (modified, runs)
+            t3Cache = (modified, walModified, runs)
         }
 
         var seen = Set<String>()
@@ -386,11 +400,12 @@ actor AgentActivityReader {
                 id: "t3-\(run.id)",
                 tool: .t3,
                 project: project,
-                task: run.title.flatMap(Self.cleanPrompt) ?? "Working in \(project)",
+                task: (run.prompt ?? run.title).flatMap(Self.cleanPrompt) ?? "Working in \(project)",
                 activity: isWorking ? run.provider.map { "Running on \(Self.t3Provider($0))" } : nil,
                 isWorking: isWorking,
                 startedAt: Self.date(run.created) ?? requested,
-                statusSince: isWorking ? requested : (finishedAt ?? requested)
+                statusSince: isWorking ? requested : (finishedAt ?? requested),
+                nativeSessionID: run.nativeID
             )
         }
     }
@@ -405,7 +420,11 @@ actor AgentActivityReader {
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let query = """
         SELECT r.thread_id AS id, r.status AS status, r.provider AS provider, r.requested_at AS requested, \
-        r.completed_at AS completed, t.title AS title, t.created_at AS created, p.title AS project, p.workspace_root AS root \
+        r.completed_at AS completed, t.title AS title, t.created_at AS created, p.title AS project, p.workspace_root AS root, \
+        (SELECT json_extract(m.payload_json, '$.text') FROM orchestration_v2_projection_messages m \
+         WHERE m.run_id = r.run_id AND m.role = 'user' ORDER BY m.created_at DESC LIMIT 1) AS prompt, \
+        (SELECT json_extract(pt.payload_json, '$.nativeThreadRef.nativeId') FROM orchestration_v2_projection_provider_threads pt \
+         WHERE pt.thread_id = r.thread_id AND pt.provider = r.provider ORDER BY pt.updated_at DESC LIMIT 1) AS nativeID \
         FROM orchestration_v2_projection_runs r \
         JOIN orchestration_v2_projection_threads t ON t.thread_id = r.thread_id \
         LEFT JOIN projection_projects p ON p.project_id = t.project_id \
@@ -414,7 +433,7 @@ actor AgentActivityReader {
         """
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
-        process.arguments = ["-json", database.absoluteString + "?immutable=1", query]
+        process.arguments = ["-readonly", "-cmd", ".timeout 1000", "-json", database.path, query]
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice

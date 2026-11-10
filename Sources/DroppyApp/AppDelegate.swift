@@ -274,7 +274,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let item = NSStatusBar.system.statusItem(withLength: 30)
         item.button?.image = NSImage(systemSymbolName: "square.stack.3d.up", accessibilityDescription: AppIdentity.displayName)
         item.button?.image?.isTemplate = true
-        item.button?.toolTip = "Droppy · ⇧⌘D"
+        item.button?.toolTip = "Droppy Local"
         item.button?.target = self
         item.button?.action = #selector(statusItemClicked)
         statusItem = item
@@ -287,6 +287,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupHotkeys() {
         ShortcutCenter.shared.perform = { [weak self] in self?.performShortcut($0) }
         ShortcutCenter.shared.registerAll()
+        if let path = ProcessInfo.processInfo.environment["DROPPY_VALIDATION_LOG"] {
+            let center = ShortcutCenter.shared
+            let report: [String: Any] = ["bundleID": Bundle.main.bundleIdentifier ?? "", "bundlePath": Bundle.main.bundlePath,
+                "loginEnabled": LaunchAtLoginService.shared.isEnabled,
+                "hotkeys": center.combos.map { ["action": $0.key.rawValue, "combo": $0.value.display, "refused": center.refused.contains($0.key)] }]
+            if let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
+                try? data.write(to: URL(fileURLWithPath: path), options: .atomic)
+            }
+        }
     }
 
     private func performShortcut(_ action: ShortcutAction) {

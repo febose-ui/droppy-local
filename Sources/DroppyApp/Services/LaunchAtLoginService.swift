@@ -10,7 +10,7 @@ final class LaunchAtLoginService: ObservableObject {
     @Published private(set) var isEnabled: Bool = false
 
     var isSupported: Bool {
-        guard let bundleID = Bundle.main.bundleIdentifier, !bundleID.isEmpty else { return false }
+        guard Bundle.main.bundleIdentifier == AppIdentity.bundleID else { return false }
         return Bundle.main.bundleURL.pathExtension == "app"
     }
 

@@ -25,6 +25,7 @@ final class ShelfTrayStore: ObservableObject {
     private let key: String
     static let retentionKey = "settings.shelf.retention"
 
+    private var startupSweep: Task<Void, Never>?
     private let copiesFolder: URL
 
     init(defaults: UserDefaults = .standard, copiesFolder: URL? = nil, key: String = "shelf.tray.v1", copiesFolderName: String = "TrayCopies") {
@@ -72,6 +73,8 @@ final class ShelfTrayStore: ObservableObject {
 
     /// Copied off the main thread: a dropped folder can be large.
     func addCopies(of urls: [URL], now: Date = Date()) async {
+        await startupSweep?.value
+        startupSweep = nil
         let fresh = urls.filter { !knownSources.contains($0.path) }
         let folder = copiesFolder
         let copies: [Item] = await Task.detached(priority: .utility) {
@@ -143,7 +146,7 @@ final class ShelfTrayStore: ObservableObject {
     private func sweepOrphanedCopies() {
         let folder = copiesFolder
         let inUse = Set(items.filter { $0.source != nil }.map { $0.url.deletingLastPathComponent().lastPathComponent })
-        Task.detached(priority: .background) {
+        startupSweep = Task.detached(priority: .background) {
             let existing = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
             for entry in existing where !inUse.contains(entry.lastPathComponent) {
                 try? FileManager.default.removeItem(at: entry)

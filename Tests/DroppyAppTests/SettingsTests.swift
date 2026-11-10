@@ -324,9 +324,9 @@ final class SettingsTests: XCTestCase {
     func testClipboardSummaryCountsTheOtherShortcuts() {
         let center = ShortcutCenter(defaults: freshDefaults("shortcuts-summary"))
         center.suspend()
-        XCTAssertEqual(center.summary(for: .clipboard), "⌥ ⇧ Space")
+        XCTAssertEqual(center.summary(for: .clipboard), "⌃ ⌥ ⌘ Space")
         center.set(KeyCombo(keyCode: 0, modifiers: 256), for: .clearClipboard)
-        XCTAssertEqual(center.summary(for: .clipboard), "⌥ ⇧ Space  +1")
+        XCTAssertEqual(center.summary(for: .clipboard), "⌃ ⌥ ⌘ Space  +1")
     }
 
     func testQuickTilesParseAndIgnoreUnknownNames() {
@@ -723,7 +723,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(quiet.last, 60)
     }
 
-    func testAgentSummaryCountsWorkingAndLeadsWithActivity() {
+    func testAgentSummaryCountsWorkingAndShowsRequestedTask() {
         XCTAssertNil(AgentSummary([agent("a", working: false)]))
         let summary = AgentSummary([
             agent("a", working: true, task: "Add an agents page", activity: "Editing ShelfPanel.swift"),
@@ -731,7 +731,7 @@ final class SettingsTests: XCTestCase {
             agent("c", working: false),
         ])
         XCTAssertEqual(summary?.working, 2)
-        XCTAssertEqual(summary?.task, "Editing ShelfPanel.swift")
+        XCTAssertEqual(summary?.task, "Add an agents page")
         XCTAssertEqual(AgentSummary([agent("b", .t3, working: true, task: "Fix the build")])?.task, "Fix the build")
     }
 
@@ -748,6 +748,15 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(AgentMonitor.finished(from: first, to: []).map(\.id), ["a"])
         XCTAssertTrue(AgentMonitor.finished(from: first, to: first).isEmpty)
         withExtendedLifetime(observation) {}
+    }
+
+    func testT3AndItsNativeProviderCountOnce() {
+        var provider = agent("codex-native", .codex, working: true)
+        provider.nativeSessionID = "native-session"
+        var t3 = agent("t3-thread", .t3, working: true)
+        t3.nativeSessionID = "native-session"
+        let independent = agent("codex-other", .codex, working: true)
+        XCTAssertEqual(AgentActivityReader.uniqueSessions([provider, t3, independent]).map(\.id), ["t3-thread", "codex-other"])
     }
 
     func testAgentMenuReadsWell() {
@@ -784,6 +793,8 @@ final class SettingsTests: XCTestCase {
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         func stamp(_ minutesAgo: Double) -> String { formatter.string(from: now.addingTimeInterval(-minutesAgo * 60)) }
         let setup = """
+        CREATE TABLE orchestration_v2_projection_messages (run_id TEXT, role TEXT, created_at TEXT, payload_json TEXT);
+        CREATE TABLE orchestration_v2_projection_provider_threads (thread_id TEXT, provider TEXT, updated_at TEXT, payload_json TEXT);
         CREATE TABLE projection_projects (project_id TEXT, title TEXT, workspace_root TEXT);
         CREATE TABLE orchestration_v2_projection_threads (thread_id TEXT, project_id TEXT, title TEXT, created_at TEXT, deleted_at TEXT);
         CREATE TABLE orchestration_v2_projection_runs (run_id TEXT, thread_id TEXT, status TEXT, provider TEXT, requested_at TEXT, completed_at TEXT);

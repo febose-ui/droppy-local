@@ -125,9 +125,9 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
 
     var defaultCombo: KeyCombo? {
         switch self {
-        case .toggleIsland: KeyCombo(keyCode: kVK_ANSI_D, modifiers: cmdKey | shiftKey)
-        case .floatingPlayer: KeyCombo(keyCode: kVK_ANSI_P, modifiers: cmdKey | shiftKey)
-        case .openClipboard: KeyCombo(keyCode: kVK_Space, modifiers: optionKey | shiftKey)
+        case .toggleIsland: KeyCombo(keyCode: kVK_ANSI_D, modifiers: cmdKey | optionKey | controlKey)
+        case .floatingPlayer: KeyCombo(keyCode: kVK_ANSI_P, modifiers: cmdKey | optionKey | controlKey)
+        case .openClipboard: KeyCombo(keyCode: kVK_Space, modifiers: cmdKey | optionKey | controlKey)
         default: nil
         }
     }

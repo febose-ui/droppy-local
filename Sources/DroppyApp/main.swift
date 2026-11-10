@@ -1,18 +1,22 @@
 import AppKit
 
+if CommandLine.arguments.contains("--agent-report") {
+    Task.detached {
+        let sessions = await AgentActivityReader().sessions(now: Date())
+        let rows: [[String: Any]] = sessions.map { ["id": $0.id, "tool": $0.tool.rawValue, "project": $0.project, "task": $0.task, "activity": $0.activity ?? "", "working": $0.isWorking] }
+        let data = try! JSONSerialization.data(withJSONObject: rows, options: [.prettyPrinted, .sortedKeys])
+        print(String(decoding: data, as: UTF8.self))
+        exit(0)
+    }
+    dispatchMain()
+}
+
 MainActor.assumeIsolated {
     if SnapshotRenderer.runIfRequested() {
         exit(0)
     }
     if SettingsReview.runIfRequested() || ShelfReview.runIfRequested() || BasketReview.runIfRequested() || IslandReview.runIfRequested() {
         exit(0)
-    }
-
-    // Before anything reads a preference: bring this app's settings over from
-    // the bundle id it used to share with the official app. The snapshot and
-    // review modes above have already exited, so only a real launch imports.
-    if Bundle.main.bundleIdentifier == AppIdentity.bundleID {
-        AppIdentity.importLegacySettingsIfNeeded()
     }
 
     let application = NSApplication.shared
