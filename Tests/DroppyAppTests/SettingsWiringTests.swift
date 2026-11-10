@@ -9,13 +9,12 @@ final class SettingsWiringTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        suiteName = "DroppyTests.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
+        (suiteName, defaults) = TestDefaults.make()
         folder = FileManager.default.temporaryDirectory.appendingPathComponent("DroppySync-\(UUID().uuidString)", isDirectory: true)
     }
 
     override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
+        TestDefaults.removeAll()
         try? FileManager.default.removeItem(at: folder)
         super.tearDown()
     }

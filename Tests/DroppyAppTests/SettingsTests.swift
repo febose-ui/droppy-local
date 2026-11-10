@@ -7,10 +7,12 @@ import XCTest
 @MainActor
 final class SettingsTests: XCTestCase {
     private func freshDefaults(_ name: String = #function) -> UserDefaults {
-        let domain = "DroppyApp.Tests.\(name)"
-        let defaults = UserDefaults(suiteName: domain)!
-        defaults.removePersistentDomain(forName: domain)
-        return defaults
+        TestDefaults.make("DroppyApp.Tests.\(name)").defaults
+    }
+
+    override func tearDown() async throws {
+        TestDefaults.removeAll()
+        try await super.tearDown()
     }
 
     private func trayFolder() -> URL {

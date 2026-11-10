@@ -3,10 +3,14 @@ import XCTest
 @testable import DroppyApp
 
 final class RegressionTests: XCTestCase {
+    override func tearDown() {
+        TestDefaults.removeAll()
+        super.tearDown()
+    }
+
     @MainActor
     func testSoundPreferenceSurvivesRestart() {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
         let store = DroppyStore(defaults: defaults)
         XCTAssertTrue(store.soundEnabled)
@@ -18,8 +22,7 @@ final class RegressionTests: XCTestCase {
 
     @MainActor
     func testNoteActionsAndPinFallbackPersist() {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
         let store = DroppyStore(defaults: defaults)
         let first = IslandNote(text: "First", isImportant: true)
@@ -44,8 +47,7 @@ final class RegressionTests: XCTestCase {
 
     @MainActor
     func testAppearancePreferencesPersist() {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
         let store = DroppyStore(defaults: defaults)
         store.accentHex = "#FF0000"
@@ -62,8 +64,7 @@ final class RegressionTests: XCTestCase {
 
     @MainActor
     func testFocusPauseResumeUsesWallClock() {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
         var date = Date(timeIntervalSince1970: 1000)
         let timer = PomodoroTimer(now: { date }, defaults: defaults, playAlarm: {})
@@ -85,8 +86,7 @@ final class RegressionTests: XCTestCase {
 
     @MainActor
     func testFocusAddTimeAndLengthsPersist() {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
         var date = Date(timeIntervalSince1970: 1000)
         let timer = PomodoroTimer(now: { date }, defaults: defaults, playAlarm: {})
@@ -120,8 +120,7 @@ final class RegressionTests: XCTestCase {
 
     @MainActor
     func testFocusSleepCompletionAlarmsOnceAndSwitchesPhase() {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
         var date = Date(timeIntervalSince1970: 1000)
         var alarms = 0
@@ -142,8 +141,7 @@ final class RegressionTests: XCTestCase {
 
     @MainActor
     func testRunningRevisionSessionRecoversOriginalDeadlineAndAddedTime() {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
         var date = Date(timeIntervalSince1970: 1000)
         var original: PomodoroTimer? = PomodoroTimer(now: { date }, defaults: defaults, playAlarm: {})
@@ -167,8 +165,7 @@ final class RegressionTests: XCTestCase {
 
     @MainActor
     func testPausedRestSessionAndResetSurviveRestart() {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
         var date = Date(timeIntervalSince1970: 1000)
         let original = PomodoroTimer(now: { date }, defaults: defaults, playAlarm: {})
@@ -191,8 +188,7 @@ final class RegressionTests: XCTestCase {
 
     @MainActor
     func testExpiredSessionRecoversToNextPhaseWithoutOldAlarm() {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
         var date = Date(timeIntervalSince1970: 1000)
         var original: PomodoroTimer? = PomodoroTimer(now: { date }, defaults: defaults, playAlarm: {})
@@ -212,8 +208,7 @@ final class RegressionTests: XCTestCase {
 
     @MainActor
     func testMalformedSessionFallsBackToConfiguredFocusLength() {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
         defaults.set(40, forKey: "focusMinutes")
         for json in ["broken", "{\"phase\":\"focus\",\"remaining\":900,\"total\":100}"] {
@@ -380,8 +375,7 @@ final class RegressionTests: XCTestCase {
 
     @MainActor
     func testHomeworkDonePersistsAndTestsAreRecognised() {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
         let now = Date()
         func entry(_ id: String, _ title: String, category: String = "canvas-homework") -> CalendarEntry {
@@ -424,8 +418,7 @@ final class RegressionTests: XCTestCase {
 
     @MainActor
     func testLateNoteCallbacksDoNotEditAnotherNote() {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
         let store = DroppyStore(defaults: defaults)
         let deleted = IslandNote(text: "Delete")
@@ -616,8 +609,7 @@ final class RegressionTests: XCTestCase {
 
     @MainActor
     func testRevisionFocusCarriesSubjectAndClearsOnReset() {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
         let timer = PomodoroTimer(now: { Date() }, defaults: defaults, playAlarm: {})
         timer.startRevising("Maths")
@@ -674,8 +666,7 @@ final class RegressionTests: XCTestCase {
 
     @MainActor
     func testAwakeServiceAndStorePersistence() {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
 
         let store = DroppyStore(defaults: defaults)
@@ -702,8 +693,7 @@ final class RegressionTests: XCTestCase {
 
     @MainActor
     func testCompactExtraWidthWithChargingHUD() {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
 
         let store = DroppyStore(defaults: defaults)
@@ -722,8 +712,7 @@ final class RegressionTests: XCTestCase {
 
     @MainActor
     func testClipboardClearKeepsPinnedAndNeverSeedsDemoClips() {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
 
         let clipboard = ClipboardService(startMonitoring: false, defaults: defaults)
@@ -744,8 +733,7 @@ final class RegressionTests: XCTestCase {
 
     @MainActor
     func testCompletedFocusIsLoggedForTheWeekAndStreak() {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
         let calendar = Calendar.current
         // A Wednesday at 10:00 local time.
@@ -776,8 +764,7 @@ final class RegressionTests: XCTestCase {
 
     @MainActor
     func testCompactWidthFollowsPillPriority() {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
         let store = DroppyStore(defaults: defaults)
         store.notes = [IslandNote(text: "Revise", isImportant: true)]
@@ -816,8 +803,7 @@ final class RegressionTests: XCTestCase {
 
     @MainActor
     func testClipsTakeDroppedFilesAndFlagMissingOnes() throws {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("DroppyClips.\(UUID())", isDirectory: true)
@@ -850,8 +836,7 @@ final class RegressionTests: XCTestCase {
 
     @MainActor
     func testClearDoneRemovesOnlyFinishedNotes() {
-        let name = "DroppyTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: name)!
+        let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
         let store = DroppyStore(defaults: defaults)
         store.notes = [
