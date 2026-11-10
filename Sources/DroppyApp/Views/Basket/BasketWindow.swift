@@ -192,7 +192,7 @@ final class BasketController {
     private var panels: [BasketPanel] = []
     private let dragBoard = NSPasteboard(name: .drag)
     private var lastChange: Int
-    private var idleTimer: Timer?
+    private var idleTicker: BackgroundTicker?
     private var dragTimer: Timer?
     private var detector = ShakeDetector(minimumTravel: 60)
 
@@ -228,16 +228,21 @@ final class BasketController {
             if panel.model.store !== store { panel.model.store = store }
         }
         if SettingsKey.bool(SettingsKey.basketEnabled, default: true) {
-            guard idleTimer == nil else { return }
+            guard idleTicker == nil else { return }
             lastChange = dragBoard.changeCount
-            let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+            // Checked in the background: the main thread hears only about a
+            // held button with something new on the drag pasteboard.
+            let seen = TickerMemory(lastChange)
+            idleTicker = BackgroundTicker(label: "droppy.basket.drag", interval: 0.25, leeway: 0.05) { [weak self] in
+                guard NSEvent.pressedMouseButtons & 1 != 0 else { return }
+                let change = NSPasteboard(name: .drag).changeCount
+                guard change != seen.value else { return }
+                seen.value = change
                 Task { @MainActor in self?.checkForDrag() }
             }
-            RunLoop.main.add(timer, forMode: .common)
-            idleTimer = timer
         } else {
-            idleTimer?.invalidate()
-            idleTimer = nil
+            idleTicker?.cancel()
+            idleTicker = nil
             endDrag()
             panels.forEach { $0.dismiss() }
         }

@@ -43,7 +43,10 @@ final class PomodoroTimer: ObservableObject {
     @Published private(set) var remaining: TimeInterval
     /// Length of the current session, including any time added to it.
     @Published private(set) var total: TimeInterval
-    @Published private(set) var isRunning = false
+    @Published private(set) var isRunning = false {
+        // The alarm should ring on time, so App Nap waits while a session runs.
+        didSet { if isRunning != oldValue { NapGate.shared.hold("focus", isRunning) } }
+    }
     @Published private(set) var focusMinutes: Int
     @Published private(set) var restMinutes: Int
     /// The subject this focus session was started for, when it came from a test's

@@ -81,7 +81,7 @@ public final class ClipboardService: ObservableObject {
     @Published public var isPaused: Bool = false
 
     private var lastChangeCount: Int = 0
-    private var pollTimer: Timer?
+    private var pollTicker: BackgroundTicker?
     private let pasteboard = NSPasteboard.general
     private let defaults: UserDefaults
     private let storageKey = "droppy.clipboard.v1"
@@ -115,11 +115,15 @@ public final class ClipboardService: ObservableObject {
         lastChangeCount = pasteboard.changeCount
         if startMonitoring {
             sweepImages()
-            let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
+            // The change count is read in the background; the main thread only
+            // wakes when something new was copied.
+            let seen = TickerMemory(lastChangeCount)
+            pollTicker = BackgroundTicker(label: "droppy.clipboard", interval: 1.0, leeway: 0.3) { [weak self] in
+                let count = NSPasteboard.general.changeCount
+                guard count != seen.value else { return }
+                seen.value = count
                 Task { @MainActor in self?.checkPasteboard() }
             }
-            RunLoop.main.add(timer, forMode: .common)
-            self.pollTimer = timer
         }
     }
 

@@ -114,11 +114,8 @@ final class SystemStatsService: ObservableObject {
     }
 
     private var previousNetwork: (counters: NetworkCounters, at: Date)?
-    private var lastDiskRead = Date.distantPast
-    private var previousCpuInfo: host_cpu_load_info?
     private var lastWasPluggedIn: Bool?
     private var chargingHUDWorkItem: DispatchWorkItem?
-    private var pollTimer: Timer?
     private var powerRunLoopSource: CFRunLoopSource?
 
     private let customBatteryReader: (() -> BatterySnapshot)?
@@ -148,51 +145,115 @@ final class SystemStatsService: ObservableObject {
         }
     }
 
+    /// Open island: a sample every `pollInterval`. Closed: only the pill's
+    /// battery and the background history need it, so far less often.
+    static let idlePollInterval: TimeInterval = 10
+
+    /// One reading of the machine, taken off the main thread.
+    struct Sample: @unchecked Sendable {
+        var battery: BatterySnapshot
+        var memory: MemorySnapshot
+        var cpu: Double
+        var counters: NetworkCounters
+        var disk: (free: Double?, total: Double?)?
+        var at: Date
+    }
+
+    /// What the background sampler carries between ticks.
+    private final class SamplerState: @unchecked Sendable {
+        var previousCpu: host_cpu_load_info?
+        var lastDiskRead = Date.distantPast
+    }
+
+    private var ticker: BackgroundTicker?
+    private let samplerState = SamplerState()
+
     func start() {
         refresh()
         schedulePowerSourceMonitoring()
-
-        pollTimer?.invalidate()
-        let timer = Timer(timeInterval: Self.pollInterval, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.refresh()
-            }
+        guard customCpuReader == nil, customMemoryReader == nil, customBatteryReader == nil else { return }
+        ticker?.cancel()
+        let state = samplerState
+        ticker = BackgroundTicker(
+            label: "droppy.stats",
+            interval: NotchFocus.isClosed ? Self.idlePollInterval : Self.pollInterval
+        ) { [weak self] in
+            let sample = Self.takeSample(state)
+            Task { @MainActor in self?.apply(sample) }
         }
-        RunLoop.main.add(timer, forMode: .common)
-        pollTimer = timer
     }
 
     func stop() {
-        pollTimer?.invalidate()
-        pollTimer = nil
+        ticker?.cancel()
+        ticker = nil
         teardownPowerSourceMonitoring()
     }
 
+    /// Called when an island opens or closes, to switch cadence.
+    func islandOpenChanged(_ isOpen: Bool) {
+        ticker?.setInterval(isOpen ? Self.pollInterval : Self.idlePollInterval)
+        guard isOpen, ticker != nil else { return }
+        let state = samplerState
+        Task.detached(priority: .utility) { [weak self] in
+            let sample = Self.takeSample(state)
+            await self?.apply(sample)
+        }
+    }
+
+    nonisolated private static func takeSample(_ state: SamplerState) -> Sample {
+        let now = Date()
+        var disk: (free: Double?, total: Double?)?
+        if now.timeIntervalSince(state.lastDiskRead) > 30 {
+            state.lastDiskRead = now
+            let values = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
+            disk = (values?.volumeAvailableCapacityForImportantUsage.map { Double($0) / 1_000_000_000 },
+                    values?.volumeTotalCapacity.map { Double($0) / 1_000_000_000 })
+        }
+        return Sample(
+            battery: readRealBattery(),
+            memory: readRealMemory(),
+            cpu: readRealCPU(previous: &state.previousCpu),
+            counters: readNetworkCounters(),
+            disk: disk,
+            at: now
+        )
+    }
+
+    /// Synchronous sample, used at start, on power changes and by tests with
+    /// custom readers.
     func refresh() {
-        let nextBattery = customBatteryReader?() ?? Self.readRealBattery()
+        let custom = customCpuReader != nil || customMemoryReader != nil || customBatteryReader != nil
+        if !custom {
+            apply(Self.takeSample(samplerState))
+            return
+        }
+        applyBattery(customBatteryReader?() ?? Self.readRealBattery())
+        memory = customMemoryReader?() ?? Self.readRealMemory()
+        let rawCpu = customCpuReader?() ?? Self.readRealCPU(previous: &samplerState.previousCpu)
+        cpuUsageFraction = min(1.0, max(0.0, rawCpu))
+        append(cpuUsageFraction, to: &cpuHistory)
+        append(memory.fraction, to: &memoryHistory)
+    }
+
+    private func applyBattery(_ nextBattery: BatterySnapshot) {
         let prevPlugged = lastWasPluggedIn
         lastWasPluggedIn = nextBattery.isPluggedIn
-        self.battery = nextBattery
-
+        if battery != nextBattery { battery = nextBattery }
         if let prevPlugged, !prevPlugged && nextBattery.isPluggedIn {
             triggerChargingHUD()
         }
+    }
 
-        memory = customMemoryReader?() ?? Self.readRealMemory()
-        let rawCpu = customCpuReader?() ?? Self.readRealCPU(previous: &previousCpuInfo)
-        cpuUsageFraction = min(1.0, max(0.0, rawCpu))
-
+    private func apply(_ sample: Sample) {
+        applyBattery(sample.battery)
+        if memory != sample.memory { memory = sample.memory }
+        cpuUsageFraction = min(1.0, max(0.0, sample.cpu))
         append(cpuUsageFraction, to: &cpuHistory)
         append(memory.fraction, to: &memoryHistory)
 
-        // Custom readers mean a test is driving the service; leave the machine's
-        // network and disk alone so results don't depend on the host.
-        guard customCpuReader == nil, customMemoryReader == nil, customBatteryReader == nil else { return }
-
-        let counters = Self.readNetworkCounters()
-        let now = Date()
+        let counters = sample.counters
         if let previous = previousNetwork {
-            let elapsed = max(0.001, now.timeIntervalSince(previous.at))
+            let elapsed = max(0.001, sample.at.timeIntervalSince(previous.at))
             // Counters reset when an interface goes down; treat that as no traffic.
             let down = counters.received >= previous.counters.received ? Double(counters.received - previous.counters.received) : 0
             let up = counters.sent >= previous.counters.sent ? Double(counters.sent - previous.counters.sent) : 0
@@ -201,14 +262,11 @@ final class SystemStatsService: ObservableObject {
             append(currentDownloadKBps, to: &networkDownloadHistory)
             append(currentUploadKBps, to: &networkUploadHistory)
         }
-        previousNetwork = (counters, now)
+        previousNetwork = (counters, sample.at)
         if networkName != counters.connection { networkName = counters.connection }
-
-        if now.timeIntervalSince(lastDiskRead) > 30 {
-            lastDiskRead = now
-            let values = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
-            if let free = values?.volumeAvailableCapacityForImportantUsage { diskFreeGB = Double(free) / 1_000_000_000 }
-            if let total = values?.volumeTotalCapacity { diskTotalGB = Double(total) / 1_000_000_000 }
+        if let disk = sample.disk {
+            if let free = disk.free { diskFreeGB = free }
+            if let total = disk.total { diskTotalGB = total }
         }
     }
 
@@ -217,7 +275,7 @@ final class SystemStatsService: ObservableObject {
         if history.count > Self.historyLength { history.removeFirst(history.count - Self.historyLength) }
     }
 
-    struct NetworkCounters {
+    struct NetworkCounters: Sendable {
         var received: UInt64 = 0
         var sent: UInt64 = 0
         var connection = "Offline"
@@ -225,7 +283,7 @@ final class SystemStatsService: ObservableObject {
 
     /// Byte counters summed over the physical interfaces that are up (en*),
     /// skipping loopback, VPN tunnels and bridges so traffic isn't counted twice.
-    private static func readNetworkCounters() -> NetworkCounters {
+    nonisolated private static func readNetworkCounters() -> NetworkCounters {
         var result = NetworkCounters()
         var head: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&head) == 0, let first = head else { return result }
@@ -288,14 +346,7 @@ final class SystemStatsService: ObservableObject {
     }
 
     private func handlePowerChange() {
-        let prev = lastWasPluggedIn
-        refresh()
-        let now = battery.isPluggedIn
-        lastWasPluggedIn = now
-
-        if prev == false && now == true {
-            triggerChargingHUD()
-        }
+        applyBattery(customBatteryReader?() ?? Self.readRealBattery())
     }
 
     func triggerChargingHUD(duration: TimeInterval = 3.0) {
@@ -314,7 +365,7 @@ final class SystemStatsService: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
     }
 
-    private static func readRealBattery() -> BatterySnapshot {
+    nonisolated private static func readRealBattery() -> BatterySnapshot {
         guard let snapshot = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let sources = IOPSCopyPowerSourcesList(snapshot)?.takeRetainedValue() as? [CFTypeRef],
               let first = sources.first,
@@ -340,7 +391,7 @@ final class SystemStatsService: ObservableObject {
         )
     }
 
-    private static func readRealMemory() -> MemorySnapshot {
+    nonisolated private static func readRealMemory() -> MemorySnapshot {
         var pageSize: vm_size_t = 0
         let hostPort = mach_host_self()
         host_page_size(hostPort, &pageSize)
@@ -367,7 +418,7 @@ final class SystemStatsService: ObservableObject {
         return MemorySnapshot(usedBytes: used, totalBytes: total)
     }
 
-    private static func readRealCPU(previous: inout host_cpu_load_info?) -> Double {
+    nonisolated private static func readRealCPU(previous: inout host_cpu_load_info?) -> Double {
         var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info_data_t>.size / MemoryLayout<integer_t>.size)
         var cpuInfo = host_cpu_load_info()
 

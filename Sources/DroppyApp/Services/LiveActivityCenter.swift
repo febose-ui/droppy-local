@@ -24,7 +24,9 @@ final class LiveActivityCenter: ObservableObject {
     private var hideWorkItem: DispatchWorkItem?
     private var pathMonitor: NWPathMonitor?
     private var lastPath: PathSummary?
-    private var capsTimer: Timer?
+    private var capsTicker: BackgroundTicker?
+    private var capsMonitors: [Any] = []
+    private var defaultsObserver: NSObjectProtocol?
     private var capsLock = false
     private var trayObserver: AnyCancellable?
     private var outputDevice = AudioObjectID(kAudioObjectUnknown)
@@ -142,19 +144,55 @@ final class LiveActivityCenter: ObservableObject {
 
     // MARK: Caps Lock
 
-    /// Read from the session state: a key event monitor would need permission.
+    /// The flag is read from the session state on a background queue, and the
+    /// main thread only hears about a change. A global flagsChanged monitor
+    /// answers at once when macOS delivers it (it may need Accessibility, which
+    /// an ad-hoc signed build loses), so the background sample stays as the
+    /// fallback. Nothing runs while the Caps Lock activity is switched off.
     private func watchCapsLock() {
-        capsLock = CGEventSource.flagsState(.combinedSessionState).contains(.maskAlphaShift)
-        let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.checkCapsLock() }
+        capsLock = Self.capsLockIsOn()
+        let handler: (NSEvent) -> Void = { [weak self] event in
+            let on = event.modifierFlags.contains(.capsLock)
+            Task { @MainActor in self?.capsLockChanged(on) }
         }
-        timer.tolerance = 0.05
-        RunLoop.main.add(timer, forMode: .common)
-        capsTimer = timer
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged, handler: handler) {
+            capsMonitors.append(global)
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged, handler: { handler($0); return $0 }) {
+            capsMonitors.append(local)
+        }
+        updateCapsTicker()
+        defaultsObserver = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.updateCapsTicker() }
+        }
     }
 
-    private func checkCapsLock() {
-        let on = CGEventSource.flagsState(.combinedSessionState).contains(.maskAlphaShift)
+    nonisolated static func capsLockIsOn() -> Bool {
+        CGEventSource.flagsState(.combinedSessionState).contains(.maskAlphaShift)
+    }
+
+    private func updateCapsTicker() {
+        let wanted = SettingsKey.bool("settings.live.capsLock", default: true)
+        if wanted, capsTicker == nil {
+            capsLock = Self.capsLockIsOn()
+            // Seen from the background; the last value lives with the closure so
+            // an unchanged flag never touches the main thread.
+            let last = TickerMemory(capsLock)
+            capsTicker = BackgroundTicker(label: "droppy.live.capslock", interval: 0.3, leeway: 0.1) { [weak self] in
+                let on = Self.capsLockIsOn()
+                guard on != last.value else { return }
+                last.value = on
+                Task { @MainActor in self?.capsLockChanged(on) }
+            }
+        } else if !wanted, let ticker = capsTicker {
+            ticker.cancel()
+            capsTicker = nil
+        }
+    }
+
+    private func capsLockChanged(_ on: Bool) {
         guard on != capsLock else { return }
         capsLock = on
         post("capsLock", symbol: on ? "capslock.fill" : "capslock", tint: on ? "#34D399" : "#8E8E93", title: "Caps Lock", detail: on ? "On" : "Off")
@@ -273,5 +311,10 @@ final class LiveActivityCenter: ObservableObject {
 /// Whether every island is closed, for messages that only matter then.
 @MainActor
 enum NotchFocus {
-    static var isClosed = true
+    static var isClosed = true {
+        didSet {
+            guard isClosed != oldValue else { return }
+            SystemStatsService.shared.islandOpenChanged(!isClosed)
+        }
+    }
 }

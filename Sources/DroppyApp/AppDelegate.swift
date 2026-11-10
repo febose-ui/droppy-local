@@ -25,17 +25,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsObserver: NSObjectProtocol?
     private var appliedDockIcon: Bool?
 
-    /// App Nap throttles the timers of a background app, and this app is always
-    /// in the background: the pointer checks ran seconds late, so hovering the
-    /// notch seemed to do nothing.
-    private var noNap: NSObjectProtocol?
     private let agentMenuBarItem = AgentMenuBarItem()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        noNap = ProcessInfo.processInfo.beginActivity(
-            options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
-            reason: "Watching the pointer at the notch"
-        )
+        // App Nap stays on while idle; `NapGate` holds it off only while the
+        // pointer is near a notch or an island is open.
+        MainThreadWatchdog.shared.start()
         // One island per Mac: a second copy would stack panels on the notch.
         if let identifier = Bundle.main.bundleIdentifier {
             let others = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)

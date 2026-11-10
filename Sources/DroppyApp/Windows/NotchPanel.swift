@@ -44,6 +44,8 @@ final class NotchPanel: NSPanel {
     private var unmountWorkItem: DispatchWorkItem?
     private var pointerTimer: Timer?
     private var pointerInterval: TimeInterval = 0
+    private var pointerMonitors: [Any] = []
+    private var lastPointerEvent: TimeInterval = 0
     private var hoverStartedAt: Date?
     /// Opened by keyboard or menu, with the pointer elsewhere: wait for it.
     private var waitingForPointerUntil: Date?
@@ -132,6 +134,7 @@ final class NotchPanel: NSPanel {
             animator().alphaValue = 1
         }
 
+        installPointerMonitors()
         schedulePointerTimer(every: Self.idlePointerInterval)
 
         storeObserver = store.objectWillChange
@@ -192,8 +195,20 @@ final class NotchPanel: NSPanel {
             }
     }
 
+    /// A rebuilt display layout closes the old panels; their monitors, timer
+    /// and App Nap hold go with them.
+    override func close() {
+        pointerTimer?.invalidate()
+        pointerTimer = nil
+        pointerMonitors.forEach(NSEvent.removeMonitor)
+        pointerMonitors = []
+        NapGate.shared.hold("notch-\(displayID)", false)
+        super.close()
+    }
+
     deinit {
         pointerTimer?.invalidate()
+        pointerMonitors.forEach(NSEvent.removeMonitor)
         if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
@@ -417,7 +432,10 @@ final class NotchPanel: NSPanel {
 
     // MARK: Pointer
 
-    private static let idlePointerInterval: TimeInterval = 0.2
+    /// Far from the notch the pointer is followed by its move events; this slow
+    /// tick only catches anything they miss. Near it, or with the island open,
+    /// the fast tick runs the hover dwell and auto-collapse.
+    private static let idlePointerInterval: TimeInterval = 2
     private static let activePointerInterval: TimeInterval = 0.04
     private static let pointerGrace: TimeInterval = 5
     /// A short rest on the notch, so brushing past doesn't flash it open.
@@ -435,6 +453,27 @@ final class NotchPanel: NSPanel {
         pointerTimer = timer
     }
 
+    /// Mouse moves anywhere (global) and over our own windows (local). Neither
+    /// needs Accessibility permission, unlike key monitors.
+    private func installPointerMonitors() {
+        let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] _ in
+            self?.pointerEvent()
+        }) { pointerMonitors.append(global) }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] event in
+            self?.pointerEvent()
+            return event
+        }) { pointerMonitors.append(local) }
+    }
+
+    /// Moves arrive at the display's refresh rate; one check per frame is plenty.
+    private func pointerEvent() {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastPointerEvent >= 1.0 / 60 else { return }
+        lastPointerEvent = now
+        pointerMoved()
+    }
+
     /// The closed pill on this display, whatever size the window is right now.
     private var compactHotZone: NSRect {
         let geometry = NotchDetector.geometry(for: display)
@@ -444,11 +483,16 @@ final class NotchPanel: NSPanel {
     }
 
     private func pointerMoved() {
-        guard !isHiddenByUser, !isHiddenForApp else { return }
+        guard !isHiddenByUser, !isHiddenForApp else {
+            schedulePointerTimer(every: Self.idlePointerInterval)
+            NapGate.shared.hold("notch-\(displayID)", false)
+            return
+        }
         if CGDisplayIsBuiltin(displayID) == 0 { applyHiddenAlpha() }
         let mouseNow = NSEvent.mouseLocation
         let isNear = island.isPanelMounted || compactHotZone.insetBy(dx: -20, dy: -20).contains(mouseNow)
         schedulePointerTimer(every: isNear ? Self.activePointerInterval : Self.idlePointerInterval)
+        NapGate.shared.hold("notch-\(displayID)", isNear)
 
         if island.isExpanded && island.isEditingText && isKeyWindow {
             collapseWorkItem?.cancel()

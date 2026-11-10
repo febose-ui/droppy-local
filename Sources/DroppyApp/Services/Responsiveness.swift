@@ -1,0 +1,147 @@
+import AppKit
+import Foundation
+
+/// A repeating timer that fires on a background queue, so sampling (pasteboard
+/// change counts, key flags, system stats) never wakes the main thread unless
+/// something actually changed.
+final class BackgroundTicker: @unchecked Sendable {
+    private let timer: DispatchSourceTimer
+    private let lock = NSLock()
+    private var interval: TimeInterval
+    private var isCancelled = false
+
+    init(label: String, interval: TimeInterval, leeway: TimeInterval? = nil, qos: DispatchQoS = .utility,
+         handler: @escaping @Sendable () -> Void) {
+        self.interval = interval
+        timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: label, qos: qos))
+        timer.setEventHandler(handler: handler)
+        timer.schedule(deadline: .now() + interval, repeating: interval,
+                       leeway: .milliseconds(Int((leeway ?? interval * 0.25) * 1000)))
+        timer.resume()
+    }
+
+    /// Changes the cadence; the next tick comes one new interval from now.
+    func setInterval(_ newValue: TimeInterval, leeway: TimeInterval? = nil) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !isCancelled, abs(newValue - interval) > 0.0001 else { return }
+        interval = newValue
+        timer.schedule(deadline: .now() + newValue, repeating: newValue,
+                       leeway: .milliseconds(Int((leeway ?? newValue * 0.25) * 1000)))
+    }
+
+    func cancel() {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !isCancelled else { return }
+        isCancelled = true
+        timer.cancel()
+    }
+
+    deinit { cancel() }
+}
+
+/// App Nap throttles a background app's timers, which made hovering the notch
+/// feel dead. Rather than turning it off for the whole run, the app holds it
+/// off only while something needs prompt timers: the pointer near a notch, an
+/// open island, a running focus session. When nothing does, App Nap is back.
+@MainActor
+final class NapGate {
+    static let shared = NapGate()
+
+    private var holders: Set<String> = []
+    private var activity: NSObjectProtocol?
+
+    var isHeld: Bool { activity != nil }
+
+    func hold(_ key: String, _ needed: Bool) {
+        if needed { holders.insert(key) } else { holders.remove(key) }
+        if holders.isEmpty, let activity {
+            ProcessInfo.processInfo.endActivity(activity)
+            self.activity = nil
+        } else if !holders.isEmpty, activity == nil {
+            activity = ProcessInfo.processInfo.beginActivity(
+                options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
+                reason: "Island in use"
+            )
+        }
+    }
+}
+
+/// Logs main-thread stalls over a threshold to ~/Library/Logs/DroppyLocal/.
+/// A background thread pings the main queue; a ping that is not answered in
+/// time is a stall, and its full length is written once the main thread is back.
+final class MainThreadWatchdog: @unchecked Sendable {
+    static let shared = MainThreadWatchdog()
+
+    let threshold: TimeInterval
+    let logURL: URL
+    private let queue = DispatchQueue(label: "droppy.watchdog", qos: .utility)
+    private var timer: DispatchSourceTimer?
+    private var pendingSince: Date?
+    private var reported = false
+
+    init(threshold: TimeInterval = 2,
+         logURL: URL = FileManager.default.homeDirectoryForCurrentUser
+             .appendingPathComponent("Library/Logs/DroppyLocal/hangs.log")) {
+        self.threshold = threshold
+        self.logURL = logURL
+    }
+
+    func start() {
+        queue.async { [self] in
+            guard timer == nil else { return }
+            let timer = DispatchSource.makeTimerSource(queue: queue)
+            timer.schedule(deadline: .now() + 1, repeating: 1, leeway: .milliseconds(250))
+            timer.setEventHandler { [weak self] in self?.tick() }
+            timer.resume()
+            self.timer = timer
+        }
+    }
+
+    private func tick() {
+        if let since = pendingSince {
+            let waited = Date().timeIntervalSince(since)
+            if waited >= threshold, !reported {
+                reported = true
+                write("main thread stalled for at least \(String(format: "%.1f", waited))s (still blocked)")
+            }
+            return
+        }
+        let sent = Date()
+        pendingSince = sent
+        reported = false
+        DispatchQueue.main.async { [weak self] in
+            let answered = Date()
+            self?.queue.async {
+                guard let self else { return }
+                let stall = answered.timeIntervalSince(sent)
+                if stall >= self.threshold {
+                    self.write("main thread stalled for \(String(format: "%.1f", stall))s")
+                }
+                self.pendingSince = nil
+            }
+        }
+    }
+
+    /// Appends one timestamped line; the folder is created on first use.
+    func write(_ message: String) {
+        let formatter = ISO8601DateFormatter()
+        let line = "\(formatter.string(from: Date())) \(message)\n"
+        let folder = logURL.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        if let handle = try? FileHandle(forWritingTo: logURL) {
+            handle.seekToEndOfFile()
+            handle.write(Data(line.utf8))
+            try? handle.close()
+        } else {
+            try? Data(line.utf8).write(to: logURL)
+        }
+    }
+}
+
+/// The last value a `BackgroundTicker` saw. Only its own serial queue touches it.
+final class TickerMemory<Value>: @unchecked Sendable {
+    var value: Value
+    init(_ value: Value) { self.value = value }
+}
