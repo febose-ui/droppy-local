@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // App Nap stays on while idle; `NapGate` holds it off only while the
         // pointer is near a notch or an island is open.
         MainRunLoopMonitor.shared.start()
+        _ = IslandMenuTracking.shared
         if ProcessInfo.processInfo.environment["DROPPY_WATCHDOG_PINGS"] == "1" {
             MainThreadWatchdog.shared.start()
         }
@@ -283,6 +284,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: 30)
+        item.autosaveName = "DroppyLocalMain"
         item.button?.image = NSImage(systemSymbolName: "square.stack.3d.up", accessibilityDescription: AppIdentity.displayName)
         item.button?.image?.isTemplate = true
         item.button?.toolTip = "Droppy Local"

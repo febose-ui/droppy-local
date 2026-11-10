@@ -1,9 +1,9 @@
 import AppKit
 import Combine
 
-/// A menu bar item for the coding agents: how many are working, and a menu of
-/// every session. It only exists while there is at least one session, and any
-/// entry opens the Agents page.
+/// A session menu hosted by Droppy’s primary item when visible, otherwise by
+/// a separate status item. Session actions activate their owner application,
+/// falling back to the Agents page when that application is unavailable.
 @MainActor
 final class AgentMenuBarItem: NSObject {
     static let enabledKey = "settings.agents.menuBarItem"

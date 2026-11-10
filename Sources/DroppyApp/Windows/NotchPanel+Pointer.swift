@@ -112,6 +112,23 @@ extension NotchPanel {
             return
         }
 
+        // Agent actions are an interactive control, not a hover-open target.
+        // Leave enough time to reach the disclosure instead of replacing it
+        // with the expanded panel after the normal 120ms dwell.
+        if SettingsKey.bool("settings.live.agents", default: true), AgentMonitor.shared.summary != nil,
+           !NowPlayingService.shared.isPlaying, !SystemStatsService.shared.isChargingHUDActive,
+           !LiveActivityCenter.shared.isShown(on: display) {
+            let geometry = NotchDetector.geometry(for: display)
+            let size = island.compactSize
+            let wing = max(0, (size.width - geometry.compactFrame.width) / 2)
+            let control = NSRect(x: geometry.compactFrame.midX - size.width / 2,
+                                 y: geometry.compactFrame.maxY - size.height, width: wing, height: size.height)
+            if Self.pointerHolds(mouse, frame: control, margin: 0) {
+                hoverStartedAt = nil
+                return
+            }
+        }
+
         // The screenshot HUD sits where the pill was; resting on its buttons
         // must not open the island underneath them.
         guard store.hoverToExpand, !ScreenshotMonitorService.shared.isHUDVisible else { return }

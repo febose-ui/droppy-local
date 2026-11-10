@@ -22,13 +22,14 @@ final class IntegrationRoundTests: XCTestCase {
         await fulfillment(of: [found], timeout: 3)
     }
 
-    func testClipboardCapturesAndRecopiesOnAnIsolatedPasteboard() throws {
+    func testClipboardCapturesAndRecopiesOnAnIsolatedPasteboard() async throws {
         let board = NSPasteboard(name: .init("DroppyIntegration-\(UUID().uuidString)"))
         defer { board.releaseGlobally() }
         let service = ClipboardService(startMonitoring: false, defaults: TestDefaults.make().defaults, pasteboard: board)
         board.clearContents()
         board.setString("clipboard integration fixture", forType: .string)
         service.checkPasteboard()
+        for _ in 0..<300 where service.pendingCaptures > 0 { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(service.items.first?.text, "clipboard integration fixture")
         let item = try XCTUnwrap(service.items.first)
         board.clearContents()

@@ -1,10 +1,9 @@
 import AppKit
-import CryptoKit
 import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
 
-public enum ClipboardItemType: String, Codable, CaseIterable {
+public enum ClipboardItemType: String, Codable, CaseIterable, Sendable {
     case all
     case images
     case files
@@ -88,6 +87,16 @@ public final class ClipboardService: ObservableObject {
     static let maximumItems = 50
     nonisolated public static let copiedImageDetail = "Copied image"
     public static let tags = ["Work", "School", "Personal"]
+    private let captureReader = ClipboardCaptureReader()
+    private var imageSweep: Task<Void, Never>?
+    private var captureGeneration: UInt64 = 0
+    private struct PendingRemoval {
+        let text: String
+        let type: ClipboardItemType
+        let date: Date
+    }
+    private var pendingRemovals: [PendingRemoval] = []
+    private(set) var pendingCaptures = 0
     private let imagesFolder: URL
 
     /// Markers password managers and other apps put on copies that must not be
@@ -119,8 +128,9 @@ public final class ClipboardService: ObservableObject {
             // The change count is read in the background; the main thread only
             // wakes when something new was copied.
             let seen = TickerMemory(lastChangeCount)
+            let boardName = pasteboard.name.rawValue
             pollTicker = BackgroundTicker(label: "droppy.clipboard", interval: 1.0, leeway: 0.3) { [weak self] in
-                let count = pasteboard.changeCount
+                let count = NSPasteboard(name: .init(boardName)).changeCount
                 guard count != seen.value else { return }
                 seen.value = count
                 Task { @MainActor in self?.checkPasteboard() }
@@ -233,6 +243,7 @@ public final class ClipboardService: ObservableObject {
     }
 
     public func removeItem(_ item: ClipboardItem) {
+        if pendingCaptures > 0 { pendingRemovals.append(PendingRemoval(text: item.text, type: item.type, date: Date())) }
         items.removeAll { $0.id == item.id }
         deleteOwnImage(item)
         saveItems()
@@ -240,8 +251,11 @@ public final class ClipboardService: ObservableObject {
 
     /// Clears history but keeps pinned clips.
     public func clearAll() {
+        captureGeneration &+= 1
+        pendingRemovals.removeAll()
         items.filter { !$0.isPinned }.forEach(deleteOwnImage)
         items.removeAll { !$0.isPinned }
+        sweepImages()
         saveItems()
     }
 
@@ -266,46 +280,26 @@ public final class ClipboardService: ObservableObject {
         }
     }
 
-    private func touched(_ item: ClipboardItem) -> ClipboardItem {
+    private func touched(_ item: ClipboardItem, date: Date = Date()) -> ClipboardItem {
         ClipboardItem(id: item.id, type: item.type, text: item.text, detail: item.detail,
-                      date: Date(), isStarred: item.isStarred, isPinned: item.isPinned,
+                      date: date, isStarred: item.isStarred, isPinned: item.isPinned,
                       previewBase64: item.previewBase64, sourceBundleID: item.sourceBundleID, tag: item.tag)
     }
 
     /// Only files this service wrote; a clip of the user's own file is theirs.
     private func deleteOwnImage(_ item: ClipboardItem) {
-        guard item.detail == Self.copiedImageDetail, item.text.hasPrefix(imagesFolder.path) else { return }
+        guard item.detail == Self.copiedImageDetail,
+              URL(fileURLWithPath: item.text).deletingLastPathComponent().standardizedFileURL == imagesFolder.standardizedFileURL
+        else { return }
         try? FileManager.default.removeItem(atPath: item.text)
     }
 
     private func sweepImages() {
         let folder = imagesFolder
         let inUse = Set(items.map(\.text))
-        Task.detached(priority: .background) {
-            let existing = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-            for entry in existing where !inUse.contains(entry.path) {
-                try? FileManager.default.removeItem(at: entry)
-            }
-        }
-    }
-
-    /// Named after its contents, so copying the same image twice is one clip.
-    private func storeCopiedImage(_ data: Data) -> String? {
-        let name = SHA256.hash(data: data).prefix(12).map { String(format: "%02x", $0) }.joined()
-        let url = imagesFolder.appendingPathComponent(name).appendingPathExtension("png")
-        do {
-            try FileManager.default.createDirectory(at: imagesFolder, withIntermediateDirectories: true)
-            if !FileManager.default.fileExists(atPath: url.path) { try data.write(to: url, options: .atomic) }
-            return url.path
-        } catch {
-            return nil
-        }
-    }
-
-    private func copiedImageData() -> Data? {
-        if let png = pasteboard.data(forType: .png) { return png }
-        guard let tiff = pasteboard.data(forType: .tiff), let bitmap = NSBitmapImageRep(data: tiff) else { return nil }
-        return bitmap.representation(using: .png, properties: [:])
+        let reader = captureReader
+        let generation = captureGeneration
+        imageSweep = Task { await reader.sweep(folder: folder, inUse: inUse, generation: generation) }
     }
 
     /// Copies made in an app on the Clipboard pane's Excluded apps list.
@@ -315,44 +309,58 @@ public final class ClipboardService: ObservableObject {
     }
 
     func checkPasteboard() {
-        guard pasteboard.changeCount != lastChangeCount else { return }
-        lastChangeCount = pasteboard.changeCount
+        let count = pasteboard.changeCount
+        guard count != lastChangeCount else { return }
+        lastChangeCount = count
         guard !isPaused else { return }
-        guard !isExcluded(NSWorkspace.shared.frontmostApplication?.bundleIdentifier) else { return }
-        pruneExpired()
-        let types = pasteboard.types ?? []
-        guard !types.contains(where: Self.transientTypes.contains) else { return }
-        if defaults.object(forKey: "settings.clipboard.skipPasswords") as? Bool ?? true,
-           types.contains(where: Self.passwordTypes.contains) { return }
-
         let source = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        let newItem: ClipboardItem
-        if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
-           let first = urls.first {
-            let isImage = (try? first.resourceValues(forKeys: [.contentTypeKey]).contentType)?.conforms(to: .image) ?? false
-            newItem = ClipboardItem(type: isImage ? .images : .files, text: first.path,
-                                    detail: urls.count > 1 ? "\(urls.count) files" : "Copied file", sourceBundleID: source)
-        } else if let string = pasteboard.string(forType: .string),
-                  !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
-            let type: ClipboardItemType = trimmed.contains("func ") || trimmed.contains("import ") || trimmed.contains("class ") ? .code : .all
-            newItem = ClipboardItem(type: type, text: trimmed, detail: "Copied text", sourceBundleID: source)
-        } else if let data = copiedImageData(), let path = storeCopiedImage(data) {
-            newItem = ClipboardItem(type: .images, text: path, detail: Self.copiedImageDetail, sourceBundleID: source)
-        } else {
-            return
+        guard !isExcluded(source) else { return }
+        pruneExpired()
+        var skip = Set(Self.transientTypes.map(\.rawValue))
+        if defaults.object(forKey: "settings.clipboard.skipPasswords") as? Bool ?? true {
+            skip.formUnion(Self.passwordTypes.map(\.rawValue))
         }
+        let reader = captureReader
+        let name = pasteboard.name.rawValue
+        let folder = imagesFolder
+        let generation = captureGeneration
+        let date = Date()
+        let sweep = imageSweep
+        pendingCaptures += 1
+        Task { [weak self] in
+            guard let self else { return }
+            defer {
+                self.pendingCaptures -= 1
+                if self.pendingCaptures == 0, !self.pendingRemovals.isEmpty {
+                    self.pendingRemovals.removeAll()
+                    self.sweepImages()
+                }
+            }
+            await sweep?.value
+            guard self.captureGeneration == generation else { return }
+            let captured = await reader.read(name: name, expectedCount: count, skipping: skip, folder: folder, generation: generation)
+            guard self.captureGeneration == generation, let captured else { return }
+            guard !self.pendingRemovals.contains(where: {
+                $0.text == captured.text && $0.type == captured.type && date <= $0.date
+            }) else { return }
+            self.recordCapture(ClipboardItem(type: captured.type, text: captured.text, detail: captured.detail,
+                                      date: date, sourceBundleID: source))
+        }
+    }
 
+    func recordCapture(_ newItem: ClipboardItem) {
         if let existingIdx = items.firstIndex(where: { $0.text == newItem.text && $0.type == newItem.type }) {
             // "Reject duplicates" leaves the saved entry where it is.
             if defaults.bool(forKey: SettingsKey.rejectDuplicates) { return }
-            var again = touched(items.remove(at: existingIdx))
+            let previous = items.remove(at: existingIdx)
+            var again = touched(previous, date: max(previous.date, newItem.date))
             if defaults.bool(forKey: "settings.clipboard.copyFavorite") { again.isStarred = true }
             items.insert(again, at: 0)
         } else {
             items.insert(newItem, at: 0)
-            trim()
         }
+        items.sort { $0.date > $1.date }
+        trim()
         saveItems()
     }
 
