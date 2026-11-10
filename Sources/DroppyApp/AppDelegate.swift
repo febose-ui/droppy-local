@@ -48,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         agentMenuBarItem.onOpenAgents = { [weak self] in self?.openAgents() }
         agentMenuBarItem.start()
         AgentMonitor.shared.startBackgroundPolling()
+        LyricsService.shared.start()
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(screensChanged),
@@ -66,6 +67,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: .droppyOpenSettings,
             object: nil
         )
+        NotificationCenter.default.addObserver(forName: .droppyOpenPage, object: nil, queue: .main) { [weak self] note in
+            guard let raw = note.userInfo?["tab"] as? String, let tab = NotchHUDView.Tab(rawValue: raw) else { return }
+            Task { @MainActor in self?.activeNotchPanel?.open(at: .page(tab)) }
+        }
         setupStatusItem()
         setupMainMenu()
         setupHotkeys()
@@ -92,6 +97,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Pushes the Settings window's choices onto the live app.
     private func applySettings() {
         basket?.applySettings()
+        NotchCover.shared.apply()
+        ClipboardSync.shared.apply()
+        LyricsService.shared.settingsChanged()
         TrackedFolders.shared.applySettings()
         ShortcutCenter.shared.reloadIfChanged()
         applyClipboardStatusItem()
@@ -166,6 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func syncDisplays() {
+        NotchCover.shared.apply()
         displaySummary.count = NSScreen.screens.count
         // Screen-parameter notifications also fire for changes that don't move
         // any display; rebuilding then would close an open island mid-use.
@@ -353,6 +362,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 extension Notification.Name {
     static let droppyOpenNotch = Notification.Name("droppy.openNotch")
     static let droppyOpenSettings = Notification.Name("droppy.openSettings")
+    /// userInfo["tab"] is a `NotchHUDView.Tab` raw value.
+    static let droppyOpenPage = Notification.Name("droppy.openPage")
 }
 
 /// One display as the islands see it; a change in either value needs a rebuild.

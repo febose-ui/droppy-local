@@ -319,9 +319,16 @@ struct SSetUp: View {
         self.action = action
     }
 
+    /// A button with nothing behind it is not drawn at all, rather than
+    /// offering a click that does nothing.
+    @ViewBuilder
     var body: some View {
+        if let action { button(action) }
+    }
+
+    private func button(_ action: @escaping () -> Void) -> some View {
         Button {
-            if let action { action() } else { model.notBuilt(name) }
+            action()
         } label: {
             HStack(spacing: 7) {
                 Text(label)
@@ -576,6 +583,7 @@ struct SSpeedRow: View {
 }
 
 /// Icon, title, subtitle and a chevron: rows that lead to another page.
+/// Rows with neither a route nor an action are not drawn.
 struct SLinkRow: View {
     let title: String
     let subtitle: String
@@ -584,11 +592,16 @@ struct SLinkRow: View {
     var action: (() -> Void)?
     @EnvironmentObject private var model: SettingsModel
 
+    @ViewBuilder
     var body: some View {
+        if action != nil || route != nil { row }
+    }
+
+    private var row: some View {
         VStack(spacing: 0) {
             SRowSeparator()
             Button {
-                if let action { action() } else if let route { model.go(route) } else { model.notBuilt(title) }
+                if let action { action() } else if let route { model.go(route) }
             } label: {
                 HStack(spacing: 12) {
                     if let iconRoute { SettingsTile(route: iconRoute, size: 28) }

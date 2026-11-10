@@ -133,10 +133,9 @@ final class SettingsModel: ObservableObject {
         route = next
     }
 
-    /// A control whose feature does not exist in this app yet says so, rather
-    /// than sitting there doing nothing when clicked.
-    func notBuilt(_ name: String) {
-        show("\(name) isn’t connected yet")
+    /// Opens one of the island's pages, closing nothing here.
+    func openIsland(_ tab: NotchHUDView.Tab) {
+        NotificationCenter.default.post(name: .droppyOpenPage, object: nil, userInfo: ["tab": tab.rawValue])
     }
 
     func show(_ message: String) {

@@ -33,6 +33,30 @@ struct DropletItem: Identifiable {
     var isInstalled = false
 
     var id: String { name }
+
+    /// What a droplet is in this build: a page or pane it already has, an
+    /// optional feature switched on here, or nothing (listed, not installable).
+    enum Availability: Equatable {
+        case page(NotchHUDView.Tab)
+        case pane(SettingsRoute)
+        case toggle(key: String, note: String)
+        case unavailable
+    }
+
+    var availability: Availability {
+        switch name {
+        case "Calendar": .page(.today)
+        case "Agents": .page(.agents)
+        case "Apple Music Integration", "Spotify Integration": .page(.home)
+        case "Pomodoro": .page(.focus)
+        case "System Stats": .page(.stats)
+        case "Notes": .page(.notes)
+        case "Converter", "OCR": .pane(.converter)
+        case "Audio Control": .pane(.audioControl)
+        case "Lyrics": .toggle(key: LyricsService.enabledKey, note: "Lines come from lrclib.net, which is sent the song and artist")
+        default: .unavailable
+        }
+    }
 }
 
 /// Names and install counts as listed in the recording; one-liners are this
@@ -150,7 +174,6 @@ struct DropletStorePane: View {
                 }
                 .padding(.top, 14)
 
-                localSection
             }
             .frame(maxWidth: 903)
             .padding(.top, 20)
@@ -193,39 +216,6 @@ struct DropletStorePane: View {
             .padding(.top, 18)
         }
     }
-
-    private var localSection: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            Text("Local droplets").font(.system(size: 13, weight: .bold)).padding(.leading, 12)
-            SCard {
-                VStack(spacing: 0) {
-                    SRowSeparator()
-                    VStack(spacing: 6) {
-                        Image(systemName: "doc.fill.badge.ellipsis").font(.system(size: 22))
-                            .padding(.bottom, 4)
-                        Text("Drop a .droplet or its folder here").font(.system(size: 13, weight: .semibold))
-                        Text("Unsigned builds always ask before they run.")
-                            .font(.system(size: 11))
-                            .foregroundStyle(SettingsMetrics.secondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 105)
-                    .background(Color.white.opacity(0.03), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .padding(12)
-                }
-                SRow(title: "Choose a droplet or its folder", help: "Add a droplet from this Mac.", height: 42) {
-                    Button("Choose") { model.notBuilt("Local droplets") }
-                        .buttonStyle(SFlatButtonStyle(prominent: true))
-                }
-            }
-            Text("Make your own").font(.system(size: 13, weight: .bold)).padding(.leading, 12).padding(.top, 16)
-            SCard {
-                SButtonRow(title: "DroppyKit handbook", help: "How droplets are built.", button: "Open")
-                SButtonRow(title: "Droplet Store repository", help: "Where the catalogue lives.", button: "Open")
-            }
-        }
-        .padding(.top, 25)
-    }
 }
 
 private struct StoreScrollKey: PreferenceKey {
@@ -237,11 +227,32 @@ private struct DropletRow: View {
     let item: DropletItem
     @EnvironmentObject private var model: SettingsModel
     @State private var hovering = false
+    @AppStorage(LyricsService.enabledKey) private var lyricsOn = false
+
+    private var isInstalled: Bool {
+        switch item.availability {
+        case .page, .pane: true
+        case .toggle: lyricsOn
+        case .unavailable: false
+        }
+    }
+
+    private func open() {
+        switch item.availability {
+        case .page(let tab):
+            model.openIsland(tab)
+        case .pane(let route):
+            model.go(route)
+        case .toggle(_, let note):
+            lyricsOn.toggle()
+            model.show(lyricsOn ? "\(item.name) on. \(note)." : "\(item.name) off")
+        case .unavailable:
+            break
+        }
+    }
 
     var body: some View {
-        Button {
-            model.notBuilt(item.name)
-        } label: {
+        Button(action: open) {
             HStack(spacing: 10) {
                 SettingsTile(symbol: item.symbol, colors: item.colors, size: 32)
                 VStack(alignment: .leading, spacing: 0) {
@@ -268,17 +279,25 @@ private struct DropletRow: View {
                     .foregroundStyle(SettingsMetrics.secondary)
                     .frame(width: 14)
                 HStack(spacing: 4) {
-                    Image(systemName: "arrow.down.circle.fill")
-                        .font(.system(size: 11))
-                        .foregroundStyle(item.isInstalled ? Color(hex: "#34C759") : Color(hex: "#F08A24"))
-                    Text(DropletCatalog.compact(item.installs))
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(SettingsMetrics.secondary)
+                    if item.availability == .unavailable {
+                        Text("Not in this build")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(SettingsMetrics.tertiary)
+                    } else {
+                        Image(systemName: isInstalled ? "checkmark.circle.fill" : "arrow.down.circle.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(isInstalled ? Color(hex: "#34C759") : Color(hex: "#F08A24"))
+                        Text(isInstalled ? "Installed" : "Install")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(SettingsMetrics.secondary)
+                    }
                 }
                 Image(systemName: "chevron.right")
                     .font(.system(size: 8, weight: .bold))
                     .foregroundStyle(SettingsMetrics.tertiary)
+                    .opacity(item.availability == .unavailable ? 0 : 1)
             }
+            .opacity(item.availability == .unavailable ? 0.55 : 1)
             .padding(.leading, 8)
             .padding(.trailing, 8)
             .frame(height: 48)
@@ -286,7 +305,8 @@ private struct DropletRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+        .disabled(item.availability == .unavailable)
+        .onHover { hovering = $0 && item.availability != .unavailable }
     }
 
     @ViewBuilder

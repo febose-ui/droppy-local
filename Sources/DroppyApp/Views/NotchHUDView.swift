@@ -65,6 +65,7 @@ struct NotchHUDView: View {
         case clipboard
         case agents
         case shelf(ShelfPage)
+        case page(Tab)
     }
 
     enum ToolView: String, CaseIterable, Identifiable {
@@ -158,6 +159,7 @@ struct NotchHUDView: View {
             case .clipboard: tab = .clipboard
             case .agents: tab = .agents
             case .shelf: if shelfEnabled { tab = .shelf }
+            case .page(let page): tab = page
             }
             island.lastInteraction = Date()
             // Long enough for a shelf opening now to read it; cleared so asking
@@ -718,6 +720,7 @@ private struct LiveActivityDetail: View {
 private struct IslandMusicPanel: View {
     let accent: Color
     @ObservedObject private var player = NowPlayingService.shared
+    @ObservedObject private var lyrics = LyricsService.shared
 
     var body: some View {
         IslandPageTemplate(
@@ -779,6 +782,17 @@ private struct IslandMusicPanel: View {
             },
             secondary: {
                 VStack(spacing: 10) {
+                    if let line = lyrics.line(at: player.elapsed) {
+                        Text(line)
+                            .font(DroppyUI.font(11, .medium))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .lineLimit(2)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                            .id(line)
+                            .transition(.opacity)
+                            .animation(.easeInOut(duration: 0.25), value: line)
+                    }
                     // Track duration timeline scrubber
                     HStack(spacing: 6) {
                         Text(islandClock(player.elapsed))

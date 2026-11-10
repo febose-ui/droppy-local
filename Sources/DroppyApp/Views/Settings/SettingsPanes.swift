@@ -398,8 +398,8 @@ struct ClipboardPane: View {
                     SMenuRow(title: "Keep entries for", help: "Delete entries older than this. Pinned clips stay.", key: "clipboard.keepFor", options: ["1 day", "1 week", "1 month", "∞ Forever"], selected: "∞ Forever")
                     SMenuRow(title: "Pinned entries", help: "Where pinned entries sort.", key: "clipboard.pinnedOrder", options: ["Before favorites", "After favorites"], selected: "Before favorites")
                     SToggleRow("Reject duplicates", key: SettingsKey.rejectDuplicates, help: "Ignore a copy that is already saved.")
-                    SToggleRow("Sync clipboard history", key: "clipboard.sync", on: true, help: "Share history with your other Macs.")
-                    SButtonRow(title: "Import from another app", button: "Import history…")
+                    SToggleRow("Sync clipboard history", key: ClipboardSync.enabledKey, help: "Share text clips with your other Macs through iCloud Drive. Files, images and passwords stay here.")
+                    SButtonRow(title: "Import from another app", help: "A JSON export, or text with clips split by blank lines.", button: "Import history…") { importHistory() }
                 }
                 .padding(.bottom, 15)
                 SLooseButton(title: "Clear all except pinned") {
@@ -417,6 +417,23 @@ struct ClipboardPane: View {
                 SAppList(key: SettingsKey.excludedApps)
             }
         }
+    }
+
+    /// Reads another app's export with an open panel; nothing is written back.
+    private func importHistory() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json, .plainText, .text]
+        panel.allowsMultipleSelection = false
+        panel.message = "Choose a clipboard history export"
+        guard panel.runModal() == .OK, let url = panel.url,
+              let data = try? Data(contentsOf: url) else { return }
+        let texts = ClipboardService.parseImport(data)
+        guard !texts.isEmpty else {
+            model.show("No clips found in \(url.lastPathComponent)")
+            return
+        }
+        let added = clipboard.importTexts(texts)
+        model.show(added == 0 ? "Everything there is already saved" : "Imported \(added) clip\(added == 1 ? "" : "s")")
     }
 }
 
@@ -604,13 +621,6 @@ struct LiveActivitiesPane: View {
                     SMenuRow(title: "Show compact HUDs on", help: "Which display gets the small overlays.", key: "live.hudDisplay", options: ["Under pointer", "Main display", "All displays"], selected: "Under pointer", symbols: ["Under pointer": "cursorarrow.rays", "Main display": "display", "All displays": "display.2"])
                     SMenuRow(title: "In fullscreen", help: "What happens over fullscreen apps.", key: "live.fullscreen", options: ["Show all", "Hide all"], selected: "Hide all", symbols: ["Show all": "eye", "Hide all": "eye"])
                 }
-            }
-            SSection(title: "Keyboard backlight") {
-                SCard { SButtonRow(title: "Keyboard shortcuts", help: shortcutsHelp, button: "Set up", chevron: true) }
-            }
-            SCard {
-                SLinkRow(title: "Media", subtitle: "Now Playing in the notch, with its visualizer and controls.")
-                SLinkRow(title: "Volume and brightness", subtitle: "Edge sliders and media key sounds.")
             }
         }
     }

@@ -52,13 +52,6 @@ struct SettingsRootView: View {
                             ToolbarSpacer(.fixed, placement: .primaryAction)
                         }
                         ToolbarItem(placement: .primaryAction) { storeSearch }
-                    } else if model.route == .audioControl || model.route == .converter {
-                        if #available(macOS 26.0, *) {
-                            ToolbarItem(placement: .primaryAction) { deleteButton }
-                                .sharedBackgroundVisibility(.hidden)
-                        } else {
-                            ToolbarItem(placement: .primaryAction) { deleteButton }
-                        }
                     } else {
                         ToolbarItemGroup(placement: .primaryAction) { trailingToolbar }
                     }
@@ -80,19 +73,20 @@ struct SettingsRootView: View {
 
     private var sidebar: some View {
         List(selection: sidebarSelection) {
-            Button { model.notBuilt("Droppy Account") } label: {
+            // This build has no account: the header names it and leads to About.
+            Button { model.go(.about) } label: {
                 HStack(spacing: 10) {
                     Circle()
                         .fill(Color.white.opacity(0.28))
                         .frame(width: 44, height: 44)
                         .overlay {
-                            Image(systemName: "person.fill")
+                            Image(systemName: "drop.fill")
                                 .font(.system(size: 22))
                                 .foregroundStyle(.white.opacity(0.85))
                         }
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("Activate Droppy").font(.system(size: 13, weight: .semibold))
-                        Text("Droppy Account").font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                        Text("Droppy Local").font(.system(size: 13, weight: .semibold))
+                        Text("Local build, no account").font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
                     }
                 }
             }
@@ -139,20 +133,6 @@ struct SettingsRootView: View {
         }
     }
 
-    /// A solid dark red capsule rather than the toolbar's glass.
-    private var deleteButton: some View {
-        Button { model.notBuilt("Delete") } label: {
-            Text("Delete")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color(hex: "#E04A58"))
-                .padding(.horizontal, 14)
-                .frame(height: 34)
-                .background(Color(hex: "#5A1A22"), in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-
     private var storeFilter: some View {
         Menu {
             Picker("Sort", selection: $model.storeSort) {
@@ -178,10 +158,6 @@ struct SettingsRootView: View {
     @ViewBuilder
     private var trailingToolbar: some View {
         switch model.route {
-        case .general:
-            Button { model.notBuilt("Droppy Sync") } label: {
-                Label("Droppy Sync", systemImage: "icloud.fill").labelStyle(.titleAndIcon)
-            }
         case .shelf: Toggle("Shelf", isOn: $shelfEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
         case .basket: Toggle("Basket", isOn: $basketEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
         case .clipboard:

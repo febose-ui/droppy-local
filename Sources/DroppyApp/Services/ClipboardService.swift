@@ -375,3 +375,51 @@ public final class ClipboardService: ObservableObject {
         }
     }
 }
+
+// MARK: - Import and sync
+
+extension ClipboardService {
+    /// Texts from another clipboard app's export: a JSON array of strings, or of
+    /// objects carrying the text under a common key, or plain text with clips
+    /// separated by blank lines. Empty entries are dropped; order is kept.
+    nonisolated static func parseImport(_ data: Data) -> [String] {
+        let keys = ["text", "string", "content", "value", "plainText", "body"]
+        func texts(in json: Any) -> [String]? {
+            if let strings = json as? [String] { return strings }
+            if let objects = json as? [[String: Any]] {
+                return objects.compactMap { object in keys.lazy.compactMap { object[$0] as? String }.first }
+            }
+            if let wrapper = json as? [String: Any] {
+                for value in wrapper.values { if let found = texts(in: value), !found.isEmpty { return found } }
+            }
+            return nil
+        }
+        let raw: [String]
+        if let json = try? JSONSerialization.jsonObject(with: data), let found = texts(in: json) {
+            raw = found
+        } else if let string = String(data: data, encoding: .utf8) {
+            raw = string.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n\n")
+        } else {
+            raw = []
+        }
+        return raw.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    }
+
+    /// Adds text clips behind the current history, skipping any already saved.
+    /// Returns how many were added.
+    @discardableResult
+    func importTexts(_ texts: [String], detail: String = "Imported", date: Date = Date()) -> Int {
+        var known = Set(items.map(\.text))
+        var added = 0
+        for text in texts where !known.contains(text) {
+            known.insert(text)
+            let type: ClipboardItemType = text.contains("func ") || text.contains("import ") || text.contains("class ") ? .code : .all
+            items.append(ClipboardItem(type: type, text: text, detail: detail, date: date))
+            added += 1
+        }
+        guard added > 0 else { return 0 }
+        trim()
+        saveItems()
+        return added
+    }
+}
