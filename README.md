@@ -49,10 +49,13 @@ Main-thread stalls of 2s or more are logged to `~/Library/Logs/DroppyLocal/hangs
 
 ## Current limits
 
-The agent monitor reads Claude Code, Codex and T3 Code in the background and
-shows active work in the closed island and menu bar. Grok Bot is not integrated:
-its local service uses authenticated API routes rather than the session-file
-feeds used by the other integrations.
+The agent monitor reads Claude Code, Codex, T3 Code and Grok Bot in the
+background and shows active work in the closed island and menu bar. Grok Bot
+uses Homebrew `psql` and the OS user’s existing local trust connection to the
+`grokbot` database on localhost:5432, with read-only transactions and short
+timeouts. No runtime token is read or stored. Missing tools, unavailable
+databases and changed schemas produce no Grok sessions. Waiting for input
+or computer takeover is shown as idle, rather than counted as active work.
 
 Settings has no account service. The header opens About; the former account
 and droplet Delete controls were removed. Clipboard sync uses iCloud Drive

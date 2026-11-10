@@ -4,6 +4,7 @@
 
 | Agent | Claimed at | Files | Work |
 | --- | --- | --- | --- |
+| Codex | 2026-11-10 15:47 | Services/AgentMonitor.swift, Services/GrokAgentReader.swift, Views/IslandAgentsView.swift, Views/Settings/DropletStorePane.swift, Tests/DroppyAppTests/GrokAgentTests.swift, README.md, AGENTS.md | Remaining local integrations |
 
 ## Handoff log
 
@@ -174,3 +175,8 @@
 - Verified `swift test`: 118/118; `swift test -c release`: 118/118; `npm run build`: passed. No matching Droppy test plists in ~/Library/Preferences. Release bundle verification recorded below.
 - README.md now explicitly records unfinished Grok Bot integration, absent account/Delete services and unsupported droplet installations. Existing iCloud sync and Lyrics do not complete those services. Bulk is untracked, not deleted from disk/history. No live pointer/keyboard driven.
 - Release `scripts/bundle.sh`: succeeded; generated `build/Droppy Local.app`. Released audit claim; app source unchanged.
+
+### 2026-11-10 — Codex remaining integrations
+- Added `Services/GrokAgentReader.swift`: bounded, read-only PostgreSQL query through local OS-user trust; no application tokens. Integrated background polling, pill/menu summary and empty-state wording. Waiting-input/takeover runs are idle.
+- Debug/release suites: 120/120 each, 0 failures. Live read-only query succeeds (0 active/recent runs); temporary-home reader fixtures do not touch live PostgreSQL. Bundle result follows.
+- Account/delete-account services and third-party plugin installation have no backend, package format, runtime or service contract in this clone. They remain unsupported; no placeholder account or download success was added.

@@ -59,7 +59,7 @@ struct IslandAgentsView: View {
             Text("No agents running")
                 .font(DroppyUI.font(11, .semibold))
                 .foregroundStyle(.white)
-            Text("Claude Code and Codex sessions show up here.")
+            Text("Claude Code, Codex, T3 Code and Grok Bot sessions show up here.")
                 .font(.system(size: 11))
                 .foregroundStyle(.white.opacity(0.55))
             Spacer(minLength: 0)

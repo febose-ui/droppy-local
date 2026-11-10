@@ -7,6 +7,7 @@ struct AgentSession: Identifiable, Equatable, Sendable {
         case claude = "Claude"
         case codex = "Codex"
         case t3 = "T3 Code"
+        case grok = "Grok Bot"
     }
 
     let id: String
@@ -183,7 +184,8 @@ actor AgentActivityReader {
 
     /// Working first, then whichever changed most recently.
     func sessions(now: Date) -> [AgentSession] {
-        (claudeSessions() + codexSessions(now: now) + t3Sessions(now: now)).sorted {
+        let grok = home == FileManager.default.homeDirectoryForCurrentUser ? GrokAgentReader.sessions() : []
+        return (claudeSessions() + codexSessions(now: now) + t3Sessions(now: now) + grok).sorted {
             if $0.isWorking != $1.isWorking { return $0.isWorking }
             if $0.statusSince != $1.statusSince { return $0.statusSince > $1.statusSince }
             return $0.id < $1.id
