@@ -8,6 +8,13 @@ MainActor.assumeIsolated {
         exit(0)
     }
 
+    // Before anything reads a preference: bring this app's settings over from
+    // the bundle id it used to share with the official app. The snapshot and
+    // review modes above have already exited, so only a real launch imports.
+    if Bundle.main.bundleIdentifier == AppIdentity.bundleID {
+        AppIdentity.importLegacySettingsIfNeeded()
+    }
+
     let application = NSApplication.shared
     let applicationDelegate = AppDelegate()
 

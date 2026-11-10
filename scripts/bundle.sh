@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the Swift package and wraps it in build/Droppy.app so macOS treats it as a real app
+# Builds the Swift package and wraps it in "build/Droppy Local.app" so macOS treats it as a real app
 # (status item, LaunchServices registration, Info.plist usage strings).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -7,8 +7,8 @@ cd "$(dirname "$0")/.."
 CONFIG="${1:-release}"
 swift build -c "$CONFIG"
 
-APP="build/Droppy.app"
-rm -rf "$APP"
+APP="build/Droppy Local.app"
+rm -rf "$APP" build/Droppy.app
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp ".build/$CONFIG/DroppyApp" "$APP/Contents/MacOS/DroppyApp"
 cp "Sources/DroppyApp/Resources/Info.plist" "$APP/Contents/Info.plist"

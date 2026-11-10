@@ -123,7 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings(_:)), keyEquivalent: ",")
         settings.target = self
-        submenu("Droppy", [settings, .separator(), NSMenuItem(title: "Quit Droppy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")])
+        submenu(AppIdentity.displayName, [settings, .separator(), NSMenuItem(title: "Quit \(AppIdentity.displayName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")])
         submenu("File", [NSMenuItem(title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")])
         submenu("Edit", [
             NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"),
@@ -255,14 +255,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: 30)
-        item.button?.image = NSImage(systemSymbolName: "square.stack.3d.up", accessibilityDescription: "Droppy")
+        item.button?.image = NSImage(systemSymbolName: "square.stack.3d.up", accessibilityDescription: AppIdentity.displayName)
         item.button?.image?.isTemplate = true
         item.button?.toolTip = "Droppy · ⇧⌘D"
         item.button?.target = self
         item.button?.action = #selector(statusItemClicked)
         statusItem = item
         iconObserver = store.$menuIcon.sink { [weak item] icon in
-            item?.button?.image = NSImage(systemSymbolName: icon.symbol, accessibilityDescription: "Droppy")
+            item?.button?.image = NSImage(systemSymbolName: icon.symbol, accessibilityDescription: AppIdentity.displayName)
             item?.button?.image?.isTemplate = true
         }
     }

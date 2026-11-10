@@ -707,7 +707,7 @@ struct AboutPane: View {
                                 SettingsTile(route: .store, size: 32)
                             }
                             VStack(alignment: .leading, spacing: 1) {
-                                Text("Droppy").font(.system(size: 13, weight: .semibold))
+                                Text(AppIdentity.displayName).font(.system(size: 13, weight: .semibold))
                                 Text("Version \(version)").font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
                             }
                             Spacer()

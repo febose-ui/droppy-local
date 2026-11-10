@@ -668,4 +668,38 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(IslandFinish.dynamic.rawValue, "dynamic")
         XCTAssertEqual(IslandFinish(rawValue: "liquid"), .liquid)
     }
+
+    // MARK: Identity
+
+    func testLegacyImportCopiesOnlyOurKeysOnce() {
+        let defaults = freshDefaults()
+        defaults.set("#123456", forKey: "accentHex")
+        let legacy: [String: Any] = [
+            "accentHex": "#34D399",              // already set here: kept as is
+            "islandFinish": "dynamicGlass",
+            "settings.shelf.size": "Large",
+            "islandNotes.v1": Data([1, 2, 3]),
+            "SUEnableAutomaticChecks": true,     // the official app's own
+            "licenseKey": "not ours",
+            "NSWindow Frame Settings": "0 0 1 1",
+        ]
+        XCTAssertEqual(AppIdentity.importLegacySettingsIfNeeded(into: defaults, legacy: legacy), 3)
+        XCTAssertEqual(defaults.string(forKey: "accentHex"), "#123456")
+        XCTAssertEqual(defaults.string(forKey: "islandFinish"), "dynamicGlass")
+        XCTAssertEqual(defaults.string(forKey: "settings.shelf.size"), "Large")
+        XCTAssertNil(defaults.object(forKey: "licenseKey"))
+        XCTAssertNil(defaults.object(forKey: "SUEnableAutomaticChecks"))
+        // A second launch imports nothing, even if the old domain has changed.
+        XCTAssertEqual(AppIdentity.importLegacySettingsIfNeeded(into: defaults, legacy: ["focusMinutes": 50]), 0)
+        XCTAssertNil(defaults.object(forKey: "focusMinutes"))
+    }
+
+    func testBundleCarriesItsOwnIdentity() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/DroppyApp/Resources/Info.plist")
+        let plist = try XCTUnwrap(NSDictionary(contentsOf: url))
+        XCTAssertEqual(plist["CFBundleIdentifier"] as? String, AppIdentity.bundleID)
+        XCTAssertEqual(plist["CFBundleName"] as? String, AppIdentity.displayName)
+        XCTAssertNotEqual(AppIdentity.bundleID, AppIdentity.legacyBundleID)
+    }
 }
