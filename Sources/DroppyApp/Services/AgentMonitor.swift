@@ -6,6 +6,7 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     enum Tool: String, Sendable {
         case claude = "Claude"
         case codex = "Codex"
+        case t3 = "T3 Code"
     }
 
     let id: String
@@ -21,29 +22,126 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     let statusSince: Date
 }
 
-/// Publishes the running agents. Reading happens on `AgentActivityReader`, off the UI.
+/// What the closed pill and the menu bar say: how many are working, and the
+/// one that changed most recently.
+struct AgentSummary: Equatable {
+    let working: Int
+    let tool: AgentSession.Tool
+    let project: String
+    let task: String
+
+    init?(_ sessions: [AgentSession]) {
+        let working = sessions.filter(\.isWorking)
+        guard let lead = working.first else { return nil }
+        self.working = working.count
+        tool = lead.tool
+        project = lead.project
+        task = lead.activity ?? lead.task
+    }
+}
+
+/// Publishes the running agents. Reading happens on `AgentActivityReader`, off
+/// the UI. One loop polls for the whole app: quickly while the Agents page is
+/// open or something is working, and less and less often when nothing is.
 @MainActor
 final class AgentMonitor: ObservableObject {
     static let shared = AgentMonitor()
 
     @Published private(set) var sessions: [AgentSession] = []
+    /// Changes only when the count or the lead task does, so the pill and
+    /// menu bar don't redraw on every poll.
+    @Published private(set) var summary: AgentSummary?
 
-    private let reader = AgentActivityReader()
+    /// Set by the Agents page while it is on screen.
+    var isPageVisible = false {
+        didSet { if isPageVisible, !oldValue { pollNow() } }
+    }
+
+    private let reader: AgentActivityReader
     private var previewMode = false
+    private var loop: Task<Void, Never>?
+    private var pause: Task<Void, Never>?
+    private var quietPolls = 0
+    private var hasLoaded = false
+
+    init(reader: AgentActivityReader = AgentActivityReader()) {
+        self.reader = reader
+    }
 
     func refresh() async {
         guard !previewMode else { return }
-        let latest = await reader.sessions(now: Date())
+        apply(await reader.sessions(now: Date()))
+    }
+
+    /// Takes a fresh reading, and says so on the pill when an agent finishes.
+    func apply(_ latest: [AgentSession], announce: Bool = true) {
+        let finished = hasLoaded ? Self.finished(from: sessions, to: latest) : []
+        hasLoaded = true
         if latest != sessions { sessions = latest }
+        let newSummary = AgentSummary(latest)
+        if newSummary != summary { summary = newSummary }
+        quietPolls = latest.isEmpty ? quietPolls + 1 : 0
+        guard announce, let done = finished.first else { return }
+        LiveActivityCenter.shared.post(
+            "agents", symbol: "checkmark.circle.fill", tint: "#5EE6B8",
+            title: "\(done.tool.rawValue) finished", detail: done.project, duration: 4
+        )
+    }
+
+    /// Sessions that were working and have now stopped, or gone.
+    static func finished(from old: [AgentSession], to new: [AgentSession]) -> [AgentSession] {
+        let stillWorking = Set(new.filter(\.isWorking).map(\.id))
+        return old.filter { $0.isWorking && !stillWorking.contains($0.id) }
+    }
+
+    /// Seconds until the next reading. Nothing running backs off to a minute.
+    static func pollInterval(working: Int, idle: Int, pageVisible: Bool, quietPolls: Int) -> TimeInterval {
+        if pageVisible { return 3 }
+        if working > 0 { return 5 }
+        if idle > 0 { return 15 }
+        return min(60, 20 + 10 * Double(max(0, quietPolls - 1)))
+    }
+
+    func startBackgroundPolling() {
+        guard loop == nil, !previewMode else { return }
+        loop = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.refresh()
+                let working = self.sessions.filter(\.isWorking).count
+                let delay = Self.pollInterval(
+                    working: working, idle: self.sessions.count - working,
+                    pageVisible: self.isPageVisible, quietPolls: self.quietPolls
+                )
+                let pause = Task<Void, Never> { try? await Task.sleep(for: .seconds(delay)) }
+                self.pause = pause
+                _ = await pause.value
+            }
+        }
+    }
+
+    func stopBackgroundPolling() {
+        loop?.cancel()
+        pause?.cancel()
+        loop = nil
+    }
+
+    /// Cuts the current wait short, for when the page opens.
+    private func pollNow() {
+        pause?.cancel()
+        if loop == nil { Task { await refresh() } }
     }
 
     func seedForPreview(_ items: [AgentSession]) {
         previewMode = true
         sessions = items
+        summary = AgentSummary(items)
     }
 }
 
-/// Reads what Claude Code and Codex record about their sessions. Read-only.
+/// Reads what Claude Code, Codex and T3 Code record about their sessions.
+/// Read-only: files are opened for reading, and T3's database is opened
+/// `immutable`, which takes no lock and writes no journal or shared-memory file.
 actor AgentActivityReader {
     /// A Codex session has no process record, so one counts as around until
     /// its log has been quiet this long.
@@ -73,6 +171,7 @@ actor AgentActivityReader {
     private let home: URL
     private let isAlive: @Sendable (Int32) -> Bool
     private var cache: [URL: (modified: Date, digest: Digest)] = [:]
+    private var t3Cache: (modified: Date, runs: [T3Run])?
 
     init(
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
@@ -84,7 +183,7 @@ actor AgentActivityReader {
 
     /// Working first, then whichever changed most recently.
     func sessions(now: Date) -> [AgentSession] {
-        (claudeSessions() + codexSessions(now: now)).sorted {
+        (claudeSessions() + codexSessions(now: now) + t3Sessions(now: now)).sorted {
             if $0.isWorking != $1.isWorking { return $0.isWorking }
             if $0.statusSince != $1.statusSince { return $0.statusSince > $1.statusSince }
             return $0.id < $1.id
@@ -237,6 +336,95 @@ actor AgentActivityReader {
               let payload = object["payload"] as? [String: Any] else { return }
         if let cwd = payload["cwd"] as? String { digest.project = Self.projectName(cwd) }
         digest.startedAt = Self.date(payload["timestamp"]) ?? Self.date(object["timestamp"])
+    }
+
+    // MARK: T3 Code
+
+    private struct T3Run: Decodable {
+        let id: String
+        let status: String?
+        let provider: String?
+        let requested: String?
+        let completed: String?
+        let title: String?
+        let created: String?
+        let project: String?
+        let root: String?
+    }
+
+    private static let t3Finished: Set<String> = ["completed", "cancelled", "failed", "interrupted"]
+
+    /// T3 keeps its threads and runs in one SQLite file. A thread counts while
+    /// its latest run is unfinished, and for a while after it ends.
+    private func t3Sessions(now: Date) -> [AgentSession] {
+        let database = home.appendingPathComponent(".t3/userdata/statev2.sqlite")
+        guard let modified = (try? database.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else {
+            return []
+        }
+        let runs: [T3Run]
+        if let cached = t3Cache, cached.modified == modified {
+            runs = cached.runs
+        } else {
+            runs = Self.readT3(database, since: now.addingTimeInterval(-86400))
+            t3Cache = (modified, runs)
+        }
+
+        var seen = Set<String>()
+        return runs.compactMap { run -> AgentSession? in
+            // Newest first, so the first row for a thread is its latest run.
+            guard seen.insert(run.id).inserted else { return nil }
+            let finishedAt = Self.date(run.completed)
+            let isWorking = finishedAt == nil && !Self.t3Finished.contains(run.status ?? "")
+            if !isWorking {
+                guard let finishedAt, now.timeIntervalSince(finishedAt) < Self.codexQuietLimit else { return nil }
+            }
+            let requested = Self.date(run.requested) ?? modified
+            let project = run.project ?? run.root.map(Self.projectName) ?? "T3 Code"
+            return AgentSession(
+                id: "t3-\(run.id)",
+                tool: .t3,
+                project: project,
+                task: run.title.flatMap(Self.cleanPrompt) ?? "Working in \(project)",
+                activity: isWorking ? run.provider.map { "Running on \(Self.t3Provider($0))" } : nil,
+                isWorking: isWorking,
+                startedAt: Self.date(run.created) ?? requested,
+                statusSince: isWorking ? requested : (finishedAt ?? requested)
+            )
+        }
+    }
+
+    /// "claudeAgent_cliproxy_exo" reads as "claudeAgent".
+    private static func t3Provider(_ raw: String) -> String {
+        raw.split(separator: "_").first.map(String.init) ?? raw
+    }
+
+    private static func readT3(_ database: URL, since: Date) -> [T3Run] {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let query = """
+        SELECT r.thread_id AS id, r.status AS status, r.provider AS provider, r.requested_at AS requested, \
+        r.completed_at AS completed, t.title AS title, t.created_at AS created, p.title AS project, p.workspace_root AS root \
+        FROM orchestration_v2_projection_runs r \
+        JOIN orchestration_v2_projection_threads t ON t.thread_id = r.thread_id \
+        LEFT JOIN projection_projects p ON p.project_id = t.project_id \
+        WHERE r.requested_at >= '\(formatter.string(from: since))' AND t.deleted_at IS NULL \
+        ORDER BY r.requested_at DESC LIMIT 60;
+        """
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+        process.arguments = ["-json", database.absoluteString + "?immutable=1", query]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return [] }
+        // A healthy read takes milliseconds; never wait on a stuck one.
+        let stop = DispatchWorkItem { if process.isRunning { process.terminate() } }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 4, execute: stop)
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        stop.cancel()
+        guard process.terminationStatus == 0, !data.isEmpty else { return [] }
+        return (try? JSONDecoder().decode([T3Run].self, from: data)) ?? []
     }
 
     // MARK: Shared

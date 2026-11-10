@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import CoreAudio
 import XCTest
 @testable import DroppyApp
@@ -701,5 +702,121 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(plist["CFBundleIdentifier"] as? String, AppIdentity.bundleID)
         XCTAssertEqual(plist["CFBundleName"] as? String, AppIdentity.displayName)
         XCTAssertNotEqual(AppIdentity.bundleID, AppIdentity.legacyBundleID)
+    }
+
+    // MARK: Agents everywhere
+
+    private func agent(_ id: String, _ tool: AgentSession.Tool = .claude, working: Bool, task: String = "Do the thing", activity: String? = nil) -> AgentSession {
+        AgentSession(id: id, tool: tool, project: "droppy", task: task, activity: activity, isWorking: working,
+                     startedAt: Date(timeIntervalSince1970: 1_800_000_000), statusSince: Date(timeIntervalSince1970: 1_800_000_600))
+    }
+
+    func testAgentPollBacksOffWhenNothingRuns() {
+        XCTAssertEqual(AgentMonitor.pollInterval(working: 0, idle: 0, pageVisible: true, quietPolls: 9), 3)
+        XCTAssertEqual(AgentMonitor.pollInterval(working: 2, idle: 1, pageVisible: false, quietPolls: 0), 5)
+        XCTAssertEqual(AgentMonitor.pollInterval(working: 0, idle: 3, pageVisible: false, quietPolls: 0), 15)
+        let quiet = (1...8).map { AgentMonitor.pollInterval(working: 0, idle: 0, pageVisible: false, quietPolls: $0) }
+        XCTAssertEqual(quiet.first, 20)
+        XCTAssertEqual(quiet, quiet.sorted(), "never speeds up while nothing runs")
+        XCTAssertEqual(quiet.last, 60)
+    }
+
+    func testAgentSummaryCountsWorkingAndLeadsWithActivity() {
+        XCTAssertNil(AgentSummary([agent("a", working: false)]))
+        let summary = AgentSummary([
+            agent("a", working: true, task: "Add an agents page", activity: "Editing ShelfPanel.swift"),
+            agent("b", .codex, working: true),
+            agent("c", working: false),
+        ])
+        XCTAssertEqual(summary?.working, 2)
+        XCTAssertEqual(summary?.task, "Editing ShelfPanel.swift")
+        XCTAssertEqual(AgentSummary([agent("b", .t3, working: true, task: "Fix the build")])?.task, "Fix the build")
+    }
+
+    func testAgentMonitorPublishesOnlyRealChanges() {
+        let monitor = AgentMonitor()
+        var summaries = 0
+        let observation = monitor.$summary.dropFirst().sink { _ in summaries += 1 }
+        let first = [agent("a", working: true, activity: "Reading a file")]
+        monitor.apply(first, announce: false)
+        monitor.apply(first, announce: false)
+        XCTAssertEqual(summaries, 1)
+        XCTAssertEqual(monitor.summary?.working, 1)
+        XCTAssertEqual(AgentMonitor.finished(from: first, to: [agent("a", working: false)]).map(\.id), ["a"])
+        XCTAssertEqual(AgentMonitor.finished(from: first, to: []).map(\.id), ["a"])
+        XCTAssertTrue(AgentMonitor.finished(from: first, to: first).isEmpty)
+        withExtendedLifetime(observation) {}
+    }
+
+    func testAgentMenuReadsWell() {
+        let long = agent("a", working: true, task: String(repeating: "word ", count: 30), activity: "Running a command")
+        let title = AgentMenuBarItem.title(for: long)
+        XCTAssertTrue(title.hasPrefix("Claude \u{00B7} droppy \u{2014} word"))
+        XCTAssertTrue(title.hasSuffix("\u{2026}"))
+        XCTAssertLessThan(title.count, 80)
+        let now = Date(timeIntervalSince1970: 1_800_000_600 + 252)
+        XCTAssertEqual(AgentMenuBarItem.subtitle(for: long, now: now), "Running a command \u{00B7} working 4m")
+        XCTAssertEqual(AgentMenuBarItem.subtitle(for: agent("b", working: false), now: now), "Idle 4m")
+        XCTAssertEqual(AgentMenuBarItem.headline([long, agent("b", working: false)]), "1 working \u{00B7} 1 idle")
+    }
+
+    func testPillMakesRoomForAWorkingAgent() {
+        let store = DroppyStore(defaults: freshDefaults())
+        store.notes = []
+        let plain = store.compactExtraWidth(hasPhysicalNotch: true, isPlaying: false)
+        XCTAssertGreaterThan(store.compactExtraWidth(hasPhysicalNotch: true, isPlaying: false, agentsWorking: true), plain)
+        // Music keeps its own width: the artwork and waveform outrank the agents.
+        XCTAssertEqual(store.compactExtraWidth(hasPhysicalNotch: true, isPlaying: true, agentsWorking: true),
+                       store.compactExtraWidth(hasPhysicalNotch: true, isPlaying: true))
+    }
+
+    func testT3CodeRunsAreReadWithoutTouchingItsDatabase() async throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("droppy-t3-\(UUID().uuidString)", isDirectory: true)
+        let folder = home.appendingPathComponent(".t3/userdata", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let database = folder.appendingPathComponent("statev2.sqlite")
+
+        let now = Date()
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        func stamp(_ minutesAgo: Double) -> String { formatter.string(from: now.addingTimeInterval(-minutesAgo * 60)) }
+        let setup = """
+        CREATE TABLE projection_projects (project_id TEXT, title TEXT, workspace_root TEXT);
+        CREATE TABLE orchestration_v2_projection_threads (thread_id TEXT, project_id TEXT, title TEXT, created_at TEXT, deleted_at TEXT);
+        CREATE TABLE orchestration_v2_projection_runs (run_id TEXT, thread_id TEXT, status TEXT, provider TEXT, requested_at TEXT, completed_at TEXT);
+        INSERT INTO projection_projects VALUES ('p1', 'chalktutor', '/Users/x/chalktutor');
+        INSERT INTO orchestration_v2_projection_threads VALUES ('t1', 'p1', 'Fix the login form', '\(stamp(90))', NULL);
+        INSERT INTO orchestration_v2_projection_threads VALUES ('t2', 'p1', 'Old finished thread', '\(stamp(300))', NULL);
+        INSERT INTO orchestration_v2_projection_threads VALUES ('t3', NULL, 'Just finished', '\(stamp(40))', NULL);
+        INSERT INTO orchestration_v2_projection_threads VALUES ('t4', 'p1', 'Deleted', '\(stamp(40))', '\(stamp(1))');
+        INSERT INTO orchestration_v2_projection_runs VALUES ('r1', 't1', 'completed', 'opencode', '\(stamp(60))', '\(stamp(55))');
+        INSERT INTO orchestration_v2_projection_runs VALUES ('r2', 't1', 'running', 'claudeAgent_proxy', '\(stamp(3))', NULL);
+        INSERT INTO orchestration_v2_projection_runs VALUES ('r3', 't2', 'completed', 'opencode', '\(stamp(200))', '\(stamp(190))');
+        INSERT INTO orchestration_v2_projection_runs VALUES ('r4', 't3', 'completed', 'opencode', '\(stamp(9))', '\(stamp(2))');
+        INSERT INTO orchestration_v2_projection_runs VALUES ('r5', 't4', 'running', 'opencode', '\(stamp(2))', NULL);
+        """
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+        process.arguments = [database.path, setup]
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0)
+        let before = try Data(contentsOf: database)
+
+        let reader = AgentActivityReader(home: home, isAlive: { _ in false })
+        let sessions = await reader.sessions(now: now)
+        XCTAssertEqual(sessions.map(\.id), ["t3-t1", "t3-t3"], "working first; the stale and deleted threads are left out")
+        XCTAssertEqual(sessions[0].tool, .t3)
+        XCTAssertTrue(sessions[0].isWorking)
+        XCTAssertEqual(sessions[0].project, "chalktutor")
+        XCTAssertEqual(sessions[0].task, "Fix the login form")
+        XCTAssertEqual(sessions[0].activity, "Running on claudeAgent")
+        XCTAssertFalse(sessions[1].isWorking)
+        XCTAssertEqual(sessions[1].project, "T3 Code")
+
+        // Read-only: same bytes, and no journal, WAL or shared-memory file beside it.
+        XCTAssertEqual(try Data(contentsOf: database), before)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), ["statev2.sqlite"])
     }
 }

@@ -86,6 +86,17 @@ enum SnapshotRenderer {
                          activity: nil, isWorking: false,
                          startedAt: agentsNow.addingTimeInterval(-7400), statusSince: agentsNow.addingTimeInterval(-540)),
         ])
+        // The closed pill with agents working: count and the latest task.
+        island.isExpanded = false
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }),
+            size: CGSize(
+                width: geometry.compactFrame.width + store.compactExtraWidth(hasPhysicalNotch: geometry.hasPhysicalNotch, isPlaying: false, agentsWorking: true),
+                height: geometry.compactFrame.height
+            ),
+            to: url.appendingPathComponent("notch-compact-agents.png")
+        )
+        island.isExpanded = true
 
         // Render newly added tool and screenshot views
         for tool in NotchHUDView.ToolView.allCases {

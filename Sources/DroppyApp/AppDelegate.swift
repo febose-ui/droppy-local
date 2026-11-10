@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// in the background: the pointer checks ran seconds late, so hovering the
     /// notch seemed to do nothing.
     private var noNap: NSObjectProtocol?
+    private let agentMenuBarItem = AgentMenuBarItem()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         noNap = ProcessInfo.processInfo.beginActivity(
@@ -47,6 +48,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         NSApp.setActivationPolicy(.accessory)
         setupPanels()
+        // The agents show on the pill and in the menu bar, so they are read
+        // for the whole app, not only while their page is open.
+        agentMenuBarItem.onOpenAgents = { [weak self] in self?.openAgents() }
+        agentMenuBarItem.start()
+        AgentMonitor.shared.startBackgroundPolling()
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(screensChanged),
@@ -200,6 +206,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openIsland() {
         activeNotchPanel?.setExpanded(true)
+    }
+
+    private func openAgents() {
+        activeNotchPanel?.open(at: .agents)
     }
 
     @objc private func screensChanged() {

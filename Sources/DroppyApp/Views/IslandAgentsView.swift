@@ -33,12 +33,8 @@ struct IslandAgentsView: View {
                 }
             }
         )
-        .task {
-            while !Task.isCancelled {
-                await monitor.refresh()
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
-            }
-        }
+        .onAppear { monitor.isPageVisible = true }
+        .onDisappear { monitor.isPageVisible = false }
     }
 
     @ViewBuilder

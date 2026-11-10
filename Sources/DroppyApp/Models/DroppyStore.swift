@@ -93,13 +93,14 @@ final class DroppyStore: ObservableObject {
 
     /// Must follow the left wing's priority in `IslandCompactPill`: player,
     /// then the charging badge, then the pinned note, then battery / clock.
-    func compactExtraWidth(hasPhysicalNotch: Bool, isPlaying: Bool, isLive: Bool = false) -> CGFloat {
+    func compactExtraWidth(hasPhysicalNotch: Bool, isPlaying: Bool, isLive: Bool = false, agentsWorking: Bool = false) -> CGFloat {
         if isLive { return hasPhysicalNotch ? 240 : 180 }
         if isPlaying { return hasPhysicalNotch ? 168 : 96 }
         if SystemStatsService.shared.isChargingHUDActive {
             return hasPhysicalNotch ? 240 : 180
         }
-        return pinnedNote != nil ? 320 : (hasPhysicalNotch ? 168 : 96)
+        // A working agent's task needs the same room as a pinned note.
+        return pinnedNote != nil || agentsWorking ? 320 : (hasPhysicalNotch ? 168 : 96)
     }
 
     private let defaults: UserDefaults

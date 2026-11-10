@@ -59,6 +59,7 @@ final class NotchPanel: NSPanel {
     private var statsObserver: AnyCancellable?
     private var screenshotObserver: AnyCancellable?
     private var liveObserver: AnyCancellable?
+    private var agentsObserver: AnyCancellable?
 
     /// Room for `ScreenshotHUDView` (64pt tall plus its shadow) below the notch.
     static let screenshotHUDSize = NSSize(width: 480, height: 86)
@@ -165,6 +166,15 @@ final class NotchPanel: NSPanel {
             }
 
         liveObserver = LiveActivityCenter.shared.$current
+            .map { $0 != nil }
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self, !self.island.isPanelMounted else { return }
+                self.updateGeometry(animated: true)
+            }
+
+        agentsObserver = AgentMonitor.shared.$summary
             .map { $0 != nil }
             .removeDuplicates()
             .receive(on: RunLoop.main)
@@ -555,7 +565,7 @@ final class NotchPanel: NSPanel {
 
         // The compact pill always reaches past the notch so its content can sit on
         // either side of the camera housing, rather than underneath it.
-        let extra = store.compactExtraWidth(hasPhysicalNotch: geometry.hasPhysicalNotch, isPlaying: NowPlayingService.shared.isPlaying, isLive: LiveActivityCenter.shared.isShown(on: display))
+        let extra = store.compactExtraWidth(hasPhysicalNotch: geometry.hasPhysicalNotch, isPlaying: NowPlayingService.shared.isPlaying, isLive: LiveActivityCenter.shared.isShown(on: display), agentsWorking: AgentMonitor.shared.summary != nil && SettingsKey.bool("settings.live.agents", default: true))
         let pillSize = CGSize(width: geometry.compactFrame.width + extra, height: geometry.compactFrame.height)
         if island.compactSize != pillSize { island.compactSize = pillSize }
 

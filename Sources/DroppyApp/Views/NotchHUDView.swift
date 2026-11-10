@@ -63,6 +63,7 @@ struct NotchHUDView: View {
     /// A place to open at, for shortcuts and the menu bar.
     enum Destination: Equatable {
         case clipboard
+        case agents
         case shelf(ShelfPage)
     }
 
@@ -155,6 +156,7 @@ struct NotchHUDView: View {
             guard let destination else { return }
             switch destination {
             case .clipboard: tab = .clipboard
+            case .agents: tab = .agents
             case .shelf: if shelfEnabled { tab = .shelf }
             }
             island.lastInteraction = Date()
@@ -192,7 +194,13 @@ struct NotchHUDView: View {
                     removal: .opacity.combined(with: .scale(scale: 0.95))
                 ))
         } else {
-            IslandCompactPill(store: store, geometry: geometry, onExpand: onExpand) {
+            IslandCompactPill(
+                store: store, geometry: geometry, onExpand: onExpand,
+                onOpenAgents: {
+                    tab = .agents
+                    onExpand(true)
+                }
+            ) {
                 tab = .notes
                 onExpand(true)
             }
@@ -454,12 +462,15 @@ private struct IslandCompactPill: View {
     @ObservedObject var store: DroppyStore
     let geometry: NotchGeometry
     let onExpand: (Bool) -> Void
+    var onOpenAgents: () -> Void = {}
     let onOpenNotes: () -> Void
     @ObservedObject private var player = NowPlayingService.shared
     @ObservedObject private var pomodoro = PomodoroTimer.shared
     @ObservedObject private var calendar = CalendarService.shared
     @ObservedObject private var stats = SystemStatsService.shared
     @ObservedObject private var live = LiveActivityCenter.shared
+    @ObservedObject private var agents = AgentMonitor.shared
+    @AppStorage("settings.live.agents") private var showAgents = true
     @State private var pillHovering = false
 
     var body: some View {
@@ -467,8 +478,10 @@ private struct IslandCompactPill: View {
             let wing = max(38, (proxy.size.width - geometry.compactFrame.width) / 2)
             let pinned = store.pinnedNote
             let activity = live.isShown(on: geometry.screen) ? live.current : nil
+            let working = showAgents ? agents.summary : nil
             let leftID = activity != nil ? "live\(activity!.id)" : player.isPlaying ? "music"
                 : stats.isChargingHUDActive ? "charging"
+                : working != nil ? "agents"
                 : pinned != nil ? "note"
                 : (stats.battery.hasBattery ? "battery" : "notes")
             let rightID = activity != nil ? "live\(activity!.id)" : pomodoro.isRunning ? "focus" : "cal"
@@ -502,6 +515,26 @@ private struct IslandCompactPill: View {
                                 .foregroundStyle(.white.opacity(0.86))
                                 .lineLimit(1)
                         }
+                    } else if let working {
+                        // How many agents are working and what the latest is on.
+                        Button(action: onOpenAgents) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "sparkles")
+                                    .font(.system(size: 8, weight: .bold))
+                                    .foregroundStyle(DroppyUI.mint)
+                                Text("\(working.working)")
+                                    .font(DroppyUI.font(9.5, .semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.white)
+                                Text(working.task)
+                                    .font(DroppyUI.font(9))
+                                    .foregroundStyle(DroppyUI.textSecondary)
+                                    .lineLimit(1)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(DroppyPressStyle())
+                        .help("\(working.working) working \u{00B7} \(working.tool.rawValue) in \(working.project)")
                     } else if let pinned {
                         Button(action: onOpenNotes) {
                             HStack(spacing: 4) {
