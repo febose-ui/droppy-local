@@ -715,8 +715,8 @@ final class SettingsTests: XCTestCase {
 
     func testAgentPollBacksOffWhenNothingRuns() {
         XCTAssertEqual(AgentMonitor.pollInterval(working: 0, idle: 0, pageVisible: true, quietPolls: 9), 3)
-        XCTAssertEqual(AgentMonitor.pollInterval(working: 2, idle: 1, pageVisible: false, quietPolls: 0), 5)
-        XCTAssertEqual(AgentMonitor.pollInterval(working: 0, idle: 3, pageVisible: false, quietPolls: 0), 15)
+        XCTAssertEqual(AgentMonitor.pollInterval(working: 2, idle: 1, pageVisible: false, quietPolls: 0), 10)
+        XCTAssertEqual(AgentMonitor.pollInterval(working: 0, idle: 3, pageVisible: false, quietPolls: 0), 30)
         let quiet = (1...8).map { AgentMonitor.pollInterval(working: 0, idle: 0, pageVisible: false, quietPolls: $0) }
         XCTAssertEqual(quiet.first, 20)
         XCTAssertEqual(quiet, quiet.sorted(), "never speeds up while nothing runs")

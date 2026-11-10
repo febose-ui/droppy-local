@@ -180,7 +180,7 @@ final class LiveActivityCenter: ObservableObject {
             // Seen from the background; the last value lives with the closure so
             // an unchanged flag never touches the main thread.
             let last = TickerMemory(capsLock)
-            capsTicker = BackgroundTicker(label: "droppy.live.capslock", interval: 0.3, leeway: 0.1) { [weak self] in
+            capsTicker = BackgroundTicker(label: "droppy.live.capslock", interval: 2, leeway: 0.5) { [weak self] in
                 let on = Self.capsLockIsOn()
                 guard on != last.value else { return }
                 last.value = on

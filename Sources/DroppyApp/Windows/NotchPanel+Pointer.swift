@@ -9,7 +9,7 @@ extension NotchPanel {
     /// Far from the notch the pointer is followed by its move events; this slow
     /// tick only catches anything they miss. Near it, or with the island open,
     /// the fast tick runs the hover dwell and auto-collapse.
-    static let idlePointerInterval: TimeInterval = 2
+    static let idlePointerInterval: TimeInterval = 30
     static let activePointerInterval: TimeInterval = 0.04
     static let pointerGrace: TimeInterval = 5
     /// A short rest on the notch, so brushing past doesn't flash it open.

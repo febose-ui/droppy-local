@@ -194,6 +194,8 @@ final class BasketController {
     private let dragBoard = NSPasteboard(name: .drag)
     private var lastChange: Int
     private var idleTicker: BackgroundTicker?
+    private var dragMonitors: [Any] = []
+    private var lastDragProbe: TimeInterval = 0
     private var dragTimer: Timer?
     private var detector = ShakeDetector(minimumTravel: 60)
 
@@ -229,21 +231,35 @@ final class BasketController {
             if panel.model.store !== store { panel.model.store = store }
         }
         if SettingsKey.bool(SettingsKey.basketEnabled, default: true) {
-            guard idleTicker == nil else { return }
+            guard idleTicker == nil, dragMonitors.isEmpty else { return }
             lastChange = dragBoard.changeCount
-            // Checked in the background: the main thread hears only about a
-            // held button with something new on the drag pasteboard.
-            let seen = TickerMemory(lastChange)
-            idleTicker = BackgroundTicker(label: "droppy.basket.drag", interval: 0.25, leeway: 0.05) { [weak self] in
-                guard NSEvent.pressedMouseButtons & 1 != 0 else { return }
-                let change = NSPasteboard(name: .drag).changeCount
-                guard change != seen.value else { return }
-                seen.value = change
-                Task { @MainActor in self?.checkForDrag() }
+            let mask: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseDragged]
+            let handler: (NSEvent) -> Void = { [weak self] _ in
+                onMain {
+                    guard let self else { return }
+                    let now = ProcessInfo.processInfo.systemUptime
+                    guard now - self.lastDragProbe >= 0.1 else { return }
+                    self.lastDragProbe = now
+                    self.checkForDrag()
+                }
+            }
+            let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: handler)
+            if let global { dragMonitors.append(global) }
+            if let local = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { handler($0); return $0 }) {
+                dragMonitors.append(local)
+            }
+            // Only fall back to sampling when the global mouse monitor failed.
+            if global == nil {
+                idleTicker = BackgroundTicker(label: "droppy.basket.drag", interval: 2, leeway: 0.5) { [weak self] in
+                    guard NSEvent.pressedMouseButtons & 1 != 0 else { return }
+                    Task { @MainActor in self?.checkForDrag() }
+                }
             }
         } else {
             idleTicker?.cancel()
             idleTicker = nil
+            dragMonitors.forEach(NSEvent.removeMonitor)
+            dragMonitors.removeAll()
             endDrag()
             panels.forEach { $0.dismiss() }
         }

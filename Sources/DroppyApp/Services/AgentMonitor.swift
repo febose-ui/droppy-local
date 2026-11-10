@@ -72,7 +72,7 @@ final class AgentMonitor: ObservableObject {
 
     func refresh() async {
         guard !previewMode else { return }
-        apply(await reader.sessions(now: Date()))
+        apply(await reader.sessions(now: Date(), pageVisible: isPageVisible))
     }
 
     /// Takes a fresh reading, and says so on the pill when an agent finishes.
@@ -99,8 +99,8 @@ final class AgentMonitor: ObservableObject {
     /// Seconds until the next reading. Nothing running backs off to a minute.
     static func pollInterval(working: Int, idle: Int, pageVisible: Bool, quietPolls: Int) -> TimeInterval {
         if pageVisible { return 3 }
-        if working > 0 { return 5 }
-        if idle > 0 { return 15 }
+        if working > 0 { return 10 }
+        if idle > 0 { return 30 }
         return min(60, 20 + 10 * Double(max(0, quietPolls - 1)))
     }
 
@@ -170,6 +170,8 @@ actor AgentActivityReader {
         let name: String?
     }
 
+    private var grokReadAt: Date?
+    private var grokCache: [AgentSession] = []
     private let home: URL
     private let isAlive: @Sendable (Int32) -> Bool
     private var cache: [URL: (modified: Date, digest: Digest)] = [:]
@@ -184,8 +186,16 @@ actor AgentActivityReader {
     }
 
     /// Working first, then whichever changed most recently.
-    func sessions(now: Date) -> [AgentSession] {
-        let grok = home == FileManager.default.homeDirectoryForCurrentUser ? GrokAgentReader.sessions() : []
+    func sessions(now: Date, pageVisible: Bool = false) -> [AgentSession] {
+        var grok: [AgentSession] = []
+        if home == FileManager.default.homeDirectoryForCurrentUser {
+            let interval: TimeInterval = grokCache.contains(where: \.isWorking) ? 10 : 60
+            if pageVisible || grokReadAt == nil || now.timeIntervalSince(grokReadAt!) >= interval {
+                grokCache = GrokAgentReader.sessions()
+                grokReadAt = now
+            }
+            grok = grokCache
+        }
         return Self.uniqueSessions(claudeSessions() + codexSessions(now: now) + t3Sessions(now: now) + grok).sorted {
             if $0.isWorking != $1.isWorking { return $0.isWorking }
             if $0.statusSince != $1.statusSince { return $0.statusSince > $1.statusSince }

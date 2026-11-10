@@ -147,7 +147,7 @@ final class SystemStatsService: ObservableObject {
 
     /// Open island: a sample every `pollInterval`. Closed: only the pill's
     /// battery and the background history need it, so far less often.
-    static let idlePollInterval: TimeInterval = 10
+    static let idlePollInterval: TimeInterval = 60
 
     /// One reading of the machine, taken off the main thread.
     struct Sample: @unchecked Sendable {
