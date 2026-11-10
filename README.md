@@ -59,8 +59,10 @@ or computer takeover is shown as idle, rather than counted as active work.
 
 Settings has no account service. The header opens About; the former account
 and droplet Delete controls were removed. Clipboard sync uses iCloud Drive
-(text only), and Lyrics can be installed locally. Other supported built-ins
-open their pages; unsupported store entries are disabled rather than installed.
+(text only), and Lyrics has explicit Install/Remove actions. Removing it
+cancels its request and clears its cache immediately. Other supported built-ins
+use Open; unsupported store entries (including per-app Audio Control) are
+disabled rather than labelled installed.
 These are limitations, not completed account or third-party store services.
 
 Website assets and node_modules are ignored, but remain on disk for local

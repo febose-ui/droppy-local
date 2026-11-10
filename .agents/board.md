@@ -4,7 +4,6 @@
 
 | Agent | Claimed at | Files | Work |
 | --- | --- | --- | --- |
-| Codex | 2026-11-10 15:47 | Services/AgentMonitor.swift, Services/GrokAgentReader.swift, Views/IslandAgentsView.swift, Views/Settings/DropletStorePane.swift, Tests/DroppyAppTests/GrokAgentTests.swift, README.md, AGENTS.md | Remaining local integrations |
 
 ## Handoff log
 
@@ -180,3 +179,5 @@
 - Added `Services/GrokAgentReader.swift`: bounded, read-only PostgreSQL query through local OS-user trust; no application tokens. Integrated background polling, pill/menu summary and empty-state wording. Waiting-input/takeover runs are idle.
 - Debug/release suites: 120/120 each, 0 failures. Live read-only query succeeds (0 active/recent runs); temporary-home reader fixtures do not touch live PostgreSQL. Bundle result follows.
 - Account/delete-account services and third-party plugin installation have no backend, package format, runtime or service contract in this clone. They remain unsupported; no placeholder account or download success was added.
+- Store follow-up: built-ins now say Open, Lyrics says Install/Remove and immediately cancels fetching/clears cached lines on removal, and unimplemented per-app Audio Control is no longer labelled installed. Debug/release tests both 120/120 with 0 failures.
+- Release bundles succeeded after both changes (`scripts/bundle.sh`); no live keyboard/pointer automation. Grok integration committed as fcfd091; store action follow-up committed separately. Released claim after stopping.

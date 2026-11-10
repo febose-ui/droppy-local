@@ -52,7 +52,7 @@ struct DropletItem: Identifiable {
         case "System Stats": .page(.stats)
         case "Notes": .page(.notes)
         case "Converter", "OCR": .pane(.converter)
-        case "Audio Control": .pane(.audioControl)
+        case "Audio Control": .unavailable
         case "Lyrics": .toggle(key: LyricsService.enabledKey, note: "Lines come from lrclib.net, which is sent the song and artist")
         default: .unavailable
         }
@@ -237,6 +237,14 @@ private struct DropletRow: View {
         }
     }
 
+    private var actionLabel: String {
+        switch item.availability {
+        case .page, .pane: "Open"
+        case .toggle: isInstalled ? "Remove" : "Install"
+        case .unavailable: "Not in this build"
+        }
+    }
+
     private func open() {
         switch item.availability {
         case .page(let tab):
@@ -245,7 +253,8 @@ private struct DropletRow: View {
             model.go(route)
         case .toggle(_, let note):
             lyricsOn.toggle()
-            model.show(lyricsOn ? "\(item.name) on. \(note)." : "\(item.name) off")
+            LyricsService.shared.settingsChanged()
+            model.show(lyricsOn ? "\(item.name) installed. \(note)." : "\(item.name) removed")
         case .unavailable:
             break
         }
@@ -287,7 +296,7 @@ private struct DropletRow: View {
                         Image(systemName: isInstalled ? "checkmark.circle.fill" : "arrow.down.circle.fill")
                             .font(.system(size: 11))
                             .foregroundStyle(isInstalled ? Color(hex: "#34C759") : Color(hex: "#F08A24"))
-                        Text(isInstalled ? "Installed" : "Install")
+                        Text(actionLabel)
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(SettingsMetrics.secondary)
                     }
