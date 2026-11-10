@@ -75,3 +75,14 @@
 - These commits follow v1.0.0; do not move its tag. Previous idle CSVs are measurements of that tagged release, not of later capture changes. Native status placement and physical Caps remain limited as recorded in release-validation.md.
 
 - Programmatic panel opens must call `NapGate.hold` and start the active pointer cadence immediately; waiting for the idle pointer timer can take 30s. Unmount re-evaluates the pointer to release/back off. The IslandReview fixture prints immediate open/reopen activity holds and uses only volatile shelf-size overrides plus a temporary domain; it must never write/remove the owner’s saved size.
+
+## Opt-in live-input validation (2026-11-10)
+
+`ValidationRecorder` writes only with `DROPPY_VALIDATION_LOG`; ordered JSONL on a utility queue records startup milliseconds, actual ShortcutAction callbacks, Caps Lock changes and accepted/loaded drop providers. No clip contents, filenames or prompts. New logs use 0600; the regression checks ordering and permissions. The base/agents JSON files remain separate identity/registration/status diagnostics. Warm launch measured menu-ready 20ms, startup-ready 283ms; not a cold-start guarantee. Main menu setup now precedes panels so its first framework load finishes before the island is presented. Keep the standard Edit menu: even a no-Edit AppKit probe loaded WritingToolsUI.
+
+
+## Opt-in delivery tracing (2026-11-10)
+
+- `Services/ValidationRecorder.swift` appends ordered JSON events on a utility queue only with `DROPPY_VALIDATION_LOG`. Startup menu setup precedes panel presentation. Main-menu framework loading still occurs; no private Writing Tools workaround is used.
+- `AppDelegate.performShortcut`, `LiveActivityCenter.capsLockChanged` and `ShelfTrayStore.accept` record delivered actions/state changes/provider acceptance without contents or filenames. Registration and automation-request success are distinct from delivery. `ValidationRecorderTests` checks ordering, JSON and 0600 permissions for new files.
+- Warm installed launch: menu setup 20ms, startup-ready 283ms. Debug/release 139/139 each; install/signature and official preference fingerprint checked. Physical input and cross-app drag remain unverified; use tests and offscreen renders under the current no-pointer/keyboard instruction.

@@ -98,9 +98,11 @@ final class ShelfTrayStore: ObservableObject {
     func accept(_ providers: [NSItemProvider]) -> Bool {
         let files = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
         guard !files.isEmpty else { return false }
+        ValidationRecorder.event("drop-accepted", fields: ["store": key, "providers": String(files.count)])
         for provider in files {
             _ = provider.loadObject(ofClass: URL.self) { [weak self] url, _ in
                 guard let url else { return }
+                ValidationRecorder.event("drop-loaded")
                 Task { @MainActor in self?.add([url]) }
             }
         }

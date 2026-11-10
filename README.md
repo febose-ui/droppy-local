@@ -85,9 +85,32 @@ Clipboard capture reads promised data, converts images and writes its cache on
 a serialized worker. Pending captures respect clear/removal and retain capture
 time when ordering history. Cache deletion is confined to its exact directory.
 
+Opt-in interaction tracing is available by quitting this local app, then launching:
+
+```bash
+open --env DROPPY_VALIDATION_LOG=/tmp/droppy-validation.json "/Applications/Droppy Local.app"
+```
+
+The base file records bundle identity and hotkey registration; `.agents.json`
+records the status item; `.events.jsonl` records startup timings, delivered
+shortcut callbacks, Caps Lock transitions and accepted/loaded drop providers.
+Events are serialized off-main into a new mode-0600 file. They omit clipboard
+contents, file names and agent prompts. Normal launches perform no event-log IO.
+Registration success alone does not prove delivery of a physical keypress.
+
 Main-run-loop turns over 100 ms emit signposts and append to
 `~/Library/Logs/DroppyLocal/hangs.log`. This observer adds no timer. For an
 unrecovered hang, `DROPPY_WATCHDOG_PINGS=1` enables the optional 1 Hz watchdog.
+
+For opt-in delivery diagnostics, launch the installed app with
+`open --env DROPPY_VALIDATION_LOG=/tmp/droppy-validation.json "/Applications/Droppy Local.app"`
+after quitting the local instance. The base JSON records identity and hotkey
+registration; `.agents.json` records status-item layout; `.events.jsonl` records
+startup timing, delivered shortcut actions, Caps Lock changes and accepted shelf
+drop providers. Events contain no clipboard text, file names or agent prompts.
+They are written on a utility queue; ordinary launches do no event-log file IO.
+Registration success alone does not verify physical key delivery.
+
 
 ```bash
 DROPPY_SNAPSHOT_DIR=/tmp/droppy-snapshots swift run DroppyApp

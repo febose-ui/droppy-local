@@ -46,6 +46,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         NSApp.setActivationPolicy(.accessory)
+        let startupBegan = ProcessInfo.processInfo.systemUptime
+        let menuBegan = startupBegan
+        setupMainMenu()
+        ValidationRecorder.event("startup-menu-ready", fields: ["milliseconds": String((ProcessInfo.processInfo.systemUptime - menuBegan) * 1000)])
         setupPanels()
         // The agents show on the pill and in the menu bar, so they are read
         // for the whole app, not only while their page is open.
@@ -78,7 +82,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let raw = note.userInfo?["tab"] as? String, let tab = NotchHUDView.Tab(rawValue: raw) else { return }
             Task { @MainActor in self?.activeNotchPanel?.open(at: .page(tab)) }
         }
-        setupMainMenu()
         setupHotkeys()
         startDisplaySync()
         showIntroIfNeeded()
@@ -93,6 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if ProcessInfo.processInfo.environment["DROPPY_OPEN_SETTINGS"] != nil {
             openSettings()
         }
+        ValidationRecorder.event("startup-ready", fields: ["milliseconds": String((ProcessInfo.processInfo.systemUptime - startupBegan) * 1000)])
         // Review only: opens the shelf and holds it open for a capture.
         if ProcessInfo.processInfo.environment["DROPPY_OPEN_SHELF"] != nil, let panel = activeNotchPanel {
             panel.island.lastInteraction = .distantFuture
@@ -312,6 +316,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func performShortcut(_ action: ShortcutAction) {
+        ValidationRecorder.event("shortcut", fields: ["action": action.rawValue])
         switch action {
         case .toggleIsland: activeNotchPanel?.toggle()
         case .shelfNowPlaying: activeNotchPanel?.open(at: .shelf(.nowPlaying))

@@ -195,6 +195,7 @@ final class LiveActivityCenter: ObservableObject {
     private func capsLockChanged(_ on: Bool) {
         guard on != capsLock else { return }
         capsLock = on
+        ValidationRecorder.event("caps-lock", fields: ["on": String(on)])
         post("capsLock", symbol: on ? "capslock.fill" : "capslock", tint: on ? "#34D399" : "#8E8E93", title: "Caps Lock", detail: on ? "On" : "Off")
     }
 
