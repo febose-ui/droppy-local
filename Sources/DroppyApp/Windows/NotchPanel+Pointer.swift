@@ -122,7 +122,7 @@ extension NotchPanel {
 
     /// Room around the open island that still counts as on it, so a pointer
     /// that wobbles just past an edge while moving between controls stays put.
-    static let leaveMargin: CGFloat = 14
+    nonisolated static let leaveMargin: CGFloat = 14
     /// Collapse delay when the Shelf pane's slider was never moved.
     static let defaultCollapseDelay: TimeInterval = 0.5
 

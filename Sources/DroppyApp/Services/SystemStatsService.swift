@@ -324,14 +324,19 @@ final class SystemStatsService: ObservableObject {
     private func schedulePowerSourceMonitoring() {
         guard powerRunLoopSource == nil else { return }
         let loop = CFRunLoopGetCurrent()
-        let context = UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
+        // The callback holds a weak box, never the service itself: a service
+        // freed while its source was still registered (tests make several)
+        // crashed the next time the power state changed.
+        let box = WeakStatsBox(self)
+        let context = UnsafeMutableRawPointer(Unmanaged.passRetained(box).toOpaque())
         guard let source = IOPSNotificationCreateRunLoopSource({ info in
             guard let info else { return }
-            let service = Unmanaged<SystemStatsService>.fromOpaque(info).takeUnretainedValue()
+            let box = Unmanaged<WeakStatsBox>.fromOpaque(info).takeUnretainedValue()
             Task { @MainActor in
-                service.handlePowerChange()
+                box.service?.handlePowerChange()
             }
         }, context)?.takeRetainedValue() else {
+            Unmanaged<WeakStatsBox>.fromOpaque(context).release()
             return
         }
         CFRunLoopAddSource(loop, source, .commonModes)
@@ -447,4 +452,10 @@ final class SystemStatsService: ObservableObject {
         guard total > 0 else { return 0 }
         return (userDiff + sysDiff + niceDiff) / total
     }
+}
+
+/// What the power-source callback holds on to.
+private final class WeakStatsBox: @unchecked Sendable {
+    weak var service: SystemStatsService?
+    init(_ service: SystemStatsService) { self.service = service }
 }

@@ -75,6 +75,37 @@ final class NowPlayingService: ObservableObject {
             }
             Task { @MainActor in self?.refresh() }
         }
+
+        // Both players announce track and play/pause changes, so those show at
+        // once and the poll only has to keep the elapsed time moving.
+        for name in ["com.apple.Music.playerInfo", "com.spotify.client.PlaybackStateChanged"] {
+            playerObservers.append(DistributedNotificationCenter.default().addObserver(
+                forName: Notification.Name(name), object: nil, queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in self?.refresh() }
+            })
+        }
+    }
+
+    private var playerObservers: [NSObjectProtocol] = []
+    /// What is on screen showing the elapsed time (open island, floating player).
+    private var watchers: Set<String> = []
+
+    /// Called as views that show the scrubber appear and go away.
+    func setWatched(_ key: String, _ watched: Bool) {
+        let before = watchers.isEmpty
+        if watched { watchers.insert(key) } else { watchers.remove(key) }
+        guard before != watchers.isEmpty else { return }
+        adjustPolling()
+        if watched { refresh() }
+    }
+
+    /// The poll interval for a state. Track and play/pause changes arrive as
+    /// notifications, so only a visible scrubber needs the fast poll.
+    nonisolated static func pollInterval(hasSource: Bool, isPlaying: Bool, watched: Bool) -> TimeInterval {
+        guard hasSource else { return 30 }
+        guard isPlaying else { return 15 }
+        return watched ? 1.5 : 8
     }
 
     /// Adaptive polling: fast while playing, slow while paused, very slow when idle.
@@ -90,7 +121,7 @@ final class NowPlayingService: ObservableObject {
 
     private func adjustPolling() {
         guard automaticallyPoll else { return }
-        let next: TimeInterval = source == nil ? 10 : (isPlaying ? 1.5 : 4)
+        let next = Self.pollInterval(hasSource: source != nil, isPlaying: isPlaying, watched: !watchers.isEmpty)
         if abs(next - pollInterval) > 0.1 {
             schedule(next)
         }
@@ -230,10 +261,16 @@ final class NowPlayingService: ObservableObject {
             end tell
             """
             execute(script, reportsErrors: false) { [weak self] result in
-                defer { try? FileManager.default.removeItem(atPath: path) }
-                guard let self, result == "ok", self.queueRevision == revision,
-                      let image = NSImage(contentsOfFile: path) else { return }
-                self.upNextArtwork[track.id] = image
+                guard let self, result == "ok", self.queueRevision == revision else {
+                    try? FileManager.default.removeItem(atPath: path)
+                    return
+                }
+                Task { @MainActor in
+                    let image = await ImageDownsampler.load(path: path, maxPixels: ImageDownsampler.queuePixels)
+                    try? FileManager.default.removeItem(atPath: path)
+                    guard let image, self.queueRevision == revision else { return }
+                    self.upNextArtwork[track.id] = image
+                }
             }
         }
     }
@@ -382,7 +419,8 @@ final class NowPlayingService: ObservableObject {
                 guard let self, self.artworkKey == key, let urlString, let url = URL(string: urlString) else { return }
                 Task { @MainActor in
                     guard let result = try? await URLSession.shared.data(from: url),
-                          let image = NSImage(data: result.0), self.artworkKey == key else { return }
+                          let image = await ImageDownsampler.load(data: result.0, maxPixels: ImageDownsampler.artworkPixels),
+                          self.artworkKey == key else { return }
                     self.updateArtwork(image)
                 }
             }
@@ -399,9 +437,16 @@ final class NowPlayingService: ObservableObject {
             end tell
             """
             execute(script, reportsErrors: false) { [weak self] result in
-                defer { try? FileManager.default.removeItem(atPath: path) }
-                guard let self, result == "ok", self.artworkKey == key else { return }
-                self.updateArtwork(NSImage(contentsOfFile: path))
+                guard let self, result == "ok", self.artworkKey == key else {
+                    try? FileManager.default.removeItem(atPath: path)
+                    return
+                }
+                Task { @MainActor in
+                    let image = await ImageDownsampler.load(path: path, maxPixels: ImageDownsampler.artworkPixels)
+                    try? FileManager.default.removeItem(atPath: path)
+                    guard self.artworkKey == key else { return }
+                    self.updateArtwork(image)
+                }
             }
         }
     }

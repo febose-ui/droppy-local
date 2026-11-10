@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var iconObserver: AnyCancellable?
     private var notchPanels: [NotchPanel] = []
     private var floatingPlayerPanel: FloatingPlayerPanel?
-    private var menuPanel: NSPanel?
+    private var menuPanel: LazyContentPanel?
     private var basket: BasketController?
     /// Display IDs and frames the current islands were built for.
     private var panelLayout: [DisplayLayout] = []
@@ -236,7 +236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupNotchPanels()
         floatingPlayerPanel = FloatingPlayerPanel()
 
-        let panel = NSPanel(
+        let panel = LazyContentPanel(
             contentRect: NSRect(x: 0, y: 0, width: 360, height: 510),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
@@ -250,9 +250,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.level = .popUpMenu
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.contentView = NSHostingView(rootView: MenuBarPopupView(
+        // Built when the menu opens and dropped when it closes.
+        let store = self.store
+        let displays = displaySummary
+        panel.makeContent = { [weak self] in NSHostingView(rootView: MenuBarPopupView(
             store: store,
-            displays: displaySummary,
+            displays: displays,
             onShowNotch: { [weak self] in
                 self?.hideMenu()
                 self?.activeNotchPanel?.setExpanded(true)
@@ -263,7 +266,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onOpenSettings: { [weak self] in
                 self?.openSettings()
             }
-        ))
+        )) }
         menuPanel = panel
     }
 
@@ -335,6 +338,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showMenu() {
         guard let menuPanel, let button = statusItem?.button, let buttonWindow = button.window else { return }
         let buttonRect = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
+        menuPanel.mountContent()
         let size = NSSize(width: 360, height: ceil(menuPanel.contentView?.fittingSize.height ?? 510))
         let screen = buttonWindow.screen ?? NSScreen.main ?? NSScreen.screens[0]
         let x = min(max(buttonRect.midX - size.width / 2, screen.visibleFrame.minX + 10), screen.visibleFrame.maxX - size.width - 10)

@@ -315,6 +315,7 @@ enum NotchFocus {
         didSet {
             guard isClosed != oldValue else { return }
             SystemStatsService.shared.islandOpenChanged(!isClosed)
+            NowPlayingService.shared.setWatched("island", !isClosed)
         }
     }
 }

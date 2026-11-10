@@ -18,6 +18,14 @@ final class SettingsWindowController {
     private let store: DroppyStore
     private let onReplayIntro: () -> Void
     private var window: SettingsWindow?
+    private var closeObserver: NSObjectProtocol?
+
+    private func releaseWindow() {
+        if let closeObserver { NotificationCenter.default.removeObserver(closeObserver) }
+        closeObserver = nil
+        window?.contentViewController = nil
+        window = nil
+    }
 
     init(store: DroppyStore, onReplayIntro: @escaping () -> Void = {}) {
         self.store = store
@@ -58,6 +66,13 @@ final class SettingsWindowController {
         window.center()
         window.setFrameAutosaveName("DroppySettingsWindow")
         self.window = window
+        // Closed Settings let go of their window and every pane in it; the
+        // next open builds them again. The model (route, search) is kept.
+        closeObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification, object: window, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.releaseWindow() }
+        }
         return window
     }
 

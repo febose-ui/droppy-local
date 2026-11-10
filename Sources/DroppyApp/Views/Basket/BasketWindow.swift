@@ -88,7 +88,7 @@ final class BasketModel: ObservableObject {
 }
 
 @MainActor
-final class BasketPanel: NSPanel {
+final class BasketPanel: LazyContentPanel {
     static let fullSize = NSSize(width: 264, height: 180)
     static let tuckedSize = NSSize(width: 56, height: 56)
     private static let idleDelay: TimeInterval = 4
@@ -114,7 +114,8 @@ final class BasketPanel: NSPanel {
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
-        contentView = NotchHostingView(rootView: BasketView(model: model))
+        // Built on show, dropped on dismiss: four baskets wait hidden all day.
+        makeContent = { NotchHostingView(rootView: BasketView(model: model)) }
         model.onPointer = { [weak self] inside in self?.pointerChanged(inside) }
     }
 

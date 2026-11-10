@@ -1,0 +1,38 @@
+import AppKit
+import ImageIO
+
+/// Decodes an image straight to the size it is shown at. Album art arrives at
+/// its original resolution (often 1400–3000px, 8–36 MB decoded); ImageIO's
+/// thumbnailer never decodes the full bitmap.
+enum ImageDownsampler {
+    /// Largest artwork drawn anywhere (the Large floating player) at 2x.
+    static let artworkPixels = 640
+    /// Playing Next rows.
+    static let queuePixels = 96
+
+    static func image(from data: Data, maxPixels: Int) -> NSImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+        ]
+        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
+    }
+
+    static func image(atPath path: String, maxPixels: Int) -> NSImage? {
+        guard let data = FileManager.default.contents(atPath: path) else { return nil }
+        return image(from: data, maxPixels: maxPixels)
+    }
+
+    /// Off the main thread.
+    static func load(path: String, maxPixels: Int) async -> NSImage? {
+        await Task.detached(priority: .utility) { image(atPath: path, maxPixels: maxPixels) }.value
+    }
+
+    static func load(data: Data, maxPixels: Int) async -> NSImage? {
+        await Task.detached(priority: .utility) { image(from: data, maxPixels: maxPixels) }.value
+    }
+}

@@ -33,7 +33,7 @@ final class FloatingPlayerModel: ObservableObject {
 
 /// Borderless floating panel that holds the Mini, Player and Expanded player sizes.
 @MainActor
-final class FloatingPlayerPanel: NSPanel {
+final class FloatingPlayerPanel: LazyContentPanel {
     let model = FloatingPlayerModel()
     private var sizeObserver: AnyCancellable?
 
@@ -55,13 +55,23 @@ final class FloatingPlayerPanel: NSPanel {
         hidesOnDeactivate = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
 
-        let hosting = NotchHostingView(rootView: FloatingPlayerView(model: model))
-        contentView = hosting
+        // Only while shown: hidden, it redrew on every music poll.
+        makeContent = { [model] in NotchHostingView(rootView: FloatingPlayerView(model: model)) }
         isReleasedWhenClosed = false
 
         sizeObserver = model.$size
             .dropFirst()
             .sink { [weak self] size in self?.resize(to: size) }
+    }
+
+    override func orderFrontRegardless() {
+        super.orderFrontRegardless()
+        NowPlayingService.shared.setWatched("floatingPlayer", true)
+    }
+
+    override func orderOut(_ sender: Any?) {
+        super.orderOut(sender)
+        NowPlayingService.shared.setWatched("floatingPlayer", false)
     }
 
     func toggle() {
