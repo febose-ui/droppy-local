@@ -4,7 +4,7 @@ import Darwin
 import MachO
 import SwiftUI
 
-public struct BatterySnapshot: Equatable {
+public struct BatterySnapshot: Equatable, Sendable {
     public var hasBattery: Bool
     public var level: Int
     public var isCharging: Bool
@@ -57,7 +57,7 @@ public struct BatterySnapshot: Equatable {
     }
 }
 
-public struct MemorySnapshot: Equatable {
+public struct MemorySnapshot: Equatable, Sendable {
     public var usedBytes: UInt64
     public var totalBytes: UInt64
 
@@ -113,10 +113,10 @@ final class SystemStatsService: ObservableObject {
         kbps >= 1024 ? String(format: "%.1f MB/s", kbps / 1024) : String(format: "%.0f KB/s", kbps)
     }
 
-    private var previousNetwork: (counters: NetworkCounters, at: Date)?
+    private var previousNetwork: (counters: NetworkCounters, at: TimeInterval)?
     private var lastWasPluggedIn: Bool?
     private var chargingHUDWorkItem: DispatchWorkItem?
-    private var powerRunLoopSource: CFRunLoopSource?
+    private var powerObservation: PowerSourceObservation?
 
     private let customBatteryReader: (() -> BatterySnapshot)?
     private let customCpuReader: (() -> Double)?
@@ -126,14 +126,16 @@ final class SystemStatsService: ObservableObject {
         batteryReader: (() -> BatterySnapshot)? = nil,
         cpuReader: (() -> Double)? = nil,
         memoryReader: (() -> MemorySnapshot)? = nil,
-        startPolling: Bool = true
+        startPolling: Bool = true,
+        sampler: (any SystemStatsSampling)? = nil
     ) {
+        self.sampler = sampler ?? SamplerState()
         self.customBatteryReader = batteryReader
         self.customCpuReader = cpuReader
         self.customMemoryReader = memoryReader
 
-        let initialBattery = batteryReader?() ?? Self.readRealBattery()
-        let initialMem = memoryReader?() ?? Self.readRealMemory()
+        let initialBattery = batteryReader?() ?? BatterySnapshot()
+        let initialMem = memoryReader?() ?? MemorySnapshot()
         self.lastWasPluggedIn = initialBattery.isPluggedIn
 
         _battery = Published(initialValue: initialBattery)
@@ -150,40 +152,74 @@ final class SystemStatsService: ObservableObject {
     static let idlePollInterval: TimeInterval = 60
 
     /// One reading of the machine, taken off the main thread.
-    struct Sample: @unchecked Sendable {
+    struct Sample: Sendable {
         var battery: BatterySnapshot
         var memory: MemorySnapshot
         var cpu: Double
         var counters: NetworkCounters
         var disk: (free: Double?, total: Double?)?
         var at: Date
+        var sequence: UInt64 = 0
+        var monotonicTime: TimeInterval = SystemStatsService.monotonicTime()
     }
 
-    /// What the background sampler carries between ticks.
-    private final class SamplerState: @unchecked Sendable {
+    nonisolated private static let clockOrigin = ContinuousClock().now
+
+    /// ContinuousClock includes time asleep; a normal uptime clock can omit it
+    /// and inflate the first network rate after a long sleep.
+    nonisolated static func monotonicTime() -> TimeInterval {
+        let elapsed = clockOrigin.duration(to: ContinuousClock().now).components
+        return Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
+    }
+
+    /// Timer, power and island-open reads share one executor and CPU baseline.
+    private actor SamplerState: SystemStatsSampling {
         var previousCpu: host_cpu_load_info?
         var lastDiskRead = Date.distantPast
+        var disk: (free: Double?, total: Double?)?
+        var sequence: UInt64 = 0
+
+        func sample() -> Sample {
+            let now = Date()
+            if now.timeIntervalSince(lastDiskRead) > 30 {
+                lastDiskRead = now
+                let values = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
+                disk = (values?.volumeAvailableCapacityForImportantUsage.map { Double($0) / 1_000_000_000 },
+                        values?.volumeTotalCapacity.map { Double($0) / 1_000_000_000 })
+            }
+            sequence += 1
+            return Sample(battery: readRealBattery(), memory: readRealMemory(),
+                          cpu: readRealCPU(previous: &previousCpu), counters: readNetworkCounters(),
+                          disk: disk, at: now, sequence: sequence)
+        }
     }
 
     private var ticker: BackgroundTicker?
-    private let samplerState = SamplerState()
+    private let sampler: any SystemStatsSampling
+    private var customPreviousCpu: host_cpu_load_info?
+    private var samplingGeneration = UUID()
+    private var lastAppliedSequence: UInt64 = 0
 
     func start() {
+        stop()
         refresh()
         schedulePowerSourceMonitoring()
         guard customCpuReader == nil, customMemoryReader == nil, customBatteryReader == nil else { return }
-        ticker?.cancel()
-        let state = samplerState
+        let sampler = sampler
+        let generation = samplingGeneration
         ticker = BackgroundTicker(
             label: "droppy.stats",
             interval: NotchFocus.isClosed ? Self.idlePollInterval : Self.pollInterval
         ) { [weak self] in
-            let sample = Self.takeSample(state)
-            Task { @MainActor in self?.apply(sample) }
+            Task {
+                let sample = await sampler.sample()
+                await self?.apply(sample, generation: generation)
+            }
         }
     }
 
     func stop() {
+        samplingGeneration = UUID()
         ticker?.cancel()
         ticker = nil
         teardownPowerSourceMonitoring()
@@ -193,46 +229,29 @@ final class SystemStatsService: ObservableObject {
     func islandOpenChanged(_ isOpen: Bool) {
         ticker?.setInterval(isOpen ? Self.pollInterval : Self.idlePollInterval)
         guard isOpen, ticker != nil else { return }
-        let state = samplerState
-        Task.detached(priority: .utility) { [weak self] in
-            let sample = Self.takeSample(state)
-            await self?.apply(sample)
-        }
+        refresh()
     }
 
-    nonisolated private static func takeSample(_ state: SamplerState) -> Sample {
-        let now = Date()
-        var disk: (free: Double?, total: Double?)?
-        if now.timeIntervalSince(state.lastDiskRead) > 30 {
-            state.lastDiskRead = now
-            let values = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
-            disk = (values?.volumeAvailableCapacityForImportantUsage.map { Double($0) / 1_000_000_000 },
-                    values?.volumeTotalCapacity.map { Double($0) / 1_000_000_000 })
-        }
-        return Sample(
-            battery: readRealBattery(),
-            memory: readRealMemory(),
-            cpu: readRealCPU(previous: &state.previousCpu),
-            counters: readNetworkCounters(),
-            disk: disk,
-            at: now
-        )
-    }
-
-    /// Synchronous sample, used at start, on power changes and by tests with
-    /// custom readers.
-    func refresh() {
+    /// Production reads run on the sampler actor. Injected test readers stay
+    /// synchronous so tests can inspect their resulting state immediately.
+    @discardableResult
+    func refresh() -> Task<Void, Never>? {
         let custom = customCpuReader != nil || customMemoryReader != nil || customBatteryReader != nil
         if !custom {
-            apply(Self.takeSample(samplerState))
-            return
+            let sampler = sampler
+            let generation = samplingGeneration
+            return Task { [weak self] in
+                let sample = await sampler.sample()
+                self?.apply(sample, generation: generation)
+            }
         }
         applyBattery(customBatteryReader?() ?? Self.readRealBattery())
         memory = customMemoryReader?() ?? Self.readRealMemory()
-        let rawCpu = customCpuReader?() ?? Self.readRealCPU(previous: &samplerState.previousCpu)
+        let rawCpu = customCpuReader?() ?? Self.readRealCPU(previous: &customPreviousCpu)
         cpuUsageFraction = min(1.0, max(0.0, rawCpu))
         append(cpuUsageFraction, to: &cpuHistory)
         append(memory.fraction, to: &memoryHistory)
+        return nil
     }
 
     private func applyBattery(_ nextBattery: BatterySnapshot) {
@@ -244,7 +263,9 @@ final class SystemStatsService: ObservableObject {
         }
     }
 
-    private func apply(_ sample: Sample) {
+    private func apply(_ sample: Sample, generation: UUID) {
+        guard generation == samplingGeneration, sample.sequence > lastAppliedSequence else { return }
+        lastAppliedSequence = sample.sequence
         applyBattery(sample.battery)
         if memory != sample.memory { memory = sample.memory }
         cpuUsageFraction = min(1.0, max(0.0, sample.cpu))
@@ -253,7 +274,7 @@ final class SystemStatsService: ObservableObject {
 
         let counters = sample.counters
         if let previous = previousNetwork {
-            let elapsed = max(0.001, sample.at.timeIntervalSince(previous.at))
+            let elapsed = max(0.001, sample.monotonicTime - previous.at)
             // Counters reset when an interface goes down; treat that as no traffic.
             let down = counters.received >= previous.counters.received ? Double(counters.received - previous.counters.received) : 0
             let up = counters.sent >= previous.counters.sent ? Double(counters.sent - previous.counters.sent) : 0
@@ -262,7 +283,7 @@ final class SystemStatsService: ObservableObject {
             append(currentDownloadKBps, to: &networkDownloadHistory)
             append(currentUploadKBps, to: &networkUploadHistory)
         }
-        previousNetwork = (counters, sample.at)
+        previousNetwork = (counters, sample.monotonicTime)
         if networkName != counters.connection { networkName = counters.connection }
         if let disk = sample.disk {
             if let free = disk.free { diskFreeGB = free }
@@ -322,37 +343,12 @@ final class SystemStatsService: ObservableObject {
     }
 
     private func schedulePowerSourceMonitoring() {
-        guard powerRunLoopSource == nil else { return }
-        let loop = CFRunLoopGetCurrent()
-        // The callback holds a weak box, never the service itself: a service
-        // freed while its source was still registered (tests make several)
-        // crashed the next time the power state changed.
-        let box = WeakStatsBox(self)
-        let context = UnsafeMutableRawPointer(Unmanaged.passRetained(box).toOpaque())
-        guard let source = IOPSNotificationCreateRunLoopSource({ info in
-            guard let info else { return }
-            let box = Unmanaged<WeakStatsBox>.fromOpaque(info).takeUnretainedValue()
-            Task { @MainActor in
-                box.service?.handlePowerChange()
-            }
-        }, context)?.takeRetainedValue() else {
-            Unmanaged<WeakStatsBox>.fromOpaque(context).release()
-            return
-        }
-        CFRunLoopAddSource(loop, source, .commonModes)
-        self.powerRunLoopSource = source
+        if powerObservation == nil { powerObservation = PowerSourceObservation(self) }
     }
 
-    private func teardownPowerSourceMonitoring() {
-        if let source = powerRunLoopSource {
-            CFRunLoopRemoveSource(CFRunLoopGetCurrent(), source, .commonModes)
-            powerRunLoopSource = nil
-        }
-    }
+    private func teardownPowerSourceMonitoring() { powerObservation = nil }
 
-    private func handlePowerChange() {
-        applyBattery(customBatteryReader?() ?? Self.readRealBattery())
-    }
+    fileprivate func handlePowerChange() { refresh() }
 
     func triggerChargingHUD(duration: TimeInterval = 3.0) {
         guard SettingsKey.bool(SettingsKey.batteryStatus, default: true) else { return }
@@ -458,4 +454,40 @@ final class SystemStatsService: ObservableObject {
 private final class WeakStatsBox: @unchecked Sendable {
     weak var service: SystemStatsService?
     init(_ service: SystemStatsService) { self.service = service }
+}
+
+
+protocol SystemStatsSampling: Sendable {
+    func sample() async -> SystemStatsService.Sample
+}
+
+/// Owns both source and callback context. Teardown runs on the source's main
+/// run loop, keeping the weak context alive until callbacks are invalidated.
+private final class PowerSourceObservation {
+    private let source: CFRunLoopSource
+    private let box: WeakStatsBox
+
+    @MainActor
+    init?(_ service: SystemStatsService) {
+        let box = WeakStatsBox(service)
+        let context = Unmanaged.passUnretained(box).toOpaque()
+        guard let source = IOPSNotificationCreateRunLoopSource({ info in
+            guard let info else { return }
+            let box = Unmanaged<WeakStatsBox>.fromOpaque(info).takeUnretainedValue()
+            Task { @MainActor in box.service?.handlePowerChange() }
+        }, context)?.takeRetainedValue() else { return nil }
+        self.box = box
+        self.source = source
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+    }
+
+    deinit {
+        let source = source
+        let box = box
+        onMain {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+            CFRunLoopSourceInvalidate(source)
+            withExtendedLifetime(box) {}
+        }
+    }
 }
