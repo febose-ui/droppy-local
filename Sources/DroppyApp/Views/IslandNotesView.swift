@@ -14,6 +14,17 @@ struct IslandNotesView: View {
     @State private var editText = ""
     enum EditingField: Hashable { case draft, note(UUID) }
     @FocusState private var editing: EditingField?
+    /// The removal the "Deleted · Undo" bar offers; it goes after `undoBarSeconds`.
+    @State private var undoBarID: UUID?
+    static let undoBarSeconds: TimeInterval = 5
+    /// Snapshots only: open with the bar for the latest removal showing.
+    @MainActor static var previewShowsUndo = false
+
+    init(store: DroppyStore, island: IslandState) {
+        self.store = store
+        self.island = island
+        _undoBarID = State(initialValue: Self.previewShowsUndo ? store.noteRemovals.last?.id : nil)
+    }
 
     private var pendingCount: Int { store.notes.filter { !$0.isCompleted }.count }
     private var trimmedDraft: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -52,6 +63,56 @@ struct IslandNotesView: View {
             if let open = editingID { commitEdit(open) }
             island.isEditingText = false
         }
+        .onChange(of: store.noteRemovals.last?.id) { _, latest in
+            withAnimation(.snappy(duration: 0.2)) { undoBarID = latest }
+            guard let latest else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.undoBarSeconds) {
+                guard undoBarID == latest else { return }
+                withAnimation(.easeOut(duration: 0.2)) { undoBarID = nil }
+            }
+        }
+        .background {
+            // ⌘Z outside a text field; inside one, the field's own undo wins.
+            Button("Undo", action: undo)
+                .keyboardShortcut("z", modifiers: .command)
+                .disabled(store.noteRemovals.isEmpty || editing != nil)
+                .opacity(0)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var undoBar: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "trash")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.55))
+            Text(store.noteRemovals.last?.label ?? "Deleted")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.85))
+            Text("\u{00B7}").foregroundStyle(.white.opacity(0.3))
+            Button(action: undo) {
+                HStack(spacing: 5) {
+                    Text("Undo").font(.system(size: 12, weight: .semibold))
+                    Text("\u{2318}Z").font(.system(size: 10.5, weight: .medium).monospaced()).opacity(0.6)
+                }
+                .foregroundStyle(DroppyUI.amber)
+            }
+            .buttonStyle(DroppyPressStyle())
+            .help("Bring it back (\u{2318}Z)")
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, 14)
+        .frame(height: 30)
+        .background(Color(hex: 0x1C1C1F), in: Capsule())
+        .overlay(Capsule().strokeBorder(.white.opacity(0.09), lineWidth: 1))
+        .shadow(color: .black.opacity(0.5), radius: 10, y: 3)
+        .padding(.bottom, 4)
+    }
+
+    private func undo() {
+        mutate { _ = store.undoNoteRemoval() }
+        island.lastInteraction = Date()
     }
 
     // MARK: Card
@@ -78,6 +139,11 @@ struct IslandNotesView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .overlay(alignment: .bottom) {
+            if undoBarID != nil, !store.noteRemovals.isEmpty {
+                undoBar.transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
     }
 
     @ViewBuilder

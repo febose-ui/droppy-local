@@ -195,12 +195,41 @@ final class DroppyStore: ObservableObject {
     }
 
     func deleteNote(id: UUID) {
-        notes.removeAll { $0.id == id }
+        guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
+        let note = notes.remove(at: index)
+        rememberRemoval([NoteRemoval.Entry(index: index, note: note)])
     }
 
     /// Removes every finished note; pending ones stay.
     func clearCompletedNotes() {
+        let entries = notes.enumerated().filter { $0.element.isCompleted }.map { NoteRemoval.Entry(index: $0.offset, note: $0.element) }
+        guard !entries.isEmpty else { return }
         notes.removeAll { $0.isCompleted }
+        rememberRemoval(entries)
+    }
+
+    // MARK: Undo
+
+    /// Deletes and clears, newest last, so ⌘Z can walk back through them.
+    @Published private(set) var noteRemovals: [NoteRemoval] = []
+    static let undoDepth = 20
+
+    private func rememberRemoval(_ entries: [NoteRemoval.Entry], now: Date = Date()) {
+        noteRemovals.append(NoteRemoval(entries: entries, at: now))
+        if noteRemovals.count > Self.undoDepth { noteRemovals.removeFirst(noteRemovals.count - Self.undoDepth) }
+    }
+
+    /// Puts the last deleted or cleared notes back where they were, unchanged.
+    @discardableResult
+    func undoNoteRemoval() -> Bool {
+        guard let removal = noteRemovals.popLast() else { return false }
+        var restored = notes
+        // Ascending original positions put each note back in its own slot.
+        for entry in removal.entries.sorted(by: { $0.index < $1.index }) where !restored.contains(where: { $0.id == entry.note.id }) {
+            restored.insert(entry.note, at: min(entry.index, restored.count))
+        }
+        notes = restored
+        return true
     }
 
     func playFeedback(_ name: String) {
@@ -209,7 +238,21 @@ final class DroppyStore: ObservableObject {
     }
 }
 
-struct IslandNote: Identifiable, Codable {
+/// Notes taken away by a delete or a clear, with where each one was.
+struct NoteRemoval: Identifiable, Equatable {
+    struct Entry: Equatable {
+        let index: Int
+        let note: IslandNote
+    }
+    let id = UUID()
+    let entries: [Entry]
+    let at: Date
+
+    /// "Deleted" for one note, "Cleared 3" for a batch.
+    var label: String { entries.count == 1 ? "Deleted" : "Cleared \(entries.count)" }
+}
+
+struct IslandNote: Identifiable, Codable, Equatable {
     var id = UUID()
     var text: String
     var isImportant = false

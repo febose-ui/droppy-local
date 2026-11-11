@@ -340,6 +340,18 @@ enum SnapshotRenderer {
             to: url.appendingPathComponent("today-after-school.png")
         )
 
+        if let review = store.notes.first(where: { $0.text.hasPrefix("Review") }) {
+            store.deleteNote(id: review.id)
+            IslandNotesView.previewShowsUndo = true
+            render(
+                NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .notes),
+                size: notchSize(),
+                to: url.appendingPathComponent("notch-notes-undo.png")
+            )
+            IslandNotesView.previewShowsUndo = false
+            store.undoNoteRemoval()
+        }
+
         store.notes = []
         render(
             NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .notes),
