@@ -232,6 +232,34 @@ final class DroppyStore: ObservableObject {
         rememberRemoval(entries)
     }
 
+    /// Drags `id` into `target`'s place (below it when moving down, above it when
+    /// moving up; to the end of its group with nil), within the same reorder
+    /// group, then renumbers the pending notes' sortIndex so the order is saved.
+    @discardableResult
+    func moveNote(_ id: UUID, to target: UUID?) -> Bool {
+        var pending = NoteDue.ordered(notes).pending
+        guard let from = pending.firstIndex(where: { $0.id == id }), let group = NoteDue.reorderGroup(pending[from]) else { return false }
+        if let target {
+            guard target != id, let targetNote = pending.first(where: { $0.id == target }),
+                  NoteDue.reorderGroup(targetNote) == group else { return false }
+        }
+        let movingDown = target.flatMap { t in pending.firstIndex { $0.id == t } }.map { $0 > from } ?? true
+        let moving = pending.remove(at: from)
+        let insertAt: Int
+        if let target, let index = pending.firstIndex(where: { $0.id == target }) {
+            insertAt = movingDown ? index + 1 : index
+        } else {
+            insertAt = (pending.lastIndex { NoteDue.reorderGroup($0) == group } ?? (pending.count - 1)) + 1
+        }
+        pending.insert(moving, at: insertAt)
+        let order = Dictionary(uniqueKeysWithValues: pending.enumerated().map { ($0.element.id, Double($0.offset)) })
+        var updated = notes
+        for index in updated.indices { if let position = order[updated[index].id] { updated[index].sortIndex = position } }
+        guard updated != notes else { return false }
+        notes = updated
+        return true
+    }
+
     // MARK: Undo
 
     /// Deletes and clears, newest last, so ⌘Z can walk back through them.

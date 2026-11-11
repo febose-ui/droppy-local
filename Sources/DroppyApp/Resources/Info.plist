@@ -32,6 +32,17 @@
     <string>Droppy Local shows today's events beside the notch.</string>
     <key>LSUIElement</key>
     <true/>
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>local.febose.droppy.note</string>
+            <key>UTTypeDescription</key>
+            <string>Droppy note (reordering within the Notes page)</string>
+            <key>UTTypeConformsTo</key>
+            <array><string>public.data</string></array>
+        </dict>
+    </array>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright © 2026 febose. A personal build, not affiliated with getdroppy.app.</string>
 </dict>

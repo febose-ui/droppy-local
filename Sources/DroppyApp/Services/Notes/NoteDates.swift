@@ -247,6 +247,13 @@ enum NoteDue {
         return (pending, done)
     }
 
+    /// Which notes can be dragged among each other: undated pending notes,
+    /// starred and plain apart. Dated ones follow their dates, finished ones their finish time.
+    static func reorderGroup(_ note: IslandNote) -> Int? {
+        guard !note.isCompleted, note.dueAt == nil else { return nil }
+        return note.isImportant ? 1 : 2
+    }
+
     /// "2h ago", "just now", "3d ago".
     static func ago(_ date: Date, now: Date = Date()) -> String {
         let seconds = max(0, now.timeIntervalSince(date))

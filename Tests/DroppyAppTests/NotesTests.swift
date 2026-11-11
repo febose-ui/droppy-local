@@ -41,6 +41,32 @@ final class NotesTests: XCTestCase {
         XCTAssertNil(NoteText.checklistItem("- not a box"))
     }
 
+    func testDraggingReordersWithinItsGroupAndTheOrderIsSaved() throws {
+        let url = try tempFolder().appendingPathComponent("notes.db")
+        let defaults = TestDefaults.make().1
+        let store = DroppyStore(defaults: defaults, notesDatabase: try XCTUnwrap(NotesDatabase(url: url)))
+        let a = store.addNote(text: "A"), b = store.addNote(text: "B"), c = store.addNote(text: "C")
+        let dated = store.addNote(text: "Dated", dueAt: Date().addingTimeInterval(3600))
+        let star = store.addNote(text: "Star", isImportant: true)
+        func pending() -> [String] { NoteDue.ordered(store.notes).pending.map(\.text) }
+        XCTAssertEqual(pending(), ["Dated", "Star", "A", "B", "C"])
+
+        XCTAssertTrue(store.moveNote(c.id, to: a.id), "moving up takes the target's place above it")
+        XCTAssertEqual(pending(), ["Dated", "Star", "C", "A", "B"])
+        XCTAssertTrue(store.moveNote(c.id, to: b.id), "moving down lands below the target")
+        XCTAssertEqual(pending(), ["Dated", "Star", "A", "B", "C"])
+        XCTAssertFalse(store.moveNote(a.id, to: star.id), "starred and plain notes don't mix")
+        XCTAssertFalse(store.moveNote(dated.id, to: a.id), "dated notes follow their dates")
+        XCTAssertFalse(store.moveNote(a.id, to: a.id))
+        XCTAssertTrue(store.moveNote(a.id, to: nil), "nil sends it to the end of its group")
+        XCTAssertEqual(pending(), ["Dated", "Star", "B", "C", "A"])
+
+        store.flushNotes()
+        let reloaded = DroppyStore(defaults: defaults, notesDatabase: try XCTUnwrap(NotesDatabase(url: url)))
+        XCTAssertEqual(NoteDue.ordered(reloaded.notes).pending.map(\.text), ["Dated", "Star", "B", "C", "A"])
+        _ = c
+    }
+
     func testDeleteThenUndoPutsTheNoteBackInPlaceUnchanged() {
         let store = makeStore()
         var middle = IslandNote(text: "Middle", isImportant: true)

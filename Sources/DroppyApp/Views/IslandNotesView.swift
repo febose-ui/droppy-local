@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Notes & to-dos: an add field, then "To do" (starred first) and "Done" as soft
 /// cards. Tap a note's text to edit it. The star marks it important; the menu can
@@ -14,6 +15,10 @@ struct IslandNotesView: View {
     @State private var expandedID: UUID?
     @State private var editTitle = ""
     @State private var confirmDeleteID: UUID?
+    /// The row the arrow keys are on, and the note being dragged to a new place.
+    @State private var selectedID: UUID?
+    @State private var draggingID: UUID?
+    static let noteDragType = UTType(exportedAs: "local.febose.droppy.note")
     enum EditingField: Hashable {
         case draft, title(UUID), body(UUID), item(UUID), list, search
         var isText: Bool { self != .list }
@@ -99,6 +104,7 @@ struct IslandNotesView: View {
                 confirmDeleteID = nil
             }
             island.isEditingText = false
+            draggingID = nil
         }
         .onChange(of: store.noteRemovals.last?.id) { _, latest in
             withAnimation(.snappy(duration: 0.2)) { undoBarID = latest }
@@ -109,12 +115,16 @@ struct IslandNotesView: View {
             }
         }
         .background {
-            // ⌘Z outside a text field; inside one, the field's own undo wins.
-            Button("Undo", action: undo)
-                .keyboardShortcut("z", modifiers: .command)
-                .disabled(store.noteRemovals.isEmpty || editing != nil)
-                .opacity(0)
-                .accessibilityHidden(true)
+            ZStack {
+                // ⌘Z outside a text field; inside one, the field's own undo wins.
+                Button("Undo", action: undo)
+                    .keyboardShortcut("z", modifiers: .command)
+                    .disabled(store.noteRemovals.isEmpty || editing?.isText == true)
+                Button("New note") { focusComposer() }
+                    .keyboardShortcut("n", modifiers: .command)
+            }
+            .opacity(0)
+            .accessibilityHidden(true)
         }
     }
 
@@ -177,6 +187,14 @@ struct IslandNotesView: View {
                         guard let id else { return }
                         withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .top) }
                     }
+                    .onChange(of: selectedID) { _, id in
+                        guard let id else { return }
+                        withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(id) }
+                    }
+                    .focusable()
+                    .focused($editing, equals: .list)
+                    .focusEffectDisabled()
+                    .onKeyPress(phases: .down) { press in handleListKey(press) }
                 }
                 .mask {
                     VStack(spacing: 0) {
@@ -219,7 +237,11 @@ struct IslandNotesView: View {
                             NoteEditorCard(note: note, title: $editTitle, focus: $editing,
                                            confirmingDelete: confirmDeleteID == note.id,
                                            update: { change in store.updateNote(id: note.id, change) },
-                                           close: { collapse(note.id) },
+                                           close: {
+                                               guard collapse(note.id) else { return }
+                                               selectedID = note.id
+                                               editing = .list
+                                           },
                                            toggleDone: { perform(.toggleDone, on: note) },
                                            toggleStar: { perform(.toggleStar, on: note) },
                                            confirmDelete: {
@@ -235,7 +257,19 @@ struct IslandNotesView: View {
                         } else {
                             NoteRow(note: note, isShown: note.id == shownNoteID,
                                     canShowInIsland: store.showPinnedNote && note.isImportant && !note.isCompleted,
+                                    isSelected: selectedID == note.id && editing == .list,
                                     act: { perform($0, on: note) })
+                                .opacity(draggingID == note.id ? 0.5 : 1)
+                                .onDrag {
+                                    draggingID = note.id
+                                    let provider = NSItemProvider()
+                                    provider.registerDataRepresentation(forTypeIdentifier: Self.noteDragType.identifier, visibility: .ownProcess) { done in
+                                        done(Data(note.id.uuidString.utf8), nil)
+                                        return nil
+                                    }
+                                    return provider
+                                }
+                                .onDrop(of: [Self.noteDragType], delegate: NoteReorderDrop(target: note.id, store: store, dragging: $draggingID))
                         }
                     }
                     .id(note.id)
@@ -256,6 +290,11 @@ struct IslandNotesView: View {
                 .foregroundStyle(.white)
                 .focused($editing, equals: .draft)
                 .onSubmit(addNote)
+                .onExitCommand { enterList() }
+                .onKeyPress(.downArrow) {
+                    enterList()
+                    return .handled
+                }
                 .onChange(of: draft) { old, text in
                     if text.isEmpty { dismissedPhrase = nil }
                     // The first Backspace at the end after a date was found turns the date
@@ -371,6 +410,7 @@ struct IslandNotesView: View {
 
     private func perform(_ action: NoteRow.Action, on note: IslandNote) {
         island.lastInteraction = Date()
+        draggingID = nil // a drag that was let go outside a row never told us
         switch action {
         case .toggleDone: mutate { store.toggleNoteCompleted(note.id) }
         case .toggleStar: mutate { store.toggleNoteImportant(note.id) }
@@ -383,6 +423,74 @@ struct IslandNotesView: View {
             mutate { store.updateNote(id: note.id) { $0.dueAt = date; $0.dueHasTime = hasTime; $0.remindAt = nil; $0.remindedFor = nil } }
         case .snooze(let option): NoteReminders.shared.snooze(note.id, option)
         }
+    }
+
+    // MARK: Keyboard
+
+    /// Rows in the order they're drawn.
+    private var visibleOrder: [IslandNote] { let o = ordered; return o.pending + o.done }
+
+    private func focusComposer() {
+        if let open = expandedID, !collapse(open) { return }
+        editing = .draft
+    }
+
+    /// From the add field (Esc or ↓) into the list, on the first row.
+    private func enterList() {
+        if selectedID == nil || !store.notes.contains(where: { $0.id == selectedID }) { selectedID = visibleOrder.first?.id }
+        editing = .list
+    }
+
+    private func moveSelection(_ step: Int) {
+        let order = visibleOrder
+        guard !order.isEmpty else { return }
+        guard let current = selectedID, let index = order.firstIndex(where: { $0.id == current }) else {
+            selectedID = step > 0 ? order.first?.id : order.last?.id
+            return
+        }
+        selectedID = order[max(0, min(order.count - 1, index + step))].id
+    }
+
+    private func deleteSelected(_ id: UUID) {
+        let order = visibleOrder
+        if let index = order.firstIndex(where: { $0.id == id }) {
+            // The next row takes the selection, or the one above at the end.
+            let neighbour = order.indices.contains(index + 1) ? order[index + 1] : (index > 0 ? order[index - 1] : nil)
+            selectedID = neighbour?.id
+        }
+        if let note = store.notes.first(where: { $0.id == id }) { perform(.delete, on: note) }
+    }
+
+    /// ↑/↓ select, Return opens, Space ticks, S stars, Esc backs out to the add field.
+    private func handleListKey(_ press: KeyPress) -> KeyPress.Result {
+        guard editing == .list else { return .ignored }
+        island.lastInteraction = Date()
+        let selected = selectedID.flatMap { id in store.notes.first { $0.id == id } }
+        // ⌘⌫: the Backspace key arrives as U+007F, which matches neither `.delete` nor `.deleteForward`.
+        if press.modifiers.contains(.command), ["\u{7F}", "\u{8}"].contains(press.key.character) || press.key == .delete {
+            guard let selected else { return .ignored }
+            deleteSelected(selected.id)
+            return .handled
+        }
+        switch press.key {
+        case .upArrow:
+            moveSelection(-1)
+        case .downArrow:
+            moveSelection(1)
+        case .return:
+            guard let selected else { return .ignored }
+            expand(selected)
+        case .space:
+            guard let selected else { return .ignored }
+            perform(.toggleDone, on: selected)
+        case .escape:
+            if selectedID != nil { selectedID = nil } else { editing = .draft }
+        default:
+            guard press.modifiers.isDisjoint(with: [.command, .control, .option]), let selected,
+                  press.characters.lowercased() == "s" else { return .ignored }
+            perform(.toggleStar, on: selected)
+        }
+        return .handled
     }
 
     /// Opens a note in place; the one already open closes first (unless it's asking to be deleted).
@@ -613,5 +721,27 @@ struct DueChip: View {
         .frame(height: 17)
         .background(tint.opacity(urgency == .overdue || urgency == .today ? 0.14 : 0.08), in: Capsule())
         .fixedSize()
+    }
+}
+
+/// Reordering by drag: the dragged note moves as it passes over a row of its
+/// own group (undated, starred or plain), and the order is saved on drop.
+struct NoteReorderDrop: DropDelegate {
+    let target: UUID
+    let store: DroppyStore
+    @Binding var dragging: UUID?
+
+    func validateDrop(info: DropInfo) -> Bool { dragging != nil }
+
+    func dropEntered(info: DropInfo) {
+        guard let dragging, dragging != target else { return }
+        withAnimation(.snappy(duration: 0.18)) { _ = store.moveNote(dragging, to: target) }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+    func performDrop(info: DropInfo) -> Bool {
+        dragging = nil
+        return true
     }
 }
