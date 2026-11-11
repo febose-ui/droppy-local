@@ -170,6 +170,29 @@ enum SnapshotRenderer {
             size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
             to: url.appendingPathComponent("notch-agents-new.png")
         )
+
+        // A session's sheet: hand-offs, checkpoints (one asking before Undo) and recent steps.
+        var sheetSession = HookSession(id: "s-a", kind: .claude, repoPath: "/Users/me/shop", state: .running, startedAt: t.addingTimeInterval(-900),
+                                       lastEventAt: t, task: "Fix double checkout submission", activity: "editing checkout.ts",
+                                       steps: [step(1, .prompt, "You asked: Fix double checkout submission", 900), step(2, .read, "Read checkout.ts", 860),
+                                               step(3, .askedToRun, "Asked to run npm run migrate", 700), step(4, .other, "Checkpoint saved \u{00B7} Before: npm run migrate", 690),
+                                               step(5, .allowed, "You allowed it", 680), step(6, .ran, "Ran npm run migrate", 650),
+                                               step(7, .askedToRun, "Asked to run rm -rf build", 200), step(8, .other, "Checkpoint saved \u{00B7} Before: rm -rf build", 190),
+                                               step(9, .allowed, "You allowed it", 185)])
+        sheetSession.checkpoints = [
+            AgentCheckpoint(id: "k1", repo: "/Users/me/shop", commit: "a1", date: t.addingTimeInterval(-690), label: "Before: npm run migrate"),
+            AgentCheckpoint(id: "k2", repo: "/Users/me/shop", commit: "a2", date: t.addingTimeInterval(-190), label: "Before: rm -rf build"),
+        ]
+        render(
+            AgentSessionSheet(title: "Fix double checkout submission", session: sheetSession,
+                              links: [AgentSessionLink(id: "h1", direction: .to, tool: "Codex", task: "Write the migration tests", rowID: nil)],
+                              confirming: "k2", onClose: {}, onUndo: { _ in })
+                .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
+                .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
+                .background(Color.black),
+            size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
+            to: url.appendingPathComponent("notch-agents-session.png")
+        )
         AgentHookCenter.shared.seedForPreview([
             .claude: connected,
             .codex: AgentHookInstaller.Status(installed: true, current: true, reachable: true, trusted: false),

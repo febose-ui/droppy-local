@@ -78,6 +78,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The overlap watch stays off with its card.
         if !AppRuntime.isIsolated {
             AgentHub.shared.attach(LapRecorder())
+            // A git snapshot before each approved command, for "Undo to checkpoint".
+            AgentHub.shared.checkpointer = { repo, label in
+                guard SettingsKey.bool("settings.agents.checkpoints", default: true) else { return nil }
+                return await Task.detached(priority: .userInitiated) { AgentCheckpoints.take(in: repo, label: label) }.value
+            }
             AgentHub.shared.startServer()
             startAwayWatch()
             NoteReminders.shared.openNotes = { [weak self] in self?.activeNotchPanel?.open(at: .page(.notes)) }

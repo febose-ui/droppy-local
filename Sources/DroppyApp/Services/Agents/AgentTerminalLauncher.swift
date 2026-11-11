@@ -77,13 +77,25 @@ enum AgentTerminalLauncher {
 
     /// Starts `tool` in Terminal in `folder` with `task`.
     @MainActor
-    static func start(tool: AgentSession.Tool, task: String, folder: URL, now: Date = Date()) -> Result<AgentLaunch, StartError> {
+    static func start(tool: AgentSession.Tool, task: String, folder: URL, ownWorktree: Bool = false, now: Date = Date()) -> Result<AgentLaunch, StartError> {
         guard let cli = cliPath(for: tool) else { return .failure(.notInstalled) }
         guard isFolder(folder) else { return .failure(.folderMissing) }
+        var workFolder = folder
+        var worktreeOf: String?
+        if ownWorktree {
+            // A separate checkout on a new branch; the user's checkout is untouched.
+            switch AgentWorktrees.create(from: folder, task: task, now: now) {
+            case .success(let made):
+                workFolder = made
+                worktreeOf = AgentGit.topLevel(folder.path)
+            case .failure(let failure):
+                return .failure(.worktreeFailed(String(describing: failure)))
+            }
+        }
         let sessionID = tool == .claude ? UUID().uuidString.lowercased() : nil
-        let text = script(cli: cli, arguments: startArguments(for: tool, task: task, sessionID: sessionID), folder: folder.path)
+        let text = script(cli: cli, arguments: startArguments(for: tool, task: task, sessionID: sessionID), folder: workFolder.path)
         guard openInTerminal(text) else { return .failure(.couldNotWrite) }
-        return .success(AgentLaunch(tool: tool.rawValue, folder: folder.path, launchedAt: now, sessionID: sessionID))
+        return .success(AgentLaunch(tool: tool.rawValue, folder: workFolder.path, launchedAt: now, sessionID: sessionID, worktreeOf: worktreeOf))
     }
 
     /// Opens the session again where it ran.

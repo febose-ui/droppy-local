@@ -46,6 +46,12 @@ struct LiveActivitiesPane: View {
             SSection(title: "Agent hooks") {
                 AgentHookSettings()
             }
+            SSection(title: "Checkpoints") {
+                SCard {
+                    SToggleRow("Checkpoint before approved commands", key: "agents.checkpoints", on: true,
+                               subtitle: "A git snapshot of the project, kept under refs/droppy, so Undo to checkpoint can put the files back. Your branch, index and stash are never touched.")
+                }
+            }
             SSection(title: "Agent privacy") {
                 AgentPrivacySettings()
             }

@@ -31,6 +31,8 @@ struct HookSession: Identifiable, Equatable, Sendable {
     var pid: Int32?
     var steps: [ReplayStep] = []
     var editedFiles: Set<String> = []
+    /// Snapshots taken before its approved commands, oldest first.
+    var checkpoints: [AgentCheckpoint] = []
     /// Edited since the last commit: "Committed · 3 files".
     var filesSinceCommit: Set<String> = []
     var commits = 0
@@ -274,7 +276,14 @@ final class AgentHub: ObservableObject {
         let shown = SecretRedactor.redact(request.command)
         if let rule = rules.first(where: { $0.matches(repo: request.repoPath, tool: request.tool, command: request.command) }) {
             appendStep(.autoAllowed, "Allowed by rule \u{00B7} \(SecretRedactor.redact(rule.label))", to: request.agentId)
-            connection?.reply(.approvalDecision(ApprovalDecision(requestId: request.requestId, decision: .allow)))
+            let allow = ApprovalDecision(requestId: request.requestId, decision: .allow)
+            guard let checkpointer else { connection?.reply(.approvalDecision(allow)); return }
+            // Allowed by a rule is still approved: checkpoint first, then answer.
+            Task { @MainActor [weak self] in
+                let checkpoint = await checkpointer(request.repoPath, "Before: \(shown)")
+                if let checkpoint { self?.attach(checkpoint, to: request.agentId) }
+                connection?.reply(.approvalDecision(allow))
+            }
             return
         }
         // A steer waiting for this agent answers the request: deny with the instruction.
@@ -290,6 +299,65 @@ final class AgentHub: ObservableObject {
         let id = connection?.id ?? UUID()
         if let connection { connections[id] = connection }
         pending.append(PendingApproval(request: request, receivedAt: now(), connectionID: id))
+        // The snapshot is taken while the card waits, so Allow isn't slowed down.
+        if let checkpointer {
+            Task { @MainActor [weak self] in
+                let checkpoint = await checkpointer(request.repoPath, "Before: \(shown)")
+                self?.checkpointArrived(checkpoint, request: request)
+            }
+        }
+    }
+
+    // MARK: Checkpoints
+
+    /// Takes a checkpoint of a repo; nil outside one. Set on the shared hub
+    /// while "Checkpoint before approved commands" is on; tests leave it nil.
+    var checkpointer: ((String, String) async -> AgentCheckpoint?)?
+    var discardCheckpoint: (AgentCheckpoint) -> Void = { checkpoint in
+        Task.detached(priority: .utility) { AgentCheckpoints.discard(checkpoint) }
+    }
+    private var waitingCheckpoints: [String: AgentCheckpoint] = [:]
+    private var decisions: [String: ApprovalDecision.Kind] = [:]
+
+    private func checkpointArrived(_ checkpoint: AgentCheckpoint?, request: ApprovalRequest) {
+        guard let checkpoint else { return }
+        switch decisions.removeValue(forKey: request.requestId) {
+        case .allow?, .alwaysAllow?: attach(checkpoint, to: request.agentId)
+        case .deny?, .ask?: discardCheckpoint(checkpoint)
+        case nil: waitingCheckpoints[request.requestId] = checkpoint
+        }
+    }
+
+    private func settleCheckpoint(_ requestID: String, kind: ApprovalDecision.Kind, agent: String) {
+        guard let checkpoint = waitingCheckpoints.removeValue(forKey: requestID) else {
+            if checkpointer != nil { decisions[requestID] = kind }
+            return
+        }
+        if kind == .allow || kind == .alwaysAllow { attach(checkpoint, to: agent) } else { discardCheckpoint(checkpoint) }
+    }
+
+    private func attach(_ checkpoint: AgentCheckpoint, to agent: String) {
+        update(agent) { $0.checkpoints.append(checkpoint) }
+        appendStep(.other, "Checkpoint saved \u{00B7} \(checkpoint.label)", to: agent)
+    }
+
+    /// Undo to checkpoint: the working tree goes back to how it was before
+    /// that command. What's there now is checkpointed first, so it can be undone too.
+    func undo(to checkpoint: AgentCheckpoint, agent: String, restore: @escaping @Sendable (AgentCheckpoint) -> AgentCheckpoint? = { AgentCheckpoints.restore($0) }) {
+        Task { @MainActor [weak self] in
+            let safety = await Task.detached(priority: .userInitiated) { restore(checkpoint) }.value
+            guard let self else { return }
+            guard let safety else {
+                self.confirmation = HubConfirmation(text: "Couldn't undo \u{00B7} the files were left as they are", date: self.now())
+                return
+            }
+            self.update(agent) { session in
+                if let index = session.checkpoints.firstIndex(where: { $0.id == checkpoint.id }) { session.checkpoints[index].undone = true }
+                session.checkpoints.append(safety)
+            }
+            self.appendStep(.other, "You undid to the checkpoint \u{00B7} \(checkpoint.label)", to: agent)
+            self.confirmation = HubConfirmation(text: "Undone \u{00B7} files are back to \(checkpoint.label.lowercased())", date: self.now())
+        }
     }
 
     private func connectionClosed(_ id: UUID) {
@@ -297,6 +365,8 @@ final class AgentHub: ObservableObject {
         // The hook gave up (timed out, or the agent was stopped): drop its card.
         guard let index = pending.firstIndex(where: { $0.connectionID == id }) else { return }
         let request = pending.remove(at: index).request
+        // Nothing was approved, so its checkpoint isn't needed.
+        settleCheckpoint(request.requestId, kind: .ask, agent: request.agentId)
         update(request.agentId) { $0.state = .running; $0.activity = nil }
     }
 
@@ -333,6 +403,7 @@ final class AgentHub: ObservableObject {
         case .ask:
             break
         }
+        settleCheckpoint(requestID, kind: kind, agent: request.agentId)
         let waited = max(0, now().timeIntervalSince(item.receivedAt))
         update(request.agentId) { $0.state = .running; $0.activity = nil; $0.handsOnSeconds += waited }
         guard let connection = connections.removeValue(forKey: item.connectionID) else { return }

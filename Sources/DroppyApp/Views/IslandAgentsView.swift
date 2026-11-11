@@ -9,6 +9,8 @@ struct IslandAgentsView: View {
     @ObservedObject private var hooks = AgentHookCenter.shared
     var island: IslandState?
     @State private var showsLaunch = false
+    /// The row whose session sheet (steps, checkpoints, hand-offs) is open.
+    @State private var detailRowID: String?
 
     init(island: IslandState? = nil, showsLaunch: Bool = false) {
         self.island = island
@@ -38,9 +40,16 @@ struct IslandAgentsView: View {
                 },
                 card: {
                     ZStack {
+                        let covered = showsLaunch || detailRowID != nil
                         list(rows, now: context.date)
-                            .opacity(showsLaunch ? 0.25 : 1)
-                            .allowsHitTesting(!showsLaunch)
+                            .opacity(covered ? 0.25 : 1)
+                            .allowsHitTesting(!covered)
+                        if let row = rows.first(where: { $0.id == detailRowID }), let hookID = row.hookID, let session = hub.sessions[hookID] {
+                            AgentSessionSheet(title: row.title, session: session,
+                                              onClose: { withAnimation(.snappy(duration: 0.2)) { detailRowID = nil } },
+                                              onUndo: { checkpoint in hub.undo(to: checkpoint, agent: hookID) })
+                                .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                        }
                         if showsLaunch {
                             AgentLaunchSheet(title: "New agent", recentFolders: recentFolders, island: island,
                                              onCancel: { withAnimation(.snappy(duration: 0.2)) { showsLaunch = false } },
@@ -211,6 +220,11 @@ struct IslandAgentsView: View {
 
     private func actions(for row: AgentRowModel) -> [AgentRowAction] {
         var actions = [AgentRowAction(symbol: "terminal", title: "Open terminal") { openTerminal(row) }]
+        if row.hookID != nil {
+            actions.append(AgentRowAction(symbol: "list.bullet.rectangle", title: "Steps and checkpoints") {
+                withAnimation(.snappy(duration: 0.2)) { detailRowID = row.id }
+            })
+        }
         if let session = row.monitor, row.state == .done || row.state == .observing, AgentTerminalLauncher.canResume(session) {
             actions.append(AgentRowAction(symbol: "arrow.clockwise", title: "Resume") { resume(session) })
         }
@@ -225,7 +239,7 @@ struct IslandAgentsView: View {
     }
 
     private func launch(_ request: AgentLaunchRequest) {
-        switch AgentTerminalLauncher.start(tool: request.tool, task: request.task, folder: request.folder) {
+        switch AgentTerminalLauncher.start(tool: request.tool, task: request.task, folder: request.folder, ownWorktree: request.ownWorktree) {
         case .success:
             withAnimation(.snappy(duration: 0.2)) { showsLaunch = false }
             LiveActivityCenter.shared.announce("Started \(request.tool.rawValue)", symbol: "play.fill", tint: "#5FD49A")

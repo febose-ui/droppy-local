@@ -10,7 +10,7 @@ struct AgentLaunchRequest {
 }
 
 /// New agent / Hand to: pick Claude Code, Codex or OpenCode, a project folder
-/// and the task, then start it in Terminal.
+/// and the task, optionally in its own worktree, then start it in Terminal.
 struct AgentLaunchSheet: View {
     let title: String
     /// "From Codex · Migrate orders table" for a hand-off.
@@ -27,10 +27,13 @@ struct AgentLaunchSheet: View {
     @State private var tool: AgentSession.Tool = .claude
     @State private var folder: String?
     @State private var task = ""
+    @State private var ownWorktree = false
     @FocusState private var typing: Bool
 
     private var choices: [AgentSession.Tool] { AgentTerminalLauncher.tools.filter { $0 != excluding } }
     private var installed: [AgentSession.Tool] { choices.filter { AgentTerminalLauncher.cliPath(for: $0) != nil } }
+    /// Worked out when the folder changes, not on every redraw (it runs git).
+    @State private var isRepo = false
     private var canStart: Bool {
         folder != nil && installed.contains(tool) && !task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -81,6 +84,17 @@ struct AgentLaunchSheet: View {
                 .padding(9)
                 .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .onTapGesture { island?.makeKey(); typing = true }
+            Toggle(isOn: $ownWorktree) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Run in its own worktree").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(isRepo ? 0.9 : 0.4))
+                    Text(isRepo ? "A separate checkout on a new droppy/ branch, so agents don't edit the same files"
+                                : "Only for a folder in a git repository")
+                        .font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.4))
+                }
+            }
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            .disabled(!isRepo)
             HStack {
                 Spacer()
                 Button("Cancel", action: onCancel)
@@ -89,7 +103,7 @@ struct AgentLaunchSheet: View {
                     .foregroundStyle(.white.opacity(0.6))
                 Button {
                     guard canStart, let folder else { return }
-                    onStart(AgentLaunchRequest(tool: tool, folder: URL(fileURLWithPath: folder), task: task, ownWorktree: false))
+                    onStart(AgentLaunchRequest(tool: tool, folder: URL(fileURLWithPath: folder), task: task, ownWorktree: ownWorktree && isRepo))
                 } label: {
                     Text("Start in Terminal").font(.system(size: 12, weight: .semibold)).foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, 14).frame(height: 28)
@@ -104,6 +118,10 @@ struct AgentLaunchSheet: View {
         .background(Color(hex: 0x141416), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 1) }
         .onChange(of: typing) { _, focused in island?.isEditingText = focused }
+        .onChange(of: folder, initial: true) { _, path in
+            isRepo = path.map { AgentWorktrees.isGitRepo(URL(fileURLWithPath: $0)) } ?? false
+            if !isRepo { ownWorktree = false }
+        }
         .onAppear {
             task = initialTask
             folder = initialFolder ?? recentFolders.first
