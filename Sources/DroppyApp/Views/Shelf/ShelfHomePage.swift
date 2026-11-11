@@ -354,10 +354,8 @@ struct HomeBlock: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(label)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(tint ?? .white.opacity(0.55))
+            VStack(alignment: .leading, spacing: 2) {
+                CapsText(label, tint: tint ?? .white.opacity(0.5), size: 9.5)
                 Text(value)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.white)

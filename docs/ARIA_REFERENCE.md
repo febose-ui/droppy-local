@@ -55,7 +55,7 @@ page. Comparison images live outside the repo.
 | 6 | Ask with receipts | Done (see notes) |
 | 7 | While you were gone | Done (see notes) |
 | 8 | Safety: overlap from git, Stop everything, hidden folders, export/delete | Done (see notes) |
-| 9 | Rest of the notch tidy | Not started |
+| 9 | Rest of the notch tidy | Done (see notes) |
 
 ### 1–4 notes
 - `Views/NotchKit.swift`: `CapsText`, `MoodOrb` (idle slow breathe, working
@@ -147,6 +147,15 @@ page. Comparison images live outside the repo.
   JSON) and Delete all lap data (database and edits; agents' own logs stay).
 - Every page's content scrolls inside the one fixed height; the approval card
   comes first.
+
+### 9 notes
+- Every page uses the same header (plain title, caps subtitle or status tag)
+  and the same fixed height; Home's blocks use caps labels. Volume and
+  battery/charging HUDs already existed; a brightness HUD was added
+  (`BrightnessReader`). Ask timers show on the pill.
+- Differences left: no keyboard-brightness HUD; Aria's window tools and
+  Developer/Founder/Study/Markets packs aren't built; "works without a notch"
+  uses Droppy's existing pill on Macs without one.
 
 ## Later (not built on purpose)
 

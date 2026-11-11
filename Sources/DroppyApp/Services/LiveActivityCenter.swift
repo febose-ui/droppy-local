@@ -47,6 +47,33 @@ final class LiveActivityCenter: ObservableObject {
         watchCapsLock()
         watchDrives()
         watchAudio()
+        watchBrightness()
+    }
+
+    // MARK: Brightness
+
+    private var brightnessTicker: Timer?
+    private var lastBrightness: Float?
+
+    /// The built-in display's brightness, read through DisplayServices (no
+    /// public change notification exists, so it's sampled four times a
+    /// second; one cheap call). Without the symbol, nothing is shown.
+    private func watchBrightness() {
+        guard BrightnessReader.available else { return }
+        lastBrightness = BrightnessReader.level()
+        let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+            onMain { self?.brightnessTick() }
+        }
+        timer.tolerance = 0.1
+        RunLoop.main.add(timer, forMode: .common)
+        brightnessTicker = timer
+    }
+
+    private func brightnessTick() {
+        guard let level = BrightnessReader.level() else { return }
+        defer { lastBrightness = level }
+        guard let last = lastBrightness, abs(level - last) >= 0.01 else { return }
+        post("brightness", symbol: level < 0.05 ? "sun.min.fill" : "sun.max.fill", tint: "#FFD60A", title: "Brightness", level: Double(level), duration: 1.4)
     }
 
     /// Always shown: the app reporting on something the user just asked for.
@@ -307,5 +334,26 @@ enum NotchFocus {
             SystemStatsService.shared.islandOpenChanged(!isClosed)
             NowPlayingService.shared.setWatched("island", !isClosed)
         }
+    }
+}
+
+/// Reads the main built-in display's brightness (0…1) from the private
+/// DisplayServices framework, loaded at run time; nil when unavailable.
+enum BrightnessReader {
+    private typealias Getter = @convention(c) (UInt32, UnsafeMutablePointer<Float>) -> Int32
+    private static let getter: Getter? = {
+        guard let handle = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY),
+              let symbol = dlsym(handle, "DisplayServicesGetBrightness") else { return nil }
+        return unsafeBitCast(symbol, to: Getter.self)
+    }()
+
+    static var available: Bool { getter != nil && level() != nil }
+
+    static func level() -> Float? {
+        guard let getter else { return nil }
+        let display = (NSScreen.screens.first { $0.localizedName.lowercased().contains("built-in") }?
+            .deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? CGMainDisplayID()
+        var value: Float = 0
+        return getter(display, &value) == 0 ? max(0, min(1, value)) : nil
     }
 }

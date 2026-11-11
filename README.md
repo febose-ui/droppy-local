@@ -1,7 +1,9 @@
 # Droppy Local 1.0.0
 
 A personal Swift/SwiftUI macOS notch app built around coding agents: approve,
-steer and replay Claude Code and Codex from the notch, plus Now Playing,
+steer and replay Claude Code and Codex from the notch, laps from every
+agent session, an Ask bar that shows the exact actions before anything runs
+(your own Anthropic key, optional), plus Now Playing,
 timetable/homework, notes, clipboard (Clips) and the Basket.
 Schedule shows what's on now and next with the time left; Homework sorts work
 by due date with overdue flagged, subject colours, tick-off in the row and a
