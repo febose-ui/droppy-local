@@ -417,6 +417,27 @@ enum SnapshotRenderer {
         store.notes = handoffList
         AgentMonitor.shared.seedForPreview(seededSessions)
 
+        // Enough notes for the search row, with #tags as chips; then filtered by one.
+        let searchList = store.notes
+        store.notes = [
+            "Book the band for the party #party", "Order the cake #party", "Renew the car insurance #admin",
+            "Send invoice to Northwind #work #admin", "Draft the Q4 plan #work", "Call the plumber", "Return the library books",
+            "Pick up dry cleaning", "Water the plants",
+        ].enumerated().map { IslandNote(text: $0.element, sortIndex: Double($0.offset)) }
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .notes),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-notes-search.png")
+        )
+        IslandNotesView.previewTag = "admin"
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .notes),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-notes-tag.png")
+        )
+        IslandNotesView.previewTag = nil
+        store.notes = searchList
+
         IslandNotesView.previewDraft = "call mum tomorrow 5pm"
         render(
             NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .notes),

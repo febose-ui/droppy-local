@@ -111,6 +111,18 @@ enum NotesKeyReview {
             s.key(.return)
             s.report("New note shortcut focuses the add field", s.note("From the shortcut") != nil && !s.island.composeNote, s.summary())
         },
+        { s in
+            // Step 8: with 8+ notes, ⌘F searches; Return goes to the first match; Space ticks it.
+            s.store.notes = (1...9).map { IslandNote(text: "Filler \($0)", sortIndex: Double($0)) }
+                + [IslandNote(text: "Feed the zebra #zoo", sortIndex: 20)]
+            s.settle()
+            s.key(.char("f"), modifiers: .command)
+            s.type("zebra")
+            s.key(.return)
+            s.key(.space)
+            s.report("⌘F, type, Return, Space ticks the match", s.store.notes.first { $0.text.contains("zebra") }?.isCompleted == true
+                     && s.store.notes.filter(\.isCompleted).count == 1, s.summary())
+        },
     ]
 
     @MainActor

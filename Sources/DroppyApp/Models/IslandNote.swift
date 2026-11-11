@@ -152,6 +152,25 @@ struct NoteHandoff: Codable, Equatable {
 
 /// Text rules shared by the model and the page.
 enum NoteText {
+    /// The title as shown: `#tags` lifted out (they show as chips), spaces tidied.
+    static func displayTitle(_ text: String) -> String {
+        let pattern = #"(?:^|(?<=\s))#[\p{L}\p{N}][\p{L}\p{N}_-]*"#
+        let stripped = text.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
+        let tidy = stripped.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return tidy.isEmpty ? text : tidy
+    }
+
+    /// Whether every word of `query` appears somewhere in the note: title,
+    /// body, checklist, tags, or an attachment's name. Case and accents don't matter.
+    static func matches(_ note: IslandNote, query: String) -> Bool {
+        let words = query.split(whereSeparator: \.isWhitespace).map { $0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
+        guard !words.isEmpty else { return true }
+        let haystack = ([note.text, note.body] + note.checklist.map(\.text) + note.tags.map { "#" + $0 }
+            + note.attachments.compactMap { $0.domain ?? $0.url?.lastPathComponent ?? $0.text })
+            .joined(separator: "\n").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        return words.allSatisfy { haystack.contains($0) }
+    }
+
     /// `#tags`: letters, digits, `-` and `_`, after a space or at the start; lower-cased, unique, in order.
     static func tags(in text: String) -> [String] {
         let pattern = #"(?:^|(?<=\s))#([\p{L}\p{N}][\p{L}\p{N}_-]*)"#

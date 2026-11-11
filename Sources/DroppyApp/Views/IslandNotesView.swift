@@ -23,6 +23,11 @@ struct IslandNotesView: View {
     @State private var selectedID: UUID?
     @State private var draggingID: UUID?
     @State private var isDropTargeted = false
+    @State private var query = ""
+    @State private var tagFilter: String?
+    @State private var searchShown = false
+    static let searchThreshold = 8
+    private var showsSearch: Bool { store.notes.count >= Self.searchThreshold || searchShown || tagFilter != nil || !query.isEmpty }
     static let noteDragType = UTType(exportedAs: "local.febose.droppy.note")
     enum EditingField: Hashable {
         case draft, title(UUID), body(UUID), item(UUID), list, search
@@ -48,6 +53,8 @@ struct IslandNotesView: View {
     @MainActor static var previewExpanded: UUID?
     /// Snapshots only: show the hand-off chooser for this note.
     @MainActor static var previewHandoff: UUID?
+    /// Snapshots only: start filtered by this tag.
+    @MainActor static var previewTag: String?
 
     init(store: DroppyStore, island: IslandState) {
         self.store = store
@@ -56,6 +63,7 @@ struct IslandNotesView: View {
         _draft = State(initialValue: Self.previewDraft ?? "")
         _expandedID = State(initialValue: Self.previewExpanded)
         _handoffNoteID = State(initialValue: Self.previewHandoff)
+        _tagFilter = State(initialValue: Self.previewTag)
         _editTitle = State(initialValue: store.notes.first { $0.id == Self.previewExpanded }?.text ?? "")
     }
 
@@ -64,7 +72,13 @@ struct IslandNotesView: View {
     private var shownNoteID: UUID? { store.pinnedNote?.id }
 
     /// Overdue and dated soonest first, then starred, then hand order; finished newest first.
-    private var ordered: (pending: [IslandNote], done: [IslandNote]) { NoteDue.ordered(store.notes) }
+    /// Narrowed by the search and the tag filter.
+    private var ordered: (pending: [IslandNote], done: [IslandNote]) {
+        let shown = store.notes.filter { note in
+            (tagFilter.map { note.tags.contains($0) } ?? true) && NoteText.matches(note, query: query)
+        }
+        return NoteDue.ordered(shown)
+    }
 
     /// The date the add field has found, unless Backspace or a click turned it down.
     @State private var dismissedPhrase: String?
@@ -140,6 +154,12 @@ struct IslandNotesView: View {
                     .disabled(store.noteRemovals.isEmpty || editing?.isText == true)
                 Button("New note") { focusComposer() }
                     .keyboardShortcut("n", modifiers: .command)
+                Button("Search notes") {
+                    searchShown = true
+                    if let open = expandedID, !collapse(open) { return }
+                    DispatchQueue.main.async { editing = .search }
+                }
+                .keyboardShortcut("f", modifiers: .command)
             }
             .opacity(0)
             .accessibilityHidden(true)
@@ -201,6 +221,7 @@ struct IslandNotesView: View {
     private var notesCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             composer
+            if showsSearch { searchRow }
             if store.notes.isEmpty {
                 emptyState
             } else {
@@ -208,6 +229,13 @@ struct IslandNotesView: View {
                     ScrollView(.vertical, showsIndicators: false) {
                         let ordered = ordered
                         VStack(alignment: .leading, spacing: 12) {
+                            if ordered.pending.isEmpty, ordered.done.isEmpty {
+                                Text(tagFilter.map { "No notes tagged #\($0)" + (query.isEmpty ? "" : " match") } ?? "No notes match \u{201C}\(query)\u{201D}")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.white.opacity(0.45))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.top, 24)
+                            }
                             section("To do", ordered.pending)
                             section("Done", ordered.done, trailing: { clearDoneButton })
                         }
@@ -318,6 +346,7 @@ struct IslandNotesView: View {
                                     canShowInIsland: store.showPinnedNote && note.isImportant && !note.isCompleted,
                                     isSelected: selectedID == note.id && editing == .list,
                                     handoff: handoffStatus(note),
+                                    activeTag: tagFilter,
                                     act: { perform($0, on: note) })
                                 .opacity(draggingID == note.id ? 0.5 : 1)
                                 .onDrag {
@@ -420,6 +449,49 @@ struct IslandNotesView: View {
         .animation(.snappy(duration: 0.18), value: draftMatch?.phrase)
     }
 
+    private var searchRow: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white.opacity(editing == .search ? 0.7 : 0.35))
+            TextField("", text: $query, prompt: Text("Search notes").foregroundStyle(.white.opacity(0.3)))
+                .textFieldStyle(.plain)
+                .font(.system(size: 12))
+                .foregroundStyle(.white)
+                .focused($editing, equals: .search)
+                .onExitCommand {
+                    if query.isEmpty { searchShown = false; enterList() } else { query = "" }
+                }
+                .onSubmit { enterList() }
+            if let tagFilter {
+                Button { withAnimation(.snappy(duration: 0.15)) { self.tagFilter = nil } } label: {
+                    HStack(spacing: 4) {
+                        Text("#" + tagFilter).font(.system(size: 11, weight: .semibold))
+                        Image(systemName: "xmark").font(.system(size: 8, weight: .bold))
+                    }
+                    .foregroundStyle(TagChip.tint)
+                    .padding(.horizontal, 7)
+                    .frame(height: 20)
+                    .background(TagChip.tint.opacity(0.15), in: Capsule())
+                }
+                .buttonStyle(DroppyPressStyle())
+                .help("Show every note")
+            }
+            if !query.isEmpty {
+                Text("\(ordered.pending.count + ordered.done.count)")
+                    .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.4))
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(.white.opacity(0.35))
+                }
+                .buttonStyle(DroppyPressStyle())
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 30)
+        .background(.white.opacity(editing == .search ? 0.06 : 0.035), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
     private var emptyState: some View {
         VStack(spacing: 8) {
             Image(systemName: "square.and.pencil")
@@ -485,6 +557,8 @@ struct IslandNotesView: View {
         case .handOff:
             island.isEditingText = true
             withAnimation(.snappy(duration: 0.18)) { handoffNoteID = note.id }
+        case .filterTag(let tag):
+            withAnimation(.snappy(duration: 0.15)) { tagFilter = tagFilter == tag ? nil : tag }
         case .openHandoff:
             guard let handoff = note.handoff, let session = NoteHandoffs.session(for: handoff, in: agents.sessions) else { return }
             AgentLauncher.open(session, fallback: {})
@@ -675,6 +749,7 @@ struct NoteRow: View {
     let canShowInIsland: Bool
     var isSelected = false
     var handoff: NoteHandoffs.Status?
+    var activeTag: String?
     let act: (Action) -> Void
     @State private var hovering = false
 
@@ -683,6 +758,7 @@ struct NoteRow: View {
         case setDue(Date?, hasTime: Bool)
         case snooze(NoteSnooze)
         case handOff, openHandoff
+        case filterTag(String)
     }
 
     private var showsControls: Bool { hovering || isSelected }
@@ -690,7 +766,7 @@ struct NoteRow: View {
         note.body.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
     }
     private var hasFacts: Bool {
-        isShown || (note.dueAt != nil && !note.isCompleted) || !note.checklist.isEmpty || bodyPreview != nil || !note.attachments.isEmpty || handoff != nil
+        isShown || (note.dueAt != nil && !note.isCompleted) || !note.checklist.isEmpty || bodyPreview != nil || !note.attachments.isEmpty || handoff != nil || !note.tags.isEmpty
     }
 
     var body: some View {
@@ -705,7 +781,7 @@ struct NoteRow: View {
             .help(note.isCompleted ? "Mark as not done" : "Mark as done")
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(note.text)
+                Text(NoteText.displayTitle(note.text))
                     .font(.system(size: 13))
                     .strikethrough(note.isCompleted, color: .white.opacity(0.35))
                     .foregroundStyle(.white.opacity(note.isCompleted ? 0.4 : 0.95))
@@ -756,6 +832,9 @@ struct NoteRow: View {
                     .foregroundStyle(complete ? Color(hex: "#5FD49A") : .white.opacity(0.5))
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
+            }
+            ForEach(note.tags.prefix(3), id: \.self) { tag in
+                TagChip(tag: tag, active: tag == activeTag) { act(.filterTag(tag)) }
             }
             ForEach(note.attachments.prefix(2)) { AttachmentChip(attachment: $0) }
             if note.attachments.count > 2 {
@@ -1027,5 +1106,27 @@ struct HandoffChooser: View {
         panel.begin { response in
             if response == .OK, let url = panel.url { folder = url.path }
         }
+    }
+}
+
+/// A `#tag` from a note; a click shows only notes with it (again shows all).
+struct TagChip: View {
+    static let tint = Color(hex: "#C4A7FF")
+    let tag: String
+    var active = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("#" + tag)
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(Self.tint.opacity(active ? 1 : 0.85))
+                .padding(.horizontal, 6)
+                .frame(height: 17)
+                .background(Self.tint.opacity(active ? 0.28 : 0.12), in: Capsule())
+                .fixedSize()
+        }
+        .buttonStyle(DroppyPressStyle())
+        .help(active ? "Show every note" : "Only notes tagged #\(tag)")
     }
 }

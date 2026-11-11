@@ -127,6 +127,21 @@ final class NotesTests: XCTestCase {
         XCTAssertEqual(store.notes.last?.text, "let x = 1")
     }
 
+    func testSearchAndTags() {
+        var note = IslandNote(text: "Plan the café trip #Travel #2026", body: "Ask Sam")
+        note.checklist = [ChecklistItem(text: "passport")]
+        note.attachments = [.link(URL(string: "https://www.lisbon.pt")!)]
+        note.refreshDerived()
+        XCTAssertEqual(note.tags, ["travel", "2026"])
+        XCTAssertEqual(NoteText.displayTitle(note.text), "Plan the café trip")
+        XCTAssertEqual(NoteText.displayTitle("#only"), "#only", "a title that's all tags stays as typed")
+        for query in ["cafe", "CAFÉ trip", "sam", "passport", "#travel", "lisbon", ""] {
+            XCTAssertTrue(NoteText.matches(note, query: query), query)
+        }
+        XCTAssertFalse(NoteText.matches(note, query: "café paris"))
+        XCTAssertFalse(NoteText.matches(note, query: "#work"))
+    }
+
     func testDeleteThenUndoPutsTheNoteBackInPlaceUnchanged() {
         let store = makeStore()
         var middle = IslandNote(text: "Middle", isImportant: true)
