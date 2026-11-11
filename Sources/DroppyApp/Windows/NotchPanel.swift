@@ -79,7 +79,7 @@ final class NotchPanel: NSPanel {
             onExpand: { [weak self] expanded in
                 self?.setExpanded(expanded)
             },
-            initialTab: SettingsKey.bool(SettingsKey.shelfEnabled, default: true) ? .shelf : .today,
+            initialTab: NotchHUDView.openingTab(shelfEnabled: SettingsKey.bool(SettingsKey.shelfEnabled, default: true)),
             onContentHeight: { [weak self] height in
                 self?.contentHeightChanged(height)
             },

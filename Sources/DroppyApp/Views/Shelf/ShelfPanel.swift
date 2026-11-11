@@ -12,6 +12,8 @@ struct ShelfPanel: View {
     var island: IslandState?
     let accent: Color
     var navItems: [IslandNavItem] = []
+    /// Drawn ahead of the shelf's pages: Agents comes first in the pager.
+    var leadingNavItems: [IslandNavItem] = []
     var activeNav: String?
     /// Set while a school page is showing; nil shows the shelf's own pages.
     var schoolPage: AnyView?
@@ -45,6 +47,7 @@ struct ShelfPanel: View {
         island: IslandState? = nil,
         accent: Color,
         navItems: [IslandNavItem] = [],
+        leadingNavItems: [IslandNavItem] = [],
         activeNav: String? = nil,
         schoolPage: AnyView? = nil,
         showsShelfPages: Bool = true,
@@ -66,6 +69,7 @@ struct ShelfPanel: View {
         self.island = island
         self.accent = accent
         self.navItems = navItems
+        self.leadingNavItems = leadingNavItems
         self.activeNav = activeNav
         self.schoolPage = schoolPage
         self.showsShelfPages = showsShelfPages
@@ -275,11 +279,15 @@ struct ShelfPanel: View {
         }
     }
 
-    /// The island's only navigation: the shelf's pages, then the school pages.
+    /// The island's only navigation: Agents, the shelf's pages, then the school pages.
     private var pager: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 2) {
+                    ForEach(leadingNavItems) { navButton($0) }
+                    if !leadingNavItems.isEmpty, !pages.isEmpty || !navItems.isEmpty {
+                        Rectangle().fill(.white.opacity(0.16)).frame(width: 1, height: 14).padding(.horizontal, 3)
+                    }
                     ForEach(pages) { item in
                         pagerButton(
                             id: item.rawValue, symbol: item.symbol, title: item.title, caption: item.caption,
@@ -289,12 +297,7 @@ struct ShelfPanel: View {
                     if !pages.isEmpty, !navItems.isEmpty {
                         Rectangle().fill(.white.opacity(0.16)).frame(width: 1, height: 14).padding(.horizontal, 3)
                     }
-                    ForEach(navItems) { item in
-                        pagerButton(id: item.id, symbol: item.symbol, title: item.title, caption: item.caption, isActive: activeNav == item.id, badge: item.badge) {
-                            onInteraction()
-                            item.action()
-                        }.id(item.id)
-                    }
+                    ForEach(navItems) { navButton($0) }
                 }
                 .padding(.horizontal, 3)
             }
@@ -309,6 +312,13 @@ struct ShelfPanel: View {
         .background(.ultraThinMaterial, in: pagerShape)
         .overlay { pagerShape.strokeBorder(.white.opacity(0.1), lineWidth: 1) }
         .environment(\.colorScheme, .dark)
+    }
+
+    private func navButton(_ item: IslandNavItem) -> some View {
+        pagerButton(id: item.id, symbol: item.symbol, title: item.title, caption: item.caption, isActive: activeNav == item.id, badge: item.badge) {
+            onInteraction()
+            item.action()
+        }.id(item.id)
     }
 
     private var pagerShape: RoundedRectangle {

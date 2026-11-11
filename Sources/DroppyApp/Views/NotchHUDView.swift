@@ -4,7 +4,9 @@ import SwiftUI
 /// that opens just beneath it. Calendar, player and droplets — no app window.
 struct NotchHUDView: View {
     /// Declaration order is the tab strip's left-to-right order.
+    /// Declaration order is pager order. Agents leads, ahead of the shelf.
     enum Tab: String, CaseIterable, Identifiable {
+        case agents
         case today
         case homework
         case focus
@@ -12,7 +14,6 @@ struct NotchHUDView: View {
         case home
         case clipboard
         case stats
-        case agents
         case droplets
         case shelf
 
@@ -89,7 +90,7 @@ struct NotchHUDView: View {
     let onExpand: (Bool) -> Void
     var onContentHeight: ((CGFloat) -> Void)?
     var onPreferredWidth: ((CGFloat) -> Void)?
-    @State private var tab: Tab = .today
+    @State private var tab: Tab = .agents
     @AppStorage("settings.shelf.enabled", store: .droppy) private var shelfEnabled = true
     @AppStorage("settings.shelf.fileTray", store: .droppy) private var showFileTray = true
     @ObservedObject private var screenshotMonitor = ScreenshotMonitorService.shared
@@ -154,8 +155,9 @@ struct NotchHUDView: View {
             }
         }
         .onChange(of: island.isPanelMounted) { _, mounted in
-            // The notch always opens on the shelf, as in the recording.
-            if !mounted, shelfEnabled { tab = .shelf }
+            // The notch opens on Agents while any agent source is on; with
+            // every source off it opens on the shelf, as in the recording.
+            if !mounted { tab = Self.openingTab(shelfEnabled: shelfEnabled) }
         }
         .onChange(of: island.destination) { _, destination in
             guard let destination else { return }
@@ -234,6 +236,7 @@ struct NotchHUDView: View {
             island: island,
             accent: store.accentColor,
             navItems: navItems,
+            leadingNavItems: leadingNavItems,
             activeNav: page == .shelf ? nil : page.rawValue,
             schoolPage: page == .shelf ? nil : AnyView(panelBody(for: page)),
             showsShelfPages: shelfEnabled,
@@ -253,18 +256,32 @@ struct NotchHUDView: View {
         )
     }
 
+    /// The page a fresh open lands on.
+    static func openingTab(shelfEnabled: Bool, defaults: UserDefaults = .droppy) -> Tab {
+        if !AgentVisibility.enabled(in: defaults).isEmpty { return .agents }
+        return shelfEnabled ? .shelf : .today
+    }
+
+    private var leadingNavItems: [IslandNavItem] {
+        agentsLead ? [navItem(.agents)] : []
+    }
+
+    private var agentsLead: Bool { !AgentVisibility.enabled(in: .droppy).isEmpty }
+
     private var navItems: [IslandNavItem] {
         Tab.allCases
-            .filter { $0 != .shelf && ($0 != .home || !shelfEnabled) }
-            .map { item in
-                IslandNavItem(
-                    id: item.rawValue,
-                    symbol: item.icon,
-                    title: item.label,
-                    caption: item.shortLabel,
-                    badge: item == .homework && pendingHomework.contains { Calendar.current.isDateInToday($0.start) }
-                ) { select(item) }
-            }
+            .filter { $0 != .shelf && ($0 != .home || !shelfEnabled) && ($0 != .agents || !agentsLead) }
+            .map(navItem)
+    }
+
+    private func navItem(_ item: Tab) -> IslandNavItem {
+        IslandNavItem(
+            id: item.rawValue,
+            symbol: item.icon,
+            title: item.label,
+            caption: item.shortLabel,
+            badge: item == .homework && pendingHomework.contains { Calendar.current.isDateInToday($0.start) }
+        ) { select(item) }
     }
 
     /// A file dragged onto the closed notch opens where it can be dropped:
