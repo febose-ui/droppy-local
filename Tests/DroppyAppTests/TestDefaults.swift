@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import XCTest
+@testable import DroppyApp
 
 /// Throwaway preference domains for tests. They live as plists in a
 /// per-run temporary folder, never ~/Library/Preferences: cfprefsd writes an
@@ -63,7 +64,7 @@ enum TestDefaults {
     /// Once the bundle is done: give cfprefsd a moment to write, then delete
     /// whatever it wrote for this run's domains.
     fileprivate static func finalSweep() {
-        MainActor.assumeIsolated {
+        onMain {
             pasteboards.forEach { $0.releaseGlobally() }
             pasteboards.removeAll()
         }
