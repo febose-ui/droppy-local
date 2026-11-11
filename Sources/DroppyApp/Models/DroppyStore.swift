@@ -150,7 +150,16 @@ final class DroppyStore: ObservableObject {
         notes = defaults.data(forKey: "islandNotes.v1")
             .flatMap { try? JSONDecoder().decode([IslandNote].self, from: $0) } ?? []
         accentHex = defaults.string(forKey: "accentHex") ?? DroppyPalette.defaultAccent
-        finish = IslandFinish(rawValue: defaults.string(forKey: "islandFinish") ?? "") ?? .dynamic
+        // Aria parity (2026-11-11): one pure black panel. Black is the default,
+        // and an earlier choice is moved to Black once; picking another finish
+        // afterwards sticks.
+        if defaults.bool(forKey: "islandFinish.blackDefault.v1") {
+            finish = IslandFinish(rawValue: defaults.string(forKey: "islandFinish") ?? "") ?? .solid
+        } else {
+            finish = .solid
+            defaults.set(true, forKey: "islandFinish.blackDefault.v1")
+            defaults.set(IslandFinish.solid.rawValue, forKey: "islandFinish")
+        }
 
         if stayAwakeEnabled {
             AwakeService.shared.setActive(true)

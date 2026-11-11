@@ -49,6 +49,11 @@ struct AgentRowModel: Identifiable, Equatable {
     let canSteer: Bool
     let monitor: AgentSession?
 
+    /// "RUNNING · EDITING CHECKOUT.TS": what the row's second line shows.
+    var statusLine: String {
+        ([state.label] + (detail.map { [$0] } ?? [])).joined(separator: " \u{00B7} ")
+    }
+
     var stateLine: String {
         ([state.label] + (detail.map { [$0] } ?? []) + [toolName, project]).joined(separator: " \u{00B7} ")
     }

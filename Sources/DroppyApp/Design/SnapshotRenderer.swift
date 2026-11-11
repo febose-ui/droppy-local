@@ -158,7 +158,7 @@ enum SnapshotRenderer {
                 steps: [.init(kind: .committed, text: "", date: t.addingTimeInterval(-1200)), .init(kind: .committed, text: "", date: t.addingTimeInterval(-750))]),
         ]
         render(
-            IslandAgentsView(initialLaps: true)
+            IslandLapsPage()
                 .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
                 .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
                 .background(Color.black),

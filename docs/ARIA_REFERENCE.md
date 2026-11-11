@@ -1,0 +1,85 @@
+# Aria reference: what Droppy matches, and what's left
+
+Reference: https://joinariapp.com, studied 2026-11-11 (the "Everything happens in
+the notch" demo: Agents, Ask Aria, Laps chapters and the dusk "While you were
+gone" section; plus the "66 things Aria does" list). Droppy copies the layout,
+wording style, states and flow, with its own name, icons and code. No Aria logo,
+artwork or brand marks are used; agent tiles are SF Symbols, not the makers' logos.
+
+How the comparison was made: the site's demo panels were captured with headless
+Chromium (Playwright's cached `chrome-headless-shell`, driven over CDP by a
+scratch script) and set beside `DROPPY_SNAPSHOT_DIR` renders of the same Droppy
+page. Comparison images live outside the repo.
+
+## Aria's visual language (as measured)
+
+- One black panel, ~16pt bottom corners, tight padding.
+- Header: small glossy orb, plain title ("Agents", "Ask Aria", "Laps"), and an
+  UPPERCASE monospace status tag on the right, coloured by meaning:
+  `5 RUNNING` (green), `1 NEEDS YOU` (amber), `STEERING CODEX` / `REPLAY` /
+  `MEASURED` / `PRIVATE` (blue), `DONE` (green), `LISTENING`, `CAPTURING`.
+- Agent rows: app tile, title, monospace caps state line in the state colour
+  (`RUNNING · EDITING CHECKOUT.TS`, `OBSERVING · PLANNING 4 STEPS`), monospace
+  elapsed time right (`5m 16s`).
+- Inner cards (`#0F1013`-ish, hairline border) for approval, replay and laps.
+- Approval: `BASH · CODEX WANTS TO RUN`, `$ psql production -f migrate.sql`,
+  buttons `Allow ↵` (white), `Always ⇧↵`, `Deny esc` (red text). Steering
+  replaces the buttons with a box labelled `TELL IT WHAT TO DO INSTEAD`; the
+  header tag reads `STEERING CODEX`; the asking agent's row is highlighted amber
+  with a left bar.
+- Replay: `REPLAY · MIGRATE BILLING API TO V2`, a scrubber with dots (amber for
+  step-ins), then `1. → Read src/billing/v2.ts`, `2. → Asked to run psql
+  production`, `3. → You: use the staging database`, `4. Ran migrate.sql on
+  staging`, `5. Committed · 3 files`.
+- Ask: quoted request, action cards (`READ A PUBLIC WEB PAGE`, `SAVE A NOTE`,
+  `START A TIMER` with detail), `Approve all ↵` / `Deny esc`, then `RECEIPTS`
+  with ✓ lines, an undone line struck through, `Timer running · 9:59`.
+- Laps: `CAPTURING` sources (Claude Code, Codex, Cursor, Amp, git, Apps); lap
+  card with title + `1h 12m`, one lane per agent with amber step-in ticks and a
+  green "shipped" lane; big numbers `161 agent min`, `34 hands-on min`
+  (`PRIVATE`), `3 step-ins`, `2 commits`; sharing `Stats only` / `+ Summary` /
+  `+ Replay` with secrets, `user@host` and `/Users/name` paths highlighted for
+  masking.
+- Away: "The day ends. Your agents keep going." … "what ran, what shipped and
+  what is waiting for you."
+
+## Section status
+
+| # | Section | Status |
+| --- | --- | --- |
+| 1 | Look: black panel, orb moods, pill, Agents first, one height, centred tabs | Done (see notes) |
+| 2 | Agents list | Done |
+| 3 | Approve from the notch | Done |
+| 4 | Replay | Done |
+| 5 | Laps | In progress |
+| 6 | Ask with receipts | Not started |
+| 7 | While you were gone | Not started |
+| 8 | Safety: overlap from git, Stop everything, hidden folders, export/delete | Not started |
+| 9 | Rest of the notch tidy | Not started |
+
+### 1–4 notes
+- `Views/NotchKit.swift`: `CapsText`, `MoodOrb` (idle slow breathe, working
+  steady pulse, waiting amber pulse, error red, done green flash),
+  `AgentToolTile`, `notchCard`, `KeycapButton`. `IslandPageTemplate` gained
+  `.orb(_:)` and `.tag(_:tint:)`; every page title is now plain 15pt with any
+  subtitle in monospace caps.
+- Panel finish: Black is the default, and existing installs are moved to Black
+  once (`islandFinish.blackDefault.v1`); another finish chosen later sticks.
+- Pill: approval → amber orb + "Codex wants to run" with `$ command` on the right;
+  working → mood orb + "N running" + task.
+- Pager: Agents, Laps lead; buttons share the bar's width.
+- Agents rows: click opens the agent's terminal/app (`AgentLauncher.open`), the
+  chevron opens Replay. Tool names: "Claude Code", "Codex", "Gemini CLI",
+  "Cursor Agent", "Copilot CLI", "T3 Code", "Grok Bot".
+- Replay commit steps read "Committed · N files" (files edited since the last commit).
+
+## Later (not built on purpose)
+
+Team, rooms and community features: presence and follow mode, live tiles,
+shared approvals, stuck beacon, guest links, hosted rooms, shared thread,
+conductor, recaps read aloud, profiles, follow/feed/kudos, clubs, streaks and
+challenges, goals and badges, segments, team budget guard, dashboard and audit
+log, hand-offs with context, agents that ask the team, managed Aria AI, masked
+publishing. Also: parallel worktrees, review/merge/checkpoints, agent races,
+voice control of agents, routines, Lens, Developer/Founder/Study/Markets packs,
+window tools.

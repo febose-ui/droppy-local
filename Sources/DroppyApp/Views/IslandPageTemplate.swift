@@ -12,6 +12,17 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
     @ViewBuilder let secondary: () -> SecondaryContent
     /// False on a single-card page, where the hero card takes the secondary's space too.
     var showsSecondary = true
+    /// The mood orb before the title (Agents, Ask, Laps).
+    var headerOrb: OrbMood?
+    /// "5 RUNNING", "NEEDS YOU": the status tag at the header's right.
+    var headerTag: (text: String, tint: Color)?
+
+    func orb(_ mood: OrbMood?) -> Self { var copy = self; copy.headerOrb = mood; return copy }
+    func tag(_ text: String?, tint: Color = .white.opacity(0.5)) -> Self {
+        var copy = self
+        copy.headerTag = text.map { ($0, tint) }
+        return copy
+    }
 
     static var headerHeight: CGFloat { 30 }
     static var heroHeight: CGFloat { 136 }
@@ -44,19 +55,21 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
     var body: some View {
         VStack(spacing: Self.spacing) {
             HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 0) {
+                if let headerOrb { MoodOrb(mood: headerOrb, size: 13).padding(.leading, -4) }
+                VStack(alignment: .leading, spacing: 1) {
                     Text(title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(.white)
-                    Text(subtitle)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.55))
                         .lineLimit(1)
+                    if !subtitle.isEmpty {
+                        CapsText(subtitle, tint: .white.opacity(0.42), size: 9.5)
+                    }
                 }
 
                 Spacer(minLength: 0)
 
                 trailingHeader()
+                if let headerTag { CapsText(headerTag.text, tint: headerTag.tint, size: 10.5).fixedSize() }
             }
             .frame(height: Self.headerHeight)
 

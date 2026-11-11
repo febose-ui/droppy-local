@@ -47,10 +47,10 @@ struct IslandCompactPill: View {
                     if let approval {
                         // Needs approval: wins over everything else on the pill.
                         Button(action: onOpenAgents) {
-                            HStack(spacing: 5) {
-                                AgentOrb(state: .waiting, size: 6)
-                                    .frame(width: 12, height: 12)
-                                Text(hub.pending.count > 1 ? "Approve \(hub.pending.count)" : "Approve \(approval.request.tool)")
+                            HStack(spacing: 4) {
+                                MoodOrb(mood: .waiting, size: 8)
+                                    .frame(width: 15, height: 15)
+                                Text(hub.pending.count > 1 ? "\(hub.pending.count) need you" : "\(approval.request.agentType.shortName) wants to run")
                                     .font(DroppyUI.font(9.5, .semibold))
                                     .foregroundStyle(DroppyUI.amber)
                                     .lineLimit(1)
@@ -79,11 +79,12 @@ struct IslandCompactPill: View {
                             // The task goes when the wing is too narrow for more than "…".
                             ViewThatFits(in: .horizontal) {
                                 HStack(spacing: 4) {
-                                    AgentPillOrbs(sessions: agents.sessions)
-                                    Text("\(working.working)")
+                                    MoodOrb(mood: .working, size: 8).frame(width: 15, height: 15)
+                                    Text("\(working.working) running")
                                         .font(DroppyUI.font(9.5, .semibold))
                                         .monospacedDigit()
-                                        .foregroundStyle(.white)
+                                        .foregroundStyle(Color(hex: "#5FD49A"))
+                                        .fixedSize()
                                     Text(working.task)
                                         .font(DroppyUI.font(9))
                                         .foregroundStyle(DroppyUI.textSecondary)
@@ -91,11 +92,12 @@ struct IslandCompactPill: View {
                                         .frame(minWidth: 60, alignment: .leading)
                                 }
                                 HStack(spacing: 4) {
-                                    AgentPillOrbs(sessions: agents.sessions)
-                                    Text("\(working.working)")
+                                    MoodOrb(mood: .working, size: 8).frame(width: 15, height: 15)
+                                    Text("\(working.working) running")
                                         .font(DroppyUI.font(9.5, .semibold))
                                         .monospacedDigit()
-                                        .foregroundStyle(.white)
+                                        .foregroundStyle(Color(hex: "#5FD49A"))
+                                        .fixedSize()
                                 }
                             }
                             .contentShape(Rectangle())
@@ -182,10 +184,12 @@ struct IslandCompactPill: View {
                 // Right wing: next calendar event / clock
                 HStack(spacing: 6) {
                     if let approval {
-                        Text("\(approval.request.agentType.shortName) \u{00B7} \(URL(fileURLWithPath: approval.request.repoPath).lastPathComponent)")
-                            .font(DroppyUI.font(9, .medium))
+                        Text((AlwaysAllowRule.isShell(approval.request.tool) ? "$ " : "") + approval.request.command)
+                            .font(.system(size: 9, design: .monospaced))
                             .foregroundStyle(.white.opacity(0.76))
                             .lineLimit(1)
+                            .truncationMode(.tail)
+                            .help("\(approval.request.agentType.shortName) in \(URL(fileURLWithPath: approval.request.repoPath).lastPathComponent)")
                     } else if let activity {
                         LiveActivityDetail(activity: activity)
                     } else if agentsLead && player.isPlaying {

@@ -31,6 +31,8 @@ struct HookSession: Identifiable, Equatable, Sendable {
     var pid: Int32?
     var steps: [ReplayStep] = []
     var editedFiles: Set<String> = []
+    /// Edited since the last commit: "Committed · 3 files".
+    var filesSinceCommit: Set<String> = []
     var commits = 0
     var commitHashes: [CommitRef] = []
     /// Time spent working, from the gaps between its events while running
@@ -397,16 +399,19 @@ final class AgentHub: ObservableObject {
             if AlwaysAllowRule.isShell(tool), let command {
                 if !failed, Self.isCommit(command) {
                     let hash = telemetry.commitHash.flatMap { $0.range(of: #"^[0-9a-f]{7,40}$"#, options: .regularExpression) != nil ? $0 : nil }
+                    let files = sessions[id]?.filesSinceCommit.count ?? 0
                     update(id) { session in
                         session.commits += 1
+                        session.filesSinceCommit.removeAll()
                         if let hash { session.commitHashes.append(HookSession.CommitRef(hash: hash, date: now())) }
                     }
-                    appendStep(.committed, hash.map { "Committed \($0)" } ?? "Committed", to: id)
+                    appendStep(.committed, files > 0 ? "Committed \u{00B7} \(files) file\(files == 1 ? "" : "s")" : "Committed", to: id)
                 } else {
                     appendStep(failed ? .failed : .ran, failed ? "Failed: \(command)" : "Ran \(command)", to: id, exitCode: telemetry.exitCode)
                 }
             } else if ["Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch"].contains(tool) {
                 appendStep(.edit, "Edited \(names.isEmpty ? "files" : names.joined(separator: ", "))", to: id)
+                update(id) { $0.filesSinceCommit.formUnion(files) }
                 noteEdits(files, by: id)
             } else if tool == "Read" {
                 appendStep(.read, "Read \(names.first ?? "a file")", to: id)

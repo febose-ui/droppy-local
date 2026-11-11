@@ -4,7 +4,7 @@ import Foundation
 /// One coding agent on this Mac, as its own records describe it.
 struct AgentSession: Identifiable, Equatable, Sendable {
     enum Tool: String, Sendable, CaseIterable {
-        case claude = "Claude"
+        case claude = "Claude Code"
         case codex = "Codex"
         case t3 = "T3 Code"
         case grok = "Grok Bot"

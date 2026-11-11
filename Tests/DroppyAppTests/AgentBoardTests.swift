@@ -31,7 +31,7 @@ final class AgentBoardTests: XCTestCase {
         XCTAssertEqual(rows.first?.since, now.addingTimeInterval(-4))
         let running = rows.first { $0.id == "running" }!
         XCTAssertEqual(running.title, "Fix double checkout submission", "the hook's prompt wins, matched case-insensitively")
-        XCTAssertEqual(running.stateLine, "Running · editing checkout.ts · Claude · shop")
+        XCTAssertEqual(running.stateLine, "Running · editing checkout.ts · Claude Code · shop")
         XCTAssertTrue(running.canSteer)
         XCTAssertFalse(rows.first { $0.id == "errored" }!.canSteer, "T3 is observe-only")
         XCTAssertNotNil(rows.first { $0.id == "hook-hook-only" }, "hook-only sessions get a row")
@@ -52,7 +52,7 @@ final class AgentBoardTests: XCTestCase {
         }
         let stuck = AgentBoard.rows(sessions: [session], hook: hook(quiet: 12 * 60), pending: [], now: now)
         XCTAssertEqual(stuck.first?.state, .stuck)
-        XCTAssertEqual(stuck.first?.stateLine, "Stuck · quiet for 12m · Claude · shop")
+        XCTAssertEqual(stuck.first?.stateLine, "Stuck · quiet for 12m · Claude Code · shop")
         XCTAssertEqual(IslandAgentsView.subtitle(stuck), "1 stuck")
         XCTAssertEqual(AgentBoard.rows(sessions: [session], hook: hook(quiet: 60), pending: [], now: now).first?.state, .running)
         // Without a hook there's no heartbeat to judge by, so it stays Running.

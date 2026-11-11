@@ -763,7 +763,7 @@ final class SettingsTests: XCTestCase {
     func testAgentMenuReadsWell() {
         let long = agent("a", working: true, task: String(repeating: "word ", count: 30), activity: "Running a command")
         let title = AgentMenuBarItem.title(for: long)
-        XCTAssertTrue(title.hasPrefix("Claude \u{00B7} droppy \u{2014} word"))
+        XCTAssertTrue(title.hasPrefix("Claude Code \u{00B7} droppy \u{2014} word"))
         XCTAssertTrue(title.hasSuffix("\u{2026}"))
         XCTAssertLessThan(title.count, 80)
         let now = Date(timeIntervalSince1970: 1_800_000_600 + 252)

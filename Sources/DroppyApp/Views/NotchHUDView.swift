@@ -6,6 +6,7 @@ struct NotchHUDView: View {
     /// Declaration order is pager order. Agents leads, ahead of the shelf.
     enum Tab: String, CaseIterable, Identifiable {
         case agents
+        case laps
         case today
         case homework
         case notes
@@ -23,6 +24,7 @@ struct NotchHUDView: View {
             case .homework: "checklist"
             case .notes: "note.text"
             case .agents: "sparkles"
+            case .laps: "flag.checkered"
             case .clipboard: "doc.on.clipboard.fill"
             }
         }
@@ -35,6 +37,7 @@ struct NotchHUDView: View {
             case .homework: "Homework"
             case .notes: "Notes"
             case .agents: "Agents"
+            case .laps: "Laps"
             case .clipboard: "Clips"
             }
         }
@@ -47,6 +50,7 @@ struct NotchHUDView: View {
             case .homework: "Homework & Tasks"
             case .notes: "Notes & To-dos"
             case .agents: "Agents"
+            case .laps: "Laps"
             case .clipboard: "Clipboard History"
             }
         }
@@ -230,14 +234,17 @@ struct NotchHUDView: View {
     }
 
     private var leadingNavItems: [IslandNavItem] {
-        agentsLead ? [navItem(.agents)] : []
+        agentsLead ? Self.agentTabs.map(navItem) : []
     }
+
+    /// The agent parts lead the pager, ahead of the shelf, as in Aria.
+    static let agentTabs: [Tab] = [.agents, .laps]
 
     private var agentsLead: Bool { !AgentVisibility.enabled(in: .droppy).isEmpty }
 
     private var navItems: [IslandNavItem] {
         Tab.allCases
-            .filter { $0 != .shelf && ($0 != .home || !shelfEnabled) && ($0 != .agents || !agentsLead) }
+            .filter { $0 != .shelf && ($0 != .home || !shelfEnabled) && (!Self.agentTabs.contains($0) || !agentsLead) }
             .map(navItem)
     }
 
@@ -277,7 +284,9 @@ struct NotchHUDView: View {
                 island.lastInteraction = Date()
             })
         case .agents:
-            IslandAgentsView(island: island)
+            IslandAgentsView(island: island, openLaps: { select(.laps) })
+        case .laps:
+            IslandLapsPage()
         case .home:
             IslandMusicPanel(accent: store.accentColor)
         case .homework:

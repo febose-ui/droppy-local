@@ -292,7 +292,7 @@ final class AgentHubTests: XCTestCase {
         let output = try await finish(try runHook(event, socket: path))
         XCTAssertNil(output)
         XCTAssertEqual(hub.sessions["S5"]?.commitHashes.map(\.hash), ["1a2b3c4"])
-        XCTAssertEqual(hub.sessions["S5"]?.steps.map(\.text), ["Committed 1a2b3c4"])
+        XCTAssertEqual(hub.sessions["S5"]?.steps.map(\.text), ["Committed"], "no edits seen, so no file count")
     }
 
     func testServerRefusesAPathItDoesNotOwnAndALiveSocket() throws {
