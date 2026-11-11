@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 // Shared pieces for the black notch panel, so every page reads the same way:
@@ -128,8 +129,25 @@ struct AgentToolTile: View {
     var size: CGFloat = 24
 
     var body: some View {
+        if let icon = AgentAppIcons.icon(for: tool) {
+            // The installed app's own icon, read from the app at runtime and
+            // never bundled. macOS icons carry a transparent margin, so draw a
+            // little larger than the tile to match its size.
+            Image(nsImage: icon)
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fit)
+                .frame(width: size * 1.22, height: size * 1.22)
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
+        } else {
+            symbolTile
+        }
+    }
+
+    private var symbolTile: some View {
         let style = Self.style(tool)
-        RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+        return RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
             .fill(style.background)
             .frame(width: size, height: size)
             .overlay {
@@ -152,8 +170,38 @@ struct AgentToolTile: View {
         case let t where t.hasPrefix("copilot"): ("airplane", Color(hex: "#1F2A37"), Color(hex: "#C9D7E8"))
         case let t where t.hasPrefix("t3"): ("square.stack.3d.up.fill", Color(hex: "#202024"), Color(hex: "#E8E8EA"))
         case let t where t.hasPrefix("grok"): ("bolt.fill", Color(hex: "#111113"), .white)
+        case let t where t.hasPrefix("opencode"): ("chevron.left.forwardslash.chevron.right", Color(hex: "#18181B"), .white)
+        case let t where t.hasPrefix("antigravity"): ("arrow.up.circle.fill", Color(hex: "#E8F0FE"), Color(hex: "#4285F4"))
         default: ("cpu", Color(hex: "#202024"), .white.opacity(0.8))
         }
+    }
+}
+
+/// Agent apps installed on this Mac, by bundle identifier, so a row can wear
+/// the real app's icon. Looked up once per tool name and kept for the run.
+@MainActor
+enum AgentAppIcons {
+    private static let bundles: [(prefix: String, ids: [String])] = [
+        ("claude", ["com.anthropic.claudefordesktop"]),
+        // The Codex app ships as ChatGPT.app under Codex's identifier.
+        ("codex", ["com.openai.codex"]),
+        ("opencode", ["ai.opencode.desktop"]),
+        ("antigravity", ["com.google.antigravity"]),
+        ("t3", ["com.t3tools.t3code"]),
+        ("cursor", ["com.todesktop.230313mzl4w4u92"]),
+    ]
+    private static var cache: [String: NSImage?] = [:]
+
+    static func icon(for tool: String) -> NSImage? {
+        let key = tool.lowercased()
+        if let cached = cache[key] { return cached }
+        let ids = bundles.first { key.hasPrefix($0.prefix) }?.ids ?? []
+        let icon = ids.lazy
+            .compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
+            .first
+            .map { NSWorkspace.shared.icon(forFile: $0.path) }
+        cache[key] = .some(icon)
+        return icon
     }
 }
 

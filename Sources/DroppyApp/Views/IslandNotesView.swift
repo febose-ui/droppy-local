@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Notes & to-dos on one card: a quick-add field, then every note. Pending notes come
-/// first (starred ahead of the rest) and finished ones last. Tap a note's text to edit
-/// it. The star marks a note important; the ellipsis menu can show a starred note in
-/// the compact island, edit it or delete it. The highlighted row is the one the island shows.
+/// Notes & to-dos: an add field, then "To do" (starred first) and "Done" as soft
+/// cards. Tap a note's text to edit it. The star marks it important; the menu can
+/// show a starred note on the closed notch, edit it or delete it. Star and menu
+/// show on hover unless the note is starred, so resting rows stay quiet.
 struct IslandNotesView: View {
     @ObservedObject var store: DroppyStore
     let island: IslandState
@@ -12,12 +12,10 @@ struct IslandNotesView: View {
     @State private var important = false
     @State private var editingID: UUID?
     @State private var editText = ""
-    private enum EditingField: Hashable { case draft, note(UUID) }
+    enum EditingField: Hashable { case draft, note(UUID) }
     @FocusState private var editing: EditingField?
 
     private var pendingCount: Int { store.notes.filter { !$0.isCompleted }.count }
-    private var doneCount: Int { store.notes.count - pendingCount }
-    private var starredPendingCount: Int { store.starredNotes.filter { !$0.isCompleted }.count }
     private var trimmedDraft: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var shownNoteID: UUID? { store.pinnedNote?.id }
 
@@ -31,15 +29,19 @@ struct IslandNotesView: View {
         }.map { $0.element }
     }
 
+    private var pending: [IslandNote] { orderedNotes.filter { !$0.isCompleted } }
+    private var done: [IslandNote] { orderedNotes.filter(\.isCompleted) }
+
     var body: some View {
         IslandPageTemplate(
             icon: "note.text",
             iconTint: Color(hex: 0xFBBF24),
-            title: "Notes & To-Dos",
-            subtitle: "\(pendingCount) to do \u{00B7} \(starredPendingCount) starred",
-            trailingHeader: { clearDoneButton },
+            title: "Notes",
+            subtitle: "",
             card: { notesCard }
         )
+        .tag(pendingCount == 0 ? (store.notes.isEmpty ? "Empty" : "All done") : "\(pendingCount) to do",
+             tint: pendingCount == 0 ? Color(hex: "#5FD49A") : DroppyUI.amber)
         .onChange(of: editing) { old, new in
             island.isEditingText = new != nil
             island.lastInteraction = Date()
@@ -55,16 +57,22 @@ struct IslandNotesView: View {
     // MARK: Card
 
     private var notesCard: some View {
-        VStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             composer
             if store.notes.isEmpty {
                 emptyState
             } else {
                 ScrollView(.vertical, showsIndicators: false) {
-                    VStack(spacing: 4) {
-                        ForEach(orderedNotes) { note in
-                            noteRow(note, shownID: shownNoteID)
-                        }
+                    VStack(alignment: .leading, spacing: 12) {
+                        section("To do", pending)
+                        section("Done", done, trailing: { clearDoneButton })
+                    }
+                    .padding(.bottom, 6)
+                }
+                .mask {
+                    VStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 22)
                     }
                 }
             }
@@ -72,161 +80,115 @@ struct IslandNotesView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    private var composer: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "plus")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(DroppyUI.textTertiary)
+    @ViewBuilder
+    private func section<Trailing: View>(_ title: String, _ notes: [IslandNote],
+                                         @ViewBuilder trailing: () -> Trailing = { EmptyView() }) -> some View {
+        if !notes.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text(title)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.45))
+                    Text("\(notes.count)")
+                        .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.35))
+                        .padding(.horizontal, 5)
+                        .frame(height: 15)
+                        .background(.white.opacity(0.07), in: Capsule())
+                    Spacer(minLength: 0)
+                    trailing()
+                }
+                .padding(.horizontal, 2)
+                ForEach(notes) { note in
+                    NoteRow(note: note, isShown: note.id == shownNoteID, isEditing: editingID == note.id,
+                            editText: $editText, editing: $editing,
+                            canShowInIsland: store.showPinnedNote && note.isImportant && !note.isCompleted,
+                            toggleDone: { mutate { store.toggleNoteCompleted(note.id) } },
+                            toggleStar: { mutate { store.toggleNoteImportant(note.id) } },
+                            showInIsland: { store.pinnedNoteID = note.id },
+                            beginEdit: { beginEdit(note) },
+                            commit: { commitEdit(note.id) },
+                            cancel: cancelEdit,
+                            delete: { mutate { store.deleteNote(id: note.id) } })
+                }
+            }
+        }
+    }
 
-            TextField("Add a note or to-do…", text: $draft)
+    private var composer: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "plus.circle.fill")
+                .font(.system(size: 15))
+                .foregroundStyle(editing == .draft ? Color(hex: 0xFBBF24) : .white.opacity(0.3))
+
+            TextField("", text: $draft, prompt: Text("Add a note or to-do\u{2026}").foregroundStyle(.white.opacity(0.35)))
                 .textFieldStyle(.plain)
-                .font(DroppyUI.font(10.5))
+                .font(.system(size: 13))
+                .foregroundStyle(.white)
                 .focused($editing, equals: .draft)
                 .onSubmit(addNote)
 
             Button { important.toggle() } label: {
                 Image(systemName: important ? "star.fill" : "star")
-                    .font(.system(size: 9.5))
-                    .foregroundStyle(important ? DroppyUI.amber : DroppyUI.textTertiary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(important ? DroppyUI.amber : .white.opacity(0.3))
                     .contentTransition(.symbolEffect(.replace))
-                    .frame(width: 22, height: 22)
+                    .frame(width: 24, height: 24)
             }
             .buttonStyle(DroppyPressStyle())
             .help(important ? "Starred: shows in the island" : "Star to show it in the island")
 
-            Button(action: addNote) {
-                Text("Add")
-                    .font(DroppyUI.font(9, .bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(
-                        store.accentColor.opacity(trimmedDraft.isEmpty ? 0.25 : 0.85),
-                        in: Capsule()
-                    )
+            if !trimmedDraft.isEmpty {
+                Button(action: addNote) {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(AgentInk.onBright)
+                        .frame(width: 22, height: 22)
+                        .background(Color(hex: 0xFBBF24), in: Circle())
+                }
+                .buttonStyle(DroppyPressStyle())
+                .help("Add (Return)")
+                .transition(.scale.combined(with: .opacity))
             }
-            .buttonStyle(DroppyPressStyle())
-            .disabled(trimmedDraft.isEmpty)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .background(Color.white.opacity(editing == .draft ? 0.08 : 0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(.horizontal, 10)
+        .frame(height: 38)
+        .background(.white.opacity(editing == .draft ? 0.07 : 0.045), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(store.accentColor.opacity(editing == .draft ? 0.5 : 0), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(editing == .draft ? Color(hex: 0xFBBF24).opacity(0.45) : .white.opacity(0.06), lineWidth: 1)
         }
         .animation(.easeOut(duration: 0.15), value: editing == .draft)
+        .animation(.snappy(duration: 0.18), value: trimmedDraft.isEmpty)
     }
 
     private var emptyState: some View {
-        VStack(spacing: 6) {
-            Spacer(minLength: 0)
+        VStack(spacing: 8) {
             Image(systemName: "square.and.pencil")
-                .font(.system(size: 24, weight: .light))
+                .font(.system(size: 22, weight: .light))
                 .foregroundStyle(Color(hex: 0xFBBF24).opacity(0.8))
-            Text("No notes yet")
-                .font(DroppyUI.font(11, .semibold))
-                .foregroundStyle(.white)
-            Text("Type above and press Return")
-                .font(DroppyUI.font(9))
-                .foregroundStyle(DroppyUI.textTertiary)
-            Spacer(minLength: 0)
+            Text("Nothing here yet")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.9))
+            Text("Type above and press Return. Star a note to keep it on the closed notch.")
+                .font(.system(size: 11.5))
+                .foregroundStyle(.white.opacity(0.5))
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 280)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    @ViewBuilder
     private var clearDoneButton: some View {
-        if doneCount > 0 {
-            Button {
-                mutate { store.clearCompletedNotes() }
-            } label: {
-                Text("Clear \(doneCount) done")
-                    .font(DroppyUI.font(8, .semibold))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(Color.white.opacity(0.08), in: Capsule())
-            }
-            .buttonStyle(DroppyPressStyle())
+        Button {
+            mutate { store.clearCompletedNotes() }
+        } label: {
+            Text("Clear")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.5))
         }
-    }
-
-    // MARK: Rows
-
-    private func noteRow(_ note: IslandNote, shownID: UUID?) -> some View {
-        let isShown = note.id == shownID
-        let isEditing = editingID == note.id
-
-        return HStack(spacing: 8) {
-            Button {
-                mutate { store.toggleNoteCompleted(note.id) }
-            } label: {
-                Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 11))
-                    .foregroundStyle(note.isCompleted ? DroppyUI.mint : DroppyUI.textTertiary)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .buttonStyle(DroppyPressStyle())
-
-            if isEditing {
-                TextField("Note", text: $editText)
-                    .textFieldStyle(.plain)
-                    .font(DroppyUI.font(9.5))
-                    .foregroundStyle(.white)
-                    .focused($editing, equals: .note(note.id))
-                    .onSubmit { commitEdit(note.id) }
-                    .onExitCommand { cancelEdit() }
-            } else {
-                Text(note.text)
-                    .font(DroppyUI.font(9.5))
-                    .strikethrough(note.isCompleted)
-                    .foregroundStyle(note.isCompleted ? DroppyUI.textTertiary : Color.white)
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .onTapGesture { beginEdit(note) }
-            }
-
-            if isShown {
-                Image(systemName: "pin.fill")
-                    .font(.system(size: 7.5))
-                    .foregroundStyle(Color(hex: 0xFBBF24))
-                    .help("Shown in the island")
-            }
-
-            Button {
-                mutate { store.toggleNoteImportant(note.id) }
-            } label: {
-                Image(systemName: note.isImportant ? "star.fill" : "star")
-                    .font(.system(size: 9))
-                    .foregroundStyle(note.isImportant ? DroppyUI.amber : DroppyUI.textTertiary)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .buttonStyle(DroppyPressStyle())
-
-            Menu {
-                Button("Edit") { beginEdit(note) }
-                if store.showPinnedNote, note.isImportant, !note.isCompleted, !isShown {
-                    Button("Show in island") { store.pinnedNoteID = note.id }
-                }
-                Divider()
-                Button("Delete", role: .destructive) {
-                    mutate { store.deleteNote(id: note.id) }
-                }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(DroppyUI.textTertiary)
-                    .frame(width: 18, height: 18)
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .modifier(HoverRowStyle(base: isShown ? 0.07 : 0.035))
+        .buttonStyle(DroppyPressStyle())
+        .help("Remove finished notes")
     }
 
     // MARK: Actions
@@ -273,3 +235,103 @@ struct IslandNotesView: View {
         editing = nil
     }
 }
+
+/// One note as a soft card: a round check, the text (tap to edit), and a star
+/// and menu that appear on hover, the star staying when it's set.
+private struct NoteRow: View {
+    let note: IslandNote
+    let isShown: Bool
+    let isEditing: Bool
+    @Binding var editText: String
+    var editing: FocusState<IslandNotesView.EditingField?>.Binding
+    let canShowInIsland: Bool
+    let toggleDone: () -> Void
+    let toggleStar: () -> Void
+    let showInIsland: () -> Void
+    let beginEdit: () -> Void
+    let commit: () -> Void
+    let cancel: () -> Void
+    let delete: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Button(action: toggleDone) {
+                Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 16))
+                    .foregroundStyle(note.isCompleted ? Color(hex: "#5FD49A") : .white.opacity(hovering ? 0.5 : 0.3))
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(DroppyPressStyle())
+            .help(note.isCompleted ? "Mark as not done" : "Mark as done")
+
+            if isEditing {
+                TextField("Note", text: $editText)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.white)
+                    .focused(editing, equals: .note(note.id))
+                    .onSubmit(commit)
+                    .onExitCommand(perform: cancel)
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(note.text)
+                        .font(.system(size: 13))
+                        .strikethrough(note.isCompleted, color: .white.opacity(0.35))
+                        .foregroundStyle(.white.opacity(note.isCompleted ? 0.4 : 0.95))
+                        .lineLimit(2)
+                    if isShown {
+                        Label("On the closed notch", systemImage: "pin.fill")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(Color(hex: 0xFBBF24).opacity(0.85))
+                            .labelStyle(.titleAndIcon)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: beginEdit)
+            }
+
+            if note.isImportant || hovering {
+                Button(action: toggleStar) {
+                    Image(systemName: note.isImportant ? "star.fill" : "star")
+                        .font(.system(size: 12))
+                        .foregroundStyle(note.isImportant ? DroppyUI.amber : .white.opacity(0.4))
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 22, height: 22)
+                }
+                .buttonStyle(DroppyPressStyle())
+                .help(note.isImportant ? "Unstar" : "Star")
+            }
+
+            Menu {
+                Button("Edit", action: beginEdit)
+                if canShowInIsland, !isShown { Button("Show on the closed notch", action: showInIsland) }
+                Divider()
+                Button("Delete", role: .destructive, action: delete)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.45))
+                    .frame(width: 22, height: 22)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .opacity(hovering || isEditing ? 1 : 0)
+        }
+        .padding(.vertical, 9)
+        .padding(.horizontal, 10)
+        .background {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(isShown ? Color(hex: 0xFBBF24).opacity(0.07) : .white.opacity(hovering ? 0.07 : (note.isCompleted ? 0.02 : 0.045)))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(isShown ? Color(hex: 0xFBBF24).opacity(0.25) : .white.opacity(note.isCompleted ? 0.03 : 0.06), lineWidth: 1)
+        }
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: hovering)
+    }
+}
+

@@ -16,6 +16,11 @@ struct IslandCompactPill: View {
     @ObservedObject private var stats = SystemStatsService.shared
     @ObservedObject private var live = LiveActivityCenter.shared
     @ObservedObject private var agents = AgentMonitor.shared
+    /// The distinct apps doing the work, in the order they last changed.
+    private var workingTools: [AgentSession.Tool] {
+        var seen = Set<AgentSession.Tool>()
+        return agents.sessions.filter(\.isWorking).map(\.tool).filter { seen.insert($0).inserted }
+    }
     @ObservedObject private var hub = AgentHub.shared
     @AppStorage("settings.live.agents", store: .droppy) private var showAgents = true
     @State private var pillHovering = false
@@ -79,7 +84,7 @@ struct IslandCompactPill: View {
                             // The task goes when the wing is too narrow for more than "…".
                             ViewThatFits(in: .horizontal) {
                                 HStack(spacing: 4) {
-                                    MoodOrb(mood: .working, size: 8).frame(width: 15, height: 15)
+                                    WorkingAgentIcons(tools: workingTools)
                                     Text("\(working.working) running")
                                         .font(DroppyUI.font(9.5, .semibold))
                                         .monospacedDigit()
@@ -92,7 +97,7 @@ struct IslandCompactPill: View {
                                         .frame(minWidth: 60, alignment: .leading)
                                 }
                                 HStack(spacing: 4) {
-                                    MoodOrb(mood: .working, size: 8).frame(width: 15, height: 15)
+                                    WorkingAgentIcons(tools: workingTools)
                                     Text("\(working.working) running")
                                         .font(DroppyUI.font(9.5, .semibold))
                                         .monospacedDigit()
@@ -334,5 +339,26 @@ struct LiveActivityDetail: View {
                 .foregroundStyle(.white.opacity(0.7))
                 .lineLimit(1)
         }
+    }
+}
+
+/// Up to three working agents' app icons side by side, so the closed pill
+/// shows who is working at a glance.
+struct WorkingAgentIcons: View {
+    let tools: [AgentSession.Tool]
+    var size: CGFloat = 15
+
+    var body: some View {
+        let shown = Array(tools.prefix(3))
+        HStack(spacing: 3) {
+            if shown.isEmpty {
+                MoodOrb(mood: .working, size: 8).frame(width: 15, height: 15)
+            }
+            ForEach(shown, id: \.self) { tool in
+                AgentToolTile(tool: tool.rawValue, size: size)
+            }
+        }
+        .fixedSize()
+        .accessibilityLabel(tools.map(\.rawValue).joined(separator: ", "))
     }
 }

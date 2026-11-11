@@ -11,6 +11,8 @@ enum AgentLauncher {
         case .t3: ["T3 Code (Nightly).app", "T3 Code (Beta).app", "T3 Code.app"]
         case .grok: ["Grok Bot Local.app"]
         case .cursor: ["Cursor.app"]
+        case .opencode: ["OpenCode.app"]
+        case .antigravity: ["Antigravity.app"]
         // Terminal CLIs: their terminal is found from the process instead.
         case .gemini, .copilot: []
         }

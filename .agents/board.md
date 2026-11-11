@@ -1,6 +1,6 @@
 # Agent board
 
-**Status 2026-11-11 15:39 — Agents page made nicer (Claude, stopped):** still basic: Working / Earlier groups of soft row cards with a coloured dot and plain-words state, and a cleaner approval card with equal-width Deny / Always / Allow. Next: only if the owner asks.
+**Status 2026-11-11 15:52 — Agent icons, OpenCode/Antigravity, nicer Notes (Claude, stopped):** agent rows and the closed pill show the installed apps' real icons; OpenCode and Antigravity sessions are read (observe-only); Notes restyled into To do / Done soft cards. Next: only if the owner asks.
 
 ## NotchAgent vs Aria checklist (spec: docs/prompts/notchagent-aria-declutter.md)
 
@@ -30,6 +30,11 @@
 | --- | --- | --- | --- |
 
 ## Handoff log
+
+### 2026-11-11 15:52 — Claude (agent icons, OpenCode/Antigravity, Notes)
+- Did: `Views/NotchKit.swift` `AgentAppIcons` + `AgentToolTile` real app icons; `Views/IslandCompactPill.swift` `WorkingAgentIcons`; new `Services/Agents/AgentStoreReaders.swift` (OpenCode, Antigravity, `SQLiteJSON`); `Services/AgentMonitor.swift` tools + `storeSessions`; `AgentVisibility`, `AgentLauncher`; `Views/IslandNotesView.swift` restyle (`NoteRow`); fixtures in `Design/SnapshotRenderer.swift`; `Tests/DroppyAppTests/AgentStoreReaderTests.swift`.
+- Verified: `swift test` / `swift test -c release` 201 tests each, 1 skipped, 0 failures; both queries also ran read-only against the real stores (OpenCode 0 rows in 7 days, Antigravity 20 rows all throwaway temp runs, so 0 shown); bundle built, signature OK, relaunched from build/.
+- Open: Antigravity's running status names are inferred (anything not *IDLE/DONE/ERROR counts as working) since every stored row was idle; check against a live run.
 
 ### 2026-11-11 15:39 — Claude (agents page, nicer)
 - Owner: "make it a bit nicer". `Views/IslandAgentsView.swift`: rows grouped Working / Earlier as soft cards, state as a coloured dot plus plain words (no caps line), approval card with tile, inset command and equal-width Deny / Always / Allow, friendlier empty state, bottom fade.

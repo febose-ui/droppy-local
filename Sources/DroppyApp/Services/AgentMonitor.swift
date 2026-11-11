@@ -11,9 +11,11 @@ struct AgentSession: Identifiable, Equatable, Sendable {
         case gemini = "Gemini CLI"
         case cursor = "Cursor Agent"
         case copilot = "Copilot CLI"
+        case opencode = "OpenCode"
+        case antigravity = "Antigravity"
 
         /// Seen from outside only: no hook, so no approve or steer.
-        var isObserveOnly: Bool { [.gemini, .cursor, .copilot].contains(self) }
+        var isObserveOnly: Bool { [.gemini, .cursor, .copilot, .opencode, .antigravity].contains(self) }
 
         var idPrefix: String {
             switch self {
@@ -24,6 +26,8 @@ struct AgentSession: Identifiable, Equatable, Sendable {
             case .gemini: "gemini"
             case .cursor: "cursor"
             case .copilot: "copilot"
+            case .opencode: "opencode"
+            case .antigravity: "antigravity"
             }
         }
     }
@@ -220,6 +224,7 @@ actor AgentActivityReader {
     private let isAlive: @Sendable (Int32) -> Bool
     private var cache: [URL: (modified: Date, digest: Digest)] = [:]
     private var t3Cache: (modified: Date, walModified: Date?, runs: [T3Run])?
+    private var storeCache: [AgentSession.Tool: (stamp: Date, rows: [[String: Any]], readAt: Date)] = [:]
 
     init(
         home: URL = AppRuntime.home,
@@ -244,12 +249,32 @@ actor AgentActivityReader {
         if !AppRuntime.isIsolated, home == AppRuntime.home, !tools.isDisjoint(with: [.gemini, .cursor, .copilot]) {
             observed = processScanner.sessions(from: ProcessAgentScanner.liveProcesses(), now: now, tools: tools)
         }
+        let stores = (tools.contains(.opencode) ? storeSessions(.opencode, now: now) : [])
+            + (tools.contains(.antigravity) ? storeSessions(.antigravity, now: now) : [])
         let hidden = LapPrivacy.hiddenFolders()
-        return Self.uniqueSessions(observed + (tools.contains(.claude) ? claudeSessions() : []) + (tools.contains(.codex) ? codexSessions(now: now) : []) + (tools.contains(.t3) ? t3Sessions(now: now) : []) + grok).filter { session in session.repoPath.map { !LapPrivacy.isHidden($0, hidden: hidden) } ?? true }.sorted {
+        return Self.uniqueSessions(observed + stores + (tools.contains(.claude) ? claudeSessions() : []) + (tools.contains(.codex) ? codexSessions(now: now) : []) + (tools.contains(.t3) ? t3Sessions(now: now) : []) + grok).filter { session in session.repoPath.map { !LapPrivacy.isHidden($0, hidden: hidden) } ?? true }.sorted {
             if $0.isWorking != $1.isWorking { return $0.isWorking }
             if $0.statusSince != $1.statusSince { return $0.statusSince > $1.statusSince }
             return $0.id < $1.id
         }
+    }
+
+    /// OpenCode and Antigravity keep their sessions in SQLite. Re-read only when
+    /// the file (or its WAL) changes, or after a minute so "done" can expire.
+    private func storeSessions(_ tool: AgentSession.Tool, now: Date) -> [AgentSession] {
+        let database = tool == .opencode ? OpenCodeReader.database(home: home) : AntigravityReader.database(home: home)
+        guard let stamp = SQLiteJSON.stamp(database) else { return [] }
+        let since = now.addingTimeInterval(-max(Self.codexQuietLimit, OpenCodeReader.staleAfter, AntigravityReader.staleAfter))
+        let rows: [[String: Any]]
+        if let cached = storeCache[tool], cached.stamp == stamp, now.timeIntervalSince(cached.readAt) < 60 {
+            rows = cached.rows
+        } else {
+            rows = SQLiteJSON.rows(database, tool == .opencode ? OpenCodeReader.query(since: since) : AntigravityReader.query(since: since))
+            storeCache[tool] = (stamp, rows, now)
+        }
+        return tool == .opencode
+            ? OpenCodeReader.sessions(rows: rows, now: now, doneFor: Self.codexQuietLimit)
+            : AntigravityReader.sessions(rows: rows, now: now, doneFor: Self.codexQuietLimit)
     }
 
     /// A T3 run and its provider rollout are one logical agent. Only dedupe
