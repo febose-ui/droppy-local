@@ -1,6 +1,6 @@
 # Agent board
 
-**Status 2026-11-11 13:12 — NotchAgent Pass 2 + Pass 4 (Claude):** done: Agents first, pill orbs/approval badge, socket + hook + hub, approval card, steer, replay, overlap banner, laps (SQLite, lanes, export), away summary. Next: Aria comparison loop, then Pass 1 declutter (not started), Pass 3 observation extras, Pass 5.
+**Status 2026-11-11 13:20 — NotchAgent Pass 2 + Pass 4 + first Aria loop (Claude, stopped):** done: Agents first, pill orbs/approval badge, socket + hook + hub, approval card (All N, confirmations), steer, replay, overlap card with Hold, laps (SQLite, lanes, leverage, export), away summary in sentences. Next: install the hook in the real Claude/Codex configs (owner's call), Pass 1 declutter (not started), Pass 3 observation extras, Pass 5, more Aria loops.
 
 ## NotchAgent vs Aria checklist (spec: docs/prompts/notchagent-aria-declutter.md)
 
@@ -14,7 +14,9 @@
 - [x] Laps: SQLite at ~/.notchagent/data.db, lanes + step-in marks, export Stats/Summary/Replay (Markdown/JSON to clipboard)
 - [x] "While you were gone" away summary (banner + Live Activity; hooked agents only)
 - [ ] Hook not installed in the owner's real ~/.claude/settings.json or ~/.codex/hooks.json (owner's call)
+- [x] Approve all (All N, ⌘↩), "Approved · X resumed" confirmation, overlap card with Hold, leverage, sentence away summary (Aria loop 1)
 - [ ] Approvals don't pop the island open by themselves; the pill badge is the signal (auto-open would need a collapse hold)
+- [ ] Aria loop 2 candidates: laps trim/hide/split; Cursor/Amp journal laps; laps for unhooked sessions from Claude/Codex logs; export to a file; status-item fallback for Macs without a notch (check the current fallback)
 - [ ] Gemini CLI / Cursor / Copilot observation; FSEvents file-touch and child-PID watching for unhooked agents
 - [ ] Pass 1 declutter (Focus, Stats, Droplets, Tray, Widgets removal; one fixed page height) not started
 - [ ] Pass 5 Schedule / Homework polish
@@ -23,7 +25,6 @@
 
 | Agent | Claimed at | Files | Work |
 | --- | --- | --- | --- |
-| Claude | 2026-11-11 12:22 | Sources/, Tests/, docs/, bin/, AGENTS.md, README.md | Took over the stopped Codex claim (11:20; no Codex process, files idle since 11:48) at the owner's request: commit clipboard file groups, then NotchAgent Pass 2 (agents list, approval card, steer) |
 
 ## Handoff log
 
@@ -247,3 +248,8 @@
 - `9f82e80`: `Services/Agents/LapRecorder.swift` (SQLite3, `~/.notchagent/data.db`, 0700/0600), `LapExport.swift` (Stats only / Summary / Replay, Markdown/JSON, project names only, redacted again), hub agent/hands-on minutes, commit hashes from the hook, Laps view + Agents|Laps switch, away banner + `AppDelegate.startAwayWatch`.
 - Verified: `swift test` 186 tests, 0 failures, 1 skipped, debug and release; `LapTests` covers db round trip, permissions, redaction, export levels, away summary. Snapshots reviewed: notch-agents-laps, notch-agents-away (fixed a squeezed command box). Relaunched build/; socket 0600. `~/.notchagent/` is created on the first hooked session, so it doesn't exist yet.
 - Open: Laps covers hooked sessions only (unhooked Claude/Codex aren't recorded); export copies to the clipboard (no file save); away watch ignores unhooked agents.
+
+### 2026-11-11 13:20 — Claude (Aria loop 1; stopping, claim released)
+- `f86f3d7`: compared with joinariapp.com and added All N approvals (`AgentHub.approveAll`), `HubConfirmation` lines, overlap card with Hold (`AgentHub.hold` steers the agent that edited last), leverage in Laps/exports, `AwaySummary.sentences`. Left out on purpose: team, rooms, community, hand-offs, Ask Aria and "Stop everything" (single-user, local, doesn't start agents).
+- Verified: `swift test` 187 tests, 0 failures, 1 skipped, debug and release; snapshots notch-agents-away / notch-agents-laps reviewed after fixing truncated buttons and a clipped banner; relaunched build/ (pid running, socket 0600).
+- Next agent: start from the checklist above. The spec is `docs/prompts/notchagent-aria-declutter.md` (untracked; written by the owner). Pass 1 removes Tray/Widgets; `TrayDragSource` is now shared with Clips file groups, so keep it.
