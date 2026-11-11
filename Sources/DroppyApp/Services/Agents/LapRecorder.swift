@@ -18,14 +18,20 @@ struct Lap: Identifiable, Equatable, Sendable {
     let kind: AgentKind
     let repoPath: String
     var task: String?
-    let startedAt: Date
+    var startedAt: Date
     var endedAt: Date
     var agentSeconds: Double
-    var handsOnSeconds: Double
+    /// Time you spent on it: approval waits, measured by the hook. Nil when
+    /// nothing measured it (a lap read from logs), shown as missing.
+    var handsOnSeconds: Double?
     var stepIns: Int
     var commits: [String]
     var filesModified: Int
     var steps: [Step]
+    var source: Source = .hook
+
+    /// Where the lap came from: the hook's database, or the agent's own log.
+    enum Source: String, Sendable { case hook, log }
 
     var project: String { URL(fileURLWithPath: repoPath).lastPathComponent }
 }

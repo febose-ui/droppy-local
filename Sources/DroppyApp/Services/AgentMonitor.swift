@@ -258,7 +258,11 @@ actor AgentActivityReader {
     // MARK: Claude Code
 
     private func claudeSessions() -> [AgentSession] {
-        let folder = home.appendingPathComponent(".claude/sessions")
+        ClaudeRoots.all(home: home).flatMap { claudeSessions(root: $0) }
+    }
+
+    private func claudeSessions(root: URL) -> [AgentSession] {
+        let folder = root.appendingPathComponent("sessions")
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         return files
             .filter { $0.pathExtension == "json" }
@@ -268,7 +272,7 @@ actor AgentActivityReader {
                       isAlive(record.pid) else { return nil }
 
                 let folderName = String(record.cwd.map { $0.isLetter || $0.isNumber ? $0 : "-" })
-                let transcript = home.appendingPathComponent(".claude/projects/\(folderName)/\(record.sessionId).jsonl")
+                let transcript = root.appendingPathComponent("projects/\(folderName)/\(record.sessionId).jsonl")
                 let digest = self.digest(of: transcript, using: Self.readClaudeTail)
                 let isWorking = record.status == "busy"
                 let startedAt = Date(timeIntervalSince1970: record.startedAt / 1000)

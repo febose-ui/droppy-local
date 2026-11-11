@@ -11,6 +11,19 @@ if CommandLine.arguments.contains("--agent-report") {
     dispatchMain()
 }
 
+if CommandLine.arguments.contains("--lap-report") {
+    // Today's laps read from Claude Code and Codex logs, as cards. Read-only.
+    Task.detached {
+        let laps = await SessionLapReader().laps(since: Calendar.current.startOfDay(for: Date()), hidden: LapPrivacy.hiddenFolders())
+        for card in LapBoard.cards(laps) {
+            let lanes = card.lanes.map { "\($0.kind.displayName) \(Int($0.agentSeconds / 60))m \($0.stepIns) in \($0.commits.count) commits \($0.steps.count) steps" }
+            print("\(card.project) | \(card.title.prefix(50)) | \(Int(card.span / 60))m | focus \(card.focus.map { String(Int($0 * 100)) } ?? "-") | " + lanes.joined(separator: " ; "))
+        }
+        exit(0)
+    }
+    dispatchMain()
+}
+
 MainActor.assumeIsolated {
     AppRuntime.prepareReview()
     if SnapshotRenderer.runIfRequested() {

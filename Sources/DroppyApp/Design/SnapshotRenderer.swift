@@ -144,18 +144,23 @@ enum SnapshotRenderer {
             size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
             to: url.appendingPathComponent("notch-agents-replay.png")
         )
+        // Agents log something every minute or two; the fixture does too, so
+        // focus and drift read like a real lap.
+        func busy(_ from: TimeInterval, _ to: TimeInterval) -> [Lap.Step] {
+            stride(from: from, to: to, by: 90).map { .init(kind: .edit, text: "", date: t.addingTimeInterval($0)) }
+        }
         LapsView.preview = [
             Lap(id: "l1", kind: .claude, repoPath: "/Users/me/shop", task: "Fix double checkout submission", startedAt: t.addingTimeInterval(-5400),
                 endedAt: t.addingTimeInterval(-2400), agentSeconds: 2400, handsOnSeconds: 180, stepIns: 2, commits: ["1a2b3c4"], filesModified: 3,
                 steps: [.init(kind: .allowed, text: "", date: t.addingTimeInterval(-5000)), .init(kind: .steered, text: "", date: t.addingTimeInterval(-4200)),
-                        .init(kind: .committed, text: "Committed 1a2b3c4", date: t.addingTimeInterval(-2500))]),
+                        .init(kind: .committed, text: "Committed 1a2b3c4", date: t.addingTimeInterval(-2500))] + busy(-5400, -2400)),
             Lap(id: "l2", kind: .codex, repoPath: "/Users/me/shop", task: "Migrate orders table", startedAt: t.addingTimeInterval(-3600),
                 endedAt: t, agentSeconds: 1500, handsOnSeconds: 240, stepIns: 3, commits: [], filesModified: 1,
                 steps: [.init(kind: .denied, text: "", date: t.addingTimeInterval(-3000)), .init(kind: .allowed, text: "", date: t.addingTimeInterval(-1800)),
-                        .init(kind: .steered, text: "", date: t.addingTimeInterval(-60))]),
+                        .init(kind: .steered, text: "", date: t.addingTimeInterval(-60))] + busy(-3600, 0)),
             Lap(id: "l3", kind: .claude, repoPath: "/Users/me/droppy", task: "Tidy settings", startedAt: t.addingTimeInterval(-2000),
                 endedAt: t.addingTimeInterval(-700), agentSeconds: 1100, handsOnSeconds: 0, stepIns: 0, commits: ["9f8e7d6", "5c4b3a2"], filesModified: 6,
-                steps: [.init(kind: .committed, text: "", date: t.addingTimeInterval(-1200)), .init(kind: .committed, text: "", date: t.addingTimeInterval(-750))]),
+                steps: [.init(kind: .committed, text: "", date: t.addingTimeInterval(-1200)), .init(kind: .committed, text: "", date: t.addingTimeInterval(-750))] + busy(-2000, -700)),
         ]
         render(
             IslandLapsPage()

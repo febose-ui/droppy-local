@@ -81,15 +81,19 @@ enum LapExport {
     struct Totals: Equatable {
         let laps: Int
         let agentMinutes: Int
-        let handsOnMinutes: Int
+        /// Nil when no lap measured it.
+        let handsOnMinutes: Int?
         let stepIns: Int
         let commits: Int
 
         /// Agent minutes per hands-on minute; nil when there were no hands-on
         /// minutes to divide by (shown as missing, not guessed).
         var leverage: Double? {
-            handsOnMinutes > 0 ? Double(agentMinutes) / Double(handsOnMinutes) : nil
+            guard let handsOnMinutes, handsOnMinutes > 0 else { return nil }
+            return Double(agentMinutes) / Double(handsOnMinutes)
         }
+
+        var handsOnText: String { handsOnMinutes.map(String.init) ?? "\u{2014}" }
 
         var leverageText: String {
             leverage.map { $0 >= 10 ? "\(Int($0.rounded()))\u{00D7}" : String(format: "%.1f\u{00D7}", $0) } ?? "\u{2014}"
@@ -99,7 +103,8 @@ enum LapExport {
     static func totals(_ laps: [Lap]) -> Totals {
         Totals(laps: laps.count,
                agentMinutes: Int((laps.map(\.agentSeconds).reduce(0, +) / 60).rounded()),
-               handsOnMinutes: Int((laps.map(\.handsOnSeconds).reduce(0, +) / 60).rounded()),
+               handsOnMinutes: laps.contains { $0.handsOnSeconds != nil }
+                   ? Int((laps.compactMap(\.handsOnSeconds).reduce(0, +) / 60).rounded()) : nil,
                stepIns: laps.map(\.stepIns).reduce(0, +),
                commits: laps.map(\.commits.count).reduce(0, +))
     }
@@ -112,7 +117,8 @@ enum LapExport {
     }
 
     private static func minutes(_ seconds: Double) -> Int { Int((seconds / 60).rounded()) }
-    private static func clean(_ text: String) -> String { SecretRedactor.redact(text) }
+    /// Everything shared is masked: secrets, home paths, user@host and host names.
+    private static func clean(_ text: String) -> String { ShareMask.mask(text) }
 
     private static func shipped(_ lap: Lap) -> [String] {
         lap.steps.filter { $0.kind == .committed }.map { clean($0.text) }
@@ -121,15 +127,15 @@ enum LapExport {
     private static func markdown(_ laps: [Lap], level: Level) -> String {
         let total = totals(laps)
         var out = ["# Agent laps", "",
-                   "\(total.laps) laps \u{00B7} \(total.agentMinutes) agent min \u{00B7} \(total.handsOnMinutes) hands-on min \u{00B7} \(total.leverageText) leverage \u{00B7} \(total.stepIns) step-ins \u{00B7} \(total.commits) commits", ""]
+                   "\(total.laps) laps \u{00B7} \(total.agentMinutes) agent min \u{00B7} \(total.handsOnText) hands-on min \u{00B7} \(total.leverageText) leverage \u{00B7} \(total.stepIns) step-ins \u{00B7} \(total.commits) commits", ""]
         let time = DateFormatter()
         time.dateFormat = "yyyy-MM-dd HH:mm"
         for (index, lap) in laps.enumerated() {
-            out.append("## Lap \(index + 1) \u{00B7} \(lap.kind.displayName) \u{00B7} \(lap.project)")
+            out.append("## Lap \(index + 1) \u{00B7} \(lap.kind.displayName) \u{00B7} \(clean(lap.project))")
             if level != .stats, let task = lap.task { out += ["", "> \(clean(task))"] }
             out += ["",
                     "- \(time.string(from: lap.startedAt)) to \(time.string(from: lap.endedAt))",
-                    "- \(minutes(lap.agentSeconds)) agent min, \(minutes(lap.handsOnSeconds)) hands-on min",
+                    "- \(minutes(lap.agentSeconds)) agent min, \(lap.handsOnSeconds.map { String(minutes($0)) } ?? "\u{2014}") hands-on min",
                     "- \(lap.stepIns) step-ins, \(lap.commits.count) commits, \(lap.filesModified) files modified"]
             if level != .stats {
                 let shipped = shipped(lap)
@@ -151,18 +157,18 @@ enum LapExport {
         let objects: [[String: Any]] = laps.map { lap in
             var object: [String: Any] = [
                 "agent": lap.kind.rawValue,
-                "project": lap.project,
+                "project": clean(lap.project),
                 "started_at": iso.string(from: lap.startedAt),
                 "ended_at": iso.string(from: lap.endedAt),
                 "agent_minutes": minutes(lap.agentSeconds),
-                "hands_on_minutes": minutes(lap.handsOnSeconds),
+                "hands_on_minutes": lap.handsOnSeconds.map { minutes($0) as Any } ?? NSNull(),
                 "step_ins": lap.stepIns,
                 "commits": lap.commits.count,
                 "files_modified": lap.filesModified,
             ]
             if level != .stats {
                 if let task = lap.task { object["task"] = clean(task) }
-                object["commit_hashes"] = lap.commits
+                object["commit_hashes"] = lap.commits.filter { !$0.isEmpty }
                 object["shipped"] = shipped(lap)
             }
             if level == .replay {
@@ -177,12 +183,32 @@ enum LapExport {
         let total = totals(laps)
         let root: [String: Any] = [
             "level": level.rawValue,
-            "totals": ["laps": total.laps, "agent_minutes": total.agentMinutes, "hands_on_minutes": total.handsOnMinutes,
+            "totals": ["laps": total.laps, "agent_minutes": total.agentMinutes, "hands_on_minutes": total.handsOnMinutes.map { $0 as Any } ?? NSNull(),
                        "leverage": total.leverage.map { ($0 * 10).rounded() / 10 } ?? NSNull(),
                        "step_ins": total.stepIns, "commits": total.commits] as [String: Any],
             "laps": objects,
         ]
         let data = (try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? Data()
         return String(decoding: data, as: UTF8.self)
+    }
+}
+
+/// What sharing hides beyond secrets: your home folder, user@host logins,
+/// host names and IP addresses. `/Users/arush/acme` → `~/acme`.
+enum ShareMask {
+    private static let rules: [(NSRegularExpression, String)] = [
+        (#"/(?:Users|home)/[^/\s]+"#, "~"),
+        (#"\b[A-Za-z0-9._-]+@[A-Za-z0-9.-]+\.(?:local|lan|internal|corp|home)\b"#, "\u{2022}\u{2022}\u{2022}@\u{2022}\u{2022}\u{2022}"),
+        (#"\b[a-z][a-z0-9_-]{0,31}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\b"#, "\u{2022}\u{2022}\u{2022}@\u{2022}\u{2022}\u{2022}"),
+        (#"\b[A-Za-z0-9-]+\.(?:local|lan|internal|corp)\b"#, "\u{2022}\u{2022}\u{2022}"),
+        (#"\b(?:\d{1,3}\.){3}\d{1,3}\b"#, "\u{2022}\u{2022}\u{2022}"),
+    ].compactMap { pattern, template in (try? NSRegularExpression(pattern: pattern)).map { ($0, template) } }
+
+    static func mask(_ text: String) -> String {
+        var result = SecretRedactor.redact(text)
+        for (pattern, template) in rules {
+            result = pattern.stringByReplacingMatches(in: result, range: NSRange(result.startIndex..., in: result), withTemplate: template)
+        }
+        return result
     }
 }

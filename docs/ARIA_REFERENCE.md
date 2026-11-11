@@ -51,7 +51,7 @@ page. Comparison images live outside the repo.
 | 2 | Agents list | Done |
 | 3 | Approve from the notch | Done |
 | 4 | Replay | Done |
-| 5 | Laps | In progress |
+| 5 | Laps | Done (see notes) |
 | 6 | Ask with receipts | Not started |
 | 7 | While you were gone | Not started |
 | 8 | Safety: overlap from git, Stop everything, hidden folders, export/delete | Not started |
@@ -72,6 +72,30 @@ page. Comparison images live outside the repo.
   chevron opens Replay. Tool names: "Claude Code", "Codex", "Gemini CLI",
   "Cursor Agent", "Copilot CLI", "T3 Code", "Grok Bot".
 - Replay commit steps read "Committed · N files" (files edited since the last commit).
+
+### 5 notes
+- Automatic capture: `Services/Agents/SessionLapReader.swift` reads Claude Code
+  transcripts (`~/.claude/projects` and T3's `~/.claude-t3/<profile>/projects`)
+  and Codex rollouts (`~/.codex/sessions/YYYY/MM/DD`, `item_completed` events)
+  read-only, cached by file modification time. Prompts after the first are
+  step-ins; `git commit` runs with exit 0 are commits (hash from `[branch hash]`);
+  edits count files. Hook laps from `~/.notchagent/data.db` win over the same
+  session's log (they measured approval waits).
+- Cards (`LapBoard.cards`): sessions in one repo that overlap or sit within 15
+  minutes are one lap with a lane per agent (blue working, green where it
+  committed, amber step-in ticks).
+- Honest numbers: hands-on minutes exist only where the hook measured approval
+  waits, otherwise "—" (and leverage "—"). Focus = 1 − drift ÷ span; drift =
+  gaps of 5+ minutes with nothing happening. Rework = share of a lap's committed
+  files that other commits changed within 7 days, from `git show`/`git log`,
+  "after 7 days" until then.
+- Trim (drag the ends), split (click a lane), hide/unhide, undo; stored in
+  `laps.edits.v1`. A cut lap drops hands-on time rather than guess it.
+- Share: Stats only / + Summary / + Replay to the clipboard, always masked by
+  `ShareMask` (secrets, `/Users/<name>` → `~`, `user@host`, `*.local` hosts, IPs).
+- `DroppyApp --lap-report` prints today's cards from real logs (read-only).
+- Differences left: Aria lists Cursor, Amp and "Apps" as capture sources and
+  has history import; Droppy reads Claude Code, Codex, the hook and git only.
 
 ## Later (not built on purpose)
 
