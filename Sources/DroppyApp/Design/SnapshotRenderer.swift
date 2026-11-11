@@ -21,11 +21,17 @@ enum SnapshotRenderer {
         let store = DroppyStore(defaults: previewDefaults)
         let accountModel = SettingsModel()
         render(LocalAccountPane().environmentObject(accountModel).preferredColorScheme(.dark), size: CGSize(width: 704, height: 900), to: url.appendingPathComponent("settings-local-account.png"))
+        // Due dates relative to now, so the chips read Overdue / Today / Tomorrow on any day.
+        let cal = Calendar.current
+        let startOfToday = cal.startOfDay(for: Date())
+        let laterToday = min(cal.date(byAdding: .hour, value: 2, to: Date())!, cal.date(bySettingHour: 23, minute: 0, second: 0, of: Date())!)
         store.notes = [
-            IslandNote(text: "Bring notes for tomorrow’s class", isImportant: true),
-            IslandNote(text: "Review the geography case study"),
-            IslandNote(text: "Email Mr Patel about the mock exam date and whether the practice papers are on Canvas"),
-            IslandNote(text: "Pack school bag", isCompleted: true)
+            IslandNote(text: "Bring notes for tomorrow’s class", isImportant: true, sortIndex: 0),
+            IslandNote(text: "Review the geography case study", dueAt: cal.date(byAdding: .day, value: -1, to: startOfToday), dueHasTime: false, sortIndex: 1),
+            IslandNote(text: "Email Mr Patel about the mock exam date and whether the practice papers are on Canvas",
+                       dueAt: cal.date(bySetting: .minute, value: 0, of: laterToday), sortIndex: 2),
+            IslandNote(text: "Book the dentist", dueAt: cal.date(byAdding: .day, value: 1, to: startOfToday), dueHasTime: false, sortIndex: 3),
+            IslandNote(text: "Pack school bag", isCompleted: true, completedAt: Date().addingTimeInterval(-2 * 3600), sortIndex: 4)
         ]
 
 
@@ -351,6 +357,14 @@ enum SnapshotRenderer {
             IslandNotesView.previewShowsUndo = false
             store.undoNoteRemoval()
         }
+
+        IslandNotesView.previewDraft = "call mum tomorrow 5pm"
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .notes),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-notes-compose.png")
+        )
+        IslandNotesView.previewDraft = nil
 
         store.notes = []
         render(

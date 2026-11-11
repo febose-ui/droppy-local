@@ -19,29 +19,39 @@ struct IslandNotesView: View {
     static let undoBarSeconds: TimeInterval = 5
     /// Snapshots only: open with the bar for the latest removal showing.
     @MainActor static var previewShowsUndo = false
+    /// Snapshots only: text already in the add field.
+    @MainActor static var previewDraft: String?
 
     init(store: DroppyStore, island: IslandState) {
         self.store = store
         self.island = island
         _undoBarID = State(initialValue: Self.previewShowsUndo ? store.noteRemovals.last?.id : nil)
+        _draft = State(initialValue: Self.previewDraft ?? "")
     }
 
     private var pendingCount: Int { store.notes.filter { !$0.isCompleted }.count }
     private var trimmedDraft: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var shownNoteID: UUID? { store.pinnedNote?.id }
 
-    /// Pending first, starred ahead of the rest, finished last. Ties keep the order they were added.
-    private var orderedNotes: [IslandNote] {
-        store.notes.enumerated().sorted { lhs, rhs in
-            let (a, b) = (lhs.element, rhs.element)
-            if a.isCompleted != b.isCompleted { return !a.isCompleted }
-            if a.isImportant != b.isImportant { return a.isImportant }
-            return lhs.offset < rhs.offset
-        }.map { $0.element }
+    /// Overdue and dated soonest first, then starred, then hand order; finished newest first.
+    private var ordered: (pending: [IslandNote], done: [IslandNote]) { NoteDue.ordered(store.notes) }
+
+    /// The date the add field has found, unless Backspace or a click turned it down.
+    @State private var dismissedPhrase: String?
+    /// The phrase to turn down when `new` is `old` less its last character and
+    /// `old` showed a date chip; nil for any other edit.
+    static func dateTurnedDown(old: String, new: String, dismissed: String?, now: Date = Date()) -> String? {
+        guard new.count == old.count - 1, old.hasPrefix(new),
+              let match = NoteDateParser.parse(old.trimmingCharacters(in: .whitespacesAndNewlines), now: now),
+              match.phrase != dismissed, !match.title.isEmpty else { return nil }
+        return match.phrase
     }
 
-    private var pending: [IslandNote] { orderedNotes.filter { !$0.isCompleted } }
-    private var done: [IslandNote] { orderedNotes.filter(\.isCompleted) }
+    private var draftMatch: NoteDateParser.Match? {
+        guard !trimmedDraft.isEmpty, let match = NoteDateParser.parse(trimmedDraft),
+              match.phrase != dismissedPhrase, !match.title.isEmpty else { return nil }
+        return match
+    }
 
     var body: some View {
         IslandPageTemplate(
@@ -124,9 +134,10 @@ struct IslandNotesView: View {
                 emptyState
             } else {
                 ScrollView(.vertical, showsIndicators: false) {
+                    let ordered = ordered
                     VStack(alignment: .leading, spacing: 12) {
-                        section("To do", pending)
-                        section("Done", done, trailing: { clearDoneButton })
+                        section("To do", ordered.pending)
+                        section("Done", ordered.done, trailing: { clearDoneButton })
                     }
                     .padding(.bottom, 6)
                 }
@@ -169,13 +180,7 @@ struct IslandNotesView: View {
                     NoteRow(note: note, isShown: note.id == shownNoteID, isEditing: editingID == note.id,
                             editText: $editText, editing: $editing,
                             canShowInIsland: store.showPinnedNote && note.isImportant && !note.isCompleted,
-                            toggleDone: { mutate { store.toggleNoteCompleted(note.id) } },
-                            toggleStar: { mutate { store.toggleNoteImportant(note.id) } },
-                            showInIsland: { store.pinnedNoteID = note.id },
-                            beginEdit: { beginEdit(note) },
-                            commit: { commitEdit(note.id) },
-                            cancel: cancelEdit,
-                            delete: { mutate { store.deleteNote(id: note.id) } })
+                            act: { perform($0, on: note) })
                 }
             }
         }
@@ -193,6 +198,35 @@ struct IslandNotesView: View {
                 .foregroundStyle(.white)
                 .focused($editing, equals: .draft)
                 .onSubmit(addNote)
+                .onChange(of: draft) { old, text in
+                    if text.isEmpty { dismissedPhrase = nil }
+                    // The first Backspace at the end after a date was found turns the date
+                    // down and keeps the words. (The field's editor takes the key before
+                    // SwiftUI's key handlers, so it's read from the text.)
+                    if let match = Self.dateTurnedDown(old: old, new: text, dismissed: dismissedPhrase) {
+                        draft = old
+                        withAnimation(.snappy(duration: 0.15)) { dismissedPhrase = match }
+                    }
+                }
+
+            if let match = draftMatch {
+                Button {
+                    withAnimation(.snappy(duration: 0.15)) { dismissedPhrase = match.phrase }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "calendar").font(.system(size: 9.5, weight: .semibold))
+                        Text(NoteDue.label(due: match.dueAt, hasTime: match.hasTime)).font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundStyle(DroppyUI.amber)
+                    .padding(.horizontal, 7)
+                    .frame(height: 20)
+                    .background(DroppyUI.amber.opacity(0.14), in: Capsule())
+                    .fixedSize()
+                }
+                .buttonStyle(DroppyPressStyle())
+                .help("Due \(NoteDue.label(due: match.dueAt, hasTime: match.hasTime)) from \u{201C}\(match.phrase)\u{201D}. Backspace or click to keep it as text.")
+                .transition(.scale.combined(with: .opacity))
+            }
 
             Button { important.toggle() } label: {
                 Image(systemName: important ? "star.fill" : "star")
@@ -226,6 +260,7 @@ struct IslandNotesView: View {
         }
         .animation(.easeOut(duration: 0.15), value: editing == .draft)
         .animation(.snappy(duration: 0.18), value: trimmedDraft.isEmpty)
+        .animation(.snappy(duration: 0.18), value: draftMatch?.phrase)
     }
 
     private var emptyState: some View {
@@ -267,9 +302,29 @@ struct IslandNotesView: View {
     private func addNote() {
         let text = trimmedDraft
         guard !text.isEmpty else { return }
-        mutate { store.addNote(text: text, isImportant: important) }
+        let match = draftMatch
+        mutate {
+            store.addNote(text: match?.title ?? text, isImportant: important, dueAt: match?.dueAt, dueHasTime: match?.hasTime ?? true)
+        }
         draft = ""
         important = false
+        dismissedPhrase = nil
+    }
+
+    private func perform(_ action: NoteRow.Action, on note: IslandNote) {
+        island.lastInteraction = Date()
+        switch action {
+        case .toggleDone: mutate { store.toggleNoteCompleted(note.id) }
+        case .toggleStar: mutate { store.toggleNoteImportant(note.id) }
+        case .showInIsland: store.pinnedNoteID = note.id
+        case .beginEdit: beginEdit(note)
+        case .commit: commitEdit(note.id)
+        case .cancel: cancelEdit()
+        case .delete: mutate { store.deleteNote(id: note.id) }
+        case .setDue(let date, let hasTime):
+            mutate { store.updateNote(id: note.id) { $0.dueAt = date; $0.dueHasTime = hasTime; $0.remindAt = nil; $0.remindedFor = nil } }
+        case .snooze(let option): NoteReminders.shared.snooze(note.id, option)
+        }
     }
 
     private func beginEdit(_ note: IslandNote) {
@@ -311,14 +366,20 @@ private struct NoteRow: View {
     @Binding var editText: String
     var editing: FocusState<IslandNotesView.EditingField?>.Binding
     let canShowInIsland: Bool
-    let toggleDone: () -> Void
-    let toggleStar: () -> Void
-    let showInIsland: () -> Void
-    let beginEdit: () -> Void
-    let commit: () -> Void
-    let cancel: () -> Void
-    let delete: () -> Void
+    let act: (Action) -> Void
     @State private var hovering = false
+
+    enum Action {
+        case toggleDone, toggleStar, showInIsland, beginEdit, commit, cancel, delete
+        case setDue(Date?, hasTime: Bool)
+        case snooze(NoteSnooze)
+    }
+
+    private func toggleDone() { act(.toggleDone) }
+    private func toggleStar() { act(.toggleStar) }
+    private func beginEdit() { act(.beginEdit) }
+    private func commit() { act(.commit) }
+    private func cancel() { act(.cancel) }
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -346,11 +407,16 @@ private struct NoteRow: View {
                         .strikethrough(note.isCompleted, color: .white.opacity(0.35))
                         .foregroundStyle(.white.opacity(note.isCompleted ? 0.4 : 0.95))
                         .lineLimit(2)
-                    if isShown {
-                        Label("On the closed notch", systemImage: "pin.fill")
-                            .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(Color(hex: 0xFBBF24).opacity(0.85))
-                            .labelStyle(.titleAndIcon)
+                    if isShown || (note.dueAt != nil && !note.isCompleted) {
+                        HStack(spacing: 8) {
+                            if !note.isCompleted, let label = NoteDue.label(note) { DueChip(label: label, urgency: NoteDue.urgency(note)) }
+                            if isShown {
+                                Label("On the closed notch", systemImage: "pin.fill")
+                                    .font(.system(size: 10.5, weight: .medium))
+                                    .foregroundStyle(Color(hex: 0xFBBF24).opacity(0.85))
+                                    .labelStyle(.titleAndIcon)
+                            }
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -372,9 +438,25 @@ private struct NoteRow: View {
 
             Menu {
                 Button("Edit", action: beginEdit)
-                if canShowInIsland, !isShown { Button("Show on the closed notch", action: showInIsland) }
+                if !note.isCompleted {
+                    Menu("Due") {
+                        Button("This evening") { act(.setDue(Self.evening(), hasTime: true)) }
+                        Button("Tomorrow") { act(.setDue(Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Date())), hasTime: false)) }
+                        Button("Next week") { act(.setDue(NoteDateParser.parse("next week")?.dueAt, hasTime: false)) }
+                        if note.dueAt != nil {
+                            Divider()
+                            Button("Remove due date") { act(.setDue(nil, hasTime: true)) }
+                        }
+                    }
+                    if note.dueAt != nil {
+                        Menu("Snooze") {
+                            ForEach(NoteSnooze.allCases) { option in Button(option.title) { act(.snooze(option)) } }
+                        }
+                    }
+                }
+                if canShowInIsland, !isShown { Button("Show on the closed notch") { act(.showInIsland) } }
                 Divider()
-                Button("Delete", role: .destructive, action: delete)
+                Button("Delete", role: .destructive) { act(.delete) }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 11, weight: .bold))
@@ -401,3 +483,35 @@ private struct NoteRow: View {
     }
 }
 
+
+extension NoteRow {
+    /// 18:00 today, or three hours from now once that's gone.
+    static func evening(now: Date = Date()) -> Date {
+        let six = Calendar.current.date(bySettingHour: 18, minute: 0, second: 0, of: now) ?? now
+        return six > now ? six : now.addingTimeInterval(3 * 3600)
+    }
+}
+
+/// "Overdue" in red, today in amber, the rest quiet.
+struct DueChip: View {
+    let label: String
+    let urgency: NoteDue.Urgency?
+
+    var body: some View {
+        let tint: Color = switch urgency {
+        case .overdue: Color(hex: "#FF6B6B")
+        case .today: DroppyUI.amber
+        default: .white.opacity(0.55)
+        }
+        HStack(spacing: 3) {
+            Image(systemName: urgency == .overdue ? "exclamationmark.circle.fill" : "calendar")
+                .font(.system(size: 9, weight: .semibold))
+            Text(label).font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+        }
+        .foregroundStyle(tint)
+        .padding(.horizontal, 6)
+        .frame(height: 17)
+        .background(tint.opacity(urgency == .overdue || urgency == .today ? 0.14 : 0.08), in: Capsule())
+        .fixedSize()
+    }
+}

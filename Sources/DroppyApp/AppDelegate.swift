@@ -64,6 +64,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !AppRuntime.isIsolated {
             AgentHub.shared.startServer()
             startAwayWatch()
+            NoteReminders.shared.openNotes = { [weak self] in self?.activeNotchPanel?.open(at: .page(.notes)) }
+            NoteReminders.shared.start(store: store)
         }
         LyricsService.shared.start()
         NotificationCenter.default.addObserver(

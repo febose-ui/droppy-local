@@ -185,3 +185,157 @@ final class NotesTests: XCTestCase {
         XCTAssertEqual(NoteText.tags(in: "a #One, b#two #three-4 #One"), ["one", "three-4"])
     }
 }
+
+/// Natural-language dates, against a fixed Wednesday 11 Nov 2026, 14:30 London.
+final class NoteDateTests: XCTestCase {
+    private var calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/London")!
+        calendar.locale = Locale(identifier: "en_GB")
+        return calendar
+    }()
+    private var now: Date { date(2026, 11, 11, 14, 30) }
+
+    private func date(_ y: Int, _ mo: Int, _ d: Int, _ h: Int = 0, _ mi: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: y, month: mo, day: d, hour: h, minute: mi))!
+    }
+
+    private func parse(_ text: String) -> NoteDateParser.Match? {
+        NoteDateParser.parse(text, now: now, calendar: calendar)
+    }
+
+    func testThePhrasesFromTheBrief() throws {
+        let mum = try XCTUnwrap(parse("call mum tomorrow 5pm"))
+        XCTAssertEqual(mum.title, "call mum")
+        XCTAssertEqual(mum.dueAt, date(2026, 11, 12, 17))
+        XCTAssertTrue(mum.hasTime)
+        XCTAssertEqual(mum.phrase, "tomorrow 5pm")
+
+        let fri = try XCTUnwrap(parse("hand in essay fri"))
+        XCTAssertEqual(fri.title, "hand in essay")
+        XCTAssertEqual(fri.dueAt, date(2026, 11, 13))
+        XCTAssertFalse(fri.hasTime)
+
+        let soon = try XCTUnwrap(parse("check the oven in 2h"))
+        XCTAssertEqual(soon.title, "check the oven")
+        XCTAssertEqual(soon.dueAt, now.addingTimeInterval(7200))
+
+        let monday = try XCTUnwrap(parse("next monday book flights"))
+        XCTAssertEqual(monday.title, "book flights")
+        XCTAssertEqual(monday.dueAt, date(2026, 11, 16))
+        XCTAssertEqual(parse("next friday x")?.dueAt, date(2026, 11, 20), "next week's Friday, not this one")
+    }
+
+    func testMoreShapes() {
+        XCTAssertEqual(parse("pay rent by 20 nov")?.title, "pay rent")
+        XCTAssertEqual(parse("pay rent by 20 nov")?.dueAt, date(2026, 11, 20))
+        XCTAssertEqual(parse("dentist jan 3rd at 9:15")?.dueAt, date(2027, 1, 3, 9, 15), "a passed month means next year")
+        XCTAssertEqual(parse("film tonight")?.dueAt, date(2026, 11, 11, 20))
+        XCTAssertEqual(parse("lunch with sam at noon")?.dueAt, date(2026, 11, 12, 12), "a time already gone today means tomorrow")
+        XCTAssertEqual(parse("standup at 9")?.dueAt, date(2026, 11, 12, 9))
+        XCTAssertEqual(parse("call at 5")?.dueAt, date(2026, 11, 11, 17), "a bare 5 is the afternoon")
+        XCTAssertEqual(parse("deploy 17:45")?.dueAt, date(2026, 11, 11, 17, 45))
+        XCTAssertEqual(parse("wed 9am retro")?.dueAt, date(2026, 11, 18, 9), "today's weekday with a passed time is next week")
+        XCTAssertEqual(parse("wed 4pm retro")?.dueAt, date(2026, 11, 11, 16))
+        XCTAssertEqual(parse("plan next week")?.dueAt, date(2026, 11, 16))
+        XCTAssertEqual(parse("water plants in 3 days")?.dueAt, date(2026, 11, 14))
+        XCTAssertEqual(parse("Ship it, on Saturday")?.title, "Ship it")
+    }
+
+    func testOrdinaryWordsStayWords() {
+        XCTAssertNil(parse("I sat the exam"))
+        XCTAssertNil(parse("look at the sun rise"))
+        XCTAssertNil(parse("Fried rice recipe"))
+        XCTAssertNil(parse("Read chapter 12"))
+        XCTAssertNil(parse("buy 2 apples"))
+        XCTAssertNotNil(parse("picnic sat"))
+    }
+
+    func testLabelsAndOrder() {
+        func note(_ text: String, due: Date?, time: Bool = true, star: Bool = false, index: Double = 0) -> IslandNote {
+            IslandNote(text: text, isImportant: star, dueAt: due, dueHasTime: time, sortIndex: index)
+        }
+        let overdue = note("late", due: date(2026, 11, 10, 9))
+        let today = note("today", due: date(2026, 11, 11, 17))
+        let tomorrow = note("tomorrow", due: date(2026, 11, 12), time: false)
+        let friday = note("friday", due: date(2026, 11, 13, 9, 30))
+        let later = note("later", due: date(2026, 11, 30), time: false)
+        XCTAssertEqual(NoteDue.label(overdue, now: now, calendar: calendar), "Overdue")
+        XCTAssertEqual(NoteDue.label(today, now: now, calendar: calendar), "Today 17:00")
+        XCTAssertEqual(NoteDue.label(tomorrow, now: now, calendar: calendar), "Tomorrow")
+        XCTAssertEqual(NoteDue.label(friday, now: now, calendar: calendar), "Fri 09:30")
+        XCTAssertEqual(NoteDue.label(later, now: now, calendar: calendar), "30 Nov")
+        XCTAssertFalse(NoteDue.isOverdue(note("x", due: date(2026, 11, 11), time: false), now: now, calendar: calendar),
+                       "a day-only note due today isn't late yet")
+
+        let starred = note("starred", due: nil, star: true, index: 5)
+        let first = note("first", due: nil, index: 1)
+        let second = note("second", due: nil, index: 2)
+        var done = note("done", due: nil); done.isCompleted = true
+        let order = NoteDue.ordered([second, later, starred, today, done, first, overdue, friday, tomorrow], calendar: calendar)
+        XCTAssertEqual(order.pending.map(\.text), ["late", "today", "tomorrow", "friday", "later", "starred", "first", "second"])
+        XCTAssertEqual(order.done.map(\.text), ["done"])
+        XCTAssertEqual(NoteDue.ago(now.addingTimeInterval(-7300), now: now), "2h ago")
+    }
+
+    func testRemindersPlanOnlyWhatsAheadAndFireOnce() {
+        func note(_ text: String, due: Date?, time: Bool = true) -> IslandNote {
+            IslandNote(text: text, dueAt: due, dueHasTime: time)
+        }
+        let soon = note("soon", due: now.addingTimeInterval(600))
+        let dayOnly = note("day", due: date(2026, 11, 12), time: false)
+        var done = note("done", due: now.addingTimeInterval(900)); done.isCompleted = true
+        let past = note("past", due: now.addingTimeInterval(-120))
+        let ancient = note("ancient", due: now.addingTimeInterval(-3 * 3600))
+        var handled = note("handled", due: now.addingTimeInterval(-60)); handled.remindedFor = handled.dueAt
+
+        let plan = NoteReminders.plan([soon, dayOnly, done, past, ancient, handled], now: now)
+        XCTAssertEqual(plan[NoteReminders.identifier(soon.id)], soon.dueAt)
+        XCTAssertEqual(plan[NoteReminders.identifier(dayOnly.id)], Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: dayOnly.dueAt!),
+                       "a day-only note reminds at 9:00 that day")
+        XCTAssertEqual(plan.count, 2)
+
+        let due = NoteReminders.due([soon, past, ancient, handled, done], now: now)
+        XCTAssertEqual(due.map(\.note.text), ["past", "ancient"])
+        XCTAssertEqual(due.map(\.pulse), [true, false], "a reminder missed by hours doesn't flash the notch")
+
+        var snoozed = past
+        snoozed.remindedFor = past.dueAt
+        snoozed.remindAt = NoteSnooze.fifteenMinutes.date(from: now)
+        XCTAssertEqual(NoteReminders.plan([snoozed], now: now).values.first, now.addingTimeInterval(900), "a snooze re-arms it")
+        XCTAssertEqual(NoteSnooze.tomorrow.date(from: now, calendar: calendar), date(2026, 11, 12, 9))
+        XCTAssertEqual(NoteSnooze.oneHour.date(from: now), now.addingTimeInterval(3600))
+    }
+
+    func testScheduleShowsNotesDueThatDayAndOverdueOnToday() {
+        let overdue = IslandNote(text: "late", dueAt: date(2026, 11, 9))
+        let today = IslandNote(text: "today", dueAt: date(2026, 11, 11, 17))
+        let friday = IslandNote(text: "friday", dueAt: date(2026, 11, 13), dueHasTime: false)
+        var finished = IslandNote(text: "finished", dueAt: date(2026, 11, 11, 9)); finished.isCompleted = true
+        let all = [friday, finished, today, overdue, IslandNote(text: "undated")]
+        XCTAssertEqual(IslandDayList.notesDue(all, on: now, now: now, calendar: calendar).map(\.text), ["late", "today"])
+        XCTAssertEqual(IslandDayList.notesDue(all, on: date(2026, 11, 13), now: now, calendar: calendar).map(\.text), ["friday"])
+    }
+
+    @MainActor
+    func testBackspaceAfterADateTurnsItDownOnce() {
+        XCTAssertEqual(IslandNotesView.dateTurnedDown(old: "pick up parcel fri", new: "pick up parcel fr", dismissed: nil), "fri")
+        XCTAssertNil(IslandNotesView.dateTurnedDown(old: "pick up parcel fri", new: "pick up parcel fr", dismissed: "fri"),
+                     "once turned down, Backspace deletes as usual")
+        XCTAssertNil(IslandNotesView.dateTurnedDown(old: "pick up parcel", new: "pick up parce", dismissed: nil))
+        XCTAssertNil(IslandNotesView.dateTurnedDown(old: "pick fri up", new: "pickfri up", dismissed: nil), "only a deletion at the end")
+    }
+
+    func testFocusIsReadFromTheFocusStore() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("focus-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let folder = home.appendingPathComponent("Library/DoNotDisturb/DB")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        XCTAssertFalse(NoteReminders.isFocusActive(home: home), "no file, no Focus")
+        let file = folder.appendingPathComponent("Assertions.json")
+        try #"{"data":[{"storeAssertionRecords":[]}]}"#.write(to: file, atomically: true, encoding: .utf8)
+        XCTAssertFalse(NoteReminders.isFocusActive(home: home))
+        try #"{"data":[{"storeAssertionRecords":[{"assertionUUID":"x"}]}]}"#.write(to: file, atomically: true, encoding: .utf8)
+        XCTAssertTrue(NoteReminders.isFocusActive(home: home))
+    }
+}

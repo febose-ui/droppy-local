@@ -69,7 +69,13 @@ struct IslandDayList: View {
         // A category the newly browsed day doesn't have falls back to everything.
         let active = groups.contains { $0.category == filter } ? filter : nil
 
-        if groups.isEmpty {
+        let notes = Self.notesDue(store.notes, on: day, now: now)
+        if groups.isEmpty, !notes.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                notesStrip(notes)
+                Spacer(minLength: 0)
+            }
+        } else if groups.isEmpty {
             VStack(spacing: 6) {
                 Spacer(minLength: 0)
                 Image(systemName: "calendar")
@@ -84,10 +90,55 @@ struct IslandDayList: View {
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 nowNextStrip
+                if !notes.isEmpty { notesStrip(notes) }
                 if groups.count > 1 { chips(groups, active: active) }
                 sections(active == nil ? groups : groups.filter { $0.category == active }, showsHeaders: active == nil)
             }
         }
+    }
+
+    // MARK: Notes due
+
+    /// Pending notes due on `day`; on today, overdue ones too. Soonest first.
+    static func notesDue(_ notes: [IslandNote], on day: Date, now: Date, calendar: Calendar = .current) -> [IslandNote] {
+        let isToday = calendar.isDate(day, inSameDayAs: now)
+        return NoteDue.ordered(notes, calendar: calendar).pending.filter { note in
+            guard let due = note.dueAt else { return false }
+            return calendar.isDate(due, inSameDayAs: day) || (isToday && NoteDue.isOverdue(note, now: now, calendar: calendar))
+        }
+    }
+
+    /// Up to three notes with a tick, then how many more wait on the Notes page.
+    private func notesStrip(_ notes: [IslandNote]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 5) {
+                Image(systemName: "note.text").font(.system(size: 9, weight: .bold))
+                Text("NOTES DUE").font(.system(size: 9, weight: .bold)).tracking(0.6)
+                if notes.count > 3 { Text("+\(notes.count - 3) more").font(.system(size: 9, weight: .semibold)).opacity(0.7) }
+            }
+            .foregroundStyle(DroppyUI.amber)
+            ForEach(notes.prefix(3)) { note in
+                HStack(spacing: 8) {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.15)) { store.toggleNoteCompleted(note.id) }
+                    } label: {
+                        Image(systemName: "circle").font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .help("Mark as done")
+                    Text(note.text)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.9))
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    if let label = NoteDue.label(note, now: now) { DueChip(label: label, urgency: NoteDue.urgency(note, now: now)) }
+                }
+                .frame(height: 22)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(DroppyUI.amber.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     // MARK: Now / Next
