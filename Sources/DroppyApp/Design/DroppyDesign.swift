@@ -405,6 +405,7 @@ struct IconBadge: View {
 // MARK: - Controls
 
 struct DroppyButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     enum Kind { case primary, glass, ghost }
 
     var kind: Kind = .glass
@@ -425,8 +426,8 @@ struct DroppyButtonStyle: ButtonStyle {
                     .strokeBorder(kind == .primary ? .clear : DroppyUI.strokeStrong, lineWidth: 1)
             }
             .opacity(configuration.isPressed ? 0.78 : 1)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: configuration.isPressed)
     }
 
     private var background: AnyShapeStyle {
@@ -595,11 +596,12 @@ struct HoverSheen: ViewModifier {
 /// The island's `.plain` replacement: same resting look, plus a soft press
 /// response so every tappable thing gives a little under the click.
 struct DroppyPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
             .opacity(configuration.isPressed ? 0.82 : 1)
-            .animation(.easeOut(duration: 0.11), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.11), value: configuration.isPressed)
     }
 }
 
@@ -652,6 +654,13 @@ struct PlayerProgressBar: View {
                 )
             }
             .frame(height: 4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Playback position")
+            .accessibilityValue("\(Int(player.progress * 100)) percent")
+            .accessibilityAdjustableAction { direction in
+                let delta = direction == .increment ? 0.05 : -0.05
+                player.seek(toFraction: player.progress + delta)
+            }
 
             if showsTimes {
                 HStack {
@@ -678,7 +687,7 @@ struct TransportControls: View {
 
     var body: some View {
         HStack(spacing: spacing) {
-            transportIcon("backward.fill", size: size) { player.previous() }
+            transportIcon("backward.fill", label: "Previous track", size: size) { player.previous() }
             Button { player.playPause() } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                     .contentTransition(.symbolEffect(.replace))
@@ -686,25 +695,28 @@ struct TransportControls: View {
                     .frame(width: size + 18, height: size + 18)
                     .contentShape(Circle())
             }
+            .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
             .modifier(HoverSheen(radius: 99, amount: 0.08))
-            transportIcon("forward.fill", size: size) { player.next() }
+            transportIcon("forward.fill", label: "Next track", size: size) { player.next() }
         }
         .buttonStyle(DroppyPressStyle())
         .foregroundStyle(.white)
     }
 
-    private func transportIcon(_ symbol: String, size: CGFloat, action: @escaping () -> Void) -> some View {
+    private func transportIcon(_ symbol: String, label: String, size: CGFloat, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .medium))
                 .frame(width: size + 14, height: size + 14)
                 .contentShape(Circle())
         }
+        .accessibilityLabel(label)
         .modifier(HoverSheen(radius: 99, amount: 0.08))
     }
 }
 
 struct WaveformBadge: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var player: NowPlayingService
     var height: CGFloat = 16
     var width: CGFloat = 22
@@ -724,7 +736,8 @@ struct WaveformBadge: View {
             }
         }
         .frame(width: width, height: height)
-        .animation(.easeInOut(duration: 0.5).repeatForever(autoreverses: true), value: player.isPlaying)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.5).repeatForever(autoreverses: true), value: player.isPlaying)
+        .accessibilityHidden(true)
     }
 
     private func barHeight(_ index: Int) -> CGFloat {

@@ -197,13 +197,14 @@ struct ShelfHomePage: View {
 /// The small equaliser beside the title. It moves while music plays and rests
 /// as short bars when paused, tinted from the artwork.
 struct HomeWaveform: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let isPlaying: Bool
     let tint: Color
     private let weights: [CGFloat] = [0.5, 0.85, 0.6, 1.0, 0.7, 0.4]
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 0.1, paused: !isPlaying)) { context in
-            let time = context.date.timeIntervalSinceReferenceDate
+        TimelineView(.animation(minimumInterval: 0.1, paused: !isPlaying || reduceMotion)) { context in
+            let time = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
             HStack(alignment: .center, spacing: 2) {
                 ForEach(weights.indices, id: \.self) { index in
                     let phase = isPlaying ? sin(time * 7 + Double(index) * 1.7) * 0.5 + 0.5 : 0.12
@@ -215,6 +216,7 @@ struct HomeWaveform: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .opacity(isPlaying ? 1 : 0.55)
+        .accessibilityHidden(true)
     }
 }
 
