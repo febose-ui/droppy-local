@@ -72,6 +72,9 @@ struct LiveActivitiesPane: View {
                         SThumbChoice(id: "When active", notch: AnyView(externalNotch(width: 50))),
                         SThumbChoice(id: "Always", notch: AnyView(externalNotch(width: 28))),
                     ])
+                    SMenuRow(title: "Show the island on", help: "On a display without a notch it's a small pill at the top centre, under the menu bar, with the same pages and approvals.",
+                             key: "island.display", options: IslandDisplays.options, selected: IslandDisplays.every,
+                             symbols: [IslandDisplays.every: "display.2", IslandDisplays.main: "display"])
                     SToggleRow("Hide physical notch", key: "live.hideNotch", help: "Paint the menu bar black around the notch.")
                 }
             }

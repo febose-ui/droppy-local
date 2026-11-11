@@ -333,7 +333,8 @@ final class NotchPanel: NSPanel {
     /// Live Activities pane's "Show on external displays". The built-in screen
     /// always has its island, and so does a Mac with no built-in screen open.
     private var isHiddenOnExternal: Bool {
-        guard CGDisplayIsBuiltin(displayID) == 0,
+        // A display picked in "Show the island on" always shows it.
+        guard IslandDisplays.choice == IslandDisplays.every, CGDisplayIsBuiltin(displayID) == 0,
               NSScreen.screens.contains(where: { screen in
                   ((screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value).map { CGDisplayIsBuiltin($0) != 0 } ?? false
               })
@@ -342,8 +343,12 @@ final class NotchPanel: NSPanel {
         case "Never": return true
         case "Always": return false
         default:
+            // A waiting approval or a working agent counts as busy, so the
+            // pill on an external display never hides one.
             let busy = NowPlayingService.shared.isPlaying
                 || LiveActivityCenter.shared.isShown(on: display)
+                || !AgentHub.shared.pending.isEmpty
+                || AgentMonitor.shared.summary != nil
             return !busy && !island.isPanelMounted
                 && !NSMouseInRect(NSEvent.mouseLocation, compactHotZone.insetBy(dx: -40, dy: -40), false)
         }

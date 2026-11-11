@@ -131,6 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Pushes the Settings window's choices onto the live app.
     private func applySettings() {
+        if IslandDisplays.choice != panelChoice, !notchPanels.isEmpty { setupNotchPanels() }
         AgentMonitor.shared.settingsChanged()
         basket?.applySettings()
         NotchCover.shared.apply()
@@ -271,6 +272,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         activeNotchPanel?.open(at: .agents)
     }
 
+    /// The "Show the island on" choice the panels were built for.
+    private var panelChoice = IslandDisplays.choice
+
     @objc private func screensChanged() {
         syncDisplays()
     }
@@ -281,7 +285,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             panel.orderOut(nil)
             panel.close()
         }
-        notchPanels = NSScreen.screens.map { NotchPanel(store: store, screen: $0) }
+        notchPanels = IslandDisplays.screens().map { NotchPanel(store: store, screen: $0) }
+        panelChoice = IslandDisplays.choice
         notchPanels.forEach { $0.applySettings() }
         panelLayout = DisplayLayout.current()
         displaySummary.count = NSScreen.screens.count
