@@ -162,6 +162,14 @@ enum SnapshotRenderer {
             size: notchSize(),
             to: url.appendingPathComponent("notch-agents-connect.png")
         )
+        render(
+            IslandAgentsView(showsLaunch: true)
+                .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
+                .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
+                .background(Color.black),
+            size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
+            to: url.appendingPathComponent("notch-agents-new.png")
+        )
         AgentHookCenter.shared.seedForPreview([
             .claude: connected,
             .codex: AgentHookInstaller.Status(installed: true, current: true, reachable: true, trusted: false),

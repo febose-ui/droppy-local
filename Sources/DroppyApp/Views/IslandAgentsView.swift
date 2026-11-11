@@ -8,9 +8,11 @@ struct IslandAgentsView: View {
     @ObservedObject private var hub = AgentHub.shared
     @ObservedObject private var hooks = AgentHookCenter.shared
     var island: IslandState?
+    @State private var showsLaunch = false
 
-    init(island: IslandState? = nil) {
+    init(island: IslandState? = nil, showsLaunch: Bool = false) {
         self.island = island
+        _showsLaunch = State(initialValue: showsLaunch)
     }
 
     var body: some View {
@@ -22,7 +24,32 @@ struct IslandAgentsView: View {
                 iconTint: DroppyUI.mint,
                 title: "Agents",
                 subtitle: "",
-                card: { list(rows, now: context.date) }
+                trailingHeader: {
+                    Button { withAnimation(.snappy(duration: 0.2)) { showsLaunch = true } } label: {
+                        Label("New", systemImage: "plus")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .padding(.horizontal, 9)
+                            .frame(height: 22)
+                            .background(.white.opacity(0.09), in: Capsule())
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .help("Start Claude Code, Codex or OpenCode in a project")
+                },
+                card: {
+                    ZStack {
+                        list(rows, now: context.date)
+                            .opacity(showsLaunch ? 0.25 : 1)
+                            .allowsHitTesting(!showsLaunch)
+                        if showsLaunch {
+                            AgentLaunchSheet(title: "New agent", recentFolders: recentFolders, island: island,
+                                             onCancel: { withAnimation(.snappy(duration: 0.2)) { showsLaunch = false } },
+                                             onStart: { request in launch(request) })
+                                .frame(maxHeight: .infinity, alignment: .top)
+                                .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                        }
+                    }
+                }
             )
             .orb(OrbMood(AgentBoard.mood(rows)))
             .tag(tag.text, tint: tag.tint)
@@ -113,9 +140,7 @@ struct IslandAgentsView: View {
                 }
                 .padding(.leading, 2)
                 ForEach(rows) { row in
-                    AgentListRow(row: row, now: now) {
-                        if let session = row.monitor { AgentLauncher.open(session) {} }
-                    }
+                    AgentListRow(row: row, now: now, actions: actions(for: row)) { openTerminal(row) }
                 }
             }
         }
@@ -161,6 +186,63 @@ struct IslandAgentsView: View {
         if let message = hooks.message, hooks.busy == nil, needs.isEmpty == false || message.contains("connected") {
             Text(message).font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    // MARK: Launch, resume, open terminal
+
+    /// Where agents have worked lately, newest first: the folder menu's shortcuts.
+    private var recentFolders: [String] {
+        var seen = Set<String>()
+        let paths = monitor.sessions.sorted { $0.statusSince > $1.statusSince }.compactMap(\.repoPath)
+            + hub.sessions.values.sorted { $0.lastEventAt > $1.lastEventAt }.map(\.repoPath)
+        return paths.filter { seen.insert($0).inserted && AgentTerminalLauncher.isFolder(URL(fileURLWithPath: $0)) }.prefix(6).map { $0 }
+    }
+
+    /// The agent's own process: the monitor's record, else the hook's.
+    private func pid(of row: AgentRowModel) -> Int32? {
+        row.monitor?.processID ?? row.hookID.flatMap { hub.sessions[$0]?.pid }
+    }
+
+    /// Its terminal tab to the front (by tty), else its app.
+    private func openTerminal(_ row: AgentRowModel) {
+        if AgentTerminalLauncher.openTerminal(pid: pid(of: row)) { return }
+        if let session = row.monitor { AgentLauncher.open(session) {} }
+    }
+
+    private func actions(for row: AgentRowModel) -> [AgentRowAction] {
+        var actions = [AgentRowAction(symbol: "terminal", title: "Open terminal") { openTerminal(row) }]
+        if let session = row.monitor, row.state == .done || row.state == .observing, AgentTerminalLauncher.canResume(session) {
+            actions.append(AgentRowAction(symbol: "arrow.clockwise", title: "Resume") { resume(session) })
+        }
+        return actions
+    }
+
+    private func resume(_ session: AgentSession) {
+        switch AgentTerminalLauncher.resume(session) {
+        case .success: LiveActivityCenter.shared.announce("Resuming \(session.tool.rawValue)", symbol: "arrow.clockwise", tint: "#5FD49A")
+        case .failure(let error): report(error, tool: session.tool)
+        }
+    }
+
+    private func launch(_ request: AgentLaunchRequest) {
+        switch AgentTerminalLauncher.start(tool: request.tool, task: request.task, folder: request.folder) {
+        case .success:
+            withAnimation(.snappy(duration: 0.2)) { showsLaunch = false }
+            LiveActivityCenter.shared.announce("Started \(request.tool.rawValue)", symbol: "play.fill", tint: "#5FD49A")
+        case .failure(let error):
+            report(error, tool: request.tool)
+        }
+    }
+
+    private func report(_ error: AgentTerminalLauncher.StartError, tool: AgentSession.Tool) {
+        let text: String = switch error {
+        case .notInstalled: "\(tool.rawValue) isn't installed"
+        case .folderMissing: "That folder is gone"
+        case .notResumable: "Can't resume this one"
+        case .couldNotWrite: "Couldn't open Terminal"
+        case .worktreeFailed: "Couldn't make the worktree"
+        }
+        LiveActivityCenter.shared.announce(text, symbol: "exclamationmark.triangle.fill", tint: "#FBBF24")
     }
 
     private var empty: some View {
@@ -227,9 +309,18 @@ struct AgentOrb: View {
 
 /// One session as a soft card: the tool's tile, the task, a coloured dot with
 /// what it's doing in plain words, and how long. Clicking opens its app.
+/// A small action on a row: shown on hover and in the right-click menu.
+struct AgentRowAction: Identifiable {
+    let symbol: String
+    let title: String
+    let action: () -> Void
+    var id: String { title }
+}
+
 struct AgentListRow: View {
     let row: AgentRowModel
     let now: Date
+    var actions: [AgentRowAction] = []
     let open: () -> Void
     @State private var hovering = false
 
@@ -263,10 +354,27 @@ struct AgentListRow: View {
                     }
                 }
                 Spacer(minLength: 8)
-                Text(elapsed)
-                    .font(.system(size: 11, weight: .medium).monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.42))
-                    .fixedSize()
+                if hovering && !actions.isEmpty {
+                    HStack(spacing: 4) {
+                        ForEach(actions) { item in
+                            Button(action: item.action) {
+                                Image(systemName: item.symbol)
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .foregroundStyle(.white.opacity(0.8))
+                                    .frame(width: 26, height: 24)
+                                    .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            }
+                            .buttonStyle(DroppyPressStyle())
+                            .help(item.title)
+                        }
+                    }
+                    .transition(.opacity)
+                } else {
+                    Text(elapsed)
+                        .font(.system(size: 11, weight: .medium).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.42))
+                        .fixedSize()
+                }
             }
             .padding(.vertical, 9)
             .padding(.horizontal, 10)
@@ -280,7 +388,10 @@ struct AgentListRow: View {
         .buttonStyle(DroppyPressStyle())
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: hovering)
-        .help("Open \(row.toolName) \u{00B7} \(row.project)")
+        .contextMenu {
+            ForEach(actions) { item in Button(item.title, action: item.action) }
+        }
+        .help("Open \(row.toolName)'s terminal \u{00B7} \(row.project)")
         .accessibilityLabel("\(row.title), \(AgentListRow.doing(row)), \(row.project)")
     }
 

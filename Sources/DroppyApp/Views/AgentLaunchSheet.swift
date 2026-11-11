@@ -1,0 +1,151 @@
+import AppKit
+import SwiftUI
+
+/// What the launch sheet starts.
+struct AgentLaunchRequest {
+    var tool: AgentSession.Tool
+    var folder: URL
+    var task: String
+    var ownWorktree: Bool
+}
+
+/// New agent / Hand to: pick Claude Code, Codex or OpenCode, a project folder
+/// and the task, then start it in Terminal.
+struct AgentLaunchSheet: View {
+    let title: String
+    /// "From Codex · Migrate orders table" for a hand-off.
+    var context: String?
+    var initialTask = ""
+    var initialFolder: String?
+    /// A hand-off doesn't go back to the agent it came from.
+    var excluding: AgentSession.Tool?
+    let recentFolders: [String]
+    var island: IslandState?
+    let onCancel: () -> Void
+    let onStart: (AgentLaunchRequest) -> Void
+
+    @State private var tool: AgentSession.Tool = .claude
+    @State private var folder: String?
+    @State private var task = ""
+    @FocusState private var typing: Bool
+
+    private var choices: [AgentSession.Tool] { AgentTerminalLauncher.tools.filter { $0 != excluding } }
+    private var installed: [AgentSession.Tool] { choices.filter { AgentTerminalLauncher.cliPath(for: $0) != nil } }
+    private var canStart: Bool {
+        folder != nil && installed.contains(tool) && !task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack {
+                Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                Spacer()
+                Button(action: onCancel) {
+                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.5))
+                }
+                .buttonStyle(DroppyPressStyle())
+                .keyboardShortcut(.cancelAction)
+            }
+            if let context {
+                Text(context).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.55)).lineLimit(2)
+            }
+            HStack(spacing: 8) {
+                ForEach(choices, id: \.self) { candidate in
+                    let available = installed.contains(candidate)
+                    Button { tool = candidate } label: {
+                        HStack(spacing: 6) {
+                            AgentToolTile(tool: candidate.rawValue, size: 16)
+                            Text(candidate.rawValue).font(.system(size: 11.5, weight: .semibold))
+                        }
+                        .foregroundStyle(.white.opacity(available ? 0.95 : 0.35))
+                        .padding(.horizontal, 9)
+                        .frame(height: 30)
+                        .background(.white.opacity(tool == candidate ? 0.12 : 0.04), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .strokeBorder(tool == candidate ? DroppyUI.amber.opacity(0.6) : .clear, lineWidth: 1)
+                        }
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .disabled(!available)
+                    .help(available ? candidate.rawValue : "\(candidate.rawValue) isn't installed")
+                }
+            }
+            folderMenu
+            TextField("", text: $task, prompt: Text("What should it do?").foregroundStyle(.white.opacity(0.35)), axis: .vertical)
+                .textFieldStyle(.plain)
+                .font(.system(size: 12.5))
+                .foregroundStyle(.white)
+                .lineLimit(2...5)
+                .focused($typing)
+                .padding(9)
+                .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .onTapGesture { island?.makeKey(); typing = true }
+            HStack {
+                Spacer()
+                Button("Cancel", action: onCancel)
+                    .buttonStyle(DroppyPressStyle())
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.6))
+                Button {
+                    guard canStart, let folder else { return }
+                    onStart(AgentLaunchRequest(tool: tool, folder: URL(fileURLWithPath: folder), task: task, ownWorktree: false))
+                } label: {
+                    Text("Start in Terminal").font(.system(size: 12, weight: .semibold)).foregroundStyle(AgentInk.onBright)
+                        .padding(.horizontal, 14).frame(height: 28)
+                        .background(DroppyUI.amber.opacity(canStart ? 1 : 0.35), in: Capsule())
+                }
+                .buttonStyle(DroppyPressStyle())
+                .disabled(!canStart)
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(14)
+        .background(Color(hex: 0x141416), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 1) }
+        .onChange(of: typing) { _, focused in island?.isEditingText = focused }
+        .onAppear {
+            task = initialTask
+            folder = initialFolder ?? recentFolders.first
+            if !installed.contains(tool), let first = installed.first { tool = first }
+        }
+    }
+
+    private var folderMenu: some View {
+        Menu {
+            ForEach(recentFolders, id: \.self) { path in
+                Button(path.replacingOccurrences(of: AppRuntime.home.path, with: "~")) { folder = path }
+            }
+            if !recentFolders.isEmpty { Divider() }
+            Button("Choose\u{2026}", action: chooseFolder)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "folder").font(.system(size: 11))
+                Text(folder.map { $0.replacingOccurrences(of: AppRuntime.home.path, with: "~") } ?? "Choose a project folder")
+                    .font(.system(size: 12)).lineLimit(1).truncationMode(.head)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 9))
+            }
+            .foregroundStyle(.white.opacity(folder == nil ? 0.5 : 0.9))
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+    }
+
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Use folder"
+        panel.directoryURL = folder.map { URL(fileURLWithPath: $0) } ?? AppRuntime.home
+        island?.isEditingText = true
+        NSApp.activate()
+        panel.begin { response in
+            if response == .OK, let url = panel.url { folder = url.path }
+        }
+    }
+}

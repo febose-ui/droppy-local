@@ -37,7 +37,7 @@ enum AgentLauncher {
         }
     }
 
-    private static func activateOwner(of start: Int32) -> Bool {
+    static func activateOwner(of start: Int32) -> Bool {
         var pid = start
         for _ in 0..<16 where pid > 1 {
             if let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy != .prohibited {

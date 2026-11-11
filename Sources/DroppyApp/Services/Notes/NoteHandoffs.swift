@@ -8,22 +8,12 @@ enum NoteHandoffs {
     /// The agents a note can go to, in menu order.
     static let tools: [AgentSession.Tool] = [.claude, .codex, .opencode]
 
-    static func binary(for tool: AgentSession.Tool) -> String? {
-        switch tool {
-        case .claude: "claude"
-        case .codex: "codex"
-        case .opencode: "opencode"
-        default: nil
-        }
-    }
+    static func binary(for tool: AgentSession.Tool) -> String? { AgentTerminalLauncher.binary(for: tool) }
 
     /// Where the CLIs install themselves; the app doesn't get the shell's PATH.
     static func cliPath(for tool: AgentSession.Tool, home: URL = AppRuntime.home,
                         exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
-        guard let name = binary(for: tool) else { return nil }
-        let folders = [".local/bin", ".opencode/bin", ".claude/local", ".bun/bin", ".npm-global/bin", ".volta/bin"].map { home.appendingPathComponent($0).path }
-            + ["/opt/homebrew/bin", "/usr/local/bin"]
-        return folders.map { "\($0)/\(name)" }.first(where: exists)
+        AgentTerminalLauncher.cliPath(for: tool, home: home, exists: exists)
     }
 
     /// The note as a task: title, body, and the checklist as Markdown boxes.
@@ -40,50 +30,27 @@ enum NoteHandoffs {
     }
 
     static func arguments(for tool: AgentSession.Tool, task: String, sessionID: String?) -> [String] {
-        switch tool {
-        case .claude: (sessionID.map { ["--session-id", $0] } ?? []) + [task]
-        case .opencode: ["--prompt", task]
-        default: [task]
-        }
+        AgentTerminalLauncher.startArguments(for: tool, task: task, sessionID: sessionID)
     }
 
-    static func shellQuote(_ text: String) -> String {
-        "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
-    }
+    static func shellQuote(_ text: String) -> String { AgentTerminalLauncher.shellQuote(text) }
 
-    /// A one-shot Terminal script: it deletes itself, moves to the folder and
-    /// starts the agent there with the task.
     static func script(cli: String, arguments: [String], folder: String) -> String {
-        """
-        #!/bin/zsh -l
-        rm -f -- "$0"
-        cd -- \(shellQuote(folder)) || { echo "Droppy: can't open \(folder.replacingOccurrences(of: "\"", with: ""))"; exit 1; }
-        exec \(([cli] + arguments).map(shellQuote).joined(separator: " "))
-
-        """
+        AgentTerminalLauncher.script(cli: cli, arguments: arguments, folder: folder)
     }
 
     enum StartError: Error, Equatable { case notInstalled, folderMissing, couldNotWrite, terminalFailed }
 
-    /// Writes the script under ~/.notchagent/handoff (0700) and opens it in Terminal.
+    /// Starts the agent in Terminal through the shared launcher, with the note as the task.
     @MainActor
     static func start(_ note: IslandNote, tool: AgentSession.Tool, folder: URL, now: Date = Date()) -> Result<NoteHandoff, StartError> {
-        guard let cli = cliPath(for: tool) else { return .failure(.notInstalled) }
-        var isFolder: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else { return .failure(.folderMissing) }
-        let sessionID = tool == .claude ? UUID().uuidString.lowercased() : nil
-        let text = script(cli: cli, arguments: arguments(for: tool, task: task(for: note), sessionID: sessionID), folder: folder.path)
-        let directory = AppRuntime.home.appendingPathComponent(".notchagent/handoff", isDirectory: true)
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        let file = directory.appendingPathComponent("\(UUID().uuidString).command")
-        guard FileManager.default.createFile(atPath: file.path, contents: Data(text.utf8), attributes: [.posixPermissions: 0o700]) else {
-            return .failure(.couldNotWrite)
+        switch AgentTerminalLauncher.start(tool: tool, task: task(for: note), folder: folder, now: now) {
+        case .success(let launch):
+            return .success(NoteHandoff(tool: launch.tool, folder: launch.folder, launchedAt: launch.launchedAt, sessionID: launch.sessionID))
+        case .failure(.notInstalled): return .failure(.notInstalled)
+        case .failure(.folderMissing): return .failure(.folderMissing)
+        case .failure: return .failure(.couldNotWrite)
         }
-        let terminal = URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
-        NSWorkspace.shared.open([file], withApplicationAt: terminal, configuration: NSWorkspace.OpenConfiguration()) { _, error in
-            if error != nil { try? FileManager.default.removeItem(at: file) }
-        }
-        return .success(NoteHandoff(tool: tool.rawValue, folder: folder.path, launchedAt: now, sessionID: sessionID))
     }
 
     // MARK: Following the session

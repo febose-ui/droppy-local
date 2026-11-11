@@ -1,0 +1,42 @@
+import XCTest
+@testable import DroppyApp
+
+/// New agent, Resume and Open terminal: the commands and scripts they use.
+final class AgentTerminalLauncherTests: XCTestCase {
+    func testStartAndResumeArgumentsPerAgent() {
+        XCTAssertEqual(AgentTerminalLauncher.startArguments(for: .claude, task: "fix it", sessionID: "abc"), ["--session-id", "abc", "fix it"])
+        XCTAssertEqual(AgentTerminalLauncher.startArguments(for: .codex, task: "fix it", sessionID: nil), ["fix it"])
+        XCTAssertEqual(AgentTerminalLauncher.startArguments(for: .opencode, task: "fix it", sessionID: nil), ["--prompt", "fix it"])
+        XCTAssertEqual(AgentTerminalLauncher.resumeArguments(for: .claude, sessionID: "abc"), ["--resume", "abc"])
+        XCTAssertEqual(AgentTerminalLauncher.resumeArguments(for: .codex, sessionID: "abc"), ["resume", "abc"])
+        XCTAssertEqual(AgentTerminalLauncher.resumeArguments(for: .opencode, sessionID: "abc"), ["--session", "abc"])
+        XCTAssertNil(AgentTerminalLauncher.resumeArguments(for: .t3, sessionID: "abc"))
+    }
+
+    func testScriptQuotesEverythingAndCleansUp() {
+        let script = AgentTerminalLauncher.script(cli: "/x/claude", arguments: ["--resume", "it's; rm -rf ~"], folder: "/tmp/a b")
+        XCTAssertTrue(script.contains("rm -f -- \"$0\""))
+        XCTAssertTrue(script.contains("cd -- '/tmp/a b'"))
+        XCTAssertTrue(script.contains("exec '/x/claude' '--resume' 'it'\\''s; rm -rf ~'"))
+    }
+
+    func testOnlyFinishedSessionsWithAnIdAndFolderCanResume() {
+        let now = Date()
+        func session(_ tool: AgentSession.Tool, working: Bool = false, id: String? = "s1", repo: String? = "/tmp") -> AgentSession {
+            AgentSession(id: "x", tool: tool, project: "p", task: "t", activity: nil, isWorking: working, startedAt: now, statusSince: now,
+                         nativeSessionID: id, repoPath: repo)
+        }
+        let installed = AgentTerminalLauncher.cliPath(for: .claude) != nil
+        XCTAssertEqual(AgentTerminalLauncher.canResume(session(.claude)), installed)
+        XCTAssertFalse(AgentTerminalLauncher.canResume(session(.claude, working: true)), "a running session is already open")
+        XCTAssertFalse(AgentTerminalLauncher.canResume(session(.claude, id: nil)))
+        XCTAssertFalse(AgentTerminalLauncher.canResume(session(.claude, repo: nil)))
+        XCTAssertFalse(AgentTerminalLauncher.canResume(session(.t3)))
+    }
+
+    func testTerminalTabIsFoundByTTY() {
+        XCTAssertTrue(AgentTerminalLauncher.terminalScript(tty: "/dev/ttys004").contains("tty of t is \"/dev/ttys004\""))
+        XCTAssertTrue(AgentTerminalLauncher.itermScript(tty: "/dev/ttys004").contains("tty of s is \"/dev/ttys004\""))
+        XCTAssertNil(AgentTerminalLauncher.ttyName(of: 999_999), "no such process")
+    }
+}
