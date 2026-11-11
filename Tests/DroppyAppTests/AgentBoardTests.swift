@@ -40,4 +40,21 @@ final class AgentBoardTests: XCTestCase {
         XCTAssertEqual(AgentBoard.mood([]), .observing)
         XCTAssertEqual(IslandAgentsView.subtitle(rows), "2 running · 1 waiting · 3 others")
     }
+
+    func testAWorkingSessionWhoseHookWentQuietIsStuck() {
+        let now = Date(timeIntervalSince1970: 2_000_000)
+        let session = AgentSession(id: "s", tool: .claude, project: "shop", task: "Migrate billing", activity: "Running tests", isWorking: true,
+                                   startedAt: now.addingTimeInterval(-3600), statusSince: now.addingTimeInterval(-1800), nativeSessionID: "h")
+        func hook(quiet: TimeInterval) -> [String: HookSession] {
+            ["h": HookSession(id: "h", kind: .claude, repoPath: "/r/shop", state: .running, startedAt: now.addingTimeInterval(-3600),
+                              lastEventAt: now.addingTimeInterval(-quiet))]
+        }
+        let stuck = AgentBoard.rows(sessions: [session], hook: hook(quiet: 12 * 60), pending: [], now: now)
+        XCTAssertEqual(stuck.first?.state, .stuck)
+        XCTAssertEqual(stuck.first?.stateLine, "Stuck · quiet for 12m · Claude · shop")
+        XCTAssertEqual(IslandAgentsView.subtitle(stuck), "0 running · 1 stuck")
+        XCTAssertEqual(AgentBoard.rows(sessions: [session], hook: hook(quiet: 60), pending: [], now: now).first?.state, .running)
+        // Without a hook there's no heartbeat to judge by, so it stays Running.
+        XCTAssertEqual(AgentBoard.rows(sessions: [session], hook: [:], pending: [], now: now).first?.state, .running)
+    }
 }

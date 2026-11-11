@@ -71,7 +71,9 @@ struct IslandAgentsView: View {
         let waiting = rows.filter { $0.state == .waiting }.count
         var parts = ["\(running) running"]
         if waiting > 0 { parts.append("\(waiting) waiting") }
-        let others = rows.count - running - waiting
+        let stuck = rows.filter { $0.state == .stuck }.count
+        if stuck > 0 { parts.append("\(stuck) stuck") }
+        let others = rows.count - running - waiting - stuck
         if others > 0 { parts.append("\(others) other\(others == 1 ? "" : "s")") }
         return parts.joined(separator: " \u{00B7} ")
     }
@@ -84,7 +86,9 @@ struct IslandAgentsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(hub.overlaps.prefix(1)) {
-                OverlapBanner(overlap: $0, rows: rows)
+                OverlapBanner(overlap: $0, rows: rows) { id in
+                    withAnimation(.snappy(duration: 0.22)) { openRowID = id }
+                }
                     .fixedSize(horizontal: false, vertical: true)
             }
             if hub.pending.isEmpty, let done = hub.confirmation, now.timeIntervalSince(done.date) < HubConfirmation.shownFor {
@@ -221,11 +225,13 @@ private struct AgentListRow: View {
     }
 }
 
-/// "Overlap · checkout.ts": two agents on one file, with Hold for the one
-/// that edited last.
+/// "Overlap · checkout.ts": two agents on one file. Message opens the agent
+/// that edited last so you can tell it something, Claim asks every agent on
+/// the file to leave it to you, Hold asks only the latest to stand off.
 private struct OverlapBanner: View {
     let overlap: AgentOverlap
     let rows: [AgentRowModel]
+    let onMessage: (String) -> Void
     @ObservedObject private var hub = AgentHub.shared
 
     var body: some View {
@@ -240,13 +246,28 @@ private struct OverlapBanner: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 Spacer(minLength: 0)
+                if let row = latestRow, row.canSteer {
+                    pill("Message", tint: .white) { onMessage(row.id) }
+                        .help("Open \(latestName) to tell it something")
+                }
+                if !hub.steerableAgents(on: overlap).isEmpty {
+                    pill("Claim", tint: .white) { withAnimation { hub.claim(overlap) } }
+                        .help("Take \(name): every agent on it is asked to leave it alone")
+                }
                 if hub.canHold(overlap) {
-                    pill("Hold \(latestName)", tint: DroppyUI.amber) { withAnimation { hub.hold(overlap) } }
+                    pill("Hold", tint: DroppyUI.amber) { withAnimation { hub.hold(overlap) } }
                         .help("Ask \(latestName) to leave \(name) alone until you say so")
                 }
-                pill("Dismiss", tint: .white) { withAnimation { hub.dismissOverlap(overlap.file) } }
+                Button { withAnimation { hub.dismissOverlap(overlap.file) } } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.5))
+                        .frame(width: 18, height: 20)
+                }
+                .buttonStyle(DroppyPressStyle())
+                .help("Dismiss")
             }
-            Text("\(latestName) is also on \(shortPath) \u{00B7} same file, review before continuing")
+            Text("\(latestName) is also on \(shortPath) \u{00B7} same file \u{00B7} review before continuing")
                 .font(.system(size: 11))
                 .foregroundStyle(.white.opacity(0.6))
                 .lineLimit(1)
@@ -256,6 +277,10 @@ private struct OverlapBanner: View {
         .padding(.vertical, 7)
         .background(DroppyUI.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         .help(overlap.file)
+    }
+
+    private var latestRow: AgentRowModel? {
+        overlap.latest.flatMap { id in rows.first { $0.hookID == id } }
     }
 
     private var latestName: String {

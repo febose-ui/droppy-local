@@ -319,6 +319,23 @@ final class AgentHub: ObservableObject {
         confirmation = HubConfirmation(text: "Hold sent \u{00B7} \(sessions[agent]?.kind.shortName ?? "Agent") will leave \(name) alone", date: now())
     }
 
+    /// Every agent on the file that can be steered.
+    func steerableAgents(on overlap: AgentOverlap) -> [String] {
+        overlap.agents.filter(canSteer)
+    }
+
+    /// You take the file: every steerable agent on it is asked to leave it alone.
+    func claim(_ overlap: AgentOverlap) {
+        let agents = steerableAgents(on: overlap)
+        guard !agents.isEmpty else { return }
+        let name = URL(fileURLWithPath: overlap.file).lastPathComponent
+        for agent in agents {
+            steer(agent, text: "The user is taking over \(name) (\(overlap.file)). Stop changing that file and work on something else until the user says to continue.")
+        }
+        dismissOverlap(overlap.file)
+        confirmation = HubConfirmation(text: "Claimed \(name) \u{00B7} \(agents.count == 1 ? "1 agent" : "\(agents.count) agents") will leave it alone", date: now())
+    }
+
     func removeRule(_ rule: AlwaysAllowRule) {
         rules.removeAll { $0 == rule }
         store.save(rules)

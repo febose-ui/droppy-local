@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The five states an agent row can be in, most urgent first.
+/// The states an agent row can be in, most urgent first.
 enum AgentDisplayState: Int, Comparable, CaseIterable, Sendable {
-    case waiting, errored, running, done, observing
+    case waiting, errored, stuck, running, done, observing
 
     static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
 
@@ -10,6 +10,7 @@ enum AgentDisplayState: Int, Comparable, CaseIterable, Sendable {
         switch self {
         case .waiting: "Waiting"
         case .errored: "Errored"
+        case .stuck: "Stuck"
         case .running: "Running"
         case .done: "Done"
         case .observing: "Observing"
@@ -20,6 +21,7 @@ enum AgentDisplayState: Int, Comparable, CaseIterable, Sendable {
         switch self {
         case .waiting: DroppyUI.amber
         case .errored: DroppyUI.test
+        case .stuck: Color(hex: "#FF8A65")
         case .running: Color(hex: "#34D399")
         case .done: DroppyUI.rest
         case .observing: Color.white.opacity(0.42)
@@ -57,6 +59,8 @@ enum AgentBoard {
     static let doneWindow: TimeInterval = 15 * 60
     /// A hook-only session with no event for this long is no longer running.
     static let hookQuiet: TimeInterval = 120
+    /// Still marked working, but its hook has said nothing for this long.
+    static let stuckAfter: TimeInterval = 10 * 60
 
     static func rows(sessions: [AgentSession], hook: [String: HookSession], pending: [PendingApproval], now: Date) -> [AgentRowModel] {
         var hookByKey: [String: HookSession] = [:]
@@ -73,6 +77,7 @@ enum AgentBoard {
             let state: AgentDisplayState
             if waiting != nil { state = .waiting }
             else if session.failed || hooked?.state == .errored { state = .errored }
+            else if session.isWorking, let hooked, now.timeIntervalSince(hooked.lastEventAt) >= stuckAfter { state = .stuck }
             else if session.isWorking { state = .running }
             else if now.timeIntervalSince(session.statusSince) < doneWindow { state = .done }
             else { state = .observing }
@@ -82,7 +87,7 @@ enum AgentBoard {
                 project: session.project,
                 toolName: session.tool.rawValue,
                 state: state,
-                detail: state == .waiting ? "needs approval" : state == .running ? (hooked?.activity ?? session.activity.map(lowercasedFirst)) : nil,
+                detail: detail(state, hooked: hooked, session: session, now: now),
                 since: waiting ?? session.statusSince,
                 hookID: hooked?.id,
                 canSteer: hooked?.kind.canSteer ?? false,
@@ -117,6 +122,17 @@ enum AgentBoard {
             if $0.state != $1.state { return $0.state < $1.state }
             if $0.since != $1.since { return $0.since > $1.since }
             return $0.id < $1.id
+        }
+    }
+
+    private static func detail(_ state: AgentDisplayState, hooked: HookSession?, session: AgentSession, now: Date) -> String? {
+        switch state {
+        case .waiting: return "needs approval"
+        case .running: return hooked?.activity ?? session.activity.map(lowercasedFirst)
+        case .stuck:
+            let quiet = hooked.map { now.timeIntervalSince($0.lastEventAt) } ?? 0
+            return "quiet for \(islandTimeLeft(quiet))"
+        default: return nil
         }
     }
 

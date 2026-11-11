@@ -168,6 +168,15 @@ final class AgentHubTests: XCTestCase {
         edit("a", .codex)
         edit("x", .gemini)
         XCTAssertFalse(hub.canHold(hub.overlaps[0]), "an observe-only agent can't be held")
+
+        // Claim asks every steerable agent on the file, not the observe-only one.
+        edit("b", .claude)
+        let shared = try! XCTUnwrap(hub.overlaps.first)
+        XCTAssertEqual(Set(hub.steerableAgents(on: shared)), ["a", "b"])
+        hub.claim(shared)
+        XCTAssertTrue(hub.overlaps.isEmpty)
+        XCTAssertTrue(hub.receipts["b"]?.text.contains("taking over checkout.ts") ?? false)
+        XCTAssertEqual(hub.confirmation?.text, "Claimed checkout.ts · 2 agents will leave it alone")
     }
 
     // MARK: Socket and hook, end to end
