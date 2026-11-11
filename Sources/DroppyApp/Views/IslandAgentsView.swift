@@ -190,9 +190,17 @@ private struct AgentListRow: View {
         let quiet = row.state == .done || row.state == .observing
         Button(action: open) {
             HStack(alignment: .center, spacing: 11) {
-                AgentToolTile(tool: row.toolName, size: 28)
+                AgentToolTile(tool: row.viaName ?? row.toolName, size: 28)
+                    .overlay(alignment: .bottomTrailing) {
+                        // The host app (T3 Code) as a small badge on the agent's icon.
+                        if row.viaName != nil {
+                            AgentToolTile(tool: row.toolName, size: 13)
+                                .background(.black, in: RoundedRectangle(cornerRadius: 4, style: .continuous).inset(by: -1.5))
+                                .offset(x: 4, y: 4)
+                        }
+                    }
                     .opacity(quiet ? 0.8 : 1)
-                    .help(row.toolName)
+                    .help(row.viaName.map { "\($0) in \(row.toolName)" } ?? row.toolName)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(row.title)
                         .font(.system(size: 13, weight: .medium))

@@ -51,6 +51,9 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     var stopped: Bool = false
     /// The folder it works in, when its record says.
     var repoPath: String? = nil
+    /// The agent doing the work when another app hosts it: T3 Code runs
+    /// Claude, Codex, OpenCode or Antigravity underneath.
+    var via: Tool? = nil
 }
 
 /// What the closed pill and the menu bar say: how many are working, and the
@@ -506,7 +509,8 @@ actor AgentActivityReader {
                 nativeSessionID: run.nativeID,
                 failed: run.status == "failed",
                 stopped: run.status == "interrupted" || run.status == "cancelled",
-                repoPath: run.root
+                repoPath: run.root,
+                via: run.provider.flatMap(Self.t3Tool)
             )
         }
     }
@@ -532,7 +536,22 @@ actor AgentActivityReader {
         if lower.hasPrefix("codex") { return "Codex" }
         if lower.hasPrefix("gemini") { return "Gemini" }
         if lower.hasPrefix("cursor") { return "Cursor" }
+        if lower.hasPrefix("opencode") { return "OpenCode" }
+        if lower.hasPrefix("antigravity") { return "Antigravity" }
         return base.prefix(1).uppercased() + base.dropFirst()
+    }
+
+    /// The agent behind a T3 provider id ("claudeAgent_2", "codex_<uuid>",
+    /// "opencode"), or nil for one we don't know, which keeps T3's own icon.
+    static func t3Tool(_ raw: String) -> AgentSession.Tool? {
+        let lower = raw.lowercased()
+        if lower.hasPrefix("claude") { return .claude }
+        if lower.hasPrefix("codex") { return .codex }
+        if lower.hasPrefix("opencode") { return .opencode }
+        if lower.hasPrefix("antigravity") { return .antigravity }
+        if lower.hasPrefix("gemini") { return .gemini }
+        if lower.hasPrefix("cursor") { return .cursor }
+        return nil
     }
 
     private static func readT3(_ database: URL, since: Date) -> [T3Run] {

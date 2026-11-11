@@ -19,7 +19,8 @@ struct IslandCompactPill: View {
     /// The distinct apps doing the work, in the order they last changed.
     private var workingTools: [AgentSession.Tool] {
         var seen = Set<AgentSession.Tool>()
-        return agents.sessions.filter(\.isWorking).map(\.tool).filter { seen.insert($0).inserted }
+        // T3 Code threads show the agent doing the work (Claude, Codex…).
+        return agents.sessions.filter(\.isWorking).map { $0.via ?? $0.tool }.filter { seen.insert($0).inserted }
     }
     @ObservedObject private var hub = AgentHub.shared
     @AppStorage("settings.live.agents", store: .droppy) private var showAgents = true

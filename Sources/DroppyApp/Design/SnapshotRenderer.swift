@@ -45,9 +45,9 @@ enum SnapshotRenderer {
         // Fixed fixtures, so the render never shows what's really running.
         let agentsNow = Date()
         AgentMonitor.shared.seedForPreview([
-            AgentSession(id: "a", tool: .claude, project: "droppy", task: "Add an agents page to the island that shows what each one is doing",
-                         activity: "Editing ShelfPanel.swift", isWorking: true,
-                         startedAt: agentsNow.addingTimeInterval(-6120), statusSince: agentsNow.addingTimeInterval(-252)),
+            AgentSession(id: "a", tool: .t3, project: "droppy", task: "Make the notes page nicer",
+                         activity: "Via Claude", isWorking: true,
+                         startedAt: agentsNow.addingTimeInterval(-6120), statusSince: agentsNow.addingTimeInterval(-252), via: .claude),
             AgentSession(id: "b", tool: .codex, project: "Eaon-Trading", task: "Write a test suite for the calendar bridge",
                          activity: "Running a command", isWorking: true,
                          startedAt: agentsNow.addingTimeInterval(-1500), statusSince: agentsNow.addingTimeInterval(-48)),

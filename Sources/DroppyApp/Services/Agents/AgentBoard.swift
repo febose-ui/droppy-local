@@ -48,6 +48,8 @@ struct AgentRowModel: Identifiable, Equatable {
     let hookID: String?
     let canSteer: Bool
     let monitor: AgentSession?
+    /// The agent behind a host app (T3 running Claude): its icon leads the row.
+    var viaName: String? = nil
 
     /// "RUNNING · EDITING CHECKOUT.TS": what the row's second line shows.
     var statusLine: String {
@@ -96,7 +98,8 @@ enum AgentBoard {
                 since: waiting ?? session.statusSince,
                 hookID: hooked?.id,
                 canSteer: hooked?.kind.canSteer ?? false,
-                monitor: session
+                monitor: session,
+                viaName: session.via?.rawValue
             ))
         }
 

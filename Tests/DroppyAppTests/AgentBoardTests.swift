@@ -68,5 +68,23 @@ final class AgentBoardTests: XCTestCase {
         XCTAssertEqual(AgentActivityReader.t3Title(nil, prompt: nil), nil)
         XCTAssertEqual(AgentActivityReader.t3Provider("claudeAgent_cliproxy_exo"), "Claude")
         XCTAssertEqual(AgentActivityReader.t3Provider("codex"), "Codex")
+        XCTAssertEqual(AgentActivityReader.t3Provider("opencode"), "OpenCode")
+    }
+
+    /// T3 Code threads wear the icon of the agent doing the work underneath.
+    func testT3ThreadsCarryTheAgentBehindThem() {
+        XCTAssertEqual(AgentActivityReader.t3Tool("claudeAgent_claude_3"), .claude)
+        XCTAssertEqual(AgentActivityReader.t3Tool("codex_223b15c8-06f9-4a5c-8b3f-c2cb5d46489c"), .codex)
+        XCTAssertEqual(AgentActivityReader.t3Tool("opencode"), .opencode)
+        XCTAssertEqual(AgentActivityReader.t3Tool("antigravity"), .antigravity)
+        XCTAssertNil(AgentActivityReader.t3Tool("instance"), "unknown providers keep T3's own icon")
+
+        let now = Date()
+        var session = AgentSession(id: "t3-x", tool: .t3, project: "droppy", task: "Make it nicer", activity: "Via Claude",
+                                   isWorking: true, startedAt: now, statusSince: now)
+        session.via = .claude
+        let row = AgentBoard.rows(sessions: [session], hook: [:], pending: [], now: now).first
+        XCTAssertEqual(row?.viaName, "Claude Code")
+        XCTAssertEqual(row?.toolName, "T3 Code")
     }
 }

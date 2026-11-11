@@ -1,6 +1,6 @@
 # Agent board
 
-**Status 2026-11-11 15:52 — Agent icons, OpenCode/Antigravity, nicer Notes (Claude, stopped):** agent rows and the closed pill show the installed apps' real icons; OpenCode and Antigravity sessions are read (observe-only); Notes restyled into To do / Done soft cards. Next: only if the owner asks.
+**Status 2026-11-11 16:02 — T3 rows show the real agent (Claude, stopped):** T3 Code threads wear Claude/Codex/OpenCode/Antigravity icons with a small T3 badge; the pill shows the underlying agent. Next: only if the owner asks.
 
 ## NotchAgent vs Aria checklist (spec: docs/prompts/notchagent-aria-declutter.md)
 
@@ -30,6 +30,10 @@
 | --- | --- | --- | --- |
 
 ## Handoff log
+
+### 2026-11-11 16:02 — Claude (T3 rows show the agent underneath)
+- Did: `AgentSession.via` + `AgentActivityReader.t3Tool` (`Services/AgentMonitor.swift`), `AgentRowModel.viaName` (`Services/Agents/AgentBoard.swift`), badge in `Views/IslandAgentsView.swift`, pill in `Views/IslandCompactPill.swift`; fixture in `Design/SnapshotRenderer.swift`; test `testT3ThreadsCarryTheAgentBehindThem`.
+- Verified: `swift test` / `swift test -c release` 202 tests each, 1 skipped, 0 failures; bundle built, signature OK, relaunched. T3's real providers checked read-only: claudeAgent*, codex*, opencode, antigravity, instance.
 
 ### 2026-11-11 15:52 — Claude (agent icons, OpenCode/Antigravity, Notes)
 - Did: `Views/NotchKit.swift` `AgentAppIcons` + `AgentToolTile` real app icons; `Views/IslandCompactPill.swift` `WorkingAgentIcons`; new `Services/Agents/AgentStoreReaders.swift` (OpenCode, Antigravity, `SQLiteJSON`); `Services/AgentMonitor.swift` tools + `storeSessions`; `AgentVisibility`, `AgentLauncher`; `Views/IslandNotesView.swift` restyle (`NoteRow`); fixtures in `Design/SnapshotRenderer.swift`; `Tests/DroppyAppTests/AgentStoreReaderTests.swift`.
