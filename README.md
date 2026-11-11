@@ -136,9 +136,11 @@ and malformed lyric timestamps.
 - `Sources/DroppyApp/`, `Tests/`, `Package.swift`, `scripts/` — native app
 - `examples/`, `docs/` — local package example and validation evidence
 - `~/droppy-website/` — website, reference capture and Node dependencies, moved intact outside this repo
-- `.build/`, `build/` — ignored generated files; on this machine they link into `~/Library/Caches/DroppyLocal/`
+- `.build/`, `build/` — ignored generated directories inside this checkout
 
-The checkout is about 140 MiB, mostly retained Git history; native Sources/ is
-about 1.6 MiB. History was not rewritten. Fresh clones use ordinary generated
+Excluding generated build directories, the checkout is mostly retained Git history;
+native Sources/ is about 1.6 MiB. History was not rewritten. Fresh clones use ordinary generated
 build directories unless moved to an external cache. `AGENTS.md` is the detailed
 working guide.
+
+User-facing changes: [release notes](docs/CHANGELOG.md). Feature status and next steps: [gap analysis](docs/GAP_ANALYSIS.md).

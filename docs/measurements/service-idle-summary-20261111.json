@@ -1,0 +1,27 @@
+{
+  "before": {
+    "samples": 12,
+    "elapsed_s": 60.05,
+    "time_weighted_mean": {
+      "cpu_percent": 0.0038758323064113243,
+      "interrupt_wakeups_s": 9.425406620482931,
+      "package_idle_wakeups_s": 1.9317003522064946,
+      "footprint_mib": 6.442000399666945,
+      "resident_mib": 31.61300039966694,
+      "billed_energy_counter_delta": 0.0
+    }
+  },
+  "after": {
+    "samples": 12,
+    "elapsed_s": 60.051,
+    "time_weighted_mean": {
+      "cpu_percent": 0.003650860268771544,
+      "interrupt_wakeups_s": 9.44196522472565,
+      "package_idle_wakeups_s": 0.8659056237198383,
+      "footprint_mib": 6.451416279495762,
+      "resident_mib": 29.91655471182828,
+      "billed_energy_counter_delta": 0.0
+    }
+  },
+  "scope": "Stopped fake services held by XCTest only; excludes app UI, background monitors and personal state. Not a whole-app performance comparison. Baseline source 4e74f17; after is the focused improvement batch. Debug builds, sequential 60s samples after compilation finished. One earlier overlapping-build sample excluded and retained in /tmp."
+}

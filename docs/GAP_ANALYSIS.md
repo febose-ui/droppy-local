@@ -22,8 +22,8 @@ Droppy Local's school workflow and read-only agent monitoring are useful differe
 | Drag in/out | Have: Views/Shelf/ShelfTrayPage.swift TrayDragSource; ShelfTrayStore.accept | — | — | Retain provider regression coverage; physical Finder drag remains unverified. |
 | Multi-file/folders | Partial: ShelfTrayStore.add/addCopies accept many URLs and folders; each tile drags only one | High | M | Add explicit selection and ordered group drag after interaction design approval. |
 | Persistence | Have: ShelfTrayStore saves paths, timestamps and protected copies in preferences | — | — | Preserve persistence and original-file protection tests. |
-| Protected-copy deletion | Partial: ShelfTrayStore.deleteCopy trusts persisted parent paths | High | S | Constrain deletion to owned UUID directories and reject symlinks. |
-| Duplicate drops | Partial: insert filters saved paths but not duplicates within one incoming batch | Medium | S | Deduplicate the batch while preserving first occurrence. |
+| Protected-copy deletion | Have: ShelfTrayStore.ownedCopyDirectory constrains deletion to direct UUID directories and rejects symlinks | High | S | Constrain deletion to owned UUID directories and reject symlinks. |
+| Duplicate drops | Have: ShelfTrayStore filters saved paths and duplicates within one incoming batch | Medium | S | Deduplicate the batch while preserving first occurrence. |
 | Quick Look | Missing: icons only in ShelfTrayPage; no QLPreviewPanel | High | M | Add native read-only preview with keyboard invocation and missing-file fallback. |
 | AirDrop/share | Partial: Services/FileActions uses native AirDrop/Mail/Messages tiles; no tile context share picker | Medium | M | Add context sharing using NSSharingServicePicker. |
 | Compress | Missing: FileActions has conversion, no archive action | Medium | M | Create a new archive in a chosen destination without overwriting inputs. |
@@ -41,7 +41,7 @@ Droppy Local's school workflow and read-only agent monitoring are useful differe
 | Paste stack/direct paste | Missing: no ordered paste queue or focused-app insertion | Medium | L | Owner decision on workflow and any Accessibility permission. |
 | Excluded apps/passwords | Have: ClipboardService.isExcluded and password/transient markers; configurable settings | — | — | Retain named-board privacy regressions; unmarked secrets cannot be detected reliably. |
 | Auto-expiry | Partial: pruneExpired runs at startup and paste changes; idle history can outlive retention | Medium | S | Prune on history presentation without another idle timer. |
-| Settings import robustness | Partial: SettingsTransfer accepts arbitrary JSON values for settings.* (including null) | High | S | Validate the complete import as a property list before any mutation. |
+| Settings import robustness | Have: SettingsTransfer validates all settings values as a property list before mutation | High | S | Validate the complete import as a property list before any mutation. |
 | At-rest encryption | Missing: Codable payload is in preferences; Raycast documents encryption | High | L | Owner decision on key storage, recovery and migration. |
 | iCloud lifecycle | Have after Step 0: ClipboardSync cancellation, epoch guard and serialized IO | — | — | Real multi-Mac sync remains unverified; keep tests off iCloud. |
 
@@ -70,14 +70,14 @@ Droppy Local's school workflow and read-only agent monitoring are useful differe
 | Multi-monitor/no-notch | Have in code: NotchDetector, DisplayLayout, AppDelegate.syncDisplays | — | — | Exercise hotplug and no-notch hardware in validation matrix. |
 | Fullscreen/Spaces | Partial: canJoinAllSpaces/fullScreenAuxiliary collection behavior | High | M | Run manual multi-display fullscreen/Space switching checks. |
 | Stage Manager | Partial: no dedicated regression or observed validation | Medium | M | Owner-run scenario checklist; do not alter window policy without evidence. |
-| Settings window/toggles | Partial: native split view and many wired controls; some store-only controls remain | High | S | Remove misleading automatic-update/install-counter controls and state actual local behavior. |
+| Settings window/toggles | Partial: native split view; About no longer exposes inactive update/install-counter switches; some other store-only controls remain | High | S | Remove misleading automatic-update/install-counter controls and state actual local behavior. |
 | Shortcuts/login | Have: ShortcutCenter Carbon registration; LaunchAtLoginService SMAppService | — | — | Physical delivery and denied login registration need owner-run validation. |
 | Import/export | Have: SettingsTransfer limits keys to settings.* | Medium | S | Harden validation; appearance outside that prefix is deliberately not transferred. |
 | First run | Partial: AppDelegate.showIntroIfNeeded opens island; Permissions pane explains access | High | M | Owner decision on guided introduction and permission timing. |
 | Denied permissions | Partial: calendar accessDenied UI; media AppleScript failure lacks a specific denial explanation | High | M | Inject authorization state and provide Settings recovery action. |
-| VoiceOver | Partial: some explicit labels; transport and drag surfaces lack semantic descriptions | High | S | Label shared transport controls and expose progress as adjustable. |
+| VoiceOver | Partial: shared transport has explicit labels and adjustable progress; remaining icon/drag surfaces need review | High | S | Label shared transport controls and expose progress as adjustable. |
 | Keyboard navigation | Partial: native settings controls; gesture-only progress/drag interactions | High | M | Add focusable alternatives; verify tab/escape/return without pointer. |
-| Reduce Motion | Missing: explicit motion policy absent, waveform uses TimelineView | High | S | Gate decorative timelines and shared press animations with system preference. |
+| Reduce Motion | Partial: shared press controls and decorative waveforms respect system preference; window/page transitions still need audit | High | S | Gate decorative timelines and shared press animations with system preference. |
 | Light/dark | Partial: intentional black notch shell; Settings mostly follows system; many fixed white colors | Medium | L | Owner decision on light surface design; preserve black seam. |
 | Localization | Missing: no string catalog; inline English and formatted strings | Medium | L | Extract user-facing strings and plural rules before adding translations. |
 
@@ -96,7 +96,7 @@ Droppy Local's school workflow and read-only agent monitoring are useful differe
 | Sparkle | Missing: Package.swift has no dependency/appcast | High | L | Owner selects signed update host, keys and channels before integration. |
 | Installer | Partial: scripts/install.sh validates identity then copies app; no DMG package | Medium | M | Build a drag-install DMG after signing strategy is chosen. |
 | Uninstaller | Missing: no cleanup tool | Medium | M | Owner decision on retained data; offer app-only removal as default. |
-| Release notes | Partial: README/release-validation are engineering records, no user changelog | Medium | S | Add plain-English change notes with honest signing/update limitations. |
+| Release notes | Have: docs/CHANGELOG.md records user-facing changes and shipping limits | Medium | S | Add plain-English change notes with honest signing/update limitations. |
 
 ## Measurements and validation boundary
 
@@ -120,13 +120,13 @@ Ranked by impact per effort, with data-loss prevention first. Decision-gated wor
 
 | Rank | Gap | Impact | Effort | Disposition |
 | --- | --- | --- | --- | --- |
-| 1 | Protected-copy deletion containment | High | S | Ready |
-| 2 | Reject invalid settings imports atomically | High | S | Ready |
-| 3 | Remove misleading update/privacy controls | High | S | Ready |
-| 4 | Shared transport accessibility | High | S | Ready |
-| 5 | Reduce Motion for shared controls/waveforms | High | S | Ready |
-| 6 | User-facing release notes | Medium | S | Ready |
-| 7 | Duplicate URLs in a single drop | Medium | S | Ready |
+| 1 | Protected-copy deletion containment | High | S | Implemented; see batch record |
+| 2 | Reject invalid settings imports atomically | High | S | Implemented; see batch record |
+| 3 | Remove misleading update/privacy controls | High | S | Implemented; see batch record |
+| 4 | Shared transport accessibility | High | S | Implemented; see batch record |
+| 5 | Reduce Motion for shared controls/waveforms | High | S | Implemented; see batch record |
+| 6 | User-facing release notes | Medium | S | Implemented; see batch record |
+| 7 | Duplicate URLs in a single drop | Medium | S | Implemented; see batch record |
 | 8 | Safe full-app benchmark fixture | High | M | Required before performance claims |
 | 9 | Quick Look | High | M | Focused feature branch/PR |
 | 10 | Denied-media-permission recovery | High | M | Needs injected authorization path |
@@ -140,3 +140,27 @@ Ranked by impact per effort, with data-loss prevention first. Decision-gated wor
 | 18 | Signed/notarized release and Sparkle | High | L | Owner distribution decision |
 | 19 | Rich text and encrypted history | High | L | Owner storage/migration decision |
 | 20 | Startup/first-use stalls and 60/120fps validation | High | L | Instruments and isolated launch fixture |
+
+## Batch record — first seven focused improvements
+
+Items 1–5: contained tray-copy cleanup; atomic validation of settings imports; accurate About update/privacy information; labelled shared transport and adjustable playback position; reduced motion in shared press effects and decorative waveforms. Items 6–7: user-facing release notes and duplicate-URL drop handling. `GapSafetyTests` covers forged paths, symlink directories, null-containing imports without partial mutation, valid imports and duplicate private copies. `MediaControlsRenderTests` renders shared media controls offscreen in light/dark with a fake absent player. These tests do not validate VoiceOver speech or the system Reduce Motion setting itself (that SwiftUI environment value is read-only).
+
+Final checks: `swift build` passed; debug and release suites each ran **156 tests, 1 skipped, 0 failures**. The skipped test is the opt-in idle fixture, exercised separately with an explicit output path. Whole-app performance, animation FPS and physical integration acceptance are still open. Implementation alone does not satisfy those gates.
+
+The optional `IdleFixtureTests.testIsolatedServicesIdle` measures only an XCTest process holding stopped clipboard/media/stats/countdown services with fake readers. It excludes AppDelegate, real windows, active monitors, agent polling and normal background work. Therefore its counters cannot establish full-app performance. To reproduce: compile `scripts/idle-sample.c` to a system-temp executable, set `DROPPY_IDLE_FIXTURE_TOOL` to that executable and `DROPPY_IDLE_FIXTURE_OUTPUT` to a system-temp CSV, then `swift test --filter IdleFixtureTests`. The fixture settles for 2 seconds and samples for 60 seconds. Never compare its numbers with historical installed-app CSVs.
+
+Remaining work is ranked 8–20 above. Rank 8 is only partially addressed by the service fixture: a full-app dependency-injected fixture is still needed. No claim is made that all app source has received a line-by-line correctness review or that the full polish/reliability bar is achieved.
+
+Service-only measurements (60s, 12 samples each, debug XCTest; no compilation during either window):
+
+| Metric | Before focused batch | After focused batch |
+| --- | ---: | ---: |
+| CPU % | 0.00388 | 0.00365 |
+| Physical footprint MiB | 6.44200 | 6.45142 |
+| Interrupt wakeups/s | 9.42541 | 9.44197 |
+
+Raw CSVs and weighted JSON: `docs/measurements/service-idle-{before,after}-20261111.csv`, `service-idle-summary-20261111.json`. These show only a small fake-service configuration, with normal sampling noise; edited SwiftUI views and AppDelegate are not exercised. **Whole-app before/after CPU, RAM, energy, startup and frame-rate acceptance remain unmeasured for this batch.** Neither improvement nor non-regression of the whole app is established.
+
+Release bundle: `/Users/ops/droppy/build/Droppy Local.app`; `scripts/bundle.sh` and `codesign --verify --deep --strict` passed. Not installed or launched.
+
+Implementation commits: `12c0e69` tray/import safety and duplicate drops; `6d0eda8` About capabilities/privacy; `47970f4` shared media accessibility/motion; `b4adf0c` opt-in service benchmark. Release notes and audit updates are in the following documentation commit.
