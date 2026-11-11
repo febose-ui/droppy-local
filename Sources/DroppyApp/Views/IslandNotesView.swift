@@ -10,9 +10,22 @@ struct IslandNotesView: View {
 
     @State private var draft = ""
     @State private var important = false
-    @State private var editingID: UUID?
-    @State private var editText = ""
-    enum EditingField: Hashable { case draft, note(UUID) }
+    /// The note open in place, its title as typed, and whether clearing it asked to delete.
+    @State private var expandedID: UUID?
+    @State private var editTitle = ""
+    @State private var confirmDeleteID: UUID?
+    enum EditingField: Hashable {
+        case draft, title(UUID), body(UUID), item(UUID), list, search
+        var isText: Bool { self != .list }
+        /// The note a field belongs to, if any.
+        func belongs(to id: UUID) -> Bool {
+            switch self {
+            case .title(let n), .body(let n): n == id
+            case .item: true // checklist items only exist inside the open note
+            default: false
+            }
+        }
+    }
     @FocusState private var editing: EditingField?
     /// The removal the "Deleted · Undo" bar offers; it goes after `undoBarSeconds`.
     @State private var undoBarID: UUID?
@@ -21,12 +34,16 @@ struct IslandNotesView: View {
     @MainActor static var previewShowsUndo = false
     /// Snapshots only: text already in the add field.
     @MainActor static var previewDraft: String?
+    /// Snapshots only: open this note in place.
+    @MainActor static var previewExpanded: UUID?
 
     init(store: DroppyStore, island: IslandState) {
         self.store = store
         self.island = island
         _undoBarID = State(initialValue: Self.previewShowsUndo ? store.noteRemovals.last?.id : nil)
         _draft = State(initialValue: Self.previewDraft ?? "")
+        _expandedID = State(initialValue: Self.previewExpanded)
+        _editTitle = State(initialValue: store.notes.first { $0.id == Self.previewExpanded }?.text ?? "")
     }
 
     private var pendingCount: Int { store.notes.filter { !$0.isCompleted }.count }
@@ -63,14 +80,24 @@ struct IslandNotesView: View {
         )
         .tag(pendingCount == 0 ? (store.notes.isEmpty ? "Empty" : "All done") : "\(pendingCount) to do",
              tint: pendingCount == 0 ? Color(hex: "#5FD49A") : DroppyUI.amber)
-        .onChange(of: editing) { old, new in
-            island.isEditingText = new != nil
+        .onChange(of: editing) { _, new in
+            island.isEditingText = new?.isText ?? false || expandedID != nil
             island.lastInteraction = Date()
-            // Leaving a note's field saves it. Return and Escape settle the edit first, so this is a no-op then.
-            if case .note(let id)? = old { commitEdit(id) }
+            // Focus moving to the add field, search or another note closes the open one.
+            if let open = expandedID, let new, !new.belongs(to: open) { collapse(open) }
+        }
+        .onChange(of: editTitle) { _, title in
+            let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let open = expandedID, !trimmed.isEmpty else { return }
+            if confirmDeleteID == open { confirmDeleteID = nil }
+            store.updateNote(id: open) { $0.text = trimmed }
         }
         .onDisappear {
-            if let open = editingID { commitEdit(open) }
+            if let open = expandedID, !collapse(open) {
+                // Closing the island mid-question keeps the note as it was.
+                expandedID = nil
+                confirmDeleteID = nil
+            }
             island.isEditingText = false
         }
         .onChange(of: store.noteRemovals.last?.id) { _, latest in
@@ -133,13 +160,23 @@ struct IslandNotesView: View {
             if store.notes.isEmpty {
                 emptyState
             } else {
-                ScrollView(.vertical, showsIndicators: false) {
-                    let ordered = ordered
-                    VStack(alignment: .leading, spacing: 12) {
-                        section("To do", ordered.pending)
-                        section("Done", ordered.done, trailing: { clearDoneButton })
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical, showsIndicators: false) {
+                        let ordered = ordered
+                        VStack(alignment: .leading, spacing: 12) {
+                            section("To do", ordered.pending)
+                            section("Done", ordered.done, trailing: { clearDoneButton })
+                        }
+                        .padding(.bottom, 6)
+                        .background {
+                            // A click on the empty part of the page closes the open note.
+                            Color.clear.contentShape(Rectangle()).onTapGesture { if let open = expandedID { collapse(open) } }
+                        }
                     }
-                    .padding(.bottom, 6)
+                    .onChange(of: expandedID) { _, id in
+                        guard let id else { return }
+                        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .top) }
+                    }
                 }
                 .mask {
                     VStack(spacing: 0) {
@@ -177,10 +214,31 @@ struct IslandNotesView: View {
                 }
                 .padding(.horizontal, 2)
                 ForEach(notes) { note in
-                    NoteRow(note: note, isShown: note.id == shownNoteID, isEditing: editingID == note.id,
-                            editText: $editText, editing: $editing,
-                            canShowInIsland: store.showPinnedNote && note.isImportant && !note.isCompleted,
-                            act: { perform($0, on: note) })
+                    Group {
+                        if expandedID == note.id {
+                            NoteEditorCard(note: note, title: $editTitle, focus: $editing,
+                                           confirmingDelete: confirmDeleteID == note.id,
+                                           update: { change in store.updateNote(id: note.id, change) },
+                                           close: { collapse(note.id) },
+                                           toggleDone: { perform(.toggleDone, on: note) },
+                                           toggleStar: { perform(.toggleStar, on: note) },
+                                           confirmDelete: {
+                                               confirmDeleteID = nil
+                                               expandedID = nil
+                                               perform(.delete, on: note)
+                                           },
+                                           keepNote: {
+                                               confirmDeleteID = nil
+                                               editTitle = note.text
+                                               collapse(note.id)
+                                           })
+                        } else {
+                            NoteRow(note: note, isShown: note.id == shownNoteID,
+                                    canShowInIsland: store.showPinnedNote && note.isImportant && !note.isCompleted,
+                                    act: { perform($0, on: note) })
+                        }
+                    }
+                    .id(note.id)
                 }
             }
         }
@@ -317,73 +375,105 @@ struct IslandNotesView: View {
         case .toggleDone: mutate { store.toggleNoteCompleted(note.id) }
         case .toggleStar: mutate { store.toggleNoteImportant(note.id) }
         case .showInIsland: store.pinnedNoteID = note.id
-        case .beginEdit: beginEdit(note)
-        case .commit: commitEdit(note.id)
-        case .cancel: cancelEdit()
-        case .delete: mutate { store.deleteNote(id: note.id) }
+        case .beginEdit: expand(note)
+        case .delete:
+            if expandedID == note.id { expandedID = nil; confirmDeleteID = nil }
+            mutate { store.deleteNote(id: note.id) }
         case .setDue(let date, let hasTime):
             mutate { store.updateNote(id: note.id) { $0.dueAt = date; $0.dueHasTime = hasTime; $0.remindAt = nil; $0.remindedFor = nil } }
         case .snooze(let option): NoteReminders.shared.snooze(note.id, option)
         }
     }
 
-    private func beginEdit(_ note: IslandNote) {
-        if editingID == note.id {
-            editing = .note(note.id)
+    /// Opens a note in place; the one already open closes first (unless it's asking to be deleted).
+    private func expand(_ note: IslandNote) {
+        if expandedID == note.id {
+            editing = .title(note.id)
             return
         }
-        // Opening another note's text saves the one already open first.
-        if let open = editingID { commitEdit(open) }
-        editText = note.text
-        editingID = note.id
+        if let open = expandedID, !collapse(open) { return }
+        editTitle = note.text
+        confirmDeleteID = nil
+        withAnimation(.snappy(duration: 0.2)) { expandedID = note.id }
+        island.isEditingText = true
         // Focus once the field exists; setting it in this same update does nothing.
-        DispatchQueue.main.async { editing = .note(note.id) }
+        DispatchQueue.main.async { editing = .title(note.id) }
     }
 
-    /// Saves the open edit. Blank text keeps the old wording, so clearing a field never deletes a note.
-    private func commitEdit(_ id: UUID) {
-        guard editingID == id else { return }
-        let text = editText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !text.isEmpty {
-            store.updateNote(id: id) { $0.text = text }
+    /// Closes the open note, tidying it. Everything else was saved as it was typed.
+    /// A note whose title, body and checklist are all empty asks first; false while it asks.
+    @discardableResult
+    private func collapse(_ id: UUID) -> Bool {
+        guard expandedID == id, let note = store.notes.first(where: { $0.id == id }) else {
+            if expandedID == id { expandedID = nil }
+            return true
         }
-        editingID = nil
-        editing = nil
+        guard let tidy = Self.tidiedOnClose(note, title: editTitle) else {
+            withAnimation(.snappy(duration: 0.15)) { confirmDeleteID = id }
+            return false
+        }
+        store.updateNote(id: id) { $0 = tidy }
+        withAnimation(.snappy(duration: 0.2)) {
+            expandedID = nil
+            confirmDeleteID = nil
+        }
+        if let field = editing, field.belongs(to: id) { editing = nil }
+        island.isEditingText = editing?.isText ?? false
+        return true
     }
 
-    private func cancelEdit() {
-        editingID = nil
-        editing = nil
+    /// The note as it should be kept when its card closes: an empty title takes
+    /// the body's first line, checklist lines left in the body move to the list,
+    /// and empty items go. nil when nothing at all is left, so the page can ask.
+    static func tidiedOnClose(_ note: IslandNote, title: String) -> IslandNote? {
+        var note = note
+        var title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let (body, items) = NoteText.extractChecklist(note.body)
+        note.checklist = (note.checklist + items).filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
+        var lines = body.components(separatedBy: "\n")
+        if title.isEmpty, let first = lines.firstIndex(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) {
+            title = lines[first].trimmingCharacters(in: .whitespaces)
+            lines.remove(at: first)
+        }
+        if title.isEmpty, let first = note.checklist.first {
+            title = first.text
+        }
+        guard !title.isEmpty else { return nil }
+        note.text = title
+        note.body = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        note.refreshDerived()
+        return note
     }
 }
 
-/// One note as a soft card: a round check, the text (tap to edit), and a star
-/// and menu that appear on hover, the star staying when it's set.
-private struct NoteRow: View {
+/// One note as a soft card: a round check, the title (tap to open it), a line
+/// of facts (due, checklist progress, body preview), and a star and menu that
+/// show on hover or when the row is selected, the star staying when it's set.
+struct NoteRow: View {
     let note: IslandNote
     let isShown: Bool
-    let isEditing: Bool
-    @Binding var editText: String
-    var editing: FocusState<IslandNotesView.EditingField?>.Binding
     let canShowInIsland: Bool
+    var isSelected = false
     let act: (Action) -> Void
     @State private var hovering = false
 
     enum Action {
-        case toggleDone, toggleStar, showInIsland, beginEdit, commit, cancel, delete
+        case toggleDone, toggleStar, showInIsland, beginEdit, delete
         case setDue(Date?, hasTime: Bool)
         case snooze(NoteSnooze)
     }
 
-    private func toggleDone() { act(.toggleDone) }
-    private func toggleStar() { act(.toggleStar) }
-    private func beginEdit() { act(.beginEdit) }
-    private func commit() { act(.commit) }
-    private func cancel() { act(.cancel) }
+    private var showsControls: Bool { hovering || isSelected }
+    private var bodyPreview: String? {
+        note.body.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
+    }
+    private var hasFacts: Bool {
+        isShown || (note.dueAt != nil && !note.isCompleted) || !note.checklist.isEmpty || bodyPreview != nil
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            Button(action: toggleDone) {
+            Button { act(.toggleDone) } label: {
                 Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 16))
                     .foregroundStyle(note.isCompleted ? Color(hex: "#5FD49A") : .white.opacity(hovering ? 0.5 : 0.3))
@@ -392,40 +482,20 @@ private struct NoteRow: View {
             .buttonStyle(DroppyPressStyle())
             .help(note.isCompleted ? "Mark as not done" : "Mark as done")
 
-            if isEditing {
-                TextField("Note", text: $editText)
-                    .textFieldStyle(.plain)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(note.text)
                     .font(.system(size: 13))
-                    .foregroundStyle(.white)
-                    .focused(editing, equals: .note(note.id))
-                    .onSubmit(commit)
-                    .onExitCommand(perform: cancel)
-            } else {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(note.text)
-                        .font(.system(size: 13))
-                        .strikethrough(note.isCompleted, color: .white.opacity(0.35))
-                        .foregroundStyle(.white.opacity(note.isCompleted ? 0.4 : 0.95))
-                        .lineLimit(2)
-                    if isShown || (note.dueAt != nil && !note.isCompleted) {
-                        HStack(spacing: 8) {
-                            if !note.isCompleted, let label = NoteDue.label(note) { DueChip(label: label, urgency: NoteDue.urgency(note)) }
-                            if isShown {
-                                Label("On the closed notch", systemImage: "pin.fill")
-                                    .font(.system(size: 10.5, weight: .medium))
-                                    .foregroundStyle(Color(hex: 0xFBBF24).opacity(0.85))
-                                    .labelStyle(.titleAndIcon)
-                            }
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: beginEdit)
+                    .strikethrough(note.isCompleted, color: .white.opacity(0.35))
+                    .foregroundStyle(.white.opacity(note.isCompleted ? 0.4 : 0.95))
+                    .lineLimit(2)
+                if hasFacts { facts }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture { act(.beginEdit) }
 
-            if note.isImportant || hovering {
-                Button(action: toggleStar) {
+            if note.isImportant || showsControls {
+                Button { act(.toggleStar) } label: {
                     Image(systemName: note.isImportant ? "star.fill" : "star")
                         .font(.system(size: 12))
                         .foregroundStyle(note.isImportant ? DroppyUI.amber : .white.opacity(0.4))
@@ -433,56 +503,86 @@ private struct NoteRow: View {
                         .frame(width: 22, height: 22)
                 }
                 .buttonStyle(DroppyPressStyle())
-                .help(note.isImportant ? "Unstar" : "Star")
+                .help(note.isImportant ? "Unstar (S)" : "Star (S)")
             }
 
-            Menu {
-                Button("Edit", action: beginEdit)
-                if !note.isCompleted {
-                    Menu("Due") {
-                        Button("This evening") { act(.setDue(Self.evening(), hasTime: true)) }
-                        Button("Tomorrow") { act(.setDue(Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Date())), hasTime: false)) }
-                        Button("Next week") { act(.setDue(NoteDateParser.parse("next week")?.dueAt, hasTime: false)) }
-                        if note.dueAt != nil {
-                            Divider()
-                            Button("Remove due date") { act(.setDue(nil, hasTime: true)) }
-                        }
-                    }
-                    if note.dueAt != nil {
-                        Menu("Snooze") {
-                            ForEach(NoteSnooze.allCases) { option in Button(option.title) { act(.snooze(option)) } }
-                        }
-                    }
-                }
-                if canShowInIsland, !isShown { Button("Show on the closed notch") { act(.showInIsland) } }
-                Divider()
-                Button("Delete", role: .destructive) { act(.delete) }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.45))
-                    .frame(width: 22, height: 22)
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .opacity(hovering || isEditing ? 1 : 0)
+            menu.opacity(showsControls ? 1 : 0)
         }
         .padding(.vertical, 9)
         .padding(.horizontal, 10)
         .background {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(isShown ? Color(hex: 0xFBBF24).opacity(0.07) : .white.opacity(hovering ? 0.07 : (note.isCompleted ? 0.02 : 0.045)))
+                .fill(isShown ? Color(hex: 0xFBBF24).opacity(0.07) : .white.opacity(hovering || isSelected ? 0.07 : (note.isCompleted ? 0.02 : 0.045)))
         }
         .overlay {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isShown ? Color(hex: 0xFBBF24).opacity(0.25) : .white.opacity(note.isCompleted ? 0.03 : 0.06), lineWidth: 1)
+                .strokeBorder(isSelected ? .white.opacity(0.32) : isShown ? Color(hex: 0xFBBF24).opacity(0.25) : .white.opacity(note.isCompleted ? 0.03 : 0.06),
+                              lineWidth: 1)
         }
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: hovering)
     }
-}
 
+    private var facts: some View {
+        HStack(spacing: 8) {
+            if !note.isCompleted, let label = NoteDue.label(note) { DueChip(label: label, urgency: NoteDue.urgency(note)) }
+            if !note.checklist.isEmpty {
+                let complete = note.checklistDone == note.checklist.count
+                Label("\(note.checklistDone)/\(note.checklist.count)", systemImage: complete ? "checklist.checked" : "checklist")
+                    .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(complete ? Color(hex: "#5FD49A") : .white.opacity(0.5))
+                    .labelStyle(.titleAndIcon)
+                    .fixedSize()
+            }
+            if isShown {
+                Label("On the closed notch", systemImage: "pin.fill")
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(Color(hex: 0xFBBF24).opacity(0.85))
+                    .labelStyle(.titleAndIcon)
+                    .fixedSize()
+            } else if let bodyPreview {
+                Text(bodyPreview)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.4))
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    private var menu: some View {
+        Menu {
+            Button("Open") { act(.beginEdit) }
+            if !note.isCompleted {
+                Menu("Due") {
+                    Button("This evening") { act(.setDue(Self.evening(), hasTime: true)) }
+                    Button("Tomorrow") { act(.setDue(Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Date())), hasTime: false)) }
+                    Button("Next week") { act(.setDue(NoteDateParser.parse("next week")?.dueAt, hasTime: false)) }
+                    if note.dueAt != nil {
+                        Divider()
+                        Button("Remove due date") { act(.setDue(nil, hasTime: true)) }
+                    }
+                }
+                if note.dueAt != nil {
+                    Menu("Snooze") {
+                        ForEach(NoteSnooze.allCases) { option in Button(option.title) { act(.snooze(option)) } }
+                    }
+                }
+            }
+            if canShowInIsland, !isShown { Button("Show on the closed notch") { act(.showInIsland) } }
+            Divider()
+            Button("Delete", role: .destructive) { act(.delete) }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.white.opacity(0.45))
+                .frame(width: 22, height: 22)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("More")
+    }
+}
 
 extension NoteRow {
     /// 18:00 today, or three hours from now once that's gone.

@@ -358,6 +358,29 @@ enum SnapshotRenderer {
             store.undoNoteRemoval()
         }
 
+        let trip = store.addNote(text: "Plan the Lisbon trip", dueAt: Calendar.current.date(byAdding: .day, value: 3, to: Calendar.current.startOfDay(for: Date())),
+                                 dueHasTime: false, body: "Flights are cheapest on Tuesdays.\nAsk Sam about the flat.")
+        store.updateNote(id: trip.id) {
+            $0.checklist = [ChecklistItem(text: "Book flights", done: true), ChecklistItem(text: "Renew passport", done: true),
+                            ChecklistItem(text: "Find a flat"), ChecklistItem(text: "Travel insurance"), ChecklistItem(text: "Pack")]
+        }
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .notes),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-notes-checklist.png")
+        )
+        // A static render can't scroll to the open card, so this one shows a short list.
+        let fullList = store.notes
+        store.notes = fullList.filter { $0.id == trip.id || $0.text.hasPrefix("Bring") }
+        IslandNotesView.previewExpanded = trip.id
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .notes),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-notes-expanded.png")
+        )
+        IslandNotesView.previewExpanded = nil
+        store.notes = fullList.filter { $0.id != trip.id }
+
         IslandNotesView.previewDraft = "call mum tomorrow 5pm"
         render(
             NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .notes),

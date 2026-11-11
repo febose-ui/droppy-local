@@ -14,6 +14,33 @@ final class NotesTests: XCTestCase {
         DroppyStore(defaults: TestDefaults.make().1)
     }
 
+    func testClosingANoteTidiesItAndAsksWhenNothingIsLeft() throws {
+        var note = IslandNote(text: "Groceries", body: "Big shop\n- [ ] milk\n- [x] eggs\n")
+        note.checklist = [ChecklistItem(text: "bread"), ChecklistItem(text: "  ")]
+        let tidy = try XCTUnwrap(IslandNotesView.tidiedOnClose(note, title: " Groceries "))
+        XCTAssertEqual(tidy.text, "Groceries")
+        XCTAssertEqual(tidy.body, "Big shop")
+        XCTAssertEqual(tidy.checklist.map(\.text), ["bread", "milk", "eggs"])
+        XCTAssertEqual(tidy.checklist.map(\.done), [false, false, true])
+        XCTAssertEqual(tidy.checklistDone, 1)
+
+        let promoted = try XCTUnwrap(IslandNotesView.tidiedOnClose(IslandNote(text: "Old", body: "\nNew title\nmore"), title: ""))
+        XCTAssertEqual(promoted.text, "New title", "a cleared title takes the body's first line")
+        XCTAssertEqual(promoted.body, "more")
+        XCTAssertNil(IslandNotesView.tidiedOnClose(IslandNote(text: "Old"), title: "   "), "nothing left: ask before deleting")
+    }
+
+    func testChecklistLinesMoveOutOfTheBodyOnlyOnceFinished() {
+        let typing = NoteText.extractChecklist("intro\n- [ ] milk", completeLinesOnly: true)
+        XCTAssertTrue(typing.items.isEmpty, "the line being typed stays")
+        let finished = NoteText.extractChecklist("intro\n- [ ] milk\n", completeLinesOnly: true)
+        XCTAssertEqual(finished.items.map(\.text), ["milk"])
+        XCTAssertEqual(finished.text, "intro\n")
+        XCTAssertEqual(NoteText.checklistItem("* [X] done thing")?.done, true)
+        XCTAssertEqual(NoteText.checklistItem("[ ] bare")?.text, "bare")
+        XCTAssertNil(NoteText.checklistItem("- not a box"))
+    }
+
     func testDeleteThenUndoPutsTheNoteBackInPlaceUnchanged() {
         let store = makeStore()
         var middle = IslandNote(text: "Middle", isImportant: true)
