@@ -19,8 +19,10 @@ final class AgentSelectionTests: XCTestCase {
                          isWorking: true, startedAt: now, statusSince: now)
         }
         monitor.apply(sessions, announce: false)
-        XCTAssertEqual(monitor.sessions.count, 3)
-        XCTAssertEqual(monitor.summary?.working, 3)
+        let visible = AgentSession.Tool.allCases.count - 1 // all but Claude
+        XCTAssertEqual(monitor.sessions.count, visible)
+        XCTAssertEqual(monitor.summary?.working, visible)
+        XCTAssertFalse(monitor.sessions.contains { $0.tool == .claude })
         for tool in AgentSession.Tool.allCases { defaults.set(false, forKey: AgentVisibility.key(tool)) }
         monitor.settingsChanged()
         XCTAssertTrue(monitor.sessions.isEmpty)

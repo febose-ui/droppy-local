@@ -7,6 +7,9 @@ enum AgentVisibility {
         case .codex: "settings.agents.show.codex"
         case .t3: "settings.agents.show.t3"
         case .grok: "settings.agents.show.grok"
+        case .gemini: "settings.agents.show.gemini"
+        case .cursor: "settings.agents.show.cursor"
+        case .copilot: "settings.agents.show.copilot"
         }
     }
 

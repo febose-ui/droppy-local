@@ -144,6 +144,13 @@ Type in the steer field and press Return.
 Only Claude Code and Codex sessions that have spoken through the hook can be
 steered. T3 Code, Grok Bot and other tools stay observe-only.
 
+Gemini CLI, Cursor Agent (`cursor-agent`) and GitHub Copilot CLI need no
+install: Droppy finds their processes (this user's only, through `sysctl` and
+`libproc`), takes the project from the process's working folder, and shows them
+as Running while they use CPU or run a child process (a shell, `git`, a test
+runner), otherwise Observing. Nothing is read from their files and nothing is
+sent to them. Each one can be hidden in Settings › Live Activities.
+
 ## Laps and "While you were gone"
 
 Each hooked session is a lap, stored at `~/.notchagent/data.db` (SQLite, owner

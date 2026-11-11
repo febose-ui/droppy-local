@@ -8,6 +8,24 @@ struct AgentSession: Identifiable, Equatable, Sendable {
         case codex = "Codex"
         case t3 = "T3 Code"
         case grok = "Grok Bot"
+        case gemini = "Gemini CLI"
+        case cursor = "Cursor Agent"
+        case copilot = "Copilot CLI"
+
+        /// Seen from outside only: no hook, so no approve or steer.
+        var isObserveOnly: Bool { [.gemini, .cursor, .copilot].contains(self) }
+
+        var idPrefix: String {
+            switch self {
+            case .claude: "claude"
+            case .codex: "codex"
+            case .t3: "t3"
+            case .grok: "grok"
+            case .gemini: "gemini"
+            case .cursor: "cursor"
+            case .copilot: "copilot"
+            }
+        }
     }
 
     let id: String
@@ -192,6 +210,7 @@ actor AgentActivityReader {
 
     private var grokReadAt: Date?
     private var grokCache: [AgentSession] = []
+    private var processScanner = ProcessAgentScanner()
     private let home: URL
     private let isAlive: @Sendable (Int32) -> Bool
     private var cache: [URL: (modified: Date, digest: Digest)] = [:]
@@ -216,7 +235,11 @@ actor AgentActivityReader {
             }
             grok = grokCache
         }
-        return Self.uniqueSessions((tools.contains(.claude) ? claudeSessions() : []) + (tools.contains(.codex) ? codexSessions(now: now) : []) + (tools.contains(.t3) ? t3Sessions(now: now) : []) + grok).sorted {
+        var observed: [AgentSession] = []
+        if !AppRuntime.isIsolated, home == AppRuntime.home, !tools.isDisjoint(with: [.gemini, .cursor, .copilot]) {
+            observed = processScanner.sessions(from: ProcessAgentScanner.liveProcesses(), now: now, tools: tools)
+        }
+        return Self.uniqueSessions(observed + (tools.contains(.claude) ? claudeSessions() : []) + (tools.contains(.codex) ? codexSessions(now: now) : []) + (tools.contains(.t3) ? t3Sessions(now: now) : []) + grok).sorted {
             if $0.isWorking != $1.isWorking { return $0.isWorking }
             if $0.statusSince != $1.statusSince { return $0.statusSince > $1.statusSince }
             return $0.id < $1.id
