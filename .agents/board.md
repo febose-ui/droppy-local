@@ -1,6 +1,6 @@
 # Agent board
 
-**Status 2026-11-11 15:23 — Basic agents page (Claude, stopped):** owner asked for basic. Pager is Agents | Home | Schedule, Homework, Notes, Clips; Agents is a plain list plus Allow / Always / Deny. Ask and Laps pages deleted; laps recording and overlap watch stopped. Next: only if the owner asks; lap/overlap services are unwired but still in the tree (see AGENTS.md "Basic agents page").
+**Status 2026-11-11 15:39 — Agents page made nicer (Claude, stopped):** still basic: Working / Earlier groups of soft row cards with a coloured dot and plain-words state, and a cleaner approval card with equal-width Deny / Always / Allow. Next: only if the owner asks.
 
 ## NotchAgent vs Aria checklist (spec: docs/prompts/notchagent-aria-declutter.md)
 
@@ -30,6 +30,10 @@
 | --- | --- | --- | --- |
 
 ## Handoff log
+
+### 2026-11-11 15:39 — Claude (agents page, nicer)
+- Owner: "make it a bit nicer". `Views/IslandAgentsView.swift`: rows grouped Working / Earlier as soft cards, state as a coloured dot plus plain words (no caps line), approval card with tile, inset command and equal-width Deny / Always / Allow, friendlier empty state, bottom fade.
+- Verified: `swift test` and `swift test -c release` 198 tests each, 1 skipped, 0 failures; bundle built, signature OK, relaunched from build/. Snapshots `notch-agents.png`, `notch-agents-approval.png` reviewed.
 
 ### 2026-11-11 15:23 — Claude (basic agents page)
 - Owner: "i just wanna see some basic stuff", chose "simple agents list". Removed: `Views/IslandAskView.swift`, `Services/Ask/*`, `Views/LapsView.swift`, `Views/IslandLapsPage.swift`, `Tests/DroppyAppTests/AskTests.swift`. Rewrote `Views/IslandAgentsView.swift` (1023 → 307 lines: list + Allow/Always/Deny). `NotchHUDView` Tab drops ask/laps; pill drops Ask timers; Settings drops Ask and lap export; `AppDelegate` stops LapRecorder and the overlap watch.

@@ -56,12 +56,14 @@ struct IslandAgentsView: View {
         return parts.joined(separator: " \u{00B7} ")
     }
 
-    /// The approval card (when one waits) above the list; it all scrolls
-    /// inside the page's one fixed height.
+    /// The approval card (when one waits) above the list, then what's working
+    /// and what finished; it all scrolls inside the page's one fixed height.
     private func list(_ rows: [AgentRowModel], now: Date) -> some View {
         let first = hub.pending.first
+        let working = rows.filter { [.waiting, .stuck, .errored, .running].contains($0.state) }
+        let earlier = rows.filter { $0.state == .done || $0.state == .observing }
         return ScrollView(.vertical, showsIndicators: false) {
-            VStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 12) {
                 if let first {
                     ApprovalCard(item: first, island: island)
                         .id(first.id)
@@ -70,32 +72,61 @@ struct IslandAgentsView: View {
                     ConfirmationLine(confirmation: done).transition(.opacity)
                 }
                 if rows.isEmpty && first == nil {
-                    empty.frame(height: 180)
+                    empty.frame(height: 200)
                 } else {
-                    VStack(spacing: 0) {
-                        ForEach(rows) { row in
-                            AgentListRow(row: row, now: now) {
-                                if let session = row.monitor { AgentLauncher.open(session) {} }
-                            }
-                        }
+                    section("Working", working, now: now)
+                    section("Earlier", earlier, now: now)
+                }
+            }
+            .padding(.bottom, 6)
+        }
+        // A row cut by the bottom edge fades out rather than ending abruptly.
+        .mask {
+            VStack(spacing: 0) {
+                Color.black
+                LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 22)
+            }
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.86), value: hub.pending.map(\.id))
+        .animation(.snappy(duration: 0.25), value: rows.map(\.id))
+    }
+
+    @ViewBuilder
+    private func section(_ title: String, _ rows: [AgentRowModel], now: Date) -> some View {
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text(title)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.45))
+                    Text("\(rows.count)")
+                        .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.35))
+                        .padding(.horizontal, 5)
+                        .frame(height: 15)
+                        .background(.white.opacity(0.07), in: Capsule())
+                }
+                .padding(.leading, 2)
+                ForEach(rows) { row in
+                    AgentListRow(row: row, now: now) {
+                        if let session = row.monitor { AgentLauncher.open(session) {} }
                     }
                 }
             }
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.86), value: hub.pending.map(\.id))
     }
 
     private var empty: some View {
-        VStack(spacing: 6) {
-            AgentOrb(state: .observing, size: 18, breathes: false)
-            Text("No agents running")
-                .font(DroppyUI.font(11, .semibold))
-                .foregroundStyle(.white)
-            Text("Claude Code, Codex and other agent sessions show up here.")
-                .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.55))
+        VStack(spacing: 8) {
+            AgentOrb(state: .observing, size: 16, breathes: false)
+            Text("All quiet")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.9))
+            Text("Agents you start in Claude Code, Codex or T3 Code show up here.")
+                .font(.system(size: 11.5))
+                .foregroundStyle(.white.opacity(0.5))
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 320)
+                .frame(maxWidth: 280)
         }
         .frame(maxWidth: .infinity)
     }
@@ -147,8 +178,8 @@ struct AgentOrb: View {
 
 // MARK: Rows
 
-/// One session: the tool's tile, the task, "RUNNING · NPM TEST" in the
-/// state's colour, and how long. Clicking opens the agent's terminal or app.
+/// One session as a soft card: the tool's tile, the task, a coloured dot with
+/// what it's doing in plain words, and how long. Clicking opens its app.
 private struct AgentListRow: View {
     let row: AgentRowModel
     let now: Date
@@ -156,42 +187,57 @@ private struct AgentListRow: View {
     @State private var hovering = false
 
     var body: some View {
+        let quiet = row.state == .done || row.state == .observing
         Button(action: open) {
             HStack(alignment: .center, spacing: 11) {
-                AgentToolTile(tool: row.toolName, size: 26)
+                AgentToolTile(tool: row.toolName, size: 28)
+                    .opacity(quiet ? 0.8 : 1)
                     .help(row.toolName)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(row.title)
-                        .font(.system(size: 13.5, weight: .regular))
-                        .foregroundStyle(.white.opacity(row.state == .observing ? 0.75 : 1))
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(quiet ? 0.7 : 0.95))
                         .lineLimit(1)
-                    CapsText(row.statusLine, tint: lineTint, size: 10)
+                    HStack(spacing: 5) {
+                        AgentOrb(state: row.state, size: 5)
+                            .frame(width: 10, height: 10)
+                        (Text(AgentListRow.doing(row)).foregroundStyle(row.state.tint.opacity(quiet ? 0.8 : 1))
+                         + Text("  \(row.project)").foregroundStyle(.white.opacity(0.35)))
+                            .font(.system(size: 11.5, weight: .medium))
+                            .lineLimit(1)
+                    }
                 }
                 Spacer(minLength: 8)
                 Text(elapsed)
-                    .font(NotchType.mono(11.5))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .font(.system(size: 11, weight: .medium).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.42))
                     .fixedSize()
             }
-            .padding(.vertical, 8)
-            .padding(.horizontal, 8)
-            .background(.white.opacity(hovering ? 0.045 : 0), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .contentShape(Rectangle())
+            .padding(.vertical, 9)
+            .padding(.horizontal, 10)
+            .background(.white.opacity(hovering ? 0.075 : (quiet ? 0.025 : 0.045)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(.white.opacity(quiet ? 0.03 : 0.06), lineWidth: 1)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DroppyPressStyle())
         .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: hovering)
         .help("Open \(row.toolName) \u{00B7} \(row.project)")
+        .accessibilityLabel("\(row.title), \(AgentListRow.doing(row)), \(row.project)")
     }
 
-    private var lineTint: Color {
-        switch row.state {
-        case .running: return Color(hex: "#5FD49A")
-        case .waiting: return DroppyUI.amber
-        case .errored: return DroppyUI.test
-        case .stuck: return AgentDisplayState.stuck.tint
-        case .done: return Color(hex: "#5EE6B8").opacity(0.8)
-        case .observing: return .white.opacity(0.38)
-        }
+    /// "Running a command", "Editing checkout.ts", "Waiting for you", "Done":
+    /// the state's word only when the detail doesn't already say it.
+    static func doing(_ row: AgentRowModel) -> String {
+        if row.state == .waiting { return "Waiting for you" }
+        guard let detail = row.detail?.trimmingCharacters(in: .whitespaces), !detail.isEmpty,
+              row.state == .running || row.state == .stuck || row.state == .errored
+        else { return row.state == .observing ? "Idle" : row.state.label }
+        if row.state == .running { return detail.prefix(1).uppercased() + detail.dropFirst() }
+        return "\(row.state.label) \u{00B7} \(detail)"
     }
 
     private var elapsed: String {
@@ -235,29 +281,48 @@ struct ApprovalCard: View {
     var body: some View {
         let request = item.request
         let rule = item.proposedRule
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                CapsText("\(request.tool) \u{00B7} \(request.agentType.shortName) wants to run", tint: .white.opacity(0.5), size: 10.5)
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 9) {
+                AgentToolTile(tool: request.agentType.displayName, size: 24)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(request.agentType.shortName) wants to run")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                    Text("\(request.tool) \u{00B7} \(project)")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.45))
+                }
                 Spacer(minLength: 0)
-                CapsText(project, tint: .white.opacity(0.3), size: 9.5)
+                Circle().fill(DroppyUI.amber).frame(width: 7, height: 7)
+                    .accessibilityHidden(true)
             }
             Text((AlwaysAllowRule.isShell(request.tool) ? "$ " : "") + request.command)
-                .font(NotchType.mono(13))
-                .foregroundStyle(.white.opacity(0.95))
+                .font(NotchType.mono(12.5))
+                .foregroundStyle(.white.opacity(0.92))
                 .lineLimit(3)
                 .truncationMode(.middle)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 9)
+                .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.06), lineWidth: 1)
+                }
                 .help(request.command)
             HStack(spacing: 6) {
-                KeycapButton(title: "Allow", key: "\u{21B5}", style: .primary) { hub.decide(item.id, .allow) }
-                KeycapButton(title: "Always", key: "\u{21E7}\u{21B5}", enabled: rule != nil) { hub.decide(item.id, .alwaysAllow) }
+                ChoiceButton(title: "Deny", key: "esc", style: .deny) { hub.decide(item.id, .deny) }
+                ChoiceButton(title: "Always", key: "\u{21E7}\u{21B5}", style: .plain, enabled: rule != nil) { hub.decide(item.id, .alwaysAllow) }
                     .help(rule.map { "Always allow \u{201C}\($0.label)\u{201D} in \(project)" } ?? "Not offered for commands that chain, redirect or can do too much")
-                KeycapButton(title: "Deny", key: "esc", style: .destructive) { hub.decide(item.id, .deny) }
-                Spacer(minLength: 0)
+                ChoiceButton(title: "Allow", key: "\u{21B5}", style: .allow) { hub.decide(item.id, .allow) }
             }
         }
-        .notchCard(highlight: focused ? DroppyUI.amber : nil)
+        .padding(13)
+        .background(Color(hex: "#15120B"), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(DroppyUI.amber.opacity(focused ? 0.7 : 0.28), lineWidth: 1)
+        }
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
@@ -295,6 +360,51 @@ struct ApprovalCard: View {
     }
 
     private var project: String { URL(fileURLWithPath: item.request.repoPath).lastPathComponent }
+}
+
+/// One of the approval card's three equal-width choices.
+private struct ChoiceButton: View {
+    enum Style { case allow, plain, deny }
+    let title: String
+    let key: String
+    let style: Style
+    var enabled = true
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Text(title).font(.system(size: 12, weight: .semibold))
+                Text(key).font(.system(size: 10, weight: .medium)).opacity(0.55)
+            }
+            .foregroundStyle(foreground)
+            .frame(maxWidth: .infinity)
+            .frame(height: 30)
+            .background(background.opacity(hovering && enabled ? 0.85 : 1), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        }
+        .buttonStyle(DroppyPressStyle())
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.4)
+        .onHover { hovering = $0 }
+    }
+
+    private var foreground: Color {
+        switch style {
+        case .allow: AgentInk.onBright
+        case .plain: .white.opacity(0.9)
+        case .deny: Color(hex: "#FF8A80")
+        }
+    }
+
+    private var background: Color {
+        switch style {
+        case .allow: Color(hex: "#34D399")
+        case .plain: .white.opacity(0.08)
+        case .deny: Color(hex: "#FF8A80").opacity(0.12)
+        }
+    }
 }
 
 func agentDuration(_ interval: TimeInterval, showsSeconds: Bool = true) -> String {
