@@ -28,7 +28,7 @@ final class ShelfTrayStore: ObservableObject {
     private var startupSweep: Task<Void, Never>?
     private let copiesFolder: URL
 
-    init(defaults: UserDefaults = .standard, copiesFolder: URL? = nil, key: String = "shelf.tray.v1", copiesFolderName: String = "TrayCopies") {
+    init(defaults: UserDefaults = .droppy, copiesFolder: URL? = nil, key: String = "shelf.tray.v1", copiesFolderName: String = "TrayCopies") {
         self.defaults = defaults
         self.key = key
         self.copiesFolder = copiesFolder ?? Self.defaultCopiesFolder(for: defaults, named: copiesFolderName)
@@ -43,12 +43,11 @@ final class ShelfTrayStore: ObservableObject {
     /// Keyed like the preferences that list the copies. Launch sweeps anything
     /// unlisted, so a test run must never share a folder with the app.
     private static func defaultCopiesFolder(for defaults: UserDefaults, named name: String) -> URL {
-        guard defaults === UserDefaults.standard else {
+        guard defaults === UserDefaults.droppy else {
             return FileManager.default.temporaryDirectory
                 .appendingPathComponent("DroppyTrayCopies-\(UUID().uuidString)", isDirectory: true)
         }
-        return FileManager.default
-            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return AppRuntime.applicationSupport
             .appendingPathComponent(Bundle.main.bundleIdentifier ?? "DroppyApp", isDirectory: true)
             .appendingPathComponent(name, isDirectory: true)
     }

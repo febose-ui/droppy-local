@@ -33,10 +33,10 @@ struct ShelfPanel: View {
     @ObservedObject private var drag = FileDragState.shared
     @ObservedObject private var homeQueue = HomeQueueState.shared
     @Namespace private var pagerSelection
-    @AppStorage("settings.shelf.navigation") private var showNavigation = true
-    @AppStorage("settings.shelf.fileTray") private var showFileTray = true
-    @AppStorage("settings.shelf.openAfterDrop") private var openAfterDrop = true
-    @AppStorage("settings.shelf.size") private var shelfSize = "Regular"
+    @AppStorage("settings.shelf.navigation", store: .droppy) private var showNavigation = true
+    @AppStorage("settings.shelf.fileTray", store: .droppy) private var showFileTray = true
+    @AppStorage("settings.shelf.openAfterDrop", store: .droppy) private var openAfterDrop = true
+    @AppStorage("settings.shelf.size", store: .droppy) private var shelfSize = "Regular"
 
     init(
         topInset: CGFloat,

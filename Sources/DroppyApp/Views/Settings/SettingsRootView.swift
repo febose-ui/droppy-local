@@ -9,10 +9,10 @@ struct SettingsRootView: View {
     @ObservedObject private var account = LocalAccount.shared
     @ObservedObject private var clipboard = ClipboardService.shared
     @State private var storeScrolled = false
-    @AppStorage("settings.shelf.enabled") private var shelfEnabled = true
-    @AppStorage("settings.basket.enabled") private var basketEnabled = true
-    @AppStorage("settings.lock.enabled") private var lockEnabled = true
-    @AppStorage("settings.shortcuts.filter") private var shortcutsFilter = "All"
+    @AppStorage("settings.shelf.enabled", store: .droppy) private var shelfEnabled = true
+    @AppStorage("settings.basket.enabled", store: .droppy) private var basketEnabled = true
+    @AppStorage("settings.lock.enabled", store: .droppy) private var lockEnabled = true
+    @AppStorage("settings.shortcuts.filter", store: .droppy) private var shortcutsFilter = "All"
 
     private var sidebarSelection: Binding<SettingsRoute?> {
         Binding(

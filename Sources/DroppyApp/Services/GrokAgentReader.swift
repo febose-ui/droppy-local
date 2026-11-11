@@ -25,7 +25,7 @@ enum GrokAgentReader {
         process.arguments = ["-X", "-w", "-h", "127.0.0.1", "-p", "5432", "-U", NSUserName(), "-d", "grokbot", "-At", "-c", query]
         // Explicit connection settings ignore inherited PG* variables. Read-only
         // applies before any SQL runs; no migrations or credential prompts.
-        process.environment = ["PATH": "/usr/bin:/bin", "HOME": FileManager.default.homeDirectoryForCurrentUser.path,
+        process.environment = ["PATH": "/usr/bin:/bin", "HOME": AppRuntime.home.path,
             "PGCONNECT_TIMEOUT": "2", "PGOPTIONS": "-c default_transaction_read_only=on -c statement_timeout=2000 -c lock_timeout=500"]
         let pipe = Pipe()
         process.standardOutput = pipe

@@ -14,7 +14,7 @@ enum SnapshotRenderer {
         app.setActivationPolicy(.accessory)
         app.appearance = NSAppearance(named: .darkAqua)
 
-        let previewDomain = "DroppyApp.SnapshotPreview"
+        let previewDomain = AppRuntime.review?.root.appendingPathComponent("DroppyApp.SnapshotPreview").path ?? "DroppyApp.SnapshotPreview"
         let previewDefaults = UserDefaults(suiteName: previewDomain)!
         previewDefaults.removePersistentDomain(forName: previewDomain)
         defer { previewDefaults.removePersistentDomain(forName: previewDomain) }
@@ -118,7 +118,7 @@ enum SnapshotRenderer {
         }
 
         // Clips render from fixed entries in their own preferences domain, so the PNGs never show real copies.
-        let clipsDomain = "DroppyApp.SnapshotClips"
+        let clipsDomain = AppRuntime.review?.root.appendingPathComponent("DroppyApp.SnapshotClips").path ?? "DroppyApp.SnapshotClips"
         let clipsDefaults = UserDefaults(suiteName: clipsDomain)!
         clipsDefaults.removePersistentDomain(forName: clipsDomain)
         defer { clipsDefaults.removePersistentDomain(forName: clipsDomain) }

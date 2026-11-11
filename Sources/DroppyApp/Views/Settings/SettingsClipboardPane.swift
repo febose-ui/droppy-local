@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 struct ClipboardPane: View {
     @ObservedObject private var clipboard = ClipboardService.shared
-    @AppStorage(SettingsKey.historyLimit) private var historyLimit = Double(ClipboardService.maximumItems)
+    @AppStorage(SettingsKey.historyLimit, store: .droppy) private var historyLimit = Double(ClipboardService.maximumItems)
     @ObservedObject private var shortcuts = ShortcutCenter.shared
     @EnvironmentObject private var model: SettingsModel
 

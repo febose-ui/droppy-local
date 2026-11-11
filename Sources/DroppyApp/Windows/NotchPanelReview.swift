@@ -12,9 +12,9 @@ enum IslandReview {
         app.setActivationPolicy(.accessory)
         let domain = FileManager.default.temporaryDirectory.appendingPathComponent("DroppyIslandReview-\(UUID().uuidString)").path
         let defaults = UserDefaults(suiteName: domain)!
-        let oldArguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        let oldArguments = UserDefaults.droppy.volatileDomain(forName: UserDefaults.argumentDomain)
         defer {
-            UserDefaults.standard.setVolatileDomain(oldArguments, forName: UserDefaults.argumentDomain)
+            UserDefaults.droppy.setVolatileDomain(oldArguments, forName: UserDefaults.argumentDomain)
             defaults.removePersistentDomain(forName: domain)
             CFPreferencesSynchronize(domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
             try? FileManager.default.removeItem(atPath: domain + ".plist")
@@ -22,8 +22,8 @@ enum IslandReview {
         func previewSize(_ value: String?) {
             var arguments = oldArguments
             if let value { arguments["settings.shelf.size"] = value }
-            UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
-            NotificationCenter.default.post(name: UserDefaults.didChangeNotification, object: UserDefaults.standard)
+            UserDefaults.droppy.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+            NotificationCenter.default.post(name: UserDefaults.didChangeNotification, object: UserDefaults.droppy)
         }
         let screen = NSScreen.screens.first!
         let panel = NotchPanel(store: DroppyStore(defaults: defaults), screen: screen)

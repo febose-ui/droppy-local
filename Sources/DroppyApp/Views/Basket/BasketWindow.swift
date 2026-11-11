@@ -191,7 +191,7 @@ final class BasketPanel: LazyContentPanel {
 final class BasketController {
     private let ownStores: [ShelfTrayStore]
     private var panels: [BasketPanel] = []
-    private let dragBoard = NSPasteboard(name: .drag)
+    private let dragBoard = AppRuntime.dragBoard
     private var lastChange: Int
     private var idleTicker: BackgroundTicker?
     private var dragMonitors: [Any] = []
@@ -243,6 +243,7 @@ final class BasketController {
                     self.checkForDrag()
                 }
             }
+            if AppRuntime.isIsolated { return }
             let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: handler)
             if let global { dragMonitors.append(global) }
             if let local = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { handler($0); return $0 }) {
@@ -481,7 +482,7 @@ enum BasketReview {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
 
-        let domain = "DroppyApp.BasketReview"
+        let domain = AppRuntime.review?.root.appendingPathComponent("DroppyApp.BasketReview").path ?? "DroppyApp.BasketReview"
         let defaults = UserDefaults(suiteName: domain)!
         defaults.removePersistentDomain(forName: domain)
         let store = ShelfTrayStore(defaults: defaults)

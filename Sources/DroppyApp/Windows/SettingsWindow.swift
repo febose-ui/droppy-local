@@ -95,7 +95,7 @@ enum SettingsReview {
 
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        let domain = "DroppyApp.SettingsReview"
+        let domain = AppRuntime.review?.root.appendingPathComponent("DroppyApp.SettingsReview").path ?? "DroppyApp.SettingsReview"
         let defaults = UserDefaults(suiteName: domain)!
         defaults.removePersistentDomain(forName: domain)
 

@@ -91,7 +91,7 @@ final class LocalDroplets: ObservableObject {
     let repository: LocalDropletRepository
     private var preview = false
 
-    init(folder: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/local.febose.droppy/LocalDroplets")) {
+    init(folder: URL = AppRuntime.home.appendingPathComponent("Library/Application Support/local.febose.droppy/LocalDroplets")) {
         repository = LocalDropletRepository(folder: folder)
     }
 

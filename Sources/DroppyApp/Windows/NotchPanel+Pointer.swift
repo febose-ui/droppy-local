@@ -30,6 +30,7 @@ extension NotchPanel {
     /// Mouse moves anywhere (global) and over our own windows (local). Neither
     /// needs Accessibility permission, unlike key monitors.
     func installPointerMonitors() {
+        guard !AppRuntime.isIsolated else { return }
         let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
         if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] _ in
             self?.pointerEvent()
@@ -57,6 +58,7 @@ extension NotchPanel {
     }
 
     func pointerMoved() {
+        guard !AppRuntime.isIsolated else { return }
         if IslandMenuTracking.shared.isTracking {
             hoverStartedAt = nil
             collapseWorkItem?.cancel()

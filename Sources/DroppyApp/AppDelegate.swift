@@ -36,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainThreadWatchdog.shared.start()
         }
         // One island per Mac: a second copy would stack panels on the notch.
-        if let identifier = Bundle.main.bundleIdentifier {
+        if !AppRuntime.isIsolated, let identifier = Bundle.main.bundleIdentifier {
             let others = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
                 .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
             if !others.isEmpty {
@@ -54,7 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The agents show on the pill and in the menu bar, so they are read
         // for the whole app, not only while their page is open.
         agentMenuBarItem.onOpenAgents = { [weak self] in self?.openAgents() }
-        setupStatusItem()
+        if !AppRuntime.isIsolated { setupStatusItem() }
         agentMenuBarItem.onOpenDroppyMenu = { [weak self] in self?.statusItemClicked() }
         agentMenuBarItem.onOpenSettings = { [weak self] in self?.openSettings() }
         agentMenuBarItem.start(hostItem: statusItem)
@@ -96,6 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if ProcessInfo.processInfo.environment["DROPPY_OPEN_SETTINGS"] != nil {
             openSettings()
         }
+        AppRuntime.recordReviewReady(frames: notchPanels.map(\.frame), startupMilliseconds: (ProcessInfo.processInfo.systemUptime - startupBegan) * 1000)
         ValidationRecorder.event("startup-ready", fields: ["milliseconds": String((ProcessInfo.processInfo.systemUptime - startupBegan) * 1000)])
         // Review only: opens the shelf and holds it open for a capture.
         if ProcessInfo.processInfo.environment["DROPPY_OPEN_SHELF"] != nil, let panel = activeNotchPanel {
@@ -167,8 +168,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showIntroIfNeeded() {
         let key = "didShowIntro"
-        guard !UserDefaults.standard.bool(forKey: key) else { return }
-        UserDefaults.standard.set(true, forKey: key)
+        guard !UserDefaults.droppy.bool(forKey: key) else { return }
+        UserDefaults.droppy.set(true, forKey: key)
         activeNotchPanel?.setExpanded(true)
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
             // Leave it open if the user is already using it.

@@ -69,7 +69,7 @@ final class AgentMonitor: ObservableObject {
     private var quietPolls = 0
     private var hasLoaded = false
 
-    init(reader: AgentActivityReader = AgentActivityReader(), defaults: UserDefaults = .standard) {
+    init(reader: AgentActivityReader = AgentActivityReader(), defaults: UserDefaults = .droppy) {
         self.defaults = defaults
         self.enabledTools = AgentVisibility.enabled(in: defaults)
         self.reader = reader
@@ -196,7 +196,7 @@ actor AgentActivityReader {
     private var t3Cache: (modified: Date, walModified: Date?, runs: [T3Run])?
 
     init(
-        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        home: URL = AppRuntime.home,
         isAlive: @escaping @Sendable (Int32) -> Bool = { kill($0, 0) == 0 || errno == EPERM }
     ) {
         self.home = home
@@ -206,7 +206,7 @@ actor AgentActivityReader {
     /// Working first, then whichever changed most recently.
     func sessions(now: Date, pageVisible: Bool = false, tools: Set<AgentSession.Tool> = Set(AgentSession.Tool.allCases)) -> [AgentSession] {
         var grok: [AgentSession] = []
-        if tools.contains(.grok), home == FileManager.default.homeDirectoryForCurrentUser {
+        if !AppRuntime.isIsolated, tools.contains(.grok), home == AppRuntime.home {
             let interval: TimeInterval = grokCache.contains(where: \.isWorking) ? 10 : 60
             if pageVisible || grokReadAt == nil || now.timeIntervalSince(grokReadAt!) >= interval {
                 grokCache = GrokAgentReader.sessions()

@@ -13,9 +13,9 @@ final class PomodoroTimer: ObservableObject {
     /// Longest a single session can be stretched to with "add time".
     static let maximumDuration: TimeInterval = 3 * 60 * 60
 
-    init(now: @escaping () -> Date = Date.init, defaults: UserDefaults = .standard, playAlarm: @escaping () -> Void = {
+    init(now: @escaping () -> Date = Date.init, defaults: UserDefaults = .droppy, playAlarm: @escaping () -> Void = {
         // Both the global sound switch and Focus's own speaker toggle must be on.
-        let defaults = UserDefaults.standard
+        let defaults = UserDefaults.droppy
         guard defaults.object(forKey: "soundEnabled") as? Bool ?? true,
               defaults.object(forKey: "focusSoundEnabled") as? Bool ?? true else { return }
         NSSound(named: "Glass")?.play()

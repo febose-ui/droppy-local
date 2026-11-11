@@ -27,8 +27,8 @@ enum AppIdentity {
     /// replaces a value the new domain already has.
     @discardableResult
     static func importLegacySettingsIfNeeded(
-        into defaults: UserDefaults = .standard,
-        legacy: [String: Any]? = UserDefaults.standard.persistentDomain(forName: legacyBundleID)
+        into defaults: UserDefaults = .droppy,
+        legacy: [String: Any]? = AppRuntime.isIsolated ? nil : UserDefaults.droppy.persistentDomain(forName: legacyBundleID)
     ) -> Int {
         guard !defaults.bool(forKey: importedKey) else { return 0 }
         defaults.set(true, forKey: importedKey)

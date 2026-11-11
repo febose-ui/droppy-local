@@ -82,7 +82,7 @@ final class MainThreadWatchdog: @unchecked Sendable {
     private var reported = false
 
     init(threshold: TimeInterval = 2,
-         logURL: URL = FileManager.default.homeDirectoryForCurrentUser
+         logURL: URL = AppRuntime.home
              .appendingPathComponent("Library/Logs/DroppyLocal/hangs.log")) {
         self.threshold = threshold
         self.logURL = logURL

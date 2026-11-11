@@ -12,6 +12,7 @@ if CommandLine.arguments.contains("--agent-report") {
 }
 
 MainActor.assumeIsolated {
+    AppRuntime.prepareReview()
     if SnapshotRenderer.runIfRequested() {
         exit(0)
     }

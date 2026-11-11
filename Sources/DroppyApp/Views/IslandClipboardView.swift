@@ -12,12 +12,12 @@ struct IslandClipboardView: View {
     @State private var copiedID: UUID?
     @State private var isDropTargeted = false
     @FocusState private var searchFocused: Bool
-    @AppStorage("settings.clipboard.layout") private var layout = "New clipboard"
-    @AppStorage("settings.clipboard.showFilters") private var showFilters = false
-    @AppStorage("settings.clipboard.showTitles") private var showTitles = true
-    @AppStorage("settings.clipboard.showSource") private var showSource = true
-    @AppStorage("settings.clipboard.tags") private var showTags = true
-    @AppStorage("settings.clipboard.autoFocus") private var autoFocus = false
+    @AppStorage("settings.clipboard.layout", store: .droppy) private var layout = "New clipboard"
+    @AppStorage("settings.clipboard.showFilters", store: .droppy) private var showFilters = false
+    @AppStorage("settings.clipboard.showTitles", store: .droppy) private var showTitles = true
+    @AppStorage("settings.clipboard.showSource", store: .droppy) private var showSource = true
+    @AppStorage("settings.clipboard.tags", store: .droppy) private var showTags = true
+    @AppStorage("settings.clipboard.autoFocus", store: .droppy) private var autoFocus = false
 
     private static let tint = Color(hex: 0x06B6D4)
 

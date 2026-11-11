@@ -30,9 +30,9 @@ final class ClipboardSync {
     private var mergeTask: Task<Void, Never>?
     private var epoch = UUID()
 
-    init(folder: URL = FileManager.default.homeDirectoryForCurrentUser
+    init(folder: URL = AppRuntime.home
             .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/Droppy Local/Clipboard", isDirectory: true),
-         defaults: UserDefaults = .standard,
+         defaults: UserDefaults = .droppy,
          storage: any ClipboardSyncStorage = ClipboardSyncFileStorage()) {
         self.folder = folder
         self.defaults = defaults

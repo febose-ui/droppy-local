@@ -228,7 +228,7 @@ private struct DropletRow: View {
     let item: DropletItem
     @EnvironmentObject private var model: SettingsModel
     @State private var hovering = false
-    @AppStorage(LyricsService.enabledKey) private var lyricsOn = false
+    @AppStorage(LyricsService.enabledKey, store: .droppy) private var lyricsOn = false
 
     private var isInstalled: Bool {
         switch item.availability {

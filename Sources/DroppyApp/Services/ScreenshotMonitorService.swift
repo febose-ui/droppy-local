@@ -81,7 +81,7 @@ public final class ScreenshotMonitorService: ObservableObject {
 
     public func copyToPasteboard() {
         guard let item = latestScreenshot else { return }
-        let pb = NSPasteboard.general
+        let pb = AppRuntime.clipboard
         pb.clearContents()
         if let url = item.url, let img = item.image {
             pb.writeObjects([url as NSURL, img])
@@ -128,8 +128,8 @@ public final class ScreenshotMonitorService: ObservableObject {
                 self.isExtractingText = false
                 let text = fullText.isEmpty ? "No readable text detected" : fullText
                 self.latestScreenshot?.extractedText = text
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(text, forType: .string)
+                AppRuntime.clipboard.clearContents()
+                AppRuntime.clipboard.setString(text, forType: .string)
             }
         }
     }
@@ -137,6 +137,7 @@ public final class ScreenshotMonitorService: ObservableObject {
     /// Where macOS saves screenshots: the user's choice in the Screenshot
     /// app's Options (`com.apple.screencapture location`), else the Desktop.
     private static func screenshotFolder() -> URL? {
+        if AppRuntime.isIsolated { return AppRuntime.home.appendingPathComponent("Desktop") }
         if let custom = UserDefaults(suiteName: "com.apple.screencapture")?.string(forKey: "location"),
            !custom.isEmpty {
             let url = URL(fileURLWithPath: (custom as NSString).expandingTildeInPath, isDirectory: true)

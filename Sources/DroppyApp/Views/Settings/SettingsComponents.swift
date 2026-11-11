@@ -210,7 +210,7 @@ struct SToggleRow: View {
         self.help = help
         self.symbol = symbol
         self.tile = tile
-        _isOn = AppStorage(wrappedValue: on, key.hasPrefix("settings.") ? key : "settings.\(key)")
+        _isOn = AppStorage(wrappedValue: on, key.hasPrefix("settings.") ? key : "settings.\(key)", store: .droppy)
     }
 
     var body: some View {
@@ -224,7 +224,7 @@ struct SCheck: View {
 
     init(_ title: String, key: String, on: Bool = false) {
         self.title = title
-        _isOn = AppStorage(wrappedValue: on, key.hasPrefix("settings.") ? key : "settings.\(key)")
+        _isOn = AppStorage(wrappedValue: on, key.hasPrefix("settings.") ? key : "settings.\(key)", store: .droppy)
     }
 
     var body: some View {
@@ -242,7 +242,7 @@ struct SMenu: View {
     init(key: String, options: [String], selected: String, symbols: [String: String] = [:]) {
         self.options = options
         self.symbols = symbols
-        _selection = AppStorage(wrappedValue: selected, "settings.\(key)")
+        _selection = AppStorage(wrappedValue: selected, "settings.\(key)", store: .droppy)
     }
 
     var body: some View {
@@ -374,7 +374,7 @@ struct SAppList: View {
     @AppStorage private var stored: String
 
     init(key: String) {
-        _stored = AppStorage(wrappedValue: "", key)
+        _stored = AppStorage(wrappedValue: "", key, store: .droppy)
     }
 
     private var apps: [String] {
@@ -442,7 +442,7 @@ struct SFolderList: View {
     @AppStorage private var stored: String
 
     init(key: String) {
-        _stored = AppStorage(wrappedValue: "", key)
+        _stored = AppStorage(wrappedValue: "", key, store: .droppy)
     }
 
     private var folders: [String] { stored.split(separator: "\n").map(String.init) }
@@ -505,7 +505,7 @@ struct SSliderRow: View {
         self.trackWidth = trackWidth
         self.chip = chip
         self.value = value
-        _current = AppStorage(wrappedValue: initial, key.hasPrefix("settings.") ? key : "settings.\(key)")
+        _current = AppStorage(wrappedValue: initial, key.hasPrefix("settings.") ? key : "settings.\(key)", store: .droppy)
     }
 
     private func snapped(_ raw: Double) -> Double {
@@ -557,7 +557,7 @@ struct SSpeedRow: View {
     init(_ title: String, key: String, help: String? = nil) {
         self.title = title
         self.help = help
-        _speed = AppStorage(wrappedValue: 1, key.hasPrefix("settings.") ? key : "settings.\(key)")
+        _speed = AppStorage(wrappedValue: 1, key.hasPrefix("settings.") ? key : "settings.\(key)", store: .droppy)
     }
 
     var body: some View {
@@ -644,7 +644,7 @@ struct SThumbRow: View {
         self.choices = choices
         self.thumbWidth = thumbWidth
         self.thumbHeight = thumbHeight
-        _selection = AppStorage(wrappedValue: selected, key.hasPrefix("settings.") ? key : "settings.\(key)")
+        _selection = AppStorage(wrappedValue: selected, key.hasPrefix("settings.") ? key : "settings.\(key)", store: .droppy)
     }
 
     var body: some View {

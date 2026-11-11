@@ -127,7 +127,7 @@ Ranked by impact per effort, with data-loss prevention first. Decision-gated wor
 | 5 | Reduce Motion for shared controls/waveforms | High | S | Implemented; see batch record |
 | 6 | User-facing release notes | Medium | S | Implemented; see batch record |
 | 7 | Duplicate URLs in a single drop | Medium | S | Implemented; see batch record |
-| 8 | Safe full-app benchmark fixture | High | M | Required before performance claims |
+| 8 | Safe full-app benchmark fixture | High | M | Implemented in isolated-app-review PR; controlled offscreen shell, not normal-use measurement |
 | 9 | Quick Look | High | M | Focused feature branch/PR |
 | 10 | Denied-media-permission recovery | High | M | Needs injected authorization path |
 | 11 | Multi-file clipboard preservation | High | M | Model migration/PR |
@@ -164,3 +164,9 @@ Raw CSVs and weighted JSON: `docs/measurements/service-idle-{before,after}-20261
 Release bundle: `/Users/ops/droppy/build/Droppy Local.app`; `scripts/bundle.sh` and `codesign --verify --deep --strict` passed. Not installed or launched.
 
 Implementation commits: `12c0e69` tray/import safety and duplicate drops; `6d0eda8` About capabilities/privacy; `47970f4` shared media accessibility/motion; `b4adf0c` opt-in service benchmark. Release notes and audit updates are in the following documentation commit.
+
+## Continuation: isolated app-shell fixture
+
+`AppRuntime`, explicit `UserDefaults.droppy`/AppStorage routing, named clipboard/drag boards and temporary home/support/log paths now permit a real AppDelegate/SwiftUI process to run without personal data. The review root must be a fresh direct UUID child of system temp; symlink/nested/seeded roots fail closed. Media/calendar/agent homes are empty fixtures; global input, hotkeys, login registration and live HUD feeds are disabled. Panels are offscreen; the installed app is left alone. See [isolated review](isolated-review.md). This cross-cutting change is proposed through a PR rather than pushed onto main.
+
+Checks: `swift build`; debug/release **158 tests, 1 skipped, 0 failures**; release bundle/signature build passed. Actual debug smoke and release 60s run completed. Release baseline: CPU **0.00150%**, physical footprint **19.725 MiB**, interrupt wakeups **1.382/s**, AppDelegate setup **89.2 ms**. Raw data: `docs/measurements/app-shell-baseline-20261111.csv` and JSON. This is the baseline for subsequent feature changes with the same fixture, not a comparison with the older installed-app or stopped-service numbers. Offscreen compositing, absent providers, cold-start attribution, energy and visible frame-rate limits remain.

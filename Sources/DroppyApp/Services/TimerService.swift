@@ -33,7 +33,7 @@ public final class TimerService: ObservableObject {
     private let playAlarm: () -> Void
 
     public init(now: @escaping () -> Date = Date.init, playAlarm: @escaping () -> Void = {
-        if UserDefaults.standard.object(forKey: "soundEnabled") as? Bool ?? true {
+        if UserDefaults.droppy.object(forKey: "soundEnabled") as? Bool ?? true {
             NSSound(named: "Glass")?.play()
         }
     }) {

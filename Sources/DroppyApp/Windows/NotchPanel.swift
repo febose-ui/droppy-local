@@ -338,7 +338,7 @@ final class NotchPanel: NSPanel {
                   ((screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value).map { CGDisplayIsBuiltin($0) != 0 } ?? false
               })
         else { return false }
-        switch UserDefaults.standard.string(forKey: "settings.live.external") ?? "When active" {
+        switch UserDefaults.droppy.string(forKey: "settings.live.external") ?? "When active" {
         case "Never": return true
         case "Always": return false
         default:
@@ -369,7 +369,7 @@ final class NotchPanel: NSPanel {
                 if SettingsKey.bool(SettingsKey.rightClickReveal, default: true) { isHiddenByUser = false }
                 return
             }
-            if (UserDefaults.standard.string(forKey: SettingsKey.rightClickNotch) ?? "Open settings") == "Open settings" {
+            if (UserDefaults.droppy.string(forKey: SettingsKey.rightClickNotch) ?? "Open settings") == "Open settings" {
                 NotificationCenter.default.post(name: .droppyOpenSettings, object: nil)
             } else {
                 isHiddenByUser = true
@@ -484,6 +484,7 @@ final class NotchPanel: NSPanel {
             )
         }
 
+        if AppRuntime.isIsolated { targetFrame.origin = NSPoint(x: -10000, y: -10000) }
         guard !NSEqualRects(frame, targetFrame) else { return }
 
         if isCompact {

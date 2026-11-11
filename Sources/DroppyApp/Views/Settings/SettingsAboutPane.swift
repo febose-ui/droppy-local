@@ -52,7 +52,7 @@ struct AboutPane: View {
                         }
                     }
                     SButtonRow(title: "Reset panel size", help: "Return the island to its default size.", button: "Reset") {
-                        UserDefaults.standard.removeObject(forKey: "settings.shelf.size")
+                        UserDefaults.droppy.removeObject(forKey: "settings.shelf.size")
                         model.show("Panel size reset")
                     }
                     SButtonRow(title: "Hard reset", help: "Put every setting in this window back to its default.", button: "Reset…") { confirmReset = true }
@@ -114,16 +114,16 @@ struct AboutPane: View {
 enum SettingsTransfer {
     enum Failure: Error { case notSettings }
 
-    static func currentValues(in defaults: UserDefaults = .standard) -> [String: Any] {
+    static func currentValues(in defaults: UserDefaults = .droppy) -> [String: Any] {
         defaults.dictionaryRepresentation().filter { $0.key.hasPrefix("settings.") }
     }
 
-    static func export(to url: URL, defaults: UserDefaults = .standard) throws {
+    static func export(to url: URL, defaults: UserDefaults = .droppy) throws {
         let data = try JSONSerialization.data(withJSONObject: currentValues(in: defaults), options: [.prettyPrinted, .sortedKeys])
         try data.write(to: url, options: .atomic)
     }
 
-    static func importSettings(from url: URL, defaults: UserDefaults = .standard) throws {
+    static func importSettings(from url: URL, defaults: UserDefaults = .droppy) throws {
         let data = try Data(contentsOf: url)
         guard let values = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Failure.notSettings }
         let settings = values.filter { $0.key.hasPrefix("settings.") }
@@ -134,7 +134,7 @@ enum SettingsTransfer {
         for (key, value) in settings { defaults.set(value, forKey: key) }
     }
 
-    static func reset(in defaults: UserDefaults = .standard) {
+    static func reset(in defaults: UserDefaults = .droppy) {
         for key in currentValues(in: defaults).keys { defaults.removeObject(forKey: key) }
     }
 }

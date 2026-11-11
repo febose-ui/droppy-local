@@ -17,7 +17,7 @@ struct IslandCompactPill: View {
     @ObservedObject private var stats = SystemStatsService.shared
     @ObservedObject private var live = LiveActivityCenter.shared
     @ObservedObject private var agents = AgentMonitor.shared
-    @AppStorage("settings.live.agents") private var showAgents = true
+    @AppStorage("settings.live.agents", store: .droppy) private var showAgents = true
     @State private var pillHovering = false
 
     var body: some View {

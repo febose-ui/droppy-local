@@ -6,7 +6,7 @@ import Foundation
 enum StudyEnhancedStorage {
     /// The local-storage databases for StudyEnhanced's app bundles.
     static func databasePaths() -> [String] {
-        let base = FileManager.default.homeDirectoryForCurrentUser
+        let base = AppRuntime.home
             .appendingPathComponent("Library/WebKit")
         let roots = [
             base.appendingPathComponent("local.ops.studyenhanced/WebsiteData/Default"),

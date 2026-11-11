@@ -151,7 +151,7 @@ final class ShortcutCenter: ObservableObject {
     private let defaults: UserDefaults
     private var isSuspended = false
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .droppy) {
         self.defaults = defaults
         combos = Self.load(from: defaults)
     }
@@ -198,6 +198,7 @@ final class ShortcutCenter: ObservableObject {
     }
 
     func registerAll() {
+        guard !AppRuntime.isIsolated else { return }
         guard !isSuspended else { return }
         hotKeys.unregisterAll()
         var failed: Set<ShortcutAction> = []

@@ -42,7 +42,7 @@ final class LiveActivityCenter: ObservableObject {
     }
 
     func start() {
-        guard !isStarted else { return }
+        guard !AppRuntime.isIsolated, !isStarted else { return }
         isStarted = true
         watchNetwork()
         watchCapsLock()
@@ -92,7 +92,7 @@ final class LiveActivityCenter: ObservableObject {
     /// Which island shows the short overlays, from "Show compact HUDs on".
     func isShown(on screen: NSScreen) -> Bool {
         guard current != nil else { return false }
-        switch UserDefaults.standard.string(forKey: "settings.live.hudDisplay") ?? "Under pointer" {
+        switch UserDefaults.droppy.string(forKey: "settings.live.hudDisplay") ?? "Under pointer" {
         case "Main display": return screen == NSScreen.screens.first
         case "All displays": return true
         default:
@@ -103,7 +103,7 @@ final class LiveActivityCenter: ObservableObject {
 
     /// A normal-layer window covering the whole display is a fullscreen app.
     private var hiddenByFullscreen: Bool {
-        guard (UserDefaults.standard.string(forKey: "settings.live.fullscreen") ?? "Hide all") == "Hide all",
+        guard (UserDefaults.droppy.string(forKey: "settings.live.fullscreen") ?? "Hide all") == "Hide all",
               let screen = NSScreen.main else { return false }
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         return windows.contains { window in
@@ -211,7 +211,7 @@ final class LiveActivityCenter: ObservableObject {
     private func driveMounted(_ url: URL) {
         let values = try? url.resourceValues(forKeys: [.volumeIsEjectableKey, .volumeIsRemovableKey, .volumeLocalizedNameKey, .volumeIsInternalKey])
         guard values?.volumeIsEjectable == true || values?.volumeIsRemovable == true || values?.volumeIsInternal == false else { return }
-        let duration = Double((UserDefaults.standard.string(forKey: "settings.live.driveDuration") ?? "6s").dropLast()) ?? 6
+        let duration = Double((UserDefaults.droppy.string(forKey: "settings.live.driveDuration") ?? "6s").dropLast()) ?? 6
         post("drives", symbol: "externaldrive.fill", tint: "#FFB020", title: values?.volumeLocalizedName ?? url.lastPathComponent, ejectVolume: url, duration: duration)
     }
 

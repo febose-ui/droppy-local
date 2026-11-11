@@ -14,7 +14,9 @@ struct QueuedTrack: Identifiable, Equatable {
 /// Only queries an app that is already running, because `tell application` would launch it.
 @MainActor
 final class NowPlayingService: ObservableObject {
-    static let shared = NowPlayingService()
+    static let shared = AppRuntime.isIsolated
+        ? NowPlayingService(playersProvider: { [] }, scriptExecutor: { _, done in done(nil) })
+        : NowPlayingService()
 
     @Published private(set) var trackName = "Nothing playing"
     @Published private(set) var artistName = "Open Music or Spotify"

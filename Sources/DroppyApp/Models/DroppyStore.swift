@@ -107,7 +107,7 @@ final class DroppyStore: ObservableObject {
 
     var accentColor: Color { DroppyPalette.color(accentHex) }
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .droppy) {
         self.defaults = defaults
         soundEnabled = defaults.object(forKey: "soundEnabled") as? Bool ?? true
         focusSoundEnabled = defaults.object(forKey: "focusSoundEnabled") as? Bool ?? true

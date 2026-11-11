@@ -62,8 +62,8 @@ enum FileActions {
         case .mail: NSSharingService(named: .composeEmail)?.perform(withItems: urls)
         case .messages: NSSharingService(named: .composeMessage)?.perform(withItems: urls)
         case .copy:
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.writeObjects(urls as [NSURL])
+            AppRuntime.clipboard.clearContents()
+            AppRuntime.clipboard.writeObjects(urls as [NSURL])
         case .reveal: NSWorkspace.shared.activateFileViewerSelecting(urls)
         case .trash: NSWorkspace.shared.recycle(urls)
         case .convert: Task { await convert(urls) }
@@ -95,8 +95,8 @@ enum FileActions {
         }
         let text = pieces.joined(separator: "\n\n")
         if SettingsKey.bool("settings.general.autoOCR", default: false) {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
+            AppRuntime.clipboard.clearContents()
+            AppRuntime.clipboard.setString(text, forType: .string)
             LiveActivityCenter.shared.announce("Text copied", symbol: "text.viewfinder", tint: "#34D399")
         } else {
             ClipboardService.shared.addItem(ClipboardItem(type: .all, text: text, detail: "Text from image"))
@@ -153,7 +153,7 @@ enum FileConverter {
 
         @MainActor
         static var current: Settings {
-            let defaults = UserDefaults.standard
+            let defaults = UserDefaults.droppy
             var settings = Settings()
             settings.format = ImageFormat(rawValue: defaults.string(forKey: SettingsKey.convertFormat) ?? "") ?? .png
             settings.quality = SettingsKey.double(SettingsKey.convertQuality, default: 0.85)

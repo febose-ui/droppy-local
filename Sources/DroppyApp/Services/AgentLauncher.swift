@@ -11,7 +11,7 @@ enum AgentLauncher {
         case .t3: ["T3 Code (Nightly).app", "T3 Code (Beta).app", "T3 Code.app"]
         case .grok: ["Grok Bot Local.app"]
         }
-        return names.flatMap { ["/Applications/" + $0, FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/" + $0).path] }
+        return names.flatMap { ["/Applications/" + $0, AppRuntime.home.appendingPathComponent("Applications/" + $0).path] }
     }
 
     static func applicationPath(for tool: AgentSession.Tool, exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> String? {

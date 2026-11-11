@@ -109,7 +109,7 @@ struct DropletLiveRow: View {
         self.subtitle = subtitle
         self.symbol = symbol
         self.tint = tint
-        _isOn = AppStorage(wrappedValue: false, "settings.live.droplet.\(title)")
+        _isOn = AppStorage(wrappedValue: false, "settings.live.droplet.\(title)", store: .droppy)
     }
 
     var body: some View {

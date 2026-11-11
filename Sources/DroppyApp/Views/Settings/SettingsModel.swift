@@ -199,15 +199,15 @@ enum SettingsKey {
     static let clipboardShelfMenu = "settings.clipboard.locationShelf"
 
     static func bool(_ key: String, default fallback: Bool) -> Bool {
-        UserDefaults.standard.object(forKey: key) as? Bool ?? fallback
+        UserDefaults.droppy.object(forKey: key) as? Bool ?? fallback
     }
 
     static func double(_ key: String, default fallback: Double) -> Double {
-        UserDefaults.standard.object(forKey: key) as? Double ?? fallback
+        UserDefaults.droppy.object(forKey: key) as? Double ?? fallback
     }
 
     /// App lists are one bundle identifier per line, so `@AppStorage` can hold them.
-    static func bundleIDs(_ key: String, defaults: UserDefaults = .standard) -> [String] {
+    static func bundleIDs(_ key: String, defaults: UserDefaults = .droppy) -> [String] {
         (defaults.string(forKey: key) ?? "").split(separator: "\n").map(String.init)
     }
 
@@ -215,7 +215,7 @@ enum SettingsKey {
     static var islandSpringResponse: Double { springResponse(forKey: shelfAnimationSpeed) }
 
     static func springResponse(forKey key: String) -> Double {
-        switch (UserDefaults.standard.object(forKey: key) as? Int) ?? 1 {
+        switch (UserDefaults.droppy.object(forKey: key) as? Int) ?? 1 {
         case 0: 0.55
         case 2: 0.26
         case 3: 0.18

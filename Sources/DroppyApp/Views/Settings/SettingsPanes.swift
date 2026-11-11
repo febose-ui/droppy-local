@@ -10,9 +10,9 @@ let shortcutsHelp = "Choose the key combinations for this."
 struct GeneralPane: View {
     @ObservedObject var store: DroppyStore
     @EnvironmentObject private var model: SettingsModel
-    @AppStorage(SettingsKey.smartExport) private var smartExport = false
-    @AppStorage(SettingsKey.smartExportFolder) private var exportFolder = ""
-    @AppStorage("settings.general.trackedFolders") private var trackedFolders = false
+    @AppStorage(SettingsKey.smartExport, store: .droppy) private var smartExport = false
+    @AppStorage(SettingsKey.smartExportFolder, store: .droppy) private var exportFolder = ""
+    @AppStorage("settings.general.trackedFolders", store: .droppy) private var trackedFolders = false
 
     var body: some View {
         SPage {

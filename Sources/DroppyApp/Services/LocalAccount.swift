@@ -12,7 +12,7 @@ final class LocalAccount: ObservableObject {
     @Published private(set) var profile: Profile?
     private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .droppy) {
         self.defaults = defaults
         profile = defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(Profile.self, from: $0) }
     }

@@ -90,8 +90,8 @@ struct NotchHUDView: View {
     var onContentHeight: ((CGFloat) -> Void)?
     var onPreferredWidth: ((CGFloat) -> Void)?
     @State private var tab: Tab = .today
-    @AppStorage("settings.shelf.enabled") private var shelfEnabled = true
-    @AppStorage("settings.shelf.fileTray") private var showFileTray = true
+    @AppStorage("settings.shelf.enabled", store: .droppy) private var shelfEnabled = true
+    @AppStorage("settings.shelf.fileTray", store: .droppy) private var showFileTray = true
     @ObservedObject private var screenshotMonitor = ScreenshotMonitorService.shared
     @State private var lastCalendarRefresh = Date.distantPast
     @State private var showAllHomework = false

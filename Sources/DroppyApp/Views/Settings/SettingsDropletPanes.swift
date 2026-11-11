@@ -30,7 +30,7 @@ struct AudioControlPane: View {
 
 struct ConverterPane: View {
     @EnvironmentObject private var model: SettingsModel
-    @AppStorage(SettingsKey.convertFormat) private var format = FileConverter.ImageFormat.png.rawValue
+    @AppStorage(SettingsKey.convertFormat, store: .droppy) private var format = FileConverter.ImageFormat.png.rawValue
     @State private var isTargeted = false
 
     var body: some View {

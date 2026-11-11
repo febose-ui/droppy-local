@@ -11,8 +11,8 @@ final class FileDragState: ObservableObject {
 /// drop on one to act on the files instead of keeping them.
 struct QuickActionsBar: View {
     @ObservedObject private var drag = FileDragState.shared
-    @AppStorage("settings.general.quickActions") private var isEnabled = true
-    @AppStorage(QuickAction.storageKey) private var stored = QuickAction.serialize(QuickAction.defaultTiles)
+    @AppStorage("settings.general.quickActions", store: .droppy) private var isEnabled = true
+    @AppStorage(QuickAction.storageKey, store: .droppy) private var stored = QuickAction.serialize(QuickAction.defaultTiles)
 
     var body: some View {
         let tiles = QuickAction.parse(stored)
@@ -52,7 +52,7 @@ private struct QuickActionTile: View {
 
 /// General pane's editor, in the same capsule the tiles appear in.
 struct QuickTilesEditor: View {
-    @AppStorage(QuickAction.storageKey) private var stored = QuickAction.serialize(QuickAction.defaultTiles)
+    @AppStorage(QuickAction.storageKey, store: .droppy) private var stored = QuickAction.serialize(QuickAction.defaultTiles)
 
     private var tiles: [QuickAction] { QuickAction.parse(stored) }
 
