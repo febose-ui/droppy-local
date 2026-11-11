@@ -25,9 +25,7 @@ struct ShelfWidgetsPage: View {
             if let onOpen {
                 tile("Schedule", symbol: NotchHUDView.Tab.today.icon, colors: ["#FBBF24", "#D97706"]) { onOpen(.today) }
                 tile("Homework", symbol: NotchHUDView.Tab.homework.icon, colors: ["#34D399", "#0F766E"]) { onOpen(.homework) }
-                tile("Focus", symbol: NotchHUDView.Tab.focus.icon, colors: ["#F472B6", "#BE185D"]) { onOpen(.focus) }
                 tile("Notes", symbol: NotchHUDView.Tab.notes.icon, colors: ["#FACC15", "#A16207"]) { onOpen(.notes) }
-                tile("Stats", symbol: NotchHUDView.Tab.stats.icon, colors: ["#A78BFA", "#6D28D9"]) { onOpen(.stats) }
                 tile("Agents", symbol: NotchHUDView.Tab.agents.icon, colors: ["#22D3EE", "#0E7490"]) { onOpen(.agents) }
             }
         }

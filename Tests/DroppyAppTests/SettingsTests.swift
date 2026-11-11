@@ -177,9 +177,11 @@ final class SettingsTests: XCTestCase {
     }
 
     func testCatalogMatchesRecordedCounts() {
-        XCTAssertEqual(DropletCatalog.all.count, 49)
-        XCTAssertEqual(DropletCatalog.all.filter { $0.author == .droppy }.count, 31)
-        XCTAssertEqual(Set(DropletCatalog.all.map(\.name)).count, 49)
+        // The recording's 49, less Pomodoro and System Stats (removed with their pages, NotchAgent Pass 1).
+        XCTAssertEqual(DropletCatalog.all.count, 47)
+        XCTAssertEqual(DropletCatalog.all.filter { $0.author == .droppy }.count, 29)
+        XCTAssertEqual(Set(DropletCatalog.all.map(\.name)).count, 47)
+        XCTAssertFalse(DropletCatalog.all.contains { ["Pomodoro", "System Stats"].contains($0.name) })
     }
 
     func testCompactInstallCounts() {

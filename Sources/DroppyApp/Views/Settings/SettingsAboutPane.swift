@@ -33,7 +33,6 @@ struct AboutPane: View {
                         .frame(height: 50)
                     }
                     value("App updates", "Manual", help: "Install a new local build to update this app.")
-                    value("Local droplets", "Manual import", help: "Import an updated JSON package from the Droplet Store.")
                 }
             }
             SSection(title: "Privacy") {

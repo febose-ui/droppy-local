@@ -25,7 +25,7 @@ final class HomeQueueState: ObservableObject {
 
 /// The first page, laid out like Droppy's Now Playing: artwork and waveform,
 /// the scrubber, then queue, transport and output on one row. Under it sits the
-/// day (lesson, homework, focus), or Playing Next while the queue is open.
+/// day (lesson, homework, agents), or Playing Next while the queue is open.
 struct ShelfHomePage: View {
     let accent: Color
     let store: DroppyStore?
@@ -285,7 +285,7 @@ struct PlayingNextList: View {
     }
 }
 
-/// Lesson, homework and focus on Home. Each one opens its full page.
+/// Lesson, homework and agents on Home. Each one opens its full page.
 struct HomeDayStrip: View {
     @ObservedObject var store: DroppyStore
     let onOpen: (NotchHUDView.Tab) -> Void
@@ -296,7 +296,7 @@ struct HomeDayStrip: View {
             HStack(alignment: .top, spacing: 14) {
                 lesson(at: context.date)
                 homework
-                HomeFocusBlock { onOpen(.focus) }
+                HomeAgentsBlock { onOpen(.agents) }
             }
         }
     }
@@ -322,19 +322,22 @@ struct HomeDayStrip: View {
     }
 }
 
-/// Apart from the strip so the focus tick only redraws this.
-struct HomeFocusBlock: View {
+/// Apart from the strip so agent polls only redraw this.
+struct HomeAgentsBlock: View {
     let action: () -> Void
-    @ObservedObject private var pomodoro = PomodoroTimer.shared
+    @ObservedObject private var monitor = AgentMonitor.shared
+    @ObservedObject private var hub = AgentHub.shared
 
     var body: some View {
-        HomeBlock(
-            label: "Focus",
-            tint: pomodoro.isRunning ? DroppyUI.mint : nil,
-            value: pomodoro.isRunning ? islandClock(pomodoro.remaining) : "Ready",
-            detail: pomodoro.isRunning ? "In session" : "Start a session",
-            action: action
-        )
+        let working = monitor.sessions.filter(\.isWorking)
+        if let waiting = hub.pending.first {
+            HomeBlock(label: "Agents", tint: DroppyUI.amber, value: "Approve \(waiting.request.tool)",
+                      detail: "\(waiting.request.agentType.shortName) is waiting", action: action)
+        } else {
+            HomeBlock(label: "Agents", tint: working.isEmpty ? nil : AgentDisplayState.running.tint,
+                      value: working.isEmpty ? "None running" : "\(working.count) running",
+                      detail: working.first?.task ?? "Claude Code, Codex, T3", action: action)
+        }
     }
 }
 

@@ -47,7 +47,6 @@ struct LiveActivitiesPane: View {
             SSection(title: "Droplets") {
                 SCard {
                     droplet("Meetings", "Call time and live audio", "phone.fill", Color(hex: "#30D158"))
-                    droplet("Pomodoro", "Focus and break countdown", "clock.fill", .white)
                     droplet("Calendar", "How far through an event you are", "calendar", Color(hex: "#FF453A"))
                     droplet("Notifications", "Alerts as they arrive", "bell.fill", Color(hex: "#FF453A"))
                     droplet("High Alert", "While the Mac is kept awake", "cup.and.saucer.fill", Color(hex: "#FF9F0A"))

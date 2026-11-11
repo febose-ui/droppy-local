@@ -18,7 +18,6 @@ enum SnapshotRenderer {
         let previewDefaults = UserDefaults(suiteName: previewDomain)!
         previewDefaults.removePersistentDomain(forName: previewDomain)
         defer { previewDefaults.removePersistentDomain(forName: previewDomain) }
-        LocalDroplets.shared.seedForPreview([LocalDroplet(version: 1, id: "study-links", name: "Study links", author: "Local example", rows: [.init(label: "Revision", value: "Open reference", link: "https://example.com")])])
         let store = DroppyStore(defaults: previewDefaults)
         let accountModel = SettingsModel()
         render(LocalAccountPane().environmentObject(accountModel).preferredColorScheme(.dark), size: CGSize(width: 704, height: 900), to: url.appendingPathComponent("settings-local-account.png"))
@@ -100,22 +99,6 @@ enum SnapshotRenderer {
             to: url.appendingPathComponent("notch-compact-agents.png")
         )
         island.isExpanded = true
-
-        // Render newly added tool and screenshot views
-        for tool in NotchHUDView.ToolView.allCases {
-            let filename: String
-            switch tool {
-            case .timer: filename = "notch-timer.png"
-            case .pomodoro: filename = "notch-pomodoro-ruler.png"
-            case .stats: filename = "notch-system-stats.png"
-            case .agents: filename = "notch-agents.png"
-            }
-            render(
-                NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTool: tool),
-                size: notchSize(),
-                to: url.appendingPathComponent(filename)
-            )
-        }
 
         // Aria-style agents: hook sessions, an approval card, an overlap and a replay.
         let t = agentsNow
@@ -450,13 +433,6 @@ enum SnapshotRenderer {
             size: notchSize(),
             to: url.appendingPathComponent("notch-homework-revision.png")
         )
-        PomodoroTimer.shared.startRevising("Maths")
-        render(
-            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .focus),
-            size: notchSize(),
-            to: url.appendingPathComponent("notch-focus-revision.png")
-        )
-        PomodoroTimer.shared.reset()
 
         let model = FloatingPlayerModel()
         render(FloatingPlayerView(model: model), size: PlayerSize.player.contentSize, to: url.appendingPathComponent("player.png"))

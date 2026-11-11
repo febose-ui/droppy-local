@@ -12,7 +12,6 @@ struct IslandCompactPill: View {
     var onOpenAgents: () -> Void = {}
     let onOpenNotes: () -> Void
     @ObservedObject private var player = NowPlayingService.shared
-    @ObservedObject private var pomodoro = PomodoroTimer.shared
     @ObservedObject private var calendar = CalendarService.shared
     @ObservedObject private var stats = SystemStatsService.shared
     @ObservedObject private var live = LiveActivityCenter.shared
@@ -39,7 +38,7 @@ struct IslandCompactPill: View {
             let rightID = approval != nil ? "approvalKeys"
                 : activity != nil ? "live\(activity!.id)"
                 : agentsLead && player.isPlaying ? "music"
-                : pomodoro.isRunning ? "focus" : "cal"
+                : "cal"
 
             HStack(spacing: 0) {
                 // Left wing, in the same priority `DroppyStore.compactExtraWidth`
@@ -180,7 +179,7 @@ struct IslandCompactPill: View {
 
                 Spacer(minLength: geometry.compactFrame.width)
 
-                // Right wing: Focus timer or next calendar event / clock
+                // Right wing: next calendar event / clock
                 HStack(spacing: 6) {
                     if let approval {
                         Text("\(approval.request.agentType.shortName) \u{00B7} \(URL(fileURLWithPath: approval.request.repoPath).lastPathComponent)")
@@ -193,28 +192,6 @@ struct IslandCompactPill: View {
                         WaveformBadge(player: player, height: 9, width: 11)
                         ArtworkTile(cornerRadius: 4.5)
                             .frame(width: 14, height: 14)
-                    } else if pomodoro.isRunning {
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(store.accentColor)
-                                .frame(width: 4.5, height: 4.5)
-                            Text(islandClock(pomodoro.remaining))
-                                .font(DroppyUI.font(9.5, .semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(.white)
-                        }
-                        Button {
-                            pomodoro.pause()
-                        } label: {
-                            Image(systemName: "pause.fill")
-                                .font(.system(size: 7.5, weight: .bold))
-                                .foregroundStyle(.white)
-                                .frame(width: 15, height: 15)
-                                .background(store.accentColor.opacity(0.6), in: Circle())
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(DroppyPressStyle())
-                        .help("Pause focus timer")
                     } else {
                         TimelineView(.periodic(from: .now, by: 60)) { context in
                             HStack(spacing: 6) {

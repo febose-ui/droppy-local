@@ -1,34 +1,27 @@
 import SwiftUI
 
 /// A notch-first island: a pill that hugs the camera housing and a small panel
-/// that opens just beneath it. Calendar, player and droplets — no app window.
+/// that opens just beneath it. Agents, schedule, notes, music and clips — no app window.
 struct NotchHUDView: View {
-    /// Declaration order is the tab strip's left-to-right order.
     /// Declaration order is pager order. Agents leads, ahead of the shelf.
     enum Tab: String, CaseIterable, Identifiable {
         case agents
         case today
         case homework
-        case focus
         case notes
         case home
         case clipboard
-        case stats
-        case droplets
         case shelf
 
         var id: String { rawValue }
 
         var icon: String {
             switch self {
-            case .droplets: "puzzlepiece.extension.fill"
             case .shelf: "tray.fill"
             case .today: "calendar"
-            case .focus: "timer"
             case .home: "music.note"
             case .homework: "checklist"
             case .notes: "note.text"
-            case .stats: "gauge.with.dots.needle.bottom.50percent"
             case .agents: "sparkles"
             case .clipboard: "doc.on.clipboard.fill"
             }
@@ -36,14 +29,11 @@ struct NotchHUDView: View {
 
         var shortLabel: String {
             switch self {
-            case .droplets: "Droplets"
             case .shelf: "Shelf"
             case .today: "Schedule"
-            case .focus: "Focus"
             case .home: "Music"
             case .homework: "Homework"
             case .notes: "Notes"
-            case .stats: "Stats"
             case .agents: "Agents"
             case .clipboard: "Clips"
             }
@@ -51,14 +41,11 @@ struct NotchHUDView: View {
 
         var label: String {
             switch self {
-            case .droplets: "Droplets"
             case .shelf: "Shelf"
             case .today: "Schedule"
-            case .focus: "Focus & Pomodoro"
             case .home: "Now Playing"
             case .homework: "Homework & Tasks"
             case .notes: "Notes & To-dos"
-            case .stats: "System Stats"
             case .agents: "Agents"
             case .clipboard: "Clipboard History"
             }
@@ -71,15 +58,6 @@ struct NotchHUDView: View {
         case agents
         case shelf(ShelfPage)
         case page(Tab)
-    }
-
-    enum ToolView: String, CaseIterable, Identifiable {
-        case timer = "Timer"
-        case pomodoro = "Pomodoro"
-        case stats = "System Stats"
-        case agents = "Agents"
-
-        var id: String { rawValue }
     }
 
     @ObservedObject var store: DroppyStore
@@ -98,7 +76,7 @@ struct NotchHUDView: View {
     @State private var lastCalendarRefresh = Date.distantPast
     @State private var showAllHomework = false
 
-    init(store: DroppyStore, island: IslandState, screenModel: IslandScreenModel, onExpand: @escaping (Bool) -> Void, initialTab: Tab = .today, initialTool: ToolView? = nil, initialClipboard: Bool = false, onContentHeight: ((CGFloat) -> Void)? = nil, onPreferredWidth: ((CGFloat) -> Void)? = nil) {
+    init(store: DroppyStore, island: IslandState, screenModel: IslandScreenModel, onExpand: @escaping (Bool) -> Void, initialTab: Tab = .today, initialClipboard: Bool = false, onContentHeight: ((CGFloat) -> Void)? = nil, onPreferredWidth: ((CGFloat) -> Void)? = nil) {
         self.store = store
         self.island = island
         self.screenModel = screenModel
@@ -107,15 +85,6 @@ struct NotchHUDView: View {
         self.onPreferredWidth = onPreferredWidth
         if initialClipboard {
             _tab = State(initialValue: .clipboard)
-        } else if let initialTool {
-            switch initialTool {
-            case .timer, .pomodoro:
-                _tab = State(initialValue: .focus)
-            case .stats:
-                _tab = State(initialValue: .stats)
-            case .agents:
-                _tab = State(initialValue: .agents)
-            }
         } else {
             _tab = State(initialValue: initialTab)
         }
@@ -311,10 +280,6 @@ struct NotchHUDView: View {
                 }
                 island.lastInteraction = Date()
             })
-        case .focus:
-            IslandPomodoroDetailView(store: store)
-        case .droplets:
-            IslandLocalDropletsView()
         case .agents:
             IslandAgentsView(island: island)
         case .home:
@@ -323,8 +288,6 @@ struct NotchHUDView: View {
             homeworkPanel
         case .notes:
             IslandNotesView(store: store, island: island)
-        case .stats:
-            IslandSystemStatsView()
         case .clipboard:
             IslandClipboardView(clipboard: .shared, island: island)
         case .shelf:

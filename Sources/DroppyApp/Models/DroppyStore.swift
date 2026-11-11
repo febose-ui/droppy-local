@@ -10,9 +10,6 @@ final class DroppyStore: ObservableObject {
     @Published var soundEnabled: Bool {
         didSet { defaults.set(soundEnabled, forKey: "soundEnabled") }
     }
-    @Published var focusSoundEnabled: Bool {
-        didSet { defaults.set(focusSoundEnabled, forKey: "focusSoundEnabled") }
-    }
     @Published var accentHex: String {
         didSet { defaults.set(accentHex, forKey: "accentHex") }
     }
@@ -113,7 +110,6 @@ final class DroppyStore: ObservableObject {
     init(defaults: UserDefaults = .droppy) {
         self.defaults = defaults
         soundEnabled = defaults.object(forKey: "soundEnabled") as? Bool ?? true
-        focusSoundEnabled = defaults.object(forKey: "focusSoundEnabled") as? Bool ?? true
         menuIcon = IslandMenuIcon(rawValue: defaults.string(forKey: "islandMenuIcon") ?? "") ?? .stack
         showPinnedNote = defaults.object(forKey: "showPinnedNote") as? Bool ?? true
         hoverToExpand = defaults.object(forKey: "hoverToExpand") as? Bool ?? true

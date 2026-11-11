@@ -44,7 +44,7 @@ final class BackgroundTicker: @unchecked Sendable {
 /// App Nap throttles a background app's timers, which made hovering the notch
 /// feel dead. Rather than turning it off for the whole run, the app holds it
 /// off only while something needs prompt timers: the pointer near a notch, an
-/// open island, a running focus session. When nothing does, App Nap is back.
+/// open island. When nothing does, App Nap is back.
 @MainActor
 final class NapGate {
     static let shared = NapGate()

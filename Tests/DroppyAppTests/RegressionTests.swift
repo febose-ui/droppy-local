@@ -62,163 +62,6 @@ final class RegressionTests: XCTestCase {
         XCTAssertEqual(DroppyStore(defaults: defaults).accentHex, "#FF0000")
     }
 
-    @MainActor
-    func testFocusPauseResumeUsesWallClock() {
-        let (name, defaults) = TestDefaults.make()
-        defer { defaults.removePersistentDomain(forName: name) }
-        var date = Date(timeIntervalSince1970: 1000)
-        let timer = PomodoroTimer(now: { date }, defaults: defaults, playAlarm: {})
-        timer.toggle()
-        timer.start() // Repeated start must not restart the deadline.
-        date.addTimeInterval(12)
-        timer.toggle()
-        XCTAssertFalse(timer.isRunning)
-        XCTAssertEqual(timer.remaining, 1488, accuracy: 0.01)
-        date.addTimeInterval(100)
-        timer.toggle()
-        date.addTimeInterval(3)
-        timer.tick()
-        XCTAssertEqual(timer.remaining, 1485, accuracy: 0.01)
-        timer.reset()
-        XCTAssertEqual(timer.remaining, 1500)
-        XCTAssertFalse(timer.isRunning)
-    }
-
-    @MainActor
-    func testFocusAddTimeAndLengthsPersist() {
-        let (name, defaults) = TestDefaults.make()
-        defer { defaults.removePersistentDomain(forName: name) }
-        var date = Date(timeIntervalSince1970: 1000)
-        let timer = PomodoroTimer(now: { date }, defaults: defaults, playAlarm: {})
-
-        // Idle and untouched: a new length applies immediately and is saved.
-        timer.setMinutes(45, for: .focus)
-        XCTAssertEqual(timer.remaining, 2700)
-        XCTAssertEqual(PomodoroTimer(now: { date }, defaults: defaults, playAlarm: {}).remaining, 2700)
-
-        // Adding time while running moves the deadline and the ring's total.
-        timer.start()
-        date.addTimeInterval(700)
-        timer.addTime(300)
-        XCTAssertEqual(timer.remaining, 2300, accuracy: 0.01)
-        XCTAssertEqual(timer.total, 3000)
-        date.addTimeInterval(100)
-        timer.tick()
-        XCTAssertEqual(timer.remaining, 2200, accuracy: 0.01)
-        XCTAssertEqual(timer.progress, 800.0 / 3000, accuracy: 0.001)
-
-        // Changing the length mid-session leaves the running session alone.
-        timer.setMinutes(15, for: .focus)
-        XCTAssertEqual(timer.remaining, 2200, accuracy: 0.01)
-        timer.reset()
-        XCTAssertEqual(timer.remaining, 900)
-
-        // Capped at three hours.
-        timer.addTime(100 * 60 * 60)
-        XCTAssertEqual(timer.remaining, PomodoroTimer.maximumDuration)
-    }
-
-    @MainActor
-    func testFocusSleepCompletionAlarmsOnceAndSwitchesPhase() {
-        let (name, defaults) = TestDefaults.make()
-        defer { defaults.removePersistentDomain(forName: name) }
-        var date = Date(timeIntervalSince1970: 1000)
-        var alarms = 0
-        let timer = PomodoroTimer(now: { date }, defaults: defaults, playAlarm: { alarms += 1 })
-        timer.start()
-        date.addTimeInterval(3000)
-        timer.tick()
-        timer.tick()
-        XCTAssertEqual(alarms, 1)
-        XCTAssertEqual(timer.phase, .rest)
-        XCTAssertEqual(timer.remaining, 300)
-        XCTAssertFalse(timer.isRunning)
-        timer.skip()
-        XCTAssertEqual(timer.phase, .focus)
-        XCTAssertEqual(timer.remaining, 1500)
-        XCTAssertEqual(timer.progress, 0)
-    }
-
-    @MainActor
-    func testRunningRevisionSessionRecoversOriginalDeadlineAndAddedTime() {
-        let (name, defaults) = TestDefaults.make()
-        defer { defaults.removePersistentDomain(forName: name) }
-        var date = Date(timeIntervalSince1970: 1000)
-        var original: PomodoroTimer? = PomodoroTimer(now: { date }, defaults: defaults, playAlarm: {})
-        original?.startRevising("Maths")
-        date.addTimeInterval(100)
-        original?.addTime(300)
-        original = nil // Quit without pausing or taking another tick.
-        date.addTimeInterval(200)
-
-        let restored = PomodoroTimer(now: { date }, defaults: defaults, playAlarm: {})
-        XCTAssertTrue(restored.isRunning)
-        XCTAssertEqual(restored.phase, .focus)
-        XCTAssertEqual(restored.revisionSubject, "Maths")
-        XCTAssertEqual(restored.total, 1800)
-        XCTAssertEqual(restored.remaining, 1500, accuracy: 0.01)
-        date.addTimeInterval(60)
-        restored.tick()
-        XCTAssertEqual(restored.remaining, 1440, accuracy: 0.01)
-        restored.pause()
-    }
-
-    @MainActor
-    func testPausedRestSessionAndResetSurviveRestart() {
-        let (name, defaults) = TestDefaults.make()
-        defer { defaults.removePersistentDomain(forName: name) }
-        var date = Date(timeIntervalSince1970: 1000)
-        let original = PomodoroTimer(now: { date }, defaults: defaults, playAlarm: {})
-        original.skip()
-        original.start()
-        date.addTimeInterval(75)
-        original.pause()
-        date.addTimeInterval(3600)
-
-        let restored = PomodoroTimer(now: { date }, defaults: defaults, playAlarm: {})
-        XCTAssertFalse(restored.isRunning)
-        XCTAssertEqual(restored.phase, .rest)
-        XCTAssertEqual(restored.remaining, 225, accuracy: 0.01)
-        XCTAssertEqual(restored.total, 300)
-        restored.reset()
-        let reset = PomodoroTimer(now: { date }, defaults: defaults, playAlarm: {})
-        XCTAssertEqual(reset.remaining, 300)
-        XCTAssertEqual(reset.progress, 0)
-    }
-
-    @MainActor
-    func testExpiredSessionRecoversToNextPhaseWithoutOldAlarm() {
-        let (name, defaults) = TestDefaults.make()
-        defer { defaults.removePersistentDomain(forName: name) }
-        var date = Date(timeIntervalSince1970: 1000)
-        var original: PomodoroTimer? = PomodoroTimer(now: { date }, defaults: defaults, playAlarm: {})
-        original?.startRevising("Geography")
-        original = nil
-        date.addTimeInterval(86400)
-        var alarms = 0
-        let restored = PomodoroTimer(now: { date }, defaults: defaults, playAlarm: { alarms += 1 })
-        restored.tick()
-        XCTAssertEqual(alarms, 0)
-        XCTAssertFalse(restored.isRunning)
-        XCTAssertEqual(restored.phase, .rest)
-        XCTAssertEqual(restored.remaining, 300)
-        XCTAssertNil(restored.revisionSubject)
-        XCTAssertEqual(PomodoroTimer(defaults: defaults, playAlarm: {}).phase, .rest)
-    }
-
-    @MainActor
-    func testMalformedSessionFallsBackToConfiguredFocusLength() {
-        let (name, defaults) = TestDefaults.make()
-        defer { defaults.removePersistentDomain(forName: name) }
-        defaults.set(40, forKey: "focusMinutes")
-        for json in ["broken", "{\"phase\":\"focus\",\"remaining\":900,\"total\":100}"] {
-            defaults.set(Data(json.utf8), forKey: "focusSession.v1")
-            let timer = PomodoroTimer(defaults: defaults, playAlarm: {})
-            XCTAssertEqual(timer.remaining, 2400)
-            XCTAssertFalse(timer.isRunning)
-        }
-    }
-
     func testMultidayAndMidnightCalendarBoundaries() {
         let cal = Calendar(identifier: .gregorian)
         let day = cal.startOfDay(for: Date())
@@ -607,30 +450,6 @@ final class RegressionTests: XCTestCase {
         XCTAssertEqual(service.cardsDone(for: .maths), 0)
     }
 
-    @MainActor
-    func testRevisionFocusCarriesSubjectAndClearsOnReset() {
-        let (name, defaults) = TestDefaults.make()
-        defer { defaults.removePersistentDomain(forName: name) }
-        let timer = PomodoroTimer(now: { Date() }, defaults: defaults, playAlarm: {})
-        timer.startRevising("Maths")
-        XCTAssertEqual(timer.revisionSubject, "Maths")
-        XCTAssertTrue(timer.isRunning)
-        XCTAssertEqual(timer.phase, .focus)
-        XCTAssertEqual(timer.remaining, timer.duration(for: .focus), accuracy: 0.01)
-        timer.reset()
-        XCTAssertNil(timer.revisionSubject)
-        XCTAssertFalse(timer.isRunning)
-        XCTAssertEqual(timer.remaining, timer.duration(for: .focus), accuracy: 0.01)
-
-        // Starting from a rest phase moves the session into focus.
-        timer.skip()
-        XCTAssertEqual(timer.phase, .rest)
-        timer.startRevising("Geography")
-        XCTAssertEqual(timer.phase, .focus)
-        XCTAssertEqual(timer.revisionSubject, "Geography")
-        XCTAssertTrue(timer.isRunning)
-    }
-
     // MARK: Features 1, 6, 7 (System Stats, Stay Awake, Launch at Login & Hover Peek)
 
     @MainActor
@@ -732,37 +551,6 @@ final class RegressionTests: XCTestCase {
     }
 
     @MainActor
-    func testCompletedFocusIsLoggedForTheWeekAndStreak() {
-        let (name, defaults) = TestDefaults.make()
-        defer { defaults.removePersistentDomain(forName: name) }
-        let calendar = Calendar.current
-        // A Wednesday at 10:00 local time.
-        var date = calendar.date(from: DateComponents(year: 2026, month: 10, day: 28, hour: 10))!
-        let timer = PomodoroTimer(now: { date }, defaults: defaults, playAlarm: {})
-        XCTAssertEqual(timer.totalMinutesThisWeek, 0)
-        XCTAssertEqual(timer.focusStreakDays, 0)
-        XCTAssertEqual(timer.todayWeekIndex, 2)
-
-        timer.start()
-        date.addTimeInterval(25 * 60)
-        timer.tick()
-        XCTAssertEqual(timer.phase, .rest)
-        XCTAssertEqual(timer.weeklyFocusMinutes, [0, 0, 25, 0, 0, 0, 0])
-
-        // A finished rest is not focus time.
-        timer.start()
-        date.addTimeInterval(5 * 60)
-        timer.tick()
-        XCTAssertEqual(timer.totalMinutesThisWeek, 25)
-
-        // Next day: yesterday's session still counts toward the streak.
-        date = calendar.date(byAdding: .day, value: 1, to: date)!
-        let reloaded = PomodoroTimer(now: { date }, defaults: defaults, playAlarm: {})
-        XCTAssertEqual(reloaded.focusStreakDays, 1)
-        XCTAssertEqual(reloaded.weeklyFocusMinutes[2], 25)
-    }
-
-    @MainActor
     func testCompactWidthFollowsPillPriority() {
         let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
@@ -777,22 +565,6 @@ final class RegressionTests: XCTestCase {
         XCTAssertEqual(store.compactExtraWidth(hasPhysicalNotch: true, isPlaying: false), 320)
         store.showPinnedNote = false
         XCTAssertEqual(store.compactExtraWidth(hasPhysicalNotch: true, isPlaying: false), 168)
-    }
-
-    @MainActor
-    func testFinishedCountdownRestartsInsteadOfRingingAgain() {
-        let timer = TimerService()
-        timer.setPreset(minutes: 1)
-        timer.adjust(minutes: -1)
-        XCTAssertEqual(timer.remaining, 0)
-        timer.start()
-        XCTAssertTrue(timer.isRunning)
-        XCTAssertEqual(timer.remaining, 60)
-
-        // Switching mode stops the running countdown.
-        timer.mode = .stopwatch
-        XCTAssertFalse(timer.isRunning)
-        XCTAssertEqual(timer.remaining, 60, accuracy: 1)
     }
 
     func testBatterySymbolTracksLevel() {

@@ -17,7 +17,6 @@ final class IdleFixtureTests: XCTestCase {
         let clipboard = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
         let player = NowPlayingService(automaticallyPoll: false, playerProvider: { nil }, scriptExecutor: { _, done in done(nil) })
         let stats = SystemStatsService(batteryReader: { .init() }, cpuReader: { 0 }, memoryReader: { .init() }, startPolling: false)
-        let timer = TimerService(playAlarm: {})
         try await Task.sleep(for: .seconds(2))
         _ = FileManager.default.createFile(atPath: output, contents: nil)
         let handle = try FileHandle(forWritingTo: URL(fileURLWithPath: output))
@@ -31,6 +30,6 @@ final class IdleFixtureTests: XCTestCase {
             do { try process.run() } catch { continuation.resume(throwing: error) }
         }
         XCTAssertEqual(process.terminationStatus, 0)
-        withExtendedLifetime((clipboard, player, stats, timer)) {}
+        withExtendedLifetime((clipboard, player, stats)) {}
     }
 }

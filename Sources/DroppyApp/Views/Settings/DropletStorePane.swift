@@ -48,8 +48,6 @@ struct DropletItem: Identifiable {
         case "Calendar": .page(.today)
         case "Agents": .page(.agents)
         case "Apple Music Integration", "Spotify Integration": .page(.home)
-        case "Pomodoro": .page(.focus)
-        case "System Stats": .page(.stats)
         case "Notes": .page(.notes)
         case "Converter", "OCR": .pane(.converter)
         case "Audio Control": .unavailable
@@ -73,10 +71,8 @@ enum DropletCatalog {
         .init(name: "Notifications", blurb: "Alerts that land in the notch", symbol: "bell.fill", colors: c("#F43F4E", "#A5121F"), author: .community("V"), kind: .utility, installs: 3900),
         .init(name: "Agents", blurb: "Watch your coding agents work", symbol: "cpu.fill", colors: c("#3B3F9E", "#1C1E5C"), author: .droppy, kind: .ai, installs: 3400),
         .init(name: "Apple Music Integration", blurb: "Playback controls for Music", symbol: "music.note", colors: c("#FB5C74", "#E11D48"), author: .droppy, kind: .media, installs: 3300),
-        .init(name: "Pomodoro", blurb: "Timed focus with proper breaks", symbol: "clock.fill", colors: c("#F5F5F7", "#CFCFD4"), author: .droppy, kind: .widget, installs: 2700),
         .init(name: "Weather", blurb: "The forecast at a glance", symbol: "cloud.sun.fill", colors: c("#4FA8E8", "#2563EB"), author: .droppy, kind: .widget, installs: 2700),
         .init(name: "Spotify Integration", blurb: "Control Spotify from the notch", symbol: "waveform", colors: c("#1ED760", "#128A3E"), author: .droppy, kind: .media, installs: 2600),
-        .init(name: "System Stats", blurb: "CPU, memory and more, live", symbol: "chart.bar.fill", colors: c("#8B2FC9", "#4C1680"), author: .droppy, kind: .utility, installs: 2500),
         .init(name: "Camera", blurb: "A mirror in the notch", symbol: "video.fill", colors: c("#5BE584", "#16A34A"), author: .droppy, kind: .capture, installs: 2000),
         .init(name: "Meetings", blurb: "Mute and share without leaving your work", symbol: "phone.fill", colors: c("#5BE584", "#16A34A"), author: .community("A"), kind: .widget, installs: 2000),
         .init(name: "Mac Duo", blurb: "Lid-open sounds and animation", symbol: "book.fill", colors: dark, author: .droppy, kind: .utility, installs: 1900),
@@ -169,7 +165,6 @@ struct DropletStorePane: View {
                 .frame(height: 0)
 
                 hero
-                LocalDropletsSettings().padding(.top, 20)
                 LazyVStack(spacing: 0) {
                     ForEach(visible) { DropletRow(item: $0) }
                 }

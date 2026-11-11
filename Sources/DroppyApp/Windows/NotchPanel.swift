@@ -344,7 +344,7 @@ final class NotchPanel: NSPanel {
         case "Never": return true
         case "Always": return false
         default:
-            let busy = NowPlayingService.shared.isPlaying || PomodoroTimer.shared.isRunning
+            let busy = NowPlayingService.shared.isPlaying
                 || LiveActivityCenter.shared.isShown(on: display)
             return !busy && !island.isPanelMounted
                 && !NSMouseInRect(NSEvent.mouseLocation, compactHotZone.insetBy(dx: -40, dy: -40), false)
