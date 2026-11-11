@@ -1,6 +1,6 @@
 # Agent board
 
-**Status 2026-11-11 16:22 — T3 rows are accurate (Claude, stopped):** T3 rows say what the run is doing from its current step ("Running swift test", "Editing cart.ts"), show "Needs your approval" / "Has a question for you" while T3 waits on the owner, and turn Stuck after 10 quiet minutes (a running command never counts as stuck). Next: only if the owner asks.
+**Status 2026-11-11 18:12 — Notes pass done (Claude, stopped):** Notes has undo, SQLite storage (notes.db, v1 imported once with a backup), natural-language due dates and reminders, in-place body/checklists, reorder and a full keyboard, drop capture and Save to Notes, hand-off to Claude Code/Codex/OpenCode, search and #tags, Done times and Done this week. Commits d20bdeb…ec1804a + docs, not pushed, not installed. Next: owner review; live drag/notification/agent-start checks.
 
 ## NotchAgent vs Aria checklist (spec: docs/prompts/notchagent-aria-declutter.md)
 
@@ -30,6 +30,11 @@
 | --- | --- | --- | --- |
 
 ## Handoff log
+
+### 2026-11-11 18:12 — Claude (Notes pass, nine steps)
+- Did: `Models/IslandNote.swift`, `Services/Notes/` (NotesDatabase, NoteDates, NoteReminders, NoteCapture, NoteHandoffs), `Views/IslandNotesView.swift`, `Views/NoteEditorCard.swift`, `Views/NotesKeyReview.swift`, Schedule's NOTES DUE strip, Clips' Save to Notes, `.newNote` shortcut; AGENTS.md "Notes pass" line has the detail. Commits d20bdeb, 11e5365, 427d289, 5cbf799, 9c95206, 3db0687, daea15a, 194cc1b, ec1804a, plus the docs commit.
+- Verified: `swift test` / `swift test -c release` 231 tests each, 1 skipped, 0 failures; key harness 14/14 pass (release); owner's real store migrated read-only-checked (1 note in notes.db, backup beside it, v1 key kept, files 0600); snapshots rendered; bundle relaunched each step (not installed, not pushed).
+- Open: real drag sessions (reorder, file drops), notification delivery and the Snooze actions, starting a real agent via Terminal, DND detection is best effort from Assertions.json.
 
 ### 2026-11-11 16:22 — Claude (accurate T3 rows)
 - Did: `readT3` in `Services/AgentMonitor.swift` adds the live run's current turn item, an open runtime request (created since the run began) and its newest update (`t3LiveColumns`; falls back to the plain query if T3 lacks those tables, no retry after a timeout); `T3Step` in `Services/Agents/AgentStoreReaders.swift` turns items into words; `AgentSession.waitingFor`/`lastActivityAt`; `AgentBoard` maps them to Waiting and Stuck; `AgentListRow.doing` shows the waiting detail. Tests: `testT3StepsReadAsPlainWords`, `testT3WaitingAndQuietRunsShowWhatsReallyHappening`, `testT3LiveRunsSayWhatTheyAreDoingAndWhenTheyWaitOnYou`.
