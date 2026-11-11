@@ -7,13 +7,15 @@ import Foundation
 @MainActor
 final class HotKeyCenter {
     private var handlers: [UInt32: () -> Void] = [:]
+    /// Called when the keys are let go: hold-to-talk.
+    private var releaseHandlers: [UInt32: () -> Void] = [:]
     private var hotKeys: [EventHotKeyRef] = []
     private var eventHandler: EventHandlerRef?
     private let signature: OSType = 0x4452_5059 // "DRPY"
 
     /// Registers a shortcut; returns false if another app already owns it.
     @discardableResult
-    func register(keyCode: Int, modifiers: Int, action: @escaping () -> Void) -> Bool {
+    func register(keyCode: Int, modifiers: Int, action: @escaping () -> Void, release: (() -> Void)? = nil) -> Bool {
         installHandlerIfNeeded()
         let id = UInt32(handlers.count + 1)
         var ref: EventHotKeyRef?
@@ -28,6 +30,7 @@ final class HotKeyCenter {
         guard status == noErr, let ref else { return false }
         hotKeys.append(ref)
         handlers[id] = action
+        if let release { releaseHandlers[id] = release }
         return true
     }
 
@@ -35,13 +38,15 @@ final class HotKeyCenter {
         hotKeys.forEach { UnregisterEventHotKey($0) }
         hotKeys.removeAll()
         handlers.removeAll()
+        releaseHandlers.removeAll()
         if let eventHandler { RemoveEventHandler(eventHandler) }
         eventHandler = nil
     }
 
     private func installHandlerIfNeeded() {
         guard eventHandler == nil else { return }
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        var specs = [EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
+                     EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased))]
         let context = Unmanaged.passUnretained(self).toOpaque()
         InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
             guard let event, let context else { return OSStatus(eventNotHandledErr) }
@@ -58,8 +63,9 @@ final class HotKeyCenter {
             guard status == noErr else { return status }
             let center = Unmanaged<HotKeyCenter>.fromOpaque(context).takeUnretainedValue()
             let id = hotKeyID.id
-            onMain { center.handlers[id]?() }
+            let released = GetEventKind(event) == UInt32(kEventHotKeyReleased)
+            onMain { released ? center.releaseHandlers[id]?() : center.handlers[id]?() }
             return noErr
-        }, 1, &spec, context, &eventHandler)
+        }, 2, &specs, context, &eventHandler)
     }
 }

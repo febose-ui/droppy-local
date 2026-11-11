@@ -43,6 +43,9 @@ struct LiveActivitiesPane: View {
                     }
                 }
             }
+            SSection(title: "Ask") {
+                AskSettings()
+            }
             SSection(title: "Agent hooks") {
                 AgentHookSettings()
             }
@@ -274,5 +277,75 @@ struct AgentHookSettings: View {
             parts.append("\(agent.displayName) isn't installed on this Mac")
         }
         return parts.joined(separator: " \u{00B7} ")
+    }
+}
+
+/// Ask's AI part runs on the user's own Anthropic key (Keychain only);
+/// without one, Ask takes direct commands. Shortcuts and scripts run only
+/// when listed here.
+struct AskSettings: View {
+    @State private var keySet = AnthropicKey.isSet
+    @State private var draft = ""
+    @State private var shortcuts = AskApprovals.shortcuts()
+    @State private var scripts = AskApprovals.scripts()
+    @State private var newShortcut = ""
+
+    var body: some View {
+        VStack(spacing: 10) {
+            SCard {
+                SRow(title: "Anthropic API key", help: keySet
+                     ? "Saved in your Keychain. Requests go straight to api.anthropic.com with it; nothing else is sent anywhere."
+                     : "Optional. With your own key, Ask understands requests in your own words. Without one it takes direct commands.", height: 54) {
+                    if keySet {
+                        SSetUp(label: "Remove", name: "Anthropic API key", chevron: false) {
+                            AnthropicKey.remove(); keySet = false
+                        }
+                    } else {
+                        HStack(spacing: 6) {
+                            SecureField("sk-ant-\u{2026}", text: $draft).textFieldStyle(.roundedBorder).frame(width: 170)
+                            SSetUp(label: "Save", name: "Save key", chevron: false) {
+                                keySet = AnthropicKey.save(draft); draft = ""
+                            }
+                        }
+                    }
+                }
+            }
+            SCard {
+                ForEach(shortcuts, id: \.self) { name in
+                    SRow(title: name, help: "Shortcut Ask may run", height: 40) {
+                        SSetUp(label: "Remove", name: name, chevron: false) {
+                            shortcuts.removeAll { $0 == name }; AskApprovals.setShortcuts(shortcuts)
+                        }
+                    }
+                }
+                SRow(title: "Approved shortcuts", help: "Exact names from the Shortcuts app.", height: 44) {
+                    HStack(spacing: 6) {
+                        TextField("Shortcut name", text: $newShortcut).textFieldStyle(.roundedBorder).frame(width: 150)
+                        SSetUp(label: "Add", name: "Add shortcut", chevron: false) {
+                            let name = newShortcut.trimmingCharacters(in: .whitespaces)
+                            guard !name.isEmpty, !shortcuts.contains(name) else { return }
+                            shortcuts.append(name); AskApprovals.setShortcuts(shortcuts); newShortcut = ""
+                        }
+                    }
+                }
+            }
+            SCard {
+                ForEach(scripts.keys.sorted(), id: \.self) { name in
+                    SRow(title: name, help: (scripts[name] ?? "").replacingOccurrences(of: NSHomeDirectory(), with: "~"), height: 40) {
+                        SSetUp(label: "Remove", name: name, chevron: false) {
+                            scripts[name] = nil; AskApprovals.setScripts(scripts)
+                        }
+                    }
+                }
+                SButtonRow(title: "Approved scripts", help: "Executable files Ask may run, by name. Nothing else runs.", button: "Add script\u{2026}") {
+                    let panel = NSOpenPanel()
+                    panel.canChooseFiles = true
+                    panel.allowsMultipleSelection = false
+                    guard panel.runModal() == .OK, let url = panel.url else { return }
+                    scripts[url.deletingPathExtension().lastPathComponent] = url.path
+                    AskApprovals.setScripts(scripts)
+                }
+            }
+        }
     }
 }

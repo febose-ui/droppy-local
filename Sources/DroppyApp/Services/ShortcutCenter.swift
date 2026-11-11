@@ -95,6 +95,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
     case newBasket, gatherBaskets
     case openClipboard, pauseClipboard, clearClipboard
     case newNote
+    case holdToTalk
 
     var id: String { rawValue }
 
@@ -111,12 +112,13 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         case .pauseClipboard: "Pause or resume recording"
         case .clearClipboard: "Clear history, except pinned"
         case .newNote: "New note in the notch"
+        case .holdToTalk: "Hold to talk to Ask"
         }
     }
 
     var group: ShortcutGroup {
         switch self {
-        case .toggleIsland, .shelfNowPlaying, .floatingPlayer, .newNote: .shelf
+        case .toggleIsland, .shelfNowPlaying, .floatingPlayer, .newNote, .holdToTalk: .shelf
         case .callBasket, .closeBaskets: .basket
         case .newBasket, .gatherBaskets: .multiBasket
         case .openClipboard, .pauseClipboard, .clearClipboard: .clipboard
@@ -128,6 +130,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         case .toggleIsland: KeyCombo(keyCode: kVK_ANSI_D, modifiers: cmdKey | optionKey | controlKey)
         case .floatingPlayer: KeyCombo(keyCode: kVK_ANSI_P, modifiers: cmdKey | optionKey | controlKey)
         case .openClipboard: KeyCombo(keyCode: kVK_Space, modifiers: cmdKey | optionKey | controlKey)
+        case .holdToTalk: KeyCombo(keyCode: kVK_ANSI_A, modifiers: cmdKey | optionKey | controlKey)
         default: nil
         }
     }
@@ -146,6 +149,8 @@ final class ShortcutCenter: ObservableObject {
     @Published private(set) var refused: Set<ShortcutAction> = []
 
     var perform: (ShortcutAction) -> Void = { _ in }
+    /// The keys were let go (hold-to-talk).
+    var release: (ShortcutAction) -> Void = { _ in }
 
     private let hotKeys = HotKeyCenter()
     private let defaults: UserDefaults
@@ -203,9 +208,9 @@ final class ShortcutCenter: ObservableObject {
         hotKeys.unregisterAll()
         var failed: Set<ShortcutAction> = []
         for (action, combo) in combos {
-            let ok = hotKeys.register(keyCode: combo.keyCode, modifiers: combo.modifiers) { [weak self] in
+            let ok = hotKeys.register(keyCode: combo.keyCode, modifiers: combo.modifiers, action: { [weak self] in
                 self?.perform(action)
-            }
+            }, release: action == .holdToTalk ? { [weak self] in self?.release(action) } : nil)
             if !ok { failed.insert(action) }
         }
         refused = failed
