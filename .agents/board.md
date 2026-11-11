@@ -1,6 +1,6 @@
 # Agent board
 
-**Status 2026-11-11 12:59 — NotchAgent Pass 2 (Claude):** done: Agents first + default page, pill orbs/approval badge, socket + hook + hub, approval card, steer, replay, overlap banner (in memory). Next: laps (SQLite), away summary, then Pass 1 declutter and Pass 3 observation extras. Pass 1 has not been started.
+**Status 2026-11-11 13:12 — NotchAgent Pass 2 + Pass 4 (Claude):** done: Agents first, pill orbs/approval badge, socket + hook + hub, approval card, steer, replay, overlap banner, laps (SQLite, lanes, export), away summary. Next: Aria comparison loop, then Pass 1 declutter (not started), Pass 3 observation extras, Pass 5.
 
 ## NotchAgent vs Aria checklist (spec: docs/prompts/notchagent-aria-declutter.md)
 
@@ -11,8 +11,8 @@
 - [x] Overlap warning (two hooked agents editing one file within 30 min)
 - [x] Pill: approval badge wins; orbs + count; music on the right wing
 - [x] `/tmp/notchagent.sock` 0600 + peer uid; `bin/agent-hook`; `docs/agent-hook.md`
-- [ ] Laps: SQLite at ~/.notchagent/data.db, lanes + step-in marks, export Stats/Summary/Replay
-- [ ] "While you were gone" away summary
+- [x] Laps: SQLite at ~/.notchagent/data.db, lanes + step-in marks, export Stats/Summary/Replay (Markdown/JSON to clipboard)
+- [x] "While you were gone" away summary (banner + Live Activity; hooked agents only)
 - [ ] Hook not installed in the owner's real ~/.claude/settings.json or ~/.codex/hooks.json (owner's call)
 - [ ] Approvals don't pop the island open by themselves; the pill badge is the signal (auto-open would need a collapse hold)
 - [ ] Gemini CLI / Cursor / Copilot observation; FSEvents file-touch and child-PID watching for unhooked agents
@@ -242,3 +242,8 @@
 - Committed Codex's stopped clipboard file-group work (`687e3f2`) after debug/release 168/168 (1 skipped). Then: `5d47659` Agents first tab + default page (`NotchHUDView.openingTab`, `ShelfPanel.leadingNavItems`); `690513f` `Services/Agents/` socket server, hub, always-allow rules, redactor + `bin/agent-hook` + `docs/agent-hook.md`; `3c29d99` Aria-style Agents page (`IslandAgentsView`, `AgentBoard`), approval card, steer, replay, pill orbs/approval badge.
 - Verified: `swift test` 181 tests, 0 failures, 1 skipped, debug and release (the `5d47659` release run printed no counts; the later release runs cover it). `AgentHubTests` runs the real hook against a temporary socket (allow, deny+steer, hand back, queued steer via PostToolUse/Stop, no server → no output). Snapshots reviewed: notch-agents-approval, notch-agents-replay, notch-compact-approval, notch-compact-agents. `scripts/relaunch.sh` replaced the running /Applications copy with build/; live socket is 0600 and rejected a bad line. No approval was sent to the live notch.
 - Open: laps + away summary next; hook not installed in the real Claude/Codex configs; no live keyboard check of ↩/⇧↩/esc (owner asked agents not to drive input). `scripts/relaunch.sh`'s pkill pattern also matches /Applications/Droppy Local.app, despite its comment.
+
+### 2026-11-11 13:12 — Claude (NotchAgent laps + away)
+- `9f82e80`: `Services/Agents/LapRecorder.swift` (SQLite3, `~/.notchagent/data.db`, 0700/0600), `LapExport.swift` (Stats only / Summary / Replay, Markdown/JSON, project names only, redacted again), hub agent/hands-on minutes, commit hashes from the hook, Laps view + Agents|Laps switch, away banner + `AppDelegate.startAwayWatch`.
+- Verified: `swift test` 186 tests, 0 failures, 1 skipped, debug and release; `LapTests` covers db round trip, permissions, redaction, export levels, away summary. Snapshots reviewed: notch-agents-laps, notch-agents-away (fixed a squeezed command box). Relaunched build/; socket 0600. `~/.notchagent/` is created on the first hooked session, so it doesn't exist yet.
+- Open: Laps covers hooked sessions only (unhooked Claude/Codex aren't recorded); export copies to the clipboard (no file save); away watch ignores unhooked agents.
