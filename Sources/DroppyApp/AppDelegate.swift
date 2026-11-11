@@ -59,6 +59,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         agentMenuBarItem.onOpenSettings = { [weak self] in self?.openSettings() }
         agentMenuBarItem.start(hostItem: statusItem)
         AgentMonitor.shared.startBackgroundPolling()
+        // bin/agent-hook talks to the notch here: approvals, steers, replay.
+        if !AppRuntime.isIsolated { AgentHub.shared.startServer() }
         LyricsService.shared.start()
         NotificationCenter.default.addObserver(
             self,
@@ -201,6 +203,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        AgentHub.shared.stopServer()
         AwakeService.shared.setActive(false)
         ShortcutCenter.shared.stop()
         if SettingsKey.bool(SettingsKey.clearOnQuit, default: false) {

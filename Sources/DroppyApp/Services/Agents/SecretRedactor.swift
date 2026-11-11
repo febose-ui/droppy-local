@@ -1,0 +1,36 @@
+import Foundation
+
+/// Masks secrets before anything is kept or shown in a replay, lap or export:
+/// `export STRIPE_KEY=sk_live_…` becomes `export STRIPE_KEY=••••`.
+enum SecretRedactor {
+    static let mask = "\u{2022}\u{2022}\u{2022}\u{2022}"
+
+    private static let patterns: [NSRegularExpression] = [
+        // NAME_KEY=value, NAME_TOKEN: value, NAME_SECRET="value", NAME_PASSWORD=value
+        #"(?i)\b([A-Z0-9_]*(?:_KEY|_TOKEN|_SECRET|_PASSWORD|_PASSWD|_PWD|APIKEY|API_KEY))(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s"']+)"#,
+        // Well-known token shapes.
+        #"\bsk_(?:live|test)_[A-Za-z0-9]{8,}"#,
+        #"\b(?:rk|pk)_live_[A-Za-z0-9]{8,}"#,
+        #"\bsk-(?:ant-|proj-)?[A-Za-z0-9_\-]{16,}"#,
+        #"\bgh[pousr]_[A-Za-z0-9]{20,}"#,
+        #"\bgithub_pat_[A-Za-z0-9_]{20,}"#,
+        #"\bxox[abprs]-[A-Za-z0-9\-]{10,}"#,
+        #"\bAKIA[0-9A-Z]{16}\b"#,
+        #"\bAIza[0-9A-Za-z_\-]{30,}"#,
+        #"(?i)\bBearer\s+[A-Za-z0-9._\-]{16,}"#,
+        #"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----"#,
+    ].compactMap { try? NSRegularExpression(pattern: $0) }
+
+    static func redact(_ text: String) -> String {
+        var result = text
+        for (index, pattern) in patterns.enumerated() {
+            let range = NSRange(result.startIndex..., in: result)
+            if index == 0 {
+                result = pattern.stringByReplacingMatches(in: result, range: range, withTemplate: "$1$2\(mask)")
+            } else {
+                result = pattern.stringByReplacingMatches(in: result, range: range, withTemplate: mask)
+            }
+        }
+        return result
+    }
+}

@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Droppy NotchAgent hook for Claude Code and Codex.
+
+Reads one hook event as JSON on stdin, tells Droppy about it over the Unix
+socket at /tmp/notchagent.sock, and prints the hook's JSON answer.
+
+  agent-hook --agent claude     (Claude Code: ~/.claude/settings.json)
+  agent-hook --agent codex      (Codex: ~/.codex/hooks.json)
+
+Approval events (PermissionRequest, and PreToolUse for shell commands) block
+until you answer in the notch. If Droppy isn't running, can't be reached, or
+nobody answers in time, the hook prints nothing and the agent shows its own
+prompt as usual. It never allows anything on its own.
+
+Python 3 standard library only. See docs/agent-hook.md.
+"""
+
+import json
+import os
+import shlex
+import socket
+import sys
+import uuid
+
+SOCKET_PATH = os.environ.get("NOTCHAGENT_SOCKET", "/tmp/notchagent.sock")
+# Seconds to wait for a decision. Keep the hook's own timeout above this.
+APPROVAL_TIMEOUT = float(os.environ.get("NOTCHAGENT_TIMEOUT", "300"))
+TELEMETRY_TIMEOUT = 2.0
+
+SHELL_TOOLS = {"Bash", "shell", "exec_command", "local_shell", "container.exec"}
+EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch"}
+
+
+def agent_type(argv):
+    for index, arg in enumerate(argv):
+        if arg == "--agent" and index + 1 < len(argv):
+            return argv[index + 1].lower()
+        if arg.startswith("--agent="):
+            return arg.split("=", 1)[1].lower()
+    return os.environ.get("NOTCHAGENT_AGENT", "claude").lower()
+
+
+def command_text(tool_input):
+    """A shell command as one line, from Claude's string or Codex's argv list."""
+    if not isinstance(tool_input, dict):
+        return ""
+    command = tool_input.get("command", tool_input.get("cmd", ""))
+    if isinstance(command, list):
+        parts = [str(part) for part in command]
+        if len(parts) >= 3 and parts[0] in ("bash", "zsh", "sh") and parts[1] in ("-lc", "-c"):
+            return parts[2]
+        return shlex.join(parts)
+    return str(command or "")
+
+
+def files_of(tool_input):
+    if not isinstance(tool_input, dict):
+        return []
+    found = []
+    for key in ("file_path", "notebook_path", "path"):
+        value = tool_input.get(key)
+        if isinstance(value, str) and value:
+            found.append(value)
+    for edit in tool_input.get("edits", []) if isinstance(tool_input.get("edits"), list) else []:
+        if isinstance(edit, dict) and isinstance(edit.get("file_path"), str):
+            found.append(edit["file_path"])
+    # Codex apply_patch: "*** Update File: path" lines.
+    patch = tool_input.get("input") or tool_input.get("patch")
+    if isinstance(patch, str):
+        for line in patch.splitlines():
+            for marker in ("*** Update File: ", "*** Add File: ", "*** Delete File: "):
+                if line.startswith(marker):
+                    found.append(line[len(marker):].strip())
+    return list(dict.fromkeys(found))
+
+
+def describe(tool, tool_input):
+    if tool in SHELL_TOOLS:
+        return command_text(tool_input)
+    names = [os.path.basename(path) for path in files_of(tool_input)]
+    if names:
+        return "%s %s" % (tool, ", ".join(names))
+    if isinstance(tool_input, dict):
+        for key in ("url", "query", "pattern", "description", "prompt"):
+            value = tool_input.get(key)
+            if isinstance(value, str) and value:
+                return "%s %s" % (tool, value[:200])
+    return tool
+
+
+def exchange(message, timeout):
+    """Sends one line and returns the reply as a dict, or None on any failure."""
+    try:
+        client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        client.settimeout(timeout)
+        client.connect(SOCKET_PATH)
+        client.sendall((json.dumps(message) + "\n").encode("utf-8"))
+        data = b""
+        while not data.endswith(b"\n"):
+            chunk = client.recv(65536)
+            if not chunk:
+                break
+            data += chunk
+        client.close()
+        return json.loads(data.decode("utf-8")) if data.strip() else None
+    except (OSError, ValueError):
+        return None
+
+
+def failed(response):
+    if isinstance(response, dict):
+        if response.get("is_error") or response.get("isError") or response.get("interrupted"):
+            return True
+        code = response.get("exit_code", response.get("exitCode", response.get("returncode")))
+        if isinstance(code, int) and code != 0:
+            return True
+    return False
+
+
+def exit_code(response):
+    if isinstance(response, dict):
+        code = response.get("exit_code", response.get("exitCode", response.get("returncode")))
+        if isinstance(code, int):
+            return code
+    return None
+
+
+def emit(payload):
+    sys.stdout.write(json.dumps(payload))
+    sys.stdout.write("\n")
+
+
+def main():
+    try:
+        event = json.load(sys.stdin)
+    except ValueError:
+        return 0
+    if not isinstance(event, dict):
+        return 0
+
+    kind = agent_type(sys.argv[1:])
+    name = event.get("hook_event_name") or event.get("hookEventName") or ""
+    agent_id = str(event.get("session_id") or event.get("sessionId") or event.get("thread_id") or os.getppid())
+    repo = str(event.get("cwd") or os.getcwd())
+    tool = str(event.get("tool_name") or event.get("toolName") or "")
+    tool_input = event.get("tool_input") or event.get("toolInput") or {}
+    base = {"agent_id": agent_id, "agent_type": kind, "repo_path": repo, "pid": os.getppid()}
+
+    if name == "PermissionRequest" or (name == "PreToolUse" and tool in SHELL_TOOLS):
+        request = dict(base, type="approval_request", request_id=str(uuid.uuid4()),
+                       state="waiting_approval", tool=tool, command=describe(tool, tool_input), event=name)
+        reply = exchange(request, APPROVAL_TIMEOUT)
+        decision = (reply or {}).get("decision")
+        if decision == "always_allow":
+            decision = "allow"
+        if reply is None or reply.get("type") != "approval_decision" or decision not in ("allow", "deny"):
+            return 0  # No answer: the agent asks in the terminal as usual.
+        message = reply.get("message") or ""
+        if name == "PermissionRequest":
+            outcome = {"behavior": decision}
+            if decision == "deny":
+                outcome["message"] = message or "Denied in Droppy."
+            emit({"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": outcome}})
+        else:
+            emit({"hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": decision,
+                "permissionDecisionReason": message or ("Allowed in Droppy." if decision == "allow" else "Denied in Droppy."),
+            }})
+        return 0
+
+    telemetry = dict(base, type="telemetry", event=name, state="running")
+    if name == "SessionStart":
+        telemetry = dict(base, type="register", transcript_path=event.get("transcript_path"))
+    elif name == "UserPromptSubmit":
+        telemetry["prompt"] = str(event.get("prompt") or "")[:2000]
+    elif name in ("PostToolUse", "PostToolUseFailure"):
+        response = event.get("tool_response") or event.get("toolResponse")
+        telemetry.update(tool=tool, command=describe(tool, tool_input), files=files_of(tool_input),
+                         failed=failed(response) or name == "PostToolUseFailure", exit_code=exit_code(response))
+    elif name in ("Stop", "SubagentStop"):
+        telemetry["state"] = "idle"
+        # A stop already continuing because of a hook can't take another instruction.
+        telemetry["accepts_steer"] = name == "Stop" and not event.get("stop_hook_active")
+    elif name == "SessionEnd":
+        telemetry["state"] = "done"
+        telemetry["accepts_steer"] = False
+    else:
+        return 0
+
+    reply = exchange(telemetry, TELEMETRY_TIMEOUT)
+    steer = (reply or {}).get("steer") if isinstance(reply, dict) else None
+    text = steer.get("text") if isinstance(steer, dict) else None
+    if not text:
+        return 0
+    note = "Instruction from the user, sent from Droppy: " + text
+    if name in ("PostToolUse", "PostToolUseFailure", "UserPromptSubmit", "SessionStart"):
+        event_name = name if name != "PostToolUseFailure" else "PostToolUse"
+        emit({"hookSpecificOutput": {"hookEventName": event_name, "additionalContext": note}})
+    elif name == "Stop":
+        # Keeps the agent going with the instruction instead of stopping.
+        emit({"decision": "block", "reason": note})
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception:  # Never break the agent: fall back to its normal behaviour.
+        sys.exit(0)

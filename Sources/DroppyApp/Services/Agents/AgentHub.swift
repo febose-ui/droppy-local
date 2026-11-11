@@ -1,0 +1,359 @@
+import Foundation
+
+/// One numbered line in a session's replay: "Read file", "Asked to run X",
+/// "You: instruction", "Ran", "Committed".
+struct ReplayStep: Identifiable, Equatable, Sendable {
+    enum Kind: String, Sendable {
+        case prompt, read, edit, ran, failed, askedToRun, allowed, alwaysAllowed, autoAllowed, denied, steered, committed, other
+    }
+
+    let id: Int
+    let kind: Kind
+    /// Already redacted.
+    let text: String
+    let date: Date
+
+    /// Steps where a person stepped in.
+    var isStepIn: Bool { [.allowed, .alwaysAllowed, .denied, .steered].contains(kind) }
+}
+
+/// What the hook has told us about one agent session.
+struct HookSession: Identifiable, Equatable, Sendable {
+    let id: String
+    var kind: AgentKind
+    var repoPath: String
+    var state: AgentWireState
+    var startedAt: Date
+    var lastEventAt: Date
+    var task: String?
+    var activity: String?
+    var pid: Int32?
+    var steps: [ReplayStep] = []
+    var editedFiles: Set<String> = []
+    var commits = 0
+
+    var project: String { URL(fileURLWithPath: repoPath).lastPathComponent }
+    var stepIns: Int { steps.filter(\.isStepIn).count }
+
+    static let maxSteps = 400
+}
+
+/// A tool call waiting on a person, with the hook that is blocked on it.
+struct PendingApproval: Identifiable, Equatable {
+    let request: ApprovalRequest
+    let receivedAt: Date
+    let connectionID: UUID
+    var id: String { request.requestId }
+    /// The rule "Always allow" would save, or nil if it isn't offered.
+    var proposedRule: AlwaysAllowRule? {
+        AlwaysAllowRule.proposed(repo: request.repoPath, tool: request.tool, command: request.command)
+    }
+}
+
+/// Two agents editing the same file.
+struct AgentOverlap: Identifiable, Equatable {
+    let file: String
+    let agents: [String]
+    let date: Date
+    var id: String { file }
+}
+
+/// Shown on a row after a steer: "Instruction sent", "Queued".
+struct SteerReceipt: Equatable {
+    enum Status: Equatable { case queued, delivered, sentWithDenial }
+    let text: String
+    var status: Status
+    let date: Date
+}
+
+/// Everything the hooks report, on the main actor. Approvals wait here for a
+/// person; steers wait here for the agent's next hook event.
+@MainActor
+final class AgentHub: ObservableObject {
+    static let shared = AgentHub()
+
+    @Published private(set) var pending: [PendingApproval] = []
+    @Published private(set) var sessions: [String: HookSession] = [:]
+    @Published private(set) var receipts: [String: SteerReceipt] = [:]
+    @Published private(set) var overlaps: [AgentOverlap] = []
+    @Published private(set) var rules: [AlwaysAllowRule]
+    @Published private(set) var isListening = false
+
+    /// Hook sessions that have been quiet this long are dropped.
+    static let sessionLifetime: TimeInterval = 6 * 3600
+    static let overlapWindow: TimeInterval = 30 * 60
+
+    private let store: AlwaysAllowStore
+    private let now: () -> Date
+    private var server: AgentIPCServer?
+    private var connections: [UUID: AgentConnection] = [:]
+    private var queuedSteers: [String: [SteerCommand]] = [:]
+    private var edits: [String: [(agent: String, date: Date)]] = [:]
+    private var nextStep = 0
+
+    init(defaults: UserDefaults = .droppy, now: @escaping () -> Date = Date.init) {
+        store = AlwaysAllowStore(defaults: defaults)
+        rules = store.load()
+        self.now = now
+    }
+
+    // MARK: Server
+
+    @discardableResult
+    func startServer(path: String = AgentIPCServer.defaultPath) -> Bool {
+        guard server == nil else { return true }
+        let server = AgentIPCServer(path: path, handler: { [weak self] message, connection in
+            self?.handle(message, connection: connection)
+        }, onDisconnect: { [weak self] connection in
+            self?.connectionClosed(connection.id)
+        })
+        do {
+            try server.start()
+            self.server = server
+            isListening = true
+            return true
+        } catch {
+            NSLog("Droppy: agent socket not started at \(path): \(error)")
+            return false
+        }
+    }
+
+    func stopServer() {
+        server?.stop()
+        server = nil
+        isListening = false
+    }
+
+    // MARK: Incoming
+
+    func handle(_ message: AgentMessage, connection: AgentConnection?) {
+        switch message {
+        case .register(let registration):
+            touch(registration.agentId, kind: registration.agentType, repo: registration.repoPath, pid: registration.pid)
+            connection?.reply(.ack(AgentAck(steer: takeSteer(for: registration.agentId))))
+        case .telemetry(let telemetry):
+            record(telemetry)
+            let steer = telemetry.acceptsSteer == false ? nil : takeSteer(for: telemetry.agentId)
+            connection?.reply(.ack(AgentAck(steer: steer)))
+        case .approvalRequest(let request):
+            receive(request, connection: connection)
+        case .approvalDecision, .steer, .ack:
+            // Only the app sends these.
+            connection?.close()
+        }
+    }
+
+    private func receive(_ request: ApprovalRequest, connection: AgentConnection?) {
+        touch(request.agentId, kind: request.agentType, repo: request.repoPath, pid: request.pid)
+        let shown = SecretRedactor.redact(request.command)
+        if let rule = rules.first(where: { $0.matches(repo: request.repoPath, tool: request.tool, command: request.command) }) {
+            appendStep(.autoAllowed, "Allowed by rule \u{00B7} \(SecretRedactor.redact(rule.label))", to: request.agentId)
+            connection?.reply(.approvalDecision(ApprovalDecision(requestId: request.requestId, decision: .allow)))
+            return
+        }
+        // A steer waiting for this agent answers the request: deny with the instruction.
+        if let steer = takeSteer(for: request.agentId) {
+            appendStep(.askedToRun, "Asked to run \(shown)", to: request.agentId)
+            appendStep(.steered, "You: \(SecretRedactor.redact(steer.text))", to: request.agentId)
+            connection?.reply(.approvalDecision(ApprovalDecision(requestId: request.requestId, decision: .deny, message: steer.text)))
+            receipts[request.agentId] = SteerReceipt(text: steer.text, status: .sentWithDenial, date: now())
+            return
+        }
+        appendStep(.askedToRun, "Asked to run \(shown)", to: request.agentId)
+        update(request.agentId) { $0.state = .waitingApproval; $0.activity = "Waiting for approval" }
+        let id = connection?.id ?? UUID()
+        if let connection { connections[id] = connection }
+        pending.append(PendingApproval(request: request, receivedAt: now(), connectionID: id))
+    }
+
+    private func connectionClosed(_ id: UUID) {
+        connections[id] = nil
+        // The hook gave up (timed out, or the agent was stopped): drop its card.
+        guard let index = pending.firstIndex(where: { $0.connectionID == id }) else { return }
+        let request = pending.remove(at: index).request
+        update(request.agentId) { $0.state = .running; $0.activity = nil }
+    }
+
+    // MARK: Decisions
+
+    /// Answers a waiting request. Deny carries `message` to the agent as its reason.
+    func decide(_ requestID: String, _ kind: ApprovalDecision.Kind, message: String? = nil) {
+        guard let index = pending.firstIndex(where: { $0.id == requestID }) else { return }
+        let item = pending.remove(at: index)
+        let request = item.request
+        let text = message?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let steer = (text?.isEmpty ?? true) ? nil : text
+        var reply = ApprovalDecision(requestId: requestID, decision: kind == .alwaysAllow ? .allow : kind, message: nil)
+        switch kind {
+        case .allow:
+            appendStep(.allowed, "You allowed it", to: request.agentId)
+        case .alwaysAllow:
+            if let rule = item.proposedRule, !rules.contains(rule) {
+                rules.append(rule)
+                store.save(rules)
+            }
+            appendStep(.alwaysAllowed, "You always allowed \(SecretRedactor.redact(item.proposedRule?.label ?? request.tool))", to: request.agentId)
+        case .deny:
+            reply.message = steer ?? "The user denied this in Droppy."
+            if let steer {
+                appendStep(.steered, "You: \(SecretRedactor.redact(steer))", to: request.agentId)
+                receipts[request.agentId] = SteerReceipt(text: steer, status: .sentWithDenial, date: now())
+            } else {
+                appendStep(.denied, "You denied it", to: request.agentId)
+            }
+        case .ask:
+            break
+        }
+        update(request.agentId) { $0.state = .running; $0.activity = nil }
+        guard let connection = connections.removeValue(forKey: item.connectionID) else { return }
+        if kind == .ask { connection.close() } else { connection.reply(.approvalDecision(reply)) }
+    }
+
+    func removeRule(_ rule: AlwaysAllowRule) {
+        rules.removeAll { $0 == rule }
+        store.save(rules)
+    }
+
+    // MARK: Steering
+
+    /// Whether a steer can reach this session: a hook has spoken for it.
+    func canSteer(_ agentID: String) -> Bool {
+        sessions[agentID].map { $0.kind.canSteer } ?? false
+    }
+
+    /// Queues an instruction. A waiting approval takes it at once as a denial
+    /// with the instruction; otherwise it rides on the agent's next hook event.
+    func steer(_ agentID: String, text: String) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        if let waiting = pending.first(where: { $0.request.agentId == agentID }) {
+            decide(waiting.id, .deny, message: text)
+            return
+        }
+        queuedSteers[agentID, default: []].append(SteerCommand(id: UUID().uuidString, agentId: agentID, text: text))
+        receipts[agentID] = SteerReceipt(text: text, status: .queued, date: now())
+    }
+
+    private func takeSteer(for agentID: String) -> SteerCommand? {
+        guard var queue = queuedSteers[agentID], !queue.isEmpty else { return nil }
+        let first = queue.removeFirst()
+        queuedSteers[agentID] = queue.isEmpty ? nil : queue
+        if receipts[agentID]?.status == .queued, queue.isEmpty {
+            receipts[agentID]?.status = .delivered
+        }
+        appendStep(.steered, "You: \(SecretRedactor.redact(first.text))", to: agentID)
+        return first
+    }
+
+    // MARK: Telemetry
+
+    private func record(_ telemetry: AgentTelemetry) {
+        let id = telemetry.agentId
+        touch(id, kind: telemetry.agentType, repo: telemetry.repoPath, pid: telemetry.pid)
+        let tool = telemetry.tool ?? ""
+        let command = telemetry.command.map(SecretRedactor.redact)
+        let files = telemetry.files ?? []
+        let names = files.map { URL(fileURLWithPath: $0).lastPathComponent }
+        update(id) { session in
+            session.state = telemetry.state
+            if let prompt = telemetry.prompt.map(SecretRedactor.redact), !prompt.isEmpty { session.task = prompt }
+            switch telemetry.state {
+            case .running: session.activity = Self.activity(tool: tool, command: command, files: names)
+            default: session.activity = nil
+            }
+        }
+        switch telemetry.event {
+        case "UserPromptSubmit":
+            if let prompt = telemetry.prompt { appendStep(.prompt, "You asked: \(SecretRedactor.redact(prompt))", to: id) }
+        case "PostToolUse", "PostToolUseFailure":
+            let failed = telemetry.failed == true || (telemetry.exitCode ?? 0) != 0 || telemetry.event == "PostToolUseFailure"
+            if AlwaysAllowRule.isShell(tool), let command {
+                if !failed, Self.isCommit(command) {
+                    update(id) { $0.commits += 1 }
+                    appendStep(.committed, "Committed", to: id)
+                } else {
+                    appendStep(failed ? .failed : .ran, failed ? "Failed: \(command)" : "Ran \(command)", to: id)
+                }
+            } else if ["Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch"].contains(tool) {
+                appendStep(.edit, "Edited \(names.isEmpty ? "files" : names.joined(separator: ", "))", to: id)
+                noteEdits(files, by: id)
+            } else if tool == "Read" {
+                appendStep(.read, "Read \(names.first ?? "a file")", to: id)
+            } else if !tool.isEmpty {
+                appendStep(failed ? .failed : .other, command ?? "Used \(tool)", to: id)
+            }
+        default:
+            break
+        }
+    }
+
+    static func isCommit(_ command: String) -> Bool {
+        command.range(of: #"(^|[\s;&|])git\s+(-C\s+\S+\s+)?commit\b"#, options: .regularExpression) != nil
+    }
+
+    static func activity(tool: String, command: String?, files: [String]) -> String? {
+        switch tool {
+        case "Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch":
+            return files.first.map { "editing \($0)" } ?? "editing files"
+        case "Read": return files.first.map { "reading \($0)" } ?? "reading"
+        case "Grep", "Glob": return "searching"
+        case "": return nil
+        default:
+            if isShell(tool), let command { return "running \(command.prefix(60))" }
+            return "using \(tool)"
+        }
+    }
+
+    private static func isShell(_ tool: String) -> Bool { AlwaysAllowRule.isShell(tool) }
+
+    private func noteEdits(_ files: [String], by agent: String) {
+        let date = now()
+        for file in files {
+            var touches = (edits[file] ?? []).filter { date.timeIntervalSince($0.date) < Self.overlapWindow && $0.agent != agent }
+            touches.append((agent, date))
+            edits[file] = touches
+            let agents = Array(Set(touches.map(\.agent))).sorted()
+            overlaps.removeAll { $0.file == file || date.timeIntervalSince($0.date) >= Self.overlapWindow }
+            if agents.count > 1 { overlaps.append(AgentOverlap(file: file, agents: agents, date: date)) }
+        }
+    }
+
+    // MARK: Sessions
+
+    private func touch(_ id: String, kind: AgentKind, repo: String, pid: Int32?) {
+        let date = now()
+        if sessions[id] == nil {
+            sessions[id] = HookSession(id: id, kind: kind, repoPath: repo, state: .running, startedAt: date, lastEventAt: date, pid: pid)
+        } else {
+            sessions[id]?.lastEventAt = date
+            if let pid { sessions[id]?.pid = pid }
+        }
+        let cutoff = date.addingTimeInterval(-Self.sessionLifetime)
+        let waiting = Set(pending.map(\.request.agentId))
+        let stale = sessions.values.filter { $0.lastEventAt < cutoff && !waiting.contains($0.id) }
+        for session in stale { sessions[session.id] = nil; receipts[session.id] = nil }
+    }
+
+    private func update(_ id: String, _ change: (inout HookSession) -> Void) {
+        guard var session = sessions[id] else { return }
+        change(&session)
+        if session != sessions[id] { sessions[id] = session }
+    }
+
+    private func appendStep(_ kind: ReplayStep.Kind, _ text: String, to id: String) {
+        nextStep += 1
+        update(id) { session in
+            session.steps.append(ReplayStep(id: nextStep, kind: kind, text: text, date: now()))
+            if session.steps.count > HookSession.maxSteps { session.steps.removeFirst(session.steps.count - HookSession.maxSteps) }
+        }
+    }
+
+    // MARK: Previews
+
+    func seedForPreview(sessions: [HookSession], pending: [ApprovalRequest], overlaps: [AgentOverlap] = [], receipts: [String: SteerReceipt] = [:]) {
+        self.sessions = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0) })
+        self.pending = pending.map { PendingApproval(request: $0, receivedAt: now(), connectionID: UUID()) }
+        self.overlaps = overlaps
+        self.receipts = receipts
+    }
+}

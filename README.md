@@ -50,6 +50,16 @@ existing local trust connection to `grokbot` on localhost:5432; no app token is
 read or stored. Readers are bounded and back off when idle. These integrations
 can need updates when the source applications change their private formats.
 
+### Approve and steer from the notch
+
+Agents is the first page in the notch. With `bin/agent-hook` installed in
+Claude Code and Codex (`docs/agent-hook.md`), their permission prompts appear
+as a card there (Allow, Always allow, Deny, or an instruction), the steer
+field sends a running agent an instruction, and each session keeps a numbered
+replay. The hook talks to Droppy over an owner-only Unix socket at
+`/tmp/notchagent.sock`. If Droppy isn't running the agent asks in the
+terminal as usual; the hook never allows anything by itself.
+
 ## Local account and droplets
 
 Settings → Local Account creates, renames and deletes a name/UUID stored on this
