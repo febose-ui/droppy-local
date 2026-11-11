@@ -73,8 +73,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         agentMenuBarItem.start(hostItem: statusItem)
         AgentMonitor.shared.startBackgroundPolling()
         // bin/agent-hook talks to the notch here: approvals for the Agents page.
-        // Laps and overlap watching were removed with their pages (2026-11-11).
+        // Hooked sessions are kept as laps in ~/.notchagent/data.db again (no
+        // Laps page): the session sheet, checkpoints and hand-offs read them.
+        // The overlap watch stays off with its card.
         if !AppRuntime.isIsolated {
+            AgentHub.shared.attach(LapRecorder())
             AgentHub.shared.startServer()
             startAwayWatch()
             NoteReminders.shared.openNotes = { [weak self] in self?.activeNotchPanel?.open(at: .page(.notes)) }
