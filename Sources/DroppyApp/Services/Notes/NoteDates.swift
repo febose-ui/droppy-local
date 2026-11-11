@@ -254,6 +254,24 @@ enum NoteDue {
         return note.isImportant ? 1 : 2
     }
 
+    /// Notes finished in the current calendar week (the locale's first weekday), by `completedAt`.
+    static func doneThisWeek(_ notes: [IslandNote], now: Date = Date(), calendar: Calendar = .current) -> Int {
+        guard let week = calendar.dateInterval(of: .weekOfYear, for: now) else { return 0 }
+        return notes.filter { note in
+            guard note.isCompleted, let done = note.completedAt else { return false }
+            return week.contains(done)
+        }.count
+    }
+
+    /// The Notes header tag: "3 to do", "All done", "Empty", followed by
+    /// "Done this week: N" once anything was finished this week.
+    static func headerTag(_ notes: [IslandNote], now: Date = Date(), calendar: Calendar = .current) -> String {
+        let pending = notes.filter { !$0.isCompleted }.count
+        let lead = pending == 0 ? (notes.isEmpty ? "Empty" : "All done") : "\(pending) to do"
+        let done = doneThisWeek(notes, now: now, calendar: calendar)
+        return done == 0 ? lead : "\(lead) · Done this week: \(done)"
+    }
+
     /// "2h ago", "just now", "3d ago".
     static func ago(_ date: Date, now: Date = Date()) -> String {
         let seconds = max(0, now.timeIntervalSince(date))

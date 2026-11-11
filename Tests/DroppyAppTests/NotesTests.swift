@@ -466,4 +466,31 @@ final class NoteDateTests: XCTestCase {
         try #"{"data":[{"storeAssertionRecords":[{"assertionUUID":"x"}]}]}"#.write(to: file, atomically: true, encoding: .utf8)
         XCTAssertTrue(NoteReminders.isFocusActive(home: home))
     }
+
+    func testHeaderCountsNotesDoneThisCalendarWeekAndRowsSayWhenTheyWereDone() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/London")!
+        calendar.firstWeekday = 2  // Monday
+        // Wednesday 11 Nov 2026, 12:00 London.
+        let now = calendar.date(from: DateComponents(year: 2026, month: 11, day: 11, hour: 12))!
+        let monday = calendar.date(from: DateComponents(year: 2026, month: 11, day: 9, hour: 8))!
+        let lastSunday = calendar.date(from: DateComponents(year: 2026, month: 11, day: 8, hour: 22))!
+
+        XCTAssertEqual(NoteDue.headerTag([], now: now, calendar: calendar), "Empty")
+        let open = IslandNote(text: "Open")
+        XCTAssertEqual(NoteDue.headerTag([open], now: now, calendar: calendar), "1 to do")
+
+        let doneMonday = IslandNote(text: "A", isCompleted: true, completedAt: monday)
+        let doneLastWeek = IslandNote(text: "B", isCompleted: true, completedAt: lastSunday)
+        var doneUndated = IslandNote(text: "C", isCompleted: true)
+        doneUndated.completedAt = nil  // older notes may carry no finish time
+        XCTAssertEqual(NoteDue.doneThisWeek([doneMonday, doneLastWeek, doneUndated, open], now: now, calendar: calendar), 1)
+        XCTAssertEqual(NoteDue.headerTag([open, doneMonday, doneLastWeek], now: now, calendar: calendar), "1 to do · Done this week: 1")
+        XCTAssertEqual(NoteDue.headerTag([doneMonday], now: now, calendar: calendar), "All done · Done this week: 1")
+        XCTAssertEqual(NoteDue.headerTag([doneLastWeek], now: now, calendar: calendar), "All done", "last week's work doesn't count")
+
+        XCTAssertEqual(NoteDue.ago(now.addingTimeInterval(-30), now: now), "just now")
+        XCTAssertEqual(NoteDue.ago(now.addingTimeInterval(-7_200), now: now), "2h ago")
+        XCTAssertEqual(NoteDue.ago(now.addingTimeInterval(-3 * 86_400), now: now), "3d ago")
+    }
 }

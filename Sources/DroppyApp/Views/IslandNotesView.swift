@@ -105,7 +105,7 @@ struct IslandNotesView: View {
             subtitle: "",
             card: { notesCard }
         )
-        .tag(pendingCount == 0 ? (store.notes.isEmpty ? "Empty" : "All done") : "\(pendingCount) to do",
+        .tag(NoteDue.headerTag(store.notes),
              tint: pendingCount == 0 ? Color(hex: "#5FD49A") : DroppyUI.amber)
         .onChange(of: editing) { _, new in
             island.isEditingText = new?.isText ?? false || expandedID != nil
@@ -500,11 +500,15 @@ struct IslandNotesView: View {
             Text("Nothing here yet")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.9))
-            Text("Type above and press Return. Star a note to keep it on the closed notch.")
-                .font(.system(size: 11.5))
-                .foregroundStyle(.white.opacity(0.5))
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 280)
+            VStack(spacing: 5) {
+                Text("Type above and press Return. Add a time in plain words, like \u{201C}call mum tomorrow 5pm\u{201D}, \u{201C}fri\u{201D} or \u{201C}in 2h\u{201D}, and it becomes the due date.")
+                Text("Drop text, a link or a file here to keep it in a note. Star one to keep it on the closed notch.")
+            }
+            .font(.system(size: 11.5))
+            .foregroundStyle(.white.opacity(0.5))
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 320)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -766,7 +770,7 @@ struct NoteRow: View {
         note.body.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
     }
     private var hasFacts: Bool {
-        isShown || (note.dueAt != nil && !note.isCompleted) || !note.checklist.isEmpty || bodyPreview != nil || !note.attachments.isEmpty || handoff != nil || !note.tags.isEmpty
+        doneAgo != nil || isShown || (note.dueAt != nil && !note.isCompleted) || !note.checklist.isEmpty || bodyPreview != nil || !note.attachments.isEmpty || handoff != nil || !note.tags.isEmpty
     }
 
     var body: some View {
@@ -821,8 +825,21 @@ struct NoteRow: View {
         .animation(.easeOut(duration: 0.15), value: hovering)
     }
 
+    /// "Done 2h ago" on a finished note.
+    private var doneAgo: String? {
+        guard note.isCompleted, let done = note.completedAt else { return nil }
+        return "Done " + NoteDue.ago(done)
+    }
+
     private var facts: some View {
         HStack(spacing: 8) {
+            if let doneAgo {
+                Label(doneAgo, systemImage: "checkmark")
+                    .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+                    .foregroundStyle(Color(hex: "#5FD49A").opacity(0.75))
+                    .labelStyle(.titleAndIcon)
+                    .fixedSize()
+            }
             if let handoff, let tool = note.handoff?.tool { handoffChip(handoff, tool: tool) }
             if !note.isCompleted, let label = NoteDue.label(note) { DueChip(label: label, urgency: NoteDue.urgency(note)) }
             if !note.checklist.isEmpty {

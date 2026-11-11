@@ -438,6 +438,24 @@ enum SnapshotRenderer {
         IslandNotesView.previewTag = nil
         store.notes = searchList
 
+        // The Done section with finish times: one pending note above three finished ones.
+        let doneList = store.notes
+        func finished(_ text: String, _ ago: TimeInterval) -> IslandNote {
+            var note = IslandNote(text: text, isCompleted: true)
+            note.completedAt = Date().addingTimeInterval(-ago)
+            return note
+        }
+        store.notes = doneList.filter { $0.text.hasPrefix("Bring") } + [
+            finished("Pack school bag", 2 * 3600), finished("Hand in the chemistry write-up", 25 * 60),
+            finished("Print the bus timetable", 2 * 86_400),
+        ]
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .notes),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-notes-done.png")
+        )
+        store.notes = doneList
+
         IslandNotesView.previewDraft = "call mum tomorrow 5pm"
         render(
             NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .notes),
