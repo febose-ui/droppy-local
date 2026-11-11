@@ -20,5 +20,8 @@ done
 # Also expose the droplet artwork directly so Bundle.main lookups are trivial.
 cp -R "Sources/DroppyApp/Resources/DropletIcons" "$APP/Contents/Resources/DropletIcons"
 cp -R "Sources/DroppyApp/Resources/Fonts" "$APP/Contents/Resources/Fonts"
+# The agent hook ships inside the app, so Settings can connect or repair it
+# without the repo (it installs a stable copy at ~/.notchagent/bin/agent-hook).
+install -m 755 bin/agent-hook "$APP/Contents/Resources/agent-hook"
 codesign --force --sign - "$APP" >/dev/null
 echo "built $APP ($CONFIG)"

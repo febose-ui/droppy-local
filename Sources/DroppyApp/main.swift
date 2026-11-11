@@ -11,6 +11,17 @@ if CommandLine.arguments.contains("--agent-report") {
     dispatchMain()
 }
 
+if CommandLine.arguments.contains("--hook-status") {
+    // What Settings › Agent hooks shows, read-only.
+    let installer = AgentHookInstaller.live
+    for agent in AgentHookInstaller.Agent.allCases {
+        let status = installer.status(agent)
+        print("\(agent.displayName): \(status.summary) · installed \(status.installed) · current \(status.current) · reachable \(status.reachable)"
+              + (status.trusted.map { " · trusted \($0)" } ?? "") + (status.stale ? " · stale entries" : ""))
+    }
+    exit(0)
+}
+
 if CommandLine.arguments.contains("--lap-report") {
     // Today's laps read from Claude Code and Codex logs, as cards. Read-only.
     Task.detached {

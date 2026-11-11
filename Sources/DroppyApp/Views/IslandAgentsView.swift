@@ -6,6 +6,7 @@ import SwiftUI
 struct IslandAgentsView: View {
     @ObservedObject private var monitor = AgentMonitor.shared
     @ObservedObject private var hub = AgentHub.shared
+    @ObservedObject private var hooks = AgentHookCenter.shared
     var island: IslandState?
 
     init(island: IslandState? = nil) {
@@ -26,7 +27,10 @@ struct IslandAgentsView: View {
             .orb(OrbMood(AgentBoard.mood(rows)))
             .tag(tag.text, tint: tag.tint)
         }
-        .onAppear { monitor.isPageVisible = true }
+        .onAppear {
+            monitor.isPageVisible = true
+            hooks.refresh()
+        }
         .onDisappear {
             monitor.isPageVisible = false
             island?.isEditingText = false
@@ -64,6 +68,7 @@ struct IslandAgentsView: View {
         let earlier = rows.filter { $0.state == .done || $0.state == .observing }
         return ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 12) {
+                connectPrompt
                 if let first {
                     ApprovalCard(item: first, island: island)
                         .id(first.id)
@@ -113,6 +118,48 @@ struct IslandAgentsView: View {
                     }
                 }
             }
+        }
+    }
+
+    /// "Codex isn't connected to the notch · Connect": only for an agent whose
+    /// CLI is installed and whose hook is missing or needs repair.
+    @ViewBuilder
+    private var connectPrompt: some View {
+        let needs = AgentHookInstaller.Agent.allCases.filter { agent in
+            guard let status = hooks.statuses[agent], AgentHookCenter.cliInstalled(agent) else { return false }
+            return !status.isGood && (status.reachable || !status.installed)
+        }
+        ForEach(needs) { agent in
+            let status = hooks.statuses[agent]
+            HStack(spacing: 10) {
+                AgentToolTile(tool: agent.displayName, size: 22)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(status?.installed == true || status?.stale == true ? "\(agent.displayName) needs a repair" : "\(agent.displayName) isn't connected")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(.white)
+                    Text("Approvals show up here once it is")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.5))
+                }
+                Spacer(minLength: 6)
+                if hooks.busy == agent {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Button(status?.installed == true || status?.stale == true ? "Repair" : "Connect") { hooks.connect(agent) }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(.black.opacity(0.85))
+                        .padding(.horizontal, 11)
+                        .frame(height: 24)
+                        .background(.white.opacity(0.92), in: Capsule())
+                        .help("Backs up \(agent == .claude ? "~/.claude/settings.json" : "~/.codex/hooks.json") first; other hooks stay")
+                }
+            }
+            .padding(10)
+            .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        if let message = hooks.message, hooks.busy == nil, needs.isEmpty == false || message.contains("connected") {
+            Text(message).font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).fixedSize(horizontal: false, vertical: true)
         }
     }
 

@@ -43,6 +43,9 @@ struct LiveActivitiesPane: View {
                     }
                 }
             }
+            SSection(title: "Agent hooks") {
+                AgentHookSettings()
+            }
             SSection(title: "Agent privacy") {
                 AgentPrivacySettings()
             }
@@ -210,5 +213,57 @@ struct AgentPrivacySettings: View {
         }
         UserDefaults.droppy.removeObject(forKey: LapEdits.key)
         status = "Lap data deleted."
+    }
+}
+
+/// Per agent: whether the hook is installed, current and reachable, with
+/// Connect / Repair and Disconnect. Every change backs the config up first.
+struct AgentHookSettings: View {
+    @ObservedObject private var center = AgentHookCenter.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SCard {
+                ForEach(AgentHookInstaller.Agent.allCases) { agent in
+                    let status = center.statuses[agent]
+                    SRow(title: agent.displayName, subtitle: help(agent, status), height: 54) {
+                        HStack(spacing: 6) {
+                            if center.busy == agent {
+                                ProgressView().controlSize(.small)
+                            } else if let status {
+                                if !status.isGood {
+                                    SSetUp(label: status.installed || status.stale ? "Repair" : "Connect", name: "\(agent.displayName) hook", chevron: false) {
+                                        center.connect(agent)
+                                    }
+                                }
+                                if status.installed || status.stale {
+                                    SSetUp(label: "Disconnect", name: "Disconnect \(agent.displayName)", chevron: false) { center.disconnect(agent) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if let message = center.message {
+                Text(message).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Text("Connect adds Droppy's hook to the agent's own settings (~/.claude/settings.json, ~/.codex/hooks.json) and backs the file up first. Other hooks stay as they are.")
+                .font(.system(size: 11)).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+        }
+        .onAppear { center.refresh(force: true) }
+    }
+
+    private func help(_ agent: AgentHookInstaller.Agent, _ status: AgentHookInstaller.Status?) -> String {
+        guard let status else { return "Checking\u{2026}" }
+        var parts = [status.summary]
+        if status.installed {
+            parts.append(status.current ? "hook is current" : "hook is out of date")
+            parts.append(status.reachable ? "Droppy is listening" : "Droppy isn't listening")
+            // The summary already says so when Codex doesn't trust it.
+            if status.trusted == true { parts.append("Codex trusts it") }
+        } else if !AgentHookCenter.cliInstalled(agent) {
+            parts.append("\(agent.displayName) isn't installed on this Mac")
+        }
+        return parts.joined(separator: " \u{00B7} ")
     }
 }

@@ -152,6 +152,25 @@ enum SnapshotRenderer {
             size: notchSize(),
             to: url.appendingPathComponent("notch-agents-approval.png")
         )
+
+        // Connect / Repair: Codex's CLI is here but its hook isn't connected.
+        let connected = AgentHookInstaller.Status(installed: true, current: true, reachable: true, trusted: nil)
+        AgentHookCenter.shared.seedForPreview([.claude: connected, .codex: AgentHookInstaller.Status(reachable: true)])
+        AgentHub.shared.seedForPreview(sessions: [], pending: [])
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .agents),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-agents-connect.png")
+        )
+        AgentHookCenter.shared.seedForPreview([
+            .claude: connected,
+            .codex: AgentHookInstaller.Status(installed: true, current: true, reachable: true, trusted: false),
+        ], message: "Claude Code connected. Backup: ~/.claude/settings.json.bak-droppy-20261111-183850. New sessions use it; running ones need a restart.")
+        render(
+            AgentHookSettings().padding(24).frame(width: 760).background(Color(nsColor: .windowBackgroundColor)),
+            size: CGSize(width: 760, height: 330),
+            to: url.appendingPathComponent("settings-agent-hooks.png")
+        )
         island.isExpanded = false
         render(
             NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }),
