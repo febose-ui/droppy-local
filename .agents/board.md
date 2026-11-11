@@ -7,7 +7,7 @@
 - [x] Agents list with live state (Waiting / Errored / Running / Done / Observing), breathing orb, mood orb
 - [x] Approval card: Allow ↩ / Always allow ⇧↩ / Deny esc / steer / Terminal
 - [x] Steer a running agent (queued → next PostToolUse or Stop); "Instruction sent" receipt
-- [x] Replay: numbered steps per hooked session (in memory only)
+- [x] Replay: numbered steps per hooked session (live in memory; also stored with each lap)
 - [x] Overlap warning (two hooked agents editing one file within 30 min)
 - [x] Pill: approval badge wins; orbs + count; music on the right wing
 - [x] `/tmp/notchagent.sock` 0600 + peer uid; `bin/agent-hook`; `docs/agent-hook.md`
