@@ -6,7 +6,7 @@ import SwiftUI
 /// Settings window. The island is the app; Settings only opens on request.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let store = DroppyStore()
+    private let store = DroppyStore(notesDatabase: NotesDatabase.production())
     private var statusItem: NSStatusItem?
     private var clipboardStatusItem: NSStatusItem?
     private var iconObserver: AnyCancellable?
@@ -220,6 +220,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         AgentHub.shared.stopServer()
+        store.flushNotes()
         AwakeService.shared.setActive(false)
         ShortcutCenter.shared.stop()
         if SettingsKey.bool(SettingsKey.clearOnQuit, default: false) {

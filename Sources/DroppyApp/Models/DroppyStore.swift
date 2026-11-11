@@ -17,13 +17,22 @@ final class DroppyStore: ObservableObject {
         didSet { defaults.set(finish.rawValue, forKey: "islandFinish") }
     }
 
+    /// Saved to `notesDatabase` when there is one (the real app), else to
+    /// `islandNotes.v1` in `defaults` as before (tests, reviews, a database
+    /// that wouldn't open).
     @Published var notes: [IslandNote] {
         didSet {
-            if let data = try? JSONEncoder().encode(notes) {
-                defaults.set(data, forKey: "islandNotes.v1")
+            if let notesDatabase {
+                notesDatabase.save(notes)
+            } else if let data = try? JSONEncoder().encode(notes) {
+                defaults.set(data, forKey: NotesDatabase.legacyKey)
             }
         }
     }
+    private let notesDatabase: NotesDatabase?
+
+    /// Waits for pending note writes; called on quit.
+    func flushNotes() { notesDatabase?.flush() }
 
     @Published var menuIcon: IslandMenuIcon {
         didSet { defaults.set(menuIcon.rawValue, forKey: "islandMenuIcon") }
@@ -135,8 +144,9 @@ final class DroppyStore: ObservableObject {
 
     var accentColor: Color { DroppyPalette.color(accentHex) }
 
-    init(defaults: UserDefaults = .droppy) {
+    init(defaults: UserDefaults = .droppy, notesDatabase: NotesDatabase? = nil) {
         self.defaults = defaults
+        self.notesDatabase = notesDatabase
         soundEnabled = defaults.object(forKey: "soundEnabled") as? Bool ?? true
         menuIcon = IslandMenuIcon(rawValue: defaults.string(forKey: "islandMenuIcon") ?? "") ?? .stack
         showPinnedNote = defaults.object(forKey: "showPinnedNote") as? Bool ?? true
@@ -147,8 +157,13 @@ final class DroppyStore: ObservableObject {
         completedHomework = Set(defaults.stringArray(forKey: "homeworkDone.v1") ?? [])
         localTasks = defaults.data(forKey: "localTasks.v1")
             .flatMap { try? JSONDecoder().decode([LocalTask].self, from: $0) } ?? []
-        notes = defaults.data(forKey: "islandNotes.v1")
-            .flatMap { try? JSONDecoder().decode([IslandNote].self, from: $0) } ?? []
+        if let notesDatabase {
+            notesDatabase.importLegacy(from: defaults)
+            notes = notesDatabase.loadAll()
+        } else {
+            notes = defaults.data(forKey: NotesDatabase.legacyKey)
+                .flatMap { try? JSONDecoder().decode([IslandNote].self, from: $0) } ?? []
+        }
         accentHex = defaults.string(forKey: "accentHex") ?? DroppyPalette.defaultAccent
         // Aria parity (2026-11-11): one pure black panel. Black is the default,
         // and an earlier choice is moved to Black once; picking another finish
@@ -177,8 +192,13 @@ final class DroppyStore: ObservableObject {
         playFeedback("Pop")
     }
 
-    func addNote(text: String, isImportant: Bool = false) {
-        notes.append(IslandNote(text: text, isImportant: isImportant))
+    @discardableResult
+    func addNote(text: String, isImportant: Bool = false, dueAt: Date? = nil, dueHasTime: Bool = true,
+                 body: String = "", attachments: [NoteAttachment] = []) -> IslandNote {
+        let note = IslandNote(text: text, isImportant: isImportant, dueAt: dueAt, dueHasTime: dueHasTime, body: body,
+                              attachments: attachments, sortIndex: (notes.map(\.sortIndex).max() ?? -1) + 1)
+        notes.append(note)
+        return note
     }
 
     func toggleNoteCompleted(_ id: UUID) {
@@ -191,7 +211,11 @@ final class DroppyStore: ObservableObject {
 
     func updateNote(id: UUID, _ update: (inout IslandNote) -> Void) {
         guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
-        update(&notes[index])
+        var note = notes[index]
+        update(&note)
+        note.refreshDerived()
+        guard note != notes[index] else { return }
+        notes[index] = note
     }
 
     func deleteNote(id: UUID) {
@@ -252,9 +276,3 @@ struct NoteRemoval: Identifiable, Equatable {
     var label: String { entries.count == 1 ? "Deleted" : "Cleared \(entries.count)" }
 }
 
-struct IslandNote: Identifiable, Codable, Equatable {
-    var id = UUID()
-    var text: String
-    var isImportant = false
-    var isCompleted = false
-}
