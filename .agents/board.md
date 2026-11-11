@@ -1,6 +1,6 @@
 # Agent board
 
-**Status 2026-11-11 13:20 — NotchAgent Pass 2 + Pass 4 + first Aria loop (Claude, stopped):** done: Agents first, pill orbs/approval badge, socket + hook + hub, approval card (All N, confirmations), steer, replay, overlap card with Hold, laps (SQLite, lanes, leverage, export), away summary in sentences. Next: install the hook in the real Claude/Codex configs (owner's call), Pass 1 declutter (not started), Pass 3 observation extras, Pass 5, more Aria loops.
+**Status 2026-11-11 13:38 — NotchAgent Pass 1 done + hook installed (Claude, stopped):** pages are Agents, Home, Schedule, Homework, Notes, Clips at one height; Focus, Stats, Droplets, Tray and Widgets removed; drops go to Clips. agent-hook is in ~/.claude/settings.json and ~/.codex/hooks.json. Next: Pass 3 observation extras, Pass 5 Schedule/Homework, more Aria loops.
 
 ## NotchAgent vs Aria checklist (spec: docs/prompts/notchagent-aria-declutter.md)
 
@@ -13,12 +13,12 @@
 - [x] `/tmp/notchagent.sock` 0600 + peer uid; `bin/agent-hook`; `docs/agent-hook.md`
 - [x] Laps: SQLite at ~/.notchagent/data.db, lanes + step-in marks, export Stats/Summary/Replay (Markdown/JSON to clipboard)
 - [x] "While you were gone" away summary (banner + Live Activity; hooked agents only)
-- [ ] Hook not installed in the owner's real ~/.claude/settings.json or ~/.codex/hooks.json (owner's call)
+- [x] Hook installed in ~/.claude/settings.json and ~/.codex/hooks.json (owner asked 2026-11-11; backups *.bak-notchagent-20261111-132215; Codex must trust the new entries)
 - [x] Approve all (All N, ⌘↩), "Approved · X resumed" confirmation, overlap card with Hold, leverage, sentence away summary (Aria loop 1)
 - [ ] Approvals don't pop the island open by themselves; the pill badge is the signal (auto-open would need a collapse hold)
 - [ ] Aria loop 2 candidates: laps trim/hide/split; Cursor/Amp journal laps; laps for unhooked sessions from Claude/Codex logs; export to a file; status-item fallback for Macs without a notch (check the current fallback)
 - [ ] Gemini CLI / Cursor / Copilot observation; FSEvents file-touch and child-PID watching for unhooked agents
-- [ ] Pass 1 declutter (Focus, Stats, Droplets, Tray, Widgets removal; one fixed page height) not started
+- [x] Pass 1 declutter: Focus, Stats, Droplets, Tray, Widgets removed; one page height; drops → Clips
 - [ ] Pass 5 Schedule / Homework polish
 
 ## Claims
@@ -253,3 +253,9 @@
 - `f86f3d7`: compared with joinariapp.com and added All N approvals (`AgentHub.approveAll`), `HubConfirmation` lines, overlap card with Hold (`AgentHub.hold` steers the agent that edited last), leverage in Laps/exports, `AwaySummary.sentences`. Left out on purpose: team, rooms, community, hand-offs, Ask Aria and "Stop everything" (single-user, local, doesn't start agents).
 - Verified: `swift test` 187 tests, 0 failures, 1 skipped, debug and release; snapshots notch-agents-away / notch-agents-laps reviewed after fixing truncated buttons and a clipped banner; relaunched build/ (pid running, socket 0600).
 - Next agent: start from the checklist above. The spec is `docs/prompts/notchagent-aria-declutter.md` (untracked; written by the owner). Pass 1 removes Tray/Widgets; `TrayDragSource` is now shared with Clips file groups, so keep it.
+
+### 2026-11-11 13:38 — Claude (hook install + Pass 1; stopping, claim released)
+- Installed `bin/agent-hook` at the owner's request: ~/.claude/settings.json (PermissionRequest 600s, PostToolUse, PostToolUseFailure, UserPromptSubmit, SessionStart, Stop, SessionEnd) and ~/.codex/hooks.json (PermissionRequest, PostToolUse, UserPromptSubmit, SessionStart, Stop), appended next to the Orca hooks. Diff against the `.bak-notchagent-20261111-132215` backups: 0 lines removed. Codex trust hashes in config.toml were not written; Codex will ask. My check accidentally also ran Orca's hook commands once with a dummy Notification event (no ORCA env, so they only printed {}). No hooked event yet, so ~/.notchagent/ doesn't exist.
+- `41abc70` removed Focus/Pomodoro, Stats page, local droplets; `b0a319b` removed Tray and Widgets, drops → Clips (`ClipboardService.acceptDrop`), quick tile Add to Clips (raw value `tray` kept), one page height (`ShelfMetrics.pageHeight`), Home shows Playing Next under the day. AGENTS.md has a "Pass 1 declutter" bullet that supersedes older Tray/Focus/Stats/Droplets lines; README updated.
+- Verified: `swift test` 171 tests, 0 failures, 1 skipped, debug and release (16 tests removed with their features, 2 rewritten). Snapshots: notch-shelf-home, notch-shelf-queue, notch-today share one shape height. Relaunched build/; socket 0600.
+- Open: Home has empty space below the day strip when the queue is closed; old `settings.shortcut.shelfTray` / `shelfWidgets` / `settings.shelf.*` values stay in preferences unused; the DropletArtwork pomodoro/system-stats PNGs were left in place.
