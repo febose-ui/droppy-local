@@ -129,7 +129,7 @@ Ranked by impact per effort, with data-loss prevention first. Decision-gated wor
 | 7 | Duplicate URLs in a single drop | Medium | S | Implemented; see batch record |
 | 8 | Safe full-app benchmark fixture | High | M | Implemented in isolated-app-review PR; controlled offscreen shell, not normal-use measurement |
 | 9 | Quick Look | High | M | Implemented in native-file-preview PR, based on isolated-review PR |
-| 10 | Denied-media-permission recovery | High | M | Needs injected authorization path |
+| 10 | Denied-media-permission recovery | High | M | Implemented in media-permission-recovery PR; typed failures and explicit retry/settings action |
 | 11 | Multi-file clipboard preservation | High | M | Model migration/PR |
 | 12 | Keyboard navigation across island | High | M | Native focus and owner validation |
 | 13 | Sleep/wake lifecycle regressions | High | M | Fake lifecycle + owner validation |
@@ -178,3 +178,9 @@ Checks: `swift build`; debug/release **158 tests, 1 skipped, 0 failures**; relea
 `FilePreviewTests` covers temp file/folder validation, missing/remote rejection, unchanged file bytes, and keyboard/accessibility focusability without opening a window or starting a drag. Debug/release: **160 tests, 1 skipped, 0 failures**; release bundle passes. Live preview presentation, VoiceOver speech and cross-app drag remain owner-run checks.
 
 Same 60s offscreen release fixture: CPU **0.00150 → 0.00177%**, physical footprint **19.725 → 19.579 MiB**, interrupt wakeups **1.382 → 1.399/s**. The tiny CPU change is within the limits of these short observational windows; no improvement is attributed to preview support. Raw preview CSV/JSON are under docs/measurements. Preview was closed, so these do not measure active Quick Look cost or external preview helpers.
+
+## Continuation: media permission recovery
+
+`Services/MediaScriptRunner.swift` wraps scripts with a numeric error envelope. Automation errors -1743/-1744 are distinguished from player unavailability without parsing localized stderr. `NowPlayingService` has an injectable typed result executor; `MediaRecoveryRow` provides a clear explanation, Automation Settings and explicit retry. No additional permission is requested by the UI. Metadata/control scripts retain their original statements and execute off-main.
+
+`MediaPermissionTests` covers denial → success recovery, fake error UI rendering, marker-like track names, process failures, and real osascript execution of pure local success/error expressions that never target a player. Debug/release **164 tests, 1 skipped, 0 failures**; release bundle passes. Actual OS permission denial/re-enabling remains unexercised. Same 60s offscreen fixture: CPU **0.00231%**, physical footprint **20.020 MiB**, interrupt wakeups **1.382/s**. Raw media CSV/JSON are under docs/measurements; compare with the app-shell baseline only. Empty media in this fixture does not measure live AppleScript/provider costs.

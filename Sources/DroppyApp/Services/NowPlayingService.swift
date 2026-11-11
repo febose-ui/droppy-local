@@ -27,6 +27,7 @@ final class NowPlayingService: ObservableObject {
     @Published private(set) var volume: Double = 0.5
     private var volumeUpdateTask: Task<Void, Never>?
     private var volumeRevision = 0
+    @Published private(set) var scriptFailure: MediaScriptFailure?
     @Published private(set) var errorMessage: String?
     @Published private(set) var artwork: NSImage?
     @Published private(set) var artworkTint: Color?
@@ -48,11 +49,13 @@ final class NowPlayingService: ObservableObject {
     private var workspaceCenter: NotificationCenter?
 
     typealias ScriptExecutor = (String, @escaping @MainActor (String?) -> Void) -> Void
+    typealias ResultExecutor = (String, @escaping @MainActor (Result<String?, MediaScriptFailure>) -> Void) -> Void
+    private let resultExecutor: ResultExecutor?
     private let scriptExecutor: ScriptExecutor?
     private let playersProvider: (() -> [String])?
     private let automaticallyPoll: Bool
 
-    init(automaticallyPoll: Bool = true, playerProvider: (() -> String?)? = nil, playersProvider: (() -> [String])? = nil, scriptExecutor: ScriptExecutor? = nil) {
+    init(automaticallyPoll: Bool = true, playerProvider: (() -> String?)? = nil, playersProvider: (() -> [String])? = nil, scriptExecutor: ScriptExecutor? = nil, resultExecutor: ResultExecutor? = nil) {
         self.automaticallyPoll = automaticallyPoll
         if let playersProvider {
             self.playersProvider = playersProvider
@@ -61,6 +64,7 @@ final class NowPlayingService: ObservableObject {
         } else {
             self.playersProvider = nil
         }
+        self.resultExecutor = resultExecutor
         self.scriptExecutor = scriptExecutor
         guard automaticallyPoll else { return }
         // No player means no media timer. Workspace events wake us immediately
@@ -423,7 +427,10 @@ final class NowPlayingService: ObservableObject {
         if duration != 0 { duration = 0 }
         if artwork != nil { updateArtwork(nil) }
         artworkKey = nil
-        if source == nil { errorMessage = nil }
+        if source == nil {
+            if errorMessage != nil { errorMessage = nil }
+            if scriptFailure != nil { scriptFailure = nil }
+        }
     }
 
     private func updateArtwork(_ image: NSImage?) {
@@ -488,35 +495,24 @@ final class NowPlayingService: ObservableObject {
 
     private func execute(_ script: String, reportsErrors: Bool = true, completion: @escaping @MainActor (String?) -> Void) {
         if let scriptExecutor { scriptExecutor(script, completion); return }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-e", script]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        // Drain stdout while the child runs: waiting for termination first can
-        // deadlock when metadata exceeds the pipe buffer. Bound hung players too.
-        DispatchQueue.global(qos: .utility).async {
-            do {
-                try process.run()
-                let timeout = DispatchWorkItem { if process.isRunning { process.terminate() } }
-                DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 8, execute: timeout)
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                process.waitUntilExit()
-                timeout.cancel()
-                let output = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
-                let success = process.terminationStatus == 0
-                Task { @MainActor in
-                    let message = "Unable to control player. Check Music & Spotify automation access."
-                    if !success, reportsErrors, self.errorMessage != message { self.errorMessage = message }
-                    completion(success ? output : nil)
+        let finish: @MainActor (Result<String?, MediaScriptFailure>) -> Void = { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .success(let output):
+                if reportsErrors {
+                    if self.scriptFailure != nil { self.scriptFailure = nil }
+                    if self.errorMessage != nil { self.errorMessage = nil }
                 }
-            } catch {
-                Task { @MainActor in
-                    if reportsErrors, self.errorMessage != "Unable to contact player" { self.errorMessage = "Unable to contact player" }
-                    completion(nil)
+                completion(output)
+            case .failure(let failure):
+                if reportsErrors {
+                    if self.scriptFailure != failure { self.scriptFailure = failure }
+                    if self.errorMessage != failure.message { self.errorMessage = failure.message }
                 }
+                completion(nil)
             }
         }
+        if let resultExecutor { resultExecutor(script, finish) }
+        else { MediaScriptRunner.run(script, completion: finish) }
     }
 }

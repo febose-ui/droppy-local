@@ -67,6 +67,7 @@ struct IslandMusicPanel: View {
             },
             secondary: {
                 VStack(spacing: 10) {
+                    if player.errorMessage != nil { MediaRecoveryRow(player: player) }
                     if let line = lyrics.line(at: player.elapsed) {
                         Text(line)
                             .font(DroppyUI.font(11, .medium))
@@ -161,5 +162,29 @@ struct IslandVolumeSlider: View {
             tintColor: tint,
             showsReadout: true
         )
+    }
+}
+
+/// Permission recovery is explicit; opening this row never requests access.
+struct MediaRecoveryRow: View {
+    @ObservedObject var player: NowPlayingService
+    static let automationSettingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(player.errorMessage ?? "")
+                .font(DroppyUI.font(9.5))
+                .foregroundStyle(DroppyUI.amber)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 12) {
+                if player.scriptFailure == .automationDenied {
+                    Button("Automation Settings…") { NSWorkspace.shared.open(Self.automationSettingsURL) }
+                }
+                Button("Try Again") { player.refresh() }
+            }
+            .font(DroppyUI.font(9.5, .semibold))
+            .buttonStyle(DroppyPressStyle())
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
