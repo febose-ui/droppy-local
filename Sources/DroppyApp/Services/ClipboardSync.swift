@@ -25,19 +25,31 @@ final class ClipboardSync {
     private var ticker: BackgroundTicker?
     private var writeWork: DispatchWorkItem?
     private var itemsObserver: Any?
+    private let storage: any ClipboardSyncStorage
+    private var writeTask: Task<Void, Never>?
+    private var mergeTask: Task<Void, Never>?
+    private var epoch = UUID()
 
     init(folder: URL = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/Droppy Local/Clipboard", isDirectory: true),
-         defaults: UserDefaults = .standard) {
+         defaults: UserDefaults = .standard,
+         storage: any ClipboardSyncStorage = ClipboardSyncFileStorage()) {
         self.folder = folder
         self.defaults = defaults
+        self.storage = storage
+    }
+
+    deinit {
+        writeWork?.cancel()
+        writeTask?.cancel()
+        mergeTask?.cancel()
     }
 
     var isEnabled: Bool { defaults.object(forKey: Self.enabledKey) as? Bool ?? false }
 
     /// This Mac's file name: a random ID kept in preferences, not the host name.
     var machineID: String {
-        if let id = defaults.string(forKey: Self.machineKey) { return id }
+        if let id = defaults.string(forKey: Self.machineKey), UUID(uuidString: id) != nil { return id }
         let id = UUID().uuidString
         defaults.set(id, forKey: Self.machineKey)
         return id
@@ -53,11 +65,17 @@ final class ClipboardSync {
             ticker = BackgroundTicker(label: "droppy.clipboard.sync", interval: 60, leeway: 15) { [weak self] in
                 Task { @MainActor in self?.mergeOthers(into: clipboard) }
             }
-        } else if !isEnabled, let ticker {
-            ticker.cancel()
-            self.ticker = nil
+        } else if !isEnabled {
+            epoch = UUID()
+            ticker?.cancel()
+            ticker = nil
             itemsObserver = nil
             writeWork?.cancel()
+            writeWork = nil
+            writeTask?.cancel()
+            writeTask = nil
+            mergeTask?.cancel()
+            mergeTask = nil
         }
     }
 
@@ -76,32 +94,49 @@ final class ClipboardSync {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: work)
     }
 
-    func writeOwn(_ items: [ClipboardItem]) {
+    /// New snapshots cancel queued older writes. Storage serializes the actual
+    /// IO, so an older write cannot finish after a newer snapshot was written.
+    @discardableResult
+    func writeOwn(_ items: [ClipboardItem]) -> Task<Void, Never>? {
+        guard isEnabled else { return nil }
+        writeTask?.cancel()
         let clips = Self.shareable(items)
         let url = folder.appendingPathComponent("\(machineID).json")
-        let folder = self.folder
-        Task.detached(priority: .utility) {
-            guard let data = try? JSONEncoder().encode(clips) else { return }
-            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try? data.write(to: url, options: .atomic)
+        let storage = storage
+        let task = Task {
+            guard !Task.isCancelled else { return }
+            await storage.write(clips, to: url)
         }
+        writeTask = task
+        return task
     }
 
-    /// Adds clips other Macs saved since they were last merged here, so a clip
-    /// deleted on this Mac is not brought back by a later read. The files are
-    /// read in the background: iCloud may have to download them first.
-    func mergeOthers(into clipboard: ClipboardService) {
+    /// One merge at a time. Disabling/re-enabling sync invalidates any read
+    /// already underway, including its watermark update and clipboard import.
+    @discardableResult
+    func mergeOthers(into clipboard: ClipboardService) -> Task<Void, Never>? {
+        guard isEnabled else { return nil }
+        if let mergeTask { return mergeTask }
         let own = "\(machineID).json"
         let folder = self.folder
         let merged = defaults.dictionary(forKey: Self.mergedKey) as? [String: Double] ?? [:]
-        Task.detached(priority: .utility) { [weak self] in
-            let (incoming, updated) = Self.readOthers(in: folder, excluding: own, mergedUpTo: merged)
-            await self?.finishMerge(incoming, updated, into: clipboard)
+        let epoch = epoch
+        let storage = storage
+        let task = Task { [weak self] in
+            let (incoming, updated) = await storage.read(in: folder, excluding: own, mergedUpTo: merged)
+            guard !Task.isCancelled else { return }
+            self?.finishMerge(incoming, updated, epoch: epoch, into: clipboard)
         }
+        mergeTask = task
+        return task
     }
 
-    private func finishMerge(_ incoming: [SharedClip], _ merged: [String: Double], into clipboard: ClipboardService) {
-        defaults.set(merged, forKey: Self.mergedKey)
+    private func finishMerge(_ incoming: [SharedClip], _ merged: [String: Double], epoch: UUID, into clipboard: ClipboardService) {
+        guard isEnabled, epoch == self.epoch else { return }
+        mergeTask = nil
+        var updated = defaults.dictionary(forKey: Self.mergedKey) as? [String: Double] ?? [:]
+        for (file, date) in merged { updated[file] = max(updated[file] ?? 0, date) }
+        defaults.set(updated, forKey: Self.mergedKey)
         guard !incoming.isEmpty else { return }
         clipboard.importTexts(incoming.sorted { $0.date > $1.date }.map(\.text), detail: "From another Mac")
     }
@@ -120,5 +155,28 @@ final class ClipboardSync {
             }
         }
         return (incoming, merged)
+    }
+}
+
+
+/// The same worker handles reads and writes; synchronous file operations never
+/// overlap or run on the UI executor. Cancellation prevents queued operations.
+protocol ClipboardSyncStorage: Sendable {
+    func write(_ clips: [ClipboardSync.SharedClip], to url: URL) async
+    func read(in folder: URL, excluding own: String, mergedUpTo: [String: Double]) async -> ([ClipboardSync.SharedClip], [String: Double])
+}
+
+actor ClipboardSyncFileStorage: ClipboardSyncStorage {
+    func write(_ clips: [ClipboardSync.SharedClip], to url: URL) {
+        guard !Task.isCancelled, let data = try? JSONEncoder().encode(clips) else { return }
+        guard !Task.isCancelled else { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        guard !Task.isCancelled else { return }
+        try? data.write(to: url, options: .atomic)
+    }
+
+    func read(in folder: URL, excluding own: String, mergedUpTo: [String: Double]) -> ([ClipboardSync.SharedClip], [String: Double]) {
+        guard !Task.isCancelled else { return ([], mergedUpTo) }
+        return ClipboardSync.readOthers(in: folder, excluding: own, mergedUpTo: mergedUpTo)
     }
 }
