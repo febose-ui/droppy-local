@@ -240,30 +240,21 @@ struct ShelfPanel: View {
 
     /// The island's only navigation: Agents, the shelf's pages, then the school pages.
     private var pager: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 2) {
-                    ForEach(leadingNavItems) { navButton($0) }
-                    if !leadingNavItems.isEmpty, !pages.isEmpty || !navItems.isEmpty {
-                        Rectangle().fill(.white.opacity(0.16)).frame(width: 1, height: 14).padding(.horizontal, 3)
-                    }
-                    ForEach(pages) { item in
-                        pagerButton(
-                            id: item.rawValue, symbol: item.symbol, title: item.title, caption: item.caption,
-                            isActive: (!isSchool && activePage == item) || (highlightsNowPlaying && item == .nowPlaying)
-                        ) { go(to: item) }.id(item.rawValue)
-                    }
-                    if !pages.isEmpty, !navItems.isEmpty {
-                        Rectangle().fill(.white.opacity(0.16)).frame(width: 1, height: 14).padding(.horizontal, 3)
-                    }
-                    ForEach(navItems) { navButton($0) }
-                }
+        // When every page fits, the buttons share the bar's width evenly, so
+        // it never leaves a gap on one side; otherwise the row scrolls.
+        ViewThatFits(in: .horizontal) {
+            pagerRow(spread: true)
                 .padding(.horizontal, 3)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    pagerRow(spread: false)
+                        .padding(.horizontal, 3)
+                }
+                .onChange(of: activeNav) { _, id in
+                    if let id { withAnimation { proxy.scrollTo(id, anchor: .center) } }
+                }
+                .onAppear { if let activeNav { proxy.scrollTo(activeNav, anchor: .center) } }
             }
-            .onChange(of: activeNav) { _, id in
-                if let id { withAnimation { proxy.scrollTo(id, anchor: .center) } }
-            }
-            .onAppear { if let activeNav { proxy.scrollTo(activeNav, anchor: .center) } }
         }
         .frame(maxWidth: ShelfMetrics.schoolWidth)
         .frame(height: ShelfMetrics.pagerHeight)
@@ -273,8 +264,28 @@ struct ShelfPanel: View {
         .environment(\.colorScheme, .dark)
     }
 
-    private func navButton(_ item: IslandNavItem) -> some View {
-        pagerButton(id: item.id, symbol: item.symbol, title: item.title, caption: item.caption, isActive: activeNav == item.id, badge: item.badge) {
+    private func pagerRow(spread: Bool) -> some View {
+        HStack(spacing: 2) {
+            ForEach(leadingNavItems) { navButton($0, spread: spread) }
+            if !leadingNavItems.isEmpty, !pages.isEmpty || !navItems.isEmpty { pagerDivider }
+            ForEach(pages) { item in
+                pagerButton(
+                    id: item.rawValue, symbol: item.symbol, title: item.title, caption: item.caption,
+                    isActive: (!isSchool && activePage == item) || (highlightsNowPlaying && item == .nowPlaying),
+                    spread: spread
+                ) { go(to: item) }.id(item.rawValue)
+            }
+            if !pages.isEmpty, !navItems.isEmpty { pagerDivider }
+            ForEach(navItems) { navButton($0, spread: spread) }
+        }
+    }
+
+    private var pagerDivider: some View {
+        Rectangle().fill(.white.opacity(0.16)).frame(width: 1, height: 14).padding(.horizontal, 3)
+    }
+
+    private func navButton(_ item: IslandNavItem, spread: Bool = false) -> some View {
+        pagerButton(id: item.id, symbol: item.symbol, title: item.title, caption: item.caption, isActive: activeNav == item.id, badge: item.badge, spread: spread) {
             onInteraction()
             item.action()
         }.id(item.id)
@@ -284,7 +295,7 @@ struct ShelfPanel: View {
         RoundedRectangle(cornerRadius: 15, style: .continuous)
     }
 
-    private func pagerButton(id: String, symbol: String, title: String, caption: String, isActive: Bool, badge: Bool = false, action: @escaping () -> Void) -> some View {
+    private func pagerButton(id: String, symbol: String, title: String, caption: String, isActive: Bool, badge: Bool = false, spread: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 2) {
                 Image(systemName: symbol)
@@ -302,7 +313,7 @@ struct ShelfPanel: View {
             }
             .foregroundStyle(isActive ? .white : .white.opacity(0.6))
             .padding(.horizontal, 4)
-            .frame(minWidth: 34)
+            .frame(minWidth: 34, maxWidth: spread ? .infinity : nil)
             .frame(height: ShelfMetrics.pagerHeight - 6)
             .background {
                 if isActive {
