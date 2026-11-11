@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import XCTest
 
@@ -7,6 +8,14 @@ import XCTest
 /// delete. Each domain is emptied in tearDown and the folder goes when the
 /// test bundle finishes.
 enum TestDefaults {
+    @MainActor private static var pasteboards: [NSPasteboard] = []
+
+    @MainActor static func pasteboard() -> NSPasteboard {
+        let board = NSPasteboard(name: .init("DroppyTests-\(UUID().uuidString)"))
+        pasteboards.append(board)
+        return board
+    }
+
     private static let lock = NSLock()
     nonisolated(unsafe) private static var made: Set<String> = []
     nonisolated(unsafe) private static var madeThisRun: Set<String> = []
@@ -54,6 +63,10 @@ enum TestDefaults {
     /// Once the bundle is done: give cfprefsd a moment to write, then delete
     /// whatever it wrote for this run's domains.
     fileprivate static func finalSweep() {
+        MainActor.assumeIsolated {
+            pasteboards.forEach { $0.releaseGlobally() }
+            pasteboards.removeAll()
+        }
         removeAll()
         lock.lock(); let names = madeThisRun; lock.unlock()
         for _ in 0..<10 {

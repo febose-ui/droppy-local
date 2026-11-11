@@ -106,7 +106,7 @@ final class ClipboardCaptureTests: XCTestCase {
     func testLateCaptureCannotEvictNewerHistory() {
         let defaults = TestDefaults.make().defaults
         defaults.set(1, forKey: SettingsKey.historyLimit)
-        let service = ClipboardService(startMonitoring: false, defaults: defaults)
+        let service = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
         service.recordCapture(.init(type: .all, text: "new", date: Date(timeIntervalSince1970: 200)))
         service.recordCapture(.init(type: .all, text: "old", date: Date(timeIntervalSince1970: 100)))
         XCTAssertEqual(service.items.map(\.text), ["new"])

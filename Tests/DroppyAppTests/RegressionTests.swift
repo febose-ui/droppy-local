@@ -715,7 +715,7 @@ final class RegressionTests: XCTestCase {
         let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
 
-        let clipboard = ClipboardService(startMonitoring: false, defaults: defaults)
+        let clipboard = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
         XCTAssertTrue(clipboard.items.isEmpty)
 
         clipboard.addItem(ClipboardItem(type: .all, text: "keep me", isPinned: true))
@@ -728,7 +728,7 @@ final class RegressionTests: XCTestCase {
 
         clipboard.clearAll()
         XCTAssertEqual(clipboard.items.map(\.text), ["keep me"])
-        XCTAssertEqual(ClipboardService(startMonitoring: false, defaults: defaults).items.map(\.text), ["keep me"])
+        XCTAssertEqual(ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard()).items.map(\.text), ["keep me"])
     }
 
     @MainActor
@@ -814,7 +814,7 @@ final class RegressionTests: XCTestCase {
         try Data("hello".utf8).write(to: text)
         try Data("not really a png".utf8).write(to: picture)
 
-        let clipboard = ClipboardService(startMonitoring: false, defaults: defaults)
+        let clipboard = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
         clipboard.isPaused = true
         clipboard.addFiles([text, picture])
         // Files are kept while copy tracking is paused, in the order they were given.
@@ -829,7 +829,7 @@ final class RegressionTests: XCTestCase {
         try FileManager.default.removeItem(at: text)
         XCTAssertEqual(clipboard.items.filter { clipboard.isMissing($0) }.map(\.text), [text.path])
         XCTAssertEqual(
-            ClipboardService(startMonitoring: false, defaults: defaults).items.map(\.text),
+            ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard()).items.map(\.text),
             [picture.path, text.path]
         )
     }

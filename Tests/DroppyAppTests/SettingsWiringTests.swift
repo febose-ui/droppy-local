@@ -27,7 +27,7 @@ final class SettingsWiringTests: XCTestCase {
     }
 
     func testImportSkipsSavedClipsAndGoesBehindHistory() {
-        let clipboard = ClipboardService(startMonitoring: false, defaults: defaults)
+        let clipboard = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
         clipboard.addItem(ClipboardItem(type: .all, text: "kept"))
         XCTAssertEqual(clipboard.importTexts(["kept", "new", "new"]), 1)
         XCTAssertEqual(clipboard.items.map(\.text), ["kept", "new"])

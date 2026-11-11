@@ -86,7 +86,7 @@ final class SettingsTests: XCTestCase {
     func testExcludedAppsStayOutOfHistory() {
         let defaults = freshDefaults()
         defaults.set("com.example.Vault", forKey: SettingsKey.excludedApps)
-        let clipboard = ClipboardService(startMonitoring: false, defaults: defaults)
+        let clipboard = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
         XCTAssertTrue(clipboard.isExcluded("com.example.Vault"))
         XCTAssertFalse(clipboard.isExcluded("com.example.Notes"))
         XCTAssertFalse(clipboard.isExcluded(nil))
@@ -222,7 +222,7 @@ final class SettingsTests: XCTestCase {
     func testHistoryLimitFollowsSetting() {
         let defaults = freshDefaults()
         defaults.set(10.0, forKey: SettingsKey.historyLimit)
-        let clipboard = ClipboardService(startMonitoring: false, defaults: defaults)
+        let clipboard = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
         for index in 0..<15 { clipboard.addItem(ClipboardItem(type: .all, text: "clip \(index)")) }
         XCTAssertEqual(clipboard.items.count, 10)
     }
@@ -230,7 +230,7 @@ final class SettingsTests: XCTestCase {
     func testExpiredClipsArePrunedButPinnedStay() {
         let defaults = freshDefaults()
         defaults.set("1 day", forKey: SettingsKey.keepEntriesFor)
-        let clipboard = ClipboardService(startMonitoring: false, defaults: defaults)
+        let clipboard = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
         clipboard.addItem(ClipboardItem(type: .all, text: "fresh"))
         clipboard.addItem(ClipboardItem(type: .all, text: "pinned"))
         clipboard.togglePin(clipboard.items.first { $0.text == "pinned" }!)
@@ -240,7 +240,7 @@ final class SettingsTests: XCTestCase {
 
     func testForeverKeepsEverything() {
         let defaults = freshDefaults()
-        let clipboard = ClipboardService(startMonitoring: false, defaults: defaults)
+        let clipboard = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
         clipboard.addItem(ClipboardItem(type: .all, text: "old"))
         clipboard.pruneExpired(now: Date().addingTimeInterval(400 * 86400))
         XCTAssertEqual(clipboard.items.count, 1)
