@@ -27,11 +27,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private let agentMenuBarItem = AgentMenuBarItem()
 
+    /// In /Applications or ~/Applications, not a build folder.
+    static func isInstalledCopy(_ url: URL) -> Bool {
+        let folder = url.deletingLastPathComponent().standardizedFileURL.path
+        return folder == "/Applications" || folder == (NSHomeDirectory() as NSString).appendingPathComponent("Applications")
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // App Nap stays on while idle; `NapGate` holds it off only while the
         // pointer is near a notch or an island is open.
         MainRunLoopMonitor.shared.start()
         _ = IslandMenuTracking.shared
+        // `open "/Applications/Droppy Local.app" --args --register-login-item`:
+        // the installer's one-shot way to point Open at Login at this copy.
+        // Only an installed copy registers; a build-folder copy never does.
+        if CommandLine.arguments.contains("--register-login-item"), Self.isInstalledCopy(Bundle.main.bundleURL) {
+            store.launchAtLogin = true
+            LaunchAtLoginService.shared.setEnabled(true)
+        }
         if ProcessInfo.processInfo.environment["DROPPY_WATCHDOG_PINGS"] == "1" {
             MainThreadWatchdog.shared.start()
         }
