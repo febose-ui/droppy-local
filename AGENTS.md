@@ -92,3 +92,11 @@
 
 - No-source media polling is stopped. NSWorkspace launch/quit events restart/clear it; timers have tolerance and observer/timer cleanup. `MediaLifecycleTests` covers no timer, launch, quit/restart and quit while a read is pending without live playback commands. Debug/release 141/141 each; release installed/signature checked.
 - Current before/after/warm CSVs and `media-idle-summary.json` live in docs/measurements. They **do not establish an idle improvement** with Spotify open: interrupt wakeups 7.71→10.57→13.56/s. Preserve all samples; ordinary host input was not suppressed. No-player timer removal is tested but not separately benchmarked. Details/CPU/memory are in release-validation.md; no >100ms turn was logged during those windows.
+
+
+## Correctness pass (2026-11-10)
+
+- ClipboardSync uses a serialized storage actor and cancellable write/merge tasks. Disable invalidates merge generations and cancels queued work; an already-started atomic write may finish. Validate stored machine IDs as UUIDs. ClipboardSyncLifecycleTests uses fake suspended storage and temporary files, never live iCloud data.
+- SystemStatsService sampler state is actor-owned. Production startup/manual/power/island/timer reads all use that worker. Full snapshots include cached disk values; sequence/generation guards reject stale/stopped results. Network deltas use ContinuousClock elapsed time, including sleep. PowerSourceObservation keeps callback context alive through main-run-loop invalidation and releases it afterward. StatsSamplingTests controls out-of-order/stopped results and clock corrections.
+- TimerService accepts an injected clock/alarm for deterministic tests. Countdown presets/adjustments clamp to 0–24h without integer multiplication overflow; display rounds countdowns up and stopwatches down. One-second common-mode ticks match the display. TimerInputTests covers boundaries/deadlines and strict finite LRC timestamp parsing.
+- See docs/bugfix-review.md for triggers, resulting behavior and limits. Do not attribute earlier idle CSVs to these changes.

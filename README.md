@@ -126,6 +126,11 @@ clang -O2 scripts/idle-sample.c -o /tmp/droppy-idle-sample
 /tmp/droppy-idle-sample PID 180           # per-process CSV, no root
 ```
 
+Recent correctness fixes and their regression coverage are documented in
+[bug-fix review](docs/bugfix-review.md): sync cancellation/write ordering,
+serialized background stats, monotonic network rates, timer bounds/display,
+and malformed lyric timestamps.
+
 ## Folder layout
 
 - `Sources/DroppyApp/`, `Tests/`, `Package.swift`, `scripts/` — native app
