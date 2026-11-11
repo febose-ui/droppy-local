@@ -1,0 +1,43 @@
+import XCTest
+@testable import DroppyApp
+
+@MainActor
+final class AgentBoardTests: XCTestCase {
+    func testRowsJoinHookStateAndSortMostUrgentFirst() {
+        let now = Date(timeIntervalSince1970: 2_000_000)
+        func session(_ id: String, _ tool: AgentSession.Tool = .claude, working: Bool, since: TimeInterval, native: String? = nil, failed: Bool = false) -> AgentSession {
+            AgentSession(id: id, tool: tool, project: "shop", task: "task \(id)", activity: working ? "Editing a.ts" : nil, isWorking: working,
+                         startedAt: now.addingTimeInterval(-3600), statusSince: now.addingTimeInterval(-since), nativeSessionID: native, failed: failed)
+        }
+        let sessions = [
+            session("observing", working: false, since: 3000),
+            session("done", working: false, since: 60),
+            session("running", working: true, since: 30, native: "hook-run"),
+            session("waiting", .codex, working: true, since: 10, native: "hook-wait"),
+            session("errored", .t3, working: false, since: 100, failed: true),
+        ]
+        let hook: [String: HookSession] = [
+            "HOOK-RUN": HookSession(id: "HOOK-RUN", kind: .claude, repoPath: "/r/shop", state: .running, startedAt: now, lastEventAt: now,
+                                    task: "Fix double checkout submission", activity: "editing checkout.ts"),
+            "hook-wait": HookSession(id: "hook-wait", kind: .codex, repoPath: "/r/shop", state: .waitingApproval, startedAt: now, lastEventAt: now),
+            "hook-only": HookSession(id: "hook-only", kind: .codex, repoPath: "/r/api", state: .running, startedAt: now.addingTimeInterval(-50), lastEventAt: now.addingTimeInterval(-5)),
+            "hook-old": HookSession(id: "hook-old", kind: .claude, repoPath: "/r/api", state: .idle, startedAt: now.addingTimeInterval(-9000), lastEventAt: now.addingTimeInterval(-AgentBoard.doneWindow - 1)),
+        ]
+        let pending = [PendingApproval(request: ApprovalRequest(requestId: "r", agentId: "hook-wait", agentType: .codex, repoPath: "/r/shop", tool: "Bash", command: "psql"),
+                                       receivedAt: now.addingTimeInterval(-4), connectionID: UUID())]
+        let rows = AgentBoard.rows(sessions: sessions, hook: hook, pending: pending, now: now)
+        XCTAssertEqual(rows.map(\.state), [.waiting, .errored, .running, .running, .done, .observing])
+        XCTAssertEqual(rows.first?.detail, "needs approval")
+        XCTAssertEqual(rows.first?.since, now.addingTimeInterval(-4))
+        let running = rows.first { $0.id == "running" }!
+        XCTAssertEqual(running.title, "Fix double checkout submission", "the hook's prompt wins, matched case-insensitively")
+        XCTAssertEqual(running.stateLine, "Running · editing checkout.ts · Claude · shop")
+        XCTAssertTrue(running.canSteer)
+        XCTAssertFalse(rows.first { $0.id == "errored" }!.canSteer, "T3 is observe-only")
+        XCTAssertNotNil(rows.first { $0.id == "hook-hook-only" }, "hook-only sessions get a row")
+        XCTAssertNil(rows.first { $0.id == "hook-hook-old" }, "quiet hook-only sessions drop off")
+        XCTAssertEqual(AgentBoard.mood(rows), .waiting)
+        XCTAssertEqual(AgentBoard.mood([]), .observing)
+        XCTAssertEqual(IslandAgentsView.subtitle(rows), "2 running · 1 waiting · 3 others")
+    }
+}

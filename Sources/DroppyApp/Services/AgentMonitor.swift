@@ -23,6 +23,8 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     let statusSince: Date
     var nativeSessionID: String? = nil
     var processID: Int32? = nil
+    /// Its last run ended in failure (T3 Code records this).
+    var failed: Bool = false
 }
 
 /// What the closed pill and the menu bar say: how many are working, and the
@@ -434,7 +436,8 @@ actor AgentActivityReader {
                 isWorking: isWorking,
                 startedAt: Self.date(run.created) ?? requested,
                 statusSince: isWorking ? requested : (finishedAt ?? requested),
-                nativeSessionID: run.nativeID
+                nativeSessionID: run.nativeID,
+                failed: run.status == "failed"
             )
         }
     }

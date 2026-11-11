@@ -1,120 +1,588 @@
 import SwiftUI
 
-/// Every coding agent on this Mac: what it was asked, what it's doing, and for how long.
+/// Every coding agent on this Mac, Aria-style: a list with live state, the
+/// approval card on top when one is waiting, a steer field, and a numbered
+/// replay per session.
 struct IslandAgentsView: View {
     @ObservedObject private var monitor = AgentMonitor.shared
+    @ObservedObject private var hub = AgentHub.shared
+    var island: IslandState?
+    @State private var openRowID: String?
+
+    init(island: IslandState? = nil, initialReplay: String? = nil) {
+        self.island = island
+        _openRowID = State(initialValue: initialReplay)
+    }
 
     var body: some View {
-        let working = monitor.sessions.filter(\.isWorking)
-        let idle = monitor.sessions.filter { !$0.isWorking }
-
-        IslandPageTemplate(
-            icon: AgentsSymbol.name,
-            iconTint: DroppyUI.mint,
-            title: "Agents",
-            subtitle: "\(working.count) working \u{00B7} \(idle.count) idle",
-            trailingHeader: {
-                if !working.isEmpty {
-                    TagPill(text: "\(working.count) working", tint: DroppyUI.mint)
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let rows = AgentBoard.rows(sessions: monitor.sessions, hook: hub.sessions, pending: hub.pending, now: context.date)
+            let open = openRowID.flatMap { id in rows.first { $0.id == id } }
+            IslandPageTemplate(
+                icon: AgentsSymbol.name,
+                iconTint: DroppyUI.mint,
+                title: open == nil ? "Agents" : "Replay",
+                subtitle: open.map { $0.title } ?? Self.subtitle(rows),
+                trailingHeader: {
+                    if open != nil {
+                        Button { withAnimation(.snappy(duration: 0.22)) { openRowID = nil } } label: {
+                            Label("Agents", systemImage: "chevron.left")
+                                .font(DroppyUI.font(11, .semibold))
+                                .foregroundStyle(.white.opacity(0.8))
+                                .padding(.horizontal, 9)
+                                .frame(height: 24)
+                                .background(.white.opacity(0.08), in: Capsule())
+                        }
+                        .buttonStyle(DroppyPressStyle())
+                        .keyboardShortcut(.cancelAction)
+                    } else {
+                        AgentOrb(state: AgentBoard.mood(rows), size: 12, breathes: !rows.isEmpty)
+                            .help("Mood follows the busiest agent")
+                    }
+                },
+                card: {
+                    if let open {
+                        AgentReplayView(row: open, session: open.hookID.flatMap { hub.sessions[$0] }, now: context.date, island: island)
+                            .transition(.move(edge: .trailing).combined(with: .opacity))
+                    } else {
+                        list(rows, now: context.date)
+                            .transition(.move(edge: .leading).combined(with: .opacity))
+                    }
                 }
-            },
-            card: {
-                if monitor.sessions.isEmpty {
-                    empty
-                } else {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        ScrollView(.vertical, showsIndicators: true) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                section("Working", tint: DroppyUI.mint, working, now: context.date)
-                                section("Idle", tint: .white.opacity(0.55), idle, now: context.date)
+            )
+        }
+        .onAppear { monitor.isPageVisible = true }
+        .onDisappear {
+            monitor.isPageVisible = false
+            island?.isEditingText = false
+        }
+    }
+
+    static func subtitle(_ rows: [AgentRowModel]) -> String {
+        let running = rows.filter { $0.state == .running }.count
+        let waiting = rows.filter { $0.state == .waiting }.count
+        var parts = ["\(running) running"]
+        if waiting > 0 { parts.append("\(waiting) waiting") }
+        let others = rows.count - running - waiting
+        if others > 0 { parts.append("\(others) other\(others == 1 ? "" : "s")") }
+        return parts.joined(separator: " \u{00B7} ")
+    }
+
+    @ViewBuilder
+    private func list(_ rows: [AgentRowModel], now: Date) -> some View {
+        VStack(spacing: 8) {
+            ForEach(hub.overlaps.prefix(1)) { OverlapBanner(overlap: $0, rows: rows) }
+            if let first = hub.pending.first {
+                ApprovalCard(item: first, position: 1, total: hub.pending.count, island: island)
+                    .id(first.id)
+                    .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+            }
+            if rows.isEmpty {
+                empty
+            } else {
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 0) {
+                        ForEach(rows) { row in
+                            AgentListRow(row: row, now: now) {
+                                withAnimation(.snappy(duration: 0.22)) { openRowID = row.id }
                             }
                         }
                     }
                 }
             }
-        )
-        .onAppear { monitor.isPageVisible = true }
-        .onDisappear { monitor.isPageVisible = false }
-    }
-
-    @ViewBuilder
-    private func section(_ title: String, tint: Color, _ sessions: [AgentSession], now: Date) -> some View {
-        if !sessions.isEmpty {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(tint)
-                    .frame(height: 18)
-                ForEach(sessions) { AgentRow(session: $0, now: now) }
-            }
         }
+        .animation(.spring(response: 0.3, dampingFraction: 0.86), value: hub.pending.map(\.id))
     }
 
     private var empty: some View {
         VStack(spacing: 6) {
             Spacer(minLength: 0)
-            Image(systemName: AgentsSymbol.name)
-                .font(.system(size: 24, weight: .light))
-                .foregroundStyle(DroppyUI.textTertiary)
+            AgentOrb(state: .observing, size: 18, breathes: false)
             Text("No agents running")
                 .font(DroppyUI.font(11, .semibold))
                 .foregroundStyle(.white)
-            Text("Claude Code, Codex, T3 Code and Grok Bot sessions show up here.")
+            Text(hub.isListening
+                 ? "Claude Code, Codex, T3 Code and Grok Bot sessions show up here. Install bin/agent-hook to approve and steer them."
+                 : "Claude Code, Codex, T3 Code and Grok Bot sessions show up here.")
                 .font(.system(size: 11))
                 .foregroundStyle(.white.opacity(0.55))
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 320)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
+enum AgentInk {
+    /// Text on the emerald and amber fills.
+    static let onBright = Color.black.opacity(0.85)
+}
+
 private enum AgentsSymbol {
     static let name = NotchHUDView.Tab.agents.icon
 }
 
-private struct AgentRow: View {
-    let session: AgentSession
-    let now: Date
+// MARK: Orb
+
+/// A dot in the state's colour. Live states breathe, unless Reduce Motion is on.
+struct AgentOrb: View {
+    let state: AgentDisplayState
+    var size: CGFloat = 8
+    var breathes = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var inhale = false
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        let live = breathes && state.isLive && !reduceMotion
+        ZStack {
             Circle()
-                .fill(session.isWorking ? DroppyUI.mint : Color.white.opacity(0.3))
-                .frame(width: 6, height: 6)
-                .padding(.top, 6)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(session.task)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white)
-                    .lineLimit(2)
-                    .help(session.task)
-                Text(([session.project, session.tool.rawValue] + (session.activity.map { [$0] } ?? [])).joined(separator: " \u{00B7} "))
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.55))
-                    .lineLimit(1)
-            }
-
-            Spacer(minLength: 8)
-
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(statusTime)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(session.isWorking ? DroppyUI.mint : .white.opacity(0.55))
-                Text("Open \(agentDuration(now.timeIntervalSince(session.startedAt), showsSeconds: false))")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.55))
-            }
-            .monospacedDigit()
-            .fixedSize()
+                .fill(state.tint.opacity(0.28))
+                .frame(width: size * 2, height: size * 2)
+                .scaleEffect(live ? (inhale ? 1 : 0.55) : 0.55)
+                .opacity(live ? (inhale ? 0.0 : 0.9) : 0)
+            Circle()
+                .fill(state.tint)
+                .frame(width: size, height: size)
+                .scaleEffect(live && inhale ? 1.08 : 1)
         }
-        .padding(.vertical, 5)
-        .opacity(session.isWorking ? 1 : 0.7)
+        .frame(width: size * 2, height: size * 2)
+        .onAppear { if live { start() } }
+        .onChange(of: live) { _, now in if now { start() } else { inhale = false } }
+        .accessibilityLabel(state.label)
     }
 
-    private var statusTime: String {
-        let elapsed = now.timeIntervalSince(session.statusSince)
-        return session.isWorking ? agentDuration(elapsed) : "Idle \(agentDuration(elapsed, showsSeconds: false))"
+    private func start() {
+        inhale = false
+        withAnimation(.easeInOut(duration: state == .waiting ? 0.8 : 1.6).repeatForever(autoreverses: false)) { inhale = true }
+    }
+}
+
+// MARK: Rows
+
+private struct AgentListRow: View {
+    let row: AgentRowModel
+    let now: Date
+    let open: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: open) {
+            HStack(alignment: .center, spacing: 10) {
+                AgentOrb(state: row.state, size: 7)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.title)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(row.state == .observing ? 0.7 : 1))
+                        .lineLimit(1)
+                    Text(row.stateLine)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                Text(agentDuration(now.timeIntervalSince(row.since), showsSeconds: row.state.isLive))
+                    .font(.system(size: 12, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(row.state.isLive ? row.state.tint : .white.opacity(0.5))
+                    .fixedSize()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white.opacity(hovering ? 0.6 : 0.25))
+            }
+            .padding(.vertical, 7)
+            .padding(.horizontal, 6)
+            .background(.white.opacity(hovering ? 0.05 : 0), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(row.title)
+    }
+}
+
+private struct OverlapBanner: View {
+    let overlap: AgentOverlap
+    let rows: [AgentRowModel]
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(DroppyUI.amber)
+            Text("\(overlap.agents.count) agents editing \(URL(fileURLWithPath: overlap.file).lastPathComponent)")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            Text(projects)
+                .font(.system(size: 11))
+                .foregroundStyle(.white.opacity(0.55))
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 26)
+        .background(DroppyUI.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+        .help(overlap.file)
+    }
+
+    private var projects: String {
+        let names = overlap.agents.compactMap { id in rows.first { $0.hookID == id }?.toolName }
+        return names.isEmpty ? "" : names.joined(separator: " & ")
+    }
+}
+
+// MARK: Approval card
+
+/// "Bash · Codex wants to run $ psql production -f migrate.sql", with Allow
+/// (Return), Always allow (Shift+Return), Deny (Esc) and a steer field.
+struct ApprovalCard: View {
+    let item: PendingApproval
+    let position: Int
+    let total: Int
+    var island: IslandState?
+    @ObservedObject private var hub = AgentHub.shared
+    @State private var steer = ""
+    @FocusState private var focus: Field?
+    enum Field: Hashable { case card, steer }
+
+    var body: some View {
+        let request = item.request
+        let rule = item.proposedRule
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text(request.tool)
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DroppyUI.amber)
+                    .padding(.horizontal, 6)
+                    .frame(height: 18)
+                    .background(DroppyUI.amber.opacity(0.14), in: Capsule())
+                Text("\(request.agentType.shortName) wants to run")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                Spacer(minLength: 0)
+                Text(total > 1 ? "\(position) of \(total) \u{00B7} \(project)" : project)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .lineLimit(1)
+            }
+            ScrollView(.vertical, showsIndicators: false) {
+                Text((AlwaysAllowRule.isShell(request.tool) ? "$ " : "") + request.command)
+                    .font(.system(size: 11.5, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: 38)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(Color.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+            HStack(spacing: 6) {
+                TextField("", text: $steer, prompt: Text("Tell \(request.agentType.shortName) what to do instead").foregroundStyle(.white.opacity(0.35)))
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.white)
+                    .focused($focus, equals: .steer)
+                    .onSubmit(sendSteer)
+                    .onKeyPress(.escape) {
+                        steer = ""
+                        focus = .card
+                        return .handled
+                    }
+                if !steer.isEmpty {
+                    Button(action: sendSteer) {
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(AgentInk.onBright)
+                            .frame(width: 18, height: 18)
+                            .background(DroppyUI.amber, in: Circle())
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .help("Deny and send this instruction")
+                }
+            }
+            .padding(.horizontal, 9)
+            .frame(height: 28)
+            .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Color.white.opacity(steerOpacity), lineWidth: 1)
+            }
+
+            HStack(spacing: 6) {
+                decisionButton("Allow", key: "\u{21A9}", filled: true) { decide(.allow) }
+                decisionButton("Always allow", key: "\u{21E7}\u{21A9}", filled: false, enabled: rule != nil) { decide(.alwaysAllow) }
+                    .help(rule.map { "Always allow \u{201C}\($0.label)\u{201D} in \(project)" } ?? "Not offered for commands that chain, redirect or can do too much")
+                decisionButton("Deny", key: "esc", filled: false) { decide(.deny) }
+                Spacer(minLength: 0)
+                Button("Terminal") { decide(.ask) }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .help("Answer in the terminal instead")
+            }
+        }
+        .padding(10)
+        .background(DroppyUI.amber.opacity(0.07), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(DroppyUI.amber.opacity(focus == .card ? 0.55 : 0.25), lineWidth: 1)
+        }
+        .focusable()
+        .focusEffectDisabled()
+        .focused($focus, equals: .card)
+        .onKeyPress(phases: .down) { press in
+            guard focus == .card else { return .ignored }
+            switch press.key {
+            case .return:
+                if press.modifiers.contains(.shift) {
+                    guard rule != nil else { return .handled }
+                    decide(.alwaysAllow)
+                } else { decide(.allow) }
+                return .handled
+            case .escape:
+                decide(.deny)
+                return .handled
+            default:
+                return .ignored
+            }
+        }
+        .simultaneousGesture(TapGesture().onEnded {
+            // Clicking the card takes the keyboard; until then the terminal keeps it.
+            island?.makeKey()
+            if focus == nil { focus = .card }
+        })
+        .onChange(of: focus) { _, value in
+            island?.isEditingText = value != nil
+            island?.lastInteraction = Date()
+        }
+        .onAppear {
+            // Only when the island already has the keyboard (opened by shortcut or click).
+            if NSApp.keyWindow is NotchPanel { focus = .card }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(request.agentType.shortName) wants to run \(request.command)")
+    }
+
+    private var project: String { URL(fileURLWithPath: item.request.repoPath).lastPathComponent }
+    private var steerOpacity: Double { focus == .steer ? 0.25 : 0.06 }
+
+    private func sendSteer() {
+        let text = steer.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        hub.decide(item.id, .deny, message: text)
+    }
+
+    private func decide(_ kind: ApprovalDecision.Kind) {
+        hub.decide(item.id, kind, message: kind == .deny ? steer : nil)
+    }
+
+    private func decisionButton(_ title: String, key: String, filled: Bool, enabled: Bool = true, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Text(title).font(.system(size: 11.5, weight: .semibold))
+                Text(key).font(.system(size: 9.5, weight: .medium)).opacity(0.6)
+            }
+            .foregroundStyle(filled ? AgentInk.onBright : Color.white)
+            .padding(.horizontal, 10)
+            .frame(height: 26)
+            .background(filled ? AnyShapeStyle(AgentDisplayState.running.tint) : AnyShapeStyle(Color.white.opacity(0.09)), in: Capsule())
+        }
+        .buttonStyle(DroppyPressStyle())
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.4)
+    }
+}
+
+// MARK: Replay
+
+/// One session's numbered steps, and the steer field.
+private struct AgentReplayView: View {
+    let row: AgentRowModel
+    let session: HookSession?
+    let now: Date
+    var island: IslandState?
+    @ObservedObject private var hub = AgentHub.shared
+    @State private var steer = ""
+    @FocusState private var steerFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                AgentOrb(state: row.state, size: 7)
+                Text(row.stateLine)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if let session {
+                    Text(stats(session))
+                        .font(.system(size: 11))
+                        .monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.5))
+                }
+            }
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if let steps = session?.steps, !steps.isEmpty {
+                            ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
+                                ReplayStepRow(number: index + 1, step: step).id(step.id)
+                            }
+                        } else {
+                            fallback
+                        }
+                    }
+                }
+                .onAppear { if let last = session?.steps.last { proxy.scrollTo(last.id, anchor: .bottom) } }
+                .onChange(of: session?.steps.last?.id) { _, id in
+                    if let id { withAnimation { proxy.scrollTo(id, anchor: .bottom) } }
+                }
+            }
+            .frame(maxHeight: .infinity)
+            steerBar
+        }
+    }
+
+    private func stats(_ session: HookSession) -> String {
+        var parts = ["\(session.steps.count) steps"]
+        if session.stepIns > 0 { parts.append("\(session.stepIns) step-in\(session.stepIns == 1 ? "" : "s")") }
+        if session.commits > 0 { parts.append("\(session.commits) commit\(session.commits == 1 ? "" : "s")") }
+        return parts.joined(separator: " \u{00B7} ")
+    }
+
+    private var fallback: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let monitor = row.monitor {
+                ReplayStepRow(number: 1, step: ReplayStep(id: 0, kind: .prompt, text: "Asked: \(monitor.task)", date: monitor.startedAt))
+                if let activity = monitor.activity {
+                    ReplayStepRow(number: 2, step: ReplayStep(id: 1, kind: .other, text: activity, date: monitor.statusSince))
+                }
+            }
+            Text(row.canSteer || row.hookID != nil
+                 ? "Steps appear here as the agent works."
+                 : "A full replay needs bin/agent-hook in Claude Code or Codex (docs/agent-hook.md).")
+                .font(.system(size: 11))
+                .foregroundStyle(.white.opacity(0.45))
+                .padding(.top, 6)
+        }
+    }
+
+    @ViewBuilder
+    private var steerBar: some View {
+        if let hookID = row.hookID, row.canSteer {
+            VStack(alignment: .leading, spacing: 4) {
+                if let receipt = hub.receipts[hookID] {
+                    Text(receiptText(receipt))
+                        .font(.system(size: 11))
+                        .foregroundStyle(receipt.status == .queued ? DroppyUI.amber : AgentDisplayState.running.tint)
+                        .lineLimit(1)
+                }
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.turn.down.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.4))
+                    TextField("", text: $steer, prompt: Text("Steer \(row.toolName)\u{2026}").foregroundStyle(.white.opacity(0.35)))
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.white)
+                        .focused($steerFocused)
+                        .onSubmit { send(hookID) }
+                    if !steer.isEmpty {
+                        Button { send(hookID) } label: {
+                            Image(systemName: "arrow.up")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(AgentInk.onBright)
+                                .frame(width: 18, height: 18)
+                                .background(AgentDisplayState.running.tint, in: Circle())
+                        }
+                        .buttonStyle(DroppyPressStyle())
+                    }
+                }
+                .padding(.horizontal, 9)
+                .frame(height: 28)
+                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .onTapGesture { island?.makeKey(); steerFocused = true }
+            }
+            .onChange(of: steerFocused) { _, focused in
+                island?.isEditingText = focused
+                island?.lastInteraction = Date()
+            }
+        } else {
+            Text(row.hookID == nil ? "Observe only" : "Observe only \u{00B7} \(row.toolName) can't be steered")
+                .font(.system(size: 11))
+                .foregroundStyle(.white.opacity(0.4))
+                .frame(height: 22)
+        }
+    }
+
+    private func receiptText(_ receipt: SteerReceipt) -> String {
+        switch receipt.status {
+        case .queued: "Queued \u{00B7} goes to \(row.toolName) after its next step"
+        case .delivered: "Instruction sent \u{00B7} \(row.toolName) is running again"
+        case .sentWithDenial: "Instruction sent \u{00B7} \(row.toolName) is running again"
+        }
+    }
+
+    private func send(_ hookID: String) {
+        hub.steer(hookID, text: steer)
+        steer = ""
+    }
+}
+
+private struct ReplayStepRow: View {
+    let number: Int
+    let step: ReplayStep
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text("\(number)")
+                .font(.system(size: 10, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(.white.opacity(0.35))
+                .frame(width: 20, alignment: .trailing)
+            Image(systemName: symbol)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 12)
+            Text(step.text)
+                .font(.system(size: 12, weight: step.isStepIn || step.kind == .prompt ? .medium : .regular,
+                              design: [.ran, .failed, .askedToRun].contains(step.kind) ? .monospaced : .default))
+                .foregroundStyle(.white.opacity(step.isStepIn ? 1 : 0.82))
+                .lineLimit(2)
+            Spacer(minLength: 0)
+            Text(step.date, format: .dateTime.hour().minute())
+                .font(.system(size: 10))
+                .foregroundStyle(.white.opacity(0.3))
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var symbol: String {
+        switch step.kind {
+        case .prompt: "text.bubble"
+        case .read: "doc.text"
+        case .edit: "pencil"
+        case .ran: "terminal"
+        case .failed: "xmark.octagon"
+        case .askedToRun: "hand.raised"
+        case .allowed, .alwaysAllowed, .autoAllowed: "checkmark"
+        case .denied: "nosign"
+        case .steered: "arrow.turn.down.right"
+        case .committed: "arrow.triangle.branch"
+        case .other: "circle.dotted"
+        }
+    }
+
+    private var tint: Color {
+        switch step.kind {
+        case .failed, .denied: DroppyUI.test
+        case .askedToRun: DroppyUI.amber
+        case .allowed, .alwaysAllowed, .autoAllowed, .committed: AgentDisplayState.running.tint
+        case .steered, .prompt: DroppyUI.rest
+        default: .white.opacity(0.45)
+        }
     }
 }
 

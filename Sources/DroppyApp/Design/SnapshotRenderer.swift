@@ -117,6 +117,62 @@ enum SnapshotRenderer {
             )
         }
 
+        // Aria-style agents: hook sessions, an approval card, an overlap and a replay.
+        let t = agentsNow
+        func step(_ n: Int, _ kind: ReplayStep.Kind, _ text: String, _ ago: TimeInterval) -> ReplayStep {
+            ReplayStep(id: n, kind: kind, text: text, date: t.addingTimeInterval(-ago))
+        }
+        AgentMonitor.shared.seedForPreview([
+            AgentSession(id: "a", tool: .claude, project: "shop", task: "Fix double checkout submission",
+                         activity: "Editing checkout.ts", isWorking: true,
+                         startedAt: t.addingTimeInterval(-316), statusSince: t.addingTimeInterval(-316), nativeSessionID: "s-a"),
+            AgentSession(id: "b", tool: .codex, project: "shop", task: "Migrate orders table to the new schema",
+                         activity: "Running a command", isWorking: true,
+                         startedAt: t.addingTimeInterval(-900), statusSince: t.addingTimeInterval(-41), nativeSessionID: "s-b"),
+            AgentSession(id: "c", tool: .t3, project: "droppy", task: "Tidy the Settings sidebar", activity: nil, isWorking: false,
+                         startedAt: t.addingTimeInterval(-3000), statusSince: t.addingTimeInterval(-300)),
+            AgentSession(id: "d", tool: .grok, project: "grokbot", task: "Nightly summary", activity: nil, isWorking: false,
+                         startedAt: t.addingTimeInterval(-9000), statusSince: t.addingTimeInterval(-4000)),
+        ])
+        AgentHub.shared.seedForPreview(sessions: [
+            HookSession(id: "s-a", kind: .claude, repoPath: "/Users/me/shop", state: .running, startedAt: t.addingTimeInterval(-316),
+                        lastEventAt: t, task: "Fix double checkout submission", activity: "editing checkout.ts",
+                        steps: [step(1, .prompt, "You asked: Fix double checkout submission", 316), step(2, .read, "Read checkout.ts", 300),
+                                step(3, .askedToRun, "Asked to run npm test -- checkout", 250), step(4, .allowed, "You allowed it", 240),
+                                step(5, .failed, "Failed: npm test -- checkout", 200), step(6, .steered, "You: disable the button while the request is in flight", 190),
+                                step(7, .edit, "Edited checkout.ts", 120), step(8, .ran, "Ran npm test -- checkout", 60), step(9, .committed, "Committed", 20)],
+                        editedFiles: ["/Users/me/shop/checkout.ts"], commits: 1),
+            HookSession(id: "s-b", kind: .codex, repoPath: "/Users/me/shop", state: .waitingApproval, startedAt: t.addingTimeInterval(-900),
+                        lastEventAt: t, task: "Migrate orders table to the new schema", activity: "Waiting for approval"),
+        ], pending: [
+            ApprovalRequest(requestId: "r1", agentId: "s-b", agentType: .codex, repoPath: "/Users/me/shop", tool: "Bash",
+                            command: "psql production -f migrate.sql"),
+        ], overlaps: [AgentOverlap(file: "/Users/me/shop/checkout.ts", agents: ["s-a", "s-b"], date: t)])
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .agents),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-agents-approval.png")
+        )
+        render(
+            IslandAgentsView(initialReplay: "a")
+                .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
+                .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
+                .background(Color.black),
+            size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
+            to: url.appendingPathComponent("notch-agents-replay.png")
+        )
+        island.isExpanded = false
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }),
+            size: CGSize(
+                width: geometry.compactFrame.width + store.compactExtraWidth(hasPhysicalNotch: geometry.hasPhysicalNotch, isPlaying: false, approvalPending: true),
+                height: geometry.compactFrame.height
+            ),
+            to: url.appendingPathComponent("notch-compact-approval.png")
+        )
+        island.isExpanded = true
+        AgentHub.shared.seedForPreview(sessions: [], pending: [])
+
         // Clips render from fixed entries in their own preferences domain, so the PNGs never show real copies.
         let clipsDomain = AppRuntime.review?.root.appendingPathComponent("DroppyApp.SnapshotClips").path ?? "DroppyApp.SnapshotClips"
         let clipsDefaults = UserDefaults(suiteName: clipsDomain)!

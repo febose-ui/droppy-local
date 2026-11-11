@@ -93,8 +93,11 @@ final class DroppyStore: ObservableObject {
 
     /// Must follow the left wing's priority in `IslandCompactPill`: player,
     /// then the charging badge, then the pinned note, then battery / clock.
-    func compactExtraWidth(hasPhysicalNotch: Bool, isPlaying: Bool, isLive: Bool = false, agentsWorking: Bool = false) -> CGFloat {
+    func compactExtraWidth(hasPhysicalNotch: Bool, isPlaying: Bool, isLive: Bool = false, agentsWorking: Bool = false, approvalPending: Bool = false) -> CGFloat {
+        if approvalPending { return 320 }
         if isLive { return hasPhysicalNotch ? 240 : 180 }
+        // Agents lead the pill; music moves to the right wing.
+        if agentsWorking { return 320 }
         if isPlaying { return hasPhysicalNotch ? 168 : 96 }
         if SystemStatsService.shared.isChargingHUDActive {
             return hasPhysicalNotch ? 240 : 180

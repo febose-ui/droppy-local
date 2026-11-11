@@ -17,6 +17,7 @@ struct IslandCompactPill: View {
     @ObservedObject private var stats = SystemStatsService.shared
     @ObservedObject private var live = LiveActivityCenter.shared
     @ObservedObject private var agents = AgentMonitor.shared
+    @ObservedObject private var hub = AgentHub.shared
     @AppStorage("settings.live.agents", store: .droppy) private var showAgents = true
     @State private var pillHovering = false
 
@@ -26,18 +27,41 @@ struct IslandCompactPill: View {
             let pinned = store.pinnedNote
             let activity = live.isShown(on: geometry.screen) ? live.current : nil
             let working = showAgents ? agents.summary : nil
-            let leftID = activity != nil ? "live\(activity!.id)" : player.isPlaying ? "music"
-                : stats.isChargingHUDActive ? "charging"
+            let approval = hub.pending.first
+            let agentsLead = approval == nil && activity == nil && working != nil
+            let leftID = approval != nil ? "approval\(approval!.id)"
+                : activity != nil ? "live\(activity!.id)"
                 : working != nil ? "agents"
+                : player.isPlaying ? "music"
+                : stats.isChargingHUDActive ? "charging"
                 : pinned != nil ? "note"
                 : (stats.battery.hasBattery ? "battery" : "notes")
-            let rightID = activity != nil ? "live\(activity!.id)" : pomodoro.isRunning ? "focus" : "cal"
+            let rightID = approval != nil ? "approvalKeys"
+                : activity != nil ? "live\(activity!.id)"
+                : agentsLead && player.isPlaying ? "music"
+                : pomodoro.isRunning ? "focus" : "cal"
 
             HStack(spacing: 0) {
                 // Left wing, in the same priority `DroppyStore.compactExtraWidth`
                 // sizes the window for: player, charging, pinned note, battery.
                 HStack(spacing: 6) {
-                    if let activity {
+                    if let approval {
+                        // Needs approval: wins over everything else on the pill.
+                        Button(action: onOpenAgents) {
+                            HStack(spacing: 5) {
+                                AgentOrb(state: .waiting, size: 6)
+                                    .frame(width: 12, height: 12)
+                                Text(hub.pending.count > 1 ? "Approve \(hub.pending.count)" : "Approve \(approval.request.tool)")
+                                    .font(DroppyUI.font(9.5, .semibold))
+                                    .foregroundStyle(DroppyUI.amber)
+                                    .lineLimit(1)
+                                    .fixedSize()
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(DroppyPressStyle())
+                        .help("Open the approval card")
+                    } else if let activity {
                         HStack(spacing: 5) {
                             Image(systemName: activity.symbol)
                                 .font(.system(size: 9, weight: .bold))
@@ -47,6 +71,57 @@ struct IslandCompactPill: View {
                                 .foregroundStyle(.white.opacity(0.9))
                                 .lineLimit(1)
                         }
+                    } else if let working {
+                        // Orbs, how many are working and what the latest is on.
+                        // A Menu flattens its label to text, so the orbs sit in a
+                        // plain button that opens the Agents page; the chevron
+                        // beside it lists the sessions and switches to their apps.
+                        Button(action: onOpenAgents) {
+                            // The task goes when the wing is too narrow for more than "…".
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: 4) {
+                                    AgentPillOrbs(sessions: agents.sessions)
+                                    Text("\(working.working)")
+                                        .font(DroppyUI.font(9.5, .semibold))
+                                        .monospacedDigit()
+                                        .foregroundStyle(.white)
+                                    Text(working.task)
+                                        .font(DroppyUI.font(9))
+                                        .foregroundStyle(DroppyUI.textSecondary)
+                                        .lineLimit(1)
+                                        .frame(minWidth: 60, alignment: .leading)
+                                }
+                                HStack(spacing: 4) {
+                                    AgentPillOrbs(sessions: agents.sessions)
+                                    Text("\(working.working)")
+                                        .font(DroppyUI.font(9.5, .semibold))
+                                        .monospacedDigit()
+                                        .foregroundStyle(.white)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(DroppyPressStyle())
+                        .help("\(working.working) working \u{00B7} \(working.tool.rawValue) in \(working.project)")
+                        Menu {
+                            ForEach(agents.sessions) { session in
+                                Button("\(session.tool.rawValue) · \(session.project) — \(session.task.prefix(56))") {
+                                    AgentLauncher.open(session, fallback: onOpenAgents)
+                                }
+                            }
+                            Divider()
+                            Button("Open Agents", action: onOpenAgents)
+                            Button("Settings…") {
+                                NotificationCenter.default.post(name: .droppyOpenSettings, object: nil)
+                            }
+                        } label: {
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 7, weight: .bold))
+                        }
+                        .menuStyle(.borderlessButton)
+                        .menuIndicator(.hidden)
+                        .fixedSize()
+                        .help("Switch to an agent's app")
                     } else if player.isPlaying {
                         ArtworkTile(cornerRadius: 4.5)
                             .frame(width: 14, height: 14)
@@ -62,44 +137,6 @@ struct IslandCompactPill: View {
                                 .foregroundStyle(.white.opacity(0.86))
                                 .lineLimit(1)
                         }
-                    } else if let working {
-                        // How many agents are working and what the latest is on.
-                        Menu {
-                            ForEach(agents.sessions) { session in
-                                Button("\(session.tool.rawValue) · \(session.project) — \(session.task.prefix(56))") {
-                                    AgentLauncher.open(session, fallback: onOpenAgents)
-                                }
-                            }
-                            Divider()
-                            Button("Open Agents", action: onOpenAgents)
-                            Button("Settings…") {
-                                NotificationCenter.default.post(name: .droppyOpenSettings, object: nil)
-                            }
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "sparkles")
-                                    .font(.system(size: 8, weight: .bold))
-                                    .foregroundStyle(DroppyUI.mint)
-                                Text("\(working.working)")
-                                    .font(DroppyUI.font(9.5, .semibold))
-                                    .monospacedDigit()
-                                    .foregroundStyle(.white)
-                                Text(working.task)
-                                    .font(DroppyUI.font(9))
-                                    .foregroundStyle(DroppyUI.textSecondary)
-                                    .lineLimit(1)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        primaryAction: {
-                            if let lead = agents.sessions.first(where: \.isWorking) {
-                                AgentLauncher.open(lead, fallback: onOpenAgents)
-                            } else { onOpenAgents() }
-                        }
-                        .menuStyle(.borderlessButton)
-                        .menuIndicator(.visible)
-                        .buttonStyle(DroppyPressStyle())
-                        .help("\(working.working) working \u{00B7} \(working.tool.rawValue) in \(working.project)")
                     } else if let pinned {
                         Button(action: onOpenNotes) {
                             HStack(spacing: 4) {
@@ -145,8 +182,17 @@ struct IslandCompactPill: View {
 
                 // Right wing: Focus timer or next calendar event / clock
                 HStack(spacing: 6) {
-                    if let activity {
+                    if let approval {
+                        Text("\(approval.request.agentType.shortName) \u{00B7} \(URL(fileURLWithPath: approval.request.repoPath).lastPathComponent)")
+                            .font(DroppyUI.font(9, .medium))
+                            .foregroundStyle(.white.opacity(0.76))
+                            .lineLimit(1)
+                    } else if let activity {
                         LiveActivityDetail(activity: activity)
+                    } else if agentsLead && player.isPlaying {
+                        WaveformBadge(player: player, height: 9, width: 11)
+                        ArtworkTile(cornerRadius: 4.5)
+                            .frame(width: 14, height: 14)
                     } else if pomodoro.isRunning {
                         HStack(spacing: 4) {
                             Circle()
@@ -241,6 +287,21 @@ struct IslandCompactPill: View {
             .onTapGesture { onExpand(true) }
             .onHover { hovering in
                 withAnimation(.easeOut(duration: 0.18)) { pillHovering = hovering }
+            }
+        }
+    }
+}
+
+/// Up to four orbs, one per session that is running or waiting, coloured by state.
+struct AgentPillOrbs: View {
+    let sessions: [AgentSession]
+
+    var body: some View {
+        let live = sessions.filter(\.isWorking).prefix(4)
+        HStack(spacing: -2) {
+            ForEach(Array(live)) { _ in
+                AgentOrb(state: .running, size: 5)
+                    .frame(width: 10, height: 10)
             }
         }
     }

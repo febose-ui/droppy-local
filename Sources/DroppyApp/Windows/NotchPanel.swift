@@ -156,6 +156,8 @@ final class NotchPanel: NSPanel {
 
         agentsObserver = AgentMonitor.shared.$summary
             .map { $0 != nil }
+            .combineLatest(AgentHub.shared.$pending.map { !$0.isEmpty })
+            .map { [$0, $1] }
             .removeDuplicates()
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
@@ -462,7 +464,7 @@ final class NotchPanel: NSPanel {
 
         // The compact pill always reaches past the notch so its content can sit on
         // either side of the camera housing, rather than underneath it.
-        let extra = store.compactExtraWidth(hasPhysicalNotch: geometry.hasPhysicalNotch, isPlaying: NowPlayingService.shared.isPlaying, isLive: LiveActivityCenter.shared.isShown(on: display), agentsWorking: AgentMonitor.shared.summary != nil && SettingsKey.bool("settings.live.agents", default: true))
+        let extra = store.compactExtraWidth(hasPhysicalNotch: geometry.hasPhysicalNotch, isPlaying: NowPlayingService.shared.isPlaying, isLive: LiveActivityCenter.shared.isShown(on: display), agentsWorking: AgentMonitor.shared.summary != nil && SettingsKey.bool("settings.live.agents", default: true), approvalPending: !AgentHub.shared.pending.isEmpty)
         let pillSize = CGSize(width: geometry.compactFrame.width + extra, height: geometry.compactFrame.height)
         if island.compactSize != pillSize { island.compactSize = pillSize }
 

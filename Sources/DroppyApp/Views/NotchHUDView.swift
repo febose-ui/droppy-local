@@ -87,6 +87,7 @@ struct NotchHUDView: View {
     @ObservedObject var screenModel: IslandScreenModel
     @ObservedObject private var calendar = CalendarService.shared
     @ObservedObject private var revision = RevisionService.shared
+    @ObservedObject private var hub = AgentHub.shared
     let onExpand: (Bool) -> Void
     var onContentHeight: ((CGFloat) -> Void)?
     var onPreferredWidth: ((CGFloat) -> Void)?
@@ -281,6 +282,7 @@ struct NotchHUDView: View {
             title: item.label,
             caption: item.shortLabel,
             badge: item == .homework && pendingHomework.contains { Calendar.current.isDateInToday($0.start) }
+                || item == .agents && !hub.pending.isEmpty
         ) { select(item) }
     }
 
@@ -314,7 +316,7 @@ struct NotchHUDView: View {
         case .droplets:
             IslandLocalDropletsView()
         case .agents:
-            IslandAgentsView()
+            IslandAgentsView(island: island)
         case .home:
             IslandMusicPanel(accent: store.accentColor)
         case .homework:

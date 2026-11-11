@@ -776,9 +776,12 @@ final class SettingsTests: XCTestCase {
         store.notes = []
         let plain = store.compactExtraWidth(hasPhysicalNotch: true, isPlaying: false)
         XCTAssertGreaterThan(store.compactExtraWidth(hasPhysicalNotch: true, isPlaying: false, agentsWorking: true), plain)
-        // Music keeps its own width: the artwork and waveform outrank the agents.
+        // Agents lead the pill (NotchAgent pass 2); music moves to the right wing,
+        // so working agents keep the wide wing while music plays.
         XCTAssertEqual(store.compactExtraWidth(hasPhysicalNotch: true, isPlaying: true, agentsWorking: true),
-                       store.compactExtraWidth(hasPhysicalNotch: true, isPlaying: true))
+                       store.compactExtraWidth(hasPhysicalNotch: true, isPlaying: false, agentsWorking: true))
+        // A waiting approval outranks everything, Live Activities included.
+        XCTAssertEqual(store.compactExtraWidth(hasPhysicalNotch: false, isPlaying: true, isLive: true, approvalPending: true), 320)
     }
 
     func testT3CodeRunsAreReadWithoutTouchingItsDatabase() async throws {

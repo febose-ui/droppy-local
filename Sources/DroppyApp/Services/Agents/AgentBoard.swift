@@ -1,0 +1,132 @@
+import SwiftUI
+
+/// The five states an agent row can be in, most urgent first.
+enum AgentDisplayState: Int, Comparable, CaseIterable, Sendable {
+    case waiting, errored, running, done, observing
+
+    static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
+
+    var label: String {
+        switch self {
+        case .waiting: "Waiting"
+        case .errored: "Errored"
+        case .running: "Running"
+        case .done: "Done"
+        case .observing: "Observing"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .waiting: DroppyUI.amber
+        case .errored: DroppyUI.test
+        case .running: Color(hex: "#34D399")
+        case .done: DroppyUI.rest
+        case .observing: Color.white.opacity(0.42)
+        }
+    }
+
+    /// Whether its orb breathes.
+    var isLive: Bool { self == .waiting || self == .running }
+}
+
+/// One row on the Agents page: what the file readers saw, joined with what the
+/// hook reported for the same session.
+struct AgentRowModel: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let project: String
+    let toolName: String
+    let state: AgentDisplayState
+    /// "editing checkout.ts", or nil.
+    let detail: String?
+    /// When the current state began.
+    let since: Date
+    /// The hook's session id, when the hook has spoken for it.
+    let hookID: String?
+    let canSteer: Bool
+    let monitor: AgentSession?
+
+    var stateLine: String {
+        ([state.label] + (detail.map { [$0] } ?? []) + [toolName, project]).joined(separator: " \u{00B7} ")
+    }
+}
+
+enum AgentBoard {
+    /// A finished session reads as Done this long, then as Observing.
+    static let doneWindow: TimeInterval = 15 * 60
+    /// A hook-only session with no event for this long is no longer running.
+    static let hookQuiet: TimeInterval = 120
+
+    static func rows(sessions: [AgentSession], hook: [String: HookSession], pending: [PendingApproval], now: Date) -> [AgentRowModel] {
+        var hookByKey: [String: HookSession] = [:]
+        for session in hook.values { hookByKey[session.id.lowercased()] = session }
+        let waitingSince = Dictionary(pending.map { ($0.request.agentId.lowercased(), $0.receivedAt) }, uniquingKeysWith: min)
+        var used = Set<String>()
+        var rows: [AgentRowModel] = []
+
+        for session in sessions {
+            let key = session.nativeSessionID?.lowercased()
+            let hooked = key.flatMap { hookByKey[$0] }
+            if let key, hooked != nil { used.insert(key) }
+            let waiting = key.flatMap { waitingSince[$0] }
+            let state: AgentDisplayState
+            if waiting != nil { state = .waiting }
+            else if session.failed || hooked?.state == .errored { state = .errored }
+            else if session.isWorking { state = .running }
+            else if now.timeIntervalSince(session.statusSince) < doneWindow { state = .done }
+            else { state = .observing }
+            rows.append(AgentRowModel(
+                id: session.id,
+                title: hooked?.task ?? session.task,
+                project: session.project,
+                toolName: session.tool.rawValue,
+                state: state,
+                detail: state == .waiting ? "needs approval" : state == .running ? (hooked?.activity ?? session.activity.map(lowercasedFirst)) : nil,
+                since: waiting ?? session.statusSince,
+                hookID: hooked?.id,
+                canSteer: hooked?.kind.canSteer ?? false,
+                monitor: session
+            ))
+        }
+
+        for session in hook.values where !used.contains(session.id.lowercased()) {
+            let waiting = waitingSince[session.id.lowercased()]
+            let quiet = now.timeIntervalSince(session.lastEventAt)
+            guard waiting != nil || quiet < doneWindow else { continue }
+            let state: AgentDisplayState
+            if waiting != nil { state = .waiting }
+            else if session.state == .errored { state = .errored }
+            else if session.state == .running, quiet < hookQuiet { state = .running }
+            else { state = .done }
+            rows.append(AgentRowModel(
+                id: "hook-\(session.id)",
+                title: session.task ?? "Working in \(session.project)",
+                project: session.project,
+                toolName: session.kind.shortName,
+                state: state,
+                detail: state == .waiting ? "needs approval" : state == .running ? session.activity : nil,
+                since: waiting ?? (state == .running ? session.startedAt : session.lastEventAt),
+                hookID: session.id,
+                canSteer: session.kind.canSteer,
+                monitor: nil
+            ))
+        }
+
+        return rows.sorted {
+            if $0.state != $1.state { return $0.state < $1.state }
+            if $0.since != $1.since { return $0.since > $1.since }
+            return $0.id < $1.id
+        }
+    }
+
+    /// The header's orb follows the most urgent row.
+    static func mood(_ rows: [AgentRowModel]) -> AgentDisplayState {
+        rows.map(\.state).min() ?? .observing
+    }
+
+    private static func lowercasedFirst(_ text: String) -> String {
+        guard let first = text.first else { return text }
+        return first.lowercased() + text.dropFirst()
+    }
+}
