@@ -56,28 +56,6 @@ enum SnapshotRenderer {
                          startedAt: agentsNow.addingTimeInterval(-7400), statusSince: agentsNow.addingTimeInterval(-540)),
         ])
         let t = agentsNow
-        // Agents log something every minute or two; the fixture does too, so
-        // focus and drift read like a real lap.
-        func busy(_ from: TimeInterval, _ to: TimeInterval) -> [Lap.Step] {
-            stride(from: from, to: to, by: 90).map { .init(kind: .edit, text: "", date: t.addingTimeInterval($0)) }
-        }
-        LapsView.preview = [
-            Lap(id: "l1", kind: .claude, repoPath: "/Users/me/shop", task: "Fix double checkout submission", startedAt: t.addingTimeInterval(-5400),
-                endedAt: t.addingTimeInterval(-2400), agentSeconds: 2400, handsOnSeconds: 180, stepIns: 2, commits: ["1a2b3c4"], filesModified: 3,
-                steps: [.init(kind: .allowed, text: "", date: t.addingTimeInterval(-5000)), .init(kind: .steered, text: "", date: t.addingTimeInterval(-4200)),
-                        .init(kind: .committed, text: "Committed 1a2b3c4", date: t.addingTimeInterval(-2500)),
-                        // Stored the way LapRecorder stores them: redacted first.
-                        .init(kind: .ran, text: SecretRedactor.redact("Ran export STRIPE_KEY=sk_live_7f3a9c21d0e4"), date: t.addingTimeInterval(-5200)),
-                        .init(kind: .ran, text: SecretRedactor.redact("Ran ssh me@build-01.local"), date: t.addingTimeInterval(-4800)),
-                        .init(kind: .read, text: SecretRedactor.redact("Read /Users/me/shop/checkout.ts"), date: t.addingTimeInterval(-4600))] + busy(-5400, -2400)),
-            Lap(id: "l2", kind: .codex, repoPath: "/Users/me/shop", task: "Migrate orders table", startedAt: t.addingTimeInterval(-3600),
-                endedAt: t, agentSeconds: 1500, handsOnSeconds: 240, stepIns: 3, commits: [], filesModified: 1,
-                steps: [.init(kind: .denied, text: "", date: t.addingTimeInterval(-3000)), .init(kind: .allowed, text: "", date: t.addingTimeInterval(-1800)),
-                        .init(kind: .steered, text: "", date: t.addingTimeInterval(-60))] + busy(-3600, 0)),
-            Lap(id: "l3", kind: .claude, repoPath: "/Users/me/droppy", task: "Tidy settings", startedAt: t.addingTimeInterval(-2000),
-                endedAt: t.addingTimeInterval(-700), agentSeconds: 1100, handsOnSeconds: 0, stepIns: 0, commits: ["9f8e7d6", "5c4b3a2"], filesModified: 6,
-                steps: [.init(kind: .committed, text: "", date: t.addingTimeInterval(-1200)), .init(kind: .committed, text: "", date: t.addingTimeInterval(-750))] + busy(-2000, -700)),
-        ]
         island.isExpanded = true
         // Clips renders from fixtures further down, so the live copy history never reaches a PNG.
         for tab in NotchHUDView.Tab.allCases where tab != .clipboard {
@@ -162,83 +140,6 @@ enum SnapshotRenderer {
             size: notchSize(),
             to: url.appendingPathComponent("notch-agents-approval.png")
         )
-        ApprovalCard.previewSteer = "Use the staging database, not production"
-        render(
-            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .agents),
-            size: notchSize(),
-            to: url.appendingPathComponent("notch-agents-steering.png")
-        )
-        ApprovalCard.previewSteer = ""
-        render(
-            IslandAgentsView(initialReplay: "a")
-                .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
-                .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
-                .background(Color.black),
-            size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
-            to: url.appendingPathComponent("notch-agents-replay.png")
-        )
-        render(
-            IslandLapsPage()
-                .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
-                .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
-                .background(Color.black),
-            size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
-            to: url.appendingPathComponent("notch-agents-laps.png")
-        )
-        LapsView.previewSharing = "l1"
-        render(
-            IslandLapsPage()
-                .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
-                .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
-                .background(Color.black),
-            size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
-            to: url.appendingPathComponent("notch-laps-share.png")
-        )
-        LapsView.previewSharing = nil
-        LapsView.preview = []
-
-        // Ask: the exact actions waiting for approval, then receipts with one undone.
-        let askRequest = "Grab the standup notes from that page, save them, and give me ten minutes to review the PR."
-        let askActions = [
-            AskAction(kind: .readWebPage, input: ["url": "https://acme.dev/notes/standup"]),
-            AskAction(kind: .saveNote, input: ["text": "Standup: ship onboarding Friday, Sam owns tests"]),
-            AskAction(kind: .startTimer, input: ["minutes": "10", "label": "Review the PR"]),
-        ]
-        func askPage(_ name: String) {
-            render(
-                IslandAskView(store: store)
-                    .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
-                    .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
-                    .background(Color.black),
-                size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
-                to: url.appendingPathComponent(name)
-            )
-        }
-        AskSession.shared.seedForPreview(request: askRequest, proposed: askActions, receipts: [], phase: .needsYou)
-        askPage("notch-ask-needs.png")
-        var undone = AskReceipt(action: askActions[1], text: "Saved note in Notes", succeeded: true, undo: {})
-        undone.undone = true
-        AskSession.shared.seedForPreview(request: askRequest, proposed: [], receipts: [
-            AskReceipt(action: askActions[0], text: "Read acme.dev/notes/standup", succeeded: true),
-            undone,
-            AskReceipt(action: askActions[2], text: "Timer running \u{00B7} 9:59", succeeded: true, undo: {}),
-        ], phase: .done)
-        askPage("notch-ask-done.png")
-        AskSession.shared.reset()
-
-        AgentHub.shared.awaySummary = AwaySummary(since: t.addingTimeInterval(-2520), until: t, lines: [
-            .init(agent: "Claude", project: "shop", steps: 14, commits: 1, failures: 0),
-            .init(agent: "Codex", project: "shop", steps: 6, commits: 0, failures: 1),
-        ], waiting: 1, waitingAgents: ["Claude Code"])
-        render(
-            IslandAgentsView()
-                .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
-                .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
-                .background(Color.black),
-            size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
-            to: url.appendingPathComponent("notch-agents-away.png")
-        )
-        AgentHub.shared.awaySummary = nil
         island.isExpanded = false
         render(
             NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }),

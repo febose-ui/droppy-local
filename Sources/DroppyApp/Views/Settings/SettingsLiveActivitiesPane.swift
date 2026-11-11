@@ -43,9 +43,6 @@ struct LiveActivitiesPane: View {
                     }
                 }
             }
-            SSection(title: "Ask") {
-                AskSettings()
-            }
             SSection(title: "Agent privacy") {
                 AgentPrivacySettings()
             }
@@ -172,12 +169,11 @@ struct AgentPrivacySettings: View {
                     }
                 }
                 SButtonRow(title: "Hidden folders", help: folders.isEmpty
-                           ? "Agents working in these folders are never tracked: no rows, laps or overlaps, and their approvals stay in the terminal."
+                           ? "Agents working in these folders are never shown, and their approvals stay in the terminal."
                            : "\(folders.count) hidden", button: "Add folder\u{2026}") { addFolder() }
             }
             SCard {
-                SButtonRow(title: "Export all lap data", help: "Every lap from the last 30 days as JSON with full replays, masked.", button: "Export\u{2026}") { export() }
-                SButtonRow(title: "Delete all lap data", help: "Clears ~/.notchagent/data.db and lap edits. Agents' own logs are theirs and stay.", button: "Delete\u{2026}") { deleteAll() }
+                SButtonRow(title: "Delete old lap data", help: "Laps were removed. This clears what they left in ~/.notchagent and lap edits. Agents' own logs are theirs and stay.", button: "Delete\u{2026}") { deleteAll() }
             }
             if let status {
                 Text(status).font(.system(size: 11)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
@@ -196,109 +192,23 @@ struct AgentPrivacySettings: View {
         LapPrivacy.setHiddenFolders(folders)
     }
 
-    private func export() {
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.json]
-        panel.nameFieldStringValue = "droppy-laps.json"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        Task { @MainActor in
-            let since = Date().addingTimeInterval(-30 * 86_400)
-            let hidden = LapPrivacy.hiddenFolders()
-            AgentHub.shared.flushNow()
-            let hooked = await AgentHub.shared.lapRecorder?.laps(since: since) ?? []
-            let logged = await SessionLapReader.shared.laps(since: since, hidden: hidden)
-            let laps = LapBoard.merge(hook: hooked.filter { !LapPrivacy.isHidden($0.repoPath, hidden: hidden) }, log: logged)
-            do {
-                try LapExport.render(laps, level: .replay, format: .json).write(to: url, atomically: true, encoding: .utf8)
-                status = "Exported \(laps.count) laps to \(url.lastPathComponent), masked."
-            } catch {
-                status = "Couldn't write \(url.lastPathComponent): \(error.localizedDescription)"
-            }
-        }
-    }
-
     private func deleteAll() {
         let alert = NSAlert()
-        alert.messageText = "Delete all lap data?"
-        alert.informativeText = "This clears Droppy's lap database and your trims, splits and hides. It can't be undone. Claude Code and Codex keep their own logs, so laps read from them will come back."
+        alert.messageText = "Delete old lap data?"
+        alert.informativeText = "This removes Droppy's lap database (~/.notchagent/data.db) and your lap edits. It can't be undone. Claude Code and Codex keep their own logs."
         alert.addButton(withTitle: "Delete")
         alert.addButton(withTitle: "Cancel")
         alert.buttons.first?.hasDestructiveAction = true
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        Task { @MainActor in
-            await AgentHub.shared.lapRecorder?.clear()
-            UserDefaults.droppy.removeObject(forKey: LapEdits.key)
-            status = "Lap data deleted."
+        // Only Droppy's own files, by exact name; the folder goes only if that leaves it empty.
+        let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".notchagent", isDirectory: true)
+        for name in ["data.db", "data.db-wal", "data.db-shm"] {
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
         }
-    }
-}
-
-/// Ask's AI part runs on the user's own Anthropic key (Keychain only);
-/// without one, Ask takes direct commands. Shortcuts and scripts run only
-/// when listed here.
-struct AskSettings: View {
-    @State private var keySet = AnthropicKey.isSet
-    @State private var draft = ""
-    @State private var shortcuts = AskApprovals.shortcuts()
-    @State private var scripts = AskApprovals.scripts()
-    @State private var newShortcut = ""
-
-    var body: some View {
-        VStack(spacing: 10) {
-            SCard {
-                SRow(title: "Anthropic API key", help: keySet
-                     ? "Saved in your Keychain. Requests go straight to api.anthropic.com with it; nothing else is sent anywhere."
-                     : "Optional. With your own key, Ask understands requests in your own words. Without one it takes direct commands.", height: 54) {
-                    if keySet {
-                        SSetUp(label: "Remove", name: "Anthropic API key", chevron: false) {
-                            AnthropicKey.remove(); keySet = false
-                        }
-                    } else {
-                        HStack(spacing: 6) {
-                            SecureField("sk-ant-\u{2026}", text: $draft).textFieldStyle(.roundedBorder).frame(width: 170)
-                            SSetUp(label: "Save", name: "Save key", chevron: false) {
-                                keySet = AnthropicKey.save(draft); draft = ""
-                            }
-                        }
-                    }
-                }
-            }
-            SCard {
-                ForEach(shortcuts, id: \.self) { name in
-                    SRow(title: name, help: "Shortcut Ask may run", height: 40) {
-                        SSetUp(label: "Remove", name: name, chevron: false) {
-                            shortcuts.removeAll { $0 == name }; AskApprovals.setShortcuts(shortcuts)
-                        }
-                    }
-                }
-                SRow(title: "Approved shortcuts", help: "Exact names from the Shortcuts app.", height: 44) {
-                    HStack(spacing: 6) {
-                        TextField("Shortcut name", text: $newShortcut).textFieldStyle(.roundedBorder).frame(width: 150)
-                        SSetUp(label: "Add", name: "Add shortcut", chevron: false) {
-                            let name = newShortcut.trimmingCharacters(in: .whitespaces)
-                            guard !name.isEmpty, !shortcuts.contains(name) else { return }
-                            shortcuts.append(name); AskApprovals.setShortcuts(shortcuts); newShortcut = ""
-                        }
-                    }
-                }
-            }
-            SCard {
-                ForEach(scripts.keys.sorted(), id: \.self) { name in
-                    SRow(title: name, help: (scripts[name] ?? "").replacingOccurrences(of: NSHomeDirectory(), with: "~"), height: 40) {
-                        SSetUp(label: "Remove", name: name, chevron: false) {
-                            scripts[name] = nil; AskApprovals.setScripts(scripts)
-                        }
-                    }
-                }
-                SButtonRow(title: "Approved scripts", help: "Executable files Ask may run, by name. Nothing else runs.", button: "Add script\u{2026}") {
-                    let panel = NSOpenPanel()
-                    panel.canChooseFiles = true
-                    panel.allowsMultipleSelection = false
-                    guard panel.runModal() == .OK, let url = panel.url else { return }
-                    scripts[url.deletingPathExtension().lastPathComponent] = url.path
-                    AskApprovals.setScripts(scripts)
-                }
-            }
+        if (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.isEmpty == true {
+            try? FileManager.default.removeItem(at: folder)
         }
+        UserDefaults.droppy.removeObject(forKey: LapEdits.key)
+        status = "Lap data deleted."
     }
 }

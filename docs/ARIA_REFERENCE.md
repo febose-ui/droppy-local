@@ -1,5 +1,10 @@
 # Aria reference: what Droppy matches, and what's left
 
+> **2026-11-11, later:** the owner found the Aria-style notch too much and asked
+> for basic. The Ask and Laps pages, steering, replay, overlap/away cards and
+> Stop everything were removed from the notch; Agents is a plain list with an
+> Allow / Always / Deny card. This file is history, not a to-do list.
+
 Reference: https://joinariapp.com, studied 2026-11-11 (the "Everything happens in
 the notch" demo: Agents, Ask Aria, Laps chapters and the dusk "While you were
 gone" section; plus the "66 things Aria does" list). Droppy copies the layout,

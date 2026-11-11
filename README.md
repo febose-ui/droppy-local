@@ -1,9 +1,8 @@
 # Droppy Local 1.0.0
 
-A personal Swift/SwiftUI macOS notch app built around coding agents: approve,
-steer and replay Claude Code and Codex from the notch, laps from every
-agent session, an Ask bar that shows the exact actions before anything runs
-(your own Anthropic key, optional), plus Now Playing,
+A personal Swift/SwiftUI macOS notch app with a simple agents list: see what
+Claude Code, Codex and other agents are doing, and allow or deny their
+commands from the notch, plus Now Playing,
 timetable/homework, notes, clipboard (Clips) and the Basket.
 Schedule shows what's on now and next with the time left; Homework sorts work
 by due date with overdue flagged, subject colours, tick-off in the row and a
@@ -56,13 +55,12 @@ existing local trust connection to `grokbot` on localhost:5432; no app token is
 read or stored. Readers are bounded and back off when idle. These integrations
 can need updates when the source applications change their private formats.
 
-### Approve and steer from the notch
+### Approve from the notch
 
-Agents is the first page in the notch. With `bin/agent-hook` installed in
-Claude Code and Codex (`docs/agent-hook.md`), their permission prompts appear
-as a card there (Allow, Always allow, Deny, or an instruction), the steer
-field sends a running agent an instruction, and each session keeps a numbered
-replay. The hook talks to Droppy over an owner-only Unix socket at
+Agents is the first page in the notch: one row per session with what it's
+doing and for how long. With `bin/agent-hook` installed in Claude Code and
+Codex (`docs/agent-hook.md`), their permission prompts appear as a card there
+with Allow, Always allow and Deny. The hook talks to Droppy over an owner-only Unix socket at
 `/tmp/notchagent.sock`. If Droppy isn't running the agent asks in the
 terminal as usual; the hook never allows anything by itself.
 

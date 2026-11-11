@@ -6,8 +6,6 @@ struct NotchHUDView: View {
     /// Declaration order is pager order. Agents leads, ahead of the shelf.
     enum Tab: String, CaseIterable, Identifiable {
         case agents
-        case ask
-        case laps
         case today
         case homework
         case notes
@@ -25,8 +23,6 @@ struct NotchHUDView: View {
             case .homework: "checklist"
             case .notes: "note.text"
             case .agents: "sparkles"
-            case .laps: "flag.checkered"
-            case .ask: "waveform"
             case .clipboard: "doc.on.clipboard.fill"
             }
         }
@@ -39,8 +35,6 @@ struct NotchHUDView: View {
             case .homework: "Homework"
             case .notes: "Notes"
             case .agents: "Agents"
-            case .laps: "Laps"
-            case .ask: "Ask"
             case .clipboard: "Clips"
             }
         }
@@ -53,8 +47,6 @@ struct NotchHUDView: View {
             case .homework: "Homework & Tasks"
             case .notes: "Notes & To-dos"
             case .agents: "Agents"
-            case .laps: "Laps"
-            case .ask: "Ask"
             case .clipboard: "Clipboard History"
             }
         }
@@ -242,7 +234,7 @@ struct NotchHUDView: View {
     }
 
     /// The agent parts lead the pager, ahead of the shelf, as in Aria.
-    static let agentTabs: [Tab] = [.agents, .ask, .laps]
+    static let agentTabs: [Tab] = [.agents]
 
     private var agentsLead: Bool { !AgentVisibility.enabled(in: .droppy).isEmpty }
 
@@ -288,11 +280,7 @@ struct NotchHUDView: View {
                 island.lastInteraction = Date()
             })
         case .agents:
-            IslandAgentsView(island: island, openLaps: { select(.laps) })
-        case .laps:
-            IslandLapsPage()
-        case .ask:
-            IslandAskView(store: store, island: island)
+            IslandAgentsView(island: island)
         case .home:
             IslandMusicPanel(accent: store.accentColor)
         case .homework:

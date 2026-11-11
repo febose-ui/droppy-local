@@ -1,6 +1,6 @@
 # Agent board
 
-**Status 2026-11-11 15:16 — Aria comparison loop 1 done (Claude, stopped):** all nine Aria sections built; snapshots are fixture-only again; the away recap leads the Agents page; steering and masked-share snapshots added; side-by-side images made for the owner. Next: the "Still different" list in docs/ARIA_REFERENCE.md (wider titles, steer field only on demand, Laps PRIVATE tag while sharing, replay playhead).
+**Status 2026-11-11 15:23 — Basic agents page (Claude, stopped):** owner asked for basic. Pager is Agents | Home | Schedule, Homework, Notes, Clips; Agents is a plain list plus Allow / Always / Deny. Ask and Laps pages deleted; laps recording and overlap watch stopped. Next: only if the owner asks; lap/overlap services are unwired but still in the tree (see AGENTS.md "Basic agents page").
 
 ## NotchAgent vs Aria checklist (spec: docs/prompts/notchagent-aria-declutter.md)
 
@@ -30,6 +30,11 @@
 | --- | --- | --- | --- |
 
 ## Handoff log
+
+### 2026-11-11 15:23 — Claude (basic agents page)
+- Owner: "i just wanna see some basic stuff", chose "simple agents list". Removed: `Views/IslandAskView.swift`, `Services/Ask/*`, `Views/LapsView.swift`, `Views/IslandLapsPage.swift`, `Tests/DroppyAppTests/AskTests.swift`. Rewrote `Views/IslandAgentsView.swift` (1023 → 307 lines: list + Allow/Always/Deny). `NotchHUDView` Tab drops ask/laps; pill drops Ask timers; Settings drops Ask and lap export; `AppDelegate` stops LapRecorder and the overlap watch.
+- Verified: `swift test` and `swift test -c release` 198 tests each, 1 skipped, 0 failures; bundle built, signature OK, relaunched from build/. Snapshots reviewed (`notch-agents.png`, `notch-agents-approval.png`).
+- Open: unwired lap/overlap/steer code is still in the tree (listed in AGENTS.md); `~/.notchagent/data.db` from earlier runs is left on disk, deletable from Settings.
 
 ### 2026-11-11 15:16 — Claude (Aria comparison loop 1)
 - Did: `Design/SnapshotRenderer.swift` seeds agent/lap fixtures before every render (Agents, Laps and the pill had shown live sessions); `Views/IslandAgentsView.swift` puts the away recap first and fades the scroll edge; `Views/LapsView.swift` adds the share step with a masked preview (`ShareMask.segments`/`previewLines` in `Services/Agents/LapExport.swift`); new snapshots `notch-agents-steering.png`, `notch-laps-share.png`.
