@@ -161,6 +161,41 @@ enum SnapshotRenderer {
             size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
             to: url.appendingPathComponent("notch-agents-replay.png")
         )
+        LapsView.preview = [
+            Lap(id: "l1", kind: .claude, repoPath: "/Users/me/shop", task: "Fix double checkout submission", startedAt: t.addingTimeInterval(-5400),
+                endedAt: t.addingTimeInterval(-2400), agentSeconds: 2400, handsOnSeconds: 180, stepIns: 2, commits: ["1a2b3c4"], filesModified: 3,
+                steps: [.init(kind: .allowed, text: "", date: t.addingTimeInterval(-5000)), .init(kind: .steered, text: "", date: t.addingTimeInterval(-4200)),
+                        .init(kind: .committed, text: "Committed 1a2b3c4", date: t.addingTimeInterval(-2500))]),
+            Lap(id: "l2", kind: .codex, repoPath: "/Users/me/shop", task: "Migrate orders table", startedAt: t.addingTimeInterval(-3600),
+                endedAt: t, agentSeconds: 1500, handsOnSeconds: 240, stepIns: 3, commits: [], filesModified: 1,
+                steps: [.init(kind: .denied, text: "", date: t.addingTimeInterval(-3000)), .init(kind: .allowed, text: "", date: t.addingTimeInterval(-1800)),
+                        .init(kind: .steered, text: "", date: t.addingTimeInterval(-60))]),
+            Lap(id: "l3", kind: .claude, repoPath: "/Users/me/droppy", task: "Tidy settings", startedAt: t.addingTimeInterval(-2000),
+                endedAt: t.addingTimeInterval(-700), agentSeconds: 1100, handsOnSeconds: 0, stepIns: 0, commits: ["9f8e7d6", "5c4b3a2"], filesModified: 6,
+                steps: [.init(kind: .committed, text: "", date: t.addingTimeInterval(-1200)), .init(kind: .committed, text: "", date: t.addingTimeInterval(-750))]),
+        ]
+        render(
+            IslandAgentsView(initialLaps: true)
+                .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
+                .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
+                .background(Color.black),
+            size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
+            to: url.appendingPathComponent("notch-agents-laps.png")
+        )
+        LapsView.preview = []
+        AgentHub.shared.awaySummary = AwaySummary(since: t.addingTimeInterval(-2520), until: t, lines: [
+            .init(agent: "Claude", project: "shop", steps: 14, commits: 1, failures: 0),
+            .init(agent: "Codex", project: "shop", steps: 6, commits: 0, failures: 1),
+        ], waiting: 1)
+        render(
+            IslandAgentsView()
+                .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
+                .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
+                .background(Color.black),
+            size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
+            to: url.appendingPathComponent("notch-agents-away.png")
+        )
+        AgentHub.shared.awaySummary = nil
         island.isExpanded = false
         render(
             NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }),

@@ -8,10 +8,12 @@ struct IslandAgentsView: View {
     @ObservedObject private var hub = AgentHub.shared
     var island: IslandState?
     @State private var openRowID: String?
+    @State private var showsLaps = false
 
-    init(island: IslandState? = nil, initialReplay: String? = nil) {
+    init(island: IslandState? = nil, initialReplay: String? = nil, initialLaps: Bool = false) {
         self.island = island
         _openRowID = State(initialValue: initialReplay)
+        _showsLaps = State(initialValue: initialLaps)
     }
 
     var body: some View {
@@ -21,8 +23,8 @@ struct IslandAgentsView: View {
             IslandPageTemplate(
                 icon: AgentsSymbol.name,
                 iconTint: DroppyUI.mint,
-                title: open == nil ? "Agents" : "Replay",
-                subtitle: open.map { $0.title } ?? Self.subtitle(rows),
+                title: open != nil ? "Replay" : showsLaps ? "Laps" : "Agents",
+                subtitle: open.map { $0.title } ?? (showsLaps ? "Today \u{00B7} every session is a lap" : Self.subtitle(rows)),
                 trailingHeader: {
                     if open != nil {
                         Button { withAnimation(.snappy(duration: 0.22)) { openRowID = nil } } label: {
@@ -36,14 +38,20 @@ struct IslandAgentsView: View {
                         .buttonStyle(DroppyPressStyle())
                         .keyboardShortcut(.cancelAction)
                     } else {
-                        AgentOrb(state: AgentBoard.mood(rows), size: 12, breathes: !rows.isEmpty)
-                            .help("Mood follows the busiest agent")
+                        HStack(spacing: 8) {
+                            AgentsModeSwitch(showsLaps: $showsLaps)
+                            AgentOrb(state: AgentBoard.mood(rows), size: 12, breathes: !rows.isEmpty)
+                                .help("Mood follows the busiest agent")
+                        }
                     }
                 },
                 card: {
                     if let open {
                         AgentReplayView(row: open, session: open.hookID.flatMap { hub.sessions[$0] }, now: context.date, island: island)
                             .transition(.move(edge: .trailing).combined(with: .opacity))
+                    } else if showsLaps {
+                        LapsView(now: context.date)
+                            .transition(.opacity)
                     } else {
                         list(rows, now: context.date)
                             .transition(.move(edge: .leading).combined(with: .opacity))
@@ -71,9 +79,11 @@ struct IslandAgentsView: View {
     @ViewBuilder
     private func list(_ rows: [AgentRowModel], now: Date) -> some View {
         VStack(spacing: 8) {
+            if let away = hub.awaySummary { AwayBanner(summary: away) { withAnimation { hub.awaySummary = nil } } }
             ForEach(hub.overlaps.prefix(1)) { OverlapBanner(overlap: $0, rows: rows) }
             if let first = hub.pending.first {
                 ApprovalCard(item: first, position: 1, total: hub.pending.count, island: island)
+                    .fixedSize(horizontal: false, vertical: true)
                     .id(first.id)
                     .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
             }
@@ -266,14 +276,14 @@ struct ApprovalCard: View {
                     .foregroundStyle(.white.opacity(0.5))
                     .lineLimit(1)
             }
-            ScrollView(.vertical, showsIndicators: false) {
-                Text((AlwaysAllowRule.isShell(request.tool) ? "$ " : "") + request.command)
-                    .font(.system(size: 11.5, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.92))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .frame(maxHeight: 38)
+            Text((AlwaysAllowRule.isShell(request.tool) ? "$ " : "") + request.command)
+                .font(.system(size: 11.5, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.92))
+                .lineLimit(2)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .help(request.command)
             .padding(.horizontal, 9)
             .padding(.vertical, 6)
             .background(Color.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -592,4 +602,259 @@ func agentDuration(_ interval: TimeInterval, showsSeconds: Bool = true) -> Strin
     if total < 3600 { return showsSeconds ? "\(total / 60)m \(total % 60)s" : "\(total / 60)m" }
     if total < 86400 { return "\(total / 3600)h \((total % 3600) / 60)m" }
     return "\(total / 86400)d \((total % 86400) / 3600)h"
+}
+
+// MARK: Agents / Laps switch
+
+private struct AgentsModeSwitch: View {
+    @Binding var showsLaps: Bool
+    @Namespace private var selection
+
+    var body: some View {
+        HStack(spacing: 2) {
+            segment("Agents", selected: !showsLaps) { showsLaps = false }
+            segment("Laps", selected: showsLaps) { showsLaps = true }
+        }
+        .padding(2)
+        .background(.white.opacity(0.07), in: Capsule())
+    }
+
+    private func segment(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy(duration: 0.2)) { action() } } label: {
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white.opacity(selected ? 0.95 : 0.5))
+                .padding(.horizontal, 9)
+                .frame(height: 20)
+                .background {
+                    if selected {
+                        Capsule().fill(.white.opacity(0.14)).matchedGeometryEffect(id: "mode", in: selection)
+                    }
+                }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: While you were gone
+
+private struct AwayBanner: View {
+    let summary: AwaySummary
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "moon.zzz.fill")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(DroppyUI.rest)
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("While you were gone \u{00B7} \(agentDuration(summary.until.timeIntervalSince(summary.since), showsSeconds: false))")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(.white)
+                Text(detail)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 0)
+            Button(action: dismiss) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .frame(width: 18, height: 18)
+                    .background(.white.opacity(0.08), in: Circle())
+            }
+            .buttonStyle(DroppyPressStyle())
+            .help("Dismiss")
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(DroppyUI.rest.opacity(0.1), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+    }
+
+    private var detail: String {
+        var parts = [summary.headline]
+        if let lead = summary.lines.first {
+            parts.append("\(lead.agent) in \(lead.project): \(lead.steps) steps" + (lead.commits > 0 ? ", shipped \(lead.commits)" : ""))
+        }
+        return parts.joined(separator: " \u{00B7} ")
+    }
+}
+
+// MARK: Laps
+
+/// Today's laps: totals, one lane per agent session with a mark each time you
+/// stepped in, and sharing as Stats only, Summary or Replay. All local.
+struct LapsView: View {
+    let now: Date
+    @ObservedObject private var hub = AgentHub.shared
+    @State private var laps: [Lap] = LapsView.preview
+    @State private var copied: String?
+    /// Fixed laps for snapshots, which can't wait for the database.
+    static var preview: [Lap] = []
+
+    var body: some View {
+        let totals = LapExport.totals(laps)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 0) {
+                stat("\(totals.agentMinutes)", "agent min")
+                stat("\(totals.handsOnMinutes)", "hands-on min")
+                stat("\(totals.stepIns)", "step-ins")
+                stat("\(totals.commits)", "commits")
+            }
+            if laps.isEmpty {
+                VStack(spacing: 6) {
+                    Spacer(minLength: 0)
+                    Text("No laps yet today")
+                        .font(DroppyUI.font(11, .semibold))
+                        .foregroundStyle(.white)
+                    Text("Sessions that talk through bin/agent-hook become laps, kept in ~/.notchagent/data.db on this Mac.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 320)
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 6) {
+                        ForEach(laps) { LapLane(lap: $0, window: window) }
+                    }
+                }
+                .frame(maxHeight: .infinity)
+                HStack(spacing: 8) {
+                    Text("\(laps.count) lap\(laps.count == 1 ? "" : "s") \u{00B7} secrets masked \u{00B7} stored on this Mac")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.white.opacity(0.4))
+                    Spacer(minLength: 0)
+                    if let copied {
+                        Text(copied)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(AgentDisplayState.running.tint)
+                            .transition(.opacity)
+                    }
+                    shareMenu
+                }
+            }
+        }
+        .task(id: hub.sessions.count) { await reload() }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                await reload()
+            }
+        }
+    }
+
+    private var window: ClosedRange<Date> {
+        let start = laps.map(\.startedAt).min() ?? now.addingTimeInterval(-3600)
+        return start...max(now, start.addingTimeInterval(600))
+    }
+
+    private func reload() async {
+        hub.flushNow()
+        guard let recorder = hub.lapRecorder else { return }
+        try? await Task.sleep(for: .milliseconds(150))
+        let loaded = await recorder.laps(since: Calendar.current.startOfDay(for: Date()))
+        if loaded != laps { laps = loaded }
+    }
+
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(value)
+                .font(.system(size: 20, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+            Text(label)
+                .font(.system(size: 10.5))
+                .foregroundStyle(.white.opacity(0.5))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var shareMenu: some View {
+        Menu {
+            Section("Copy as Markdown") {
+                ForEach(LapExport.Level.allCases) { level in
+                    Button(level.title) { copy(level, .markdown) }
+                }
+            }
+            Section("Copy as JSON") {
+                ForEach(LapExport.Level.allCases) { level in
+                    Button(level.title) { copy(level, .json) }
+                }
+            }
+        } label: {
+            Label("Share", systemImage: "square.and.arrow.up")
+                .font(.system(size: 11, weight: .semibold))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Copy today's laps, with secrets masked")
+    }
+
+    private func copy(_ level: LapExport.Level, _ format: LapExport.Format) {
+        let text = LapExport.render(laps, level: level, format: format)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        withAnimation { copied = "Copied \(level.title.lowercased())" }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
+            withAnimation { copied = nil }
+        }
+    }
+}
+
+/// One lap: its span across the day, amber marks where you stepped in, green
+/// dots where it committed.
+private struct LapLane: View {
+    let lap: Lap
+    let window: ClosedRange<Date>
+
+    var body: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(lap.kind.shortName) \u{00B7} \(lap.project)")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .lineLimit(1)
+                Text("\(Int((lap.agentSeconds / 60).rounded()))m \u{00B7} \(lap.stepIns) in \u{00B7} \(lap.commits.count) \u{2713}")
+                    .font(.system(size: 10))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.45))
+            }
+            .frame(width: 104, alignment: .leading)
+            GeometryReader { proxy in
+                let width = proxy.size.width
+                let x = { (date: Date) -> CGFloat in position(date) * width }
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.06)).frame(height: 6)
+                    Capsule()
+                        .fill(AgentDisplayState.running.tint.opacity(0.45))
+                        .frame(width: max(4, x(lap.endedAt) - x(lap.startedAt)), height: 6)
+                        .offset(x: x(lap.startedAt))
+                    ForEach(Array(lap.steps.enumerated()), id: \.offset) { _, step in
+                        if step.isStepIn {
+                            Rectangle().fill(DroppyUI.amber).frame(width: 2, height: 14).offset(x: x(step.date) - 1)
+                        } else if step.kind == .committed {
+                            Circle().fill(AgentDisplayState.running.tint).frame(width: 7, height: 7).offset(x: x(step.date) - 3.5)
+                        }
+                    }
+                }
+                .frame(height: proxy.size.height)
+            }
+            .frame(height: 18)
+        }
+        .help(lap.task ?? lap.project)
+    }
+
+    private func position(_ date: Date) -> CGFloat {
+        let span = window.upperBound.timeIntervalSince(window.lowerBound)
+        guard span > 0 else { return 0 }
+        return CGFloat(min(1, max(0, date.timeIntervalSince(window.lowerBound) / span)))
+    }
 }

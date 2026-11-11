@@ -60,7 +60,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         agentMenuBarItem.start(hostItem: statusItem)
         AgentMonitor.shared.startBackgroundPolling()
         // bin/agent-hook talks to the notch here: approvals, steers, replay.
-        if !AppRuntime.isIsolated { AgentHub.shared.startServer() }
+        if !AppRuntime.isIsolated {
+            AgentHub.shared.attach(LapRecorder())
+            AgentHub.shared.startServer()
+            startAwayWatch()
+        }
         LyricsService.shared.start()
         NotificationCenter.default.addObserver(
             self,
@@ -200,6 +204,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if DisplayLayout.current() != panelLayout {
             setupNotchPanels()
         }
+    }
+
+    /// "While you were gone": once a minute, how long since the last keyboard
+    /// or mouse input. Reads a system counter; needs no permission.
+    private func startAwayWatch() {
+        let timer = Timer(timeInterval: 60, repeats: true) { _ in
+            let any = CGEventType(rawValue: ~0) ?? .null
+            let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: any)
+            onMain { AgentHub.shared.noteIdle(idle) }
+        }
+        timer.tolerance = 15
+        RunLoop.main.add(timer, forMode: .common)
     }
 
     func applicationWillTerminate(_ notification: Notification) {

@@ -17,6 +17,7 @@ Python 3 standard library only. See docs/agent-hook.md.
 
 import json
 import os
+import re
 import shlex
 import socket
 import sys
@@ -125,6 +126,18 @@ def exit_code(response):
     return None
 
 
+def commit_hash(command, response):
+    """The short hash git prints after a commit: "[main 1a2b3c4] message"."""
+    if "commit" not in command:
+        return None
+    if isinstance(response, dict):
+        text = response.get("stdout") or response.get("output") or ""
+    else:
+        text = response or ""
+    match = re.search(r"\[[^\]\n]*?\s([0-9a-f]{7,40})\]", str(text))
+    return match.group(1) if match else None
+
+
 def emit(payload):
     sys.stdout.write(json.dumps(payload))
     sys.stdout.write("\n")
@@ -176,8 +189,10 @@ def main():
         telemetry["prompt"] = str(event.get("prompt") or "")[:2000]
     elif name in ("PostToolUse", "PostToolUseFailure"):
         response = event.get("tool_response") or event.get("toolResponse")
-        telemetry.update(tool=tool, command=describe(tool, tool_input), files=files_of(tool_input),
-                         failed=failed(response) or name == "PostToolUseFailure", exit_code=exit_code(response))
+        command = describe(tool, tool_input)
+        telemetry.update(tool=tool, command=command, files=files_of(tool_input),
+                         failed=failed(response) or name == "PostToolUseFailure", exit_code=exit_code(response),
+                         commit_hash=commit_hash(command, response) if tool in SHELL_TOOLS else None)
     elif name in ("Stop", "SubagentStop"):
         telemetry["state"] = "idle"
         # A stop already continuing because of a hook can't take another instruction.

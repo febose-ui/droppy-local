@@ -12,6 +12,7 @@ struct ReplayStep: Identifiable, Equatable, Sendable {
     /// Already redacted.
     let text: String
     let date: Date
+    var exitCode: Int? = nil
 
     /// Steps where a person stepped in.
     var isStepIn: Bool { [.allowed, .alwaysAllowed, .denied, .steered].contains(kind) }
@@ -31,11 +32,24 @@ struct HookSession: Identifiable, Equatable, Sendable {
     var steps: [ReplayStep] = []
     var editedFiles: Set<String> = []
     var commits = 0
+    var commitHashes: [CommitRef] = []
+    /// Time spent working, from the gaps between its events while running
+    /// (each gap counted up to five minutes).
+    var agentSeconds: Double = 0
+    /// Time it spent waiting on you for approvals.
+    var handsOnSeconds: Double = 0
+
+    struct CommitRef: Equatable, Sendable {
+        let hash: String
+        let date: Date
+    }
 
     var project: String { URL(fileURLWithPath: repoPath).lastPathComponent }
     var stepIns: Int { steps.filter(\.isStepIn).count }
 
     static let maxSteps = 400
+    /// Longest gap between two events still counted as working time.
+    static let longestWorkingGap: TimeInterval = 300
 }
 
 /// A tool call waiting on a person, with the hook that is blocked on it.
@@ -78,6 +92,8 @@ final class AgentHub: ObservableObject {
     @Published private(set) var overlaps: [AgentOverlap] = []
     @Published private(set) var rules: [AlwaysAllowRule]
     @Published private(set) var isListening = false
+    /// "While you were gone", after an idle stretch with agent activity.
+    @Published var awaySummary: AwaySummary?
 
     /// Hook sessions that have been quiet this long are dropped.
     static let sessionLifetime: TimeInterval = 6 * 3600
@@ -89,7 +105,12 @@ final class AgentHub: ObservableObject {
     private var connections: [UUID: AgentConnection] = [:]
     private var queuedSteers: [String: [SteerCommand]] = [:]
     private var edits: [String: [(agent: String, date: Date)]] = [:]
-    private var nextStep = 0
+    /// Step ids keep increasing across launches, so stored steps never collide.
+    private var nextStep = Int(Date().timeIntervalSince1970 * 1000)
+    private var recorder: LapRecorder?
+    private var dirty: Set<String> = []
+    private var flush: Task<Void, Never>?
+    private var awayStart: Date?
 
     init(defaults: UserDefaults = .droppy, now: @escaping () -> Date = Date.init) {
         store = AlwaysAllowStore(defaults: defaults)
@@ -122,7 +143,54 @@ final class AgentHub: ObservableObject {
         server?.stop()
         server = nil
         isListening = false
+        flushNow()
     }
+
+    // MARK: Laps
+
+    /// Saves sessions to `recorder` a second after they change.
+    func attach(_ recorder: LapRecorder) { self.recorder = recorder }
+
+    var lapRecorder: LapRecorder? { recorder }
+
+    private func markDirty(_ id: String) {
+        guard recorder != nil else { return }
+        dirty.insert(id)
+        guard flush == nil else { return }
+        flush = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            self?.flushNow()
+        }
+    }
+
+    func flushNow() {
+        flush?.cancel()
+        flush = nil
+        guard let recorder, !dirty.isEmpty else { return }
+        let changed = dirty.compactMap { sessions[$0] }
+        dirty.removeAll()
+        Task { for session in changed { await recorder.save(session) } }
+    }
+
+    // MARK: Away
+
+    /// Called with the seconds since the last keyboard or mouse input. Ten
+    /// quiet minutes start an absence; input again ends it and, if agents did
+    /// anything meanwhile, publishes what happened.
+    func noteIdle(_ idle: TimeInterval) {
+        let date = now()
+        if idle >= AwaySummary.threshold {
+            if awayStart == nil { awayStart = date.addingTimeInterval(-idle) }
+        } else if idle < 30, let start = awayStart {
+            awayStart = nil
+            if let summary = AwaySummary.make(sessions: Array(sessions.values), pending: pending.count, since: start, now: date) {
+                awaySummary = summary
+                LiveActivityCenter.shared.post("agents-away", symbol: "moon.zzz.fill", tint: "#64D2FF",
+                                               title: "While you were gone", detail: summary.headline, duration: 6)
+            }
+        }
+    }
+
 
     // MARK: Incoming
 
@@ -204,7 +272,8 @@ final class AgentHub: ObservableObject {
         case .ask:
             break
         }
-        update(request.agentId) { $0.state = .running; $0.activity = nil }
+        let waited = max(0, now().timeIntervalSince(item.receivedAt))
+        update(request.agentId) { $0.state = .running; $0.activity = nil; $0.handsOnSeconds += waited }
         guard let connection = connections.removeValue(forKey: item.connectionID) else { return }
         if kind == .ask { connection.close() } else { connection.reply(.approvalDecision(reply)) }
     }
@@ -269,10 +338,14 @@ final class AgentHub: ObservableObject {
             let failed = telemetry.failed == true || (telemetry.exitCode ?? 0) != 0 || telemetry.event == "PostToolUseFailure"
             if AlwaysAllowRule.isShell(tool), let command {
                 if !failed, Self.isCommit(command) {
-                    update(id) { $0.commits += 1 }
-                    appendStep(.committed, "Committed", to: id)
+                    let hash = telemetry.commitHash.flatMap { $0.range(of: #"^[0-9a-f]{7,40}$"#, options: .regularExpression) != nil ? $0 : nil }
+                    update(id) { session in
+                        session.commits += 1
+                        if let hash { session.commitHashes.append(HookSession.CommitRef(hash: hash, date: now())) }
+                    }
+                    appendStep(.committed, hash.map { "Committed \($0)" } ?? "Committed", to: id)
                 } else {
-                    appendStep(failed ? .failed : .ran, failed ? "Failed: \(command)" : "Ran \(command)", to: id)
+                    appendStep(failed ? .failed : .ran, failed ? "Failed: \(command)" : "Ran \(command)", to: id, exitCode: telemetry.exitCode)
                 }
             } else if ["Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch"].contains(tool) {
                 appendStep(.edit, "Edited \(names.isEmpty ? "files" : names.joined(separator: ", "))", to: id)
@@ -324,10 +397,15 @@ final class AgentHub: ObservableObject {
         let date = now()
         if sessions[id] == nil {
             sessions[id] = HookSession(id: id, kind: kind, repoPath: repo, state: .running, startedAt: date, lastEventAt: date, pid: pid)
-        } else {
-            sessions[id]?.lastEventAt = date
-            if let pid { sessions[id]?.pid = pid }
+        } else if var session = sessions[id] {
+            if session.state == .running {
+                session.agentSeconds += min(HookSession.longestWorkingGap, max(0, date.timeIntervalSince(session.lastEventAt)))
+            }
+            session.lastEventAt = date
+            if let pid { session.pid = pid }
+            sessions[id] = session
         }
+        markDirty(id)
         let cutoff = date.addingTimeInterval(-Self.sessionLifetime)
         let waiting = Set(pending.map(\.request.agentId))
         let stale = sessions.values.filter { $0.lastEventAt < cutoff && !waiting.contains($0.id) }
@@ -337,13 +415,13 @@ final class AgentHub: ObservableObject {
     private func update(_ id: String, _ change: (inout HookSession) -> Void) {
         guard var session = sessions[id] else { return }
         change(&session)
-        if session != sessions[id] { sessions[id] = session }
+        if session != sessions[id] { sessions[id] = session; markDirty(id) }
     }
 
-    private func appendStep(_ kind: ReplayStep.Kind, _ text: String, to id: String) {
+    private func appendStep(_ kind: ReplayStep.Kind, _ text: String, to id: String, exitCode: Int? = nil) {
         nextStep += 1
         update(id) { session in
-            session.steps.append(ReplayStep(id: nextStep, kind: kind, text: text, date: now()))
+            session.steps.append(ReplayStep(id: nextStep, kind: kind, text: text, date: now(), exitCode: exitCode))
             if session.steps.count > HookSession.maxSteps { session.steps.removeFirst(session.steps.count - HookSession.maxSteps) }
         }
     }

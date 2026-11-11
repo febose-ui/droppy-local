@@ -1,0 +1,158 @@
+import Foundation
+
+/// What the agents did while you were away: what ran, what shipped, what waits on you.
+struct AwaySummary: Equatable, Sendable {
+    /// Idle this long counts as being away.
+    static let threshold: TimeInterval = 10 * 60
+
+    struct Line: Equatable, Sendable {
+        let agent: String
+        let project: String
+        let steps: Int
+        let commits: Int
+        let failures: Int
+    }
+
+    let since: Date
+    let until: Date
+    let lines: [Line]
+    let waiting: Int
+
+    var commits: Int { lines.map(\.commits).reduce(0, +) }
+
+    var headline: String {
+        var parts = ["\(lines.count) agent\(lines.count == 1 ? "" : "s") ran"]
+        if commits > 0 { parts.append("\(commits) commit\(commits == 1 ? "" : "s")") }
+        if waiting > 0 { parts.append("\(waiting) waiting for you") }
+        return parts.joined(separator: " \u{00B7} ")
+    }
+
+    /// Nil when nothing happened and nothing waits.
+    static func make(sessions: [HookSession], pending: Int, since: Date, now: Date) -> AwaySummary? {
+        let lines = sessions.compactMap { session -> Line? in
+            let steps = session.steps.filter { $0.date >= since && $0.date <= now }
+            guard !steps.isEmpty else { return nil }
+            return Line(agent: session.kind.shortName, project: session.project, steps: steps.count,
+                        commits: steps.filter { $0.kind == .committed }.count,
+                        failures: steps.filter { $0.kind == .failed }.count)
+        }.sorted { ($0.commits, $0.steps, $0.project) > ($1.commits, $1.steps, $1.project) }
+        guard !lines.isEmpty || pending > 0 else { return nil }
+        return AwaySummary(since: since, until: now, lines: lines, waiting: pending)
+    }
+}
+
+/// Laps as text to share: stats only, a summary, or the full replay, in
+/// Markdown or JSON. Paths are reduced to project names, and every string
+/// goes through `SecretRedactor` again on the way out.
+enum LapExport {
+    enum Level: String, CaseIterable, Identifiable, Sendable {
+        case stats, summary, replay
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .stats: "Stats only"
+            case .summary: "Summary"
+            case .replay: "Replay"
+            }
+        }
+    }
+
+    enum Format: String, CaseIterable, Sendable { case markdown, json }
+
+    struct Totals: Equatable {
+        let laps: Int
+        let agentMinutes: Int
+        let handsOnMinutes: Int
+        let stepIns: Int
+        let commits: Int
+    }
+
+    static func totals(_ laps: [Lap]) -> Totals {
+        Totals(laps: laps.count,
+               agentMinutes: Int((laps.map(\.agentSeconds).reduce(0, +) / 60).rounded()),
+               handsOnMinutes: Int((laps.map(\.handsOnSeconds).reduce(0, +) / 60).rounded()),
+               stepIns: laps.map(\.stepIns).reduce(0, +),
+               commits: laps.map(\.commits.count).reduce(0, +))
+    }
+
+    static func render(_ laps: [Lap], level: Level, format: Format) -> String {
+        switch format {
+        case .markdown: markdown(laps, level: level)
+        case .json: json(laps, level: level)
+        }
+    }
+
+    private static func minutes(_ seconds: Double) -> Int { Int((seconds / 60).rounded()) }
+    private static func clean(_ text: String) -> String { SecretRedactor.redact(text) }
+
+    private static func shipped(_ lap: Lap) -> [String] {
+        lap.steps.filter { $0.kind == .committed }.map { clean($0.text) }
+    }
+
+    private static func markdown(_ laps: [Lap], level: Level) -> String {
+        let total = totals(laps)
+        var out = ["# Agent laps", "",
+                   "\(total.laps) laps \u{00B7} \(total.agentMinutes) agent min \u{00B7} \(total.handsOnMinutes) hands-on min \u{00B7} \(total.stepIns) step-ins \u{00B7} \(total.commits) commits", ""]
+        let time = DateFormatter()
+        time.dateFormat = "yyyy-MM-dd HH:mm"
+        for (index, lap) in laps.enumerated() {
+            out.append("## Lap \(index + 1) \u{00B7} \(lap.kind.displayName) \u{00B7} \(lap.project)")
+            if level != .stats, let task = lap.task { out += ["", "> \(clean(task))"] }
+            out += ["",
+                    "- \(time.string(from: lap.startedAt)) to \(time.string(from: lap.endedAt))",
+                    "- \(minutes(lap.agentSeconds)) agent min, \(minutes(lap.handsOnSeconds)) hands-on min",
+                    "- \(lap.stepIns) step-ins, \(lap.commits.count) commits, \(lap.filesModified) files modified"]
+            if level != .stats {
+                let shipped = shipped(lap)
+                if !shipped.isEmpty { out.append("- Shipped: " + shipped.joined(separator: ", ")) }
+            }
+            if level == .replay, !lap.steps.isEmpty {
+                out.append("")
+                for (number, step) in lap.steps.enumerated() {
+                    out.append("\(number + 1). \(clean(step.text))")
+                }
+            }
+            out.append("")
+        }
+        return out.joined(separator: "\n")
+    }
+
+    private static func json(_ laps: [Lap], level: Level) -> String {
+        let iso = ISO8601DateFormatter()
+        let objects: [[String: Any]] = laps.map { lap in
+            var object: [String: Any] = [
+                "agent": lap.kind.rawValue,
+                "project": lap.project,
+                "started_at": iso.string(from: lap.startedAt),
+                "ended_at": iso.string(from: lap.endedAt),
+                "agent_minutes": minutes(lap.agentSeconds),
+                "hands_on_minutes": minutes(lap.handsOnSeconds),
+                "step_ins": lap.stepIns,
+                "commits": lap.commits.count,
+                "files_modified": lap.filesModified,
+            ]
+            if level != .stats {
+                if let task = lap.task { object["task"] = clean(task) }
+                object["commit_hashes"] = lap.commits
+                object["shipped"] = shipped(lap)
+            }
+            if level == .replay {
+                object["steps"] = lap.steps.map { step -> [String: Any] in
+                    var row: [String: Any] = ["kind": step.kind.rawValue, "text": clean(step.text), "at": iso.string(from: step.date)]
+                    if let code = step.exitCode { row["exit_code"] = code }
+                    return row
+                }
+            }
+            return object
+        }
+        let total = totals(laps)
+        let root: [String: Any] = [
+            "level": level.rawValue,
+            "totals": ["laps": total.laps, "agent_minutes": total.agentMinutes, "hands_on_minutes": total.handsOnMinutes,
+                       "step_ins": total.stepIns, "commits": total.commits],
+            "laps": objects,
+        ]
+        let data = (try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? Data()
+        return String(decoding: data, as: UTF8.self)
+    }
+}

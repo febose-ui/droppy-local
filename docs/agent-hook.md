@@ -143,6 +143,20 @@ Type in the steer field and press Return.
 Only Claude Code and Codex sessions that have spoken through the hook can be
 steered. T3 Code, Grok Bot and other tools stay observe-only.
 
+## Laps and "While you were gone"
+
+Each hooked session is a lap, stored at `~/.notchagent/data.db` (SQLite, owner
+only): agent minutes, hands-on minutes (time waiting on your approval),
+step-ins, commits (the hook reads the hash from `git commit` output) and
+files modified, with the numbered steps. Secrets are masked before anything is
+written. Agents → Laps shows today's laps and copies them as Stats only,
+Summary or Replay, in Markdown or JSON, with project names instead of paths.
+Delete the file to start over.
+
+After ten minutes without keyboard or mouse input, Droppy notes what the
+hooked agents do; when you come back it shows what ran, what shipped and what
+is waiting for you.
+
 ## Protocol
 
 One JSON object per line, snake_case keys, one request and one reply per
@@ -151,7 +165,7 @@ connection (`Services/Agents/AgentProtocol.swift`):
 | `type` | Direction | Fields |
 | --- | --- | --- |
 | `register` | hook → Droppy | `agent_id`, `agent_type`, `repo_path`, `pid`, `transcript_path` |
-| `telemetry` | hook → Droppy | `agent_id`, `agent_type`, `repo_path`, `state`, `event`, `tool`, `command`, `prompt`, `files`, `exit_code`, `failed`, `accepts_steer` |
+| `telemetry` | hook → Droppy | `agent_id`, `agent_type`, `repo_path`, `state`, `event`, `tool`, `command`, `prompt`, `files`, `exit_code`, `failed`, `commit_hash`, `accepts_steer` |
 | `approval_request` | hook → Droppy | `request_id`, `agent_id`, `agent_type`, `repo_path`, `tool`, `command`, `state: "waiting_approval"` |
 | `approval_decision` | Droppy → hook | `request_id`, `decision` (`allow`, `always_allow`, `deny`, `ask`), `message` |
 | `ack` | Droppy → hook | `steer`: `{id, agent_id, text}` or absent |

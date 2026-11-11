@@ -244,6 +244,20 @@ final class AgentHubTests: XCTestCase {
         XCTAssertNil(orphan)
     }
 
+    func testHookReadsTheCommitHashFromGitOutput() async throws {
+        let path = socketPath()
+        let hub = hub()
+        XCTAssertTrue(hub.startServer(path: path))
+        defer { hub.stopServer() }
+        let event: [String: Any] = ["hook_event_name": "PostToolUse", "session_id": "S5", "cwd": "/tmp/shop", "tool_name": "Bash",
+                                    "tool_input": ["command": "git commit -m 'Fix checkout'"],
+                                    "tool_response": ["stdout": "[main 1a2b3c4] Fix checkout\n 1 file changed", "exit_code": 0]]
+        let output = try await finish(try runHook(event, socket: path))
+        XCTAssertNil(output)
+        XCTAssertEqual(hub.sessions["S5"]?.commitHashes.map(\.hash), ["1a2b3c4"])
+        XCTAssertEqual(hub.sessions["S5"]?.steps.map(\.text), ["Committed 1a2b3c4"])
+    }
+
     func testServerRefusesAPathItDoesNotOwnAndALiveSocket() throws {
         let file = socketPath()
         FileManager.default.createFile(atPath: file, contents: Data("x".utf8))

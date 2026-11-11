@@ -71,6 +71,8 @@ struct AgentTelemetry: Codable, Equatable, Sendable {
     var files: [String]?
     var exitCode: Int?
     var failed: Bool?
+    /// Short hash from `git commit` output, when the hook saw one.
+    var commitHash: String?
     var pid: Int32?
     /// False when this event can't carry an instruction back (a repeated Stop,
     /// SessionEnd), so a queued steer waits for the next one.
