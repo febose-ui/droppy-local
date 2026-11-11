@@ -1,6 +1,6 @@
 # Agent board
 
-**Status 2026-11-11 13:38 — NotchAgent Pass 1 done + hook installed (Claude, stopped):** pages are Agents, Home, Schedule, Homework, Notes, Clips at one height; Focus, Stats, Droplets, Tray and Widgets removed; drops go to Clips. agent-hook is in ~/.claude/settings.json and ~/.codex/hooks.json. Next: Pass 3 observation extras, Pass 5 Schedule/Homework, more Aria loops.
+**Status 2026-11-11 13:59 — Pass 5 + observe-only CLIs + Aria loop 2 done (Claude, stopped):** Schedule has Now/Next with time left; Homework sorts by due date with overdue, subject bars, quick add and a pill count; Gemini CLI / Cursor Agent / Copilot CLI are observed from their processes; agents can read Stuck; overlap has Message / Claim / Hold. Next: FSEvents file-touch overlap for unhooked agents, laps trim/hide/split, Aria loop 3.
 
 ## NotchAgent vs Aria checklist (spec: docs/prompts/notchagent-aria-declutter.md)
 
@@ -17,9 +17,12 @@
 - [x] Approve all (All N, ⌘↩), "Approved · X resumed" confirmation, overlap card with Hold, leverage, sentence away summary (Aria loop 1)
 - [ ] Approvals don't pop the island open by themselves; the pill badge is the signal (auto-open would need a collapse hold)
 - [ ] Aria loop 2 candidates: laps trim/hide/split; Cursor/Amp journal laps; laps for unhooked sessions from Claude/Codex logs; export to a file; status-item fallback for Macs without a notch (check the current fallback)
-- [ ] Gemini CLI / Cursor / Copilot observation; FSEvents file-touch and child-PID watching for unhooked agents
+- [x] Gemini CLI / Cursor Agent / Copilot CLI observed from processes (argv, cwd, CPU, child PIDs)
+- [ ] FSEvents file-touch overlap for unhooked agents
 - [x] Pass 1 declutter: Focus, Stats, Droplets, Tray, Widgets removed; one page height; drops → Clips
-- [ ] Pass 5 Schedule / Homework polish
+- [x] Pass 5 Schedule / Homework polish
+- [x] Aria loop 2: Stuck state; overlap Message / Claim / Hold
+- [ ] Aria loop 3 candidates: laps trim/hide/split, focus/drift/rework metrics (rework needs 7 days), Amp/Cursor journal laps
 
 ## Claims
 
@@ -259,3 +262,8 @@
 - `41abc70` removed Focus/Pomodoro, Stats page, local droplets; `b0a319b` removed Tray and Widgets, drops → Clips (`ClipboardService.acceptDrop`), quick tile Add to Clips (raw value `tray` kept), one page height (`ShelfMetrics.pageHeight`), Home shows Playing Next under the day. AGENTS.md has a "Pass 1 declutter" bullet that supersedes older Tray/Focus/Stats/Droplets lines; README updated.
 - Verified: `swift test` 171 tests, 0 failures, 1 skipped, debug and release (16 tests removed with their features, 2 rewritten). Snapshots: notch-shelf-home, notch-shelf-queue, notch-today share one shape height. Relaunched build/; socket 0600.
 - Open: Home has empty space below the day strip when the queue is closed; old `settings.shortcut.shelfTray` / `shelfWidgets` / `settings.shelf.*` values stay in preferences unused; the DropletArtwork pomodoro/system-stats PNGs were left in place.
+
+### 2026-11-11 13:59 — Claude (Pass 5, observe-only CLIs, Aria loop 2; stopping, claim released)
+- `6bb06c8` Pass 5: `Views/IslandHomeworkView.swift` + `Models/HomeworkBoard.swift` (buckets Overdue/Today/Tomorrow/This week/Later, subject bars, row tick-off, Done fold, TEST tag, quick add "Essay plan fri #Geography" → `DroppyStore.localTasks`, key `localTasks.v1`); Schedule Now/Next strip (`CalendarService.nowAndNext`, `islandTimeLeft`); pill amber due-this-week badge. `3ce3a3c` `ProcessAgentScanner` adds `.gemini/.cursor/.copilot` tools. `4016639` `.stuck` state + overlap Message/Claim/Hold.
+- Verified: `swift test` 183 tests, 0 failures, 1 skipped, debug and release. Snapshots reviewed (homework, today, compact, agents-approval). Live scan found a node stand-in at a `@google/gemini-cli/` path as Gemini CLI in its folder. Relaunched build/.
+- Open: Canvas titles like "Paper 1 Assessment" aren't tagged TEST (by design: "assessment" means practice); FSEvents overlap for unhooked agents; laps editing.
