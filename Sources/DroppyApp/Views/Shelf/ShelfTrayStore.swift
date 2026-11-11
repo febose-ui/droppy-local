@@ -75,7 +75,8 @@ final class ShelfTrayStore: ObservableObject {
     func addCopies(of urls: [URL], now: Date = Date()) async {
         await startupSweep?.value
         startupSweep = nil
-        let fresh = urls.filter { !knownSources.contains($0.path) }
+        var sources = knownSources
+        let fresh = urls.filter { $0.isFileURL && sources.insert($0.path).inserted }
         let folder = copiesFolder
         let copies: [Item] = await Task.detached(priority: .utility) {
             fresh.compactMap { url in
@@ -114,8 +115,8 @@ final class ShelfTrayStore: ObservableObject {
     }
 
     private func insert(_ new: [Item]) {
-        let known = knownSources
-        let fresh = new.filter { !known.contains($0.source ?? $0.path) }
+        var known = knownSources
+        let fresh = new.filter { known.insert($0.source ?? $0.path).inserted }
         guard !fresh.isEmpty else { return }
         items.insert(contentsOf: fresh, at: 0)
         save()
@@ -141,8 +142,22 @@ final class ShelfTrayStore: ObservableObject {
     }
 
     private func deleteCopy(of item: Item) {
-        guard item.source != nil else { return }
-        try? FileManager.default.removeItem(at: item.url.deletingLastPathComponent())
+        guard item.source != nil,
+              let directory = Self.ownedCopyDirectory(for: item.url, in: copiesFolder) else { return }
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    /// Persisted paths are untrusted. Only direct UUID directories we own may
+    /// be removed, and neither the root nor the directory may redirect IO.
+    nonisolated static func ownedCopyDirectory(for file: URL, in folder: URL) -> URL? {
+        let root = folder.standardizedFileURL
+        let parent = file.standardizedFileURL.deletingLastPathComponent()
+        guard parent.deletingLastPathComponent() == root,
+              UUID(uuidString: parent.lastPathComponent) != nil,
+              (try? root.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false,
+              (try? parent.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey]).isSymbolicLink) == false,
+              (try? parent.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { return nil }
+        return parent
     }
 
     private func sweepOrphanedCopies() {
@@ -151,6 +166,7 @@ final class ShelfTrayStore: ObservableObject {
         startupSweep = Task.detached(priority: .background) {
             let existing = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
             for entry in existing where !inUse.contains(entry.lastPathComponent) {
+                guard Self.ownedCopyDirectory(for: entry.appendingPathComponent("unused"), in: folder) != nil else { continue }
                 try? FileManager.default.removeItem(at: entry)
             }
         }

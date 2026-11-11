@@ -128,7 +128,10 @@ enum SettingsTransfer {
         let data = try Data(contentsOf: url)
         guard let values = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Failure.notSettings }
         let settings = values.filter { $0.key.hasPrefix("settings.") }
-        guard !settings.isEmpty else { throw Failure.notSettings }
+        // Validate the entire payload before changing a single preference.
+        // JSON null is not a UserDefaults property-list value.
+        guard !settings.isEmpty,
+              PropertyListSerialization.propertyList(settings, isValidFor: .binary) else { throw Failure.notSettings }
         for (key, value) in settings { defaults.set(value, forKey: key) }
     }
 
