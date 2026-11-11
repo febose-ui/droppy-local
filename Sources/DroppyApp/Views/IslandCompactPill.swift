@@ -17,6 +17,7 @@ struct IslandCompactPill: View {
     @ObservedObject private var live = LiveActivityCenter.shared
     @ObservedObject private var agents = AgentMonitor.shared
     @ObservedObject private var hub = AgentHub.shared
+    @ObservedObject private var askTimers = AskTimerCenter.shared
     @AppStorage("settings.live.agents", store: .droppy) private var showAgents = true
     @State private var pillHovering = false
 
@@ -37,6 +38,7 @@ struct IslandCompactPill: View {
                 : (stats.battery.hasBattery ? "battery" : "notes")
             let rightID = approval != nil ? "approvalKeys"
                 : activity != nil ? "live\(activity!.id)"
+                : !askTimers.timers.isEmpty ? "timer"
                 : agentsLead && player.isPlaying ? "music"
                 : "cal"
 
@@ -192,6 +194,18 @@ struct IslandCompactPill: View {
                             .help("\(approval.request.agentType.shortName) in \(URL(fileURLWithPath: approval.request.repoPath).lastPathComponent)")
                     } else if let activity {
                         LiveActivityDetail(activity: activity)
+                    } else if let timer = askTimers.timers.min(by: { $0.end < $1.end }) {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            HStack(spacing: 4) {
+                                Image(systemName: "timer")
+                                    .font(.system(size: 8, weight: .bold))
+                                    .foregroundStyle(Color(hex: "#5EE6B8"))
+                                Text(askTimers.remaining(timer, now: context.date))
+                                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(.white.opacity(0.85))
+                            }
+                            .help(timer.label.isEmpty ? "Timer" : timer.label)
+                        }
                     } else if agentsLead && player.isPlaying {
                         WaveformBadge(player: player, height: 9, width: 11)
                         ArtworkTile(cornerRadius: 4.5)

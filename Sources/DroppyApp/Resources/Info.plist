@@ -23,7 +23,11 @@
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Droppy Local controls playback and volume in Music and Spotify.</string>
+    <string>Droppy Local controls playback and volume in Music and Spotify, and reads the front browser tab's address when you ask it to.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Droppy Local listens when you tap the microphone in Ask. Speech is recognised on this Mac.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Droppy Local turns what you say in Ask into text, on this Mac only.</string>
     <key>NSCalendarsFullAccessUsageDescription</key>
     <string>Droppy Local shows today's events beside the notch.</string>
     <key>LSUIElement</key>

@@ -52,7 +52,7 @@ page. Comparison images live outside the repo.
 | 3 | Approve from the notch | Done |
 | 4 | Replay | Done |
 | 5 | Laps | Done (see notes) |
-| 6 | Ask with receipts | Not started |
+| 6 | Ask with receipts | Done (see notes) |
 | 7 | While you were gone | Done (see notes) |
 | 8 | Safety: overlap from git, Stop everything, hidden folders, export/delete | Done (see notes) |
 | 9 | Rest of the notch tidy | Not started |
@@ -96,6 +96,31 @@ page. Comparison images live outside the repo.
 - `DroppyApp --lap-report` prints today's cards from real logs (read-only).
 - Differences left: Aria lists Cursor, Amp and "Apps" as capture sources and
   has history import; Droppy reads Claude Code, Codex, the hook and git only.
+
+### 6 notes
+- Ask tab (`Views/IslandAskView.swift`, `Services/Ask/`): type or tap the mic
+  (`SFSpeechRecognizer` with `requiresOnDeviceRecognition`; audio stays on the
+  Mac). States LISTENING → THINKING → NEEDS YOU → RUNNING → DONE in the header tag.
+- NEEDS YOU lists the exact actions as cards ("READ A PUBLIC WEB PAGE ·
+  acme.dev/notes/standup", "SAVE A NOTE · …", "START A TIMER · 10 minutes ·
+  Review the PR"); `Approve all ↵` / `Deny esc`. Nothing runs before approval.
+  Then RECEIPTS with ✓ lines, Undo for notes, clipboard, Trash moves and
+  timers (an undone line is struck through), and "Timer running · 9:59" live.
+- Actions: open a link, read a public page, read the front browser tab
+  (Safari, Chrome, Arc, Brave via Apple Events), find files (Spotlight, home
+  folder), show in Finder, move to Trash, save a note, copy, start a timer,
+  open an app, run an approved Shortcut, run an approved script. Web links only
+  (http/https). Shortcuts and scripts must be listed in Settings › Live
+  Activities › Ask; the tool schema only offers those names.
+- AI: with the user's own Anthropic key (Keychain, Settings › Ask) requests go
+  to the Messages API (`claude-opus-5-5`, effort low, strict tools,
+  `tool_choice: auto`, server-side fallbacks). Claude only proposes; read
+  results go back as `tool_result`, and anything proposed from them is shown
+  again before it runs (at most 4 rounds). Without a key the AI part is hidden:
+  Ask takes direct commands ("timer 10m review", "note …", "open github.com").
+- Timers show on the closed pill's right wing and end with a sound and a Live Activity.
+- Differences left: Aria also has Routines, Lens (image text), keys
+  (keystrokes) and managed AI; not built.
 
 ### 7 notes
 - After 10 idle minutes, coming back shows a "WHILE YOU WERE GONE · 42M" card

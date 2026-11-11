@@ -171,6 +171,36 @@ enum SnapshotRenderer {
             to: url.appendingPathComponent("notch-agents-laps.png")
         )
         LapsView.preview = []
+
+        // Ask: the exact actions waiting for approval, then receipts with one undone.
+        let askRequest = "Grab the standup notes from that page, save them, and give me ten minutes to review the PR."
+        let askActions = [
+            AskAction(kind: .readWebPage, input: ["url": "https://acme.dev/notes/standup"]),
+            AskAction(kind: .saveNote, input: ["text": "Standup: ship onboarding Friday, Sam owns tests"]),
+            AskAction(kind: .startTimer, input: ["minutes": "10", "label": "Review the PR"]),
+        ]
+        func askPage(_ name: String) {
+            render(
+                IslandAskView(store: store)
+                    .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
+                    .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
+                    .background(Color.black),
+                size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
+                to: url.appendingPathComponent(name)
+            )
+        }
+        AskSession.shared.seedForPreview(request: askRequest, proposed: askActions, receipts: [], phase: .needsYou)
+        askPage("notch-ask-needs.png")
+        var undone = AskReceipt(action: askActions[1], text: "Saved note in Notes", succeeded: true, undo: {})
+        undone.undone = true
+        AskSession.shared.seedForPreview(request: askRequest, proposed: [], receipts: [
+            AskReceipt(action: askActions[0], text: "Read acme.dev/notes/standup", succeeded: true),
+            undone,
+            AskReceipt(action: askActions[2], text: "Timer running \u{00B7} 9:59", succeeded: true, undo: {}),
+        ], phase: .done)
+        askPage("notch-ask-done.png")
+        AskSession.shared.reset()
+
         AgentHub.shared.awaySummary = AwaySummary(since: t.addingTimeInterval(-2520), until: t, lines: [
             .init(agent: "Claude", project: "shop", steps: 14, commits: 1, failures: 0),
             .init(agent: "Codex", project: "shop", steps: 6, commits: 0, failures: 1),
