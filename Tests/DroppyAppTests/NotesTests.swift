@@ -67,6 +67,66 @@ final class NotesTests: XCTestCase {
         _ = c
     }
 
+    func testCaptureMakesOneNoteFromTextLinksOrFiles() throws {
+        let text = try XCTUnwrap(NoteCapture.draft(text: "  Ideas for the talk\nOpen with the demo\nEnd on questions "))
+        XCTAssertEqual(text.title, "Ideas for the talk")
+        XCTAssertEqual(text.body, "Open with the demo\nEnd on questions")
+        XCTAssertTrue(text.attachments.isEmpty)
+
+        let long = try XCTUnwrap(NoteCapture.draft(text: String(repeating: "word ", count: 30)))
+        XCTAssertLessThanOrEqual(long.title.count, NoteCapture.maxTitle + 1)
+        XCTAssertTrue(long.title.hasSuffix("\u{2026}"))
+        XCTAssertTrue(long.body.hasPrefix("word word"), "the whole line is kept in the body")
+
+        let link = try XCTUnwrap(NoteCapture.draft(text: "https://www.github.com/apple/swift"))
+        XCTAssertEqual(link.title, "github.com/apple/swift")
+        XCTAssertEqual(link.attachments.first?.kind, .link)
+        XCTAssertEqual(link.attachments.first?.domain, "github.com")
+        XCTAssertNil(NoteCapture.webURL("see https://x.com"), "a link inside a sentence is text")
+        XCTAssertNil(NoteCapture.webURL("javascript:alert(1)"))
+
+        let folder = try tempFolder()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let a = folder.appendingPathComponent("report.pdf"), b = folder.appendingPathComponent("data.csv")
+        try Data("x".utf8).write(to: a)
+        try Data("y".utf8).write(to: b)
+        let files = try XCTUnwrap(NoteCapture.draft(files: [a, b], links: [URL(string: "https://example.com")!], texts: ["for Monday"]))
+        XCTAssertEqual(files.title, "report.pdf + 1 more")
+        XCTAssertEqual(files.attachments.map(\.kind), [.file, .file, .link])
+        XCTAssertEqual(files.body, "for Monday")
+        XCTAssertEqual(files.attachments.first?.resolvedFileURL()?.lastPathComponent, "report.pdf")
+
+        // A file that moves is still found through its bookmark.
+        let moved = folder.appendingPathComponent("moved.pdf")
+        try FileManager.default.moveItem(at: a, to: moved)
+        XCTAssertEqual(files.attachments.first?.resolvedFileURL()?.lastPathComponent, "moved.pdf")
+        try FileManager.default.removeItem(at: moved)
+        XCTAssertNil(files.attachments.first?.resolvedFileURL(), "a deleted file shows as missing")
+    }
+
+    func testDroppedProvidersBecomeANote() throws {
+        let file = try tempFolder()
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+        let pdf = file.appendingPathComponent("slides.key")
+        try Data("k".utf8).write(to: pdf)
+        let cases: [([NSItemProvider], String)] = [
+            ([NSItemProvider(object: "Buy stamps\nand envelopes" as NSString)], "Buy stamps"),
+            ([NSItemProvider(object: URL(string: "https://news.ycombinator.com/item?id=1")! as NSURL)], "news.ycombinator.com/item"),
+            ([NSItemProvider(contentsOf: pdf)!], "slides.key"),
+        ]
+        for (providers, title) in cases {
+            let done = expectation(description: title)
+            NoteCapture.load(providers) { draft in
+                XCTAssertEqual(draft?.title, title)
+                done.fulfill()
+            }
+            wait(for: [done], timeout: 5)
+        }
+        let store = makeStore()
+        store.addNote(try XCTUnwrap(NoteCapture.draft(clip: ClipboardItem(type: .code, text: "let x = 1"))))
+        XCTAssertEqual(store.notes.last?.text, "let x = 1")
+    }
+
     func testDeleteThenUndoPutsTheNoteBackInPlaceUnchanged() {
         let store = makeStore()
         var middle = IslandNote(text: "Middle", isImportant: true)

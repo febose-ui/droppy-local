@@ -8,6 +8,8 @@ struct IslandClipboardView: View {
     @ObservedObject var clipboard: ClipboardService
     let island: IslandState
     var onBack: (() -> Void)?
+    /// Adds "Save to Notes" to each entry's menu.
+    var saveToNotes: ((ClipboardItem) -> Void)?
 
     @State private var copiedID: UUID?
     @State private var isDropTargeted = false
@@ -21,10 +23,11 @@ struct IslandClipboardView: View {
 
     private static let tint = Color(hex: 0x06B6D4)
 
-    init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil) {
+    init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil, saveToNotes: ((ClipboardItem) -> Void)? = nil) {
         _clipboard = ObservedObject(wrappedValue: clipboard)
         self.island = island
         self.onBack = onBack
+        self.saveToNotes = saveToNotes
     }
 
     var body: some View {
@@ -400,6 +403,9 @@ struct IslandClipboardView: View {
             }
             ShareLink(items: item.fileURLs) { Label("Share…", systemImage: "square.and.arrow.up") }
             Divider()
+        }
+        if let saveToNotes, item.type != .images {
+            Button("Save to Notes") { saveToNotes(item) }
         }
         Button(item.isPinned ? "Unpin" : "Pin") { clipboard.togglePin(item) }
         Button(item.isStarred ? "Remove from Favorites" : "Add to Favorites") { clipboard.toggleStar(item) }

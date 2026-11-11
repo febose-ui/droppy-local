@@ -18,6 +18,7 @@ struct IslandNotesView: View {
     /// The row the arrow keys are on, and the note being dragged to a new place.
     @State private var selectedID: UUID?
     @State private var draggingID: UUID?
+    @State private var isDropTargeted = false
     static let noteDragType = UTType(exportedAs: "local.febose.droppy.note")
     enum EditingField: Hashable {
         case draft, title(UUID), body(UUID), item(UUID), list, search
@@ -89,7 +90,8 @@ struct IslandNotesView: View {
             island.isEditingText = new?.isText ?? false || expandedID != nil
             island.lastInteraction = Date()
             // Focus moving to the add field, search or another note closes the open one.
-            if let open = expandedID, let new, !new.belongs(to: open) { collapse(open) }
+            // The list itself can take focus from a click on a button inside the card, so it doesn't.
+            if let open = expandedID, let new, new != .list, !new.belongs(to: open) { collapse(open) }
         }
         .onChange(of: editTitle) { _, title in
             let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -105,6 +107,15 @@ struct IslandNotesView: View {
             }
             island.isEditingText = false
             draggingID = nil
+        }
+        .onReceive(island.$composeNote) { wanted in
+            guard wanted else { return }
+            island.makeKey()
+            // @Published sends before it stores, so the reset waits a turn or it's overwritten.
+            DispatchQueue.main.async {
+                island.composeNote = false
+                focusComposer()
+            }
         }
         .onChange(of: store.noteRemovals.last?.id) { _, latest in
             withAnimation(.snappy(duration: 0.2)) { undoBarID = latest }
@@ -126,6 +137,22 @@ struct IslandNotesView: View {
             .opacity(0)
             .accessibilityHidden(true)
         }
+    }
+
+    private var dropHint: some View {
+        VStack(spacing: 6) {
+            Image(systemName: "square.and.arrow.down.on.square").font(.system(size: 22, weight: .light))
+            Text("Drop to make a note").font(.system(size: 13, weight: .semibold))
+            Text("Text, a link or files: they're kept with the note").font(.system(size: 11)).opacity(0.6)
+        }
+        .foregroundStyle(DroppyUI.amber)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(DroppyUI.amber.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+        }
+        .allowsHitTesting(false)
     }
 
     private var undoBar: some View {
@@ -209,6 +236,17 @@ struct IslandNotesView: View {
             if undoBarID != nil, !store.noteRemovals.isEmpty {
                 undoBar.transition(.move(edge: .bottom).combined(with: .opacity))
             }
+        }
+        .onDrop(of: NoteCapture.dropTypes, isTargeted: $isDropTargeted) { providers in
+            NoteCapture.load(providers) { draft in
+                guard let draft else { return }
+                mutate { _ = store.addNote(draft) }
+            }
+            island.lastInteraction = Date()
+            return true
+        }
+        .overlay {
+            if isDropTargeted { dropHint }
         }
     }
 
@@ -576,7 +614,7 @@ struct NoteRow: View {
         note.body.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
     }
     private var hasFacts: Bool {
-        isShown || (note.dueAt != nil && !note.isCompleted) || !note.checklist.isEmpty || bodyPreview != nil
+        isShown || (note.dueAt != nil && !note.isCompleted) || !note.checklist.isEmpty || bodyPreview != nil || !note.attachments.isEmpty
     }
 
     var body: some View {
@@ -642,13 +680,17 @@ struct NoteRow: View {
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
             }
+            ForEach(note.attachments.prefix(2)) { AttachmentChip(attachment: $0) }
+            if note.attachments.count > 2 {
+                Text("+\(note.attachments.count - 2)").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
+            }
             if isShown {
                 Label("On the closed notch", systemImage: "pin.fill")
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(Color(hex: 0xFBBF24).opacity(0.85))
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
-            } else if let bodyPreview {
+            } else if let bodyPreview, note.attachments.isEmpty {
                 Text(bodyPreview)
                     .font(.system(size: 11))
                     .foregroundStyle(.white.opacity(0.4))

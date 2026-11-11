@@ -351,6 +351,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .openClipboard: activeNotchPanel?.open(at: .clipboard)
         case .pauseClipboard: ClipboardService.shared.isPaused.toggle()
         case .clearClipboard: ClipboardService.shared.clearAll()
+        case .newNote: activeNotchPanel?.open(at: .newNote)
         }
     }
 

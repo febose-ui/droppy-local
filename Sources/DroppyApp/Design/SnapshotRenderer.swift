@@ -363,6 +363,9 @@ enum SnapshotRenderer {
         store.updateNote(id: trip.id) {
             $0.checklist = [ChecklistItem(text: "Book flights", done: true), ChecklistItem(text: "Renew passport", done: true),
                             ChecklistItem(text: "Find a flat"), ChecklistItem(text: "Travel insurance"), ChecklistItem(text: "Pack")]
+            let itinerary = FileManager.default.temporaryDirectory.appendingPathComponent("itinerary.pdf")
+            try? Data("snapshot".utf8).write(to: itinerary)
+            $0.attachments = [.link(URL(string: "https://www.tap.pt/lisbon")!), .file(itinerary)]
         }
         render(
             NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .notes),

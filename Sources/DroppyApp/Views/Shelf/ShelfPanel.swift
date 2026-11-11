@@ -131,7 +131,8 @@ struct ShelfPanel: View {
         .scaleEffect(pageScale, anchor: .top)
         .frame(maxWidth: .infinity, alignment: .top)
         .frame(height: windowHeight, alignment: .top)
-        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted, perform: acceptDrop)
+        .onDrop(of: activeNav == NotchHUDView.Tab.notes.rawValue ? NoteCapture.dropTypes : [.fileURL],
+                isTargeted: $isDropTargeted, perform: acceptDrop)
         .background {
             GeometryReader { _ in
                 Color.clear.preference(key: NotchContentHeightKey.self, value: windowHeight)
@@ -327,8 +328,17 @@ struct ShelfPanel: View {
         .help(title)
     }
 
-    /// Files dropped anywhere on the open island go to Clips, which then shows.
+    /// Files dropped anywhere on the open island go to Clips, which then shows;
+    /// while Notes is showing, files, links and text become a note instead.
     private func acceptDrop(_ providers: [NSItemProvider]) -> Bool {
+        if activeNav == NotchHUDView.Tab.notes.rawValue, let store {
+            NoteCapture.load(providers) { draft in
+                guard let draft else { return }
+                withAnimation(.easeOut(duration: 0.15)) { _ = store.addNote(draft) }
+            }
+            onInteraction()
+            return true
+        }
         guard ClipboardService.shared.acceptDrop(providers) else { return false }
         onInteraction()
         onClipboard()

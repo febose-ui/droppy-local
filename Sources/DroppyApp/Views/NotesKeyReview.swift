@@ -29,7 +29,7 @@ enum NotesKeyReview {
         window.makeKey()
         settle()
 
-        let script = Script(window: window, store: store)
+        let script = Script(window: window, store: store, island: island)
         for step in steps { step(script) }
         window.orderOut(nil)
         return true
@@ -103,16 +103,26 @@ enum NotesKeyReview {
             s.key(.space)
             s.report("↓ from the add field goes to the list", s.store.notes.contains { $0.isCompleted && $0.text != "Bravo" }, s.summary())
         },
+        { s in
+            // Step 6: the "New note" shortcut lands in the add field even from the list.
+            s.island.composeNote = true
+            s.settle()
+            s.type("From the shortcut")
+            s.key(.return)
+            s.report("New note shortcut focuses the add field", s.note("From the shortcut") != nil && !s.island.composeNote, s.summary())
+        },
     ]
 
     @MainActor
     final class Script {
         let window: NSWindow
         let store: DroppyStore
+        let island: IslandState
 
-        init(window: NSWindow, store: DroppyStore) {
+        init(window: NSWindow, store: DroppyStore, island: IslandState) {
             self.window = window
             self.store = store
+            self.island = island
         }
 
         enum Key {

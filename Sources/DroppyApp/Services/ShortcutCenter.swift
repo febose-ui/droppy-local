@@ -94,6 +94,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
     case callBasket, closeBaskets
     case newBasket, gatherBaskets
     case openClipboard, pauseClipboard, clearClipboard
+    case newNote
 
     var id: String { rawValue }
 
@@ -109,12 +110,13 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         case .openClipboard: "Open history"
         case .pauseClipboard: "Pause or resume recording"
         case .clearClipboard: "Clear history, except pinned"
+        case .newNote: "New note in the notch"
         }
     }
 
     var group: ShortcutGroup {
         switch self {
-        case .toggleIsland, .shelfNowPlaying, .floatingPlayer: .shelf
+        case .toggleIsland, .shelfNowPlaying, .floatingPlayer, .newNote: .shelf
         case .callBasket, .closeBaskets: .basket
         case .newBasket, .gatherBaskets: .multiBasket
         case .openClipboard, .pauseClipboard, .clearClipboard: .clipboard

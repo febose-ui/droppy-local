@@ -1,0 +1,117 @@
+import AppKit
+import UniformTypeIdentifiers
+
+/// Turns what's dropped or saved into a note: text (first line is the title,
+/// the rest the body), links (kept as link attachments) and files (kept by
+/// bookmark). One drop makes one note.
+enum NoteCapture {
+    struct Draft: Equatable {
+        var title: String
+        var body = ""
+        var attachments: [NoteAttachment] = []
+    }
+
+    static let maxTitle = 80
+
+    static func draft(text: String) -> Draft? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if let url = webURL(trimmed) { return draft(links: [url]) }
+        var lines = trimmed.components(separatedBy: .newlines)
+        let first = lines.removeFirst().trimmingCharacters(in: .whitespaces)
+        var title = first
+        var rest = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        if title.count > maxTitle {
+            // Cut at a word and keep the whole line in the body.
+            let cut = title.prefix(maxTitle)
+            title = (cut.lastIndex(of: " ").map { String(cut[..<$0]) } ?? String(cut)) + "\u{2026}"
+            rest = rest.isEmpty ? first : first + "\n" + rest
+        }
+        return Draft(title: title, body: rest)
+    }
+
+    static func draft(links: [URL]) -> Draft? {
+        guard let first = links.first else { return nil }
+        var title = (first.host() ?? first.absoluteString).replacingOccurrences(of: "www.", with: "")
+        let path = first.path().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        if !path.isEmpty { title += "/" + path }
+        if title.count > maxTitle { title = String(title.prefix(maxTitle - 1)) + "\u{2026}" }
+        if links.count > 1 { title += " + \(links.count - 1) more" }
+        return Draft(title: title, attachments: links.map(NoteAttachment.link))
+    }
+
+    static func draft(files: [URL]) -> Draft? {
+        guard let first = files.first else { return nil }
+        let title = first.lastPathComponent + (files.count > 1 ? " + \(files.count - 1) more" : "")
+        return Draft(title: title, attachments: files.map(NoteAttachment.file))
+    }
+
+    /// One note for everything in a drop: files, then links, then text.
+    static func draft(files: [URL], links: [URL], texts: [String]) -> Draft? {
+        let textLinks = texts.compactMap { webURL($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        let plainTexts = texts.filter { webURL($0.trimmingCharacters(in: .whitespacesAndNewlines)) == nil }
+        let allLinks = links + textLinks.filter { !links.contains($0) }
+        guard var result = draft(files: files) ?? draft(links: allLinks) ?? plainTexts.lazy.compactMap({ draft(text: $0) }).first else { return nil }
+        if !files.isEmpty { result.attachments += allLinks.map(NoteAttachment.link) }
+        if !files.isEmpty || !allLinks.isEmpty, let text = plainTexts.first?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+            result.body = text
+        }
+        return result
+    }
+
+    /// A lone http(s) link, with nothing else around it.
+    static func webURL(_ text: String) -> URL? {
+        guard !text.contains(where: \.isWhitespace), let url = URL(string: text),
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https", url.host() != nil else { return nil }
+        return url
+    }
+
+    /// The kinds a drop on Notes can carry.
+    static let dropTypes: [UTType] = [.fileURL, .url, .plainText]
+
+    /// Reads a drop's items (files, links, text) and hands back one draft on the main actor.
+    static func load(_ providers: [NSItemProvider], completion: @escaping @MainActor (Draft?) -> Void) {
+        let group = DispatchGroup()
+        let lock = NSLock()
+        var files: [URL] = [], links: [URL] = [], texts: [String] = []
+        for provider in providers {
+            if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+                group.enter()
+                _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                    if let url, url.isFileURL { lock.withLock { files.append(url) } }
+                    group.leave()
+                }
+            } else if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
+                group.enter()
+                _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                    if let url { lock.withLock { url.isFileURL ? files.append(url) : links.append(url) } }
+                    group.leave()
+                }
+            } else if provider.canLoadObject(ofClass: String.self) {
+                group.enter()
+                _ = provider.loadObject(ofClass: String.self) { text, _ in
+                    if let text { lock.withLock { texts.append(text) } }
+                    group.leave()
+                }
+            }
+        }
+        group.notify(queue: .main) {
+            let result = lock.withLock { draft(files: files, links: links, texts: texts) }
+            onMain { completion(result) }
+        }
+    }
+
+    /// A Clips entry as a note: its files, or its text.
+    static func draft(clip: ClipboardItem) -> Draft? {
+        let files = clip.fileURLs
+        if !files.isEmpty { return draft(files: files) }
+        return draft(text: clip.text)
+    }
+}
+
+extension DroppyStore {
+    @discardableResult
+    func addNote(_ draft: NoteCapture.Draft) -> IslandNote {
+        addNote(text: draft.title, body: draft.body, attachments: draft.attachments)
+    }
+}

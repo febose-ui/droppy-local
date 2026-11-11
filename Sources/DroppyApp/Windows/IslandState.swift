@@ -13,6 +13,8 @@ final class IslandState: ObservableObject {
     @Published var compactSize = CGSize(width: 340, height: 32)
     /// Something other than the hover asked for a particular place to open.
     @Published var destination: NotchHUDView.Destination?
+    /// Set by the "New note" shortcut: Notes takes the keyboard in its add field.
+    @Published var composeNote = false
     /// Timestamp of the last in-panel interaction. The panel shrinks when you
     /// switch tabs, so hold it open briefly instead of collapsing under the pointer.
     var lastInteraction = Date.distantPast

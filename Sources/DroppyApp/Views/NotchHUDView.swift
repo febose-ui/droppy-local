@@ -58,6 +58,8 @@ struct NotchHUDView: View {
         case agents
         case shelf(ShelfPage)
         case page(Tab)
+        /// Notes, with the keyboard in the add field.
+        case newNote
     }
 
     @ObservedObject var store: DroppyStore
@@ -133,6 +135,9 @@ struct NotchHUDView: View {
             case .agents: tab = .agents
             case .shelf: if shelfEnabled { tab = .shelf }
             case .page(let page): tab = page
+            case .newNote:
+                tab = .notes
+                island.composeNote = true
             }
             island.lastInteraction = Date()
             // Long enough for a shelf opening now to read it; cleared so asking
@@ -288,7 +293,11 @@ struct NotchHUDView: View {
         case .notes:
             IslandNotesView(store: store, island: island)
         case .clipboard:
-            IslandClipboardView(clipboard: .shared, island: island)
+            IslandClipboardView(clipboard: .shared, island: island, saveToNotes: { clip in
+                guard let draft = NoteCapture.draft(clip: clip) else { return }
+                store.addNote(draft)
+                LiveActivityCenter.shared.announce("Saved to Notes", symbol: "note.text", tint: "#FBBF24")
+            })
         case .shelf:
             // Drawn by `expandedPanel`; only reached with the shelf switched off.
             EmptyView()
