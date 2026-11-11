@@ -24,8 +24,8 @@ Droppy Local's school workflow and read-only agent monitoring are useful differe
 | Persistence | Have: ShelfTrayStore saves paths, timestamps and protected copies in preferences | — | — | Preserve persistence and original-file protection tests. |
 | Protected-copy deletion | Have: ShelfTrayStore.ownedCopyDirectory constrains deletion to direct UUID directories and rejects symlinks | High | S | Constrain deletion to owned UUID directories and reject symlinks. |
 | Duplicate drops | Have: ShelfTrayStore filters saved paths and duplicates within one incoming batch | Medium | S | Deduplicate the batch while preserving first occurrence. |
-| Quick Look | Missing: icons only in ShelfTrayPage; no QLPreviewPanel | High | M | Add native read-only preview with keyboard invocation and missing-file fallback. |
-| AirDrop/share | Partial: Services/FileActions uses native AirDrop/Mail/Messages tiles; no tile context share picker | Medium | M | Add context sharing using NSSharingServicePicker. |
+| Quick Look | Have in preview PR: Windows/FilePreviewWindow.swift embeds native QLPreviewView; tray Space/action and Clips menu | High | M | Add native read-only preview with keyboard invocation and missing-file fallback. |
+| AirDrop/share | Have in preview PR: existing native action tiles plus ShareLink menus on tray/file clips | Medium | M | Add context sharing using NSSharingServicePicker. |
 | Compress | Missing: FileActions has conversion, no archive action | Medium | M | Create a new archive in a chosen destination without overwriting inputs. |
 | Rename | Missing: tray stores original paths without rename UI | Medium | M | Owner decision on original rename versus display alias. |
 | Missing originals/errors | Partial: Clips marks missing; tray startup prunes missing paths and copy errors are silent | High | M | Preserve recoverable rows and explain failed copies; decide retention behavior first. |
@@ -128,7 +128,7 @@ Ranked by impact per effort, with data-loss prevention first. Decision-gated wor
 | 6 | User-facing release notes | Medium | S | Implemented; see batch record |
 | 7 | Duplicate URLs in a single drop | Medium | S | Implemented; see batch record |
 | 8 | Safe full-app benchmark fixture | High | M | Implemented in isolated-app-review PR; controlled offscreen shell, not normal-use measurement |
-| 9 | Quick Look | High | M | Focused feature branch/PR |
+| 9 | Quick Look | High | M | Implemented in native-file-preview PR, based on isolated-review PR |
 | 10 | Denied-media-permission recovery | High | M | Needs injected authorization path |
 | 11 | Multi-file clipboard preservation | High | M | Model migration/PR |
 | 12 | Keyboard navigation across island | High | M | Native focus and owner validation |
@@ -170,3 +170,11 @@ Implementation commits: `12c0e69` tray/import safety and duplicate drops; `6d0ed
 `AppRuntime`, explicit `UserDefaults.droppy`/AppStorage routing, named clipboard/drag boards and temporary home/support/log paths now permit a real AppDelegate/SwiftUI process to run without personal data. The review root must be a fresh direct UUID child of system temp; symlink/nested/seeded roots fail closed. Media/calendar/agent homes are empty fixtures; global input, hotkeys, login registration and live HUD feeds are disabled. Panels are offscreen; the installed app is left alone. See [isolated review](isolated-review.md). This cross-cutting change is proposed through a PR rather than pushed onto main.
 
 Checks: `swift build`; debug/release **158 tests, 1 skipped, 0 failures**; release bundle/signature build passed. Actual debug smoke and release 60s run completed. Release baseline: CPU **0.00150%**, physical footprint **19.725 MiB**, interrupt wakeups **1.382/s**, AppDelegate setup **89.2 ms**. Raw data: `docs/measurements/app-shell-baseline-20261111.csv` and JSON. This is the baseline for subsequent feature changes with the same fixture, not a comparison with the older installed-app or stopped-service numbers. Offscreen compositing, absent providers, cold-start attribution, energy and visible frame-rate limits remain.
+
+## Continuation: native file preview and sharing
+
+`Windows/FilePreviewWindow.swift` embeds the public [QLPreviewView](https://developer.apple.com/documentation/quicklookui/) in a separate native window, built only on explicit preview, with autostart disabled and content released on close. Tray context menus and file/image clip menus offer Quick Look and native sharing; focused tray drag views handle Space and accessibility press without changing drag delivery logic. Missing/unreadable/non-file URLs show a plain-English error. Existing files and folders are validated without writes.
+
+`FilePreviewTests` covers temp file/folder validation, missing/remote rejection, unchanged file bytes, and keyboard/accessibility focusability without opening a window or starting a drag. Debug/release: **160 tests, 1 skipped, 0 failures**; release bundle passes. Live preview presentation, VoiceOver speech and cross-app drag remain owner-run checks.
+
+Same 60s offscreen release fixture: CPU **0.00150 → 0.00177%**, physical footprint **19.725 → 19.579 MiB**, interrupt wakeups **1.382 → 1.399/s**. The tiny CPU change is within the limits of these short observational windows; no improvement is attributed to preview support. Raw preview CSV/JSON are under docs/measurements. Preview was closed, so these do not measure active Quick Look cost or external preview helpers.

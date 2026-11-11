@@ -78,6 +78,12 @@ struct TrayFileTile: View {
             }
         }
         .onHover { hovering = $0 }
+        .contextMenu {
+            Button("Quick Look") { FilePreviewWindow.shared.show(item.url) }
+            ShareLink(item: item.url) { Label("Share…", systemImage: "square.and.arrow.up") }
+            Divider()
+            Button("Remove from Tray", role: .destructive) { tray.remove(item) }
+        }
         .help(item.path)
     }
 }
@@ -95,6 +101,9 @@ struct TrayDragSource: NSViewRepresentable {
 
     func updateNSView(_ view: SourceView, context: Context) {
         view.url = url
+        view.setAccessibilityRole(.button)
+        view.setAccessibilityLabel("Preview " + url.lastPathComponent)
+        view.setAccessibilityHelp("Press Space for Quick Look. Drag to copy this file.")
         view.onDelivered = onDelivered
     }
 
@@ -106,7 +115,21 @@ struct TrayDragSource: NSViewRepresentable {
         private var keepAlive: SourceView?
 
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-        override func mouseDown(with event: NSEvent) { mouseDown = event }
+        override var acceptsFirstResponder: Bool { true }
+        override var needsPanelToBecomeKey: Bool { true }
+        override func mouseDown(with event: NSEvent) {
+            window?.makeFirstResponder(self)
+            mouseDown = event
+        }
+        override func keyDown(with event: NSEvent) {
+            if event.keyCode == 49, let url { FilePreviewWindow.shared.show(url) }
+            else { super.keyDown(with: event) }
+        }
+        override func accessibilityPerformPress() -> Bool {
+            guard let url else { return false }
+            FilePreviewWindow.shared.show(url)
+            return true
+        }
 
         override func mouseDragged(with event: NSEvent) {
             guard let start = mouseDown, let url,

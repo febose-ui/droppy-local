@@ -11,3 +11,5 @@
 - Shared media controls have spoken labels and an adjustable playback position. Decorative waveforms and shared press effects respect Reduce Motion.
 
 This is a local development build with an ad-hoc signature. Developer ID signing, notarization and automatic app updates are not configured. Existing installations are updated manually; this work does not replace the installed app. See GAP_ANALYSIS.md for remaining features and validation limits.
+
+Pending PRs: isolated offscreen app-shell review; native Quick Look and sharing for tray/file clips, with Space-to-preview on focused tray drag surfaces.

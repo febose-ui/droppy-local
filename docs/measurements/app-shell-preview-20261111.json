@@ -1,0 +1,13 @@
+{
+  "scope": "Real app shell, offscreen panels; fake media/calendar/agent homes, isolated pasteboards/preferences; live HUD feeds and global input disabled.",
+  "samples": 12,
+  "elapsed_s": 60.053,
+  "mean": {
+    "cpu_percent": 0.0017716238988893147,
+    "interrupt_wakeups_s": 1.3987540327710524,
+    "package_idle_wakeups_s": 0.0,
+    "footprint_mib": 19.578829134264726,
+    "resident_mib": 64.64292956222003,
+    "billed_energy_counter_delta": 13135.057132865968
+  }
+}

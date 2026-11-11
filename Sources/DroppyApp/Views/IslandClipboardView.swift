@@ -387,6 +387,11 @@ struct IslandClipboardView: View {
 
     @ViewBuilder
     private func clipMenu(_ item: ClipboardItem) -> some View {
+        if item.type == .files || item.type == .images {
+            Button("Quick Look") { FilePreviewWindow.shared.show(URL(fileURLWithPath: item.text)) }
+            ShareLink(item: URL(fileURLWithPath: item.text)) { Label("Share…", systemImage: "square.and.arrow.up") }
+            Divider()
+        }
         Button(item.isPinned ? "Unpin" : "Pin") { clipboard.togglePin(item) }
         Button(item.isStarred ? "Remove from Favorites" : "Add to Favorites") { clipboard.toggleStar(item) }
         if showTags {
