@@ -32,16 +32,15 @@ struct AboutPane: View {
                         .padding(.horizontal, 10)
                         .frame(height: 50)
                     }
-                    SMenuRow(title: "Update channel", help: "Which builds to follow.", key: "about.channel", options: ["Stable", "Beta"], selected: "Stable", symbols: ["Stable": "checkmark.seal", "Beta": "testtube.2"])
-                    SToggleRow("Update droplets automatically", key: "about.updateDroplets", on: true, help: "Keep installed droplets current.")
+                    value("App updates", "Manual", help: "Install a new local build to update this app.")
+                    value("Local droplets", "Manual import", help: "Import an updated JSON package from the Droplet Store.")
                 }
             }
             SSection(title: "Privacy") {
                 SCard {
-                    value("Tracking", "Off", help: "Droppy doesn’t track you.")
-                    value("On-device data", "Stays on your Mac", help: "Your data isn’t uploaded.")
-                    value("Online features", "Opt-in", help: "Nothing online runs unless you turn it on.")
-                    SToggleRow("Anonymous install counter", key: "about.installCounter", on: true, help: "Count installs without identifying you.")
+                    value("Tracking", "Off", help: "This build has no analytics or install counter.")
+                    value("Clipboard sync", "Optional iCloud Drive", help: "Off by default. When enabled, text history is saved to your iCloud Drive.")
+                    value("Lyrics", "Optional LRCLIB lookup", help: "When enabled, song title, artist and duration are sent to lrclib.net.")
                 }
             }
             SSection(title: "Troubleshooting", trailingSpace: 10) {
