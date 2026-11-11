@@ -1,9 +1,29 @@
 # Agent board
 
+**Status 2026-11-11 12:59 — NotchAgent Pass 2 (Claude):** done: Agents first + default page, pill orbs/approval badge, socket + hook + hub, approval card, steer, replay, overlap banner (in memory). Next: laps (SQLite), away summary, then Pass 1 declutter and Pass 3 observation extras. Pass 1 has not been started.
+
+## NotchAgent vs Aria checklist (spec: docs/prompts/notchagent-aria-declutter.md)
+
+- [x] Agents list with live state (Waiting / Errored / Running / Done / Observing), breathing orb, mood orb
+- [x] Approval card: Allow ↩ / Always allow ⇧↩ / Deny esc / steer / Terminal
+- [x] Steer a running agent (queued → next PostToolUse or Stop); "Instruction sent" receipt
+- [x] Replay: numbered steps per hooked session (in memory only)
+- [x] Overlap warning (two hooked agents editing one file within 30 min)
+- [x] Pill: approval badge wins; orbs + count; music on the right wing
+- [x] `/tmp/notchagent.sock` 0600 + peer uid; `bin/agent-hook`; `docs/agent-hook.md`
+- [ ] Laps: SQLite at ~/.notchagent/data.db, lanes + step-in marks, export Stats/Summary/Replay
+- [ ] "While you were gone" away summary
+- [ ] Hook not installed in the owner's real ~/.claude/settings.json or ~/.codex/hooks.json (owner's call)
+- [ ] Approvals don't pop the island open by themselves; the pill badge is the signal (auto-open would need a collapse hold)
+- [ ] Gemini CLI / Cursor / Copilot observation; FSEvents file-touch and child-PID watching for unhooked agents
+- [ ] Pass 1 declutter (Focus, Stats, Droplets, Tray, Widgets removal; one fixed page height) not started
+- [ ] Pass 5 Schedule / Homework polish
+
 ## Claims
 
 | Agent | Claimed at | Files | Work |
 | --- | --- | --- | --- |
+| Claude | 2026-11-11 12:22 | Sources/, Tests/, docs/, bin/, AGENTS.md, README.md | Took over the stopped Codex claim (11:20; no Codex process, files idle since 11:48) at the owner's request: commit clipboard file groups, then NotchAgent Pass 2 (agents list, approval card, steer) |
 
 ## Handoff log
 
@@ -217,3 +237,8 @@
 - Reviewed/preserved in-flight sync/stats/timer/lyrics fixes; pushed b677c41/d9aa8d5/e86fb5d with regression coverage, named-board isolation 93bd1b3 and docs 8398cc7. Gap audit 4e74f17 compares six products and ranks 20 gaps. First seven focused improvements: 12c0e69 tray/import safety and duplicate drops, 6d0eda8 accurate About, 47970f4 shared media accessibility/motion, b4adf0c isolated benchmark; docs/CHANGELOG.md added.
 - Final swift build passed; debug and release 156 tests each, 1 optional benchmark skipped, 0 failures. Benchmark exercised separately twice (1/1 each). scripts/bundle.sh and strict signature verification passed; release at /Users/ops/droppy/build/Droppy Local.app, not installed/launched. Local generated directories replace external cache symlinks without deleting their targets. No real clipboard/iCloud/personal-file fixtures or synthetic input.
 - Service-only before/after CPU 0.00388/0.00365%, footprint 6.442/6.451 MiB; raw CSV/JSON in docs/measurements. Whole-app idle/startup/energy/FPS, physical integration and complete line-by-line source review remain open. Next ranked work starts at full-app isolated fixture, Quick Look, denied-media recovery and grouped clipboard. Owner decisions: distribution/update credentials, data migrations/deletion semantics, large UI changes and new permissions/private APIs. See docs/GAP_ANALYSIS.md. Released claim after editing stopped.
+
+### 2026-11-11 12:59 — Claude (NotchAgent Pass 2)
+- Committed Codex's stopped clipboard file-group work (`687e3f2`) after debug/release 168/168 (1 skipped). Then: `5d47659` Agents first tab + default page (`NotchHUDView.openingTab`, `ShelfPanel.leadingNavItems`); `690513f` `Services/Agents/` socket server, hub, always-allow rules, redactor + `bin/agent-hook` + `docs/agent-hook.md`; `3c29d99` Aria-style Agents page (`IslandAgentsView`, `AgentBoard`), approval card, steer, replay, pill orbs/approval badge.
+- Verified: `swift test` 181 tests, 0 failures, 1 skipped, debug and release (the `5d47659` release run printed no counts; the later release runs cover it). `AgentHubTests` runs the real hook against a temporary socket (allow, deny+steer, hand back, queued steer via PostToolUse/Stop, no server → no output). Snapshots reviewed: notch-agents-approval, notch-agents-replay, notch-compact-approval, notch-compact-agents. `scripts/relaunch.sh` replaced the running /Applications copy with build/; live socket is 0600 and rejected a bad line. No approval was sent to the live notch.
+- Open: laps + away summary next; hook not installed in the real Claude/Codex configs; no live keyboard check of ↩/⇧↩/esc (owner asked agents not to drive input). `scripts/relaunch.sh`'s pkill pattern also matches /Applications/Droppy Local.app, despite its comment.
