@@ -43,6 +43,8 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     var processID: Int32? = nil
     /// Its last run ended in failure (T3 Code records this).
     var failed: Bool = false
+    /// Its last run was interrupted or cancelled rather than finished.
+    var stopped: Bool = false
 }
 
 /// What the closed pill and the menu bar say: how many are working, and the
@@ -288,12 +290,16 @@ actor AgentActivityReader {
 
     private static func readClaudeTail(_ lines: [Data]) -> Digest {
         var digest = Digest()
+        // A short nudge ("continue") is kept only if no real request is found.
+        var followUp: String?
         for line in lines.reversed() {
             if digest.task != nil, digest.activity != nil { break }
             guard let object = json(line) else { continue }
             switch object["type"] as? String {
             case "last-prompt" where digest.task == nil:
-                digest.task = (object["lastPrompt"] as? String).flatMap(cleanPrompt)
+                if let prompt = (object["lastPrompt"] as? String).flatMap(cleanPrompt) {
+                    if isFollowUp(prompt) { followUp = followUp ?? prompt } else { digest.task = prompt }
+                }
             case "assistant" where digest.activity == nil:
                 let content = (object["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? []
                 if let use = content.last(where: { $0["type"] as? String == "tool_use" }), let name = use["name"] as? String {
@@ -303,6 +309,7 @@ actor AgentActivityReader {
                 break
             }
         }
+        if digest.task == nil { digest.task = followUp }
         return digest
     }
 
@@ -454,20 +461,42 @@ actor AgentActivityReader {
                 id: "t3-\(run.id)",
                 tool: .t3,
                 project: project,
-                task: (run.prompt ?? run.title).flatMap(Self.cleanPrompt) ?? "Working in \(project)",
-                activity: isWorking ? run.provider.map { "Running on \(Self.t3Provider($0))" } : nil,
+                // The thread's name says what the work is; the last message is
+                // often just "continue".
+                task: Self.t3Title(run.title, prompt: run.prompt) ?? "Working in \(project)",
+                activity: isWorking ? run.provider.map { "Via \(Self.t3Provider($0))" } : nil,
                 isWorking: isWorking,
                 startedAt: Self.date(run.created) ?? requested,
                 statusSince: isWorking ? requested : (finishedAt ?? requested),
                 nativeSessionID: run.nativeID,
-                failed: run.status == "failed"
+                failed: run.status == "failed",
+                stopped: run.status == "interrupted" || run.status == "cancelled"
             )
         }
     }
 
-    /// "claudeAgent_cliproxy_exo" reads as "claudeAgent".
-    private static func t3Provider(_ raw: String) -> String {
-        raw.split(separator: "_").first.map(String.init) ?? raw
+    /// The thread title unless it's a placeholder, else the prompt.
+    static func t3Title(_ title: String?, prompt: String?) -> String? {
+        let placeholders: Set<String> = ["new thread", "untitled", "new chat"]
+        if let title = title.flatMap(cleanPrompt), !placeholders.contains(title.lowercased()) { return title }
+        return prompt.flatMap(cleanPrompt)
+    }
+
+    /// "continue", "ok go", "do that then": a nudge, not a description of the work.
+    static func isFollowUp(_ prompt: String) -> Bool {
+        let words = prompt.split { $0.isWhitespace }
+        return words.count <= 4 && prompt.count < 28
+    }
+
+    /// "claudeAgent_cliproxy_exo" reads as "Claude"; "codex" as "Codex".
+    static func t3Provider(_ raw: String) -> String {
+        let base = raw.split(separator: "_").first.map(String.init) ?? raw
+        let lower = base.lowercased()
+        if lower.hasPrefix("claude") { return "Claude" }
+        if lower.hasPrefix("codex") { return "Codex" }
+        if lower.hasPrefix("gemini") { return "Gemini" }
+        if lower.hasPrefix("cursor") { return "Cursor" }
+        return base.prefix(1).uppercased() + base.dropFirst()
     }
 
     private static func readT3(_ database: URL, since: Date) -> [T3Run] {

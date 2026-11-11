@@ -828,7 +828,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(sessions[0].isWorking)
         XCTAssertEqual(sessions[0].project, "chalktutor")
         XCTAssertEqual(sessions[0].task, "Fix the login form")
-        XCTAssertEqual(sessions[0].activity, "Running on claudeAgent")
+        XCTAssertEqual(sessions[0].activity, "Via Claude")
         XCTAssertFalse(sessions[1].isWorking)
         XCTAssertEqual(sessions[1].project, "T3 Code")
 

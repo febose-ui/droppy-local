@@ -132,6 +132,7 @@ enum AgentBoard {
         case .stuck:
             let quiet = hooked.map { now.timeIntervalSince($0.lastEventAt) } ?? 0
             return "quiet for \(islandTimeLeft(quiet))"
+        case .done where session.stopped: return "stopped"
         default: return nil
         }
     }

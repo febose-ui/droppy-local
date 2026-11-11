@@ -38,7 +38,8 @@ final class AgentBoardTests: XCTestCase {
         XCTAssertNil(rows.first { $0.id == "hook-hook-old" }, "quiet hook-only sessions drop off")
         XCTAssertEqual(AgentBoard.mood(rows), .waiting)
         XCTAssertEqual(AgentBoard.mood([]), .observing)
-        XCTAssertEqual(IslandAgentsView.subtitle(rows), "2 running · 1 waiting · 3 others")
+        XCTAssertEqual(IslandAgentsView.subtitle([]), "Nothing running")
+        XCTAssertEqual(IslandAgentsView.subtitle(rows), "2 running · 1 waiting · 1 errored · 1 finished recently · 1 idle")
     }
 
     func testAWorkingSessionWhoseHookWentQuietIsStuck() {
@@ -52,9 +53,20 @@ final class AgentBoardTests: XCTestCase {
         let stuck = AgentBoard.rows(sessions: [session], hook: hook(quiet: 12 * 60), pending: [], now: now)
         XCTAssertEqual(stuck.first?.state, .stuck)
         XCTAssertEqual(stuck.first?.stateLine, "Stuck · quiet for 12m · Claude · shop")
-        XCTAssertEqual(IslandAgentsView.subtitle(stuck), "0 running · 1 stuck")
+        XCTAssertEqual(IslandAgentsView.subtitle(stuck), "1 stuck")
         XCTAssertEqual(AgentBoard.rows(sessions: [session], hook: hook(quiet: 60), pending: [], now: now).first?.state, .running)
         // Without a hook there's no heartbeat to judge by, so it stays Running.
         XCTAssertEqual(AgentBoard.rows(sessions: [session], hook: [:], pending: [], now: now).first?.state, .running)
+    }
+
+    func testFollowUpPromptsDontBecomeTitles() {
+        XCTAssertTrue(AgentActivityReader.isFollowUp("continue"))
+        XCTAssertTrue(AgentActivityReader.isFollowUp("do that then"))
+        XCTAssertFalse(AgentActivityReader.isFollowUp("Fix the double checkout submission bug"))
+        XCTAssertEqual(AgentActivityReader.t3Title("Turn Notch Into Agent HUD", prompt: "continue"), "Turn Notch Into Agent HUD")
+        XCTAssertEqual(AgentActivityReader.t3Title("New thread", prompt: "Fix login"), "Fix login")
+        XCTAssertEqual(AgentActivityReader.t3Title(nil, prompt: nil), nil)
+        XCTAssertEqual(AgentActivityReader.t3Provider("claudeAgent_cliproxy_exo"), "Claude")
+        XCTAssertEqual(AgentActivityReader.t3Provider("codex"), "Codex")
     }
 }

@@ -267,3 +267,8 @@
 - `6bb06c8` Pass 5: `Views/IslandHomeworkView.swift` + `Models/HomeworkBoard.swift` (buckets Overdue/Today/Tomorrow/This week/Later, subject bars, row tick-off, Done fold, TEST tag, quick add "Essay plan fri #Geography" → `DroppyStore.localTasks`, key `localTasks.v1`); Schedule Now/Next strip (`CalendarService.nowAndNext`, `islandTimeLeft`); pill amber due-this-week badge. `3ce3a3c` `ProcessAgentScanner` adds `.gemini/.cursor/.copilot` tools. `4016639` `.stuck` state + overlap Message/Claim/Hold.
 - Verified: `swift test` 183 tests, 0 failures, 1 skipped, debug and release. Snapshots reviewed (homework, today, compact, agents-approval). Live scan found a node stand-in at a `@google/gemini-cli/` path as Gemini CLI in its folder. Relaunched build/.
 - Open: Canvas titles like "Paper 1 Assessment" aren't tagged TEST (by design: "assessment" means practice); FSEvents overlap for unhooked agents; laps editing.
+
+### 2026-11-11 14:04 — Claude (Agents page polish; stopped, no claim held)
+- Owner screenshot showed two rows titled "continue" and an empty page. Now: T3 thread titles / Claude's last real request as titles, "via Claude", "stopped", "9m ago", clearer subtitle, and a Today panel (laps totals or how laps start, Approve & steer vs Watch). Files: Services/AgentMonitor.swift, Services/Agents/AgentBoard.swift, Views/IslandAgentsView.swift, tests in AgentBoardTests/SettingsTests.
+- Verified: 184 tests, 0 failures, 1 skipped, debug and release; notch-agents.png reviewed with live T3 data.
+

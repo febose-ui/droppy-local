@@ -66,15 +66,17 @@ struct IslandAgentsView: View {
         }
     }
 
+    /// "2 running · 1 waiting", or "Nothing running · 2 finished recently".
     static func subtitle(_ rows: [AgentRowModel]) -> String {
-        let running = rows.filter { $0.state == .running }.count
-        let waiting = rows.filter { $0.state == .waiting }.count
-        var parts = ["\(running) running"]
-        if waiting > 0 { parts.append("\(waiting) waiting") }
-        let stuck = rows.filter { $0.state == .stuck }.count
-        if stuck > 0 { parts.append("\(stuck) stuck") }
-        let others = rows.count - running - waiting - stuck
-        if others > 0 { parts.append("\(others) other\(others == 1 ? "" : "s")") }
+        let count = { (state: AgentDisplayState) in rows.filter { $0.state == state }.count }
+        var parts: [String] = []
+        if count(.running) > 0 { parts.append("\(count(.running)) running") }
+        if count(.waiting) > 0 { parts.append("\(count(.waiting)) waiting") }
+        if count(.stuck) > 0 { parts.append("\(count(.stuck)) stuck") }
+        if count(.errored) > 0 { parts.append("\(count(.errored)) errored") }
+        if parts.isEmpty { parts.append(rows.isEmpty ? "Nothing running" : "Nothing running right now") }
+        if count(.done) > 0 { parts.append("\(count(.done)) finished recently") }
+        if count(.observing) > 0 { parts.append("\(count(.observing)) idle") }
         return parts.joined(separator: " \u{00B7} ")
     }
 
@@ -110,6 +112,13 @@ struct IslandAgentsView: View {
                             AgentListRow(row: row, now: now) {
                                 withAnimation(.snappy(duration: 0.22)) { openRowID = row.id }
                             }
+                        }
+                        // A quiet page shows the day instead of empty space.
+                        if hub.pending.isEmpty && rows.count <= 4 {
+                            AgentsTodayPanel(rows: rows) {
+                                withAnimation(.snappy(duration: 0.22)) { showsLaps = true }
+                            }
+                            .padding(.top, 14)
                         }
                     }
                 }
@@ -205,7 +214,9 @@ private struct AgentListRow: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                Text(agentDuration(now.timeIntervalSince(row.since), showsSeconds: row.state.isLive))
+                Text(row.state.isLive || row.state == .stuck
+                     ? agentDuration(now.timeIntervalSince(row.since), showsSeconds: row.state.isLive)
+                     : "\(agentDuration(now.timeIntervalSince(row.since), showsSeconds: false)) ago")
                     .font(.system(size: 12, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(row.state.isLive ? row.state.tint : .white.opacity(0.5))
@@ -222,6 +233,90 @@ private struct AgentListRow: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .help(row.title)
+    }
+}
+
+/// Under a short list: today's totals from the laps database (tap for Laps),
+/// and which agents Droppy can approve and steer versus only watch.
+private struct AgentsTodayPanel: View {
+    let rows: [AgentRowModel]
+    let openLaps: () -> Void
+    @ObservedObject private var hub = AgentHub.shared
+    @State private var laps: [Lap] = LapsView.preview
+
+    var body: some View {
+        let totals = LapExport.totals(laps)
+        VStack(alignment: .leading, spacing: 10) {
+            Rectangle().fill(.white.opacity(0.08)).frame(height: 0.5)
+            HStack(spacing: 6) {
+                Text("Today")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.55))
+                Spacer(minLength: 0)
+                Button(action: openLaps) {
+                    HStack(spacing: 3) {
+                        Text("Laps")
+                        Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold))
+                    }
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.5))
+                }
+                .buttonStyle(DroppyPressStyle())
+            }
+            if laps.isEmpty {
+                Text("No laps yet today. Claude Code and Codex sessions that use the hook become laps, with agent minutes, step-ins and commits.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.45))
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                HStack(spacing: 0) {
+                    stat("\(totals.laps)", "sessions")
+                    stat("\(totals.agentMinutes)", "agent min")
+                    stat("\(totals.stepIns)", "step-ins")
+                    stat("\(totals.commits)", "commits")
+                }
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                capability("checkmark.shield", "Approve & steer", "Claude Code \u{00B7} Codex", live: hub.isListening)
+                capability("eye", "Watch", "T3 Code \u{00B7} Gemini CLI \u{00B7} Cursor \u{00B7} Copilot", live: true)
+            }
+        }
+        .task { await reload() }
+        .task(id: hub.sessions.count) { await reload() }
+    }
+
+    private func reload() async {
+        guard LapsView.preview.isEmpty, let recorder = hub.lapRecorder else { return }
+        laps = await recorder.laps(since: Calendar.current.startOfDay(for: Date()))
+    }
+
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(value)
+                .font(.system(size: 17, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+            Text(label)
+                .font(.system(size: 10.5))
+                .foregroundStyle(.white.opacity(0.45))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func capability(_ symbol: String, _ title: String, _ tools: String, live: Bool) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: symbol)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(live ? AgentDisplayState.running.tint : .white.opacity(0.35))
+                .frame(width: 14)
+            Text(title)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.75))
+            Text(tools)
+                .font(.system(size: 11))
+                .foregroundStyle(.white.opacity(0.4))
+                .lineLimit(1)
+        }
     }
 }
 
