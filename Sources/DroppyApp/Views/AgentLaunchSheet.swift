@@ -79,7 +79,7 @@ struct AgentLaunchSheet: View {
                 .textFieldStyle(.plain)
                 .font(.system(size: 12.5))
                 .foregroundStyle(.white)
-                .lineLimit(2...5)
+                .lineLimit(2...7)
                 .focused($typing)
                 .padding(9)
                 .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))

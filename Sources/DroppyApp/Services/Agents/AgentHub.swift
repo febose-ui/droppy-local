@@ -308,6 +308,12 @@ final class AgentHub: ObservableObject {
         }
     }
 
+    /// "Handed to Codex · Write the migration tests" on the source session's replay.
+    func noteHandoff(from agent: String, text: String) {
+        guard sessions[agent] != nil else { return }
+        appendStep(.other, text, to: agent)
+    }
+
     // MARK: Checkpoints
 
     /// Takes a checkpoint of a repo; nil outside one. Set on the shared hub

@@ -11,6 +11,9 @@ struct IslandAgentsView: View {
     @State private var showsLaunch = false
     /// The row whose session sheet (steps, checkpoints, hand-offs) is open.
     @State private var detailRowID: String?
+    /// The finished or stuck row being handed to another agent.
+    @State private var handOffRowID: String?
+    @ObservedObject private var handoffs = AgentHandoffs.shared
 
     init(island: IslandState? = nil, showsLaunch: Bool = false) {
         self.island = island
@@ -40,14 +43,25 @@ struct IslandAgentsView: View {
                 },
                 card: {
                     ZStack {
-                        let covered = showsLaunch || detailRowID != nil
+                        let covered = showsLaunch || detailRowID != nil || handOffRowID != nil
                         list(rows, now: context.date)
                             .opacity(covered ? 0.25 : 1)
                             .allowsHitTesting(!covered)
                         if let row = rows.first(where: { $0.id == detailRowID }), let hookID = row.hookID, let session = hub.sessions[hookID] {
                             AgentSessionSheet(title: row.title, session: session,
+                                              links: handoffs.links(for: AgentHandoffs.key(for: row), rows: rows, sessions: monitor.sessions),
                                               onClose: { withAnimation(.snappy(duration: 0.2)) { detailRowID = nil } },
-                                              onUndo: { checkpoint in hub.undo(to: checkpoint, agent: hookID) })
+                                              onUndo: { checkpoint in hub.undo(to: checkpoint, agent: hookID) },
+                                              onOpenLink: { link in openLink(link, rows: rows) })
+                                .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                        }
+                        if let row = rows.first(where: { $0.id == handOffRowID }) {
+                            AgentLaunchSheet(title: "Hand to\u{2026}", context: "From \(row.toolName) \u{00B7} \(row.title)",
+                                             initialTask: handoffTask(for: row), initialFolder: repo(of: row),
+                                             excluding: tool(of: row), recentFolders: recentFolders, island: island,
+                                             onCancel: { withAnimation(.snappy(duration: 0.2)) { handOffRowID = nil } },
+                                             onStart: { request in handOff(row, request) })
+                                .frame(maxHeight: .infinity, alignment: .top)
                                 .transition(.opacity.combined(with: .scale(scale: 0.98)))
                         }
                         if showsLaunch {
@@ -225,10 +239,59 @@ struct IslandAgentsView: View {
                 withAnimation(.snappy(duration: 0.2)) { detailRowID = row.id }
             })
         }
+        if [.done, .observing, .stuck, .errored].contains(row.state) {
+            actions.append(AgentRowAction(symbol: "arrowshape.turn.up.right", title: "Hand to\u{2026}") {
+                withAnimation(.snappy(duration: 0.2)) { handOffRowID = row.id }
+            })
+        }
         if let session = row.monitor, row.state == .done || row.state == .observing, AgentTerminalLauncher.canResume(session) {
             actions.append(AgentRowAction(symbol: "arrow.clockwise", title: "Resume") { resume(session) })
         }
         return actions
+    }
+
+    // MARK: Hand to…
+
+    private func repo(of row: AgentRowModel) -> String? {
+        row.monitor?.repoPath ?? row.hookID.flatMap { hub.sessions[$0]?.repoPath }
+    }
+
+    private func tool(of row: AgentRowModel) -> AgentSession.Tool? {
+        if let tool = row.monitor?.tool { return tool }
+        return row.hookID.flatMap { hub.sessions[$0]?.kind }.flatMap { AgentSession.Tool(rawValue: $0 == .claude ? "Claude Code" : $0.displayName) }
+    }
+
+    /// The original task, what it did and what it changed, ready to edit.
+    private func handoffTask(for row: AgentRowModel) -> String {
+        let session = row.hookID.flatMap { hub.sessions[$0] }
+        return AgentHandoffs.task(fromTool: row.toolName, project: row.project, task: session?.task ?? row.title,
+                                  steps: session?.steps ?? [], changedFiles: AgentHandoffs.changedFiles(repo: repo(of: row), edited: session?.editedFiles ?? []))
+    }
+
+    private func handOff(_ row: AgentRowModel, _ request: AgentLaunchRequest) {
+        switch AgentTerminalLauncher.start(tool: request.tool, task: request.task, folder: request.folder, ownWorktree: request.ownWorktree) {
+        case .success(let launch):
+            if let key = AgentHandoffs.key(for: row) {
+                handoffs.add(AgentHandoff(id: UUID().uuidString, fromKey: key, fromTool: row.toolName, launch: launch, task: request.task))
+            }
+            if let hookID = row.hookID {
+                hub.noteHandoff(from: hookID, text: "Handed to \(request.tool.rawValue) \u{00B7} \(AgentHandoffs.firstLine(request.task))")
+            }
+            withAnimation(.snappy(duration: 0.2)) { handOffRowID = nil }
+            LiveActivityCenter.shared.announce("Handed to \(request.tool.rawValue)", symbol: "arrowshape.turn.up.right.fill", tint: "#FBBF24")
+        case .failure(let error):
+            report(error, tool: request.tool)
+        }
+    }
+
+    /// The other end of a hand-off: its sheet when hooked, else its terminal.
+    private func openLink(_ link: AgentSessionLink, rows: [AgentRowModel]) {
+        guard let id = link.rowID, let row = rows.first(where: { $0.id == id }) else { return }
+        if row.hookID != nil {
+            withAnimation(.snappy(duration: 0.2)) { detailRowID = row.id }
+        } else {
+            openTerminal(row)
+        }
     }
 
     private func resume(_ session: AgentSession) {

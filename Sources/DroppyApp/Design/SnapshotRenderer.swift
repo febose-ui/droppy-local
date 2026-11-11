@@ -193,6 +193,18 @@ enum SnapshotRenderer {
             size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
             to: url.appendingPathComponent("notch-agents-session.png")
         )
+        render(
+            AgentLaunchSheet(title: "Hand to\u{2026}", context: "From Codex \u{00B7} Migrate orders table to the new schema",
+                             initialTask: AgentHandoffs.task(fromTool: "Codex", project: "shop", task: "Migrate orders table to the new schema",
+                                                             steps: [step(1, .read, "Read db/schema.sql", 300), step(2, .edit, "Edited db/migrate.sql", 200)],
+                                                             changedFiles: ["db/migrate.sql"]),
+                             initialFolder: "/Users/me/shop", excluding: .codex, recentFolders: ["/Users/me/shop"], onCancel: {}, onStart: { _ in })
+                .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
+                .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32, alignment: .top)
+                .background(Color.black),
+            size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
+            to: url.appendingPathComponent("notch-agents-handoff.png")
+        )
         AgentHookCenter.shared.seedForPreview([
             .claude: connected,
             .codex: AgentHookInstaller.Status(installed: true, current: true, reachable: true, trusted: false),
