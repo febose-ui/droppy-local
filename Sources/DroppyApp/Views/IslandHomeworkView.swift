@@ -1,0 +1,254 @@
+import SwiftUI
+
+/// The Homework page: Canvas deadlines and quick-added local tasks, sorted by
+/// due date into Overdue / Today / Tomorrow / This week / Later. Each row has
+/// its subject's colour bar and ticks off in place; done work folds away.
+struct IslandHomeworkView: View {
+    @ObservedObject var store: DroppyStore
+    @ObservedObject var calendar: CalendarService
+    @ObservedObject var island: IslandState
+    @ObservedObject private var revision = RevisionService.shared
+
+    @State private var draft = ""
+    @State private var showDone = false
+    @State private var hovered: String?
+    @FocusState private var composing: Bool
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            let now = context.date
+            let all = store.allHomework(calendar.homework)
+            let pending = all.filter { !store.isDone($0) }
+            let done = all.filter { store.isDone($0) }
+            let overdue = HomeworkBoard.overdueCount(pending, now: now)
+            let week = HomeworkBoard.dueThisWeek(pending, now: now)
+
+            IslandPageTemplate(
+                icon: "checklist",
+                iconTint: DroppyUI.amber,
+                title: "Homework",
+                subtitle: subtitle(pending: pending.count, overdue: overdue, done: done.count),
+                trailingHeader: {
+                    HStack(spacing: 6) {
+                        if overdue > 0 { TagPill(text: "\(overdue) overdue", tint: DroppyUI.test) }
+                        TagPill(text: "\(week) this week", tint: DroppyUI.amber)
+                    }
+                },
+                card: {
+                    VStack(spacing: 8) {
+                        composer
+                        list(pending: pending, done: done, now: now)
+                    }
+                }
+            )
+        }
+        .task { await revision.refresh() }
+    }
+
+    private func subtitle(pending: Int, overdue: Int, done: Int) -> String {
+        var parts = ["\(pending) to do"]
+        if overdue > 0 { parts.append("\(overdue) overdue") }
+        parts.append("\(done) done")
+        return parts.joined(separator: " \u{00B7} ")
+    }
+
+    // MARK: Quick add
+
+    private var trimmedDraft: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var composer: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "plus")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(DroppyUI.textTertiary)
+            TextField("Add a task \u{2014} \u{201C}Essay plan fri #Geography\u{201D}", text: $draft)
+                .textFieldStyle(.plain)
+                .font(.system(size: 12))
+                .focused($composing)
+                .onSubmit(add)
+            if let preview = HomeworkBoard.parseQuickAdd(trimmedDraft, now: Date()) {
+                Text(islandDueLabel(preview.due))
+                    .font(.system(size: 10.5))
+                    .monospacedDigit()
+                    .foregroundStyle(DroppyUI.textSecondary)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            Button(action: add) {
+                Text("Add")
+                    .font(DroppyUI.font(9, .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(DroppyUI.amber.opacity(trimmedDraft.isEmpty ? 0.25 : 0.85), in: Capsule())
+            }
+            .buttonStyle(DroppyPressStyle())
+            .disabled(trimmedDraft.isEmpty)
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 28)
+        .background(Color.white.opacity(composing ? 0.08 : 0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .onChange(of: draft) { _, _ in island.lastInteraction = Date() }
+    }
+
+    private func add() {
+        guard !trimmedDraft.isEmpty else { return }
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
+            if store.addLocalTask(from: trimmedDraft) != nil { draft = "" }
+        }
+        island.lastInteraction = Date()
+    }
+
+    // MARK: List
+
+    @ViewBuilder
+    private func list(pending: [CalendarEntry], done: [CalendarEntry], now: Date) -> some View {
+        if pending.isEmpty && done.isEmpty {
+            VStack(spacing: 6) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 24))
+                    .foregroundStyle(DroppyUI.mint)
+                Text("All caught up")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                Text("Nothing due in the next 10 days. Add a task above.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(DroppyUI.textSecondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 0) {
+                    if pending.isEmpty {
+                        Text("Everything is done \u{2014} nice.")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(DroppyUI.mint)
+                            .padding(.vertical, 6)
+                    }
+                    ForEach(HomeworkBoard.groups(pending, now: now), id: \.bucket) { group in
+                        sectionHeader(group.bucket.title, count: group.items.count,
+                                      tint: group.bucket == .overdue ? DroppyUI.test : DroppyUI.textSecondary)
+                        ForEach(group.items) { row($0, now: now, overdue: group.bucket == .overdue) }
+                    }
+                    if !done.isEmpty {
+                        Button {
+                            withAnimation(.easeOut(duration: 0.16)) { showDone.toggle() }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: showDone ? "chevron.down" : "chevron.right")
+                                    .font(.system(size: 8, weight: .bold))
+                                sectionLabel("Done", count: done.count, tint: DroppyUI.textTertiary)
+                                Spacer(minLength: 0)
+                            }
+                            .foregroundStyle(DroppyUI.textTertiary)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(DroppyPressStyle())
+                        .padding(.top, 8)
+                        if showDone {
+                            ForEach(done.sorted { $0.start > $1.start }) { row($0, now: now, overdue: false) }
+                        }
+                    }
+                }
+            }
+            .frame(maxHeight: .infinity)
+        }
+    }
+
+    private func sectionHeader(_ title: String, count: Int, tint: Color) -> some View {
+        sectionLabel(title, count: count, tint: tint)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 8)
+            .padding(.bottom, 2)
+    }
+
+    private func sectionLabel(_ title: String, count: Int, tint: Color) -> some View {
+        HStack(spacing: 5) {
+            Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(tint)
+            Text("\(count)").font(.system(size: 11)).monospacedDigit().foregroundStyle(DroppyUI.textTertiary)
+        }
+    }
+
+    /// A test says what to revise when StudyEnhanced knows the subject.
+    private func detail(for item: CalendarEntry, subject: String) -> String {
+        guard item.isAssessment,
+              let revising = RevisionSubject.matching(item.homeworkParts.subject ?? item.title)
+        else { return subject }
+        return "\(subject) \u{00B7} revise \(revising.name)"
+    }
+
+    private func row(_ item: CalendarEntry, now: Date, overdue: Bool) -> some View {
+        let isDone = store.isDone(item)
+        let subject = item.homeworkParts.subject ?? (HomeworkBoard.isLocal(item) ? "My task" : "General")
+        let color = Color(hex: HomeworkBoard.colorHex(forSubject: subject))
+        let isLocal = HomeworkBoard.isLocal(item)
+
+        return HStack(spacing: 9) {
+            RoundedRectangle(cornerRadius: 1.5)
+                .fill(color.opacity(isDone ? 0.35 : 1))
+                .frame(width: 3, height: 26)
+
+            Button {
+                withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) { store.toggleHomeworkDone(item) }
+                island.lastInteraction = Date()
+            } label: {
+                Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 15))
+                    .foregroundStyle(isDone ? DroppyUI.mint : .white.opacity(0.4))
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(DroppyPressStyle())
+            .help(isDone ? "Mark as not done" : "Mark done")
+
+            VStack(alignment: .leading, spacing: 0) {
+                Text(item.homeworkDisplayTitle)
+                    .font(.system(size: 13, weight: .medium))
+                    .strikethrough(isDone)
+                    .foregroundStyle(isDone ? .white.opacity(0.4) : .white)
+                    .lineLimit(1)
+                HStack(spacing: 5) {
+                    if item.isAssessment {
+                        Text("TEST")
+                            .font(.system(size: 8.5, weight: .bold))
+                            .tracking(0.5)
+                            .foregroundStyle(DroppyUI.test)
+                    }
+                    Text(detail(for: item, subject: subject))
+                        .font(.system(size: 11))
+                        .foregroundStyle(DroppyUI.textSecondary)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer(minLength: 6)
+
+            if isLocal && hovered == item.id {
+                Button {
+                    withAnimation(.easeOut(duration: 0.16)) { store.removeLocalTask(item) }
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.system(size: 10))
+                        .foregroundStyle(DroppyUI.textTertiary)
+                }
+                .buttonStyle(DroppyPressStyle())
+                .help("Delete task")
+            }
+
+            Text(overdue ? "Overdue \u{00B7} \(islandDueLabel(item.start, now: now))" : islandDueLabel(item.start, now: now))
+                .font(.system(size: 11, weight: overdue ? .semibold : .regular))
+                .monospacedDigit()
+                .foregroundStyle(overdue ? DroppyUI.test : DroppyUI.textSecondary)
+                .lineLimit(1)
+                .fixedSize()
+        }
+        .padding(.vertical, 5)
+        .padding(.horizontal, overdue ? 6 : 0)
+        .background(overdue ? DroppyUI.test.opacity(0.1) : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .contentShape(Rectangle())
+        .onHover { hovered = $0 ? item.id : (hovered == item.id ? nil : hovered) }
+        .contextMenu {
+            Button(isDone ? "Mark as not done" : "Mark done") { store.toggleHomeworkDone(item) }
+            if isLocal { Button("Delete task", role: .destructive) { store.removeLocalTask(item) } }
+        }
+    }
+}

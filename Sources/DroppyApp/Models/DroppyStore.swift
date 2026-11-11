@@ -76,6 +76,34 @@ final class DroppyStore: ObservableObject {
         list.filter { !isDone($0) }
     }
 
+    /// Tasks typed into the Homework page's quick-add field. Local only.
+    @Published private(set) var localTasks: [LocalTask] {
+        didSet {
+            if let data = try? JSONEncoder().encode(localTasks) {
+                defaults.set(data, forKey: "localTasks.v1")
+            }
+        }
+    }
+
+    /// Canvas deadlines and local tasks together, soonest first.
+    func allHomework(_ canvas: [CalendarEntry]) -> [CalendarEntry] {
+        HomeworkBoard.sorted(canvas + localTasks.map(HomeworkBoard.entry(for:)))
+    }
+
+    /// Adds the task `text` describes; nil when there was no title in it.
+    @discardableResult
+    func addLocalTask(from text: String, now: Date = Date()) -> LocalTask? {
+        guard let task = HomeworkBoard.parseQuickAdd(text, now: now) else { return nil }
+        localTasks.append(task)
+        return task
+    }
+
+    func removeLocalTask(_ entry: CalendarEntry) {
+        guard let id = HomeworkBoard.localID(entry) else { return }
+        localTasks.removeAll { $0.id == id }
+        completedHomework.remove(entry.id)
+    }
+
     var starredNotes: [IslandNote] {
         notes.filter { $0.isImportant }
     }
@@ -117,6 +145,8 @@ final class DroppyStore: ObservableObject {
         launchAtLogin = defaults.object(forKey: "launchAtLogin") as? Bool ?? false
         pinnedNoteID = defaults.string(forKey: "pinnedNoteID").flatMap(UUID.init(uuidString:))
         completedHomework = Set(defaults.stringArray(forKey: "homeworkDone.v1") ?? [])
+        localTasks = defaults.data(forKey: "localTasks.v1")
+            .flatMap { try? JSONDecoder().decode([LocalTask].self, from: $0) } ?? []
         notes = defaults.data(forKey: "islandNotes.v1")
             .flatMap { try? JSONDecoder().decode([IslandNote].self, from: $0) } ?? []
         accentHex = defaults.string(forKey: "accentHex") ?? DroppyPalette.defaultAccent

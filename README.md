@@ -3,6 +3,9 @@
 A personal Swift/SwiftUI macOS notch app built around coding agents: approve,
 steer and replay Claude Code and Codex from the notch, plus Now Playing,
 timetable/homework, notes, clipboard (Clips) and the Basket.
+Schedule shows what's on now and next with the time left; Homework sorts work
+by due date with overdue flagged, subject colours, tick-off in the row and a
+quick-add field ("Essay plan fri #Geography"); the pill counts what's due this week.
 Its bundle ID is `local.febose.droppy`. Normal launch does not read or import the
 official Droppy preference domain. It is independent of the official service.
 

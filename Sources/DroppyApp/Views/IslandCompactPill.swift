@@ -195,12 +195,29 @@ struct IslandCompactPill: View {
                     } else {
                         TimelineView(.periodic(from: .now, by: 60)) { context in
                             HStack(spacing: 6) {
+                                let dueThisWeek = HomeworkBoard.dueThisWeek(
+                                    store.pendingHomework(store.allHomework(calendar.homework)), now: context.date
+                                )
+                                if dueThisWeek > 0 {
+                                    HStack(spacing: 2) {
+                                        Image(systemName: "checklist")
+                                            .font(.system(size: 7.5, weight: .bold))
+                                        Text("\(dueThisWeek)")
+                                            .font(DroppyUI.font(9, .bold))
+                                            .monospacedDigit()
+                                    }
+                                    .foregroundStyle(DroppyUI.amber)
+                                    .fixedSize()
+                                    .help("\(dueThisWeek) homework due this week")
+                                }
                                 if let event = calendar.upcomingEvent(after: context.date) {
-                                    Text("\(islandShortTime(event.start)) \(event.title)")
+                                    // The wing can't hold the badge and a title; the time stays.
+                                    Text(dueThisWeek > 0 ? islandShortTime(event.start) : "\(islandShortTime(event.start)) \(event.title)")
                                         .font(DroppyUI.font(9.5, .medium))
                                         .foregroundStyle(.white.opacity(0.76))
                                         .lineLimit(1)
                                         .minimumScaleFactor(0.8)
+                                        .help("\(islandShortTime(event.start)) \(event.title)")
                                     Circle()
                                         .fill(Color(hex: event.colorHex ?? "#6E7BF2"))
                                         .frame(width: 5, height: 5)

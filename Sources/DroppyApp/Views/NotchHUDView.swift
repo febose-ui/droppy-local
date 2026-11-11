@@ -64,7 +64,6 @@ struct NotchHUDView: View {
     @ObservedObject var island: IslandState
     @ObservedObject var screenModel: IslandScreenModel
     @ObservedObject private var calendar = CalendarService.shared
-    @ObservedObject private var revision = RevisionService.shared
     @ObservedObject private var hub = AgentHub.shared
     let onExpand: (Bool) -> Void
     var onContentHeight: ((CGFloat) -> Void)?
@@ -73,7 +72,6 @@ struct NotchHUDView: View {
     @AppStorage("settings.shelf.enabled", store: .droppy) private var shelfEnabled = true
     @ObservedObject private var screenshotMonitor = ScreenshotMonitorService.shared
     @State private var lastCalendarRefresh = Date.distantPast
-    @State private var showAllHomework = false
 
     init(store: DroppyStore, island: IslandState, screenModel: IslandScreenModel, onExpand: @escaping (Bool) -> Void, initialTab: Tab = .today, initialClipboard: Bool = false, onContentHeight: ((CGFloat) -> Void)? = nil, onPreferredWidth: ((CGFloat) -> Void)? = nil) {
         self.store = store
@@ -249,7 +247,7 @@ struct NotchHUDView: View {
             symbol: item.icon,
             title: item.label,
             caption: item.shortLabel,
-            badge: item == .homework && pendingHomework.contains { Calendar.current.isDateInToday($0.start) }
+            badge: item == .homework && pendingHomework.contains { $0.start < Calendar.current.startOfDay(for: Date()).addingTimeInterval(86_400) }
                 || item == .agents && !hub.pending.isEmpty
         ) { select(item) }
     }
@@ -283,7 +281,7 @@ struct NotchHUDView: View {
         case .home:
             IslandMusicPanel(accent: store.accentColor)
         case .homework:
-            homeworkPanel
+            IslandHomeworkView(store: store, calendar: calendar, island: island)
         case .notes:
             IslandNotesView(store: store, island: island)
         case .clipboard:
@@ -296,147 +294,5 @@ struct NotchHUDView: View {
 
     // MARK: Homework
 
-    private var pendingHomework: [CalendarEntry] { store.pendingHomework(calendar.homework) }
-    private var doneHomework: [CalendarEntry] { calendar.homework.filter { store.isDone($0) } }
-
-    private var homeworkPanel: some View {
-        let pending = pendingHomework
-        let nextTest = calendar.upcomingTests(after: Date()).first { !store.isDone($0) }
-
-        return IslandPageTemplate(
-            icon: "checklist",
-            iconTint: DroppyUI.amber,
-            title: "Homework & Tasks",
-            subtitle: "\(pending.count) to do \u{00B7} \(doneHomework.count) completed",
-            trailingHeader: {
-                TagPill(text: "\(pending.count) due", tint: DroppyUI.amber)
-            },
-            card: {
-                VStack(spacing: 10) {
-                    if let nextTest { nextTestBanner(nextTest) }
-                    homeworkList(pending: pending)
-                }
-            }
-        )
-        .task { await revision.refresh() }
-    }
-
-    private func nextTestBanner(_ test: CalendarEntry) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack {
-                Text("Upcoming test")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(DroppyUI.test)
-                Spacer()
-                Text(islandDueLabel(test.start))
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.55))
-            }
-            Text(test.homeworkDisplayTitle)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-            if let subject = RevisionSubject.matching(test.homeworkParts.subject ?? test.title) {
-                Text("Revising \(subject.name)")
-                    .font(.system(size: 11))
-                    .foregroundStyle(subjectColor(subject.name))
-            }
-            Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5).padding(.top, 7)
-        }
-    }
-
-    @ViewBuilder
-    private func homeworkList(pending: [CalendarEntry]) -> some View {
-        let done = doneHomework
-        if calendar.homework.isEmpty || (pending.isEmpty && done.isEmpty) {
-            VStack(spacing: 6) {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 26))
-                    .foregroundStyle(DroppyUI.mint)
-                Text("All caught up")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-                Text("Nothing due in the next 10 days")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.55))
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: 0) {
-                    ForEach(pending) { homeworkRow($0) }
-                    if !done.isEmpty {
-                        Text("Done")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.55))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.top, 10)
-                            .padding(.bottom, 2)
-                        ForEach(done) { homeworkRow($0) }
-                    }
-                }
-            }
-            .frame(maxHeight: .infinity)
-        }
-    }
-
-    private func homeworkStat(_ count: Int, _ label: String, tint: Color) -> some View {
-        HStack(spacing: 4) {
-            Text("\(count)")
-                .font(DroppyUI.font(11, .bold))
-                .foregroundStyle(tint)
-            Text(label)
-                .font(DroppyUI.font(8.5, .medium))
-                .foregroundStyle(.white.opacity(0.55))
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(Color.white.opacity(0.05), in: Capsule())
-    }
-
-    private func homeworkRow(_ item: CalendarEntry) -> some View {
-        let isDone = store.isDone(item)
-        let subject = item.homeworkParts.subject ?? "General"
-
-        return HStack(spacing: 10) {
-            Button {
-                withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) { store.toggleHomeworkDone(item) }
-            } label: {
-                Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 15))
-                    .foregroundStyle(isDone ? DroppyUI.mint : .white.opacity(0.4))
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .buttonStyle(DroppyPressStyle())
-            .help(isDone ? "Mark as not done" : "Mark complete")
-
-            VStack(alignment: .leading, spacing: 0) {
-                Text(item.homeworkDisplayTitle)
-                    .font(.system(size: 13, weight: .medium))
-                    .strikethrough(isDone)
-                    .foregroundStyle(isDone ? .white.opacity(0.4) : .white)
-                    .lineLimit(1)
-                HStack(spacing: 5) {
-                    Circle().fill(subjectColor(subject)).frame(width: 5, height: 5)
-                    Text("\(subject) \u{00B7} \(islandDueLabel(item.start))")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.55))
-                        .lineLimit(1)
-                }
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, 6)
-        .contentShape(Rectangle())
-    }
-
-    private func subjectColor(_ subject: String) -> Color {
-        let lower = subject.lowercased()
-        if lower.contains("math") { return Color(hex: 0x8B5CF6) }
-        if lower.contains("computer") { return Color(hex: 0x0A84FF) }
-        if lower.contains("geog") { return Color(hex: 0x32D74B) }
-        if lower.contains("global") || lower.contains("perspectives") { return Color(hex: 0xFF9F0A) }
-        return DroppyUI.amber
-    }
+    private var pendingHomework: [CalendarEntry] { store.pendingHomework(store.allHomework(calendar.homework)) }
 }

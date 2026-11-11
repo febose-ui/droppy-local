@@ -316,7 +316,7 @@ struct HomeDayStrip: View {
     }
 
     private var homework: some View {
-        let pending = store.pendingHomework(calendar.homework)
+        let pending = store.pendingHomework(store.allHomework(calendar.homework))
         return HomeBlock(
             label: "Homework",
             tint: pending.isEmpty ? nil : DroppyUI.amber,

@@ -11,6 +11,15 @@ func islandShortTime(_ date: Date) -> String {
     date.formatted(date: .omitted, time: .shortened)
 }
 
+/// "<1m", "23m", "1h 5m", "2h": time left until a lesson ends or starts.
+func islandTimeLeft(_ seconds: TimeInterval) -> String {
+    let minutes = Int((seconds / 60).rounded(.up))
+    if minutes < 1 { return "<1m" }
+    if minutes < 60 { return "\(minutes)m" }
+    let hours = minutes / 60, rest = minutes % 60
+    return rest == 0 ? "\(hours)h" : "\(hours)h \(rest)m"
+}
+
 /// "Today 9:00", "Tomorrow 9:00", "Wed 9:00": homework spans ten days, so a
 /// bare time doesn't say when something is due.
 func islandDueLabel(_ date: Date, now: Date = Date()) -> String {

@@ -22,6 +22,19 @@ extension CalendarService {
         }
     }
 
+    /// The lesson you're in and the next one still to come on `day`. Only
+    /// timed entries count: a homework deadline or all-day event isn't one
+    /// you're "in". Tutor Time stays hidden as everywhere else.
+    func nowAndNext(on day: Date, now: Date) -> (current: CalendarEntry?, next: CalendarEntry?) {
+        guard Calendar.current.isDate(day, inSameDayAs: now) else { return (nil, nil) }
+        let timed = events(on: day)
+            .filter { $0.category != "sch-tutor-time" && !$0.isHomeworkDeadline && !$0.isAllDay && $0.end > now }
+            .sorted { $0.start < $1.start }
+        let current = timed.first { $0.start <= now }
+        let next = timed.first { $0.start > now }
+        return (current, next)
+    }
+
     /// Monday of the week containing `date`, the range Today loads. Built on a
     /// Monday-first calendar: with a Sunday-first locale, asking for weekday 2 of a
     /// Sunday's week returned the *next* Monday, so the strip skipped the day you were on.
@@ -70,10 +83,86 @@ struct IslandDayList: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(alignment: .leading, spacing: 8) {
+                nowNextStrip
                 if groups.count > 1 { chips(groups, active: active) }
                 sections(active == nil ? groups : groups.filter { $0.category == active }, showsHeaders: active == nil)
             }
         }
+    }
+
+    // MARK: Now / Next
+
+    /// "Now · Maths · ends in 23m" with a progress bar, and the lesson after
+    /// it with how long until it starts. Only on today, only while there's
+    /// something left.
+    @ViewBuilder
+    private var nowNextStrip: some View {
+        let slots = calendar.nowAndNext(on: day, now: now)
+        if slots.current != nil || slots.next != nil {
+            HStack(spacing: 10) {
+                if let current = slots.current {
+                    slot("Now", current, detail: "ends in \(islandTimeLeft(current.end.timeIntervalSince(now)))",
+                         progress: progress(current), emphasised: true)
+                }
+                if let next = slots.next {
+                    slot("Next", next, detail: "\(islandShortTime(next.start)) \u{00B7} in \(islandTimeLeft(next.start.timeIntervalSince(now)))",
+                         progress: nil, emphasised: slots.current == nil)
+                }
+            }
+            .frame(height: 44)
+        }
+    }
+
+    private func progress(_ event: CalendarEntry) -> Double {
+        let total = event.end.timeIntervalSince(event.start)
+        guard total > 0 else { return 0 }
+        return min(1, max(0, now.timeIntervalSince(event.start) / total))
+    }
+
+    private func slot(_ label: String, _ event: CalendarEntry, detail: String, progress: Double?, emphasised: Bool) -> some View {
+        let tint = Color(hex: event.colorHex ?? "#3B82F6")
+        return HStack(spacing: 8) {
+            RoundedRectangle(cornerRadius: 1.5).fill(tint).frame(width: 3)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    Text(label.uppercased())
+                        .font(.system(size: 9, weight: .bold))
+                        .tracking(0.6)
+                        .foregroundStyle(label == "Now" ? Color(hex: 0x3B82F6) : DroppyUI.textTertiary)
+                    if let room = event.location, !room.isEmpty {
+                        Text(room)
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(DroppyUI.textTertiary)
+                            .lineLimit(1)
+                    }
+                }
+                Text(event.title)
+                    .font(.system(size: emphasised ? 13 : 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(detail)
+                        .font(.system(size: 10.5))
+                        .monospacedDigit()
+                        .foregroundStyle(DroppyUI.textSecondary)
+                        .lineLimit(1)
+                    if let progress {
+                        GeometryReader { proxy in
+                            Capsule().fill(Color.white.opacity(0.1))
+                                .overlay(alignment: .leading) {
+                                    Capsule().fill(tint).frame(width: proxy.size.width * progress)
+                                }
+                        }
+                        .frame(height: 3)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 5)
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.white.opacity(emphasised ? 0.07 : 0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func chips(_ groups: [(category: ScheduleCategory, entries: [CalendarEntry])], active: ScheduleCategory?) -> some View {

@@ -111,7 +111,7 @@ struct IslandTodayView: View {
     private func dueSoonCount(_ now: Date) -> Int {
         let cal = Calendar.current
         let deadline = cal.date(byAdding: .day, value: 2, to: cal.startOfDay(for: now)) ?? now.addingTimeInterval(48 * 3600)
-        return calendar.homework.filter {
+        return store.allHomework(calendar.homework).filter {
             !store.isDone($0) && $0.start < deadline
         }.count
     }
