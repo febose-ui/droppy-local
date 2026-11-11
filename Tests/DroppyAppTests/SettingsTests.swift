@@ -284,12 +284,10 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(tray.items.isEmpty)
     }
 
-    func testShelfPagesKeepTheirRecordedSizes() {
-        XCTAssertEqual(ShelfPage.tray.size, CGSize(width: 389, height: 153.5))
-        XCTAssertEqual(ShelfPage.widgets.size, CGSize(width: 432, height: 226))
-        // Home is taller than the recording's page: it carries the controls row.
+    func testHomeKeepsItsWidthInsideTheWindow() {
         XCTAssertEqual(ShelfPage.nowPlaying.size, CGSize(width: 432, height: 262))
-        XCTAssertLessThanOrEqual(ShelfPage.widgets.size.width, ShelfMetrics.windowWidth)
+        XCTAssertLessThanOrEqual(ShelfPage.nowPlaying.size.width, ShelfMetrics.windowWidth)
+        XCTAssertLessThanOrEqual(ShelfPage.nowPlaying.size.height, ShelfMetrics.pageHeight(topInset: 12))
     }
 
     // MARK: Shortcuts, Quick Actions, Converter, Clipboard order
@@ -333,7 +331,7 @@ final class SettingsTests: XCTestCase {
 
     func testQuickTilesParseAndIgnoreUnknownNames() {
         XCTAssertEqual(QuickAction.parse(nil), QuickAction.defaultTiles)
-        XCTAssertEqual(QuickAction.parse("mail,bogus,tray"), [.mail, .tray])
+        XCTAssertEqual(QuickAction.parse("mail,bogus,tray"), [.mail, .clips])
         XCTAssertEqual(QuickAction.parse(""), [])
         XCTAssertEqual(QuickAction.serialize([.airDrop, .ocr]), "airDrop,ocr")
     }
@@ -575,19 +573,20 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(NowPlayingService.parseQueue("x|||A|||B\n3|||only two\n").isEmpty)
     }
 
-    func testHomeGrowsForTheQueueAndFitsTheWindow() {
-        let queue = HomeQueueState()
-        XCTAssertEqual(queue.homeHeight, ShelfPage.nowPlaying.size.height)
-        queue.isOpen = true
-        let note = queue.homeHeight
-        queue.rows = 2
-        let two = queue.homeHeight
-        queue.rows = 9
-        let capped = queue.homeHeight
-        XCTAssertLessThan(note, two)
-        XCTAssertEqual(capped - two, 2 * HomeQueueState.rowHeight)
-        // Never taller than a school page, which the window already holds.
-        XCTAssertLessThanOrEqual(capped, ShelfMetrics.schoolHeight(topInset: 32))
+    /// NotchAgent Pass 1: one shelf page (Home), the kept tabs only, and one
+    /// height for every page so switching tabs never resizes the panel.
+    func testEveryPageSharesOneHeightAndOnlyKeptPagesRemain() {
+        XCTAssertEqual(ShelfPage.allCases, [.nowPlaying])
+        XCTAssertEqual(NotchHUDView.Tab.allCases.map(\.rawValue), ["agents", "today", "homework", "notes", "home", "clipboard", "shelf"])
+        for inset: CGFloat in [12, 30, 32, 38] {
+            XCTAssertEqual(ShelfMetrics.pageHeight(topInset: inset), ShelfMetrics.schoolHeight(topInset: inset))
+        }
+        // Home's player and day strip plus at least one Playing Next row fit even
+        // without a notch; longer queues scroll inside instead of growing the page.
+        let homeWithOneRow = ShelfMetrics.homeTop + 48 + 10 + 14 + 6 + 32 + 22 + 60 + 12 + 22 + HomeQueueState.rowHeight
+        XCTAssertLessThanOrEqual(homeWithOneRow, ShelfMetrics.pageHeight(topInset: 12))
+        XCTAssertEqual(QuickAction(rawValue: "tray"), .clips, "tiles saved before the Tray was removed still load")
+        XCTAssertFalse(ShortcutAction.allCases.map(\.rawValue).contains("shelfTray"))
     }
 
     func testOutputGlyphFollowsTheDevice() {

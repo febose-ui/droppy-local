@@ -4,7 +4,7 @@ import Combine
 import UniformTypeIdentifiers
 
 /// Opens one shelf page in a plain window, with nothing else running, so it
-/// can be captured: `DROPPY_SHELF_REVIEW=widgets .build/release/DroppyApp`.
+/// can be captured: `DROPPY_SHELF_REVIEW=nowPlaying .build/release/DroppyApp`.
 @MainActor
 enum ShelfReview {
     static func runIfRequested() -> Bool {
@@ -16,7 +16,7 @@ enum ShelfReview {
         // and sits on the desktop, so a capture shows the glass over the
         // wallpaper. Without it the backing is a flat grey, as before.
         let finish = ProcessInfo.processInfo.environment["DROPPY_SHELF_FINISH"].flatMap(IslandFinish.init(rawValue:))
-        let height = max(ShelfMetrics.windowHeight, page.size.height + ShelfMetrics.pagerGap + ShelfMetrics.pagerHeight + 4)
+        let height = ShelfMetrics.windowHeight
         let panel = ShelfPanel(
             topInset: 32,
             collapsedSize: CGSize(width: 200, height: 32),

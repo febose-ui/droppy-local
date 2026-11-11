@@ -27,8 +27,6 @@ final class NotchPanel: NSPanel {
     /// Opened by keyboard or menu, with the pointer elsewhere: wait for it.
     var waitingForPointerUntil: Date?
     private var outsideClickMonitor: Any?
-    private var swipeTravel: CGFloat = 0
-    private var swipeFired = false
     var guardFrame: NSRect?
     private var holdWorkItem: DispatchWorkItem?
     var isHiddenForApp = false
@@ -359,7 +357,6 @@ final class NotchPanel: NSPanel {
 
     /// Right-clicking the closed notch does what the General pane says.
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .scrollWheel, island.isExpanded { trackSwipe(event) }
         if event.type == .leftMouseDown, !island.isExpanded, SettingsKey.bool(SettingsKey.holdToReveal, default: false) {
             startHold()
         } else if event.type == .leftMouseUp {
@@ -395,25 +392,6 @@ final class NotchPanel: NSPanel {
         }
         holdWorkItem = item
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: item)
-    }
-
-    /// One page per horizontal trackpad swipe, on the shelf's Gestures setting.
-    private func trackSwipe(_ event: NSEvent) {
-        // The pager owns horizontal scrolling in its footer.
-        guard event.locationInWindow.y > ShelfMetrics.pagerHeight + 8 else { return }
-        guard event.hasPreciseScrollingDeltas, event.momentumPhase == [],
-              SettingsKey.bool("settings.shelf.gestures", default: true) else { return }
-        if event.phase == .began {
-            swipeTravel = 0
-            swipeFired = false
-        }
-        guard event.phase != .ended, event.phase != .cancelled else { return }
-        guard abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) else { return }
-        swipeTravel += event.scrollingDeltaX
-        guard !swipeFired, abs(swipeTravel) > 48 else { return }
-        swipeFired = true
-        island.lastInteraction = Date()
-        island.swipes.send(swipeTravel < 0 ? 1 : -1)
     }
 
     // MARK: Layout

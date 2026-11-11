@@ -208,6 +208,23 @@ public final class ClipboardService: ObservableObject {
         }
     }
 
+    /// Files dropped on Clips, the open island or the closed notch. Each URL
+    /// loads on its own and lands at the top when it arrives.
+    @discardableResult
+    public func acceptDrop(_ providers: [NSItemProvider]) -> Bool {
+        let files = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !files.isEmpty else { return false }
+        ValidationRecorder.event("drop-accepted", fields: ["store": "clips", "providers": String(files.count)])
+        for provider in files {
+            _ = provider.loadObject(ofClass: URL.self) { [weak self] url, _ in
+                guard let url else { return }
+                ValidationRecorder.event("drop-loaded")
+                Task { @MainActor in self?.addFiles([url]) }
+            }
+        }
+        return true
+    }
+
     /// A file or image clip whose file has been moved or deleted since it was added.
     public func isMissing(_ item: ClipboardItem) -> Bool {
         item.fileURLs.contains { !FileManager.default.fileExists(atPath: $0.path) }

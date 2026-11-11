@@ -14,18 +14,11 @@ final class HomeQueueState: ObservableObject {
     static let rowHeight: CGFloat = 42
     static let maxRows = 4
 
-    /// Home's height: the day strip when closed, the queue (or one line saying
-    /// why there isn't one) when open.
-    var homeHeight: CGFloat {
-        guard isOpen else { return ShelfPage.nowPlaying.size.height }
-        let list = rows > 0 ? 22 + CGFloat(min(rows, Self.maxRows)) * Self.rowHeight : 46
-        return ShelfMetrics.homeControlsBottom + 23 + list + 24
-    }
 }
 
 /// The first page, laid out like Droppy's Now Playing: artwork and waveform,
 /// the scrubber, then queue, transport and output on one row. Under it sits the
-/// day (lesson, homework, agents), or Playing Next while the queue is open.
+/// day (lesson, homework, agents), with Playing Next under it while the queue is open.
 struct ShelfHomePage: View {
     let accent: Color
     let store: DroppyStore?
@@ -42,18 +35,23 @@ struct ShelfHomePage: View {
             progressRow.padding(.top, 10)
             controlRow.padding(.top, 6)
             Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5).padding(.top, 12).padding(.bottom, 10)
-            if queue.isOpen {
-                PlayingNextList(player: player)
-                    .transition(.opacity)
-            } else if let store {
+            if let store {
                 HomeDayStrip(store: store, onOpen: onOpen)
                     .padding(.top, 2)
+            }
+            // The page is as tall as every other, so Playing Next sits under
+            // the day instead of replacing it.
+            if queue.isOpen {
+                PlayingNextList(player: player)
+                    .padding(.top, 12)
+                    .frame(maxHeight: .infinity, alignment: .top)
                     .transition(.opacity)
             }
+            Spacer(minLength: 0)
         }
         .padding(.top, ShelfMetrics.homeTop)
         .padding(.horizontal, ShelfMetrics.schoolInset)
-        .frame(width: ShelfPage.nowPlaying.size.width, height: queue.homeHeight, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onChange(of: player.trackName) { _, _ in
             if queue.isOpen { player.refreshQueue() }
         }
@@ -237,8 +235,14 @@ struct PlayingNextList: View {
                     .foregroundStyle(.white.opacity(0.55))
                     .frame(height: 16)
                     .padding(.bottom, 6)
-                ForEach(player.upNext.prefix(HomeQueueState.maxRows)) { track in
-                    row(track)
+                // Takes the room Home has left and scrolls past it, so the
+                // page never grows (every page is one height).
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 0) {
+                        ForEach(player.upNext.prefix(HomeQueueState.maxRows)) { track in
+                            row(track)
+                        }
+                    }
                 }
             }
         }

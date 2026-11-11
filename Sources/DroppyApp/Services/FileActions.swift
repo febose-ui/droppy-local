@@ -6,13 +6,14 @@ import Vision
 
 /// What a Quick Action tile does with the files dropped on it.
 enum QuickAction: String, CaseIterable, Identifiable {
-    case tray, airDrop, convert, mail, messages, copy, ocr, reveal, trash
+    /// Raw value "tray" kept so tiles saved before the Tray was removed still load.
+    case clips = "tray", airDrop, convert, mail, messages, copy, ocr, reveal, trash
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .tray: "Add to Tray"
+        case .clips: "Add to Clips"
         case .airDrop: "AirDrop"
         case .convert: "Convert"
         case .mail: "Mail"
@@ -26,7 +27,7 @@ enum QuickAction: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .tray: "tray.and.arrow.down.fill"
+        case .clips: "doc.on.clipboard.fill"
         case .airDrop: "dot.radiowaves.left.and.right"
         case .convert: "arrow.triangle.2.circlepath"
         case .mail: "envelope.fill"
@@ -40,7 +41,7 @@ enum QuickAction: String, CaseIterable, Identifiable {
 
     static let storageKey = "settings.general.quickTiles"
     static let maximumTiles = 5
-    static let defaultTiles: [QuickAction] = [.tray, .airDrop, .convert]
+    static let defaultTiles: [QuickAction] = [.clips, .airDrop, .convert]
 
     static func parse(_ stored: String?) -> [QuickAction] {
         guard let stored else { return defaultTiles }
@@ -57,7 +58,7 @@ enum FileActions {
     static func perform(_ action: QuickAction, on urls: [URL]) {
         guard !urls.isEmpty else { return }
         switch action {
-        case .tray: ShelfTrayStore.shared.add(urls)
+        case .clips: ClipboardService.shared.addFiles(urls)
         case .airDrop: NSSharingService(named: .sendViaAirDrop)?.perform(withItems: urls)
         case .mail: NSSharingService(named: .composeEmail)?.perform(withItems: urls)
         case .messages: NSSharingService(named: .composeMessage)?.perform(withItems: urls)

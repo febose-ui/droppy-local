@@ -17,7 +17,6 @@ final class ShelfTrayStore: ObservableObject {
         var name: String { url.lastPathComponent }
     }
 
-    static let shared = ShelfTrayStore()
 
     @Published private(set) var items: [Item] = []
 

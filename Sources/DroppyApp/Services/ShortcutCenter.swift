@@ -90,7 +90,7 @@ enum ShortcutGroup: String, Identifiable {
 }
 
 enum ShortcutAction: String, CaseIterable, Identifiable {
-    case toggleIsland, shelfNowPlaying, shelfTray, shelfWidgets, floatingPlayer
+    case toggleIsland, shelfNowPlaying, floatingPlayer
     case callBasket, closeBaskets
     case newBasket, gatherBaskets
     case openClipboard, pauseClipboard, clearClipboard
@@ -101,8 +101,6 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         switch self {
         case .toggleIsland: "Open or close the notch"
         case .shelfNowPlaying: "Open Now Playing"
-        case .shelfTray: "Open File Tray"
-        case .shelfWidgets: "Open Widgets"
         case .floatingPlayer: "Floating player"
         case .callBasket: "Call the basket"
         case .closeBaskets: "Put baskets away"
@@ -116,7 +114,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
 
     var group: ShortcutGroup {
         switch self {
-        case .toggleIsland, .shelfNowPlaying, .shelfTray, .shelfWidgets, .floatingPlayer: .shelf
+        case .toggleIsland, .shelfNowPlaying, .floatingPlayer: .shelf
         case .callBasket, .closeBaskets: .basket
         case .newBasket, .gatherBaskets: .multiBasket
         case .openClipboard, .pauseClipboard, .clearClipboard: .clipboard

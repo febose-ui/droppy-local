@@ -19,7 +19,6 @@ struct LiveActivitiesPane: View {
                     live("Brightness", "Takes over the brightness overlay", "brightness")
                     live("Keyboard brightness", "Takes over the backlight overlay", "keyboard")
                     live("Battery status", "Charging and low power", "battery")
-                    live("File tray", "Appears after a drop", "fileTray")
                     live("Caps Lock", "Shows on or off", "capsLock")
                     live("Recording status", "Microphone and screen in use", "recording")
                     live("Screen recording", "Controls and a preview of the clip", "screenRecording")

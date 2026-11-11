@@ -340,8 +340,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch action {
         case .toggleIsland: activeNotchPanel?.toggle()
         case .shelfNowPlaying: activeNotchPanel?.open(at: .shelf(.nowPlaying))
-        case .shelfTray: activeNotchPanel?.open(at: .shelf(.tray))
-        case .shelfWidgets: activeNotchPanel?.open(at: .shelf(.widgets))
         case .floatingPlayer: floatingPlayerPanel?.toggle()
         case .callBasket: basket?.callToPointer()
         case .closeBaskets: basket?.putAway()

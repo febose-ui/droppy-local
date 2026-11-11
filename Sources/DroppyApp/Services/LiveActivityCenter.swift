@@ -28,7 +28,6 @@ final class LiveActivityCenter: ObservableObject {
     private var capsMonitors: [Any] = []
     private var defaultsObserver: NSObjectProtocol?
     private var capsLock = false
-    private var trayObserver: AnyCancellable?
     private var outputDevice = AudioObjectID(kAudioObjectUnknown)
     private var inputDevice = AudioObjectID(kAudioObjectUnknown)
     private var lastVolume: Float?
@@ -48,16 +47,6 @@ final class LiveActivityCenter: ObservableObject {
         watchCapsLock()
         watchDrives()
         watchAudio()
-        var known = ShelfTrayStore.shared.items.count
-        trayObserver = ShelfTrayStore.shared.$items
-            .receive(on: RunLoop.main)
-            .sink { [weak self] items in
-                if items.count > known, NotchFocus.isClosed {
-                    let added = items.count - known
-                    self?.post("fileTray", symbol: "tray.fill", tint: "#6BC5FF", title: "Added to Tray", detail: "\(added) file\(added == 1 ? "" : "s")")
-                }
-                known = items.count
-            }
     }
 
     /// Always shown: the app reporting on something the user just asked for.

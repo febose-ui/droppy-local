@@ -48,14 +48,12 @@ enum SnapshotRenderer {
             )
         }
 
-        for (page, filename) in [(ShelfPage.nowPlaying, "notch-shelf-home.png"), (.widgets, "notch-shelf-widgets.png")] {
-            island.destination = .shelf(page)
-            render(
-                NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .shelf),
-                size: notchSize(),
-                to: url.appendingPathComponent(filename)
-            )
-        }
+        island.destination = .shelf(.nowPlaying)
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .shelf),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-shelf-home.png")
+        )
         // Playing Next, from a fixed queue so no real player is asked.
         NowPlayingService.shared.seedQueueForPreview([
             QueuedTrack(id: 2, name: "Low Tide", artist: "Harbor Lights"),

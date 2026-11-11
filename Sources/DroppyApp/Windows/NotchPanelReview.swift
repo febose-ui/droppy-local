@@ -56,7 +56,7 @@ enum IslandReview {
         } // reopened while still closing
         after(4.0) { previewSize("Large") }
         after(4.8) { previewSize(nil) }
-        after(5.6) { panel.island.destination = .shelf(.widgets) }
+        after(5.6) { panel.island.destination = .page(.clipboard) }
         after(6.4) { panel.setExpanded(false) }
         after(7.6) {
             panel.close()

@@ -71,7 +71,6 @@ struct NotchHUDView: View {
     var onPreferredWidth: ((CGFloat) -> Void)?
     @State private var tab: Tab = .agents
     @AppStorage("settings.shelf.enabled", store: .droppy) private var shelfEnabled = true
-    @AppStorage("settings.shelf.fileTray", store: .droppy) private var showFileTray = true
     @ObservedObject private var screenshotMonitor = ScreenshotMonitorService.shared
     @State private var lastCalendarRefresh = Date.distantPast
     @State private var showAllHomework = false
@@ -187,7 +186,7 @@ struct NotchHUDView: View {
             .onDrop(
                 of: [.fileURL],
                 isTargeted: Binding(get: { false }, set: { if $0 { openForDrop() } }),
-                perform: { ShelfTrayStore.shared.accept($0) }
+                perform: { ClipboardService.shared.acceptDrop($0) }
             )
             .transition(.opacity)
         }
@@ -255,10 +254,9 @@ struct NotchHUDView: View {
         ) { select(item) }
     }
 
-    /// A file dragged onto the closed notch opens where it can be dropped:
-    /// the shelf's Tray, or Clips with the tray switched off.
+    /// A file dragged onto the closed notch opens Clips, where it lands.
     private func openForDrop() {
-        tab = shelfEnabled && showFileTray ? .shelf : .clipboard
+        tab = .clipboard
         island.lastInteraction = Date()
         onExpand(true)
     }

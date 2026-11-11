@@ -3,8 +3,9 @@ import SwiftUI
 import Combine
 import UniformTypeIdentifiers
 
-/// The recording's shelf: a black shape dropping out of the notch, three pages
-/// that cross-fade through a blur, and a floating page control beneath it.
+/// The island's shell: a black shape dropping out of the notch, pages that
+/// cross-fade through a blur, and a floating page control beneath it. Every
+/// page is the same height (`ShelfMetrics.pageHeight`).
 struct ShelfPanel: View {
     let topInset: CGFloat
     let collapsedSize: CGSize
@@ -31,13 +32,8 @@ struct ShelfPanel: View {
     @State private var page: ShelfPage
     @State private var opened: Bool
     @State private var isDropTargeted = false
-    @ObservedObject private var tray = ShelfTrayStore.shared
-    @ObservedObject private var drag = FileDragState.shared
-    @ObservedObject private var homeQueue = HomeQueueState.shared
     @Namespace private var pagerSelection
     @AppStorage("settings.shelf.navigation", store: .droppy) private var showNavigation = true
-    @AppStorage("settings.shelf.fileTray", store: .droppy) private var showFileTray = true
-    @AppStorage("settings.shelf.openAfterDrop", store: .droppy) private var openAfterDrop = true
     @AppStorage("settings.shelf.size", store: .droppy) private var shelfSize = "Regular"
 
     init(
@@ -57,7 +53,7 @@ struct ShelfPanel: View {
         onOpenMusic: @escaping () -> Void = {},
         onOpenTab: ((NotchHUDView.Tab) -> Void)? = nil,
         store: DroppyStore? = nil,
-        initialPage: ShelfPage = .tray,
+        initialPage: ShelfPage = .nowPlaying,
         startsOpen: Bool = false,
         onClipboard: @escaping () -> Void,
         onAudioControl: @escaping () -> Void,
@@ -93,13 +89,7 @@ struct ShelfPanel: View {
     private var isSchool: Bool { schoolPage != nil }
 
     private var shapeSize: CGSize {
-        if isSchool {
-            return CGSize(width: ShelfMetrics.schoolWidth, height: ShelfMetrics.schoolHeight(topInset: topInset))
-        }
-        if activePage == .nowPlaying {
-            return CGSize(width: activePage.size.width, height: homeQueue.homeHeight)
-        }
-        return activePage.size
+        CGSize(width: ShelfMetrics.schoolWidth, height: ShelfMetrics.pageHeight(topInset: topInset))
     }
 
     /// Shelf size scales the shelf's pages, up to what the window can hold.
@@ -112,14 +102,10 @@ struct ShelfPanel: View {
     }
 
     private var pages: [ShelfPage] {
-        guard showsShelfPages else { return [] }
-        return showFileTray ? ShelfPage.allCases : [.nowPlaying, .widgets]
+        showsShelfPages ? ShelfPage.allCases : []
     }
 
-    /// With the tray switched off, a page left on it falls back to the grid.
-    private var activePage: ShelfPage {
-        page == .tray && !showFileTray ? .widgets : page
-    }
+    private var activePage: ShelfPage { page }
 
     private var scale: CGFloat {
         switch shelfSize {
@@ -152,7 +138,6 @@ struct ShelfPanel: View {
             }
         }
         .onAppear {
-            tray.prune()
             guard !opened else { return }
             withAnimation(.spring(response: SettingsKey.islandSpringResponse, dampingFraction: 0.82)) {
                 opened = true
@@ -165,9 +150,6 @@ struct ShelfPanel: View {
         }
         .onChange(of: island?.destination) { _, destination in
             if case .shelf(let requested)? = destination { go(to: requested) }
-        }
-        .onReceive(island?.swipes.eraseToAnyPublisher() ?? Empty().eraseToAnyPublisher()) { step in
-            swipe(step)
         }
     }
 
@@ -239,27 +221,10 @@ struct ShelfPanel: View {
     @ViewBuilder
     private func pageContent(_ page: ShelfPage) -> some View {
         switch page {
-        case .nowPlaying: ShelfHomePage(accent: accent, store: store, onOpenMusic: onOpenMusic) { onOpenTab?($0) }
-        case .tray: ShelfTrayPage(tray: tray)
-        case .widgets:
-            ShelfWidgetsPage(
-                showsTray: showFileTray,
-                onTray: { go(to: .tray) },
-                onNowPlaying: { go(to: .nowPlaying) },
-                onClipboard: onClipboard,
-                onAudioControl: onAudioControl,
-                onOpen: onOpenTab
-            )
+        case .nowPlaying:
+            ShelfHomePage(accent: accent, store: store, onOpenMusic: onOpenMusic) { onOpenTab?($0) }
+                .frame(width: shapeSize.width, height: shapeSize.height, alignment: .top)
         }
-    }
-
-    /// A tray too full to fit keeps horizontal scrolling for itself.
-    private func swipe(_ step: Int) {
-        if isSchool || (activePage == .tray && tray.items.count > 4) { return }
-        guard let index = pages.firstIndex(of: activePage) else { return }
-        let target = index + step
-        guard pages.indices.contains(target) else { return }
-        go(to: pages[target])
     }
 
     private func go(to destination: ShelfPage) {
@@ -268,15 +233,9 @@ struct ShelfPanel: View {
         withAnimation(spring) { page = destination }
     }
 
-    /// During a file drag the tiles take the pager's place, clear of the tray,
-    /// so a file let go on the tray can't set off an action by accident.
     @ViewBuilder
     private var bottomControls: some View {
-        if drag.isDragging, !isSchool, activePage == .tray {
-            QuickActionsBar()
-        } else if showNavigation {
-            pager
-        }
+        if showNavigation { pager }
     }
 
     /// The island's only navigation: Agents, the shelf's pages, then the school pages.
@@ -357,9 +316,11 @@ struct ShelfPanel: View {
         .help(title)
     }
 
+    /// Files dropped anywhere on the open island go to Clips, which then shows.
     private func acceptDrop(_ providers: [NSItemProvider]) -> Bool {
-        guard tray.accept(providers) else { return false }
-        if openAfterDrop, showFileTray { go(to: .tray) }
+        guard ClipboardService.shared.acceptDrop(providers) else { return false }
+        onInteraction()
+        onClipboard()
         return true
     }
 }

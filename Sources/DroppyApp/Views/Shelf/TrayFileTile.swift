@@ -3,46 +3,6 @@ import SwiftUI
 import Combine
 import UniformTypeIdentifiers
 
-struct ShelfTrayPage: View {
-    @ObservedObject var tray: ShelfTrayStore
-
-    private let dashed = RoundedRectangle(cornerRadius: 22, style: .continuous)
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            dashed
-                .stroke(.white.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [7, 5]))
-                .frame(width: 356, height: 94.5)
-                .overlay {
-                    if tray.items.isEmpty { emptyState } else { files }
-                }
-                .offset(x: 16.5, y: 42.5)
-        }
-        .frame(width: ShelfPage.tray.size.width, height: ShelfPage.tray.size.height, alignment: .topLeading)
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: 5) {
-            Image(systemName: "tray.fill")
-                .font(.system(size: 21))
-            Text("Tray")
-                .font(.system(size: 13, weight: .semibold))
-        }
-        .foregroundStyle(.white.opacity(0.45))
-    }
-
-    private var files: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(tray.items) { TrayFileTile(item: $0, tray: tray) }
-            }
-            .padding(.horizontal, 12)
-        }
-        .frame(width: 350, height: 90)
-        .clipShape(dashed)
-    }
-}
-
 struct TrayFileTile: View {
     let item: ShelfTrayStore.Item
     @ObservedObject var tray: ShelfTrayStore

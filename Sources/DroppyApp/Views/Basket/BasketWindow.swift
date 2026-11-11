@@ -209,8 +209,7 @@ final class BasketController {
             let panel = BasketPanel(model: model)
             model.onClose = { [weak panel] in
                 guard let panel else { return }
-                // A synced basket is showing the tray; closing it isn't clearing it.
-                if panel.model.store !== ShelfTrayStore.shared { panel.model.store.clear() }
+                panel.model.store.clear()
                 panel.dismiss()
             }
             model.onEmptied = { [weak self, weak panel] in
@@ -222,7 +221,7 @@ final class BasketController {
     }
 
     private func store(forSlot slot: Int) -> ShelfTrayStore {
-        slot == 0 && SettingsKey.bool(SettingsKey.basketSyncShelf, default: false) ? .shared : ownStores[slot]
+        ownStores[slot]
     }
 
     func applySettings() {
@@ -434,7 +433,7 @@ private struct BasketContent: View {
                     .contentShape(Circle())
             }
             .buttonStyle(DroppyPressStyle())
-            .help(store === ShelfTrayStore.shared ? "Close" : "Clear and close")
+            .help("Clear and close")
         }
         .foregroundStyle(.white.opacity(0.8))
         .padding(.horizontal, 4)

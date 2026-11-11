@@ -3,64 +3,41 @@ import SwiftUI
 import Combine
 import UniformTypeIdentifiers
 
+/// The shelf's own pages. Only Home remains: the Tray and Widgets pages were
+/// removed in NotchAgent Pass 1 (dropped files go to Clips).
 enum ShelfPage: String, CaseIterable, Identifiable {
-    case nowPlaying, tray, widgets
+    case nowPlaying
 
     var id: String { rawValue }
-
-    var symbol: String {
-        switch self {
-        case .nowPlaying: "house.fill"
-        case .tray: "tray.fill"
-        case .widgets: "square.grid.2x2.fill"
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .nowPlaying: "Home"
-        case .tray: "File Tray"
-        case .widgets: "Widgets"
-        }
-    }
-
+    var symbol: String { "house.fill" }
+    var title: String { "Home" }
     /// The pager's name for this page.
-    var caption: String {
-        switch self {
-        case .nowPlaying: "Home"
-        case .tray: "Tray"
-        case .widgets: "Widgets"
-        }
-    }
+    var caption: String { "Home" }
 
-    /// Black shape size. Tray is measured from the owner's recording; Home and
-    /// Widgets are wider and taller to carry the school pages too.
-    var size: CGSize {
-        switch self {
-        // Home adds Droppy's controls row under the scrubber.
-        case .nowPlaying: CGSize(width: 432, height: 262)
-        case .widgets: CGSize(width: 432, height: 226)
-        case .tray: CGSize(width: 389, height: 153.5)
-        }
-    }
+    /// Home's width, and the height its player and day strip need. The shape
+    /// itself is always `ShelfMetrics.pageHeight`, the same as every page.
+    var size: CGSize { CGSize(width: 432, height: 262) }
 }
 
 enum ShelfMetrics {
     static let windowWidth: CGFloat = 460
     static let pagerGap: CGFloat = 13
     static let pagerHeight: CGFloat = 40
-    /// The Tray's, the page the notch opens on.
-    static let windowHeight: CGFloat = ShelfPage.tray.size.height + pagerGap + pagerHeight + 4
+    /// The window with a page open under a typical notch (inset 32). Only a
+    /// starting guess; the measured height takes over once a page is drawn.
+    static let windowHeight: CGFloat = schoolHeight(topInset: 32) + pagerGap + pagerHeight + 4
     static let cornerRadius: CGFloat = 36
     /// School pages share the shelf's shape, just taller.
-    /// Home: where its content starts, and where its controls row ends.
+    /// Home: where its content starts.
     static let homeTop: CGFloat = 40
-    static let homeControlsBottom: CGFloat = homeTop + 48 + 10 + 14 + 6 + 32
     static let schoolWidth: CGFloat = 432
     static let schoolInset: CGFloat = 22
     static func schoolHeight(topInset: CGFloat) -> CGFloat {
         topInset + 8 + IslandPageMetrics.totalHeight + 22
     }
+    /// Every page, Home included, is this tall, so switching tabs never
+    /// resizes the panel. Content that needs more room scrolls inside.
+    static func pageHeight(topInset: CGFloat) -> CGFloat { schoolHeight(topInset: topInset) }
 }
 
 /// One entry in the island's only page control.

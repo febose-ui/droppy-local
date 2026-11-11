@@ -532,16 +532,7 @@ struct IslandClipboardView: View {
 
     /// Files dropped anywhere on the page become clips. Other kinds of drop are refused.
     private func acceptDrop(_ providers: [NSItemProvider]) -> Bool {
-        let service = clipboard
-        let fileProviders = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
-        guard !fileProviders.isEmpty else { return false }
-        for provider in fileProviders {
-            _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                guard let url else { return }
-                Task { @MainActor in service.addFiles([url]) }
-            }
-        }
-        return true
+        clipboard.acceptDrop(providers)
     }
 
     private func chooseFiles() {

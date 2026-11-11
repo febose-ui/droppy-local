@@ -14,7 +14,7 @@ final class TrackedFolders {
     private let onFiles: @MainActor ([URL]) -> Void
     var watchedPaths: Set<String> { Set(sources.keys) }
 
-    init(defaults: UserDefaults = .droppy, onFiles: @escaping @MainActor ([URL]) -> Void = { ShelfTrayStore.shared.add($0) }) {
+    init(defaults: UserDefaults = .droppy, onFiles: @escaping @MainActor ([URL]) -> Void = { ClipboardService.shared.addFiles($0) }) {
         self.defaults = defaults
         self.onFiles = onFiles
     }

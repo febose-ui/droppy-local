@@ -51,8 +51,8 @@ struct GeneralPane: View {
             }
             SSection(title: "File handling") {
                 SCard {
-                    SToggleRow("Auto-remove", key: SettingsKey.autoRemove, help: "Take files off the tray once they are dragged out.")
-                    SToggleRow("Protect originals", key: SettingsKey.protectOriginals, help: "Keep a private copy in the tray, so moving or changing the source doesn’t affect it.")
+                    SToggleRow("Auto-remove", key: SettingsKey.autoRemove, help: "Take files off a basket once they are dragged out.")
+                    SToggleRow("Protect originals", key: SettingsKey.protectOriginals, help: "Keep a private copy in a basket, so moving or changing the original does not affect it.")
                 }
             }
             SSection(title: "Quick Actions") {

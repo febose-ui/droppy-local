@@ -1,7 +1,8 @@
 # Droppy Local 1.0.0
 
-A personal Swift/SwiftUI macOS notch app: shelf, file tray, Basket, clipboard,
-Now Playing, timetable/homework, focus, notes, system stats, and agent monitoring.
+A personal Swift/SwiftUI macOS notch app built around coding agents: approve,
+steer and replay Claude Code and Codex from the notch, plus Now Playing,
+timetable/homework, notes, clipboard (Clips) and the Basket.
 Its bundle ID is `local.febose.droppy`. Normal launch does not read or import the
 official Droppy preference domain. It is independent of the official service.
 
@@ -60,28 +61,13 @@ replay. The hook talks to Droppy over an owner-only Unix socket at
 `/tmp/notchagent.sock`. If Droppy isn't running the agent asks in the
 terminal as usual; the hook never allows anything by itself.
 
-## Local account and droplets
+## Local account
 
 Settings → Local Account creates, renames and deletes a name/UUID stored on this
 Mac. Deletion preserves notes, files, history and iCloud data. Clipboard sync
 uses the Apple Account configured in macOS (text only); it is independent of the
-local profile and off by default.
-
-Settings → Droplet Store → Local droplets imports, previews, installs, updates
-and removes JSON text/link widgets. Their page is in the island. Imports are
-copied; removal leaves the original file intact. See
-[the example](examples/study-links.droplet.json).
-
-Version 1 requires `version: 1`, an `id` of 1–64 lowercase letters/digits/hyphens,
-`name` and `author` (1–80 characters), and 1–12 `rows`. Rows have a `label`
-(1–80 characters), `value` (up to 500), and optional HTTPS `link` (up to 2048,
-without embedded credentials). Files must be regular JSON files up to 64 KB.
-Up to 100 packages can be installed under
-`~/Library/Application Support/local.febose.droppy/LocalDroplets`.
-
-The runtime does not execute code, fetch live widget data or support official
-Droppy plugins/accounts. Lyrics retains its separate opt-in online installation.
-Unsupported catalog entries remain disabled.
+local profile and off by default. (Local JSON droplets were removed with the
+Droplets page.)
 
 ## Performance and review
 
@@ -138,13 +124,13 @@ clang -O2 scripts/idle-sample.c -o /tmp/droppy-idle-sample
 
 Recent correctness fixes and their regression coverage are documented in
 [bug-fix review](docs/bugfix-review.md): sync cancellation/write ordering,
-serialized background stats, monotonic network rates, timer bounds/display,
-and malformed lyric timestamps.
+serialized background stats, monotonic network rates and malformed lyric
+timestamps (the timer fixes went with the Focus page in NotchAgent Pass 1).
 
 ## Folder layout
 
 - `Sources/DroppyApp/`, `Tests/`, `Package.swift`, `scripts/` — native app
-- `examples/`, `docs/` — local package example and validation evidence
+- `bin/agent-hook`, `docs/` — the Claude Code / Codex hook, and validation evidence
 - `~/droppy-website/` — website, reference capture and Node dependencies, moved intact outside this repo
 - `.build/`, `build/` — ignored generated directories inside this checkout
 
