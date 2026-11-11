@@ -106,20 +106,24 @@ struct IslandAgentsView: View {
             if rows.isEmpty {
                 empty
             } else {
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(spacing: 0) {
-                        ForEach(rows) { row in
-                            AgentListRow(row: row, now: now) {
-                                withAnimation(.snappy(duration: 0.22)) { openRowID = row.id }
+                GeometryReader { proxy in
+                    ScrollView(.vertical, showsIndicators: false) {
+                        VStack(spacing: 0) {
+                            ForEach(rows) { row in
+                                AgentListRow(row: row, now: now) {
+                                    withAnimation(.snappy(duration: 0.22)) { openRowID = row.id }
+                                }
+                            }
+                            // A quiet page shows the day, pinned to the bottom,
+                            // instead of leaving the lower half empty.
+                            if hub.pending.isEmpty && rows.count <= 4 {
+                                Spacer(minLength: 14)
+                                AgentsTodayPanel(rows: rows) {
+                                    withAnimation(.snappy(duration: 0.22)) { showsLaps = true }
+                                }
                             }
                         }
-                        // A quiet page shows the day instead of empty space.
-                        if hub.pending.isEmpty && rows.count <= 4 {
-                            AgentsTodayPanel(rows: rows) {
-                                withAnimation(.snappy(duration: 0.22)) { showsLaps = true }
-                            }
-                            .padding(.top, 14)
-                        }
+                        .frame(minHeight: proxy.size.height, alignment: .top)
                     }
                 }
             }
@@ -246,13 +250,12 @@ private struct AgentsTodayPanel: View {
 
     var body: some View {
         let totals = LapExport.totals(laps)
-        VStack(alignment: .leading, spacing: 10) {
-            Rectangle().fill(.white.opacity(0.08)).frame(height: 0.5)
+        VStack(spacing: 10) {
             HStack(spacing: 6) {
                 Text("Today")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.55))
-                Spacer(minLength: 0)
+                Rectangle().fill(.white.opacity(0.08)).frame(height: 0.5)
                 Button(action: openLaps) {
                     HStack(spacing: 3) {
                         Text("Laps")
@@ -263,22 +266,16 @@ private struct AgentsTodayPanel: View {
                 }
                 .buttonStyle(DroppyPressStyle())
             }
-            if laps.isEmpty {
-                Text("No laps yet today. Claude Code and Codex sessions that use the hook become laps, with agent minutes, step-ins and commits.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.45))
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                HStack(spacing: 0) {
-                    stat("\(totals.laps)", "sessions")
-                    stat("\(totals.agentMinutes)", "agent min")
-                    stat("\(totals.stepIns)", "step-ins")
-                    stat("\(totals.commits)", "commits")
-                }
+            HStack(spacing: 6) {
+                stat(laps.isEmpty ? "\u{2014}" : "\(totals.laps)", "laps")
+                stat(laps.isEmpty ? "\u{2014}" : "\(totals.agentMinutes)", "agent min")
+                stat(laps.isEmpty ? "\u{2014}" : "\(totals.stepIns)", "step-ins")
+                stat(laps.isEmpty ? "\u{2014}" : "\(totals.commits)", "commits")
             }
-            VStack(alignment: .leading, spacing: 5) {
-                capability("checkmark.shield", "Approve & steer", "Claude Code \u{00B7} Codex", live: hub.isListening)
-                capability("eye", "Watch", "T3 Code \u{00B7} Gemini CLI \u{00B7} Cursor \u{00B7} Copilot", live: true)
+            .help(laps.isEmpty ? "Claude Code and Codex sessions that use the hook become laps" : "Today's laps")
+            HStack(spacing: 6) {
+                capability("checkmark.shield.fill", "Approve & steer", "Claude Code \u{00B7} Codex", live: hub.isListening)
+                capability("eye.fill", "Watch", "T3 \u{00B7} Gemini \u{00B7} Cursor \u{00B7} Copilot", live: true)
             }
         }
         .task { await reload() }
@@ -291,32 +288,41 @@ private struct AgentsTodayPanel: View {
     }
 
     private func stat(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
+        VStack(spacing: 2) {
             Text(value)
                 .font(.system(size: 17, weight: .semibold))
                 .monospacedDigit()
-                .foregroundStyle(.white)
+                .foregroundStyle(.white.opacity(value == "\u{2014}" ? 0.35 : 1))
             Text(label)
                 .font(.system(size: 10.5))
                 .foregroundStyle(.white.opacity(0.45))
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
     }
 
     private func capability(_ symbol: String, _ title: String, _ tools: String, live: Bool) -> some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 8) {
             Image(systemName: symbol)
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(live ? AgentDisplayState.running.tint : .white.opacity(0.35))
-                .frame(width: 14)
-            Text(title)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.75))
-            Text(tools)
-                .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.4))
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.85))
+                Text(tools)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.white.opacity(0.45))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
     }
 }
 
