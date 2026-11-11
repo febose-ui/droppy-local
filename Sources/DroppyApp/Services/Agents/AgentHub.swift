@@ -69,7 +69,16 @@ struct AgentOverlap: Identifiable, Equatable {
     let file: String
     let agents: [String]
     let date: Date
+    /// The agent that edited it last: the one Hold asks to stand off.
+    var latest: String? = nil
     var id: String { file }
+}
+
+/// A short line after a decision: "Approved · Codex resumed".
+struct HubConfirmation: Equatable {
+    let text: String
+    let date: Date
+    static let shownFor: TimeInterval = 4
 }
 
 /// Shown on a row after a steer: "Instruction sent", "Queued".
@@ -94,6 +103,7 @@ final class AgentHub: ObservableObject {
     @Published private(set) var isListening = false
     /// "While you were gone", after an idle stretch with agent activity.
     @Published var awaySummary: AwaySummary?
+    @Published private(set) var confirmation: HubConfirmation?
 
     /// Hook sessions that have been quiet this long are dropped.
     static let sessionLifetime: TimeInterval = 6 * 3600
@@ -183,7 +193,8 @@ final class AgentHub: ObservableObject {
             if awayStart == nil { awayStart = date.addingTimeInterval(-idle) }
         } else if idle < 30, let start = awayStart {
             awayStart = nil
-            if let summary = AwaySummary.make(sessions: Array(sessions.values), pending: pending.count, since: start, now: date) {
+            let waiting = pending.map(\.request.agentType.displayName)
+            if let summary = AwaySummary.make(sessions: Array(sessions.values), pending: pending.count, since: start, now: date, waitingAgents: waiting) {
                 awaySummary = summary
                 LiveActivityCenter.shared.post("agents-away", symbol: "moon.zzz.fill", tint: "#64D2FF",
                                                title: "While you were gone", detail: summary.headline, duration: 6)
@@ -255,17 +266,20 @@ final class AgentHub: ObservableObject {
         switch kind {
         case .allow:
             appendStep(.allowed, "You allowed it", to: request.agentId)
+            confirmation = HubConfirmation(text: "Approved \u{00B7} \(request.agentType.shortName) resumed", date: now())
         case .alwaysAllow:
             if let rule = item.proposedRule, !rules.contains(rule) {
                 rules.append(rule)
                 store.save(rules)
             }
             appendStep(.alwaysAllowed, "You always allowed \(SecretRedactor.redact(item.proposedRule?.label ?? request.tool))", to: request.agentId)
+            confirmation = HubConfirmation(text: "Always allowed \u{00B7} \(request.agentType.shortName) resumed", date: now())
         case .deny:
             reply.message = steer ?? "The user denied this in Droppy."
             if let steer {
                 appendStep(.steered, "You: \(SecretRedactor.redact(steer))", to: request.agentId)
                 receipts[request.agentId] = SteerReceipt(text: steer, status: .sentWithDenial, date: now())
+                confirmation = HubConfirmation(text: "Instruction sent \u{00B7} \(request.agentType.shortName) is running again", date: now())
             } else {
                 appendStep(.denied, "You denied it", to: request.agentId)
             }
@@ -276,6 +290,33 @@ final class AgentHub: ObservableObject {
         update(request.agentId) { $0.state = .running; $0.activity = nil; $0.handsOnSeconds += waited }
         guard let connection = connections.removeValue(forKey: item.connectionID) else { return }
         if kind == .ask { connection.close() } else { connection.reply(.approvalDecision(reply)) }
+    }
+
+    /// "Approve all": allows every waiting request, oldest first.
+    func approveAll() {
+        let count = pending.count
+        for item in pending { decide(item.id, .allow) }
+        if count > 1 { confirmation = HubConfirmation(text: "Approved \(count) \u{00B7} agents resumed", date: now()) }
+    }
+
+    // MARK: Overlaps
+
+    func dismissOverlap(_ file: String) {
+        overlaps.removeAll { $0.file == file }
+    }
+
+    /// Whether Hold can reach the agent that edited the file last.
+    func canHold(_ overlap: AgentOverlap) -> Bool {
+        overlap.latest.map(canSteer) ?? false
+    }
+
+    /// Asks the agent that edited last to leave the file alone, and clears the warning.
+    func hold(_ overlap: AgentOverlap) {
+        guard let agent = overlap.latest, canSteer(agent) else { return }
+        let name = URL(fileURLWithPath: overlap.file).lastPathComponent
+        steer(agent, text: "Another agent is editing \(name) (\(overlap.file)) at the same time. Stop changing that file and work on something else until the user says to continue.")
+        dismissOverlap(overlap.file)
+        confirmation = HubConfirmation(text: "Hold sent \u{00B7} \(sessions[agent]?.kind.shortName ?? "Agent") will leave \(name) alone", date: now())
     }
 
     func removeRule(_ rule: AlwaysAllowRule) {
@@ -387,7 +428,7 @@ final class AgentHub: ObservableObject {
             edits[file] = touches
             let agents = Array(Set(touches.map(\.agent))).sorted()
             overlaps.removeAll { $0.file == file || date.timeIntervalSince($0.date) >= Self.overlapWindow }
-            if agents.count > 1 { overlaps.append(AgentOverlap(file: file, agents: agents, date: date)) }
+            if agents.count > 1 { overlaps.append(AgentOverlap(file: file, agents: agents, date: date, latest: agent)) }
         }
     }
 

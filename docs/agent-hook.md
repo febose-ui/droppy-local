@@ -3,13 +3,14 @@
 `bin/agent-hook` connects Claude Code and Codex to Droppy. With it installed:
 
 - an approval prompt shows up as a card in the notch: **Allow** (Return),
-  **Always allow** (Shift+Return), **Deny** (Esc), or a typed instruction that
+  **Always** (Shift+Return), **Deny** (Esc), **All N** (Command+Return) when
+  several wait, or a typed instruction that
   denies the call and tells the agent what to do instead;
 - the steer field on a running agent sends it an instruction, delivered after
   its next tool call (or when it is about to stop);
 - every prompt, tool call, approval, instruction and commit lands in that
   session's numbered replay, and two agents editing one file raise an overlap
-  warning.
+  warning, whose **Hold** asks the agent that edited last to leave the file alone.
 
 Everything stays on this Mac. The hook talks to Droppy over a Unix socket at
 `/tmp/notchagent.sock` that only your user can open (mode 0600, and Droppy

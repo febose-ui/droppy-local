@@ -102,7 +102,10 @@ final class LapTests: XCTestCase {
         XCTAssertEqual(first?["project"] as? String, "shop")
         XCTAssertNil(first?["task"])
         XCTAssertNil(first?["steps"])
-        XCTAssertEqual((json?["totals"] as? [String: Int])?["step_ins"], 2)
+        XCTAssertEqual((json?["totals"] as? [String: Any])?["step_ins"] as? Int, 2)
+        XCTAssertEqual((json?["totals"] as? [String: Any])?["leverage"] as? Double, 5)
+        XCTAssertTrue(stats.contains("5.0× leverage"))
+        XCTAssertEqual(LapExport.totals([]).leverageText, "\u{2014}", "no hands-on time: leverage is missing, not guessed")
         let full = try JSONSerialization.jsonObject(with: Data(LapExport.render([lap], level: .replay, format: .json).utf8)) as? [String: Any]
         XCTAssertEqual(((full?["laps"] as? [[String: Any]])?.first?["steps"] as? [Any])?.count, 2)
         XCTAssertFalse(LapExport.render([lap], level: .replay, format: .json).contains("ghp_"))
@@ -128,6 +131,7 @@ final class LapTests: XCTestCase {
         XCTAssertEqual(summary?.commits, 1)
         XCTAssertEqual(summary?.waiting, 1)
         XCTAssertEqual(summary?.headline, "2 agents ran · 1 commit · 1 waiting for you")
+        XCTAssertEqual(summary?.sentences, "Claude shipped 1 commit in shop. Codex worked in api (1 step). Codex needs your approval.")
 
         hub.awaySummary = nil
         hub.noteIdle(AwaySummary.threshold + 1)

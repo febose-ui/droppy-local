@@ -147,7 +147,9 @@ enum SnapshotRenderer {
         ], pending: [
             ApprovalRequest(requestId: "r1", agentId: "s-b", agentType: .codex, repoPath: "/Users/me/shop", tool: "Bash",
                             command: "psql production -f migrate.sql"),
-        ], overlaps: [AgentOverlap(file: "/Users/me/shop/checkout.ts", agents: ["s-a", "s-b"], date: t)])
+            ApprovalRequest(requestId: "r2", agentId: "s-a", agentType: .claude, repoPath: "/Users/me/shop", tool: "Bash",
+                            command: "npm test -- checkout"),
+        ], overlaps: [AgentOverlap(file: "/Users/me/shop/src/checkout.ts", agents: ["s-a", "s-b"], date: t, latest: "s-b")])
         render(
             NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .agents),
             size: notchSize(),
@@ -186,7 +188,7 @@ enum SnapshotRenderer {
         AgentHub.shared.awaySummary = AwaySummary(since: t.addingTimeInterval(-2520), until: t, lines: [
             .init(agent: "Claude", project: "shop", steps: 14, commits: 1, failures: 0),
             .init(agent: "Codex", project: "shop", steps: 6, commits: 0, failures: 1),
-        ], waiting: 1)
+        ], waiting: 1, waitingAgents: ["Claude Code"])
         render(
             IslandAgentsView()
                 .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)

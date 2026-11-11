@@ -17,6 +17,8 @@ struct AwaySummary: Equatable, Sendable {
     let until: Date
     let lines: [Line]
     let waiting: Int
+    /// Who is waiting on an approval, by display name.
+    var waitingAgents: [String] = []
 
     var commits: Int { lines.map(\.commits).reduce(0, +) }
 
@@ -27,8 +29,25 @@ struct AwaySummary: Equatable, Sendable {
         return parts.joined(separator: " \u{00B7} ")
     }
 
+    /// "Codex shipped 1 commit in shop. Claude Code needs your approval."
+    var sentences: String {
+        var out = lines.prefix(3).map { line -> String in
+            if line.commits > 0 { return "\(line.agent) shipped \(line.commits) commit\(line.commits == 1 ? "" : "s") in \(line.project)." }
+            if line.failures > 0 { return "\(line.agent) hit \(line.failures) failure\(line.failures == 1 ? "" : "s") in \(line.project)." }
+            return "\(line.agent) worked in \(line.project) (\(line.steps) step\(line.steps == 1 ? "" : "s"))."
+        }
+        if lines.count > 3 { out.append("\(lines.count - 3) more ran.") }
+        let names = Array(Set(waitingAgents)).sorted()
+        if waiting == 1, let name = names.first {
+            out.append("\(name) needs your approval.")
+        } else if waiting > 0 {
+            out.append(names.count == 1 ? "\(names[0]) has \(waiting) approvals waiting." : "\(waiting) approvals are waiting.")
+        }
+        return out.joined(separator: " ")
+    }
+
     /// Nil when nothing happened and nothing waits.
-    static func make(sessions: [HookSession], pending: Int, since: Date, now: Date) -> AwaySummary? {
+    static func make(sessions: [HookSession], pending: Int, since: Date, now: Date, waitingAgents: [String] = []) -> AwaySummary? {
         let lines = sessions.compactMap { session -> Line? in
             let steps = session.steps.filter { $0.date >= since && $0.date <= now }
             guard !steps.isEmpty else { return nil }
@@ -37,7 +56,7 @@ struct AwaySummary: Equatable, Sendable {
                         failures: steps.filter { $0.kind == .failed }.count)
         }.sorted { ($0.commits, $0.steps, $0.project) > ($1.commits, $1.steps, $1.project) }
         guard !lines.isEmpty || pending > 0 else { return nil }
-        return AwaySummary(since: since, until: now, lines: lines, waiting: pending)
+        return AwaySummary(since: since, until: now, lines: lines, waiting: pending, waitingAgents: waitingAgents)
     }
 }
 
@@ -65,6 +84,16 @@ enum LapExport {
         let handsOnMinutes: Int
         let stepIns: Int
         let commits: Int
+
+        /// Agent minutes per hands-on minute; nil when there were no hands-on
+        /// minutes to divide by (shown as missing, not guessed).
+        var leverage: Double? {
+            handsOnMinutes > 0 ? Double(agentMinutes) / Double(handsOnMinutes) : nil
+        }
+
+        var leverageText: String {
+            leverage.map { $0 >= 10 ? "\(Int($0.rounded()))\u{00D7}" : String(format: "%.1f\u{00D7}", $0) } ?? "\u{2014}"
+        }
     }
 
     static func totals(_ laps: [Lap]) -> Totals {
@@ -92,7 +121,7 @@ enum LapExport {
     private static func markdown(_ laps: [Lap], level: Level) -> String {
         let total = totals(laps)
         var out = ["# Agent laps", "",
-                   "\(total.laps) laps \u{00B7} \(total.agentMinutes) agent min \u{00B7} \(total.handsOnMinutes) hands-on min \u{00B7} \(total.stepIns) step-ins \u{00B7} \(total.commits) commits", ""]
+                   "\(total.laps) laps \u{00B7} \(total.agentMinutes) agent min \u{00B7} \(total.handsOnMinutes) hands-on min \u{00B7} \(total.leverageText) leverage \u{00B7} \(total.stepIns) step-ins \u{00B7} \(total.commits) commits", ""]
         let time = DateFormatter()
         time.dateFormat = "yyyy-MM-dd HH:mm"
         for (index, lap) in laps.enumerated() {
@@ -149,7 +178,8 @@ enum LapExport {
         let root: [String: Any] = [
             "level": level.rawValue,
             "totals": ["laps": total.laps, "agent_minutes": total.agentMinutes, "hands_on_minutes": total.handsOnMinutes,
-                       "step_ins": total.stepIns, "commits": total.commits],
+                       "leverage": total.leverage.map { ($0 * 10).rounded() / 10 } ?? NSNull(),
+                       "step_ins": total.stepIns, "commits": total.commits] as [String: Any],
             "laps": objects,
         ]
         let data = (try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? Data()

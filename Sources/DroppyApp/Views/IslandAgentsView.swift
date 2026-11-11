@@ -79,8 +79,18 @@ struct IslandAgentsView: View {
     @ViewBuilder
     private func list(_ rows: [AgentRowModel], now: Date) -> some View {
         VStack(spacing: 8) {
-            if let away = hub.awaySummary { AwayBanner(summary: away) { withAnimation { hub.awaySummary = nil } } }
-            ForEach(hub.overlaps.prefix(1)) { OverlapBanner(overlap: $0, rows: rows) }
+            if let away = hub.awaySummary {
+                AwayBanner(summary: away) { withAnimation { hub.awaySummary = nil } }
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(hub.overlaps.prefix(1)) {
+                OverlapBanner(overlap: $0, rows: rows)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if hub.pending.isEmpty, let done = hub.confirmation, now.timeIntervalSince(done.date) < HubConfirmation.shownFor {
+                ConfirmationLine(confirmation: done)
+                    .transition(.opacity)
+            }
             if let first = hub.pending.first {
                 ApprovalCard(item: first, position: 1, total: hub.pending.count, island: island)
                     .fixedSize(horizontal: false, vertical: true)
@@ -211,34 +221,85 @@ private struct AgentListRow: View {
     }
 }
 
+/// "Overlap · checkout.ts": two agents on one file, with Hold for the one
+/// that edited last.
 private struct OverlapBanner: View {
     let overlap: AgentOverlap
     let rows: [AgentRowModel]
+    @ObservedObject private var hub = AgentHub.shared
 
     var body: some View {
-        HStack(spacing: 7) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(DroppyUI.amber)
-            Text("\(overlap.agents.count) agents editing \(URL(fileURLWithPath: overlap.file).lastPathComponent)")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-            Spacer(minLength: 0)
-            Text(projects)
+        let name = URL(fileURLWithPath: overlap.file).lastPathComponent
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 7) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(DroppyUI.amber)
+                Text("Overlap \u{00B7} \(name)")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if hub.canHold(overlap) {
+                    pill("Hold \(latestName)", tint: DroppyUI.amber) { withAnimation { hub.hold(overlap) } }
+                        .help("Ask \(latestName) to leave \(name) alone until you say so")
+                }
+                pill("Dismiss", tint: .white) { withAnimation { hub.dismissOverlap(overlap.file) } }
+            }
+            Text("\(latestName) is also on \(shortPath) \u{00B7} same file, review before continuing")
                 .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(.white.opacity(0.6))
                 .lineLimit(1)
+                .truncationMode(.middle)
         }
         .padding(.horizontal, 10)
-        .frame(height: 26)
+        .padding(.vertical, 7)
         .background(DroppyUI.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         .help(overlap.file)
     }
 
-    private var projects: String {
-        let names = overlap.agents.compactMap { id in rows.first { $0.hookID == id }?.toolName }
-        return names.isEmpty ? "" : names.joined(separator: " & ")
+    private var latestName: String {
+        overlap.latest.flatMap { id in hub.sessions[id]?.kind.shortName ?? rows.first { $0.hookID == id }?.toolName } ?? "Another agent"
+    }
+
+    /// The path inside its repository, e.g. src/checkout.ts.
+    private var shortPath: String {
+        if let id = overlap.latest, let repo = hub.sessions[id]?.repoPath, overlap.file.hasPrefix(repo + "/") {
+            return String(overlap.file.dropFirst(repo.count + 1))
+        }
+        return URL(fileURLWithPath: overlap.file).lastPathComponent
+    }
+
+    private func pill(_ title: String, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(tint == .white ? Color.white.opacity(0.75) : tint)
+                .padding(.horizontal, 8)
+                .frame(height: 20)
+                .background(tint.opacity(0.14), in: Capsule())
+        }
+        .buttonStyle(DroppyPressStyle())
+    }
+}
+
+/// "Approved · Codex resumed", for a few seconds after a decision.
+private struct ConfirmationLine: View {
+    let confirmation: HubConfirmation
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 11, weight: .semibold))
+            Text(confirmation.text)
+                .font(.system(size: 11.5, weight: .medium))
+                .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(AgentDisplayState.running.tint)
+        .padding(.horizontal, 10)
+        .frame(height: 26)
+        .background(AgentDisplayState.running.tint.opacity(0.1), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
     }
 }
 
@@ -322,9 +383,13 @@ struct ApprovalCard: View {
 
             HStack(spacing: 6) {
                 decisionButton("Allow", key: "\u{21A9}", filled: true) { decide(.allow) }
-                decisionButton("Always allow", key: "\u{21E7}\u{21A9}", filled: false, enabled: rule != nil) { decide(.alwaysAllow) }
+                decisionButton("Always", key: "\u{21E7}\u{21A9}", filled: false, enabled: rule != nil) { decide(.alwaysAllow) }
                     .help(rule.map { "Always allow \u{201C}\($0.label)\u{201D} in \(project)" } ?? "Not offered for commands that chain, redirect or can do too much")
                 decisionButton("Deny", key: "esc", filled: false) { decide(.deny) }
+                if total > 1 {
+                    decisionButton("All \(total)", key: "\u{2318}\u{21A9}", filled: false) { hub.approveAll() }
+                        .help("Approve all \(total) waiting requests")
+                }
                 Spacer(minLength: 0)
                 Button("Terminal") { decide(.ask) }
                     .buttonStyle(.plain)
@@ -346,7 +411,9 @@ struct ApprovalCard: View {
             guard focus == .card else { return .ignored }
             switch press.key {
             case .return:
-                if press.modifiers.contains(.shift) {
+                if press.modifiers.contains(.command), total > 1 {
+                    hub.approveAll()
+                } else if press.modifiers.contains(.shift) {
                     guard rule != nil else { return .handled }
                     decide(.alwaysAllow)
                 } else { decide(.allow) }
@@ -395,8 +462,9 @@ struct ApprovalCard: View {
                 Text(key).font(.system(size: 9.5, weight: .medium)).opacity(0.6)
             }
             .foregroundStyle(filled ? AgentInk.onBright : Color.white)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 9)
             .frame(height: 26)
+            .fixedSize()
             .background(filled ? AnyShapeStyle(AgentDisplayState.running.tint) : AnyShapeStyle(Color.white.opacity(0.09)), in: Capsule())
         }
         .buttonStyle(DroppyPressStyle())
@@ -656,7 +724,7 @@ private struct AwayBanner: View {
                 Text(detail)
                     .font(.system(size: 11))
                     .foregroundStyle(.white.opacity(0.6))
-                    .lineLimit(2)
+                    .lineLimit(3)
             }
             Spacer(minLength: 0)
             Button(action: dismiss) {
@@ -674,13 +742,7 @@ private struct AwayBanner: View {
         .background(DroppyUI.rest.opacity(0.1), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
     }
 
-    private var detail: String {
-        var parts = [summary.headline]
-        if let lead = summary.lines.first {
-            parts.append("\(lead.agent) in \(lead.project): \(lead.steps) steps" + (lead.commits > 0 ? ", shipped \(lead.commits)" : ""))
-        }
-        return parts.joined(separator: " \u{00B7} ")
-    }
+    private var detail: String { summary.sentences }
 }
 
 // MARK: Laps
@@ -701,6 +763,8 @@ struct LapsView: View {
             HStack(spacing: 0) {
                 stat("\(totals.agentMinutes)", "agent min")
                 stat("\(totals.handsOnMinutes)", "hands-on min")
+                stat(totals.leverageText, "leverage")
+                    .help("Agent minutes for each hands-on minute")
                 stat("\(totals.stepIns)", "step-ins")
                 stat("\(totals.commits)", "commits")
             }
@@ -765,7 +829,7 @@ struct LapsView: View {
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(value)
-                .font(.system(size: 20, weight: .semibold))
+                .font(.system(size: 19, weight: .semibold))
                 .monospacedDigit()
                 .foregroundStyle(.white)
             Text(label)
