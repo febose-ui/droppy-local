@@ -836,4 +836,58 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: database), before)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), ["statev2.sqlite"])
     }
+
+    func testT3LiveRunsSayWhatTheyAreDoingAndWhenTheyWaitOnYou() async throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("t3-live-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let folder = home.appendingPathComponent(".t3/userdata", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let database = folder.appendingPathComponent("statev2.sqlite")
+        let now = Date()
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let stamp = { (ago: TimeInterval) in formatter.string(from: now.addingTimeInterval(-ago)) }
+        let setup = """
+        CREATE TABLE orchestration_v2_projection_messages (run_id TEXT, role TEXT, created_at TEXT, payload_json TEXT);
+        CREATE TABLE orchestration_v2_projection_provider_threads (thread_id TEXT, provider TEXT, updated_at TEXT, payload_json TEXT);
+        CREATE TABLE projection_projects (project_id TEXT, title TEXT, workspace_root TEXT);
+        CREATE TABLE orchestration_v2_projection_threads (thread_id TEXT, project_id TEXT, title TEXT, created_at TEXT, deleted_at TEXT);
+        CREATE TABLE orchestration_v2_projection_runs (run_id TEXT, thread_id TEXT, status TEXT, provider TEXT, requested_at TEXT, completed_at TEXT);
+        CREATE TABLE orchestration_v2_projection_turn_items (thread_id TEXT, run_id TEXT, ordinal INTEGER, type TEXT, status TEXT, updated_at TEXT, payload_json TEXT);
+        CREATE TABLE orchestration_v2_projection_runtime_requests (thread_id TEXT, kind TEXT, status TEXT, created_at TEXT);
+        INSERT INTO projection_projects VALUES ('p1', 'shop', '/Users/x/shop');
+        INSERT INTO orchestration_v2_projection_threads VALUES ('t1', 'p1', 'Fix checkout', '\(stamp(600))', NULL);
+        INSERT INTO orchestration_v2_projection_threads VALUES ('t2', 'p1', 'Ship it', '\(stamp(600))', NULL);
+        INSERT INTO orchestration_v2_projection_threads VALUES ('t3', 'p1', 'Gone quiet', '\(stamp(3000))', NULL);
+        INSERT INTO orchestration_v2_projection_runs VALUES ('r1', 't1', 'running', 'codex', '\(stamp(300))', NULL);
+        INSERT INTO orchestration_v2_projection_runs VALUES ('r2', 't2', 'running', 'claudeAgent', '\(stamp(300))', NULL);
+        INSERT INTO orchestration_v2_projection_runs VALUES ('r3', 't3', 'running', 'claudeAgent', '\(stamp(2400))', NULL);
+        INSERT INTO orchestration_v2_projection_turn_items VALUES ('t1', 'r1', 1, 'command_execution', 'completed', '\(stamp(200))', '{"input":"ls"}');
+        INSERT INTO orchestration_v2_projection_turn_items VALUES ('t1', 'r1', 2, 'file_change', 'running', '\(stamp(20))', '{"changes":[{"operation":"update","path":"/Users/x/shop/cart.ts"}]}');
+        INSERT INTO orchestration_v2_projection_turn_items VALUES ('t1', 'r1', 3, 'todo_list', 'running', '\(stamp(10))', '{}');
+        INSERT INTO orchestration_v2_projection_turn_items VALUES ('t2', 'r2', 1, 'reasoning', 'completed', '\(stamp(100))', '{}');
+        INSERT INTO orchestration_v2_projection_runtime_requests VALUES ('t2', 'command', 'pending', '\(stamp(90))');
+        INSERT INTO orchestration_v2_projection_runtime_requests VALUES ('t1', 'command', 'pending', '\(stamp(5000))');
+        INSERT INTO orchestration_v2_projection_turn_items VALUES ('t3', 'r3', 1, 'reasoning', 'completed', '\(stamp(1800))', '{}');
+        """
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+        process.arguments = [database.path, setup]
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0)
+
+        let sessions = await AgentActivityReader(home: home, isAlive: { _ in false }).sessions(now: now)
+        let byID = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0) })
+        let editing = try XCTUnwrap(byID["t3-t1"])
+        XCTAssertEqual(editing.activity, "Editing cart.ts", "the running step, not the todo list that never finishes")
+        XCTAssertNil(editing.waitingFor, "a request from before this run doesn't count")
+        XCTAssertEqual(try XCTUnwrap(byID["t3-t2"]).waitingFor, "needs your approval")
+
+        let rows = AgentBoard.rows(sessions: sessions, hook: [:], pending: [], now: now)
+        let state = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0.state) })
+        XCTAssertEqual(state["t3-t1"], .running)
+        XCTAssertEqual(state["t3-t2"], .waiting)
+        XCTAssertEqual(state["t3-t3"], .stuck, "nothing new for half an hour")
+    }
 }

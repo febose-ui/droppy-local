@@ -46,7 +46,7 @@ enum SnapshotRenderer {
         let agentsNow = Date()
         AgentMonitor.shared.seedForPreview([
             AgentSession(id: "a", tool: .t3, project: "droppy", task: "Make the notes page nicer",
-                         activity: "Via Claude", isWorking: true,
+                         activity: "Editing NotesView.swift", isWorking: true,
                          startedAt: agentsNow.addingTimeInterval(-6120), statusSince: agentsNow.addingTimeInterval(-252), via: .claude),
             AgentSession(id: "b", tool: .codex, project: "Eaon-Trading", task: "Write a test suite for the calendar bridge",
                          activity: "Running a command", isWorking: true,

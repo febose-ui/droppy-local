@@ -1,6 +1,6 @@
 # Agent board
 
-**Status 2026-11-11 16:02 — T3 rows show the real agent (Claude, stopped):** T3 Code threads wear Claude/Codex/OpenCode/Antigravity icons with a small T3 badge; the pill shows the underlying agent. Next: only if the owner asks.
+**Status 2026-11-11 16:22 — T3 rows are accurate (Claude, stopped):** T3 rows say what the run is doing from its current step ("Running swift test", "Editing cart.ts"), show "Needs your approval" / "Has a question for you" while T3 waits on the owner, and turn Stuck after 10 quiet minutes (a running command never counts as stuck). Next: only if the owner asks.
 
 ## NotchAgent vs Aria checklist (spec: docs/prompts/notchagent-aria-declutter.md)
 
@@ -30,6 +30,11 @@
 | --- | --- | --- | --- |
 
 ## Handoff log
+
+### 2026-11-11 16:22 — Claude (accurate T3 rows)
+- Did: `readT3` in `Services/AgentMonitor.swift` adds the live run's current turn item, an open runtime request (created since the run began) and its newest update (`t3LiveColumns`; falls back to the plain query if T3 lacks those tables, no retry after a timeout); `T3Step` in `Services/Agents/AgentStoreReaders.swift` turns items into words; `AgentSession.waitingFor`/`lastActivityAt`; `AgentBoard` maps them to Waiting and Stuck; `AgentListRow.doing` shows the waiting detail. Tests: `testT3StepsReadAsPlainWords`, `testT3WaitingAndQuietRunsShowWhatsReallyHappening`, `testT3LiveRunsSayWhatTheyAreDoingAndWhenTheyWaitOnYou`.
+- Verified: `swift test` / `swift test -c release` 205 tests each, 1 skipped, 0 failures; live read-only probe showed "Running cat" (Claude) and "Running pnpm exec" (Codex) for the two live threads, probe deleted; snapshots rendered; bundle built and relaunched (not installed).
+- Open: T3's status name for a still-open request wasn't observable (none open); any status outside resolved/cancelled/expired/rejected/completed counts as open.
 
 ### 2026-11-11 16:02 — Claude (T3 rows show the agent underneath)
 - Did: `AgentSession.via` + `AgentActivityReader.t3Tool` (`Services/AgentMonitor.swift`), `AgentRowModel.viaName` (`Services/Agents/AgentBoard.swift`), badge in `Views/IslandAgentsView.swift`, pill in `Views/IslandCompactPill.swift`; fixture in `Design/SnapshotRenderer.swift`; test `testT3ThreadsCarryTheAgentBehindThem`.

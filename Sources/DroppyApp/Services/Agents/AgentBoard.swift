@@ -82,9 +82,10 @@ enum AgentBoard {
             if let key, hooked != nil { used.insert(key) }
             let waiting = key.flatMap { waitingSince[$0] }
             let state: AgentDisplayState
-            if waiting != nil { state = .waiting }
+            if waiting != nil || session.waitingFor != nil { state = .waiting }
             else if session.failed || hooked?.state == .errored { state = .errored }
             else if session.isWorking, let hooked, now.timeIntervalSince(hooked.lastEventAt) >= stuckAfter { state = .stuck }
+            else if session.isWorking, let last = session.lastActivityAt, now.timeIntervalSince(last) >= stuckAfter { state = .stuck }
             else if session.isWorking { state = .running }
             else if now.timeIntervalSince(session.statusSince) < doneWindow { state = .done }
             else { state = .observing }
@@ -133,12 +134,17 @@ enum AgentBoard {
         }
     }
 
+    /// A hook's pending approval is ours to answer; otherwise the host's own words.
+    private static func waitingDetail(hooked: HookSession?, session: AgentSession) -> String {
+        hooked == nil ? (session.waitingFor ?? "needs approval") : "needs approval"
+    }
+
     private static func detail(_ state: AgentDisplayState, hooked: HookSession?, session: AgentSession, now: Date) -> String? {
         switch state {
-        case .waiting: return "needs approval"
+        case .waiting: return waitingDetail(hooked: hooked, session: session)
         case .running: return hooked?.activity ?? session.activity.map(lowercasedFirst)
         case .stuck:
-            let quiet = hooked.map { now.timeIntervalSince($0.lastEventAt) } ?? 0
+            let quiet = hooked.map { now.timeIntervalSince($0.lastEventAt) } ?? session.lastActivityAt.map { now.timeIntervalSince($0) } ?? 0
             return "quiet for \(islandTimeLeft(quiet))"
         case .done where session.stopped: return "stopped"
         default: return nil

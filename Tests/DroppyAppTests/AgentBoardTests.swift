@@ -87,4 +87,44 @@ final class AgentBoardTests: XCTestCase {
         XCTAssertEqual(row?.viaName, "Claude Code")
         XCTAssertEqual(row?.toolName, "T3 Code")
     }
+
+    func testT3StepsReadAsPlainWords() {
+        let step = { (type: String, title: String, input: String?, file: String?, op: String?) in
+            T3Step(type: type, status: "running", title: title, input: input, file: file, operation: op).activity
+        }
+        XCTAssertEqual(step("command_execution", "", "/bin/zsh -lc \"cd /Users/me/app && swift test 2>&1 | tail -5\"", nil, nil), "Running swift test")
+        XCTAssertEqual(step("command_execution", "", "FOO=1 /usr/bin/git status --short", nil, nil), "Running git status")
+        XCTAssertEqual(step("command_execution", "", "python3 /tmp/x.py", nil, nil), "Running python3")
+        XCTAssertEqual(step("file_change", "", nil, "/Users/me/app/NotesView.swift", "update"), "Editing NotesView.swift")
+        XCTAssertEqual(step("file_change", "", nil, "/Users/me/app/New.swift", "add"), "Creating New.swift")
+        XCTAssertEqual(step("dynamic_tool", "Read /Users/me/shots/notch.png", nil, nil, nil), "Reading notch.png")
+        XCTAssertEqual(step("dynamic_tool", "Grep TODO in /Users/me/app", nil, nil, nil), "Searching")
+        XCTAssertEqual(step("web_search", "", nil, nil, nil), "Searching the web")
+        XCTAssertEqual(step("assistant_message", "", nil, nil, nil), "Writing a reply")
+        XCTAssertEqual(step("reasoning", "", nil, nil, nil), "Thinking")
+        XCTAssertEqual(T3Step(type: "command_execution", status: "completed", input: "swift test").activity, "Thinking",
+                       "a finished step means the model is choosing the next one")
+        XCTAssertEqual(T3Step(json: #"{"type":"file_change","status":"running","file":"/a/b.swift","op":"update","at":"2026-11-11T16:11:29.544Z"}"#)?.activity,
+                       "Editing b.swift")
+    }
+
+    func testT3WaitingAndQuietRunsShowWhatsReallyHappening() {
+        let now = Date()
+        var asking = AgentSession(id: "t3-a", tool: .t3, project: "shop", task: "Ship it", activity: "Thinking",
+                                  isWorking: true, startedAt: now, statusSince: now)
+        asking.waitingFor = T3Step.waitingText("command")
+        let waiting = AgentBoard.rows(sessions: [asking], hook: [:], pending: [], now: now).first
+        XCTAssertEqual(waiting?.state, .waiting)
+        XCTAssertEqual(waiting.map { AgentListRow.doing($0) }, "Needs your approval")
+        XCTAssertEqual(T3Step.waitingText("user_input"), "has a question for you")
+
+        var quiet = AgentSession(id: "t3-q", tool: .t3, project: "shop", task: "Ship it", activity: "Thinking",
+                                 isWorking: true, startedAt: now, statusSince: now)
+        quiet.lastActivityAt = now.addingTimeInterval(-12 * 60)
+        let stuck = AgentBoard.rows(sessions: [quiet], hook: [:], pending: [], now: now).first
+        XCTAssertEqual(stuck?.state, .stuck)
+        XCTAssertEqual(stuck?.detail, "quiet for 12m")
+        quiet.lastActivityAt = now.addingTimeInterval(-60)
+        XCTAssertEqual(AgentBoard.rows(sessions: [quiet], hook: [:], pending: [], now: now).first?.state, .running)
+    }
 }

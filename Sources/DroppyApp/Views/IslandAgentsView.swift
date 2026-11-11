@@ -180,7 +180,7 @@ struct AgentOrb: View {
 
 /// One session as a soft card: the tool's tile, the task, a coloured dot with
 /// what it's doing in plain words, and how long. Clicking opens its app.
-private struct AgentListRow: View {
+struct AgentListRow: View {
     let row: AgentRowModel
     let now: Date
     let open: () -> Void
@@ -240,7 +240,10 @@ private struct AgentListRow: View {
     /// "Running a command", "Editing checkout.ts", "Waiting for you", "Done":
     /// the state's word only when the detail doesn't already say it.
     static func doing(_ row: AgentRowModel) -> String {
-        if row.state == .waiting { return "Waiting for you" }
+        if row.state == .waiting {
+            guard let detail = row.detail, !detail.isEmpty else { return "Waiting for you" }
+            return detail.prefix(1).uppercased() + detail.dropFirst()
+        }
         guard let detail = row.detail?.trimmingCharacters(in: .whitespaces), !detail.isEmpty,
               row.state == .running || row.state == .stuck || row.state == .errored
         else { return row.state == .observing ? "Idle" : row.state.label }

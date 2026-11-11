@@ -54,6 +54,10 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     /// The agent doing the work when another app hosts it: T3 Code runs
     /// Claude, Codex, OpenCode or Antigravity underneath.
     var via: Tool? = nil
+    /// Its host is waiting on you: "needs your approval", "has a question".
+    var waitingFor: String? = nil
+    /// When it last did anything (a step, a reply), for telling stuck from busy.
+    var lastActivityAt: Date? = nil
 }
 
 /// What the closed pill and the menu bar say: how many are working, and the
@@ -463,6 +467,12 @@ actor AgentActivityReader {
         let root: String?
         let prompt: String?
         let nativeID: String?
+        /// The live run's current step, packed as JSON by the query.
+        let item: String?
+        /// "command" or "user_input" while T3 waits on an answer from you.
+        let waiting: String?
+        /// The newest update to any of the live run's items.
+        let last: String?
     }
 
     private static let t3Finished: Set<String> = ["completed", "cancelled", "failed", "interrupted"]
@@ -495,6 +505,7 @@ actor AgentActivityReader {
             }
             let requested = Self.date(run.requested) ?? modified
             let project = run.project ?? run.root.map(Self.projectName) ?? "T3 Code"
+            let step = isWorking ? run.item.flatMap(T3Step.init(json:)) : nil
             return AgentSession(
                 id: "t3-\(run.id)",
                 tool: .t3,
@@ -502,7 +513,7 @@ actor AgentActivityReader {
                 // The thread's name says what the work is; the last message is
                 // often just "continue".
                 task: Self.t3Title(run.title, prompt: run.prompt) ?? "Working in \(project)",
-                activity: isWorking ? run.provider.map { "Via \(Self.t3Provider($0))" } : nil,
+                activity: isWorking ? (step?.activity ?? run.provider.map { "Via \(Self.t3Provider($0))" }) : nil,
                 isWorking: isWorking,
                 startedAt: Self.date(run.created) ?? requested,
                 statusSince: isWorking ? requested : (finishedAt ?? requested),
@@ -510,7 +521,11 @@ actor AgentActivityReader {
                 failed: run.status == "failed",
                 stopped: run.status == "interrupted" || run.status == "cancelled",
                 repoPath: run.root,
-                via: run.provider.flatMap(Self.t3Tool)
+                via: run.provider.flatMap(Self.t3Tool),
+                waitingFor: isWorking ? run.waiting.map(T3Step.waitingText) : nil,
+                // A long build or test run is busy, not stuck.
+                lastActivityAt: step?.type == "command_execution" && step?.status == "running"
+                    ? nil : (Self.date(run.last) ?? step?.at ?? requested)
             )
         }
     }
@@ -554,7 +569,30 @@ actor AgentActivityReader {
         return nil
     }
 
+    /// The live run's current step, open request and newest update. T3 added
+    /// these tables later than the rest; without them the plain run read still works.
+    private static let t3LiveColumns = """
+        CASE WHEN r.completed_at IS NULL THEN (SELECT json_object('type', i.type, 'status', i.status, \
+          'title', substr(coalesce(json_extract(i.payload_json, '$.title'), ''), 1, 200), \
+          'input', CASE WHEN json_type(i.payload_json, '$.input') = 'text' THEN substr(json_extract(i.payload_json, '$.input'), 1, 300) END, \
+          'file', coalesce(json_extract(i.payload_json, '$.changes[0].path'), json_extract(i.payload_json, '$.fileName')), \
+          'op', json_extract(i.payload_json, '$.changes[0].operation'), 'at', i.updated_at) \
+          FROM orchestration_v2_projection_turn_items i WHERE i.run_id = r.run_id AND i.type NOT IN ('todo_list', 'checkpoint', 'notification', 'system_notice') \
+          ORDER BY (i.status = 'running') DESC, i.ordinal DESC LIMIT 1) END AS item, \
+        CASE WHEN r.completed_at IS NULL THEN (SELECT q.kind FROM orchestration_v2_projection_runtime_requests q \
+          WHERE q.thread_id = r.thread_id AND q.created_at >= r.requested_at AND q.status NOT IN ('resolved', 'cancelled', 'expired', 'rejected', 'completed') \
+          ORDER BY q.created_at DESC LIMIT 1) END AS waiting, \
+        CASE WHEN r.completed_at IS NULL THEN (SELECT max(i.updated_at) FROM orchestration_v2_projection_turn_items i \
+          WHERE i.run_id = r.run_id) END AS last
+"""
+
     private static func readT3(_ database: URL, since: Date) -> [T3Run] {
+        if let runs = readT3(database, since: since, liveColumns: t3LiveColumns) { return runs }
+        return readT3(database, since: since, liveColumns: "NULL AS item, NULL AS waiting, NULL AS last") ?? []
+    }
+
+    /// nil when the query itself fails, so the caller can retry with less.
+    private static func readT3(_ database: URL, since: Date, liveColumns: String) -> [T3Run]? {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let query = """
@@ -563,7 +601,8 @@ actor AgentActivityReader {
         (SELECT json_extract(m.payload_json, '$.text') FROM orchestration_v2_projection_messages m \
          WHERE m.run_id = r.run_id AND m.role = 'user' ORDER BY m.created_at DESC LIMIT 1) AS prompt, \
         (SELECT json_extract(pt.payload_json, '$.nativeThreadRef.nativeId') FROM orchestration_v2_projection_provider_threads pt \
-         WHERE pt.thread_id = r.thread_id AND pt.provider = r.provider ORDER BY pt.updated_at DESC LIMIT 1) AS nativeID \
+         WHERE pt.thread_id = r.thread_id AND pt.provider = r.provider ORDER BY pt.updated_at DESC LIMIT 1) AS nativeID, \
+        \(liveColumns) \
         FROM orchestration_v2_projection_runs r \
         JOIN orchestration_v2_projection_threads t ON t.thread_id = r.thread_id \
         LEFT JOIN projection_projects p ON p.project_id = t.project_id \
@@ -583,7 +622,10 @@ actor AgentActivityReader {
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         stop.cancel()
-        guard process.terminationStatus == 0, !data.isEmpty else { return [] }
+        // Killed for being slow: don't spend another four seconds on the fallback.
+        if process.terminationReason == .uncaughtSignal { return [] }
+        guard process.terminationStatus == 0 else { return nil }
+        guard !data.isEmpty else { return [] }
         return (try? JSONDecoder().decode([T3Run].self, from: data)) ?? []
     }
 

@@ -212,3 +212,99 @@ enum AntigravityReader {
         return false
     }
 }
+
+/// What a T3 Code run is doing right now, from its newest turn item: T3 keeps
+/// one normalized list for every provider, so Claude, Codex and OpenCode
+/// threads read the same way. Commands are cut to their first words and
+/// redacted; paths become file names.
+struct T3Step: Equatable {
+    let type: String
+    let status: String
+    let title: String
+    let input: String?
+    let file: String?
+    let operation: String?
+    let at: Date?
+
+    init(type: String, status: String, title: String = "", input: String? = nil, file: String? = nil, operation: String? = nil, at: Date? = nil) {
+        self.type = type; self.status = status; self.title = title
+        self.input = input; self.file = file; self.operation = operation; self.at = at
+    }
+
+    init?(json: String) {
+        guard let data = json.data(using: .utf8),
+              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let type = object["type"] as? String else { return nil }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        self.init(type: type, status: object["status"] as? String ?? "", title: object["title"] as? String ?? "",
+                  input: object["input"] as? String, file: object["file"] as? String, operation: object["op"] as? String,
+                  at: (object["at"] as? String).flatMap { formatter.date(from: $0) })
+    }
+
+    /// "Running swift test", "Editing NotesView.swift", "Thinking".
+    var activity: String {
+        let running = status == "running"
+        switch type {
+        case "command_execution" where running:
+            return input.flatMap(Self.commandWords).map { "Running \($0)" } ?? "Running a command"
+        case "file_change" where running:
+            let name = file.map { URL(fileURLWithPath: $0).lastPathComponent }
+            let verb = operation == "add" ? "Creating" : operation == "delete" ? "Deleting" : "Editing"
+            return name.map { "\(verb) \($0)" } ?? "Editing files"
+        case "dynamic_tool" where running:
+            return Self.toolWords(title) ?? "Using a tool"
+        case "file_search" where running: return "Searching"
+        case "web_search" where running: return "Searching the web"
+        case "subagent" where running: return title.isEmpty ? "Running a subagent" : "Subagent: \(Self.shortTitle(title))"
+        case "assistant_message" where running: return "Writing a reply"
+        case "compaction" where running: return "Compacting its context"
+        default: return "Thinking"
+        }
+    }
+
+    static func waitingText(_ kind: String) -> String {
+        kind == "command" ? "needs your approval" : "has a question for you"
+    }
+
+    /// `/bin/zsh -lc "swift test 2>&1 | tail"` reads as "swift test".
+    static func commandWords(_ raw: String) -> String? {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let range = text.range(of: #"^(/bin/)?(ba|z)?sh\s+-l?c\s+"#, options: .regularExpression) {
+            text = String(text[range.upperBound...]).trimmingCharacters(in: CharacterSet(charactersIn: "\"' "))
+        }
+        // The first command of a chain, without leading `cd x &&` or env assignments.
+        let first = text.components(separatedBy: CharacterSet(charactersIn: "|;&\n")).map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty && !$0.hasPrefix("cd ") } ?? ""
+        let tokens = first.split(separator: " ").map(String.init).drop { $0.contains("=") && !$0.hasPrefix("-") }
+        guard let head = tokens.first else { return nil }
+        let name = URL(fileURLWithPath: head).lastPathComponent
+        guard !name.isEmpty else { return nil }
+        var words = [name]
+        if let next = tokens.dropFirst().first, next.count <= 16,
+           next.range(of: #"^[a-z][a-z0-9:_-]*$"#, options: .regularExpression) != nil {
+            words.append(next)
+        }
+        return SecretRedactor.redact(words.joined(separator: " "))
+    }
+
+    /// Claude's tool titles through T3: "Read /x/y/notch.png" → "Reading notch.png".
+    static func toolWords(_ title: String) -> String? {
+        let trimmed = title.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return nil }
+        let parts = trimmed.split(separator: " ", maxSplits: 1).map(String.init)
+        let verbs = ["Read": "Reading", "Edit": "Editing", "Write": "Writing", "MultiEdit": "Editing", "Grep": "Searching",
+                     "Glob": "Searching", "WebFetch": "Reading the web", "WebSearch": "Searching the web", "Task": "Running a subagent",
+                     "Agent": "Running a subagent", "TodoWrite": "Planning", "Skill": "Using a skill"]
+        guard let verb = verbs[parts[0]] else { return shortTitle(trimmed) }
+        if ["Searching", "Reading the web", "Searching the web", "Running a subagent", "Planning", "Using a skill"].contains(verb) { return verb }
+        guard parts.count > 1 else { return verb }
+        return "\(verb) \(URL(fileURLWithPath: parts[1]).lastPathComponent)"
+    }
+
+    /// Paths shortened to file names, cut to a row's length, secrets masked.
+    static func shortTitle(_ title: String) -> String {
+        let shortened = title.replacingOccurrences(of: #"(?:/[^/\s]+)+/([^/\s]+)"#, with: "$1", options: .regularExpression)
+        return SecretRedactor.redact(String(shortened.prefix(60)))
+    }
+}
