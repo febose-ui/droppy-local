@@ -1,0 +1,78 @@
+import AppKit
+import XCTest
+@testable import DroppyApp
+
+@MainActor
+final class ClipboardFileGroupTests: XCTestCase {
+    override func tearDown() { TestDefaults.removeAll(); super.tearDown() }
+
+    private func fixture() throws -> (URL, [URL]) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let urls = [folder.appendingPathComponent("first.txt"), folder.appendingPathComponent("second.txt")]
+        for url in urls { try Data(url.lastPathComponent.utf8).write(to: url) }
+        return (folder, urls)
+    }
+
+    func testCapturePersistsAndRecopiesEveryFileWithoutChangingOriginals() async throws {
+        let (folder, urls) = try fixture()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let defaults = TestDefaults.make().defaults
+        let board = TestDefaults.pasteboard()
+        let service = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: board)
+        board.clearContents(); XCTAssertTrue(board.writeObjects(urls as [NSURL]))
+        service.checkPasteboard()
+        for _ in 0..<300 where service.pendingCaptures > 0 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(service.pendingCaptures, 0)
+        let item = try XCTUnwrap(service.items.first)
+        XCTAssertEqual(item.fileURLs, urls)
+        XCTAssertEqual(item.previewText, "2 files")
+        service.searchQuery = "second.txt"
+        XCTAssertEqual(service.filteredItems.map(\.id), [item.id])
+        let restored = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: board)
+        XCTAssertEqual(restored.items.first?.fileURLs, urls)
+        restored.copyToClipboard(item)
+        XCTAssertEqual(board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], urls)
+        XCTAssertEqual(restored.items.first?.fileURLs, urls, "touching the clip must preserve the group")
+        for url in urls { XCTAssertEqual(try Data(contentsOf: url), Data(url.lastPathComponent.utf8)) }
+        XCTAssertTrue(ClipboardSync.shareable(restored.items).isEmpty, "file groups must not enter text sync")
+    }
+
+    func testGroupsSharingTheFirstFileDoNotDeduplicateEachOther() {
+        let service = ClipboardService(startMonitoring: false, defaults: TestDefaults.make().defaults, pasteboard: TestDefaults.pasteboard())
+        let first = ClipboardItem(type: .files, text: "/fixture/a", filePaths: ["/fixture/a", "/fixture/b"])
+        let second = ClipboardItem(type: .files, text: "/fixture/a", filePaths: ["/fixture/a", "/fixture/c"])
+        service.recordCapture(first)
+        service.recordCapture(second)
+        XCTAssertEqual(service.items.count, 2)
+        service.recordCapture(first)
+        XCTAssertEqual(service.items.count, 2)
+        service.removeItem(first)
+        XCTAssertEqual(service.items.map(\.filePaths), [second.filePaths])
+    }
+
+    func testMissingGroupMemberLeavesNamedClipboardUntouched() throws {
+        let (folder, urls) = try fixture()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let board = TestDefaults.pasteboard()
+        let service = ClipboardService(startMonitoring: false, defaults: TestDefaults.make().defaults, pasteboard: board)
+        let group = ClipboardItem(type: .files, text: urls[0].path, filePaths: urls.map(\.path))
+        try FileManager.default.removeItem(at: urls[1])
+        XCTAssertTrue(service.isMissing(group))
+        board.clearContents(); board.setString("keep fixture", forType: .string)
+        service.copyToClipboard(group)
+        XCTAssertEqual(board.string(forType: .string), "keep fixture")
+    }
+
+    func testLegacyFileEntryDecodesWithoutGroupAndNativeDragIncludesAllItems() throws {
+        let item = ClipboardItem(type: .files, text: "/fixture/a")
+        let data = try JSONEncoder().encode(item)
+        let decoded = try JSONDecoder().decode(ClipboardItem.self, from: data)
+        XCTAssertNil(decoded.filePaths)
+        XCTAssertEqual(decoded.fileURLs, [URL(fileURLWithPath: "/fixture/a")])
+        let urls = [URL(fileURLWithPath: "/fixture/a"), URL(fileURLWithPath: "/fixture/b")]
+        let dragging = TrayDragSource.SourceView.draggingItems(urls: urls, bounds: .init(x: 0, y: 0, width: 100, height: 100), image: NSImage(size: .init(width: 44, height: 44)))
+        XCTAssertEqual(dragging.compactMap { ($0.item as? NSURL).map { $0 as URL } }, urls)
+        XCTAssertEqual(TrayDragSource.activeDrags, 0, "building drag items must not start a drag")
+    }
+}

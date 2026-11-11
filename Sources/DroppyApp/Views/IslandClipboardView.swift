@@ -237,6 +237,7 @@ struct IslandClipboardView: View {
         .overlay(alignment: .bottom) {
             cardFooter(item, kind: kind, missing: missing, copied: copied, image: image, swatch: swatch)
         }
+        .overlay { groupDragOverlay(item) }
         .overlay(alignment: .top) { cardHeader(item, kind: kind, onArt: onArt) }
         .overlay {
             shape.strokeBorder(copied ? .white.opacity(0.9) : .white.opacity(item.isPinned ? 0.34 : 0.1), lineWidth: copied ? 2 : 1)
@@ -353,9 +354,9 @@ struct IslandClipboardView: View {
                 if let size = image.flatMap(ClipKind.pixelSize) { footerPill("\(size.width) \u{00D7} \(size.height)", strong: false) }
             } else if kind == .file {
                 HStack(spacing: 6) {
-                    Text((item.text as NSString).lastPathComponent).truncationMode(.middle)
+                    Text(item.previewText).truncationMode(.middle)
                     Spacer(minLength: 0)
-                    Text(ClipKind.fileKind(item.text))
+                    Text(item.fileURLs.count > 1 ? "Files" : ClipKind.fileKind(item.text))
                 }
                 .foregroundStyle(ink)
             } else {
@@ -388,8 +389,16 @@ struct IslandClipboardView: View {
     @ViewBuilder
     private func clipMenu(_ item: ClipboardItem) -> some View {
         if item.type == .files || item.type == .images {
-            Button("Quick Look") { FilePreviewWindow.shared.show(URL(fileURLWithPath: item.text)) }
-            ShareLink(item: URL(fileURLWithPath: item.text)) { Label("Share…", systemImage: "square.and.arrow.up") }
+            if item.fileURLs.count > 1 {
+                Menu("Quick Look") {
+                    ForEach(item.fileURLs.indices, id: \.self) { index in
+                        Button(item.fileURLs[index].lastPathComponent) { FilePreviewWindow.shared.show(item.fileURLs[index]) }
+                    }
+                }
+            } else {
+                Button("Quick Look") { FilePreviewWindow.shared.show(URL(fileURLWithPath: item.text)) }
+            }
+            ShareLink(items: item.fileURLs) { Label("Share…", systemImage: "square.and.arrow.up") }
             Divider()
         }
         Button(item.isPinned ? "Unpin" : "Pin") { clipboard.togglePin(item) }
@@ -422,6 +431,7 @@ struct IslandClipboardView: View {
                 .frame(width: 14)
 
             Text(item.previewText)
+                .overlay { groupDragOverlay(item) }
                 .font(item.type == .code ? Font.system(size: 9, design: .monospaced) : DroppyUI.font(9.5))
                 .foregroundStyle(missing ? DroppyUI.textTertiary : Color.white.opacity(0.9))
                 .lineLimit(1)
@@ -486,7 +496,15 @@ struct IslandClipboardView: View {
         }
     }
 
+    @ViewBuilder private func groupDragOverlay(_ item: ClipboardItem) -> some View {
+        if item.fileURLs.count > 1, !clipboard.isMissing(item) {
+            TrayDragSource(url: item.fileURLs[0], additionalURLs: Array(item.fileURLs.dropFirst()), onClick: { copy(item) }) {}
+        }
+    }
+
     private func dragProvider(for item: ClipboardItem) -> NSItemProvider {
+        // Groups use the native multi-item drag surface, never a one-file fallback.
+        if item.fileURLs.count > 1 { return NSItemProvider() }
         switch item.type {
         case .files, .images:
             return NSItemProvider(contentsOf: URL(fileURLWithPath: item.text)) ?? NSItemProvider()
@@ -499,7 +517,10 @@ struct IslandClipboardView: View {
 
     /// Copies the clip and flashes "Copied" on its row. A missing file can't be copied.
     private func copy(_ item: ClipboardItem) {
-        guard !clipboard.isMissing(item) else { return }
+        guard !clipboard.isMissing(item) else {
+            LiveActivityCenter.shared.announce("A file is missing. Check its location in Finder.", symbol: "doc.badge.ellipsis", tint: "#FF9F0A")
+            return
+        }
         clipboard.copyToClipboard(item)
         withAnimation(.easeOut(duration: 0.12)) { copiedID = item.id }
         Task { @MainActor in

@@ -23,11 +23,21 @@ public struct ClipboardItem: Identifiable, Codable, Equatable {
     public var sourceBundleID: String?
     /// A label of the user's, from the row's context menu.
     public var tag: String?
+    /// All URLs in a Finder copy. Absent in older saved entries and single files.
+    public let filePaths: [String]?
+    public var fileURLs: [URL] {
+        guard type == .files || type == .images else { return [] }
+        return (filePaths ?? [text]).map { URL(fileURLWithPath: $0) }
+    }
+
+    func hasSameContent(as other: ClipboardItem) -> Bool {
+        type == other.type && text == other.text && filePaths == other.filePaths
+    }
 
     /// Files and images keep their path in `text`; show just the name.
     public var previewText: String {
         switch type {
-        case .files, .images: detail == ClipboardService.copiedImageDetail ? "Image" : (text as NSString).lastPathComponent
+        case .files, .images: (filePaths?.count ?? 0) > 1 ? "\(filePaths!.count) files" : detail == ClipboardService.copiedImageDetail ? "Image" : (text as NSString).lastPathComponent
         default: text
         }
     }
@@ -55,7 +65,8 @@ public struct ClipboardItem: Identifiable, Codable, Equatable {
         isPinned: Bool = false,
         previewBase64: String? = nil,
         sourceBundleID: String? = nil,
-        tag: String? = nil
+        tag: String? = nil,
+        filePaths: [String]? = nil
     ) {
         self.id = id
         self.type = type
@@ -67,6 +78,7 @@ public struct ClipboardItem: Identifiable, Codable, Equatable {
         self.previewBase64 = previewBase64
         self.sourceBundleID = sourceBundleID
         self.tag = tag
+        self.filePaths = filePaths
     }
 }
 
@@ -93,6 +105,7 @@ public final class ClipboardService: ObservableObject {
     private struct PendingRemoval {
         let text: String
         let type: ClipboardItemType
+        let filePaths: [String]?
         let date: Date
     }
     private var pendingRemovals: [PendingRemoval] = []
@@ -147,6 +160,7 @@ public final class ClipboardService: ObservableObject {
         if !q.isEmpty {
             result = result.filter {
                 $0.text.lowercased().contains(q)
+                    || ($0.filePaths?.contains { $0.lowercased().contains(q) } ?? false)
                     || ($0.detail?.lowercased().contains(q) ?? false)
                     || ($0.tag?.lowercased().contains(q) ?? false)
             }
@@ -179,7 +193,7 @@ public final class ClipboardService: ObservableObject {
     }
 
     public func addItem(_ item: ClipboardItem) {
-        items.removeAll { $0.text == item.text && $0.type == item.type }
+        items.removeAll { $0.hasSameContent(as: item) }
         items.insert(item, at: 0)
         trim()
         saveItems()
@@ -196,7 +210,7 @@ public final class ClipboardService: ObservableObject {
 
     /// A file or image clip whose file has been moved or deleted since it was added.
     public func isMissing(_ item: ClipboardItem) -> Bool {
-        (item.type == .files || item.type == .images) && !FileManager.default.fileExists(atPath: item.text)
+        item.fileURLs.contains { !FileManager.default.fileExists(atPath: $0.path) }
     }
 
     /// Drops clips older than the Settings window's "Keep entries for". Pinned
@@ -243,7 +257,7 @@ public final class ClipboardService: ObservableObject {
     }
 
     public func removeItem(_ item: ClipboardItem) {
-        if pendingCaptures > 0 { pendingRemovals.append(PendingRemoval(text: item.text, type: item.type, date: Date())) }
+        if pendingCaptures > 0 { pendingRemovals.append(PendingRemoval(text: item.text, type: item.type, filePaths: item.filePaths, date: Date())) }
         items.removeAll { $0.id == item.id }
         deleteOwnImage(item)
         saveItems()
@@ -260,9 +274,14 @@ public final class ClipboardService: ObservableObject {
     }
 
     public func copyToClipboard(_ item: ClipboardItem) {
+        // A missing group member must not silently replace the clipboard with
+        // a subset of the original copy.
+        if item.fileURLs.count > 1, isMissing(item) { return }
         pasteboard.clearContents()
         let isFile = item.type == .files || item.type == .images
-        if isFile, FileManager.default.fileExists(atPath: item.text) {
+        if item.fileURLs.count > 1 {
+            pasteboard.writeObjects(item.fileURLs as [NSURL])
+        } else if isFile, FileManager.default.fileExists(atPath: item.text) {
             let url = URL(fileURLWithPath: item.text)
             if item.type == .images, let image = NSImage(contentsOf: url) {
                 pasteboard.writeObjects([url as NSURL, image])
@@ -283,7 +302,7 @@ public final class ClipboardService: ObservableObject {
     private func touched(_ item: ClipboardItem, date: Date = Date()) -> ClipboardItem {
         ClipboardItem(id: item.id, type: item.type, text: item.text, detail: item.detail,
                       date: date, isStarred: item.isStarred, isPinned: item.isPinned,
-                      previewBase64: item.previewBase64, sourceBundleID: item.sourceBundleID, tag: item.tag)
+                      previewBase64: item.previewBase64, sourceBundleID: item.sourceBundleID, tag: item.tag, filePaths: item.filePaths)
     }
 
     /// Only files this service wrote; a clip of the user's own file is theirs.
@@ -341,15 +360,15 @@ public final class ClipboardService: ObservableObject {
             let captured = await reader.read(name: name, expectedCount: count, skipping: skip, folder: folder, generation: generation)
             guard self.captureGeneration == generation, let captured else { return }
             guard !self.pendingRemovals.contains(where: {
-                $0.text == captured.text && $0.type == captured.type && date <= $0.date
+                $0.text == captured.text && $0.type == captured.type && $0.filePaths == captured.filePaths && date <= $0.date
             }) else { return }
             self.recordCapture(ClipboardItem(type: captured.type, text: captured.text, detail: captured.detail,
-                                      date: date, sourceBundleID: source))
+                                      date: date, sourceBundleID: source, filePaths: captured.filePaths))
         }
     }
 
     func recordCapture(_ newItem: ClipboardItem) {
-        if let existingIdx = items.firstIndex(where: { $0.text == newItem.text && $0.type == newItem.type }) {
+        if let existingIdx = items.firstIndex(where: { $0.hasSameContent(as: newItem) }) {
             // "Reject duplicates" leaves the saved entry where it is.
             if defaults.bool(forKey: SettingsKey.rejectDuplicates) { return }
             let previous = items.remove(at: existingIdx)

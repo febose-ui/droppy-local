@@ -95,20 +95,26 @@ struct TrayDragSource: NSViewRepresentable {
     @MainActor static var activeDrags = 0
 
     let url: URL
+    var additionalURLs: [URL] = []
+    var onClick: (() -> Void)? = nil
     let onDelivered: () -> Void
 
     func makeNSView(context: Context) -> SourceView { SourceView() }
 
     func updateNSView(_ view: SourceView, context: Context) {
         view.url = url
+        view.additionalURLs = additionalURLs
+        view.onClick = onClick
         view.setAccessibilityRole(.button)
-        view.setAccessibilityLabel("Preview " + url.lastPathComponent)
+        view.setAccessibilityLabel(additionalURLs.isEmpty ? "Preview " + url.lastPathComponent : "Copy \(additionalURLs.count + 1) files")
         view.setAccessibilityHelp("Press Space for Quick Look. Drag to copy this file.")
         view.onDelivered = onDelivered
     }
 
     final class SourceView: NSView, NSDraggingSource {
         var url: URL?
+        var additionalURLs: [URL] = []
+        var onClick: (() -> Void)?
         var onDelivered: (() -> Void)?
         private var mouseDown: NSEvent?
         /// The island can collapse mid-drag; stay alive to hear how it ended.
@@ -121,11 +127,18 @@ struct TrayDragSource: NSViewRepresentable {
             window?.makeFirstResponder(self)
             mouseDown = event
         }
+        override func mouseUp(with event: NSEvent) {
+            let clicked = mouseDown != nil && bounds.contains(convert(event.locationInWindow, from: nil))
+            mouseDown = nil
+            if clicked { onClick?() }
+        }
         override func keyDown(with event: NSEvent) {
-            if event.keyCode == 49, let url { FilePreviewWindow.shared.show(url) }
+            if event.keyCode == 36, let onClick { onClick() }
+            else if event.keyCode == 49, let url { FilePreviewWindow.shared.show(url) }
             else { super.keyDown(with: event) }
         }
         override func accessibilityPerformPress() -> Bool {
+            if let onClick { onClick(); return true }
             guard let url else { return false }
             FilePreviewWindow.shared.show(url)
             return true
@@ -136,14 +149,20 @@ struct TrayDragSource: NSViewRepresentable {
                   hypot(event.locationInWindow.x - start.locationInWindow.x,
                         event.locationInWindow.y - start.locationInWindow.y) > 3 else { return }
             mouseDown = nil
-            let item = NSDraggingItem(pasteboardWriter: url as NSURL)
-            item.setDraggingFrame(
-                NSRect(x: (bounds.width - 44) / 2, y: bounds.height - 48, width: 44, height: 44),
-                contents: NSWorkspace.shared.icon(forFile: url.path)
-            )
+            let items = Self.draggingItems(urls: [url] + additionalURLs, bounds: bounds,
+                image: NSWorkspace.shared.icon(forFile: url.path))
             keepAlive = self
             TrayDragSource.activeDrags += 1
-            beginDraggingSession(with: [item], event: event, source: self)
+            let session = beginDraggingSession(with: items, event: event, source: self)
+            if items.count > 1 { session.draggingFormation = .stack }
+        }
+
+        static func draggingItems(urls: [URL], bounds: NSRect, image: NSImage) -> [NSDraggingItem] {
+            urls.map { url in
+                let item = NSDraggingItem(pasteboardWriter: url as NSURL)
+                item.setDraggingFrame(NSRect(x: (bounds.width - 44) / 2, y: bounds.height - 48, width: 44, height: 44), contents: image)
+                return item
+            }
         }
 
         func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {

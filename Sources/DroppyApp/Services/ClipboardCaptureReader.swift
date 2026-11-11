@@ -10,6 +10,10 @@ actor ClipboardCaptureReader {
         let type: ClipboardItemType
         let text: String
         let detail: String
+        let filePaths: [String]?
+        init(type: ClipboardItemType, text: String, detail: String, filePaths: [String]? = nil) {
+            self.type = type; self.text = text; self.detail = detail; self.filePaths = filePaths
+        }
     }
     private var minimumGeneration: UInt64 = 0
 
@@ -33,8 +37,9 @@ actor ClipboardCaptureReader {
                let first = urls.first {
                 let isImage = (try? first.resourceValues(forKeys: [.contentTypeKey]).contentType)?.conforms(to: .image) ?? false
                 guard board.changeCount == expectedCount else { return nil }
-                return Capture(type: isImage ? .images : .files, text: first.path,
-                               detail: urls.count > 1 ? "\(urls.count) files" : "Copied file")
+                return Capture(type: urls.count == 1 && isImage ? .images : .files, text: first.path,
+                               detail: urls.count > 1 ? "\(urls.count) files" : "Copied file",
+                               filePaths: urls.count > 1 ? urls.map(\.path) : nil)
             }
             if let string = board.string(forType: .string), !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 guard board.changeCount == expectedCount else { return nil }
