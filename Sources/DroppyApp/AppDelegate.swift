@@ -64,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             AgentHub.shared.attach(LapRecorder())
             AgentHub.shared.startServer()
             startAwayWatch()
+            startOverlapWatch()
         }
         LyricsService.shared.start()
         NotificationCenter.default.addObserver(
@@ -213,6 +214,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let any = CGEventType(rawValue: ~0) ?? .null
             let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: any)
             onMain { AgentHub.shared.noteIdle(idle) }
+        }
+        timer.tolerance = 15
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    /// Every minute while two or more agents are about: reads their logs and
+    /// `git status` for files both edited (Aria's overlap warning), off the UI.
+    private func startOverlapWatch() {
+        let timer = Timer(timeInterval: 60, repeats: true) { _ in
+            onMain {
+                let monitored = AgentMonitor.shared.sessions
+                guard monitored.count + AgentHub.shared.sessions.count >= 2 else {
+                    AgentHub.shared.noteObservedOverlaps([])
+                    return
+                }
+                let known = Set(AgentHub.shared.sessions.keys.map { $0.lowercased() })
+                Task.detached(priority: .utility) {
+                    let now = Date()
+                    let laps = await SessionLapReader.shared.laps(since: now.addingTimeInterval(-GitOverlapDetector.window), now: now,
+                                                                  hidden: LapPrivacy.hiddenFolders())
+                    let found = GitOverlapDetector.overlaps(laps: laps, now: now, dirty: GitOverlapDetector.gitDirty) { lap in
+                        let bare = lap.id.split(separator: "-", maxSplits: 1).last.map(String.init) ?? lap.id
+                        return known.contains(bare.lowercased()) ? bare : lap.id
+                    }
+                    await MainActor.run { AgentHub.shared.noteObservedOverlaps(found) }
+                }
+            }
         }
         timer.tolerance = 15
         RunLoop.main.add(timer, forMode: .common)

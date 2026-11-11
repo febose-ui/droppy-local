@@ -45,6 +45,8 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     var failed: Bool = false
     /// Its last run was interrupted or cancelled rather than finished.
     var stopped: Bool = false
+    /// The folder it works in, when its record says.
+    var repoPath: String? = nil
 }
 
 /// What the closed pill and the menu bar say: how many are working, and the
@@ -198,6 +200,7 @@ actor AgentActivityReader {
         var statusSince: Date?
         var startedAt: Date?
         var project: String?
+        var cwd: String?
     }
 
     private struct ClaudeRecord: Decodable {
@@ -241,7 +244,8 @@ actor AgentActivityReader {
         if !AppRuntime.isIsolated, home == AppRuntime.home, !tools.isDisjoint(with: [.gemini, .cursor, .copilot]) {
             observed = processScanner.sessions(from: ProcessAgentScanner.liveProcesses(), now: now, tools: tools)
         }
-        return Self.uniqueSessions(observed + (tools.contains(.claude) ? claudeSessions() : []) + (tools.contains(.codex) ? codexSessions(now: now) : []) + (tools.contains(.t3) ? t3Sessions(now: now) : []) + grok).sorted {
+        let hidden = LapPrivacy.hiddenFolders()
+        return Self.uniqueSessions(observed + (tools.contains(.claude) ? claudeSessions() : []) + (tools.contains(.codex) ? codexSessions(now: now) : []) + (tools.contains(.t3) ? t3Sessions(now: now) : []) + grok).filter { session in session.repoPath.map { !LapPrivacy.isHidden($0, hidden: hidden) } ?? true }.sorted {
             if $0.isWorking != $1.isWorking { return $0.isWorking }
             if $0.statusSince != $1.statusSince { return $0.statusSince > $1.statusSince }
             return $0.id < $1.id
@@ -287,7 +291,8 @@ actor AgentActivityReader {
                     startedAt: startedAt,
                     statusSince: record.statusUpdatedAt.map { Date(timeIntervalSince1970: $0 / 1000) } ?? startedAt,
                     nativeSessionID: record.sessionId.lowercased(),
-                    processID: record.pid
+                    processID: record.pid,
+                    repoPath: record.cwd
                 )
             }
     }
@@ -350,7 +355,7 @@ actor AgentActivityReader {
                       now.timeIntervalSince(modified) < Self.codexQuietLimit else { return nil }
 
                 var digest = self.digest(of: file, using: Self.readCodexTail)
-                if digest.project == nil || digest.startedAt == nil { fillCodexHeader(of: file, into: &digest) }
+                if digest.project == nil || digest.startedAt == nil || digest.cwd == nil { fillCodexHeader(of: file, into: &digest) }
                 let project = digest.project ?? "Codex"
                 let startedAt = digest.startedAt ?? modified
 
@@ -363,7 +368,8 @@ actor AgentActivityReader {
                     isWorking: digest.isWorking,
                     startedAt: startedAt,
                     statusSince: digest.statusSince ?? modified,
-                    nativeSessionID: UUID(uuidString: String(file.deletingPathExtension().lastPathComponent.suffix(36)))?.uuidString.lowercased()
+                    nativeSessionID: UUID(uuidString: String(file.deletingPathExtension().lastPathComponent.suffix(36)))?.uuidString.lowercased(),
+                    repoPath: digest.cwd
                 )
             }
         }
@@ -411,7 +417,7 @@ actor AgentActivityReader {
               let first = head.split(separator: UInt8(ascii: "\n"), maxSplits: 1, omittingEmptySubsequences: true).first,
               let object = try? JSONSerialization.jsonObject(with: Data(first)) as? [String: Any],
               let payload = object["payload"] as? [String: Any] else { return }
-        if let cwd = payload["cwd"] as? String { digest.project = Self.projectName(cwd) }
+        if let cwd = payload["cwd"] as? String { digest.project = Self.projectName(cwd); digest.cwd = cwd }
         digest.startedAt = Self.date(payload["timestamp"]) ?? Self.date(object["timestamp"])
     }
 
@@ -474,7 +480,8 @@ actor AgentActivityReader {
                 statusSince: isWorking ? requested : (finishedAt ?? requested),
                 nativeSessionID: run.nativeID,
                 failed: run.status == "failed",
-                stopped: run.status == "interrupted" || run.status == "cancelled"
+                stopped: run.status == "interrupted" || run.status == "cancelled",
+                repoPath: run.root
             )
         }
     }

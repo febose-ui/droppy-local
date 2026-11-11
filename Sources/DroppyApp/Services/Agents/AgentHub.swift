@@ -73,6 +73,10 @@ struct AgentOverlap: Identifiable, Equatable {
     let date: Date
     /// The agent that edited it last: the one Hold asks to stand off.
     var latest: String? = nil
+    /// Found from logs and `git status` rather than the hook.
+    var observed = false
+    /// Display names by agent id, for agents the hook doesn't know.
+    var names: [String: String] = [:]
     var id: String { file }
 }
 
@@ -95,7 +99,11 @@ struct SteerReceipt: Equatable {
 /// person; steers wait here for the agent's next hook event.
 @MainActor
 final class AgentHub: ObservableObject {
-    static let shared = AgentHub()
+    static let shared: AgentHub = {
+        let hub = AgentHub()
+        hub.awayLogReader = { since in await SessionLapReader.shared.laps(since: since, hidden: LapPrivacy.hiddenFolders()) }
+        return hub
+    }()
 
     @Published private(set) var pending: [PendingApproval] = []
     @Published private(set) var sessions: [String: HookSession] = [:]
@@ -196,18 +204,55 @@ final class AgentHub: ObservableObject {
         } else if idle < 30, let start = awayStart {
             awayStart = nil
             let waiting = pending.map(\.request.agentType.displayName)
-            if let summary = AwaySummary.make(sessions: Array(sessions.values), pending: pending.count, since: start, now: date, waitingAgents: waiting) {
-                awaySummary = summary
-                LiveActivityCenter.shared.post("agents-away", symbol: "moon.zzz.fill", tint: "#64D2FF",
-                                               title: "While you were gone", detail: summary.headline, duration: 6)
+            let hooked = AwaySummary.make(sessions: Array(sessions.values), pending: pending.count, since: start, now: date, waitingAgents: waiting)
+            if let hooked { publishAway(hooked) }
+            guard let readLogs = awayLogReader else { return }
+            // Sessions without the hook, from their logs: what ran and shipped.
+            let known = Set(sessions.keys.map { $0.lowercased() })
+            let pendingCount = pending.count
+            Task { @MainActor [weak self] in
+                let laps = await readLogs(start).filter { lap in
+                    let bare = lap.id.split(separator: "-", maxSplits: 1).last.map(String.init) ?? lap.id
+                    return !known.contains(bare.lowercased())
+                }
+                let extra = AwaySummary.lines(fromLaps: laps, since: start, now: date)
+                guard let self, !extra.isEmpty,
+                      let summary = AwaySummary.merged(hooked, extra: extra, pending: pendingCount, since: start, now: date, waitingAgents: waiting)
+                else { return }
+                self.publishAway(summary)
             }
         }
     }
 
 
+    /// Reads laps from session logs for the away summary; nil in tests.
+    var awayLogReader: ((Date) async -> [Lap])?
+
+    private func publishAway(_ summary: AwaySummary) {
+        awaySummary = summary
+        LiveActivityCenter.shared.post("agents-away", symbol: "moon.zzz.fill", tint: "#9DB6FF",
+                                       title: "While you were gone", detail: summary.headline, duration: 6)
+    }
+
     // MARK: Incoming
 
+    /// Folders that are never tracked (Settings › Privacy).
+    var hiddenFolders: () -> [String] = { LapPrivacy.hiddenFolders() }
+
     func handle(_ message: AgentMessage, connection: AgentConnection?) {
+        // A hidden folder is never tracked: no session, no steps, no laps. Its
+        // approvals go back to the agent's own prompt, never allowed silently.
+        if let repo = message.repoPath, LapPrivacy.isHidden(repo, hidden: hiddenFolders()) {
+            switch message {
+            case .approvalRequest(let request):
+                connection?.reply(.approvalDecision(ApprovalDecision(requestId: request.requestId, decision: .ask)))
+            case .register, .telemetry:
+                connection?.reply(.ack(AgentAck(steer: nil)))
+            default:
+                connection?.close()
+            }
+            return
+        }
         switch message {
         case .register(let registration):
             touch(registration.agentId, kind: registration.agentType, repo: registration.repoPath, pid: registration.pid)
@@ -305,7 +350,11 @@ final class AgentHub: ObservableObject {
 
     func dismissOverlap(_ file: String) {
         overlaps.removeAll { $0.file == file }
+        dismissed.insert(file)
     }
+
+    /// Files whose overlap warning was dismissed; git-found ones stay quiet.
+    private var dismissed: Set<String> = []
 
     /// Whether Hold can reach the agent that edited the file last.
     func canHold(_ overlap: AgentOverlap) -> Bool {
@@ -336,6 +385,63 @@ final class AgentHub: ObservableObject {
         }
         dismissOverlap(overlap.file)
         confirmation = HubConfirmation(text: "Claimed \(name) \u{00B7} \(agents.count == 1 ? "1 agent" : "\(agents.count) agents") will leave it alone", date: now())
+    }
+
+    // MARK: Stop everything
+
+    /// Every agent Droppy is tracking that can be stopped: waiting approvals
+    /// (denied), steerable hook sessions (told to stop) and running agents
+    /// with a process (interrupted with SIGINT, as Ctrl-C would).
+    struct StopPlan: Equatable {
+        var approvals: Int
+        var steers: [String]
+        var processes: [Int32]
+        var unreachable: [String]
+        var total: Int { approvals + Set(steers).count + processes.count }
+    }
+
+    func stopPlan(sessions monitored: [AgentSession]) -> StopPlan {
+        let waitingAgents = Set(pending.map(\.request.agentId))
+        let steers = sessions.values
+            .filter { $0.kind.canSteer && $0.state == .running && !waitingAgents.contains($0.id) }
+            .map(\.id)
+        let hookedNative = Set(sessions.keys.map { $0.lowercased() })
+        var processes: [Int32] = []
+        var unreachable: [String] = []
+        for session in monitored where session.isWorking && session.processID != getpid() {
+            if let pid = session.processID, pid > 1 {
+                processes.append(pid)
+            } else if session.nativeSessionID.map({ !hookedNative.contains($0) }) ?? true {
+                unreachable.append("\(session.tool.rawValue) in \(session.project)")
+            }
+        }
+        return StopPlan(approvals: pending.count, steers: steers, processes: Array(Set(processes)).sorted(), unreachable: unreachable)
+    }
+
+    /// Carries out `plan`. `signal` is injectable for tests.
+    @discardableResult
+    func stopEverything(_ plan: StopPlan, signal: (Int32) -> Bool = { kill($0, SIGINT) == 0 }) -> Int {
+        let message = "Stopped from Droppy. Stop what you're doing and wait for the user."
+        for item in pending { decide(item.id, .deny, message: message) }
+        for id in Set(plan.steers) { steer(id, text: message) }
+        let interrupted = plan.processes.filter(signal).count
+        let stopped = plan.approvals + Set(plan.steers).count + interrupted
+        var text = "Stopped \(stopped) \u{00B7} everything Droppy is tracking"
+        if !plan.unreachable.isEmpty { text += " \u{00B7} \(plan.unreachable.count) can't be reached" }
+        confirmation = HubConfirmation(text: text, date: now())
+        return stopped
+    }
+
+    // MARK: Overlaps from git
+
+    /// Overlaps found by reading session logs against `git status`: replaces
+    /// the previous batch, keeps the ones the hook saw.
+    func noteObservedOverlaps(_ found: [AgentOverlap]) {
+        let date = now()
+        overlaps.removeAll { $0.observed || date.timeIntervalSince($0.date) >= Self.overlapWindow }
+        for overlap in found where !overlaps.contains(where: { $0.file == overlap.file }) && !dismissed.contains(overlap.file) {
+            overlaps.append(overlap)
+        }
     }
 
     func removeRule(_ rule: AlwaysAllowRule) {

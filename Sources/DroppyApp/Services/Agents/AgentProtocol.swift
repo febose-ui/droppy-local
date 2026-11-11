@@ -127,6 +127,16 @@ enum AgentMessage: Equatable, Sendable {
     case steer(SteerCommand)
     case ack(AgentAck)
 
+    /// The repository a message is about, when it names one.
+    var repoPath: String? {
+        switch self {
+        case .register(let value): value.repoPath
+        case .telemetry(let value): value.repoPath
+        case .approvalRequest(let value): value.repoPath
+        default: nil
+        }
+    }
+
     var typeName: String {
         switch self {
         case .register: "register"

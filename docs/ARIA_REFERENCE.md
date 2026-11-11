@@ -53,8 +53,8 @@ page. Comparison images live outside the repo.
 | 4 | Replay | Done |
 | 5 | Laps | Done (see notes) |
 | 6 | Ask with receipts | Not started |
-| 7 | While you were gone | Not started |
-| 8 | Safety: overlap from git, Stop everything, hidden folders, export/delete | Not started |
+| 7 | While you were gone | Done (see notes) |
+| 8 | Safety: overlap from git, Stop everything, hidden folders, export/delete | Done (see notes) |
 | 9 | Rest of the notch tidy | Not started |
 
 ### 1–4 notes
@@ -96,6 +96,32 @@ page. Comparison images live outside the repo.
 - `DroppyApp --lap-report` prints today's cards from real logs (read-only).
 - Differences left: Aria lists Cursor, Amp and "Apps" as capture sources and
   has history import; Droppy reads Claude Code, Codex, the hook and git only.
+
+### 7 notes
+- After 10 idle minutes, coming back shows a "WHILE YOU WERE GONE · 42M" card
+  in sentences ("Codex shipped 1 commit in shop: Fix the billing bug. Claude
+  Code needs your approval.") with RAN / SHIPPED / WAITING counts, plus a Live
+  Activity on the pill. Hooked sessions come first; sessions read from logs are
+  added a moment later (`AgentHub.awayLogReader`, `AwaySummary.lines(fromLaps:)`).
+
+### 8 notes
+- Overlap from git: every minute while two or more agents are about,
+  `GitOverlapDetector` reads the last 30 minutes of session logs; a file edited
+  by two sessions in one repo that `git status` still shows changed raises
+  "OVERLAP · SRC/CHECKOUT.TS · Two agents on the same file · review before
+  continuing" with Message / Claim / Hold (Hold and Claim only reach hooked
+  Claude Code and Codex). Dismissed files stay quiet.
+- Stop everything: a quiet "■ STOP EVERYTHING" under the list while anything
+  runs or waits; it asks first ("Stop 3 agents? 1 can't be reached"), then
+  denies waiting approvals, tells hooked agents to stop, and sends SIGINT (like
+  Ctrl-C) to running agents with a known process. Never Droppy itself; idle
+  agents are left alone.
+- Hidden folders (Settings › Live Activities › Agent privacy): no rows, laps,
+  overlaps or replay; their approvals are handed back to the agent's own
+  prompt, never allowed. Export all lap data (30 days, full replay, masked
+  JSON) and Delete all lap data (database and edits; agents' own logs stay).
+- Every page's content scrolls inside the one fixed height; the approval card
+  comes first.
 
 ## Later (not built on purpose)
 

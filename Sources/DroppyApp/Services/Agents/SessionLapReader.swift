@@ -32,6 +32,7 @@ enum LapBuilder {
         var sinceCommit = Set<String>()
         var commits: [String] = []
         var steps: [Lap.Step] = []
+        var edited: [String: Date] = [:]
 
         for (index, event) in events.enumerated() {
             if index > 0, !event.isPrompt {
@@ -59,6 +60,7 @@ enum LapBuilder {
                     steps.append(.init(kind: failed ? .failed : .ran, text: failed ? "Failed: \(shown)" : "Ran \(shown)", date: event.date, exitCode: exitCode))
                 }
             case .edit(let paths):
+                for path in paths { edited[path] = event.date }
                 files.formUnion(paths)
                 sinceCommit.formUnion(paths)
                 let names = paths.map { ($0 as NSString).lastPathComponent }
@@ -79,7 +81,8 @@ enum LapBuilder {
             handsOnSeconds: nil,
             stepIns: stepIns, commits: commits, filesModified: files.count,
             steps: Array(steps.suffix(HookSession.maxSteps)),
-            source: source
+            source: source,
+            editedPaths: edited
         )
     }
 

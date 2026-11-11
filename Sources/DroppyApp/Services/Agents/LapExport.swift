@@ -11,6 +11,8 @@ struct AwaySummary: Equatable, Sendable {
         let steps: Int
         let commits: Int
         let failures: Int
+        /// What the work was, when known: "Codex shipped 1 commit in shop: Fix billing."
+        var task: String? = nil
     }
 
     let since: Date
@@ -32,7 +34,10 @@ struct AwaySummary: Equatable, Sendable {
     /// "Codex shipped 1 commit in shop. Claude Code needs your approval."
     var sentences: String {
         var out = lines.prefix(3).map { line -> String in
-            if line.commits > 0 { return "\(line.agent) shipped \(line.commits) commit\(line.commits == 1 ? "" : "s") in \(line.project)." }
+            if line.commits > 0 {
+                let what = line.task.map { ": \($0.prefix(60))" } ?? ""
+                return "\(line.agent) shipped \(line.commits) commit\(line.commits == 1 ? "" : "s") in \(line.project)\(what)."
+            }
             if line.failures > 0 { return "\(line.agent) hit \(line.failures) failure\(line.failures == 1 ? "" : "s") in \(line.project)." }
             return "\(line.agent) worked in \(line.project) (\(line.steps) step\(line.steps == 1 ? "" : "s"))."
         }
@@ -44,6 +49,24 @@ struct AwaySummary: Equatable, Sendable {
             out.append(names.count == 1 ? "\(names[0]) has \(waiting) approvals waiting." : "\(waiting) approvals are waiting.")
         }
         return out.joined(separator: " ")
+    }
+
+    /// Lines for sessions read from logs: what each did between `since` and `now`.
+    static func lines(fromLaps laps: [Lap], since: Date, now: Date) -> [Line] {
+        laps.compactMap { lap -> Line? in
+            let steps = lap.steps.filter { $0.date >= since && $0.date <= now && $0.kind != .prompt && $0.kind != .steered }
+            guard !steps.isEmpty else { return nil }
+            return Line(agent: lap.kind.displayName, project: lap.project, steps: steps.count,
+                        commits: steps.filter { $0.kind == .committed }.count,
+                        failures: steps.filter { $0.kind == .failed }.count, task: lap.task)
+        }
+    }
+
+    /// Adds `extra` lines to a summary (or makes one), most shipped first.
+    static func merged(_ summary: AwaySummary?, extra: [Line], pending: Int, since: Date, now: Date, waitingAgents: [String]) -> AwaySummary? {
+        let lines = ((summary?.lines ?? []) + extra).sorted { ($0.commits, $0.steps, $0.project) > ($1.commits, $1.steps, $1.project) }
+        guard !lines.isEmpty || pending > 0 else { return nil }
+        return AwaySummary(since: since, until: now, lines: lines, waiting: pending, waitingAgents: waitingAgents)
     }
 
     /// Nil when nothing happened and nothing waits.

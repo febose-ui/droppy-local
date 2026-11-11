@@ -92,57 +92,65 @@ struct IslandAgentsView: View {
     }
 
     @ViewBuilder
+    /// Everything scrolls inside the page's one fixed height, approval first
+    /// in view; only Stop everything stays pinned at the bottom.
     private func list(_ rows: [AgentRowModel], now: Date) -> some View {
-        VStack(spacing: 8) {
-            if let away = hub.awaySummary {
-                AwayBanner(summary: away) { withAnimation { hub.awaySummary = nil } }
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            ForEach(hub.overlaps.prefix(1)) {
-                OverlapBanner(overlap: $0, rows: rows) { id in
-                    withAnimation(.snappy(duration: 0.22)) { openRowID = id }
-                }
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if hub.pending.isEmpty, let done = hub.confirmation, now.timeIntervalSince(done.date) < HubConfirmation.shownFor {
-                ConfirmationLine(confirmation: done)
-                    .transition(.opacity)
-            }
-            if let first = hub.pending.first {
-                // Aria's order: the agent that asked, highlighted, then its card.
-                if let asker = rows.first(where: { $0.hookID?.lowercased() == first.request.agentId.lowercased() }) {
-                    rowView(asker, now: now, highlighted: true)
-                }
-                ApprovalCard(item: first, position: 1, total: hub.pending.count, island: island) { name in
-                    steeringName = name
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .id(first.id)
-                .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
-            }
-            if rows.isEmpty {
-                empty
-            } else {
-                GeometryReader { proxy in
+        let first = hub.pending.first
+        let asker = first.flatMap { item in rows.first { $0.hookID?.lowercased() == item.request.agentId.lowercased() } }
+        let others = rows.filter { $0.id != asker?.id }
+        let quiet = hub.pending.isEmpty && hub.awaySummary == nil && hub.overlaps.isEmpty && rows.count <= 4
+        return VStack(spacing: 8) {
+            GeometryReader { proxy in
+                ScrollViewReader { scroller in
                     ScrollView(.vertical, showsIndicators: false) {
-                        VStack(spacing: 0) {
-                            ForEach(rows.filter { row in
-                                !hub.pending.contains { $0.request.agentId.lowercased() == row.hookID?.lowercased() && $0.id == hub.pending.first?.id }
-                            }) { row in
-                                rowView(row, now: now, highlighted: false)
+                        VStack(spacing: 8) {
+                            if let first {
+                                // Aria's order: the agent that asked, highlighted, then its card.
+                                VStack(spacing: 8) {
+                                    if let asker { rowView(asker, now: now, highlighted: true) }
+                                    ApprovalCard(item: first, position: 1, total: hub.pending.count, island: island) { name in
+                                        steeringName = name
+                                    }
+                                    .id(first.id)
+                                }
+                                .id("approval")
+                                .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+                            }
+                            if hub.pending.isEmpty, let done = hub.confirmation, now.timeIntervalSince(done.date) < HubConfirmation.shownFor {
+                                ConfirmationLine(confirmation: done)
+                                    .transition(.opacity)
+                            }
+                            ForEach(hub.overlaps.prefix(1)) {
+                                OverlapBanner(overlap: $0, rows: rows) { id in
+                                    withAnimation(.snappy(duration: 0.22)) { openRowID = id }
+                                }
+                            }
+                            if let away = hub.awaySummary {
+                                AwayBanner(summary: away) { withAnimation { hub.awaySummary = nil } }
+                            }
+                            if rows.isEmpty && first == nil {
+                                empty.frame(height: max(160, proxy.size.height - 20))
+                            } else {
+                                VStack(spacing: 0) {
+                                    ForEach(others) { row in rowView(row, now: now, highlighted: false) }
+                                }
                             }
                             // A quiet page shows the day, pinned to the bottom,
                             // instead of leaving the lower half empty.
-                            if hub.pending.isEmpty && rows.count <= 4 {
-                                Spacer(minLength: 14)
-                                AgentsTodayPanel(rows: rows) {
-                                    openLaps()
-                                }
+                            if quiet && !rows.isEmpty {
+                                Spacer(minLength: 6)
+                                AgentsTodayPanel(rows: rows) { openLaps() }
                             }
                         }
                         .frame(minHeight: proxy.size.height, alignment: .top)
                     }
+                    .onChange(of: first?.id) { _, id in
+                        if id != nil { withAnimation { scroller.scrollTo("approval", anchor: .top) } }
+                    }
                 }
+            }
+            if rows.contains(where: { $0.state == .running || $0.state == .waiting || $0.state == .stuck }) || !hub.pending.isEmpty {
+                StopEverythingBar()
             }
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.86), value: hub.pending.map(\.id))
@@ -459,7 +467,7 @@ private struct OverlapBanner: View {
     }
 
     private var latestName: String {
-        overlap.latest.flatMap { id in hub.sessions[id]?.kind.shortName ?? rows.first { $0.hookID == id }?.toolName } ?? "Another agent"
+        overlap.latest.flatMap { id in hub.sessions[id]?.kind.shortName ?? overlap.names[id] ?? rows.first { $0.hookID == id }?.toolName } ?? "Another agent"
     }
 
     /// The path inside its repository, e.g. src/checkout.ts.
@@ -480,6 +488,45 @@ private struct OverlapBanner: View {
                 .background(tint.opacity(0.14), in: Capsule())
         }
         .buttonStyle(DroppyPressStyle())
+    }
+}
+
+/// "■ Stop everything": after a confirm, denies waiting approvals, tells
+/// steerable agents to stop and interrupts running agents' processes.
+private struct StopEverythingBar: View {
+    @ObservedObject private var hub = AgentHub.shared
+    @ObservedObject private var monitor = AgentMonitor.shared
+    @State private var confirming = false
+
+    var body: some View {
+        let plan = hub.stopPlan(sessions: monitor.sessions)
+        HStack(spacing: 8) {
+            if confirming {
+                CapsText("Stop \(plan.total) agent\(plan.total == 1 ? "" : "s")?\(plan.unreachable.isEmpty ? "" : " \(plan.unreachable.count) can't be reached")",
+                         tint: DroppyUI.test, size: 9.5)
+                    .help(plan.unreachable.joined(separator: ", "))
+                Spacer(minLength: 0)
+                KeycapButton(title: "Cancel", key: "esc") { confirming = false }
+                    .keyboardShortcut(.cancelAction)
+                KeycapButton(title: "Stop everything", key: "", style: .destructive) {
+                    hub.stopEverything(plan)
+                    confirming = false
+                }
+            } else {
+                Button { confirming = true } label: {
+                    HStack(spacing: 6) {
+                        RoundedRectangle(cornerRadius: 1.5).fill(DroppyUI.test).frame(width: 8, height: 8)
+                        CapsText("Stop everything", tint: .white.opacity(0.55), size: 9.5)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(DroppyPressStyle())
+                .help("Stop every agent run Droppy is tracking (asks first)")
+                Spacer(minLength: 0)
+            }
+        }
+        .frame(height: 28)
+        .animation(.snappy(duration: 0.18), value: confirming)
     }
 }
 
@@ -924,34 +971,35 @@ private struct AwayBanner: View {
     let dismiss: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "moon.zzz.fill")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(DroppyUI.rest)
-                .padding(.top, 1)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("While you were gone \u{00B7} \(agentDuration(summary.until.timeIntervalSince(summary.since), showsSeconds: false))")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.white)
-                Text(detail)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.6))
-                    .lineLimit(3)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "moon.zzz.fill")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(Color(hex: "#9DB6FF"))
+                CapsText("While you were gone \u{00B7} \(agentDuration(summary.until.timeIntervalSince(summary.since), showsSeconds: false))",
+                         tint: Color(hex: "#9DB6FF"), size: 10)
+                Spacer(minLength: 0)
+                Button(action: dismiss) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.45))
+                        .frame(width: 18, height: 18)
+                }
+                .buttonStyle(DroppyPressStyle())
+                .help("Dismiss")
             }
-            Spacer(minLength: 0)
-            Button(action: dismiss) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.5))
-                    .frame(width: 18, height: 18)
-                    .background(.white.opacity(0.08), in: Circle())
+            Text(detail)
+                .font(.system(size: 12.5))
+                .foregroundStyle(.white.opacity(0.92))
+                .lineLimit(4)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 14) {
+                CapsText("Ran \(summary.lines.count)", tint: .white.opacity(0.4), size: 9)
+                CapsText("Shipped \(summary.commits)", tint: summary.commits > 0 ? Color(hex: "#5FD49A") : .white.opacity(0.4), size: 9)
+                CapsText("Waiting \(summary.waiting)", tint: summary.waiting > 0 ? DroppyUI.amber : .white.opacity(0.4), size: 9)
             }
-            .buttonStyle(DroppyPressStyle())
-            .help("Dismiss")
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .background(DroppyUI.rest.opacity(0.1), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+        .notchCard(highlight: Color(hex: "#9DB6FF"))
     }
 
     private var detail: String { summary.sentences }

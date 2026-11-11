@@ -43,6 +43,9 @@ struct LiveActivitiesPane: View {
                     }
                 }
             }
+            SSection(title: "Agent privacy") {
+                AgentPrivacySettings()
+            }
             SSection(title: "Droplets") {
                 SCard {
                     droplet("Meetings", "Call time and live audio", "phone.fill", Color(hex: "#30D158"))
@@ -144,6 +147,85 @@ struct LiveMock: View {
             .background(.black, in: Capsule())
             Circle().fill(.black).frame(width: 50, height: 50)
                 .overlay { SampleArtwork(size: 32, radius: 16) }
+        }
+    }
+}
+
+/// Hidden folders are never tracked (no rows, laps, overlaps, approvals go
+/// back to the agent's own prompt); lap data can be exported or deleted.
+struct AgentPrivacySettings: View {
+    @State private var folders = LapPrivacy.hiddenFolders()
+    @State private var status: String?
+
+    var body: some View {
+        VStack(spacing: 10) {
+            SCard {
+                ForEach(folders, id: \.self) { folder in
+                    SRow(title: (folder as NSString).abbreviatingWithTildeInPath, help: "Never tracked", height: 40) {
+                        SSetUp(label: "Remove", name: folder, chevron: false) {
+                            folders.removeAll { $0 == folder }
+                            LapPrivacy.setHiddenFolders(folders)
+                        }
+                    }
+                }
+                SButtonRow(title: "Hidden folders", help: folders.isEmpty
+                           ? "Agents working in these folders are never tracked: no rows, laps or overlaps, and their approvals stay in the terminal."
+                           : "\(folders.count) hidden", button: "Add folder\u{2026}") { addFolder() }
+            }
+            SCard {
+                SButtonRow(title: "Export all lap data", help: "Every lap from the last 30 days as JSON with full replays, masked.", button: "Export\u{2026}") { export() }
+                SButtonRow(title: "Delete all lap data", help: "Clears ~/.notchagent/data.db and lap edits. Agents' own logs are theirs and stay.", button: "Delete\u{2026}") { deleteAll() }
+            }
+            if let status {
+                Text(status).font(.system(size: 11)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func addFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Hide"
+        guard panel.runModal() == .OK else { return }
+        folders = Array(Set(folders + panel.urls.map(\.path))).sorted()
+        LapPrivacy.setHiddenFolders(folders)
+    }
+
+    private func export() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "droppy-laps.json"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task { @MainActor in
+            let since = Date().addingTimeInterval(-30 * 86_400)
+            let hidden = LapPrivacy.hiddenFolders()
+            AgentHub.shared.flushNow()
+            let hooked = await AgentHub.shared.lapRecorder?.laps(since: since) ?? []
+            let logged = await SessionLapReader.shared.laps(since: since, hidden: hidden)
+            let laps = LapBoard.merge(hook: hooked.filter { !LapPrivacy.isHidden($0.repoPath, hidden: hidden) }, log: logged)
+            do {
+                try LapExport.render(laps, level: .replay, format: .json).write(to: url, atomically: true, encoding: .utf8)
+                status = "Exported \(laps.count) laps to \(url.lastPathComponent), masked."
+            } catch {
+                status = "Couldn't write \(url.lastPathComponent): \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func deleteAll() {
+        let alert = NSAlert()
+        alert.messageText = "Delete all lap data?"
+        alert.informativeText = "This clears Droppy's lap database and your trims, splits and hides. It can't be undone. Claude Code and Codex keep their own logs, so laps read from them will come back."
+        alert.addButton(withTitle: "Delete")
+        alert.addButton(withTitle: "Cancel")
+        alert.buttons.first?.hasDestructiveAction = true
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        Task { @MainActor in
+            await AgentHub.shared.lapRecorder?.clear()
+            UserDefaults.droppy.removeObject(forKey: LapEdits.key)
+            status = "Lap data deleted."
         }
     }
 }

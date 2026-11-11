@@ -76,7 +76,8 @@ struct ProcessAgentScanner {
                 isWorking: busy,
                 startedAt: process.started,
                 statusSince: since,
-                processID: process.pid
+                processID: process.pid,
+                repoPath: process.cwd
             ))
         }
         samples = samples.filter { seen.contains($0.key) }
