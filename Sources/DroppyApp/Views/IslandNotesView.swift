@@ -8,6 +8,10 @@ import UniformTypeIdentifiers
 struct IslandNotesView: View {
     @ObservedObject var store: DroppyStore
     let island: IslandState
+    /// Only for notes handed to an agent: their live status.
+    @ObservedObject private var agents = AgentMonitor.shared
+    /// The note whose "Hand to an agent" chooser is open.
+    @State private var handoffNoteID: UUID?
 
     @State private var draft = ""
     @State private var important = false
@@ -42,6 +46,8 @@ struct IslandNotesView: View {
     @MainActor static var previewDraft: String?
     /// Snapshots only: open this note in place.
     @MainActor static var previewExpanded: UUID?
+    /// Snapshots only: show the hand-off chooser for this note.
+    @MainActor static var previewHandoff: UUID?
 
     init(store: DroppyStore, island: IslandState) {
         self.store = store
@@ -49,6 +55,7 @@ struct IslandNotesView: View {
         _undoBarID = State(initialValue: Self.previewShowsUndo ? store.noteRemovals.last?.id : nil)
         _draft = State(initialValue: Self.previewDraft ?? "")
         _expandedID = State(initialValue: Self.previewExpanded)
+        _handoffNoteID = State(initialValue: Self.previewHandoff)
         _editTitle = State(initialValue: store.notes.first { $0.id == Self.previewExpanded }?.text ?? "")
     }
 
@@ -248,6 +255,20 @@ struct IslandNotesView: View {
         .overlay {
             if isDropTargeted { dropHint }
         }
+        .overlay {
+            if let id = handoffNoteID, let note = store.notes.first(where: { $0.id == id }) {
+                HandoffChooser(note: note, recentFolders: recentFolders, onCancel: {
+                    withAnimation(.snappy(duration: 0.18)) { handoffNoteID = nil }
+                    island.isEditingText = false
+                }, onStart: { tool, folder in
+                    startHandoff(note, tool: tool, folder: folder)
+                }, island: island)
+                .transition(.opacity.combined(with: .scale(scale: 0.97)))
+            }
+        }
+        .onChange(of: agents.sessions.map(\.id) + agents.sessions.map { $0.isWorking ? "w" : "i" }) { _, _ in
+            recordFinishedHandoffs(agents.sessions)
+        }
     }
 
     @ViewBuilder
@@ -296,6 +317,7 @@ struct IslandNotesView: View {
                             NoteRow(note: note, isShown: note.id == shownNoteID,
                                     canShowInIsland: store.showPinnedNote && note.isImportant && !note.isCompleted,
                                     isSelected: selectedID == note.id && editing == .list,
+                                    handoff: handoffStatus(note),
                                     act: { perform($0, on: note) })
                                 .opacity(draggingID == note.id ? 0.5 : 1)
                                 .onDrag {
@@ -460,6 +482,58 @@ struct IslandNotesView: View {
         case .setDue(let date, let hasTime):
             mutate { store.updateNote(id: note.id) { $0.dueAt = date; $0.dueHasTime = hasTime; $0.remindAt = nil; $0.remindedFor = nil } }
         case .snooze(let option): NoteReminders.shared.snooze(note.id, option)
+        case .handOff:
+            island.isEditingText = true
+            withAnimation(.snappy(duration: 0.18)) { handoffNoteID = note.id }
+        case .openHandoff:
+            guard let handoff = note.handoff, let session = NoteHandoffs.session(for: handoff, in: agents.sessions) else { return }
+            AgentLauncher.open(session, fallback: {})
+        }
+    }
+
+    // MARK: Agents
+
+    /// The live state of the session a note was handed to.
+    private func handoffStatus(_ note: IslandNote) -> NoteHandoffs.Status? {
+        guard let handoff = note.handoff, !note.isCompleted else { return nil }
+        return NoteHandoffs.status(handoff, session: NoteHandoffs.session(for: handoff, in: agents.sessions), now: Date())
+    }
+
+    /// Folders of earlier hand-offs, then where agents have worked lately, newest first.
+    private var recentFolders: [String] {
+        let fromAgents = agents.sessions.sorted { $0.statusSince > $1.statusSince }.compactMap(\.repoPath)
+        let fromNotes = store.notes.compactMap(\.handoff).sorted { $0.launchedAt > $1.launchedAt }.map(\.folder)
+        var seen = Set<String>()
+        return (fromNotes + fromAgents).filter { path in
+            var isFolder: ObjCBool = false
+            return seen.insert(path).inserted && FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && isFolder.boolValue
+        }.prefix(6).map { $0 }
+    }
+
+    private func startHandoff(_ note: IslandNote, tool: AgentSession.Tool, folder: URL) {
+        switch NoteHandoffs.start(note, tool: tool, folder: folder) {
+        case .success(let handoff):
+            store.updateNote(id: note.id) { $0.handoff = handoff }
+            LiveActivityCenter.shared.announce("Handed to \(tool.rawValue)", symbol: "paperplane.fill", tint: "#FBBF24")
+        case .failure(let error):
+            let message = switch error {
+            case .notInstalled: "\(tool.rawValue) isn't installed"
+            case .folderMissing: "That folder is gone"
+            case .couldNotWrite, .terminalFailed: "Couldn't open Terminal"
+            }
+            LiveActivityCenter.shared.announce(message, symbol: "exclamationmark.triangle.fill", tint: "#FF6B6B")
+        }
+        withAnimation(.snappy(duration: 0.18)) { handoffNoteID = nil }
+        island.isEditingText = false
+    }
+
+    /// Remembers when a handed-off agent finished, so the note still says so once its session is gone.
+    private func recordFinishedHandoffs(_ sessions: [AgentSession]) {
+        let now = Date()
+        for note in store.notes where !note.isCompleted {
+            guard let handoff = note.handoff, handoff.finishedAt == nil,
+                  NoteHandoffs.status(handoff, session: NoteHandoffs.session(for: handoff, in: sessions), now: now) == .finished else { continue }
+            store.updateNote(id: note.id) { $0.handoff?.finishedAt = now }
         }
     }
 
@@ -600,6 +674,7 @@ struct NoteRow: View {
     let isShown: Bool
     let canShowInIsland: Bool
     var isSelected = false
+    var handoff: NoteHandoffs.Status?
     let act: (Action) -> Void
     @State private var hovering = false
 
@@ -607,6 +682,7 @@ struct NoteRow: View {
         case toggleDone, toggleStar, showInIsland, beginEdit, delete
         case setDue(Date?, hasTime: Bool)
         case snooze(NoteSnooze)
+        case handOff, openHandoff
     }
 
     private var showsControls: Bool { hovering || isSelected }
@@ -614,7 +690,7 @@ struct NoteRow: View {
         note.body.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
     }
     private var hasFacts: Bool {
-        isShown || (note.dueAt != nil && !note.isCompleted) || !note.checklist.isEmpty || bodyPreview != nil || !note.attachments.isEmpty
+        isShown || (note.dueAt != nil && !note.isCompleted) || !note.checklist.isEmpty || bodyPreview != nil || !note.attachments.isEmpty || handoff != nil
     }
 
     var body: some View {
@@ -671,6 +747,7 @@ struct NoteRow: View {
 
     private var facts: some View {
         HStack(spacing: 8) {
+            if let handoff, let tool = note.handoff?.tool { handoffChip(handoff, tool: tool) }
             if !note.isCompleted, let label = NoteDue.label(note) { DueChip(label: label, urgency: NoteDue.urgency(note)) }
             if !note.checklist.isEmpty {
                 let complete = note.checklistDone == note.checklist.count
@@ -699,6 +776,43 @@ struct NoteRow: View {
         }
     }
 
+    /// "Codex · running a command" in the state's colour; a click opens the agent,
+    /// and once it has finished, Mark done ticks the note.
+    private func handoffChip(_ status: NoteHandoffs.Status, tool: String) -> some View {
+        let tint: Color = switch status {
+        case .running: Color(hex: "#5FD49A")
+        case .waiting: DroppyUI.amber
+        case .finished: Color(hex: "#7CC4FA")
+        case .starting, .unknown: .white.opacity(0.5)
+        }
+        return HStack(spacing: 6) {
+            Button { act(.openHandoff) } label: {
+                HStack(spacing: 4) {
+                    AgentToolTile(tool: tool, size: 13)
+                    Text(NoteHandoffs.label(status, tool: tool))
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(tint)
+            }
+            .buttonStyle(DroppyPressStyle())
+            .help("Open \(tool)")
+            if status == .finished {
+                Button { act(.toggleDone) } label: {
+                    Text("Mark done")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(AgentInk.onBright)
+                        .padding(.horizontal, 7)
+                        .frame(height: 17)
+                        .background(Color(hex: "#5FD49A"), in: Capsule())
+                }
+                .buttonStyle(DroppyPressStyle())
+                .fixedSize()
+            }
+        }
+        .layoutPriority(1)
+    }
+
     private var menu: some View {
         Menu {
             Button("Open") { act(.beginEdit) }
@@ -719,6 +833,7 @@ struct NoteRow: View {
                 }
             }
             if canShowInIsland, !isShown { Button("Show on the closed notch") { act(.showInIsland) } }
+            if !note.isCompleted { Button(note.handoff == nil ? "Hand to an agent\u{2026}" : "Hand to an agent again\u{2026}") { act(.handOff) } }
             Divider()
             Button("Delete", role: .destructive) { act(.delete) }
         } label: {
@@ -785,5 +900,132 @@ struct NoteReorderDrop: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         dragging = nil
         return true
+    }
+}
+
+/// Picks the agent and the folder for a hand-off, over the Notes list.
+struct HandoffChooser: View {
+    let note: IslandNote
+    let recentFolders: [String]
+    let onCancel: () -> Void
+    let onStart: (AgentSession.Tool, URL) -> Void
+    let island: IslandState
+
+    @State private var tool: AgentSession.Tool = .claude
+    @State private var folder: String?
+
+    private var installed: [AgentSession.Tool] { NoteHandoffs.tools.filter { NoteHandoffs.cliPath(for: $0) != nil } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Hand to an agent").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                Spacer()
+                Button(action: onCancel) {
+                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.5))
+                }
+                .buttonStyle(DroppyPressStyle())
+                .keyboardShortcut(.cancelAction)
+            }
+            Text(note.text)
+                .font(.system(size: 12))
+                .foregroundStyle(.white.opacity(0.7))
+                .lineLimit(2)
+
+            HStack(spacing: 8) {
+                ForEach(NoteHandoffs.tools, id: \.self) { candidate in
+                    let available = installed.contains(candidate)
+                    Button { tool = candidate } label: {
+                        HStack(spacing: 6) {
+                            AgentToolTile(tool: candidate.rawValue, size: 16)
+                            Text(candidate.rawValue).font(.system(size: 11.5, weight: .semibold))
+                        }
+                        .foregroundStyle(.white.opacity(available ? 0.95 : 0.35))
+                        .padding(.horizontal, 9)
+                        .frame(height: 30)
+                        .background(.white.opacity(tool == candidate ? 0.12 : 0.04), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .strokeBorder(tool == candidate ? DroppyUI.amber.opacity(0.6) : .clear, lineWidth: 1)
+                        }
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .disabled(!available)
+                    .help(available ? candidate.rawValue : "\(candidate.rawValue) isn't installed")
+                }
+            }
+
+            Menu {
+                ForEach(recentFolders, id: \.self) { path in
+                    Button(path.replacingOccurrences(of: AppRuntime.home.path, with: "~")) { folder = path }
+                }
+                if !recentFolders.isEmpty { Divider() }
+                Button("Choose\u{2026}", action: chooseFolder)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "folder").font(.system(size: 11))
+                    Text(folder.map { $0.replacingOccurrences(of: AppRuntime.home.path, with: "~") } ?? "Choose a project folder")
+                        .font(.system(size: 12))
+                        .lineLimit(1)
+                        .truncationMode(.head)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 9))
+                }
+                .foregroundStyle(.white.opacity(folder == nil ? 0.5 : 0.9))
+                .padding(.horizontal, 10)
+                .frame(height: 30)
+                .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+
+            Text("Starts \(tool.rawValue) in Terminal in that folder, with the note (body, checklist and links) as the task. The note follows the session.")
+                .font(.system(size: 10.5))
+                .foregroundStyle(.white.opacity(0.4))
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack {
+                Spacer()
+                Button("Cancel", action: onCancel)
+                    .buttonStyle(DroppyPressStyle())
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.6))
+                Button {
+                    if let folder { onStart(tool, URL(fileURLWithPath: folder)) }
+                } label: {
+                    Text("Start").font(.system(size: 12, weight: .semibold)).foregroundStyle(AgentInk.onBright)
+                        .padding(.horizontal, 14).frame(height: 28)
+                        .background(DroppyUI.amber.opacity(folder == nil || !installed.contains(tool) ? 0.35 : 1), in: Capsule())
+                }
+                .buttonStyle(DroppyPressStyle())
+                .disabled(folder == nil || !installed.contains(tool))
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(14)
+        .background(Color(hex: 0x141416), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 1) }
+        .shadow(color: .black.opacity(0.6), radius: 16, y: 6)
+        .frame(maxHeight: .infinity, alignment: .center)
+        .background(Color.black.opacity(0.55).onTapGesture(perform: onCancel))
+        .onAppear {
+            if let previous = note.handoff.flatMap({ AgentSession.Tool(rawValue: $0.tool) }) { tool = previous }
+            if !installed.contains(tool), let first = installed.first { tool = first }
+            folder = note.handoff?.folder ?? recentFolders.first
+        }
+    }
+
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Use folder"
+        panel.directoryURL = folder.map { URL(fileURLWithPath: $0) } ?? AppRuntime.home
+        island.isEditingText = true
+        NSApp.activate()
+        panel.begin { response in
+            if response == .OK, let url = panel.url { folder = url.path }
+        }
     }
 }

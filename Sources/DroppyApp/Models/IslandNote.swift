@@ -146,6 +146,8 @@ struct NoteHandoff: Codable, Equatable {
     var launchedAt: Date
     /// Known up front for Claude Code (`--session-id`); others are matched by folder and time.
     var sessionID: String?
+    /// When the page saw the agent finish, so it still reads finished after the session is gone.
+    var finishedAt: Date?
 }
 
 /// Text rules shared by the model and the page.

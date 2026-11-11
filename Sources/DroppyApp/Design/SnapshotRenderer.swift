@@ -384,6 +384,39 @@ enum SnapshotRenderer {
         IslandNotesView.previewExpanded = nil
         store.notes = fullList.filter { $0.id != trip.id }
 
+        // Notes handed to agents: one Codex run still working, one Claude run finished.
+        let seededSessions = AgentMonitor.shared.sessions
+        let shop = FileManager.default.temporaryDirectory.appendingPathComponent("shop")
+        try? FileManager.default.createDirectory(at: shop, withIntermediateDirectories: true)
+        let handoffList = store.notes
+        let launched = Date().addingTimeInterval(-240)
+        AgentMonitor.shared.seedForPreview([
+            AgentSession(id: "codex-h", tool: .codex, project: "shop", task: "Fix the flaky checkout test", activity: "Running swift test",
+                         isWorking: true, startedAt: launched.addingTimeInterval(3), statusSince: launched.addingTimeInterval(3), repoPath: shop.path),
+            AgentSession(id: "claude-h", tool: .claude, project: "shop", task: "Write the release notes", activity: nil,
+                         isWorking: false, startedAt: launched.addingTimeInterval(2), statusSince: Date().addingTimeInterval(-30),
+                         nativeSessionID: "preview-session", repoPath: shop.path),
+        ])
+        var flaky = IslandNote(text: "Fix the flaky checkout test", body: "Fails about 1 in 5 runs on CI.", sortIndex: 0)
+        flaky.handoff = NoteHandoff(tool: "Codex", folder: shop.path, launchedAt: launched)
+        var release = IslandNote(text: "Write the release notes for 1.1", sortIndex: 1)
+        release.handoff = NoteHandoff(tool: "Claude Code", folder: shop.path, launchedAt: launched, sessionID: "preview-session")
+        store.notes = [flaky, release] + handoffList.filter { $0.text.hasPrefix("Bring") }
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .notes),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-notes-handoff.png")
+        )
+        IslandNotesView.previewHandoff = flaky.id
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .notes),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-notes-handoff-chooser.png")
+        )
+        IslandNotesView.previewHandoff = nil
+        store.notes = handoffList
+        AgentMonitor.shared.seedForPreview(seededSessions)
+
         IslandNotesView.previewDraft = "call mum tomorrow 5pm"
         render(
             NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .notes),
