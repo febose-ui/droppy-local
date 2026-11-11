@@ -27,21 +27,34 @@ public final class TimerService: ObservableObject {
     private var stopwatchStartDate: Date?
     private var stopwatchAccumulated: TimeInterval = 0
 
-    public init() {}
+    /// Countdowns are bounded to one day, including programmatic input.
+    public static let maximumDuration: TimeInterval = 24 * 60 * 60
+    private let now: () -> Date
+    private let playAlarm: () -> Void
+
+    public init(now: @escaping () -> Date = Date.init, playAlarm: @escaping () -> Void = {
+        if UserDefaults.standard.object(forKey: "soundEnabled") as? Bool ?? true {
+            NSSound(named: "Glass")?.play()
+        }
+    }) {
+        self.now = now
+        self.playAlarm = playAlarm
+    }
 
     deinit {
         ticker?.invalidate()
     }
 
     public var formattedTime: String {
-        let seconds = mode == .timer ? max(0, remaining) : stopwatchElapsed
-        let totalSecs = Int(seconds)
+        let seconds = mode == .timer ? ceil(max(0, remaining)) : floor(max(0, stopwatchElapsed))
+        guard seconds.isFinite else { return "00:00" }
+        let totalSecs = Int(min(seconds, Double(Int.max / 2)))
         let hrs = totalSecs / 3600
         let mins = (totalSecs % 3600) / 60
         let secs = totalSecs % 60
 
         if hrs > 0 {
-            return String(format: "%d:%02d:%02d", hrs, mins, secs)
+            return "\(hrs):" + String(format: "%02d:%02d", mins, secs)
         } else {
             return String(format: "%02d:%02d", mins, secs)
         }
@@ -49,19 +62,19 @@ public final class TimerService: ObservableObject {
 
     public func setPreset(minutes: Int) {
         pause()
-        let secs = TimeInterval(minutes * 60)
+        let secs = min(Self.maximumDuration, max(0, TimeInterval(minutes) * 60))
         initialDuration = secs
         remaining = secs
     }
 
     public func adjust(minutes: Int) {
-        let delta = TimeInterval(minutes * 60)
+        let delta = TimeInterval(minutes) * 60
         if mode == .timer {
-            if isRunning, let targetDate { remaining = max(0, targetDate.timeIntervalSinceNow) }
-            remaining = max(0, remaining + delta)
+            if isRunning, let targetDate { remaining = max(0, targetDate.timeIntervalSince(now())) }
+            remaining = min(Self.maximumDuration, max(0, remaining + delta))
             initialDuration = max(initialDuration, remaining)
             if isRunning {
-                targetDate = Date().addingTimeInterval(remaining)
+                targetDate = now().addingTimeInterval(remaining)
             }
         }
     }
@@ -81,15 +94,16 @@ public final class TimerService: ObservableObject {
         guard mode == .stopwatch || remaining > 0 else { return }
         isRunning = true
         if mode == .timer {
-            targetDate = Date().addingTimeInterval(remaining)
+            targetDate = now().addingTimeInterval(remaining)
         } else {
-            stopwatchStartDate = Date()
+            stopwatchStartDate = now()
         }
 
         ticker?.invalidate()
-        let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
         }
+        timer.tolerance = 0.1
         RunLoop.main.add(timer, forMode: .common)
         ticker = timer
     }
@@ -101,9 +115,9 @@ public final class TimerService: ObservableObject {
         ticker = nil
 
         if mode == .timer, let targetDate {
-            remaining = max(0, targetDate.timeIntervalSinceNow)
+            remaining = max(0, targetDate.timeIntervalSince(now()))
         } else if mode == .stopwatch, let startDate = stopwatchStartDate {
-            stopwatchAccumulated += Date().timeIntervalSince(startDate)
+            stopwatchAccumulated += max(0, now().timeIntervalSince(startDate))
             stopwatchElapsed = stopwatchAccumulated
             stopwatchStartDate = nil
         }
@@ -120,21 +134,19 @@ public final class TimerService: ObservableObject {
         }
     }
 
-    private func tick() {
+    func tick() {
         guard isRunning else { return }
         if mode == .timer {
             guard let targetDate else { return }
-            let rem = max(0, targetDate.timeIntervalSinceNow)
+            let rem = max(0, targetDate.timeIntervalSince(now()))
             remaining = rem
             if rem <= 0 {
                 pause()
-                if UserDefaults.standard.object(forKey: "soundEnabled") as? Bool ?? true {
-                    NSSound(named: "Glass")?.play()
-                }
+                playAlarm()
             }
         } else {
             guard let startDate = stopwatchStartDate else { return }
-            stopwatchElapsed = stopwatchAccumulated + Date().timeIntervalSince(startDate)
+            stopwatchElapsed = stopwatchAccumulated + max(0, now().timeIntervalSince(startDate))
         }
     }
 }

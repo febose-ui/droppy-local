@@ -89,9 +89,10 @@ final class LyricsService: ObservableObject {
             var times: [TimeInterval] = []
             while rest.hasPrefix("["), let close = rest.firstIndex(of: "]") {
                 let tag = rest[rest.index(after: rest.startIndex)..<close]
-                let parts = tag.split(separator: ":")
-                if parts.count == 2, let minutes = Double(parts[0]), let seconds = Double(parts[1]) {
-                    times.append(minutes * 60 + seconds)
+                let parts = tag.split(separator: ":", omittingEmptySubsequences: false)
+                if parts.count == 2, let minutes = Int(parts[0]), minutes >= 0,
+                   let seconds = Double(parts[1]), seconds.isFinite, seconds >= 0, seconds < 60 {
+                    times.append(Double(minutes) * 60 + seconds)
                 }
                 rest = rest[rest.index(after: close)...]
             }
