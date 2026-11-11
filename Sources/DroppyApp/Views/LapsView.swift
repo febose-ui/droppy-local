@@ -26,12 +26,14 @@ struct LapsView: View {
     @State private var cards: [LapCard] = []
     @State private var edits = LapEdits.load()
     @State private var showHidden = false
-    @State private var selected: String?
+    @State private var selected: String? = LapsView.previewSharing
     @State private var copied: String?
     @State private var rework: [String: Double] = [:]
     @State private var loaded = false
     /// Fixed laps for snapshots, which can't wait for the logs.
     static var preview: [Lap] = []
+    /// A card id to show with its share panel open, for snapshots.
+    static var previewSharing: String?
 
     var body: some View {
         let visible = LapBoard.apply(edits, to: cards, showHidden: showHidden)
@@ -62,7 +64,8 @@ struct LapsView: View {
                                         rework: rework[card.id], reworkPending: now.timeIntervalSince(card.endedAt) < ReworkReader.window,
                                         onSelect: { withAnimation(.snappy(duration: 0.2)) { selected = selected == card.id ? nil : card.id } },
                                         onEdit: { change in withAnimation(.snappy(duration: 0.2)) { change(&edits); edits.save() } },
-                                        onShare: { level in share(card, level) })
+                                        onShare: { level in share(card, level) },
+                                        startSharing: Self.previewSharing == card.id)
                         }
                     }
                 }
@@ -180,10 +183,25 @@ private struct LapCardView: View {
     let onEdit: ((inout LapEdits) -> Void) -> Void
     let onShare: (LapExport.Level) -> Void
 
-    enum Mode { case none, trim, split }
-    @State private var mode: Mode = .none
+    enum Mode { case none, trim, split, share }
+    @State private var mode: Mode
     @State private var trimStart: CGFloat = 0
     @State private var trimEnd: CGFloat = 1
+    @State private var sharedLevel: LapExport.Level?
+
+    init(card: LapCard, isSelected: Bool, isHidden: Bool, rework: Double?, reworkPending: Bool,
+         onSelect: @escaping () -> Void, onEdit: @escaping ((inout LapEdits) -> Void) -> Void,
+         onShare: @escaping (LapExport.Level) -> Void, startSharing: Bool = false) {
+        self.card = card
+        self.isSelected = isSelected
+        self.isHidden = isHidden
+        self.rework = rework
+        self.reworkPending = reworkPending
+        self.onSelect = onSelect
+        self.onEdit = onEdit
+        self.onShare = onShare
+        _mode = State(initialValue: startSharing ? .share : .none)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -206,7 +224,9 @@ private struct LapCardView: View {
             lanes
             CapsText(statsLine, tint: .white.opacity(0.45), size: 9)
             CapsText(qualityLine, tint: .white.opacity(0.3), size: 8.5)
-            if isSelected { actions }
+            if isSelected {
+                if mode == .share { sharePanel } else { actions }
+            }
         }
         .notchCard(highlight: isSelected ? Color(hex: "#9DB6FF") : nil)
         .opacity(isHidden ? 0.6 : 1)
@@ -321,21 +341,67 @@ private struct LapCardView: View {
                 KeycapButton(title: "Split", key: "") { mode = .split }
                 KeycapButton(title: isHidden ? "Unhide" : "Hide", key: "") { toggleHidden() }
                 Spacer(minLength: 0)
-                Menu {
-                    ForEach(LapExport.Level.allCases) { level in
-                        Button(level == .stats ? "Stats only" : "+ \(level.title)") { onShare(level) }
-                    }
-                } label: {
-                    CapsText("Share", tint: .white.opacity(0.8), size: 9.5)
-                        .padding(.horizontal, 10).frame(height: 27)
-                        .background(.white.opacity(0.1), in: Capsule())
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .help("Copy this lap, masked: Stats only, + Summary or + Replay")
+                KeycapButton(title: "Share", key: "") { withAnimation(.snappy(duration: 0.2)) { mode = .share } }
+                    .help("See what gets masked, then copy Stats only, + Summary or + Replay")
+            case .share:
+                EmptyView()
             }
         }
+    }
+
+    /// Aria's share step: the lines sharing would change, masked parts marked,
+    /// beside the three levels. Only the masked text is ever drawn here.
+    private var sharePanel: some View {
+        let lines = ShareMask.previewLines(card.lanes)
+        return HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 7) {
+                if lines.isEmpty {
+                    Text("Nothing secret in this lap. Paths, hosts and user names are masked anyway.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.45))
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                        Text(Self.attributed(line))
+                            .font(NotchType.mono(10.5))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                }
+                Spacer(minLength: 0)
+                Button { withAnimation(.snappy(duration: 0.2)) { mode = .none; sharedLevel = nil } } label: {
+                    CapsText("Done", tint: .white.opacity(0.45), size: 9)
+                }
+                .buttonStyle(.plain)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: 5) {
+                ForEach(LapExport.Level.allCases) { level in
+                    KeycapButton(title: level == .stats ? "Stats only" : "+ \(level.title)", key: "",
+                                 style: (sharedLevel ?? .stats) == level ? .primary : .secondary) {
+                        sharedLevel = level
+                        onShare(level)
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Share this lap, masked")
+    }
+
+    static func attributed(_ line: [ShareMask.Segment]) -> AttributedString {
+        var result = AttributedString()
+        for segment in line {
+            var piece = AttributedString(segment.text)
+            if segment.masked {
+                piece.foregroundColor = Color(hex: "#FF7A70")
+                piece.backgroundColor = Color(hex: "#FF7A70").opacity(0.14)
+            } else {
+                piece.foregroundColor = .white.opacity(0.55)
+            }
+            result += piece
+        }
+        return result
     }
 
     private func toggleHidden() {

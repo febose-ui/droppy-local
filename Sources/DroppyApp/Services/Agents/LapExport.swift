@@ -234,4 +234,54 @@ enum ShareMask {
         }
         return result
     }
+
+    /// A piece of masked text, and whether masking put it there.
+    struct Segment: Equatable, Sendable {
+        let text: String
+        let masked: Bool
+    }
+
+    private static let open: Character = "\u{E000}", close: Character = "\u{E001}"
+
+    /// The same result as `mask`, split so a preview can show what was hidden.
+    /// Never contains the original secret, path or host, only what replaced it.
+    static func segments(_ text: String) -> [Segment] {
+        var result = SecretRedactor.redact(text)
+        for (pattern, template) in rules {
+            result = pattern.stringByReplacingMatches(in: result, range: NSRange(result.startIndex..., in: result),
+                                                      withTemplate: "\(open)\(template)\(close)")
+        }
+        var segments: [Segment] = []
+        var current = "", currentMasked = false, inside = false
+        for character in result {
+            if character == open { inside = true; continue }
+            if character == close { inside = false; continue }
+            // Bullets come from the redactor (stored steps are redacted already) or a rule above.
+            let masked = inside || character == "\u{2022}"
+            if masked != currentMasked, !current.isEmpty {
+                segments.append(Segment(text: current, masked: currentMasked))
+                current = ""
+            }
+            currentMasked = masked
+            current.append(character)
+        }
+        if !current.isEmpty { segments.append(Segment(text: current, masked: currentMasked)) }
+        return segments
+    }
+
+    /// Up to `limit` lines from a lap that sharing changes, for the share preview.
+    static func previewLines(_ lanes: [Lap], limit: Int = 3) -> [[Segment]] {
+        var seen = Set<String>()
+        var lines: [[Segment]] = []
+        let texts = lanes.compactMap(\.task) + lanes.flatMap { $0.steps.map(\.text) }
+        for text in texts where !text.isEmpty {
+            let line = segments(text)
+            guard line.contains(where: \.masked) else { continue }
+            let key = line.map(\.text).joined()
+            guard seen.insert(key).inserted else { continue }
+            lines.append(line)
+            if lines.count == limit { break }
+        }
+        return lines
+    }
 }

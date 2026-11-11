@@ -157,6 +157,35 @@ page. Comparison images live outside the repo.
   Developer/Founder/Study/Markets packs aren't built; "works without a notch"
   uses Droppy's existing pill on Macs without one.
 
+## Comparison loop 1 (2026-11-11)
+
+Each Droppy snapshot was set beside the matching Aria capture (agents list,
+approval, steering, replay, Ask needs-you and receipts, laps, laps share, away).
+Fixed in this loop:
+- Agents, Laps and the closed pill snapshots were reading real sessions and
+  lap titles; they now render fixtures only.
+- The away recap was rendered below the fold; it now leads the page.
+- Steering had no snapshot; `notch-agents-steering.png` shows the labelled
+  box and the STEERING CODEX tag, as Aria does.
+- Laps share was a menu that copied blind; it is now Aria's share step, with
+  the lines sharing would change shown masked and marked, beside Stats only /
+  + Summary / + Replay.
+- A card cut by the scroll edge now fades instead of ending mid-button.
+
+Still different (biggest first):
+1. Width: Aria's panel is wider, so its titles rarely truncate; Droppy's 432pt
+   page truncates long titles and shows the project under the time.
+2. Steer field: Aria shows it only once you start steering; Droppy shows it
+   under every command so it can be reached without a mouse gesture.
+3. Laps header: Aria switches the tag to PRIVATE / LAP READY while sharing or
+   finishing; Droppy keeps MEASURED. Its share buttons are equal-width
+   monospace; Droppy's are capsule keycaps of varying width.
+4. Replay: Aria has a scrubber with a playhead; Droppy has the dot timeline
+   without a draggable playhead, plus timestamps Aria doesn't show.
+5. Away: Aria shows it as a full-screen dusk scene on its site; in the app it
+   is a card, which is what Droppy draws.
+6. Tiles: Aria uses the makers' logos; Droppy uses SF Symbols on purpose.
+
 ## Later (not built on purpose)
 
 Team, rooms and community features: presence and follow mode, live tiles,

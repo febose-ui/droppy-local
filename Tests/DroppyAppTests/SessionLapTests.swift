@@ -162,6 +162,28 @@ final class SessionLapTests: XCTestCase {
         XCTAssertEqual(LapExport.totals(laps).handsOnText, "\u{2014}")
     }
 
+    func testSharePreviewShowsOnlyTheMaskedTextAndMarksWhatChanged() {
+        let raw = "export STRIPE_KEY=sk_live_7f3a9c21abcd; ssh arush@build-01.local; open /Users/arush/acme; ping 10.0.0.12"
+        let segments = ShareMask.segments(raw)
+        // The preview is exactly what gets copied, never the original.
+        XCTAssertEqual(segments.map(\.text).joined(), ShareMask.mask(raw))
+        XCTAssertTrue(segments.filter(\.masked).map(\.text).allSatisfy { !$0.contains("sk_live") && !$0.contains("arush") })
+        XCTAssertTrue(segments.contains { $0.masked && $0.text == "~" })
+        XCTAssertTrue(segments.contains { !$0.masked && $0.text.contains("export STRIPE_KEY=") })
+        XCTAssertEqual(ShareMask.segments("Ran npm test"), [ShareMask.Segment(text: "Ran npm test", masked: false)])
+
+        var lane = lap("a", repo: "/Users/arush/acme", start: 0, end: 600)
+        lane.steps = [
+            .init(kind: .ran, text: "Ran npm test", date: Date()),
+            .init(kind: .ran, text: SecretRedactor.redact("Ran export STRIPE_KEY=sk_live_7f3a9c21abcd"), date: Date()),
+            .init(kind: .read, text: "Read /Users/arush/acme/a.ts", date: Date()),
+            .init(kind: .read, text: "Read /Users/arush/acme/a.ts", date: Date()),
+        ]
+        let lines = ShareMask.previewLines([lane])
+        XCTAssertEqual(lines.count, 2, "only lines sharing changes, once each")
+        XCTAssertEqual(lines.first?.map(\.text).joined(), "Ran export STRIPE_KEY=\u{2022}\u{2022}\u{2022}\u{2022}")
+    }
+
     func testHiddenFoldersMatchWholePathComponents() {
         XCTAssertTrue(LapPrivacy.isHidden("/Users/me/secret/app", hidden: ["/Users/me/secret"]))
         XCTAssertTrue(LapPrivacy.isHidden("/Users/me/secret", hidden: ["/Users/me/secret/"]))

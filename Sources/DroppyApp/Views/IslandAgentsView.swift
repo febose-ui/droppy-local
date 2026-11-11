@@ -12,6 +12,10 @@ struct IslandAgentsView: View {
     var openLaps: () -> Void = {}
     /// The agent whose approval card is being steered, for "STEERING CODEX".
     @State private var steeringName: String?
+    /// A snapshot starts the card already steering, before any change is reported.
+    private var steeringNow: String? {
+        steeringName ?? (ApprovalCard.previewSteer.isEmpty ? nil : hub.pending.first?.request.agentType.shortName)
+    }
 
     init(island: IslandState? = nil, initialReplay: String? = nil, openLaps: @escaping () -> Void = {}) {
         self.island = island
@@ -53,8 +57,8 @@ struct IslandAgentsView: View {
                 }
             )
             .orb(OrbMood(AgentBoard.mood(rows)))
-            .tag(Self.headerTag(rows: rows, replay: open != nil, laps: false, steering: steeringName, pending: hub.pending.count).text,
-                 tint: Self.headerTag(rows: rows, replay: open != nil, laps: false, steering: steeringName, pending: hub.pending.count).tint)
+            .tag(Self.headerTag(rows: rows, replay: open != nil, laps: false, steering: steeringNow, pending: hub.pending.count).text,
+                 tint: Self.headerTag(rows: rows, replay: open != nil, laps: false, steering: steeringNow, pending: hub.pending.count).tint)
         }
         .onAppear { monitor.isPageVisible = true }
         .onDisappear {
@@ -104,6 +108,10 @@ struct IslandAgentsView: View {
                 ScrollViewReader { scroller in
                     ScrollView(.vertical, showsIndicators: false) {
                         VStack(spacing: 8) {
+                            // Coming back: the recap first, since it says what's waiting below it.
+                            if let away = hub.awaySummary {
+                                AwayBanner(summary: away) { withAnimation { hub.awaySummary = nil } }
+                            }
                             if let first {
                                 // Aria's order: the agent that asked, highlighted, then its card.
                                 VStack(spacing: 8) {
@@ -125,9 +133,6 @@ struct IslandAgentsView: View {
                                     withAnimation(.snappy(duration: 0.22)) { openRowID = id }
                                 }
                             }
-                            if let away = hub.awaySummary {
-                                AwayBanner(summary: away) { withAnimation { hub.awaySummary = nil } }
-                            }
                             if rows.isEmpty && first == nil {
                                 empty.frame(height: max(160, proxy.size.height - 20))
                             } else {
@@ -143,6 +148,13 @@ struct IslandAgentsView: View {
                             }
                         }
                         .frame(minHeight: proxy.size.height, alignment: .top)
+                    }
+                    // A card cut by the bottom edge fades out instead of ending mid-button.
+                    .mask {
+                        VStack(spacing: 0) {
+                            Color.black
+                            LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 18)
+                        }
                     }
                     .onChange(of: first?.id) { _, id in
                         if id != nil { withAnimation { scroller.scrollTo("approval", anchor: .top) } }
@@ -562,7 +574,9 @@ struct ApprovalCard: View {
     /// Called with the agent's name while the steer field is in use, nil after.
     var onSteering: (String?) -> Void = { _ in }
     @ObservedObject private var hub = AgentHub.shared
-    @State private var steer = ""
+    @State private var steer = ApprovalCard.previewSteer
+    /// Text to start the steer field with, for snapshots of steering mode.
+    static var previewSteer = ""
     @FocusState private var focus: Field?
     enum Field: Hashable { case card, steer }
 

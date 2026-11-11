@@ -1,6 +1,6 @@
 # Agent board
 
-**Status 2026-11-11 13:59 — Pass 5 + observe-only CLIs + Aria loop 2 done (Claude, stopped):** Schedule has Now/Next with time left; Homework sorts by due date with overdue, subject bars, quick add and a pill count; Gemini CLI / Cursor Agent / Copilot CLI are observed from their processes; agents can read Stuck; overlap has Message / Claim / Hold. Next: FSEvents file-touch overlap for unhooked agents, laps trim/hide/split, Aria loop 3.
+**Status 2026-11-11 15:16 — Aria comparison loop 1 done (Claude, stopped):** all nine Aria sections built; snapshots are fixture-only again; the away recap leads the Agents page; steering and masked-share snapshots added; side-by-side images made for the owner. Next: the "Still different" list in docs/ARIA_REFERENCE.md (wider titles, steer field only on demand, Laps PRIVATE tag while sharing, replay playhead).
 
 ## NotchAgent vs Aria checklist (spec: docs/prompts/notchagent-aria-declutter.md)
 
@@ -30,6 +30,11 @@
 | --- | --- | --- | --- |
 
 ## Handoff log
+
+### 2026-11-11 15:16 — Claude (Aria comparison loop 1)
+- Did: `Design/SnapshotRenderer.swift` seeds agent/lap fixtures before every render (Agents, Laps and the pill had shown live sessions); `Views/IslandAgentsView.swift` puts the away recap first and fades the scroll edge; `Views/LapsView.swift` adds the share step with a masked preview (`ShareMask.segments`/`previewLines` in `Services/Agents/LapExport.swift`); new snapshots `notch-agents-steering.png`, `notch-laps-share.png`.
+- Verified: `swift test` and `swift test -c release` 205 tests each, 1 skipped, 0 failures; `scripts/bundle.sh` built `build/Droppy Local.app`, signature verified, relaunched from build/ (not installed to /Applications). Live clicks not driven.
+- Open: docs/ARIA_REFERENCE.md "Comparison loop 1 · Still different".
 
 ### 2026-10-29 21:52 — Codex
 - Added `Views/IslandNotesView.swift` and persisted `IslandNote` state in `Models/DroppyStore.swift`: add/edit, star important, complete, delete; important pending notes sort first. `Windows/NotchPanel.swift` keeps the panel open during focused typing.

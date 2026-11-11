@@ -36,8 +36,48 @@ enum SnapshotRenderer {
             width: geometry.compactFrame.width + store.compactExtraWidth(hasPhysicalNotch: geometry.hasPhysicalNotch, isPlaying: false),
             height: geometry.compactFrame.height
         )
+        // Agents and laps are fixtures from the first render on, so no PNG
+        // ever shows a real session, prompt or lap.
+        AgentMonitor.shared.seedForPreview([])
+        AgentHub.shared.seedForPreview(sessions: [], pending: [])
         render(NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }), size: compactSize, to: url.appendingPathComponent("notch-compact.png"))
 
+        // Fixed fixtures, so the render never shows what's really running.
+        let agentsNow = Date()
+        AgentMonitor.shared.seedForPreview([
+            AgentSession(id: "a", tool: .claude, project: "droppy", task: "Add an agents page to the island that shows what each one is doing",
+                         activity: "Editing ShelfPanel.swift", isWorking: true,
+                         startedAt: agentsNow.addingTimeInterval(-6120), statusSince: agentsNow.addingTimeInterval(-252)),
+            AgentSession(id: "b", tool: .codex, project: "Eaon-Trading", task: "Write a test suite for the calendar bridge",
+                         activity: "Running a command", isWorking: true,
+                         startedAt: agentsNow.addingTimeInterval(-1500), statusSince: agentsNow.addingTimeInterval(-48)),
+            AgentSession(id: "c", tool: .claude, project: "GrokBot", task: "Bring the local build up to parity",
+                         activity: nil, isWorking: false,
+                         startedAt: agentsNow.addingTimeInterval(-7400), statusSince: agentsNow.addingTimeInterval(-540)),
+        ])
+        let t = agentsNow
+        // Agents log something every minute or two; the fixture does too, so
+        // focus and drift read like a real lap.
+        func busy(_ from: TimeInterval, _ to: TimeInterval) -> [Lap.Step] {
+            stride(from: from, to: to, by: 90).map { .init(kind: .edit, text: "", date: t.addingTimeInterval($0)) }
+        }
+        LapsView.preview = [
+            Lap(id: "l1", kind: .claude, repoPath: "/Users/me/shop", task: "Fix double checkout submission", startedAt: t.addingTimeInterval(-5400),
+                endedAt: t.addingTimeInterval(-2400), agentSeconds: 2400, handsOnSeconds: 180, stepIns: 2, commits: ["1a2b3c4"], filesModified: 3,
+                steps: [.init(kind: .allowed, text: "", date: t.addingTimeInterval(-5000)), .init(kind: .steered, text: "", date: t.addingTimeInterval(-4200)),
+                        .init(kind: .committed, text: "Committed 1a2b3c4", date: t.addingTimeInterval(-2500)),
+                        // Stored the way LapRecorder stores them: redacted first.
+                        .init(kind: .ran, text: SecretRedactor.redact("Ran export STRIPE_KEY=sk_live_7f3a9c21d0e4"), date: t.addingTimeInterval(-5200)),
+                        .init(kind: .ran, text: SecretRedactor.redact("Ran ssh me@build-01.local"), date: t.addingTimeInterval(-4800)),
+                        .init(kind: .read, text: SecretRedactor.redact("Read /Users/me/shop/checkout.ts"), date: t.addingTimeInterval(-4600))] + busy(-5400, -2400)),
+            Lap(id: "l2", kind: .codex, repoPath: "/Users/me/shop", task: "Migrate orders table", startedAt: t.addingTimeInterval(-3600),
+                endedAt: t, agentSeconds: 1500, handsOnSeconds: 240, stepIns: 3, commits: [], filesModified: 1,
+                steps: [.init(kind: .denied, text: "", date: t.addingTimeInterval(-3000)), .init(kind: .allowed, text: "", date: t.addingTimeInterval(-1800)),
+                        .init(kind: .steered, text: "", date: t.addingTimeInterval(-60))] + busy(-3600, 0)),
+            Lap(id: "l3", kind: .claude, repoPath: "/Users/me/droppy", task: "Tidy settings", startedAt: t.addingTimeInterval(-2000),
+                endedAt: t.addingTimeInterval(-700), agentSeconds: 1100, handsOnSeconds: 0, stepIns: 0, commits: ["9f8e7d6", "5c4b3a2"], filesModified: 6,
+                steps: [.init(kind: .committed, text: "", date: t.addingTimeInterval(-1200)), .init(kind: .committed, text: "", date: t.addingTimeInterval(-750))] + busy(-2000, -700)),
+        ]
         island.isExpanded = true
         // Clips renders from fixtures further down, so the live copy history never reaches a PNG.
         for tab in NotchHUDView.Tab.allCases where tab != .clipboard {
@@ -73,19 +113,6 @@ enum SnapshotRenderer {
         NowPlayingService.shared.seedQueueForPreview([])
         island.destination = nil
 
-        // Fixed fixtures, so the render never shows what's really running.
-        let agentsNow = Date()
-        AgentMonitor.shared.seedForPreview([
-            AgentSession(id: "a", tool: .claude, project: "droppy", task: "Add an agents page to the island that shows what each one is doing",
-                         activity: "Editing ShelfPanel.swift", isWorking: true,
-                         startedAt: agentsNow.addingTimeInterval(-6120), statusSince: agentsNow.addingTimeInterval(-252)),
-            AgentSession(id: "b", tool: .codex, project: "Eaon-Trading", task: "Write a test suite for the calendar bridge",
-                         activity: "Running a command", isWorking: true,
-                         startedAt: agentsNow.addingTimeInterval(-1500), statusSince: agentsNow.addingTimeInterval(-48)),
-            AgentSession(id: "c", tool: .claude, project: "GrokBot", task: "Bring the local build up to parity",
-                         activity: nil, isWorking: false,
-                         startedAt: agentsNow.addingTimeInterval(-7400), statusSince: agentsNow.addingTimeInterval(-540)),
-        ])
         // The closed pill with agents working: count and the latest task.
         island.isExpanded = false
         render(
@@ -99,7 +126,6 @@ enum SnapshotRenderer {
         island.isExpanded = true
 
         // Aria-style agents: hook sessions, an approval card, an overlap and a replay.
-        let t = agentsNow
         func step(_ n: Int, _ kind: ReplayStep.Kind, _ text: String, _ ago: TimeInterval) -> ReplayStep {
             ReplayStep(id: n, kind: kind, text: text, date: t.addingTimeInterval(-ago))
         }
@@ -136,6 +162,13 @@ enum SnapshotRenderer {
             size: notchSize(),
             to: url.appendingPathComponent("notch-agents-approval.png")
         )
+        ApprovalCard.previewSteer = "Use the staging database, not production"
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .agents),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-agents-steering.png")
+        )
+        ApprovalCard.previewSteer = ""
         render(
             IslandAgentsView(initialReplay: "a")
                 .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
@@ -144,24 +177,6 @@ enum SnapshotRenderer {
             size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
             to: url.appendingPathComponent("notch-agents-replay.png")
         )
-        // Agents log something every minute or two; the fixture does too, so
-        // focus and drift read like a real lap.
-        func busy(_ from: TimeInterval, _ to: TimeInterval) -> [Lap.Step] {
-            stride(from: from, to: to, by: 90).map { .init(kind: .edit, text: "", date: t.addingTimeInterval($0)) }
-        }
-        LapsView.preview = [
-            Lap(id: "l1", kind: .claude, repoPath: "/Users/me/shop", task: "Fix double checkout submission", startedAt: t.addingTimeInterval(-5400),
-                endedAt: t.addingTimeInterval(-2400), agentSeconds: 2400, handsOnSeconds: 180, stepIns: 2, commits: ["1a2b3c4"], filesModified: 3,
-                steps: [.init(kind: .allowed, text: "", date: t.addingTimeInterval(-5000)), .init(kind: .steered, text: "", date: t.addingTimeInterval(-4200)),
-                        .init(kind: .committed, text: "Committed 1a2b3c4", date: t.addingTimeInterval(-2500))] + busy(-5400, -2400)),
-            Lap(id: "l2", kind: .codex, repoPath: "/Users/me/shop", task: "Migrate orders table", startedAt: t.addingTimeInterval(-3600),
-                endedAt: t, agentSeconds: 1500, handsOnSeconds: 240, stepIns: 3, commits: [], filesModified: 1,
-                steps: [.init(kind: .denied, text: "", date: t.addingTimeInterval(-3000)), .init(kind: .allowed, text: "", date: t.addingTimeInterval(-1800)),
-                        .init(kind: .steered, text: "", date: t.addingTimeInterval(-60))] + busy(-3600, 0)),
-            Lap(id: "l3", kind: .claude, repoPath: "/Users/me/droppy", task: "Tidy settings", startedAt: t.addingTimeInterval(-2000),
-                endedAt: t.addingTimeInterval(-700), agentSeconds: 1100, handsOnSeconds: 0, stepIns: 0, commits: ["9f8e7d6", "5c4b3a2"], filesModified: 6,
-                steps: [.init(kind: .committed, text: "", date: t.addingTimeInterval(-1200)), .init(kind: .committed, text: "", date: t.addingTimeInterval(-750))] + busy(-2000, -700)),
-        ]
         render(
             IslandLapsPage()
                 .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
@@ -170,6 +185,16 @@ enum SnapshotRenderer {
             size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
             to: url.appendingPathComponent("notch-agents-laps.png")
         )
+        LapsView.previewSharing = "l1"
+        render(
+            IslandLapsPage()
+                .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
+                .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
+                .background(Color.black),
+            size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
+            to: url.appendingPathComponent("notch-laps-share.png")
+        )
+        LapsView.previewSharing = nil
         LapsView.preview = []
 
         // Ask: the exact actions waiting for approval, then receipts with one undone.
