@@ -1,6 +1,6 @@
 # Agent board
 
-**Status 2026-11-11 19:43 — Install + hooks + Part B done (Claude, stopped):** /Applications/Droppy Local.app installed (Open at Login there), hooks at ~/.notchagent/bin/agent-hook for Claude Code and Codex (Codex trust recorded), Connect/Repair/Disconnect, New agent/Resume/Open terminal, Show the island on <display>, worktrees + checkpoints with Undo, Hand to…, Ask back with hold-to-talk (⌃⌥⌘A). PR #4 open, not merged. Next: owner clicks Allow once in the notch for the live approval proof; Codex approval proof after its usage limit resets.
+**Status 2026-11-11 19:43 — Install + hooks + Part B done (Claude, stopped):** /Applications/Droppy Local.app installed (Open at Login there), hooks at ~/.notchagent/bin/agent-hook for Claude Code and Codex (Codex trust recorded), Connect/Repair/Disconnect, New agent/Resume/Open terminal, Show the island on <display>, worktrees + checkpoints with Undo, Hand to…, Ask removed again at the owner's request (no hold-to-talk). PR #4 open, not merged. Next: owner clicks Allow once in the notch for the live approval proof; Codex approval proof after its usage limit resets.
 
 ## NotchAgent vs Aria checklist (spec: docs/prompts/notchagent-aria-declutter.md)
 
@@ -311,3 +311,7 @@
 - Hooks: ~/.claude/settings.json and ~/.codex/hooks.json now point at ~/.notchagent/bin/agent-hook (backups *.bak-droppy-20261111-183850); Codex trust recorded via its app server (all 5 entries trusted). Proof: interactive Claude Code session in a scratch repo → hook blocked on Droppy, lap recorded with "Asked to run touch claude-approved.txt"; no click (owner's choice). Codex: prompt recorded through the trusted hook, approval step blocked by Codex's usage limit. Scratch folder and its trust entries (config.toml, ~/.claude.json, backed up) removed.
 - Part B commits: 930436d connect/repair, a6d6c9e launch/resume/open terminal, e7ab0f1 display choice, ceca565 worktrees+checkpoints, fd11190 hand-off, 3d3e22d Ask + hold-to-talk (plus a409f61 lap recording on, 150d9c7 login item flag).
 - Open: live click on Allow, Codex approval after its limit, non-notch pill not seen live (single display), T3-started Claude sessions don't use ~/.claude hooks.
+
+### 2026-11-11 19:51 — Claude (remove Ask; stopped, claim released)
+- Owner: "get rid of ask". Removed the Ask tab, Services/Ask, IslandAskView, Ask settings, the Hold to talk shortcut and AskTests; HotKeyCenter/ShortcutCenter are identical to before hold-to-talk. Pager: Agents | Home | Schedule, Homework, Notes, Clips.
+- Left on the Mac: any Anthropic key saved earlier stays in the login Keychain (service local.febose.droppy.anthropic) and the ask.* preferences stay unused.

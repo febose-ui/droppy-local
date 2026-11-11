@@ -577,7 +577,7 @@ final class SettingsTests: XCTestCase {
     /// height for every page so switching tabs never resizes the panel.
     func testEveryPageSharesOneHeightAndOnlyKeptPagesRemain() {
         XCTAssertEqual(ShelfPage.allCases, [.nowPlaying])
-        XCTAssertEqual(NotchHUDView.Tab.allCases.map(\.rawValue), ["agents", "ask", "today", "homework", "notes", "home", "clipboard", "shelf"])
+        XCTAssertEqual(NotchHUDView.Tab.allCases.map(\.rawValue), ["agents", "today", "homework", "notes", "home", "clipboard", "shelf"])
         for inset: CGFloat in [12, 30, 32, 38] {
             XCTAssertEqual(ShelfMetrics.pageHeight(topInset: inset), ShelfMetrics.schoolHeight(topInset: inset))
         }

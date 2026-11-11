@@ -352,10 +352,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupHotkeys() {
         ShortcutCenter.shared.perform = { [weak self] in self?.performShortcut($0) }
-        // Hold to talk: listening stops, and the words go to Ask, when the keys are let go.
-        ShortcutCenter.shared.release = { action in
-            if action == .holdToTalk { AskSession.shared.finishListening() }
-        }
         ShortcutCenter.shared.registerAll()
         if let path = ProcessInfo.processInfo.environment["DROPPY_VALIDATION_LOG"] {
             let center = ShortcutCenter.shared
@@ -382,10 +378,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .pauseClipboard: ClipboardService.shared.isPaused.toggle()
         case .clearClipboard: ClipboardService.shared.clearAll()
         case .newNote: activeNotchPanel?.open(at: .newNote)
-        case .holdToTalk:
-            activeNotchPanel?.open(at: .page(.ask))
-            AskSession.shared.store = store
-            AskSession.shared.startListening()
         }
     }
 

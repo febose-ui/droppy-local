@@ -206,26 +206,6 @@ enum SnapshotRenderer {
             to: url.appendingPathComponent("notch-agents-handoff.png")
         )
 
-        // Ask, back as one tab: idle (with the hold-to-talk hint), then the
-        // exact actions waiting for approval.
-        func askPage(_ name: String) {
-            render(
-                IslandAskView(store: store)
-                    .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
-                    .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
-                    .background(Color.black),
-                size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
-                to: url.appendingPathComponent(name)
-            )
-        }
-        AskSession.shared.reset()
-        askPage("notch-ask.png")
-        AskSession.shared.seedForPreview(request: "Save a note to call the dentist and give me ten minutes for the PR", proposed: [
-            AskAction(kind: .saveNote, input: ["text": "Call the dentist"]),
-            AskAction(kind: .startTimer, input: ["minutes": "10", "label": "Review the PR"]),
-        ], receipts: [], phase: .needsYou)
-        askPage("notch-ask-needs.png")
-        AskSession.shared.reset()
         AgentHookCenter.shared.seedForPreview([
             .claude: connected,
             .codex: AgentHookInstaller.Status(installed: true, current: true, reachable: true, trusted: false),

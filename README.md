@@ -16,8 +16,7 @@ Agents: connect Claude Code and Codex to the notch from Settings › Live
 Activities › Agent hooks (backs up their config, one click to repair or
 disconnect); start, resume, hand off and jump to agents from the Agents page,
 optionally in their own git worktree, with a checkpoint before every approved
-command and Undo to checkpoint. Ask takes typed or spoken requests (hold
-⌃⌥⌘A) and shows the exact actions before anything runs.
+command and Undo to checkpoint.
 
 ## Build, install and test
 
