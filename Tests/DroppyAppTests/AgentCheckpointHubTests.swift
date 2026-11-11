@@ -18,7 +18,10 @@ final class AgentCheckpointHubTests: XCTestCase {
         AgentCheckpoint(id: id, repo: "/r/shop", commit: "abc\(id)", date: Date(), label: "Before: npm run migrate")
     }
 
-    private func settle() async { for _ in 0..<20 { await Task.yield() } }
+    private func settle() async {
+        for _ in 0..<20 { await Task.yield() }
+        try? await Task.sleep(for: .milliseconds(30))
+    }
 
     func testApprovedCommandKeepsItsCheckpointDeniedOneDropsIt() async {
         let hub = AgentHub(defaults: TestDefaults.make().defaults)
@@ -55,7 +58,8 @@ final class AgentCheckpointHubTests: XCTestCase {
         hub.decide("r1", .alwaysAllow)
         XCTAssertTrue(hub.sessions["s1"]?.checkpoints.isEmpty ?? true)
         gate.continuation.yield()
-        await settle()
+        // The snapshot's task finishes on its own schedule; wait for it, up to a second.
+        for _ in 0..<100 where hub.sessions["s1"]?.checkpoints.isEmpty ?? true { try? await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(hub.sessions["s1"]?.checkpoints.map(\.id), ["late"])
     }
 

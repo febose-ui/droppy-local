@@ -1,6 +1,6 @@
 # Agent board
 
-**Status 2026-11-11 18:12 — Notes pass done (Claude, stopped):** Notes has undo, SQLite storage (notes.db, v1 imported once with a backup), natural-language due dates and reminders, in-place body/checklists, reorder and a full keyboard, drop capture and Save to Notes, hand-off to Claude Code/Codex/OpenCode, search and #tags, Done times and Done this week. Commits d20bdeb…ec1804a + docs, not pushed, not installed. Next: owner review; live drag/notification/agent-start checks.
+**Status 2026-11-11 19:43 — Install + hooks + Part B done (Claude, stopped):** /Applications/Droppy Local.app installed (Open at Login there), hooks at ~/.notchagent/bin/agent-hook for Claude Code and Codex (Codex trust recorded), Connect/Repair/Disconnect, New agent/Resume/Open terminal, Show the island on <display>, worktrees + checkpoints with Undo, Hand to…, Ask back with hold-to-talk (⌃⌥⌘A). PR #4 open, not merged. Next: owner clicks Allow once in the notch for the live approval proof; Codex approval proof after its usage limit resets.
 
 ## NotchAgent vs Aria checklist (spec: docs/prompts/notchagent-aria-declutter.md)
 
@@ -305,3 +305,9 @@
 - Owner screenshot showed two rows titled "continue" and an empty page. Now: T3 thread titles / Claude's last real request as titles, "via Claude", "stopped", "9m ago", clearer subtitle, and a Today panel (laps totals or how laps start, Approve & steer vs Watch). Files: Services/AgentMonitor.swift, Services/Agents/AgentBoard.swift, Views/IslandAgentsView.swift, tests in AgentBoardTests/SettingsTests.
 - Verified: 184 tests, 0 failures, 1 skipped, debug and release; notch-agents.png reviewed with live T3 data.
 
+### 2026-11-11 19:43 — Claude (install, hooks, Part B; stopping, claim released)
+- PR https://github.com/febose-ui/droppy-local/pull/4 (main ← codex/clipboard-file-groups), not merged. docs/prompts committed (it's the NotchAgent spec AGENTS.md cites).
+- Installed /Applications/Droppy Local.app (release, ad-hoc signed, valid); Open at Login → /Applications (sfltool). notes.db (1), data.db, homework ticks, finish survived.
+- Hooks: ~/.claude/settings.json and ~/.codex/hooks.json now point at ~/.notchagent/bin/agent-hook (backups *.bak-droppy-20261111-183850); Codex trust recorded via its app server (all 5 entries trusted). Proof: interactive Claude Code session in a scratch repo → hook blocked on Droppy, lap recorded with "Asked to run touch claude-approved.txt"; no click (owner's choice). Codex: prompt recorded through the trusted hook, approval step blocked by Codex's usage limit. Scratch folder and its trust entries (config.toml, ~/.claude.json, backed up) removed.
+- Part B commits: 930436d connect/repair, a6d6c9e launch/resume/open terminal, e7ab0f1 display choice, ceca565 worktrees+checkpoints, fd11190 hand-off, 3d3e22d Ask + hold-to-talk (plus a409f61 lap recording on, 150d9c7 login item flag).
+- Open: live click on Allow, Codex approval after its limit, non-notch pill not seen live (single display), T3-started Claude sessions don't use ~/.claude hooks.

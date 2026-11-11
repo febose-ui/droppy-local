@@ -16,6 +16,36 @@ Everything stays on this Mac. The hook talks to Droppy over a Unix socket at
 `/tmp/notchagent.sock` that only your user can open (mode 0600, and Droppy
 checks the peer's uid). Nothing is sent anywhere else.
 
+## Install with one click (recommended)
+
+Settings › Live Activities › Agent hooks shows Claude Code and Codex with
+their status (installed, current, Droppy listening, and for Codex whether it
+trusts the hook). **Connect** or **Repair**:
+
+1. copies the hook that ships inside the app (`Contents/Resources/agent-hook`)
+   to `~/.notchagent/bin/agent-hook`, so moving the repo never breaks it;
+2. backs the agent's config up as `<file>.bak-droppy-<yyyyMMdd-HHmmss>`;
+3. replaces Droppy's entries (old ones pointing into a repo folder included)
+   and leaves every other hook exactly where it was;
+4. for Codex, records trust for those entries through Codex's own app server
+   (`codex app-server`: `hooks/list` for the current hashes, then
+   `config/batchWrite` under `hooks.state`), which is what Codex's hooks
+   screen does, so there's nothing to approve by hand.
+
+**Disconnect** puts the backup from before the first Connect back when nothing
+else in the file changed since, and otherwise removes only Droppy's entries.
+The Agents page shows a one-line Connect / Repair prompt when an agent's CLI
+is installed but its hook isn't. `DroppyApp --hook-status` prints the same
+status read-only.
+
+New sessions pick the hook up; sessions already running need a restart.
+
+**T3 Code:** Claude Code sessions that T3 Code starts use their own config
+folder (`CLAUDE_CONFIG_DIR=~/.claude-t3/<profile>`), so the hook in
+`~/.claude/settings.json` doesn't apply to them; T3 has its own approvals.
+
+The manual steps below do the same thing by hand.
+
 ## Requirements
 
 - Droppy Local running (it opens the socket at launch).
