@@ -5,7 +5,7 @@ import Foundation
 enum GrokAgentReader {
     static let query = """
     SELECT COALESCE(json_agg(x), '[]'::json) FROM (
-      SELECT r.id, b.name, left(t.prompt, 500) AS prompt, r.status,
+      SELECT r.id, b.id AS bot, b.name, left(t.prompt, 500) AS prompt, r.status,
         extract(epoch FROM r."createdAt")::double precision AS created,
         extract(epoch FROM r."updatedAt")::double precision AS updated
       FROM runs r JOIN bots b ON b.id = r."botId"
@@ -42,6 +42,8 @@ enum GrokAgentReader {
 
     private struct Run: Decodable {
         let id: String
+        /// The bot's id; older rows (and tests) may only carry its name.
+        let bot: String?
         let name: String
         let prompt: String
         let status: String
@@ -49,21 +51,44 @@ enum GrokAgentReader {
         let updated: Double
     }
 
+    /// One session per bot, not per run: a bot that answers often (a test
+    /// harness sending "hello" every few seconds) filled the Agents page
+    /// with a row per run. The bot's row follows its most pressing run:
+    /// waiting on you, else working, else the latest.
     static func decode(_ data: Data) -> [AgentSession] {
         guard let runs = try? JSONDecoder().decode([Run].self, from: data) else { return [] }
         let working: Set<String> = ["queued", "leased", "running"]
-        let known = working.union(["waiting_input", "waiting_takeover", "completed", "failed", "cancelled"])
-        return runs.filter { known.contains($0.status) }.map { run in
-            let task = run.prompt.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
-            let activity: String? = switch run.status {
+        let waiting: Set<String> = ["waiting_input", "waiting_takeover"]
+        let known = working.union(waiting).union(["completed", "failed", "cancelled"])
+        var order: [String] = []
+        var byBot: [String: [Run]] = [:]
+        // Rows arrive newest first, so the first bot seen is the most recent.
+        for run in runs where known.contains(run.status) {
+            let key = run.bot ?? run.name
+            if byBot[key] == nil { order.append(key) }
+            byBot[key, default: []].append(run)
+        }
+        return order.compactMap { key in
+            guard let runs = byBot[key],
+                  let lead = runs.first(where: { waiting.contains($0.status) })
+                    ?? runs.first(where: { working.contains($0.status) })
+                    ?? runs.max(by: { $0.updated < $1.updated })
+            else { return nil }
+            let task = lead.prompt.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+            let going = runs.filter { working.contains($0.status) }.count
+            let waitingFor: String? = switch lead.status {
             case "waiting_input": "Waiting for your answer"
             case "waiting_takeover": "Waiting for computer takeover"
             default: nil
             }
-            return AgentSession(id: "grok-\(run.id)", tool: .grok, project: run.name,
-                task: task.isEmpty ? "Grok Bot task" : task, activity: activity,
-                isWorking: working.contains(run.status), startedAt: Date(timeIntervalSince1970: run.created),
-                statusSince: Date(timeIntervalSince1970: run.updated))
+            var session = AgentSession(id: "grok-\(key)", tool: .grok, project: lead.name,
+                task: task.isEmpty ? "Grok Bot task" : task,
+                activity: waitingFor ?? (going > 1 ? "\(going) runs going" : nil),
+                isWorking: working.contains(lead.status), startedAt: Date(timeIntervalSince1970: lead.created),
+                statusSince: Date(timeIntervalSince1970: lead.updated))
+            // A run waiting on you reads as Waiting, not Done.
+            session.waitingFor = waitingFor.map { $0.prefix(1).lowercased() + $0.dropFirst() }
+            return session
         }
     }
 }
