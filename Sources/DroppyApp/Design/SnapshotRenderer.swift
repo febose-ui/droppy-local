@@ -70,6 +70,16 @@ enum SnapshotRenderer {
         let t = agentsNow
         island.isExpanded = true
         // Clips renders from fixtures further down, so the live copy history never reaches a PNG.
+        // Home's Clips tile reads fixtures too, never the real history.
+        let homeClipsDomain = AppRuntime.review?.root.appendingPathComponent("DroppyApp.SnapshotHomeClips").path ?? "DroppyApp.SnapshotHomeClips"
+        let homeClipsDefaults = UserDefaults(suiteName: homeClipsDomain)!
+        homeClipsDefaults.removePersistentDomain(forName: homeClipsDomain)
+        defer { homeClipsDefaults.removePersistentDomain(forName: homeClipsDomain) }
+        let homeClips = ClipboardService(startMonitoring: false, defaults: homeClipsDefaults)
+        addClipFixtures(to: homeClips)
+        HomeClipsSource.service = homeClips
+        defer { HomeClipsSource.service = .shared }
+
         for tab in NotchHUDView.Tab.allCases where tab != .clipboard {
             render(
                 NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: tab),

@@ -31,6 +31,12 @@
 
 ## Handoff log
 
+### 2026-11-13 15:17 — Claude (Home as an overview; installed, not committed)
+- Did: Home tab (`Views/IslandMusicPanel.swift`) is titled Home with the date; player on top (lyric line replaces the source line, AirPlay button in the controls, the Audio output row is gone); lower half is `HomeOverviewGrid` (`Views/IslandHomeOverview.swift`, new): Schedule, Homework, Agents, Notes, Clips, Mac tiles, each page tile opens its page. Snapshots seed the Clips tile from fixtures (`HomeClipsSource`), never the live history.
+- Found: inside the shelf, SF Symbols with `.foregroundStyle` came out pure white for checklist / sparkles / note.text / battery (isolated renders were fine; cause not found). Tile icons paint the tint through a symbol mask instead.
+- Verified: `swift build`; `swift test` / `swift test -c release` 262 tests each, 1 skipped, 0 failures; `notch-home.png` reviewed, icon colours sampled; installed and running from /Applications.
+- Open: not committed (owner to say). HomeDayStrip still used by the shelf's own Home page.
+
 ### 2026-11-13 12:55 — Claude (Agents area polish; installed)
 - Did: rows (icon, project, status dot, short status, minutes, last step), Needs you first with Deny/Approve in the row, one-ForEach spring motion, empty state, session sheet for every row (header, six newest steps, checkpoints, hand-offs, Open terminal / Jump to / Stop), `AgentHub.stop(agent:pid:)`, pill "X needs you"/"X done" for 3s with the app icon, `DroppyUI.Space`, working = sky / done = green. Details and before/after: `docs/agents-polish.md`.
 - Verified: `swift build`; `swift test` / `swift test -c release` 262 tests each, 1 skipped, 0 failures; snapshots in `docs/agents-polish/`; installed and running from /Applications. Commits 3199320, 7ff4fa4, 7e714db, dd196e3, plus the sheet and docs commits.

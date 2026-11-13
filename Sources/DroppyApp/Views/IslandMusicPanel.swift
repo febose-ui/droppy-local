@@ -4,8 +4,8 @@ import SwiftUI
 
 struct IslandMusicPanel: View {
     let accent: Color
-    /// With a store, the page ends with the day (lesson, homework, agents),
-    /// as the shelf's Home does; `open` switches to the tapped page.
+    /// With a store, the lower half is an overview of Droppy (Schedule,
+    /// Homework, Agents, Notes, Clips, the Mac); `open` switches to a page.
     var store: DroppyStore?
     var open: (NotchHUDView.Tab) -> Void = { _ in }
     @ObservedObject private var player = NowPlayingService.shared
@@ -13,10 +13,12 @@ struct IslandMusicPanel: View {
 
     var body: some View {
         IslandPageTemplate(
-            icon: "music.note",
+            icon: "house.fill",
             iconTint: Color(hex: 0xEC4899),
-            title: "Now Playing",
-            subtitle: player.source != nil ? (player.isPlaying ? "Playing in \(player.source!)" : "Paused \u{00B7} \(player.source!)") : "Apple Music & Spotify",
+            title: store == nil ? "Now Playing" : "Home",
+            subtitle: store == nil
+                ? (player.source != nil ? (player.isPlaying ? "Playing in \(player.source!)" : "Paused \u{00B7} \(player.source!)") : "Apple Music & Spotify")
+                : Date().formatted(.dateTime.weekday(.wide).month(.abbreviated).day()),
             trailingHeader: {
                 WaveformBadge(player: player, height: 12, width: 16)
             },
@@ -40,10 +42,20 @@ struct IslandMusicPanel: View {
                                 .font(DroppyUI.font(9.5))
                                 .foregroundStyle(.white.opacity(0.55))
                                 .lineLimit(1)
-                            if let source = player.source {
-                                Text(source)
-                                    .font(DroppyUI.font(8, .medium))
+                            // The lyric being sung, else where it's playing.
+                            if let line = lyrics.line(at: player.elapsed) {
+                                Text(line)
+                                    .font(DroppyUI.font(9.5, .medium))
+                                    .foregroundStyle(Color(hex: 0xEC4899).opacity(0.9))
+                                    .lineLimit(1)
+                                    .id(line)
+                                    .transition(.opacity)
+                                    .animation(.easeInOut(duration: 0.25), value: line)
+                            } else if let source = player.source {
+                                Text(player.isPlaying ? source : "Paused \u{00B7} \(source)")
+                                    .font(DroppyUI.font(9.5, .medium))
                                     .foregroundStyle(DroppyUI.textTertiary)
+                                    .lineLimit(1)
                             }
                         }
 
@@ -61,6 +73,10 @@ struct IslandMusicPanel: View {
                             }
                             .buttonStyle(DroppyPressStyle())
                             compactIcon("forward.fill", size: 10) { player.next() }
+                            compactIcon("airplayaudio", size: 11) {
+                                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension")!)
+                            }
+                            .help("Playing on \(AudioOutput.currentDeviceName() ?? "this Mac") \u{00B7} choose output in Sound settings")
                         }
                     }
 
@@ -93,49 +109,13 @@ struct IslandMusicPanel: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             },
             secondary: {
-                VStack(spacing: 10) {
+                VStack(spacing: DroppyUI.Space.s) {
                     if player.errorMessage != nil { MediaRecoveryRow(player: player) }
-                    if let line = lyrics.line(at: player.elapsed) {
-                        Text(line)
-                            .font(DroppyUI.font(11, .medium))
-                            .foregroundStyle(.white.opacity(0.85))
-                            .lineLimit(2)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
-                            .id(line)
-                            .transition(.opacity)
-                            .animation(.easeInOut(duration: 0.25), value: line)
-                    }
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("AUDIO OUTPUT")
-                                .font(DroppyUI.font(7.5, .bold))
-                                .tracking(0.7)
-                                .foregroundStyle(DroppyUI.textTertiary)
-                            Text(AudioOutput.currentDeviceName() ?? "Unknown output")
-                                .font(DroppyUI.font(9, .semibold))
-                                .foregroundStyle(.white.opacity(0.85))
-                        }
-                        Spacer()
-                        Button {
-                            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension")!)
-                        } label: {
-                            Image(systemName: "airplayaudio")
-                                .font(.system(size: 13))
-                                .foregroundStyle(DroppyUI.textTertiary)
-                        }
-                        .buttonStyle(DroppyPressStyle())
-                        .help("Choose output in Sound settings")
-                    }
-                    .padding(8)
-                    .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
-
                     if let store {
-                        Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5)
-                        HomeDayStrip(store: store, onOpen: open)
+                        HomeOverviewGrid(store: store, open: open)
+                    } else {
+                        Spacer(minLength: 0)
                     }
-
-                    Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
