@@ -334,7 +334,10 @@ struct IslandAgentsView: View {
     }
 
     private func stop(_ row: AgentRowModel) {
-        let stopped = hub.stop(agent: row.hookID, pid: interruptiblePID(of: row))
+        // The approval's own agent id: a row can match its approval by the
+        // session's native id while having no hook id of its own.
+        let agent = approval(for: row)?.request.agentId ?? row.hookID
+        let stopped = hub.stop(agent: agent, pid: interruptiblePID(of: row))
         let name = AgentNames.short(row.viaName ?? row.toolName)
         LiveActivityCenter.shared.announce(stopped ? "Stopped \(name)" : "Couldn't stop \(name)",
                                            symbol: stopped ? "stop.fill" : "exclamationmark.triangle.fill",

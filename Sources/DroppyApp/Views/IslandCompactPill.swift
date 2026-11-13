@@ -93,8 +93,10 @@ struct IslandCompactPill: View {
                                 .font(DroppyUI.font(9, .semibold))
                                 .foregroundStyle(.white.opacity(0.9))
                                 .lineLimit(1)
-                                // Short titles ("Codex done"): whole, never "Codex d…".
-                                .fixedSize()
+                                // An agent's short title ("Codex done") stays whole;
+                                // anything longer truncates rather than running
+                                // under the notch.
+                                .fixedSize(horizontal: activity.tool != nil, vertical: false)
                         }
                     } else if let working {
                         // Orbs, how many are working and what the latest is on.

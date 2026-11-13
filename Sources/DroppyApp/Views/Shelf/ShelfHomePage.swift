@@ -306,7 +306,9 @@ struct HomeDayStrip: View {
     }
 
     private func lesson(at now: Date) -> some View {
-        let next = calendar.islandSchedule(on: now).first { !$0.isAllDay && $0.end > now }
+        // The Schedule page's Now / Next: no tutor time, deadlines or all-day entries.
+        let slots = calendar.nowAndNext(on: now, now: now)
+        let next = slots.current ?? slots.next
         return HomeBlock(
             label: next.map { $0.start <= now ? "Now" : "Next" } ?? "Today",
             tint: next == nil ? nil : Color(hex: 0x3B82F6),
