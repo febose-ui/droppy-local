@@ -39,4 +39,14 @@ final class AgentTerminalLauncherTests: XCTestCase {
         XCTAssertTrue(AgentTerminalLauncher.itermScript(tty: "/dev/ttys004").contains("tty of s is \"/dev/ttys004\""))
         XCTAssertNil(AgentTerminalLauncher.ttyName(of: 999_999), "no such process")
     }
+
+    /// 2026-11-13 crash: Open terminal on an agent with no terminal trapped
+    /// converting NODEV (0xFFFFFFFF) to the signed dev_t.
+    func testAProcessWithoutATerminalHasNoTTYInsteadOfCrashing() {
+        XCTAssertNil(AgentTerminalLauncher.terminalDevice(UInt32.max), "NODEV")
+        XCTAssertNil(AgentTerminalLauncher.terminalDevice(0))
+        XCTAssertEqual(AgentTerminalLauncher.terminalDevice(0x1000_0004), 0x1000_0004)
+        XCTAssertEqual(AgentTerminalLauncher.terminalDevice(0x8000_0001), dev_t(bitPattern: 0x8000_0001))
+        _ = AgentTerminalLauncher.ttyName(of: getpid()) // with or without a terminal, never traps
+    }
 }

@@ -159,9 +159,18 @@ enum AgentTerminalLauncher {
     static func ttyName(of pid: Int32) -> String? {
         var info = proc_bsdinfo()
         guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0 else { return nil }
-        let device = dev_t(info.e_tdev)
-        guard device != UInt32.max, device != 0, let name = devname(device, S_IFCHR) else { return nil }
+        guard let device = terminalDevice(info.e_tdev), let name = devname(device, S_IFCHR) else { return nil }
         return "/dev/" + String(cString: name)
+    }
+
+    /// The controlling terminal's device number, or nil when there is none.
+    /// A process without a terminal (one started by T3 or a desktop app)
+    /// reports NODEV, 0xFFFFFFFF. `dev_t` is a signed Int32, so converting
+    /// that with `dev_t(_:)` trapped and took the whole app down when Open
+    /// terminal was clicked; check the raw value, then keep the bits.
+    static func terminalDevice(_ raw: UInt32) -> dev_t? {
+        guard raw != UInt32.max, raw != 0 else { return nil }
+        return dev_t(bitPattern: raw)
     }
 
     static func terminalScript(tty: String) -> String {
