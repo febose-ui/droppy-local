@@ -15,7 +15,7 @@ struct IslandMusicPanel: View {
         IslandPageTemplate(
             icon: "house.fill",
             iconTint: Color(hex: 0xEC4899),
-            title: store == nil ? "Now Playing" : "Home",
+            title: store == nil ? "Now Playing" : Self.greeting(),
             subtitle: store == nil
                 ? (player.source != nil ? (player.isPlaying ? "Playing in \(player.source!)" : "Paused \u{00B7} \(player.source!)") : "Apple Music & Spotify")
                 : Date().formatted(.dateTime.weekday(.wide).month(.abbreviated).day()),
@@ -80,31 +80,37 @@ struct IslandMusicPanel: View {
                         }
                     }
 
-                    // Track duration timeline scrubber
-                    HStack(spacing: 6) {
-                        Text(islandClock(player.elapsed))
-                        GeometryReader { proxy in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(.white.opacity(0.14))
-                                Capsule()
-                                    .fill(LinearGradient(colors: [Color(hex: 0xEC4899), .white], startPoint: .leading, endPoint: .trailing))
-                                    .frame(width: max(3, proxy.size.width * player.progress))
-                            }
-                            .contentShape(Rectangle())
-                            .gesture(
-                                DragGesture(minimumDistance: 0).onEnded { value in
-                                    player.seek(toFraction: value.location.x / max(1, proxy.size.width))
+                    // With nothing open, the scrubber and volume give way to
+                    // what's left of the day.
+                    if store == nil || player.source != nil {
+                        // Track duration timeline scrubber
+                        HStack(spacing: 6) {
+                            Text(islandClock(player.elapsed))
+                            GeometryReader { proxy in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(.white.opacity(0.14))
+                                    Capsule()
+                                        .fill(LinearGradient(colors: [Color(hex: 0xEC4899), .white], startPoint: .leading, endPoint: .trailing))
+                                        .frame(width: max(3, proxy.size.width * player.progress))
                                 }
-                            )
+                                .contentShape(Rectangle())
+                                .gesture(
+                                    DragGesture(minimumDistance: 0).onEnded { value in
+                                        player.seek(toFraction: value.location.x / max(1, proxy.size.width))
+                                    }
+                                )
+                            }
+                            .frame(height: 4)
+                            Text("-" + islandClock(max(0, player.duration - player.elapsed)))
                         }
-                        .frame(height: 4)
-                        Text("-" + islandClock(max(0, player.duration - player.elapsed)))
-                    }
-                    .font(.system(size: 8, weight: .medium, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.45))
+                        .font(.system(size: 8, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.45))
 
-                    // Graduated Volume Ruler
-                    IslandVolumeSlider(player: player, tint: .white.opacity(0.85))
+                        // Graduated Volume Ruler
+                        IslandVolumeSlider(player: player, tint: .white.opacity(0.85))
+                    } else {
+                        HomeAgenda()
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             },
@@ -120,6 +126,15 @@ struct IslandMusicPanel: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         )
+    }
+
+    /// "Good morning" until noon, "Good afternoon" until six, then "Good evening".
+    static func greeting(at date: Date = Date(), calendar: Calendar = .current) -> String {
+        switch calendar.component(.hour, from: date) {
+        case 5..<12: "Good morning"
+        case 12..<18: "Good afternoon"
+        default: "Good evening"
+        }
     }
 
     private func compactIcon(_ symbol: String, size: CGFloat, action: @escaping () -> Void) -> some View {

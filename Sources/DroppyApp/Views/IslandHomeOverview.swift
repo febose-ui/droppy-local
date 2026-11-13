@@ -31,6 +31,8 @@ struct HomeTile: View {
     var tint: Color = DroppyUI.textSecondary
     let value: String
     let detail: String
+    /// Red or amber when the detail needs you ("1 overdue", "Wants to run Bash").
+    var detailTint: Color = DroppyUI.textSecondary
     var action: (() -> Void)?
     @State private var hovering = false
 
@@ -76,8 +78,8 @@ struct HomeTile: View {
                 .lineLimit(1)
                 .contentTransition(.opacity)
             Text(detail)
-                .font(DroppyUI.font(11))
-                .foregroundStyle(DroppyUI.textSecondary)
+                .font(DroppyUI.font(11, detailTint == DroppyUI.textSecondary ? .regular : .medium))
+                .foregroundStyle(detailTint)
                 .lineLimit(1)
         }
         .padding(DroppyUI.Space.m)
@@ -100,9 +102,11 @@ private struct HomeScheduleTile: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let now = context.date
-            let next = calendar.islandSchedule(on: now).first { !$0.isAllDay && $0.end > now }
-            if let next {
-                let current = next.start <= now
+            // The same Now / Next as the Schedule page: no tutor time, homework
+            // deadlines or all-day entries.
+            let slots = calendar.nowAndNext(on: now, now: now)
+            if let next = slots.current ?? slots.next {
+                let current = slots.current != nil
                 HomeTile(icon: "calendar", label: current ? "Now" : "Next",
                          tint: Color(hex: next.colorHex ?? "#3B82F6"), value: next.title,
                          detail: current ? "ends in \(islandTimeLeft(next.end.timeIntervalSince(now)))"
@@ -124,11 +128,13 @@ private struct HomeHomeworkTile: View {
 
     var body: some View {
         let pending = store.pendingHomework(store.allHomework(calendar.homework)).sorted { $0.start < $1.start }
-        let overdue = pending.filter { $0.start < Date() }.count
+        // Counted the way the Homework page groups them, so the two agree.
+        let overdue = HomeworkBoard.groups(pending, now: Date()).first { $0.bucket == .overdue }?.items.count ?? 0
         HomeTile(icon: "checklist", label: "Homework",
                  tint: overdue > 0 ? DroppyUI.test : (pending.isEmpty ? DroppyUI.mint : DroppyUI.amber),
                  value: pending.isEmpty ? "All done" : "\(pending.count) to do",
                  detail: overdue > 0 ? "\(overdue) overdue" : (pending.first?.homeworkDisplayTitle ?? "Nothing due"),
+                 detailTint: overdue > 0 ? DroppyUI.test : DroppyUI.textSecondary,
                  action: action)
     }
 }
@@ -144,7 +150,7 @@ private struct HomeAgentsTile: View {
         if let waiting = hub.pending.first {
             HomeTile(icon: "sparkles", label: "Agents", tint: DroppyUI.amber,
                      value: hub.pending.count > 1 ? "\(hub.pending.count) need you" : "\(waiting.request.agentType.shortName) needs you",
-                     detail: "Wants to run \(waiting.request.tool)", action: action)
+                     detail: "Wants to run \(waiting.request.tool)", detailTint: DroppyUI.amber, action: action)
         } else if let first = working.first {
             HomeTile(icon: "sparkles", label: "Agents", tint: AgentDisplayState.running.tint,
                      value: "\(working.count) running", detail: "\(first.project) \u{00B7} \(first.task)", action: action)
@@ -167,6 +173,7 @@ private struct HomeNotesTile: View {
                  tint: overdue ? DroppyUI.test : (pending.isEmpty ? DroppyUI.mint : DroppyUI.amber),
                  value: pending.isEmpty ? (store.notes.isEmpty ? "No notes" : "All done") : "\(pending.count) to do",
                  detail: pending.first?.text.components(separatedBy: .newlines).first ?? "Add one from Notes",
+                 detailTint: overdue ? DroppyUI.test : DroppyUI.textSecondary,
                  action: action)
     }
 }
@@ -204,9 +211,62 @@ private struct HomeMacTile: View {
             HomeTile(icon: stats.battery.symbolName, label: "Mac",
                      tint: stats.battery.isCharging ? DroppyUI.mint : (stats.battery.level <= 20 ? DroppyUI.test : DroppyUI.textSecondary),
                      value: "\(stats.battery.level)%\(stats.battery.isCharging ? " \u{00B7} charging" : "")",
-                     detail: "\(cpu) \u{00B7} \(memory)")
+                     detail: stats.battery.level <= 20 && !stats.battery.isCharging ? "Low \u{00B7} plug in soon" : "\(cpu) \u{00B7} \(memory)",
+                     detailTint: stats.battery.level <= 20 && !stats.battery.isCharging ? DroppyUI.test : DroppyUI.textSecondary)
         } else {
             HomeTile(icon: "cpu", label: "Mac", value: cpu, detail: memory)
         }
+    }
+}
+
+/// What's left of today, when nothing is playing: up to three timed
+/// entries (the one you're in first), each with its colour and times.
+struct HomeAgenda: View {
+    @ObservedObject private var calendar = CalendarService.shared
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            let now = context.date
+            let left = Self.remaining(calendar.events(on: now), now: now)
+            VStack(alignment: .leading, spacing: DroppyUI.Space.xs) {
+                CapsText("Later today", tint: DroppyUI.textTertiary, size: 9.5)
+                    .padding(.bottom, 2)
+                if left.isEmpty {
+                    Text("Nothing else on today")
+                        .font(DroppyUI.font(11))
+                        .foregroundStyle(DroppyUI.textSecondary)
+                } else {
+                    ForEach(left.prefix(3)) { entry in
+                        HStack(spacing: DroppyUI.Space.s + 2) {
+                            RoundedRectangle(cornerRadius: 1.5)
+                                .fill(Color(hex: entry.colorHex ?? "#3B82F6"))
+                                .frame(width: 3, height: 15)
+                            Text(entry.title)
+                                .font(DroppyUI.font(11, .medium))
+                                .foregroundStyle(DroppyUI.text.opacity(entry.start <= now ? 1 : 0.85))
+                                .lineLimit(1)
+                            if entry.start <= now {
+                                CapsText("Now", tint: DroppyUI.rest, size: 9.5)
+                            }
+                            Spacer(minLength: DroppyUI.Space.s)
+                            Text("\(islandShortTime(entry.start)) \u{2013} \(islandShortTime(entry.end))")
+                                .font(DroppyUI.number(11, .medium))
+                                .foregroundStyle(DroppyUI.textSecondary)
+                        }
+                        .frame(height: 20)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 2)
+        }
+    }
+
+    /// Timed entries still to finish today, soonest first, without tutor
+    /// time or homework deadlines (they have their own tile).
+    static func remaining(_ entries: [CalendarEntry], now: Date) -> [CalendarEntry] {
+        entries
+            .filter { $0.category != "sch-tutor-time" && !$0.isHomeworkDeadline && !$0.isAllDay && $0.end > now }
+            .sorted { $0.start < $1.start }
     }
 }
