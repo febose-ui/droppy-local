@@ -25,6 +25,9 @@ struct IslandCompactPill: View {
     @ObservedObject private var hub = AgentHub.shared
     @AppStorage("settings.live.agents", store: .droppy) private var showAgents = true
     @State private var pillHovering = false
+    /// The approval announced in full ("Claude needs you"); after three
+    /// seconds the pill collapses to the agent's icon and an amber dot.
+    @State private var announcedApproval: String?
 
     var body: some View {
         GeometryReader { proxy in
@@ -41,7 +44,8 @@ struct IslandCompactPill: View {
                 : stats.isChargingHUDActive ? "charging"
                 : pinned != nil ? "note"
                 : (stats.battery.hasBattery ? "battery" : "notes")
-            let rightID = approval != nil ? "approvalKeys"
+            let announcing = approval != nil && approval?.id == announcedApproval
+            let rightID = announcing ? "approvalKeys"
                 : activity != nil ? "live\(activity!.id)"
                 : agentsLead && player.isPlaying ? "music"
                 : "cal"
@@ -53,28 +57,44 @@ struct IslandCompactPill: View {
                     if let approval {
                         // Needs approval: wins over everything else on the pill.
                         Button(action: onOpenAgents) {
-                            HStack(spacing: 4) {
-                                MoodOrb(mood: .waiting, size: 8)
-                                    .frame(width: 15, height: 15)
-                                Text(hub.pending.count > 1 ? "\(hub.pending.count) need you" : "\(approval.request.agentType.shortName) wants to run")
-                                    .font(DroppyUI.font(9.5, .semibold))
-                                    .foregroundStyle(DroppyUI.amber)
-                                    .lineLimit(1)
-                                    .fixedSize()
+                            HStack(spacing: 5) {
+                                AgentToolTile(tool: approval.request.agentType.displayName, size: 15)
+                                if announcing {
+                                    Text(hub.pending.count > 1 ? "\(hub.pending.count) need you" : "\(approval.request.agentType.shortName) needs you")
+                                        .font(DroppyUI.font(9.5, .semibold))
+                                        .foregroundStyle(DroppyUI.amber)
+                                        .lineLimit(1)
+                                        .fixedSize()
+                                        .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
+                                } else {
+                                    MoodOrb(mood: .waiting, size: 6)
+                                        .frame(width: 12, height: 12)
+                                    if hub.pending.count > 1 {
+                                        Text("\(hub.pending.count)")
+                                            .font(DroppyUI.number(9.5, .semibold))
+                                            .foregroundStyle(DroppyUI.amber)
+                                    }
+                                }
                             }
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(DroppyPressStyle())
-                        .help("Open the approval card")
+                        .help("\(approval.request.agentType.shortName) needs you \u{00B7} open Agents")
                     } else if let activity {
                         HStack(spacing: 5) {
-                            Image(systemName: activity.symbol)
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(Color(hex: activity.tint))
+                            if let tool = activity.tool {
+                                AgentToolTile(tool: tool, size: 15)
+                            } else {
+                                Image(systemName: activity.symbol)
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(Color(hex: activity.tint))
+                            }
                             Text(activity.title)
                                 .font(DroppyUI.font(9, .semibold))
                                 .foregroundStyle(.white.opacity(0.9))
                                 .lineLimit(1)
+                                // Short titles ("Codex done"): whole, never "Codex d…".
+                                .fixedSize()
                         }
                     } else if let working {
                         // Orbs, how many are working and what the latest is on.
@@ -189,13 +209,12 @@ struct IslandCompactPill: View {
 
                 // Right wing: next calendar event / clock
                 HStack(spacing: 6) {
-                    if let approval {
-                        Text((AlwaysAllowRule.isShell(approval.request.tool) ? "$ " : "") + approval.request.command)
-                            .font(.system(size: 9, design: .monospaced))
-                            .foregroundStyle(.white.opacity(0.76))
+                    if announcing, let approval {
+                        Text(URL(fileURLWithPath: approval.request.repoPath).lastPathComponent)
+                            .font(DroppyUI.font(9, .medium))
+                            .foregroundStyle(.white.opacity(0.7))
                             .lineLimit(1)
-                            .truncationMode(.tail)
-                            .help("\(approval.request.agentType.shortName) in \(URL(fileURLWithPath: approval.request.repoPath).lastPathComponent)")
+                            .help((AlwaysAllowRule.isShell(approval.request.tool) ? "$ " : "") + approval.request.command)
                     } else if let activity {
                         LiveActivityDetail(activity: activity)
                     } else if agentsLead && player.isPlaying {
@@ -292,6 +311,15 @@ struct IslandCompactPill: View {
             .onHover { hovering in
                 withAnimation(.easeOut(duration: 0.18)) { pillHovering = hovering }
             }
+        }
+        // A new approval reads "Claude needs you" for three seconds, then the
+        // pill collapses to the icon and dot until it's answered.
+        .task(id: hub.pending.first?.id) {
+            guard let id = hub.pending.first?.id else { announcedApproval = nil; return }
+            withAnimation(.snappy(duration: 0.25)) { announcedApproval = id }
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            withAnimation(.snappy(duration: 0.3)) { announcedApproval = nil }
         }
     }
 }

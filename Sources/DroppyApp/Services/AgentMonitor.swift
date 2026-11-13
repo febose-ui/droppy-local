@@ -121,16 +121,35 @@ final class AgentMonitor: ObservableObject {
     func apply(_ incoming: [AgentSession], announce: Bool = true) {
         let latest = incoming.filter { enabledTools.contains($0.tool) }
         let finished = hasLoaded ? Self.finished(from: sessions, to: latest) : []
+        let waiting = hasLoaded ? Self.newlyWaiting(from: sessions, to: latest) : []
         hasLoaded = true
         if latest != sessions { sessions = latest }
         let newSummary = AgentSummary(latest)
         if newSummary != summary { summary = newSummary }
         quietPolls = latest.isEmpty ? quietPolls + 1 : 0
-        guard announce, let done = finished.first else { return }
-        LiveActivityCenter.shared.post(
-            "agents", symbol: "checkmark.circle.fill", tint: "#5EE6B8",
-            title: "\(done.tool.rawValue) finished", detail: done.project, duration: 4
-        )
+        guard announce else { return }
+        // Needing you outranks finishing; either reads for three seconds with
+        // the agent's own icon ("Claude needs you", "Codex done").
+        if let asking = waiting.first {
+            let tool = asking.via ?? asking.tool
+            LiveActivityCenter.shared.post(
+                "agents", symbol: "hand.raised.fill", tint: "#FF9F0A",
+                title: "\(AgentNames.short(tool.rawValue)) needs you", detail: asking.project, tool: tool.rawValue, duration: 3
+            )
+        } else if let done = finished.first {
+            let tool = done.via ?? done.tool
+            LiveActivityCenter.shared.post(
+                "agents", symbol: "checkmark.circle.fill", tint: "#34D399",
+                title: "\(AgentNames.short(tool.rawValue)) done", detail: done.project, tool: tool.rawValue, duration: 3
+            )
+        }
+    }
+
+    /// Sessions that have just started waiting on the person (a T3 thread's
+    /// approval or question); hooked approvals show on the pill themselves.
+    static func newlyWaiting(from old: [AgentSession], to new: [AgentSession]) -> [AgentSession] {
+        let wasWaiting = Set(old.filter { $0.waitingFor != nil }.map(\.id))
+        return new.filter { $0.waitingFor != nil && !wasWaiting.contains($0.id) }
     }
 
     /// Sessions that were working and have now stopped, or gone.

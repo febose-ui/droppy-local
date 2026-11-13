@@ -170,3 +170,13 @@ enum AgentBoard {
         return first.lowercased() + text.dropFirst()
     }
 }
+
+/// "Claude", "Codex", "T3": the name the pill and announcements use.
+enum AgentNames {
+    static func short(_ tool: String) -> String {
+        for suffix in [" Code", " CLI", " Agent", " Bot"] where tool.hasSuffix(suffix) {
+            return String(tool.dropLast(suffix.count))
+        }
+        return tool
+    }
+}

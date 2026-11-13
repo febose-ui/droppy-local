@@ -17,6 +17,8 @@ final class LiveActivityCenter: ObservableObject {
         var detail: String?
         var level: Double?
         var ejectVolume: URL?
+        /// An agent's app ("Claude Code"): the pill shows its icon, not `symbol`.
+        var tool: String?
     }
 
     @Published private(set) var current: Activity?
@@ -82,9 +84,9 @@ final class LiveActivityCenter: ObservableObject {
     }
 
     /// `key` is the Live Activities pane's switch for this kind of activity.
-    func post(_ key: String, symbol: String, tint: String, title: String, detail: String? = nil, level: Double? = nil, ejectVolume: URL? = nil, duration: TimeInterval = 2.4) {
+    func post(_ key: String, symbol: String, tint: String, title: String, detail: String? = nil, level: Double? = nil, ejectVolume: URL? = nil, tool: String? = nil, duration: TimeInterval = 2.4) {
         guard SettingsKey.bool("settings.live.\(key)", default: true), !hiddenByFullscreen else { return }
-        show(Activity(symbol: symbol, tint: tint, title: title, detail: detail, level: level, ejectVolume: ejectVolume), for: duration)
+        show(Activity(symbol: symbol, tint: tint, title: title, detail: detail, level: level, ejectVolume: ejectVolume, tool: tool), for: duration)
     }
 
     private func show(_ activity: Activity, for duration: TimeInterval) {
@@ -106,8 +108,13 @@ final class LiveActivityCenter: ObservableObject {
     }
 
     /// Which island shows the short overlays, from "Show compact HUDs on".
+    /// Snapshots show the activity on their offscreen display without
+    /// touching the "Show on" preference.
+    var previewShowsEverywhere = false
+
     func isShown(on screen: NSScreen) -> Bool {
         guard current != nil else { return false }
+        if previewShowsEverywhere { return true }
         switch UserDefaults.droppy.string(forKey: "settings.live.hudDisplay") ?? "Under pointer" {
         case "Main display": return screen == NSScreen.screens.first
         case "All displays": return true
