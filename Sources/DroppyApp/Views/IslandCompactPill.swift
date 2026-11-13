@@ -89,7 +89,7 @@ struct IslandCompactPill: View {
                                     Text("\(working.working) running")
                                         .font(DroppyUI.font(9.5, .semibold))
                                         .monospacedDigit()
-                                        .foregroundStyle(Color(hex: "#5FD49A"))
+                                        .foregroundStyle(AgentDisplayState.running.tint)
                                         .fixedSize()
                                     Text(working.task)
                                         .font(DroppyUI.font(9))
@@ -102,7 +102,7 @@ struct IslandCompactPill: View {
                                     Text("\(working.working) running")
                                         .font(DroppyUI.font(9.5, .semibold))
                                         .monospacedDigit()
-                                        .foregroundStyle(Color(hex: "#5FD49A"))
+                                        .foregroundStyle(AgentDisplayState.running.tint)
                                         .fixedSize()
                                 }
                             }

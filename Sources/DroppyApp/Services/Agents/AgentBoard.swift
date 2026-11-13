@@ -22,8 +22,9 @@ enum AgentDisplayState: Int, Comparable, CaseIterable, Sendable {
         case .waiting: DroppyUI.amber
         case .errored: DroppyUI.test
         case .stuck: Color(hex: "#FF8A65")
-        case .running: Color(hex: "#34D399")
-        case .done: DroppyUI.rest
+        // Working is a soft sky that breathes; green is kept for Done.
+        case .running: DroppyUI.rest
+        case .done: Color(hex: "#34D399")
         case .observing: Color.white.opacity(0.42)
         }
     }
@@ -50,6 +51,10 @@ struct AgentRowModel: Identifiable, Equatable {
     let monitor: AgentSession?
     /// The agent behind a host app (T3 running Claude): its icon leads the row.
     var viaName: String? = nil
+    /// The newest thing the hook saw it do ("Ran npm test"), when hooked.
+    var lastLine: String? = nil
+    /// Files it has edited this session, when hooked.
+    var filesEdited = 0
 
     /// "RUNNING · EDITING CHECKOUT.TS": what the row's second line shows.
     var statusLine: String {
@@ -100,7 +105,9 @@ enum AgentBoard {
                 hookID: hooked?.id,
                 canSteer: hooked?.kind.canSteer ?? false,
                 monitor: session,
-                viaName: session.via?.rawValue
+                viaName: session.via?.rawValue,
+                lastLine: hooked?.steps.last?.text,
+                filesEdited: hooked?.editedFiles.count ?? 0
             ))
         }
 
@@ -123,7 +130,9 @@ enum AgentBoard {
                 since: waiting ?? (state == .running ? session.startedAt : session.lastEventAt),
                 hookID: session.id,
                 canSteer: session.kind.canSteer,
-                monitor: nil
+                monitor: nil,
+                lastLine: session.steps.last?.text,
+                filesEdited: session.editedFiles.count
             ))
         }
 

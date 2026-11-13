@@ -43,6 +43,18 @@ enum DroppyUI {
     static let rTile: CGFloat = 14
     static let rSmall: CGFloat = 10
 
+    /// Spacing: four steps, so gaps inside cards and between them stay in rhythm.
+    enum Space {
+        /// Between an icon and its label, or two lines of one block.
+        static let xs: CGFloat = 4
+        /// Between items in a row or rows in a list.
+        static let s: CGFloat = 6
+        /// Inside a card, and between a card's sections.
+        static let m: CGFloat = 10
+        /// Between cards and page sections.
+        static let l: CGFloat = 14
+    }
+
     // Type: the site's own faces. Inter for interface text, Inter Tight for
     // titles and figures, on a short scale so sizes don't drift. Anything
     // requested below the scale snaps up; nothing renders under 9.5pt.
