@@ -31,6 +31,12 @@
 
 ## Handoff log
 
+### 2026-11-13 15:28 — Claude (bug sweep + Home round 2; installed)
+- Sweep: one crash report today (the 11:35 Open terminal crash, fixed earlier); no Droppy errors in the system log; idle CPU 0.1-0.3%, ~140 MB; NaN/overflow conversions checked (all clamped). Fixed: long pill titles ran under the notch, Stop missed approvals matched by native session id, Home/shelf Now-Next used the raw schedule, Home overdue count differed from the Homework page.
+- Home: greeting title, "Later today" (`HomeAgenda`) replaces scrubber+volume when nothing is open, urgent tile details in red/amber, Mac tile shows memory used. Tests `HomeOverviewTests`.
+- Verified: `swift test` / `swift test -c release` 264 tests each, 1 skipped, 0 failures; `notch-home.png` reviewed; installed and running from /Applications.
+- Open: SF Symbols draw white with foregroundStyle inside the shelf for some glyphs (cause not found; Home tiles use a mask). Other pages may have the same issue unnoticed.
+
 ### 2026-11-13 15:17 — Claude (Home as an overview; installed, not committed)
 - Did: Home tab (`Views/IslandMusicPanel.swift`) is titled Home with the date; player on top (lyric line replaces the source line, AirPlay button in the controls, the Audio output row is gone); lower half is `HomeOverviewGrid` (`Views/IslandHomeOverview.swift`, new): Schedule, Homework, Agents, Notes, Clips, Mac tiles, each page tile opens its page. Snapshots seed the Clips tile from fixtures (`HomeClipsSource`), never the live history.
 - Found: inside the shelf, SF Symbols with `.foregroundStyle` came out pure white for checklist / sparkles / note.text / battery (isolated renders were fine; cause not found). Tile icons paint the tint through a symbol mask instead.
