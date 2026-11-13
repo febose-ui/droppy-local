@@ -151,9 +151,14 @@ struct AgentToolTile: View {
             .fill(style.background)
             .frame(width: size, height: size)
             .overlay {
-                Image(systemName: style.symbol)
-                    .font(.system(size: size * 0.48, weight: .semibold))
-                    .foregroundStyle(style.ink)
+                if tool.lowercased().hasPrefix("grok") {
+                    GrokMark(ink: style.ink, background: style.background)
+                        .frame(width: size, height: size)
+                } else {
+                    Image(systemName: style.symbol)
+                        .font(.system(size: size * 0.48, weight: .semibold))
+                        .foregroundStyle(style.ink)
+                }
             }
             .overlay {
                 RoundedRectangle(cornerRadius: size * 0.26, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 0.5)
@@ -169,11 +174,33 @@ struct AgentToolTile: View {
         case let t where t.hasPrefix("cursor"): ("cursorarrow", Color(hex: "#1C1C1E"), .white)
         case let t where t.hasPrefix("copilot"): ("airplane", Color(hex: "#1F2A37"), Color(hex: "#C9D7E8"))
         case let t where t.hasPrefix("t3"): ("square.stack.3d.up.fill", Color(hex: "#202024"), Color(hex: "#E8E8EA"))
-        case let t where t.hasPrefix("grok"): ("bolt.fill", Color(hex: "#111113"), .white)
+        case let t where t.hasPrefix("grok"): ("circle.slash", Color(hex: "#111113"), .white)
         case let t where t.hasPrefix("opencode"): ("chevron.left.forwardslash.chevron.right", Color(hex: "#18181B"), .white)
         case let t where t.hasPrefix("antigravity"): ("arrow.up.circle.fill", Color(hex: "#E8F0FE"), Color(hex: "#4285F4"))
         default: ("cpu", Color(hex: "#202024"), .white.opacity(0.8))
         }
+    }
+}
+
+/// Grok's tile mark: a ring cut by a diagonal stroke. Drawn rather than an
+/// SF Symbol so the slash can knock a gap out of the ring at any size.
+struct GrokMark: View {
+    let ink: Color
+    let background: Color
+
+    var body: some View {
+        Canvas { context, canvas in
+            let s = min(canvas.width, canvas.height)
+            func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * s, y: y * s) }
+            let ring = Path(ellipseIn: CGRect(x: 0.27 * s, y: 0.27 * s, width: 0.46 * s, height: 0.46 * s))
+            context.stroke(ring, with: .color(ink), lineWidth: 0.08 * s)
+            var slash = Path()
+            slash.move(to: point(0.24, 0.78))
+            slash.addLine(to: point(0.78, 0.24))
+            context.stroke(slash, with: .color(background), style: StrokeStyle(lineWidth: 0.16 * s, lineCap: .round))
+            context.stroke(slash, with: .color(ink), style: StrokeStyle(lineWidth: 0.07 * s, lineCap: .round))
+        }
+        .accessibilityHidden(true)
     }
 }
 
