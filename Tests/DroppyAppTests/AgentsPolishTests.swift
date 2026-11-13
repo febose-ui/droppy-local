@@ -89,4 +89,25 @@ final class AgentsPolishTests: XCTestCase {
         XCTAssertFalse(hub.stop(agent: nil, pid: getpid()) { _ in true }, "never Droppy itself")
         XCTAssertEqual(hub.confirmation?.text, "Couldn't reach it to stop")
     }
+
+    func testAnnouncerKeepsShortRunsAndRepeatsOffThePill() {
+        func session(_ id: String, ranFor seconds: TimeInterval, tool: AgentSession.Tool = .grok) -> AgentSession {
+            AgentSession(id: id, tool: tool, project: "bots", task: "t", activity: nil, isWorking: false,
+                         startedAt: now.addingTimeInterval(-seconds), statusSince: now)
+        }
+        var announcer = AgentAnnouncer()
+        XCTAssertNil(announcer.next(finished: [session("quick", ranFor: 3)], waiting: [], now: now), "a 3-second Grok run isn't news")
+
+        let long = session("long", ranFor: 600, tool: .claude)
+        XCTAssertEqual(announcer.next(finished: [long, session("b", ranFor: 120)], waiting: [], now: now), .done(long, others: 1))
+        XCTAssertNil(announcer.next(finished: [session("c", ranFor: 600)], waiting: [], now: now.addingTimeInterval(30)),
+                     "at most one done a minute")
+        XCTAssertNotNil(announcer.next(finished: [session("d", ranFor: 600)], waiting: [], now: now.addingTimeInterval(61)))
+
+        var asking = session("ask", ranFor: 10, tool: .t3)
+        asking.waitingFor = "needs your approval"
+        XCTAssertEqual(announcer.next(finished: [], waiting: [asking], now: now), .needsYou(asking))
+        XCTAssertNil(announcer.next(finished: [], waiting: [asking], now: now.addingTimeInterval(20)), "flapping doesn't repeat it")
+        XCTAssertEqual(announcer.next(finished: [], waiting: [asking], now: now.addingTimeInterval(301)), .needsYou(asking))
+    }
 }

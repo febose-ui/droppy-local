@@ -102,6 +102,7 @@ final class AgentMonitor: ObservableObject {
     private var loop: Task<Void, Never>?
     private var pause: Task<Void, Never>?
     private var quietPolls = 0
+    private var announcer = AgentAnnouncer()
     private var hasLoaded = false
 
     init(reader: AgentActivityReader = AgentActivityReader(), defaults: UserDefaults = .droppy) {
@@ -129,19 +130,24 @@ final class AgentMonitor: ObservableObject {
         quietPolls = latest.isEmpty ? quietPolls + 1 : 0
         guard announce else { return }
         // Needing you outranks finishing; either reads for three seconds with
-        // the agent's own icon ("Claude needs you", "Codex done").
-        if let asking = waiting.first {
+        // the agent's own icon ("Claude needs you", "Codex done"). The
+        // announcer keeps short runs and flapping states off the pill.
+        switch announcer.next(finished: finished, waiting: waiting, now: Date()) {
+        case .needsYou(let asking):
             let tool = asking.via ?? asking.tool
             LiveActivityCenter.shared.post(
                 "agents", symbol: "hand.raised.fill", tint: "#FF9F0A",
                 title: "\(AgentNames.short(tool.rawValue)) needs you", detail: asking.project, tool: tool.rawValue, duration: 3
             )
-        } else if let done = finished.first {
+        case .done(let done, let others):
             let tool = done.via ?? done.tool
+            let name = AgentNames.short(tool.rawValue)
             LiveActivityCenter.shared.post(
                 "agents", symbol: "checkmark.circle.fill", tint: "#34D399",
-                title: "\(AgentNames.short(tool.rawValue)) done", detail: done.project, tool: tool.rawValue, duration: 3
+                title: others == 0 ? "\(name) done" : "\(name) + \(others) done", detail: done.project, tool: tool.rawValue, duration: 3
             )
+        case nil:
+            break
         }
     }
 
@@ -698,5 +704,40 @@ actor AgentActivityReader {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return formatter.date(from: text)
+    }
+}
+
+
+/// Which agent changes reach the pill. Grok Bot alone finishes a run every
+/// few seconds, and each one read "Grok done": only runs that worked a
+/// minute count, "done" shows at most once a minute (the rest folded into
+/// "+ 2"), and an agent says it needs you once per five minutes.
+struct AgentAnnouncer {
+    enum Announcement: Equatable {
+        case needsYou(AgentSession)
+        case done(AgentSession, others: Int)
+    }
+
+    /// A run shorter than this finishing isn't news.
+    static let minimumWork: TimeInterval = 60
+    /// The least time between two "done" announcements.
+    static let doneGap: TimeInterval = 60
+    /// How long one agent's "needs you" stays said.
+    static let waitingRepeat: TimeInterval = 300
+
+    private(set) var lastDone: Date?
+    private var waitedAt: [String: Date] = [:]
+
+    mutating func next(finished: [AgentSession], waiting: [AgentSession], now: Date) -> Announcement? {
+        waitedAt = waitedAt.filter { now.timeIntervalSince($0.value) < Self.waitingRepeat }
+        if let asking = waiting.first(where: { waitedAt[$0.id] == nil }) {
+            for session in waiting { waitedAt[session.id] = now }
+            return .needsYou(asking)
+        }
+        let worth = finished.filter { now.timeIntervalSince($0.startedAt) >= Self.minimumWork }
+        guard let first = worth.first else { return nil }
+        if let lastDone, now.timeIntervalSince(lastDone) < Self.doneGap { return nil }
+        lastDone = now
+        return .done(first, others: worth.count - 1)
     }
 }
