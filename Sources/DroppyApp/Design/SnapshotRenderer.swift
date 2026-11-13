@@ -131,22 +131,25 @@ enum SnapshotRenderer {
             AgentSession(id: "d", tool: .grok, project: "grokbot", task: "Nightly summary", activity: nil, isWorking: false,
                          startedAt: t.addingTimeInterval(-9000), statusSince: t.addingTimeInterval(-4000)),
         ])
-        AgentHub.shared.seedForPreview(sessions: [
-            HookSession(id: "s-a", kind: .claude, repoPath: "/Users/me/shop", state: .running, startedAt: t.addingTimeInterval(-316),
-                        lastEventAt: t, task: "Fix double checkout submission", activity: "editing checkout.ts",
-                        steps: [step(1, .prompt, "You asked: Fix double checkout submission", 316), step(2, .read, "Read checkout.ts", 300),
-                                step(3, .askedToRun, "Asked to run npm test -- checkout", 250), step(4, .allowed, "You allowed it", 240),
-                                step(5, .failed, "Failed: npm test -- checkout", 200), step(6, .steered, "You: disable the button while the request is in flight", 190),
-                                step(7, .edit, "Edited checkout.ts", 120), step(8, .ran, "Ran npm test -- checkout", 60), step(9, .committed, "Committed", 20)],
-                        editedFiles: ["/Users/me/shop/checkout.ts"], commits: 1),
-            HookSession(id: "s-b", kind: .codex, repoPath: "/Users/me/shop", state: .waitingApproval, startedAt: t.addingTimeInterval(-900),
-                        lastEventAt: t, task: "Migrate orders table to the new schema", activity: "Waiting for approval"),
-        ], pending: [
-            ApprovalRequest(requestId: "r1", agentId: "s-b", agentType: .codex, repoPath: "/Users/me/shop", tool: "Bash",
-                            command: "psql production -f migrate.sql"),
-            ApprovalRequest(requestId: "r2", agentId: "s-a", agentType: .claude, repoPath: "/Users/me/shop", tool: "Bash",
-                            command: "npm test -- checkout"),
-        ], overlaps: [AgentOverlap(file: "/Users/me/shop/src/checkout.ts", agents: ["s-a", "s-b"], date: t, latest: "s-b")])
+        let approvalHub: () -> Void = {
+            AgentHub.shared.seedForPreview(sessions: [
+                HookSession(id: "s-a", kind: .claude, repoPath: "/Users/me/shop", state: .running, startedAt: t.addingTimeInterval(-316),
+                            lastEventAt: t, task: "Fix double checkout submission", activity: "editing checkout.ts",
+                            steps: [step(1, .prompt, "You asked: Fix double checkout submission", 316), step(2, .read, "Read checkout.ts", 300),
+                                    step(3, .askedToRun, "Asked to run npm test -- checkout", 250), step(4, .allowed, "You allowed it", 240),
+                                    step(5, .failed, "Failed: npm test -- checkout", 200), step(6, .steered, "You: disable the button while the request is in flight", 190),
+                                    step(7, .edit, "Edited checkout.ts", 120), step(8, .ran, "Ran npm test -- checkout", 60), step(9, .committed, "Committed", 20)],
+                            editedFiles: ["/Users/me/shop/checkout.ts"], commits: 1),
+                HookSession(id: "s-b", kind: .codex, repoPath: "/Users/me/shop", state: .waitingApproval, startedAt: t.addingTimeInterval(-900),
+                            lastEventAt: t, task: "Migrate orders table to the new schema", activity: "Waiting for approval"),
+            ], pending: [
+                ApprovalRequest(requestId: "r1", agentId: "s-b", agentType: .codex, repoPath: "/Users/me/shop", tool: "Bash",
+                                command: "psql production -f migrate.sql"),
+                ApprovalRequest(requestId: "r2", agentId: "s-a", agentType: .claude, repoPath: "/Users/me/shop", tool: "Bash",
+                                command: "npm test -- checkout"),
+            ], overlaps: [AgentOverlap(file: "/Users/me/shop/src/checkout.ts", agents: ["s-a", "s-b"], date: t, latest: "s-b")])
+        }
+        approvalHub()
         render(
             NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .agents),
             size: notchSize(),
@@ -162,6 +165,16 @@ enum SnapshotRenderer {
             size: notchSize(),
             to: url.appendingPathComponent("notch-agents-connect.png")
         )
+        // Nothing running and every hook connected: the empty state.
+        let seededAgents = AgentMonitor.shared.sessions
+        AgentMonitor.shared.seedForPreview([])
+        AgentHookCenter.shared.seedForPreview([.claude: connected, .codex: connected])
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .agents),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-agents-empty.png")
+        )
+        AgentMonitor.shared.seedForPreview(seededAgents)
         render(
             IslandAgentsView(showsLaunch: true)
                 .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
@@ -183,16 +196,46 @@ enum SnapshotRenderer {
             AgentCheckpoint(id: "k1", repo: "/Users/me/shop", commit: "a1", date: t.addingTimeInterval(-690), label: "Before: npm run migrate"),
             AgentCheckpoint(id: "k2", repo: "/Users/me/shop", commit: "a2", date: t.addingTimeInterval(-190), label: "Before: rm -rf build"),
         ]
+        let sheetRow = AgentBoard.rows(sessions: AgentMonitor.shared.sessions, hook: [sheetSession.id: sheetSession], pending: [], now: t)
+            .first { $0.id == "a" }!
         render(
-            AgentSessionSheet(title: "Fix double checkout submission", session: sheetSession,
+            AgentSessionSheet(row: sheetRow, session: sheetSession, now: t,
                               links: [AgentSessionLink(id: "h1", direction: .to, tool: "Codex", task: "Write the migration tests", rowID: nil)],
-                              confirming: "k2", onClose: {}, onUndo: { _ in })
+                              canOpenTerminal: true, canJump: true, canStop: true, onClose: {})
                 .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
                 .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
                 .background(Color.black),
             size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
             to: url.appendingPathComponent("notch-agents-session.png")
         )
+        render(
+            AgentSessionSheet(row: sheetRow, session: sheetSession, now: t, canOpenTerminal: true, canJump: true, canStop: true,
+                              confirming: "k2", onClose: {})
+                .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
+                .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
+                .background(Color.black),
+            size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
+            to: url.appendingPathComponent("notch-agents-session-undo.png")
+        )
+        // The Agents page and the New agent sheet with the Mac in light mode:
+        // the island stays black, so its controls must still draw for dark.
+        app.appearance = NSAppearance(named: .aqua)
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .agents)
+                .environment(\.colorScheme, .light),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-agents-light.png")
+        )
+        render(
+            IslandAgentsView(showsLaunch: true)
+                .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
+                .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
+                .background(Color.black)
+                .environment(\.colorScheme, .light),
+            size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
+            to: url.appendingPathComponent("notch-agents-new-light.png")
+        )
+        app.appearance = NSAppearance(named: .darkAqua)
         render(
             AgentLaunchSheet(title: "Hand to\u{2026}", context: "From Codex \u{00B7} Migrate orders table to the new schema",
                              initialTask: AgentHandoffs.task(fromTool: "Codex", project: "shop", task: "Migrate orders table to the new schema",
@@ -216,6 +259,8 @@ enum SnapshotRenderer {
             to: url.appendingPathComponent("settings-agent-hooks.png")
         )
         island.isExpanded = false
+        // The Connect shot above cleared the approvals; this one needs them.
+        approvalHub()
         render(
             NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }),
             size: CGSize(
@@ -224,8 +269,20 @@ enum SnapshotRenderer {
             ),
             to: url.appendingPathComponent("notch-compact-approval.png")
         )
-        island.isExpanded = true
         AgentHub.shared.seedForPreview(sessions: [], pending: [])
+        LiveActivityCenter.shared.previewShowsEverywhere = true
+        LiveActivityCenter.shared.post("agents", symbol: "checkmark.circle.fill", tint: "#34D399",
+                                       title: "Codex done", detail: "shop", tool: AgentSession.Tool.codex.rawValue, duration: 30)
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }),
+            size: CGSize(
+                width: geometry.compactFrame.width + store.compactExtraWidth(hasPhysicalNotch: geometry.hasPhysicalNotch, isPlaying: false, isLive: true),
+                height: geometry.compactFrame.height
+            ),
+            to: url.appendingPathComponent("notch-compact-done.png")
+        )
+        LiveActivityCenter.shared.previewShowsEverywhere = false
+        island.isExpanded = true
 
         // Clips render from fixed entries in their own preferences domain, so the PNGs never show real copies.
         let clipsDomain = AppRuntime.review?.root.appendingPathComponent("DroppyApp.SnapshotClips").path ?? "DroppyApp.SnapshotClips"

@@ -509,6 +509,30 @@ final class AgentHub: ObservableObject {
         return stopped
     }
 
+    /// Stops one agent the way Stop everything does: its waiting approval is
+    /// denied, else a running hooked agent is told to stop, else its process
+    /// gets SIGINT (as Ctrl-C would). Never Droppy itself. `signal` is
+    /// injectable for tests.
+    @discardableResult
+    func stop(agent hookID: String?, pid: Int32?, signal: (Int32) -> Bool = { kill($0, SIGINT) == 0 }) -> Bool {
+        let message = "Stopped from Droppy. Stop what you're doing and wait for the user."
+        let key = hookID?.lowercased()
+        var stopped = false
+        for item in pending where key != nil && item.request.agentId.lowercased() == key {
+            decide(item.id, .deny, message: message)
+            stopped = true
+        }
+        if !stopped, let hookID, let session = sessions[hookID], session.kind.canSteer, session.state == .running {
+            steer(hookID, text: message)
+            stopped = true
+        }
+        if !stopped, let pid, pid > 1, pid != getpid() {
+            stopped = signal(pid)
+        }
+        confirmation = HubConfirmation(text: stopped ? "Stopped" : "Couldn't reach it to stop", date: now())
+        return stopped
+    }
+
     // MARK: Overlaps from git
 
     /// Overlaps found by reading session logs against `git status`: replaces

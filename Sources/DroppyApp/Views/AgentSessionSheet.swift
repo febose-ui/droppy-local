@@ -1,73 +1,226 @@
 import SwiftUI
 
-/// One hooked session in a small sheet over the Agents list: its recent
-/// steps, the checkpoints taken before approved commands (each with Undo to
-/// here), and the sessions it was handed to or from.
+/// One session in a sheet over the Agents list: a header (icon, project,
+/// status, time), its recent steps, the checkpoints taken before approved
+/// commands (each with Undo to here), its hand-offs, and Open terminal,
+/// Jump to and Stop.
 struct AgentSessionSheet: View {
-    let title: String
-    let session: HookSession
-    var links: [AgentSessionLink] = []
+    let row: AgentRowModel
+    /// What the hook reported; nil for an agent seen only from its files.
+    let session: HookSession?
+    var now: Date
+    var links: [AgentSessionLink]
+    var canOpenTerminal: Bool
+    var canJump: Bool
+    var canStop: Bool
     let onClose: () -> Void
-    let onUndo: (AgentCheckpoint) -> Void
-    var onOpenLink: (AgentSessionLink) -> Void = { _ in }
+    var onUndo: (AgentCheckpoint) -> Void
+    var onOpenLink: (AgentSessionLink) -> Void
+    var onOpenTerminal: () -> Void
+    var onJump: () -> Void
+    var onStop: () -> Void
 
     @State private var confirming: String?
+    /// Stop asks once: the first click arms it for a few seconds.
+    @State private var stopArmed = false
 
     /// Snapshots can open with a checkpoint's undo question showing.
-    init(title: String, session: HookSession, links: [AgentSessionLink] = [], confirming: String? = nil,
-         onClose: @escaping () -> Void, onUndo: @escaping (AgentCheckpoint) -> Void, onOpenLink: @escaping (AgentSessionLink) -> Void = { _ in }) {
-        self.title = title
+    init(row: AgentRowModel, session: HookSession?, now: Date = Date(), links: [AgentSessionLink] = [],
+         canOpenTerminal: Bool = false, canJump: Bool = false, canStop: Bool = false, confirming: String? = nil,
+         onClose: @escaping () -> Void, onUndo: @escaping (AgentCheckpoint) -> Void = { _ in },
+         onOpenLink: @escaping (AgentSessionLink) -> Void = { _ in }, onOpenTerminal: @escaping () -> Void = {},
+         onJump: @escaping () -> Void = {}, onStop: @escaping () -> Void = {}) {
+        self.row = row
         self.session = session
+        self.now = now
         self.links = links
+        self.canOpenTerminal = canOpenTerminal
+        self.canJump = canJump
+        self.canStop = canStop
         self.onClose = onClose
         self.onUndo = onUndo
         self.onOpenLink = onOpenLink
+        self.onOpenTerminal = onOpenTerminal
+        self.onJump = onJump
+        self.onStop = onStop
         _confirming = State(initialValue: confirming)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
-                    Text("\(session.kind.displayName) \u{00B7} \(session.project)").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
-                }
-                Spacer()
-                Button(action: onClose) {
-                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.5))
-                }
-                .buttonStyle(DroppyPressStyle())
-                .keyboardShortcut(.cancelAction)
-            }
+        VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
+            header
+            Text(row.title)
+                .font(DroppyUI.font(11))
+                .foregroundStyle(DroppyUI.textSecondary)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            Rectangle().fill(DroppyUI.stroke).frame(height: 1)
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 12) {
-                    if !links.isEmpty { linkSection }
-                    checkpointSection
+                VStack(alignment: .leading, spacing: DroppyUI.Space.l) {
                     stepSection
+                    if let session, !session.checkpoints.isEmpty { checkpointSection(session) }
+                    if !links.isEmpty { linkSection }
                 }
+                .padding(.bottom, DroppyUI.Space.s)
             }
+            .bottomScrollFade(14)
+            actionBar
         }
-        .padding(14)
+        .agentSheetChrome()
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Color(hex: 0x141416), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 1) }
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        let quiet = row.state == .done || row.state == .observing
+        let status = AgentListRow.status(row)
+        return HStack(alignment: .top, spacing: DroppyUI.Space.m) {
+            AgentRowIcon(row: row, size: 32)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(row.project)
+                    .font(DroppyUI.display(15))
+                    .foregroundStyle(DroppyUI.text)
+                    .lineLimit(1)
+                HStack(spacing: DroppyUI.Space.xs) {
+                    AgentOrb(state: row.state, size: 6)
+                        .frame(width: 12, height: 12)
+                        .padding(.leading, -3)
+                    Text(status)
+                        .foregroundStyle(row.state.tint)
+                        .contentTransition(.opacity)
+                    Text("\u{00B7}  \(agentShortElapsed(now.timeIntervalSince(row.since), finished: quiet))")
+                        .foregroundStyle(DroppyUI.textTertiary)
+                        .monospacedDigit()
+                }
+                .font(DroppyUI.font(11, .medium))
+                .lineLimit(1)
+                .animation(.easeInOut(duration: 0.25), value: status)
+            }
+            Spacer(minLength: DroppyUI.Space.s)
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(DroppyUI.textSecondary)
+                    .frame(width: 22, height: 22)
+                    .background(DroppyUI.card, in: Circle())
+            }
+            .buttonStyle(DroppyPressStyle())
+            .keyboardShortcut(.cancelAction)
+            .help("Close")
+        }
     }
 
     private func heading(_ text: String) -> some View {
-        Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
+        Text(text)
+            .font(DroppyUI.font(11, .semibold))
+            .foregroundStyle(DroppyUI.textTertiary)
     }
 
+    // MARK: Steps
+
+    private var stepSection: some View {
+        VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
+            heading("Recent steps")
+            if let session, !session.steps.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    // Newest first, so what it's doing now is at the top.
+                    ForEach(Array(session.steps.suffix(12).reversed())) { step in
+                        StepLine(step: step)
+                    }
+                }
+            } else {
+                Text(session == nil
+                     ? "Steps show for agents connected to Droppy (Settings \u{203A} Live Activities \u{203A} Agent hooks)."
+                     : "Steps appear as the agent works.")
+                    .font(DroppyUI.font(11))
+                    .foregroundStyle(DroppyUI.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    // MARK: Checkpoints
+
+    private func checkpointSection(_ session: HookSession) -> some View {
+        VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
+            heading("Checkpoints")
+            ForEach(session.checkpoints.reversed()) { checkpoint in
+                VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
+                    HStack(spacing: DroppyUI.Space.s) {
+                        Image(systemName: "clock.arrow.circlepath")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(DroppyUI.textSecondary)
+                            .frame(width: 16)
+                        Text(checkpoint.label)
+                            .font(DroppyUI.font(11))
+                            .foregroundStyle(DroppyUI.text.opacity(checkpoint.undone ? 0.45 : 0.9))
+                            .lineLimit(1)
+                        Spacer(minLength: DroppyUI.Space.s)
+                        Text(checkpoint.date, format: .dateTime.hour().minute())
+                            .font(DroppyUI.number(9.5, .medium))
+                            .foregroundStyle(DroppyUI.textTertiary)
+                        if checkpoint.undone {
+                            Text("Undone")
+                                .font(DroppyUI.font(9.5, .semibold))
+                                .foregroundStyle(DroppyUI.textTertiary)
+                        } else if confirming != checkpoint.id {
+                            Button("Undo to here") { withAnimation(.snappy(duration: 0.15)) { confirming = checkpoint.id } }
+                                .buttonStyle(.plain)
+                                .font(DroppyUI.font(11, .semibold))
+                                .foregroundStyle(DroppyUI.amber)
+                        }
+                    }
+                    if confirming == checkpoint.id {
+                        HStack(spacing: DroppyUI.Space.s) {
+                            Text("Put the project's files back as they were? What's there now is saved as another checkpoint first.")
+                                .font(DroppyUI.font(11))
+                                .foregroundStyle(DroppyUI.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: DroppyUI.Space.xs)
+                            Button("Cancel") { confirming = nil }
+                                .buttonStyle(.plain)
+                                .font(DroppyUI.font(11, .medium))
+                                .foregroundStyle(DroppyUI.textSecondary)
+                            Button("Undo") {
+                                confirming = nil
+                                onUndo(checkpoint)
+                            }
+                            .buttonStyle(.plain)
+                            .font(DroppyUI.font(11, .semibold))
+                            .foregroundStyle(AgentInk.onBright)
+                            .padding(.horizontal, DroppyUI.Space.m)
+                            .frame(height: 22)
+                            .background(DroppyUI.amber, in: Capsule())
+                        }
+                        .padding(DroppyUI.Space.s + 2)
+                        .background(DroppyUI.amber.opacity(0.08), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Hand-offs
+
     private var linkSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
             heading("Hand-offs")
             ForEach(links) { link in
                 Button { onOpenLink(link) } label: {
-                    HStack(spacing: 8) {
+                    HStack(spacing: DroppyUI.Space.s) {
                         Image(systemName: link.direction == .to ? "arrow.turn.up.right" : "arrow.turn.down.left")
-                            .font(.system(size: 10, weight: .semibold)).foregroundStyle(DroppyUI.amber)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(DroppyUI.amber)
+                            .frame(width: 16)
                         Text(link.direction == .to ? "Handed to \(link.tool)" : "Handed from \(link.tool)")
-                            .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.9))
-                        Text(link.task).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+                            .font(DroppyUI.font(11, .medium))
+                            .foregroundStyle(DroppyUI.text.opacity(0.9))
+                            .fixedSize()
+                        Text(link.task)
+                            .font(DroppyUI.font(11))
+                            .foregroundStyle(DroppyUI.textSecondary)
+                            .lineLimit(1)
                         Spacer(minLength: 0)
                     }
                     .contentShape(Rectangle())
@@ -77,66 +230,127 @@ struct AgentSessionSheet: View {
         }
     }
 
-    @ViewBuilder
-    private var checkpointSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            heading("Checkpoints")
-            if session.checkpoints.isEmpty {
-                Text("None yet. One is saved before each command you approve in a git project.")
-                    .font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.4))
-            }
-            ForEach(session.checkpoints.reversed()) { checkpoint in
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "clock.arrow.circlepath").font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.5))
-                        Text(checkpoint.label).font(.system(size: 12)).foregroundStyle(.white.opacity(checkpoint.undone ? 0.45 : 0.9)).lineLimit(1)
-                        Spacer(minLength: 6)
-                        Text(checkpoint.date, format: .dateTime.hour().minute()).font(.system(size: 10.5).monospacedDigit()).foregroundStyle(.white.opacity(0.35))
-                        if checkpoint.undone {
-                            Text("Undone").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.white.opacity(0.4))
-                        } else if confirming != checkpoint.id {
-                            Button("Undo to here") { withAnimation(.snappy(duration: 0.15)) { confirming = checkpoint.id } }
-                                .buttonStyle(.plain)
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(DroppyUI.amber)
-                        }
+    // MARK: Actions
+
+    private var actionBar: some View {
+        HStack(spacing: DroppyUI.Space.s) {
+            SheetButton(title: "Open terminal", symbol: "terminal", enabled: canOpenTerminal, action: onOpenTerminal)
+                .help(canOpenTerminal ? "Bring its terminal tab to the front" : "It isn't running in a terminal")
+            SheetButton(title: "Jump to", symbol: "arrow.up.forward.app", enabled: canJump, action: onJump)
+                .help("Switch to the app it runs in")
+            Spacer(minLength: 0)
+            if canStop {
+                SheetButton(title: stopArmed ? "Stop it?" : "Stop", symbol: "stop.fill", style: stopArmed ? .destructiveFilled : .destructive) {
+                    if stopArmed {
+                        stopArmed = false
+                        onStop()
+                    } else {
+                        withAnimation(.snappy(duration: 0.15)) { stopArmed = true }
                     }
-                    if confirming == checkpoint.id {
-                        HStack(spacing: 8) {
-                            Text("Put the project's files back as they were? What's there now is saved as another checkpoint first.")
-                                .font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).fixedSize(horizontal: false, vertical: true)
-                            Spacer(minLength: 4)
-                            Button("Cancel") { confirming = nil }.buttonStyle(.plain).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.6))
-                            Button("Undo") {
-                                confirming = nil
-                                onUndo(checkpoint)
-                            }
-                            .buttonStyle(.plain)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(AgentInk.onBright)
-                            .padding(.horizontal, 10).frame(height: 22)
-                            .background(DroppyUI.amber, in: Capsule())
-                        }
-                        .padding(8)
-                        .background(DroppyUI.amber.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    }
+                }
+                .help("Deny what it's waiting on, or interrupt it as Ctrl-C would")
+                .task(id: stopArmed) {
+                    guard stopArmed else { return }
+                    try? await Task.sleep(for: .seconds(3))
+                    withAnimation(.snappy(duration: 0.15)) { stopArmed = false }
                 }
             }
         }
     }
+}
 
-    private var stepSection: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            heading("Recent steps")
-            ForEach(Array(session.steps.suffix(14).enumerated()), id: \.element.id) { _, step in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(step.date, format: .dateTime.hour().minute()).font(.system(size: 10.5).monospacedDigit()).foregroundStyle(.white.opacity(0.3))
-                    Text(step.text).font(.system(size: 11.5)).foregroundStyle(.white.opacity(step.isStepIn ? 0.95 : 0.7)).lineLimit(2)
-                }
-            }
-            if session.steps.isEmpty {
-                Text("Steps appear as the agent works.").font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.4))
-            }
+/// One step: an icon for its kind, what happened, and when.
+private struct StepLine: View {
+    let step: ReplayStep
+
+    var body: some View {
+        HStack(spacing: DroppyUI.Space.s) {
+            Image(systemName: symbol)
+                .font(.system(size: 9.5, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 16)
+            Text(step.text)
+                .font(DroppyUI.font(11))
+                .foregroundStyle(DroppyUI.text.opacity(step.isStepIn ? 0.95 : 0.72))
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer(minLength: DroppyUI.Space.s)
+            Text(step.date, format: .dateTime.hour().minute())
+                .font(DroppyUI.number(9.5, .medium))
+                .foregroundStyle(DroppyUI.textTertiary)
+        }
+        .frame(height: 22)
+        .help(step.text)
+    }
+
+    private var symbol: String {
+        switch step.kind {
+        case .prompt: "text.bubble"
+        case .read: "doc.text"
+        case .edit: "pencil"
+        case .ran: "terminal"
+        case .failed: "xmark.octagon"
+        case .askedToRun: "questionmark.circle"
+        case .allowed, .alwaysAllowed, .autoAllowed: "checkmark.circle"
+        case .denied: "hand.raised"
+        case .steered: "arrow.turn.down.right"
+        case .committed: "arrow.triangle.branch"
+        case .other: "circle.dashed"
+        }
+    }
+
+    private var tint: Color {
+        switch step.kind {
+        case .failed, .denied: DroppyUI.test
+        case .askedToRun: DroppyUI.amber
+        case .allowed, .alwaysAllowed, .autoAllowed, .committed: AgentDisplayState.done.tint
+        case .prompt, .steered: DroppyUI.rest
+        default: DroppyUI.textSecondary
+        }
+    }
+}
+
+/// A button in the sheet's action bar.
+private struct SheetButton: View {
+    enum Style { case plain, destructive, destructiveFilled }
+    let title: String
+    let symbol: String
+    var enabled = true
+    var style: Style = .plain
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .font(DroppyUI.font(11, .semibold))
+                .labelStyle(.titleAndIcon)
+                .foregroundStyle(foreground)
+                .padding(.horizontal, DroppyUI.Space.m)
+                .frame(height: 28)
+                .background(background.opacity(hovering && enabled ? 0.8 : 1), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+                .fixedSize()
+        }
+        .buttonStyle(DroppyPressStyle())
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.4)
+        .onHover { hovering = $0 }
+    }
+
+    private var foreground: Color {
+        switch style {
+        case .plain: DroppyUI.text.opacity(0.9)
+        case .destructive: DroppyUI.test
+        case .destructiveFilled: AgentInk.onBright
+        }
+    }
+
+    private var background: Color {
+        switch style {
+        case .plain: DroppyUI.cardRaised
+        case .destructive: DroppyUI.test.opacity(0.14)
+        case .destructiveFilled: DroppyUI.test
         }
     }
 }
