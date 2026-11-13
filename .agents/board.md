@@ -31,6 +31,11 @@
 
 ## Handoff log
 
+### 2026-11-13 12:55 — Claude (Agents area polish; installed)
+- Did: rows (icon, project, status dot, short status, minutes, last step), Needs you first with Deny/Approve in the row, one-ForEach spring motion, empty state, session sheet for every row (header, six newest steps, checkpoints, hand-offs, Open terminal / Jump to / Stop), `AgentHub.stop(agent:pid:)`, pill "X needs you"/"X done" for 3s with the app icon, `DroppyUI.Space`, working = sky / done = green. Details and before/after: `docs/agents-polish.md`.
+- Verified: `swift build`; `swift test` / `swift test -c release` 262 tests each, 1 skipped, 0 failures; snapshots in `docs/agents-polish/`; installed and running from /Applications. Commits 3199320, 7ff4fa4, 7e714db, dd196e3, plus the sheet and docs commits.
+- Open: pill collapse after 3s and Stop/Approve not exercised live; "last thing it said" is the last hook step, not reply text.
+
 ### 2026-11-13 12:02 — Claude (polish round 2; installed)
 - Did: Homework overdue rows show only the time ("Today 8:30"), not "Overdue · …", so titles fit (`Views/IslandHomeworkView.swift`). Now Playing (`Views/IslandMusicPanel.swift`): scrubber moved up under the track, and the page ends with `HomeDayStrip` (Now / Homework / Agents, taps switch tab); `IslandMusicPanel` takes optional `store` + `open`, passed from `NotchHUDView`. No Playing Next there: Spotify doesn't share its queue.
 - Verified: `swift test` / `swift test -c release` 255 tests each, 1 skipped, 0 failures; snapshots `notch-home.png`, `notch-homework.png` reviewed; installed and running from /Applications.
