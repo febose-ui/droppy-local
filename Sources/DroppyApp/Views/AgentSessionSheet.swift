@@ -55,13 +55,20 @@ struct AgentSessionSheet: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             Rectangle().fill(DroppyUI.stroke).frame(height: 1)
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: DroppyUI.Space.l) {
-                    stepSection
-                    if let session, !session.checkpoints.isEmpty { checkpointSection(session) }
-                    if !links.isEmpty { linkSection }
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: DroppyUI.Space.l) {
+                        stepSection
+                        if let session, !session.checkpoints.isEmpty { checkpointSection(session) }
+                        if !links.isEmpty { linkSection }
+                    }
+                    .padding(.bottom, DroppyUI.Space.s)
                 }
-                .padding(.bottom, DroppyUI.Space.s)
+                // An Undo question opening low in the list scrolls into view.
+                .onChange(of: confirming, initial: true) { _, id in
+                    guard let id else { return }
+                    withAnimation(.snappy(duration: 0.25)) { proxy.scrollTo(id, anchor: .bottom) }
+                }
             }
             .bottomScrollFade(14)
             actionBar
@@ -124,8 +131,9 @@ struct AgentSessionSheet: View {
             heading("Recent steps")
             if let session, !session.steps.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
-                    // Newest first, so what it's doing now is at the top.
-                    ForEach(Array(session.steps.suffix(12).reversed())) { step in
+                    // Newest first, so what it's doing now is at the top; six,
+                    // so the checkpoints (and their Undo) stay in view below.
+                    ForEach(Array(session.steps.suffix(6).reversed())) { step in
                         StepLine(step: step)
                     }
                 }
@@ -197,6 +205,7 @@ struct AgentSessionSheet: View {
                         .background(DroppyUI.amber.opacity(0.08), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
                     }
                 }
+                .id(checkpoint.id)
             }
         }
     }
