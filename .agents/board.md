@@ -31,6 +31,11 @@
 
 ## Handoff log
 
+### 2026-11-13 15:36 — Claude (agent pop-up spam; installed)
+- Cause: Grok Bot runs (~20 tracked, new ones finishing in ~3s) each posted "Grok done" on the pill; nothing throttled it. `AgentAnnouncer` in `Services/AgentMonitor.swift`: done only for runs that worked >= 60s, at most one done per 60s ("Claude + 2 done"), needs-you once per agent per 5 min. Test `testAnnouncerKeepsShortRunsAndRepeatsOffThePill`.
+- Verified: `swift test` / `swift test -c release` 265 tests each, 1 skipped, 0 failures; installed and running from /Applications.
+- Open: Grok runs still show as rows on the Agents page (by design). Settings > Live Activities > Agents turns the pop-ups off entirely.
+
 ### 2026-11-13 15:28 — Claude (bug sweep + Home round 2; installed)
 - Sweep: one crash report today (the 11:35 Open terminal crash, fixed earlier); no Droppy errors in the system log; idle CPU 0.1-0.3%, ~140 MB; NaN/overflow conversions checked (all clamped). Fixed: long pill titles ran under the notch, Stop missed approvals matched by native session id, Home/shelf Now-Next used the raw schedule, Home overdue count differed from the Homework page.
 - Home: greeting title, "Later today" (`HomeAgenda`) replaces scrubber+volume when nothing is open, urgent tile details in red/amber, Mac tile shows memory used. Tests `HomeOverviewTests`.
