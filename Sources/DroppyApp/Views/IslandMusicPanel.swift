@@ -4,6 +4,10 @@ import SwiftUI
 
 struct IslandMusicPanel: View {
     let accent: Color
+    /// With a store, the page ends with the day (lesson, homework, agents),
+    /// as the shelf's Home does; `open` switches to the tapped page.
+    var store: DroppyStore?
+    var open: (NotchHUDView.Tab) -> Void = { _ in }
     @ObservedObject private var player = NowPlayingService.shared
     @ObservedObject private var lyrics = LyricsService.shared
 
@@ -60,25 +64,6 @@ struct IslandMusicPanel: View {
                         }
                     }
 
-                    // Graduated Volume Ruler
-                    IslandVolumeSlider(player: player, tint: .white.opacity(0.85))
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            },
-            secondary: {
-                VStack(spacing: 10) {
-                    if player.errorMessage != nil { MediaRecoveryRow(player: player) }
-                    if let line = lyrics.line(at: player.elapsed) {
-                        Text(line)
-                            .font(DroppyUI.font(11, .medium))
-                            .foregroundStyle(.white.opacity(0.85))
-                            .lineLimit(2)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
-                            .id(line)
-                            .transition(.opacity)
-                            .animation(.easeInOut(duration: 0.25), value: line)
-                    }
                     // Track duration timeline scrubber
                     HStack(spacing: 6) {
                         Text(islandClock(player.elapsed))
@@ -102,6 +87,25 @@ struct IslandMusicPanel: View {
                     .font(.system(size: 8, weight: .medium, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.45))
 
+                    // Graduated Volume Ruler
+                    IslandVolumeSlider(player: player, tint: .white.opacity(0.85))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            },
+            secondary: {
+                VStack(spacing: 10) {
+                    if player.errorMessage != nil { MediaRecoveryRow(player: player) }
+                    if let line = lyrics.line(at: player.elapsed) {
+                        Text(line)
+                            .font(DroppyUI.font(11, .medium))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .lineLimit(2)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                            .id(line)
+                            .transition(.opacity)
+                            .animation(.easeInOut(duration: 0.25), value: line)
+                    }
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("AUDIO OUTPUT")
@@ -125,6 +129,11 @@ struct IslandMusicPanel: View {
                     }
                     .padding(8)
                     .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+
+                    if let store {
+                        Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5)
+                        HomeDayStrip(store: store, onOpen: open)
+                    }
 
                     Spacer(minLength: 0)
                 }

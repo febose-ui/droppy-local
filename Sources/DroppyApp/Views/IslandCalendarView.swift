@@ -71,22 +71,14 @@ struct IslandDayList: View {
 
         let notes = Self.notesDue(store.notes, on: day, now: now)
         if groups.isEmpty, !notes.isEmpty {
+            // Notes due on a day with no lessons used to leave the rest of
+            // the page blank; say why under them.
             VStack(alignment: .leading, spacing: 8) {
                 notesStrip(notes)
-                Spacer(minLength: 0)
+                noSchedule
             }
         } else if groups.isEmpty {
-            VStack(spacing: 6) {
-                Spacer(minLength: 0)
-                Image(systemName: "calendar")
-                    .font(.system(size: 24, weight: .light))
-                    .foregroundStyle(DroppyUI.textTertiary)
-                Text("No schedule for \(day.formatted(.dateTime.weekday(.wide)))")
-                    .font(DroppyUI.font(11, .semibold))
-                    .foregroundStyle(.white)
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            noSchedule
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 nowNextStrip
@@ -95,6 +87,20 @@ struct IslandDayList: View {
                 sections(active == nil ? groups : groups.filter { $0.category == active }, showsHeaders: active == nil)
             }
         }
+    }
+
+    private var noSchedule: some View {
+        VStack(spacing: 6) {
+            Spacer(minLength: 0)
+            Image(systemName: "calendar")
+                .font(.system(size: 24, weight: .light))
+                .foregroundStyle(DroppyUI.textTertiary)
+            Text("No schedule for \(day.formatted(.dateTime.weekday(.wide)))")
+                .font(DroppyUI.font(11, .semibold))
+                .foregroundStyle(.white)
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: Notes due
@@ -197,6 +203,9 @@ struct IslandDayList: View {
                         .monospacedDigit()
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
+                        // The bar is decoration; the time left is the point,
+                        // so the bar gives way first ("ends in 1h 2…" before).
+                        .layoutPriority(1)
                     if let progress {
                         GeometryReader { proxy in
                             Capsule().fill(Color.white.opacity(0.1))
@@ -254,7 +263,8 @@ struct IslandDayList: View {
             let headers = showsHeaders ? CGFloat(groups.count) : 0
             let spacing: CGFloat = 2
             let chrome = headers * Self.headerHeight + CGFloat(groups.count - 1) * Self.sectionGap + spacing * max(0, rows - 1)
-            let rowHeight = min(Self.maxRowHeight, max(Self.minRowHeight, (proxy.size.height - chrome) / rows))
+            let fitted = (proxy.size.height - chrome) / rows
+            let rowHeight = min(Self.maxRowHeight, max(Self.minRowHeight, fitted))
             let upcoming = nextUp()
 
             ScrollView(.vertical, showsIndicators: true) {
@@ -277,6 +287,9 @@ struct IslandDayList: View {
             }
             // Widened so the highlight isn't clipped, while rows scrolling up still are.
             .padding(.horizontal, -Self.highlightInset)
+            // Rows stretch to fill the page when they fit; fade only when
+            // they don't, so a full-height last row isn't dimmed.
+            .bottomScrollFade(fitted < Self.minRowHeight ? 22 : 0)
         }
     }
 

@@ -135,13 +135,7 @@ struct IslandAgentsView: View {
             }
             .padding(.bottom, 6)
         }
-        // A row cut by the bottom edge fades out rather than ending abruptly.
-        .mask {
-            VStack(spacing: 0) {
-                Color.black
-                LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 22)
-            }
-        }
+        .bottomScrollFade()
         .animation(.spring(response: 0.3, dampingFraction: 0.86), value: hub.pending.map(\.id))
         .animation(.snappy(duration: 0.25), value: rows.map(\.id))
     }

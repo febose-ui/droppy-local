@@ -150,8 +150,10 @@ struct IslandHomeworkView: View {
                         }
                     }
                 }
+                .padding(.bottom, 12)
             }
             .frame(maxHeight: .infinity)
+            .bottomScrollFade()
         }
     }
 
@@ -234,7 +236,9 @@ struct IslandHomeworkView: View {
                 .help("Delete task")
             }
 
-            Text(overdue ? "Overdue \u{00B7} \(islandDueLabel(item.start, now: now))" : islandDueLabel(item.start, now: now))
+            // The row already sits under the red Overdue heading, so the time
+            // alone is enough; "Overdue · Today 8:30" cut the title short.
+            Text(islandDueLabel(item.start, now: now))
                 .font(.system(size: 11, weight: overdue ? .semibold : .regular))
                 .monospacedDigit()
                 .foregroundStyle(overdue ? DroppyUI.test : DroppyUI.textSecondary)

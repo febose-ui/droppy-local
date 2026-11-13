@@ -66,13 +66,20 @@ public struct DroppyRulerSlider: View {
                         ForEach(0...totalTicks, id: \.self) { i in
                             let tickVal = range.lowerBound + Double(i) * step
                             let isMajor = (Int(tickVal) % Int(majorStep) == 0)
-                            let isVisibleNumber = isMajor && (i % 2 == 0 || totalTicks <= 20)
+                            // The end columns sit half outside the faded edges, so
+                            // their labels showed as clipped stubs; the readout
+                            // already gives the exact value.
+                            let isEnd = i == 0 || i == totalTicks
+                            let isVisibleNumber = isMajor && !isEnd && (i % 2 == 0 || totalTicks <= 20)
 
                             VStack(spacing: 3) {
                                 if isVisibleNumber {
                                     Text("\(Int(tickVal))")
                                         .font(.system(size: 7.5, weight: .semibold, design: .rounded))
                                         .foregroundStyle(activeColor.opacity(0.75))
+                                        // The pointer stands over this row; hide the
+                                        // number it would cut through.
+                                        .opacity(abs(tickVal - clampedValue) < majorStep * 0.35 ? 0 : 1)
                                         // Ticks are narrower than "100"; let the label
                                         // overflow its column instead of wrapping digits.
                                         .fixedSize()

@@ -82,6 +82,9 @@ public struct ScreenshotHUDView: View {
                 }
                 .buttonStyle(DroppyPressStyle())
             }
+            // Buttons keep their natural width; the filename gives way
+            // instead ("Copy" wrapped to "Co / py" in a narrow HUD).
+            .fixedSize()
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)

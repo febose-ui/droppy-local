@@ -343,6 +343,16 @@ struct ArtworkTile: View {
     @ObservedObject private var player = NowPlayingService.shared
 
     var body: some View {
+        // Size to the frame first, then fill it: a wide cover drawn with
+        // scaledToFill alone sets the tile's own bounds, so the clip below
+        // would follow the oversized image and the art spilled past its square.
+        Color.clear.overlay {
+            artwork
+        }
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+    }
+
+    private var artwork: some View {
         ZStack {
             if let image = player.artwork {
                 Image(nsImage: image)
@@ -363,12 +373,18 @@ struct ArtworkTile: View {
                     startRadius: 0,
                     endRadius: 240
                 )
-                Image(systemName: "drop.fill")
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.3))
+                // Scaled to the tile: a fixed 22pt drop filled a 14pt pill
+                // tile and read as a blue blob.
+                GeometryReader { tile in
+                    Image(systemName: "drop.fill")
+                        .resizable()
+                        .scaledToFit()
+                        .foregroundStyle(.white.opacity(0.3))
+                        .frame(width: min(tile.size.width, tile.size.height) * 0.36)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
         }
         .animation(.easeInOut(duration: 0.3), value: player.artwork)
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
 }

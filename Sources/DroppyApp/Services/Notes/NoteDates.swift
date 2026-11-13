@@ -264,12 +264,13 @@ enum NoteDue {
     }
 
     /// The Notes header tag: "3 to do", "All done", "Empty", followed by
-    /// "Done this week: N" once anything was finished this week.
+    /// "N done this week" once anything was finished this week (number first,
+    /// like the other pages' headers).
     static func headerTag(_ notes: [IslandNote], now: Date = Date(), calendar: Calendar = .current) -> String {
         let pending = notes.filter { !$0.isCompleted }.count
         let lead = pending == 0 ? (notes.isEmpty ? "Empty" : "All done") : "\(pending) to do"
         let done = doneThisWeek(notes, now: now, calendar: calendar)
-        return done == 0 ? lead : "\(lead) · Done this week: \(done)"
+        return done == 0 ? lead : "\(lead) · \(done) done this week"
     }
 
     /// "2h ago", "just now", "3d ago".

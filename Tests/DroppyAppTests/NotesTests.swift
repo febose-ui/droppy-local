@@ -485,8 +485,8 @@ final class NoteDateTests: XCTestCase {
         var doneUndated = IslandNote(text: "C", isCompleted: true)
         doneUndated.completedAt = nil  // older notes may carry no finish time
         XCTAssertEqual(NoteDue.doneThisWeek([doneMonday, doneLastWeek, doneUndated, open], now: now, calendar: calendar), 1)
-        XCTAssertEqual(NoteDue.headerTag([open, doneMonday, doneLastWeek], now: now, calendar: calendar), "1 to do · Done this week: 1")
-        XCTAssertEqual(NoteDue.headerTag([doneMonday], now: now, calendar: calendar), "All done · Done this week: 1")
+        XCTAssertEqual(NoteDue.headerTag([open, doneMonday, doneLastWeek], now: now, calendar: calendar), "1 to do · 1 done this week")
+        XCTAssertEqual(NoteDue.headerTag([doneMonday], now: now, calendar: calendar), "All done · 1 done this week")
         XCTAssertEqual(NoteDue.headerTag([doneLastWeek], now: now, calendar: calendar), "All done", "last week's work doesn't count")
 
         XCTAssertEqual(NoteDue.ago(now.addingTimeInterval(-30), now: now), "just now")

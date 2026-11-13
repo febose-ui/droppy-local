@@ -105,11 +105,11 @@ struct MenuBarPopupView: View {
             VStack(spacing: 10) {
                 preference("pin.fill", title: "Pinned note", subtitle: "Keep an important thought in view.", value: $store.showPinnedNote)
                 Rectangle().fill(DroppyUI.stroke).frame(height: 1)
-                preference("hand.point.up.left.fill", title: "Hover to expand", subtitle: "Open automatically when resting on the notch.", value: $store.hoverToExpand)
+                preference("hand.point.up.left.fill", title: "Hover to expand", subtitle: "Opens when you rest on the notch.", value: $store.hoverToExpand)
                 Rectangle().fill(DroppyUI.stroke).frame(height: 1)
-                preference("cup.and.saucer.fill", title: "Stay awake", subtitle: "Prevent your Mac and display from sleeping.", value: $store.stayAwakeEnabled)
+                preference("cup.and.saucer.fill", title: "Stay awake", subtitle: "Keeps your Mac and display awake.", value: $store.stayAwakeEnabled)
                 Rectangle().fill(DroppyUI.stroke).frame(height: 1)
-                preference("arrow.clockwise", title: "Launch at login", subtitle: "Start Droppy automatically when you log in.", value: $store.launchAtLogin)
+                preference("arrow.clockwise", title: "Launch at login", subtitle: "Starts Droppy when you log in.", value: $store.launchAtLogin)
                 Rectangle().fill(DroppyUI.stroke).frame(height: 1)
                 preference("speaker.wave.2.fill", title: "Interface sounds", subtitle: "A little feedback as you go.", value: $store.soundEnabled)
             }

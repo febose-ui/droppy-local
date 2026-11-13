@@ -287,7 +287,12 @@ struct NotchHUDView: View {
         case .agents:
             IslandAgentsView(island: island)
         case .home:
-            IslandMusicPanel(accent: store.accentColor)
+            IslandMusicPanel(accent: store.accentColor, store: store, open: { target in
+                withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
+                    self.tab = target
+                }
+                island.lastInteraction = Date()
+            })
         case .homework:
             IslandHomeworkView(store: store, calendar: calendar, island: island)
         case .notes:

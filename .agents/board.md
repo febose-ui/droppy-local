@@ -31,6 +31,27 @@
 
 ## Handoff log
 
+### 2026-11-13 12:02 — Claude (polish round 2; installed)
+- Did: Homework overdue rows show only the time ("Today 8:30"), not "Overdue · …", so titles fit (`Views/IslandHomeworkView.swift`). Now Playing (`Views/IslandMusicPanel.swift`): scrubber moved up under the track, and the page ends with `HomeDayStrip` (Now / Homework / Agents, taps switch tab); `IslandMusicPanel` takes optional `store` + `open`, passed from `NotchHUDView`. No Playing Next there: Spotify doesn't share its queue.
+- Verified: `swift test` / `swift test -c release` 255 tests each, 1 skipped, 0 failures; snapshots `notch-home.png`, `notch-homework.png` reviewed; installed and running from /Applications.
+- Open: nothing new. Nothing committed.
+
+### 2026-11-13 11:55 — Claude (polish pass, part 2; installed)
+- Did: menu subtitles shortened to fit (`Views/MenuBarPopupView.swift`); screenshot HUD buttons `.fixedSize()` ("Copy" wrapped); ruler hides the number under its pointer; `ArtworkTile` placeholder drop scales to the tile (was a blob in the pill); Schedule shows "No schedule for <day>" under Notes due on a lesson-free day (`noSchedule` in `Views/IslandCalendarView.swift`).
+- Verified: `swift test` / `swift test -c release` 255 tests each, 1 skipped, 0 failures; every snapshot re-rendered and reviewed; installed with `scripts/install.sh release` (includes the Open terminal crash fix and part 1), running from /Applications.
+- Open: Settings › Agent hooks shows Codex "Needs repair: Codex doesn't trust the hook yet" (owner's Repair click). Homework rows truncate long titles beside "Overdue · Today 8:30". Nothing committed.
+
+### 2026-11-13 11:39 — Claude (crash fix + polish pass, part 1)
+- Crash: /Applications build died at 11:35 on Open terminal (`DiagnosticReports/DroppyApp-2026-11-13-113546.ips`, EXC_BREAKPOINT in `AgentTerminalLauncher.ttyName`): `dev_t(info.e_tdev)` trapped on NODEV 0xFFFFFFFF (agent without a terminal). Fixed via `terminalDevice(_:)`; test `testAProcessWithoutATerminalHasNoTTYInsteadOfCrashing`. Relaunched the old installed copy; the fix is NOT installed yet.
+- Polish (owner chose "polish what's there"): `ArtworkTile` sizes to its frame before filling (wide covers spilled left); `DroppyRulerSlider` drops clipped 0/100 end labels; shared `bottomScrollFade()` in `Views/IslandHelpers.swift` on Agents, Homework, and Schedule (only when rows overflow); Schedule Now card keeps "ends in 1h 26m" over the bar; Notes header "N done this week" (tests updated).
+- Verified: `swift test` / `swift test -c release` 255 tests each, 1 skipped, 0 failures; snapshots re-rendered and reviewed.
+- Open: menu popup subtitles truncate (`Views/MenuBarPopupView.swift:108-112`, shorten copy); install (`scripts/install.sh release`). Nothing committed.
+
+### 2026-11-13 11:09 — Claude (Grok tile: slashed ring)
+- Did: `Views/NotchKit.swift` new `GrokMark` (Canvas: white ring cut by a diagonal on #111113), used by `AgentToolTile` for grok tools. Owner disliked the bolt, then Grok Bot Local's orange character icon, and picked "slashed ring" from four drawn options; the `local.grokbot.owner` app-icon mapping from earlier today was removed.
+- Verified: `swift test` / `swift test -c release` 254 tests each, 1 skipped, 0 failures; `scripts/bundle.sh` built build/Droppy Local.app; tile rendered standalone at 64/28/22/13pt. Not installed: /Applications copy still runs the old build.
+- Open: install (`scripts/install.sh release`) to see it.
+
 ### 2026-11-11 18:12 — Claude (Notes pass, nine steps)
 - Did: `Models/IslandNote.swift`, `Services/Notes/` (NotesDatabase, NoteDates, NoteReminders, NoteCapture, NoteHandoffs), `Views/IslandNotesView.swift`, `Views/NoteEditorCard.swift`, `Views/NotesKeyReview.swift`, Schedule's NOTES DUE strip, Clips' Save to Notes, `.newNote` shortcut; AGENTS.md "Notes pass" line has the detail. Commits d20bdeb, 11e5365, 427d289, 5cbf799, 9c95206, 3db0687, daea15a, 194cc1b, ec1804a, plus the docs commit.
 - Verified: `swift test` / `swift test -c release` 231 tests each, 1 skipped, 0 failures; key harness 14/14 pass (release); owner's real store migrated read-only-checked (1 note in notes.db, backup beside it, v1 key kept, files 0600); snapshots rendered; bundle relaunched each step (not installed, not pushed).
