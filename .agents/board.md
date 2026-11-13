@@ -31,6 +31,11 @@
 
 ## Handoff log
 
+### 2026-11-13 15:45 — Claude (one Agents row per Grok bot; installed)
+- Did: `GrokAgentReader.decode` groups runs by bot (`bot` id added to the query, name as fallback): row follows waiting > working > latest run, "N runs going", waiting_input/takeover set `waitingFor` (Waiting, not Done). `GrokAgentTests` rewritten for this.
+- Verified: `swift test` / `swift test -c release` 267 tests each, 1 skipped, 0 failures; `--agent-report` on live data shows one Perf row; installed and running from /Applications.
+- Note: the Perf runs come from the GrokBot thread profiling Grok Bot Local (`cpuprof.mjs`), not from Droppy.
+
 ### 2026-11-13 15:36 — Claude (agent pop-up spam; installed)
 - Cause: Grok Bot runs (~20 tracked, new ones finishing in ~3s) each posted "Grok done" on the pill; nothing throttled it. `AgentAnnouncer` in `Services/AgentMonitor.swift`: done only for runs that worked >= 60s, at most one done per 60s ("Claude + 2 done"), needs-you once per agent per 5 min. Test `testAnnouncerKeepsShortRunsAndRepeatsOffThePill`.
 - Verified: `swift test` / `swift test -c release` 265 tests each, 1 skipped, 0 failures; installed and running from /Applications.
