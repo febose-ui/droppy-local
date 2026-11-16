@@ -31,6 +31,11 @@
 
 ## Handoff log
 
+### 2026-11-16 09:30 — Claude (shelf Home: second row of blocks)
+- Owner: "do a bit more things with home, it's super empty as well." The notch Home tab already fills its fixed height (player + volume ruler + 6-tile overview), so the empty one was shelf Home.
+- `HomeDayStrip` is now two rows: the existing Now / Homework / Agents row, plus Notes / Clips / Mac. Each is its own view so notes/clip/stats polls redraw one block, not the strip. `HomeBlock` grew an optional action so the informational Mac block isn't drawn as a dead button.
+- Verified: `swift build -c release`; snapshot `/tmp/droppy-upgrade-s5/notch-shelf-home.png` reviewed; `swift test` and `swift test -c release` 273 tests each, 1 skipped, 0 failures; `scripts/bundle.sh` release bundle built and signed.
+
 ### 2026-11-16 09:15 — Claude (fill empty states, step timeline; glass check blocked)
 - Owner: "do that then" (all three remaining recommendations).
 - Empty Agents page: a short "HOW IT WORKS" guide card (start / approve / follow along) fills the former black void; empty-state frame 210 → 280. Shelf Home: `HomeAgenda` ("Later today", up to three entries) shows under the day strip when Playing Next is closed. Session sheet: `StepLine` now draws a connecting rail and opaque tinted nodes behind each step icon.

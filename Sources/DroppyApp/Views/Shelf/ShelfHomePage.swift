@@ -304,11 +304,20 @@ struct HomeDayStrip: View {
     @ObservedObject private var calendar = CalendarService.shared
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { context in
+        VStack(alignment: .leading, spacing: DroppyUI.Space.l) {
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                HStack(alignment: .top, spacing: 14) {
+                    lesson(at: context.date)
+                    homework
+                    HomeAgentsBlock { onOpen(.agents) }
+                }
+            }
+            // A second row fills the rest of the shared page height with the
+            // parts of Droppy the top row doesn't cover.
             HStack(alignment: .top, spacing: 14) {
-                lesson(at: context.date)
-                homework
-                HomeAgentsBlock { onOpen(.agents) }
+                HomeNotesBlock(store: store) { onOpen(.notes) }
+                HomeClipsBlock { onOpen(.clipboard) }
+                HomeMacBlock()
             }
         }
     }
@@ -355,30 +364,79 @@ struct HomeAgentsBlock: View {
     }
 }
 
+/// Notes left and the one due soonest, isolated so a store write redraws one block.
+struct HomeNotesBlock: View {
+    @ObservedObject var store: DroppyStore
+    let action: () -> Void
+
+    var body: some View {
+        let pending = NoteDue.ordered(store.notes).pending
+        let overdue = pending.contains { NoteDue.isOverdue($0) }
+        HomeBlock(label: "Notes", tint: overdue ? DroppyUI.test : (pending.isEmpty ? DroppyUI.mint : DroppyUI.amber),
+                  value: pending.isEmpty ? "All done" : "\(pending.count) to do",
+                  detail: pending.first?.text.components(separatedBy: .newlines).first ?? "Add one in Notes",
+                  action: action)
+    }
+}
+
+/// How many clips are kept, isolated from the player's row.
+struct HomeClipsBlock: View {
+    @ObservedObject private var clipboard = HomeClipsSource.service
+    let action: () -> Void
+
+    var body: some View {
+        let latest = clipboard.items.first
+        HomeBlock(label: "Clips", tint: DroppyUI.accent,
+                  value: clipboard.items.isEmpty ? "None yet" : "\(clipboard.items.count) clips",
+                  detail: latest.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: .newlines).first ?? "" }
+                      ?? "Copy something",
+                  action: action)
+    }
+}
+
+/// Battery, CPU and memory. No page behind it, so it isn't drawn as a button.
+struct HomeMacBlock: View {
+    @ObservedObject private var stats = SystemStatsService.shared
+
+    var body: some View {
+        let cpu = "CPU \(Int((stats.cpuUsageFraction * 100).rounded()))%"
+        let memory = String(format: "%.1f GB", Double(stats.memory.usedBytes) / 1_073_741_824)
+        HomeBlock(label: "Mac", tint: stats.battery.hasBattery && stats.battery.level <= 20 ? DroppyUI.test : nil,
+                  value: stats.battery.hasBattery ? "\(stats.battery.level)% \(stats.battery.isCharging ? "· charging" : "")" : cpu,
+                  detail: stats.battery.hasBattery ? "\(cpu) · \(memory)" : memory)
+    }
+}
+
 struct HomeBlock: View {
     let label: String
     let tint: Color?
     let value: String
     let detail: String
-    let action: () -> Void
+    var action: (() -> Void)? = nil
 
     var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 2) {
-                CapsText(label, tint: tint ?? .white.opacity(0.5), size: 9.5)
-                Text(value)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                Text(detail)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.55))
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+        if let action {
+            Button(action: action) { content }
+                .buttonStyle(DroppyPressStyle())
+        } else {
+            content
         }
-        .buttonStyle(DroppyPressStyle())
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            CapsText(label, tint: tint ?? .white.opacity(0.5), size: 9.5)
+            Text(value)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white)
+                .monospacedDigit()
+                .lineLimit(1)
+            Text(detail)
+                .font(.system(size: 11))
+                .foregroundStyle(.white.opacity(0.55))
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
