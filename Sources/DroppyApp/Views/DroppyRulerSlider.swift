@@ -166,5 +166,14 @@ public struct DroppyRulerSlider: View {
                         .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
                 )
         )
+        // The ruler is drawn from shapes, so VoiceOver needs the whole control
+        // exposed as one adjustable element with a spoken value.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(range == 0...100 ? "Volume" : "Value")
+        .accessibilityValue(formatReadout?(value) ?? "\(Int(value))\(range == 0...100 ? " percent" : "")")
+        .accessibilityAdjustableAction { direction in
+            let delta = direction == .increment ? step : -step
+            value = min(range.upperBound, max(range.lowerBound, value + delta))
+        }
     }
 }

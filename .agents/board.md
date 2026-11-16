@@ -31,6 +31,11 @@
 
 ## Handoff log
 
+### 2026-11-16 10:20 — Claude (VoiceOver gaps on media controls; no subagents)
+- Owner: "continue then." Turned up a real accessibility defect: the volume ruler, both inline playback scrubbers, and the transport/output/queue buttons in the Home tab and shelf Home were drawn from shapes/SF Symbols with no VoiceOver label or adjustable action. GAP_ANALYSIS lists VoiceOver as High impact.
+- `DroppyRulerSlider` now exposes one adjustable element ("Volume", spoken percent, increment/decrement by step). `IslandMusicPanel` and `ShelfHomePage` scrubbers expose "Playback position" with ±5% adjustable actions. Transport, queue, output and artwork buttons got explicit labels that follow state (Play/Pause, Show/Hide Playing Next, output device name).
+- Verified: `swift test` and `swift test -c release` 273 tests each, 1 skipped, 0 failures; `scripts/install.sh release` installed and relaunched (PID 50903).
+
 ### 2026-11-16 10:00 — Claude (bug sweep: three concrete fixes, no subagents)
 - Owner: "fix all bugs" (and ignore subagents). Scoped to defects found by auditing crash logs (`~/Library/Logs/DiagnosticReports` — only the already-fixed Nov 13 Open-terminal crash), the system log (no Droppy errors in the last 2h), the docs' known-issue lists, and every snapshot for layout clipping.
 - Fixed: (1) `notch-shelf-queue` — the new second block row pushed Playing Next past the bottom; `HomeDayStrip(showsSecondRow:)` now hides row two while the queue is open, so all four tracks fit again. (2) `HomeClipsBlock` said "1 clips"; now singular. (3) Pre-existing: the expanded note editor's Add item / Saved row opened below the fold with no scroll cue; `NoteEditorCard` body maxHeight 92 → 64, spacing 8 → 6, and the notes list gained `.bottomScrollFade()`.

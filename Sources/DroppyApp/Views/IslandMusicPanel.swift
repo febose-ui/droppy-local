@@ -62,7 +62,7 @@ struct IslandMusicPanel: View {
                         Spacer(minLength: 4)
 
                         HStack(spacing: 10) {
-                            compactIcon("backward.fill", size: 10) { player.previous() }
+                            compactIcon("backward.fill", size: 10, label: "Previous track") { player.previous() }
                             Button { player.playPause() } label: {
                                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                                     .font(.system(size: 11, weight: .bold))
@@ -72,8 +72,9 @@ struct IslandMusicPanel: View {
                                     .overlay { Circle().strokeBorder(.white.opacity(0.15), lineWidth: 0.5) }
                             }
                             .buttonStyle(DroppyPressStyle())
-                            compactIcon("forward.fill", size: 10) { player.next() }
-                            compactIcon("airplayaudio", size: 11) {
+                            .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
+                            compactIcon("forward.fill", size: 10, label: "Next track") { player.next() }
+                            compactIcon("airplayaudio", size: 11, label: "Choose audio output") {
                                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension")!)
                             }
                             .help("Playing on \(AudioOutput.currentDeviceName() ?? "this Mac") \u{00B7} choose output in Sound settings")
@@ -101,6 +102,13 @@ struct IslandMusicPanel: View {
                                 )
                             }
                             .frame(height: 4)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("Playback position")
+                            .accessibilityValue("\(Int(player.progress * 100)) percent")
+                            .accessibilityAdjustableAction { direction in
+                                let delta = direction == .increment ? 0.05 : -0.05
+                                player.seek(toFraction: player.progress + delta)
+                            }
                             Text("-" + islandClock(max(0, player.duration - player.elapsed)))
                         }
                         .font(.system(size: 8, weight: .medium, design: .monospaced))
@@ -137,7 +145,7 @@ struct IslandMusicPanel: View {
         }
     }
 
-    private func compactIcon(_ symbol: String, size: CGFloat, action: @escaping () -> Void) -> some View {
+    private func compactIcon(_ symbol: String, size: CGFloat, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .medium))
@@ -146,6 +154,7 @@ struct IslandMusicPanel: View {
                 .background(Color.white.opacity(0.06), in: Circle())
         }
         .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel(label)
     }
 }
 

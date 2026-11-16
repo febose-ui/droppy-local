@@ -78,6 +78,7 @@ struct ShelfHomePage: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .buttonStyle(DroppyPressStyle())
+            .accessibilityLabel("Open volume and output")
             .help("Volume and output")
 
             VStack(alignment: .leading, spacing: 1) {
@@ -114,6 +115,13 @@ struct ShelfHomePage: View {
                 })
             }
             .frame(height: 5)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Playback position")
+            .accessibilityValue("\(Int(player.progress * 100)) percent")
+            .accessibilityAdjustableAction { direction in
+                let delta = direction == .increment ? 0.05 : -0.05
+                player.seek(toFraction: player.progress + delta)
+            }
             Text("-" + islandClock(max(0, player.duration - player.elapsed)))
         }
         .font(.system(size: 11))
@@ -125,10 +133,10 @@ struct ShelfHomePage: View {
     private var controlRow: some View {
         ZStack {
             HStack(spacing: 18) {
-                control("backward.fill", size: 17) { player.previous() }
-                control(player.isPlaying ? "pause.fill" : "play.fill", size: 23) { player.playPause() }
+                control("backward.fill", size: 17, label: "Previous track") { player.previous() }
+                control(player.isPlaying ? "pause.fill" : "play.fill", size: 23, label: player.isPlaying ? "Pause" : "Play") { player.playPause() }
                     .contentTransition(.symbolEffect(.replace))
-                control("forward.fill", size: 17) { player.next() }
+                control("forward.fill", size: 17, label: "Next track") { player.next() }
             }
             HStack {
                 queueButton
@@ -157,6 +165,7 @@ struct ShelfHomePage: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel(queue.isOpen ? "Hide Playing Next" : "Show Playing Next")
         .help("Playing Next")
     }
 
@@ -181,6 +190,7 @@ struct ShelfHomePage: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
+        .accessibilityLabel(output.map { "Sound output: \($0.name)" } ?? "Sound output")
         .help(output.map { "Playing on \($0.name)" } ?? "Sound output")
         .onAppear {
             outputs = AudioOutput.devices()
@@ -188,7 +198,7 @@ struct ShelfHomePage: View {
         }
     }
 
-    private func control(_ symbol: String, size: CGFloat, action: @escaping () -> Void) -> some View {
+    private func control(_ symbol: String, size: CGFloat, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size))
@@ -197,6 +207,7 @@ struct ShelfHomePage: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel(label)
     }
 }
 
