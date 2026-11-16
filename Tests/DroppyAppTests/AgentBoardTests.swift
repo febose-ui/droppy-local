@@ -127,4 +127,50 @@ final class AgentBoardTests: XCTestCase {
         quiet.lastActivityAt = now.addingTimeInterval(-60)
         XCTAssertEqual(AgentBoard.rows(sessions: [quiet], hook: [:], pending: [], now: now).first?.state, .running)
     }
+
+    func testScratchThreadsLeadWithTheirTitleAndPlaceholdersDontRepeatTheFolder() {
+        let now = Date(timeIntervalSince1970: 2_000_000)
+        let scratch = AgentSession(id: "t3-a", tool: .t3, project: "No project", task: "Optimise battery and speed", activity: nil, isWorking: false,
+                                   startedAt: now.addingTimeInterval(-600), statusSince: now.addingTimeInterval(-60),
+                                   repoPath: "/Users/x/.t3/scratch")
+        let observed = AgentSession(id: "proc-cursor-1", tool: .cursor, project: "GrokBot", task: "Observing in GrokBot", activity: nil, isWorking: false,
+                                    startedAt: now.addingTimeInterval(-7_500), statusSince: now.addingTimeInterval(-7_500),
+                                    repoPath: "/Users/x/GrokBot")
+        let normal = AgentSession(id: "c", tool: .claude, project: "shop", task: "Fix checkout", activity: nil, isWorking: true,
+                                  startedAt: now.addingTimeInterval(-60), statusSince: now.addingTimeInterval(-60))
+        let rows = AgentBoard.rows(sessions: [scratch, observed, normal], hook: [:], pending: [], now: now)
+        let byID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+
+        XCTAssertEqual(byID["t3-a"]?.headline, "Optimise battery and speed", "not \"No project\"")
+        XCTAssertFalse(byID["t3-a"]!.caption(now: now).contains("Optimise"), "the title isn't shown twice")
+        XCTAssertEqual(byID["proc-cursor-1"]?.headline, "GrokBot")
+        XCTAssertEqual(byID["proc-cursor-1"]?.caption(now: now), "Cursor Agent · open 2h 5m", "not \"Observing in GrokBot\"")
+        XCTAssertEqual(byID["c"]?.headline, "shop")
+        XCTAssertEqual(byID["c"]?.caption(now: now), "Fix checkout")
+    }
+
+    func testUnhookedSessionsCarryRecentStepsAndWaitingHeaderTag() throws {
+        let now = Date(timeIntervalSince1970: 2_000_000)
+        var t3 = AgentSession(id: "t3-w", tool: .t3, project: "droppy", task: "Fix agents", activity: "Thinking",
+                              isWorking: true, startedAt: now.addingTimeInterval(-300), statusSince: now.addingTimeInterval(-10))
+        t3.waitingFor = "needs your approval"
+        t3.recentSteps = [
+            ReplayStep(id: 1, kind: .read, text: "Read AgentMonitor.swift", date: now.addingTimeInterval(-40)),
+            ReplayStep(id: 2, kind: .ran, text: "Ran swift test", date: now.addingTimeInterval(-15)),
+        ]
+        t3.lastReply = "Applied the fix and verified tests."
+
+        let rows = AgentBoard.rows(sessions: [t3], hook: [:], pending: [], now: now)
+        let row = try XCTUnwrap(rows.first)
+        XCTAssertEqual(row.state, .waiting)
+        XCTAssertEqual(row.lastLine, "Applied the fix and verified tests.")
+        XCTAssertEqual(IslandAgentsView.headerTag(rows: rows, pending: 0).text, "1 needs you")
+        XCTAssertEqual(IslandAgentsView.headerTag(rows: rows, pending: 2).text, "2 needs you")
+
+        var runningT3 = t3
+        runningT3.waitingFor = nil
+        let runningRow = try XCTUnwrap(AgentBoard.rows(sessions: [runningT3], hook: [:], pending: [], now: now).first)
+        XCTAssertEqual(runningRow.state, .running)
+        XCTAssertEqual(runningRow.lastLine, "Ran swift test")
+    }
 }

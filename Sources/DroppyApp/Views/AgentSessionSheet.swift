@@ -13,23 +13,30 @@ struct AgentSessionSheet: View {
     var canOpenTerminal: Bool
     var canJump: Bool
     var canStop: Bool
+    var steerReceipt: SteerReceipt?
     let onClose: () -> Void
     var onUndo: (AgentCheckpoint) -> Void
     var onOpenLink: (AgentSessionLink) -> Void
     var onOpenTerminal: () -> Void
     var onJump: () -> Void
     var onStop: () -> Void
+    var onSteer: ((String) -> Void)?
+    var onEditingChanged: (Bool) -> Void
 
     @State private var confirming: String?
     /// Stop asks once: the first click arms it for a few seconds.
     @State private var stopArmed = false
+    @State private var steerText = ""
+    @FocusState private var steerFocused: Bool
 
     /// Snapshots can open with a checkpoint's undo question showing.
     init(row: AgentRowModel, session: HookSession?, now: Date = Date(), links: [AgentSessionLink] = [],
          canOpenTerminal: Bool = false, canJump: Bool = false, canStop: Bool = false, confirming: String? = nil,
+         steerReceipt: SteerReceipt? = nil,
          onClose: @escaping () -> Void, onUndo: @escaping (AgentCheckpoint) -> Void = { _ in },
          onOpenLink: @escaping (AgentSessionLink) -> Void = { _ in }, onOpenTerminal: @escaping () -> Void = {},
-         onJump: @escaping () -> Void = {}, onStop: @escaping () -> Void = {}) {
+         onJump: @escaping () -> Void = {}, onStop: @escaping () -> Void = {},
+         onSteer: ((String) -> Void)? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
         self.row = row
         self.session = session
         self.now = now
@@ -37,12 +44,15 @@ struct AgentSessionSheet: View {
         self.canOpenTerminal = canOpenTerminal
         self.canJump = canJump
         self.canStop = canStop
+        self.steerReceipt = steerReceipt
         self.onClose = onClose
         self.onUndo = onUndo
         self.onOpenLink = onOpenLink
         self.onOpenTerminal = onOpenTerminal
         self.onJump = onJump
         self.onStop = onStop
+        self.onSteer = onSteer
+        self.onEditingChanged = onEditingChanged
         _confirming = State(initialValue: confirming)
     }
 
@@ -59,6 +69,7 @@ struct AgentSessionSheet: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: DroppyUI.Space.l) {
                         stepSection
+                        if let reply = row.monitor?.lastReply, !reply.isEmpty { replySection(reply) }
                         if let session, !session.checkpoints.isEmpty { checkpointSection(session) }
                         if !links.isEmpty { linkSection }
                     }
@@ -71,10 +82,17 @@ struct AgentSessionSheet: View {
                 }
             }
             .bottomScrollFade(14)
+            if canShowSteer { steerBar }
             actionBar
         }
         .agentSheetChrome()
         .frame(maxHeight: .infinity, alignment: .top)
+        .onChange(of: steerFocused) { _, focused in onEditingChanged(focused) }
+        .onDisappear { onEditingChanged(false) }
+    }
+
+    private var canShowSteer: Bool {
+        onSteer != nil && row.canSteer && (row.state == .running || row.state == .waiting)
     }
 
     // MARK: Header
@@ -85,7 +103,7 @@ struct AgentSessionSheet: View {
         return HStack(alignment: .top, spacing: DroppyUI.Space.m) {
             AgentRowIcon(row: row, size: 32)
             VStack(alignment: .leading, spacing: 3) {
-                Text(row.project)
+                Text(row.headline)
                     .font(DroppyUI.display(15))
                     .foregroundStyle(DroppyUI.text)
                     .lineLimit(1)
@@ -124,27 +142,43 @@ struct AgentSessionSheet: View {
             .foregroundStyle(DroppyUI.textTertiary)
     }
 
-    // MARK: Steps
+    // MARK: Steps & Reply
 
     private var stepSection: some View {
-        VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
+        let steps = (session?.steps.isEmpty == false ? session?.steps : nil) ?? row.monitor?.recentSteps ?? []
+        return VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
             heading("Recent steps")
-            if let session, !session.steps.isEmpty {
+            if !steps.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     // Newest first, so what it's doing now is at the top; six,
                     // so the checkpoints (and their Undo) stay in view below.
-                    ForEach(Array(session.steps.suffix(6).reversed())) { step in
+                    ForEach(Array(steps.suffix(6).reversed())) { step in
                         StepLine(step: step)
                     }
                 }
             } else {
                 Text(session == nil
-                     ? "Steps show for agents connected to Droppy (Settings \u{203A} Live Activities \u{203A} Agent hooks)."
+                     ? "Recent steps appear once the session writes activity."
                      : "Steps appear as the agent works.")
                     .font(DroppyUI.font(11))
                     .foregroundStyle(DroppyUI.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+
+    private func replySection(_ reply: String) -> some View {
+        VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
+            heading("Last reply")
+            Text(reply)
+                .font(DroppyUI.font(11))
+                .foregroundStyle(DroppyUI.textSecondary)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, DroppyUI.Space.m)
+                .padding(.vertical, DroppyUI.Space.s + 1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         }
     }
 
@@ -237,6 +271,59 @@ struct AgentSessionSheet: View {
                 .buttonStyle(.plain)
             }
         }
+    }
+
+    // MARK: Steer
+
+    private var steerBar: some View {
+        let name = AgentNames.short(row.viaName ?? row.toolName)
+        let trimmed = steerText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: DroppyUI.Space.s) {
+                TextField("Tell \(name) what to do next\u{2026}", text: $steerText)
+                    .textFieldStyle(.plain)
+                    .font(DroppyUI.font(11.5))
+                    .foregroundStyle(DroppyUI.text)
+                    .focused($steerFocused)
+                    .onSubmit(submitSteer)
+                Button(action: submitSteer) {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(trimmed.isEmpty ? DroppyUI.textTertiary : AgentInk.onBright)
+                        .frame(width: 20, height: 20)
+                        .background(trimmed.isEmpty ? DroppyUI.card : Color.white.opacity(0.92), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .disabled(trimmed.isEmpty)
+                .help("Send instruction to \(name) on its next hook event")
+            }
+            .padding(.leading, DroppyUI.Space.m)
+            .padding(.trailing, 5)
+            .frame(height: 30)
+            .background(DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
+                    .strokeBorder(steerFocused ? DroppyUI.strokeStrong : DroppyUI.stroke, lineWidth: 1)
+            }
+            if let receipt = steerReceipt, now.timeIntervalSince(receipt.date) < 20 {
+                let statusText: String = switch receipt.status {
+                case .queued: "Queued for next step"
+                case .delivered: "Instruction delivered"
+                case .sentWithDenial: "Sent instead of approval"
+                }
+                Text("\(statusText) \u{00B7} \(receipt.text)")
+                    .font(DroppyUI.font(10))
+                    .foregroundStyle(receipt.status == .delivered ? AgentDisplayState.done.tint : DroppyUI.amber)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    private func submitSteer() {
+        let trimmed = steerText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        onSteer?(trimmed)
+        steerText = ""
     }
 
     // MARK: Actions

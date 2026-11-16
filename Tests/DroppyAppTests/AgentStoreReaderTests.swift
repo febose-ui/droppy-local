@@ -104,4 +104,37 @@ final class AgentStoreReaderTests: XCTestCase {
         XCTAssertEqual(OpenCodeReader.activity(tool: "read", status: "running", file: "/a/b/api.ts"), "Reading api.ts")
         XCTAssertEqual(OpenCodeReader.activity(tool: "bash", status: "completed", file: nil), "Thinking")
     }
+
+    func testOpenCodeReplyRedactsSecretsAndT3StepsConvertToReplaySteps() throws {
+        let now = Date()
+        let ms = { (ago: TimeInterval) in Int64(now.addingTimeInterval(-ago).timeIntervalSince1970 * 1000) }
+        let database = root.appendingPathComponent("opencode.db")
+        try sqlite(database, """
+        CREATE TABLE session (id text PRIMARY KEY, parent_id text, directory text NOT NULL, title text NOT NULL,
+          time_created integer NOT NULL, time_updated integer NOT NULL, time_archived integer);
+        CREATE TABLE message (id text PRIMARY KEY, session_id text NOT NULL, time_created integer NOT NULL, time_updated integer NOT NULL, data text NOT NULL);
+        CREATE TABLE part (id text PRIMARY KEY, message_id text NOT NULL, session_id text NOT NULL, time_created integer NOT NULL, time_updated integer NOT NULL, data text NOT NULL);
+        INSERT INTO session VALUES ('s1', NULL, '/Users/me/shop', 'Check token handling', \(ms(300)), \(ms(10)), NULL);
+        INSERT INTO message VALUES ('m1', 's1', \(ms(20)), \(ms(10)), '{"role":"assistant","time":{"created":1,"completed":2}}');
+        INSERT INTO part VALUES ('p1', 'm1', 's1', \(ms(10)), \(ms(10)), '{"type":"text","text":"Masked key sk-proj-1234567890abcdef1234567890 and finished."}');
+        """)
+        let rows = SQLiteJSON.rows(database, OpenCodeReader.query(since: now.addingTimeInterval(-900)))
+        let sessions = OpenCodeReader.sessions(rows: rows, now: now, doneFor: 900)
+        let reply = try XCTUnwrap(sessions.first?.lastReply)
+        XCTAssertFalse(reply.contains("1234567890abcdef"))
+        XCTAssertTrue(reply.contains("Masked key"))
+
+        let rawSteps: [[String: Any]] = [
+            ["type": "dynamic_tool", "status": "completed", "title": "Read /Users/me/shop/Package.swift", "at": "2026-11-11T16:12:10.000Z"],
+            ["type": "command_execution", "status": "completed", "input": "swift test", "at": "2026-11-11T16:12:00.000Z"],
+            ["type": "file_change", "status": "completed", "file": "/Users/me/shop/Auth.swift", "op": "update", "at": "2026-11-11T16:11:29.544Z"],
+        ]
+        let stepsJSON = String(decoding: try JSONSerialization.data(withJSONObject: rawSteps), as: UTF8.self)
+        let steps = T3Step.replaySteps(from: stepsJSON, fallbackDate: now)
+        XCTAssertEqual(steps.count, 3)
+        XCTAssertEqual(steps.map(\.kind), [.edit, .ran, .read])
+        XCTAssertEqual(steps[0].text, "Edited Auth.swift")
+        XCTAssertEqual(steps[1].text, "Ran swift test")
+        XCTAssertEqual(steps[2].text, "Read Package.swift")
+    }
 }

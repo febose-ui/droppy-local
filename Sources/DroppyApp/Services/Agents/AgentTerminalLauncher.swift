@@ -33,7 +33,8 @@ enum AgentTerminalLauncher {
     static func cliPath(for tool: AgentSession.Tool, home: URL = AppRuntime.home,
                         exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
         guard let name = binary(for: tool) else { return nil }
-        let folders = [".local/bin", ".opencode/bin", ".claude/local", ".bun/bin", ".npm-global/bin", ".volta/bin"].map { home.appendingPathComponent($0).path }
+        let folders = [".local/bin", ".opencode/bin", ".claude/local", ".bun/bin", ".npm-global/bin", ".volta/bin",
+                       ".local/share/mise/shims", ".asdf/shims"].map { home.appendingPathComponent($0).path }
             + ["/opt/homebrew/bin", "/usr/local/bin"]
         return folders.map { "\($0)/\(name)" }.first(where: exists)
     }

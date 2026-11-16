@@ -93,7 +93,8 @@ struct IslandAgentsView: View {
 
     /// The header's status tag: "2 RUNNING", "1 NEEDS YOU" or "IDLE".
     static func headerTag(rows: [AgentRowModel], pending: Int) -> (text: String, tint: Color) {
-        if pending > 0 { return ("\(pending) needs you", DroppyUI.amber) }
+        let waiting = max(pending, rows.filter { $0.state == .waiting }.count)
+        if waiting > 0 { return ("\(waiting) needs you", DroppyUI.amber) }
         let running = rows.filter { $0.state == .running }.count
         if running > 0 { return ("\(running) running", AgentDisplayState.running.tint) }
         if rows.contains(where: { $0.state == .stuck || $0.state == .errored }) { return ("Needs a look", AgentDisplayState.stuck.tint) }
@@ -190,7 +191,13 @@ struct IslandAgentsView: View {
                 ForEach(items) { item in
                     switch item {
                     case .heading(let title, let count, let tint):
-                        AgentSectionHeading(title: title, count: count, tint: tint)
+                        AgentSectionHeading(
+                            title: title,
+                            count: count,
+                            tint: tint,
+                            actionTitle: title == "Needs you" && hub.pending.count > 1 ? "Approve all" : nil,
+                            onAction: { hub.approveAll() }
+                        )
                             .padding(.top, item.id == items.first?.id ? 0 : DroppyUI.Space.xs)
                             .transition(.opacity)
                     case .row(let row, let approval):
@@ -278,12 +285,15 @@ struct IslandAgentsView: View {
             canOpenTerminal: pid(of: row).flatMap { AgentTerminalLauncher.ttyName(of: $0) } != nil,
             canJump: row.monitor != nil || pid(of: row) != nil,
             canStop: canStop(row),
+            steerReceipt: row.hookID.flatMap { hub.receipts[$0] },
             onClose: { withAnimation(.snappy(duration: 0.2)) { detailRowID = nil } },
             onUndo: { checkpoint in if let id = row.hookID { hub.undo(to: checkpoint, agent: id) } },
             onOpenLink: { link in openLink(link, rows: rows) },
             onOpenTerminal: { openTerminal(row) },
             onJump: { jump(to: row) },
-            onStop: { stop(row) }
+            onStop: { stop(row) },
+            onSteer: row.hookID.flatMap { id in { text in hub.steer(id, text: text) } },
+            onEditingChanged: { editing in island?.isEditingText = editing }
         )
     }
 
@@ -524,6 +534,8 @@ private struct AgentSectionHeading: View {
     let title: String
     let count: Int
     let tint: Color
+    var actionTitle: String? = nil
+    var onAction: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: DroppyUI.Space.s) {
@@ -537,6 +549,16 @@ private struct AgentSectionHeading: View {
                 .frame(height: 15)
                 .background(DroppyUI.card, in: Capsule())
                 .contentTransition(.numericText())
+            Spacer(minLength: 0)
+            if let actionTitle, let onAction {
+                Button(actionTitle, action: onAction)
+                    .buttonStyle(.plain)
+                    .font(DroppyUI.font(10.5, .semibold))
+                    .foregroundStyle(AgentInk.onBright)
+                    .padding(.horizontal, DroppyUI.Space.s + 2)
+                    .frame(height: 18)
+                    .background(AgentDisplayState.done.tint, in: Capsule())
+            }
         }
         .padding(.leading, 2)
     }
@@ -569,14 +591,14 @@ struct AgentRowSummary: View {
     var body: some View {
         let quiet = row.state == .done || row.state == .observing
         let status = AgentListRow.status(row)
-        let last = row.lastLine ?? row.title
+        let last = row.caption(now: now)
         HStack(alignment: .top, spacing: DroppyUI.Space.m) {
             AgentRowIcon(row: row)
                 .opacity(quiet ? 0.8 : 1)
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: DroppyUI.Space.s) {
-                    Text(row.project)
+                    Text(row.headline)
                         .font(DroppyUI.font(12.5, .semibold))
                         .foregroundStyle(DroppyUI.text.opacity(quiet ? 0.7 : 1))
                         .lineLimit(1)
@@ -607,7 +629,7 @@ struct AgentRowSummary: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(row.toolName), \(row.project), \(status). \(last)")
+        .accessibilityLabel("\(row.toolName), \(row.headline), \(status). \(last)")
     }
 }
 
@@ -625,11 +647,21 @@ struct AgentListRow: View {
         Button(action: open) {
             AgentRowSummary(row: row, now: now)
                 .padding(DroppyUI.Space.m)
-                .background(hovering ? DroppyUI.cardRaised : (quiet ? DroppyUI.card.opacity(0.6) : DroppyUI.card),
-                            in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
+                .notchSurface(tint: row.state.tint, highlighted: hovering)
+                .overlay(alignment: .leading) {
+                    if !quiet {
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(row.state.tint)
+                            .frame(width: 2.5, height: 26)
+                            .shadow(color: row.state.tint.opacity(0.5), radius: 4)
+                            .padding(.leading, 3)
+                    }
+                }
                 .overlay {
-                    RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                        .strokeBorder(row.state == .errored ? DroppyUI.test.opacity(0.3) : DroppyUI.stroke.opacity(quiet ? 0.5 : 1), lineWidth: 1)
+                    if row.state == .errored {
+                        RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                            .strokeBorder(DroppyUI.test.opacity(0.38), lineWidth: 1)
+                    }
                 }
                 .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
         }
@@ -640,7 +672,7 @@ struct AgentListRow: View {
             Button("Open session", action: open)
             ForEach(actions) { item in Button(item.title, action: item.action) }
         }
-        .help("\(row.toolName) \u{00B7} \(row.project) \u{00B7} click for the session")
+        .help("\(row.toolName) \u{00B7} \(row.hasRealProject ? row.project : "no project") \u{00B7} click for the session")
     }
 
     /// The row's short status: "Thinking", "Editing 3 files", "Waiting for
@@ -709,7 +741,11 @@ struct AgentApprovalRow: View {
             ApprovalChoices(item: item)
         }
         .padding(DroppyUI.Space.m)
-        .background(DroppyUI.amber.opacity(0.07), in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
+        .background {
+            RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                .fill(LinearGradient(colors: [DroppyUI.amber.opacity(0.14), DroppyUI.amber.opacity(0.05)],
+                                     startPoint: .top, endPoint: .bottom))
+        }
         .modifier(ApprovalKeys(item: item, island: island, autoFocus: autoFocus))
         .contextMenu {
             Button("Open session", action: open)
@@ -743,7 +779,7 @@ private struct ApprovalCommand: View {
     }
 }
 
-/// Deny and Approve, equal widths.
+/// Deny, Always (when a safe rule exists), and Approve.
 private struct ApprovalChoices: View {
     let item: PendingApproval
     @ObservedObject private var hub = AgentHub.shared
@@ -751,6 +787,10 @@ private struct ApprovalChoices: View {
     var body: some View {
         HStack(spacing: DroppyUI.Space.s) {
             ChoiceButton(title: "Deny", key: "esc", style: .deny) { hub.decide(item.id, .deny) }
+            if let rule = item.proposedRule {
+                ChoiceButton(title: "Always", key: "\u{21E7}\u{21B5}", style: .always) { hub.decide(item.id, .alwaysAllow) }
+                    .help("Always allow \u{201C}\(rule.label)\u{201D} in this repo")
+            }
             ChoiceButton(title: "Approve", key: "\u{21B5}", style: .allow) { hub.decide(item.id, .allow) }
         }
     }
@@ -857,14 +897,18 @@ struct ApprovalCard: View {
             ApprovalChoices(item: item)
         }
         .padding(DroppyUI.Space.m)
-        .background(DroppyUI.amber.opacity(0.07), in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
+        .background {
+            RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                .fill(LinearGradient(colors: [DroppyUI.amber.opacity(0.14), DroppyUI.amber.opacity(0.05)],
+                                     startPoint: .top, endPoint: .bottom))
+        }
         .modifier(ApprovalKeys(item: item, island: island, autoFocus: autoFocus))
     }
 }
 
 /// One of an approval's equal-width choices.
 private struct ChoiceButton: View {
-    enum Style { case allow, deny }
+    enum Style { case allow, always, deny }
     let title: String
     let key: String
     let style: Style
@@ -877,7 +921,7 @@ private struct ChoiceButton: View {
                 Text(title).font(DroppyUI.font(11, .semibold))
                 Text(key).font(DroppyUI.font(9.5, .medium)).opacity(0.55)
             }
-            .foregroundStyle(style == .allow ? AgentInk.onBright : DroppyUI.test)
+            .foregroundStyle(foreground)
             .frame(maxWidth: .infinity)
             .frame(height: 28)
             .background(background.opacity(hovering ? 0.85 : 1), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
@@ -887,9 +931,18 @@ private struct ChoiceButton: View {
         .onHover { hovering = $0 }
     }
 
+    private var foreground: Color {
+        switch style {
+        case .allow: AgentInk.onBright
+        case .always: DroppyUI.text.opacity(0.92)
+        case .deny: DroppyUI.test
+        }
+    }
+
     private var background: Color {
         switch style {
         case .allow: AgentDisplayState.done.tint
+        case .always: DroppyUI.cardRaised
         case .deny: DroppyUI.test.opacity(0.14)
         }
     }

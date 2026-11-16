@@ -37,6 +37,7 @@ final class NotchPanel: NSPanel {
     private var screenshotObserver: AnyCancellable?
     private var liveObserver: AnyCancellable?
     private var agentsObserver: AnyCancellable?
+    private var wingObserver: AnyCancellable?
 
     /// Room for `ScreenshotHUDView` (64pt tall plus its shadow) below the notch.
     static let screenshotHUDSize = NSSize(width: 480, height: 86)
@@ -156,6 +157,15 @@ final class NotchPanel: NSPanel {
             .map { $0 != nil }
             .combineLatest(AgentHub.shared.$pending.map { !$0.isEmpty })
             .map { [$0, $1] }
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self, !self.island.isPanelMounted else { return }
+                self.updateGeometry(animated: true)
+            }
+
+        // The pill measured what it shows; hug it.
+        wingObserver = island.$compactWing
             .removeDuplicates()
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
@@ -448,7 +458,10 @@ final class NotchPanel: NSPanel {
         // The compact pill always reaches past the notch so its content can sit on
         // either side of the camera housing, rather than underneath it.
         let extra = store.compactExtraWidth(hasPhysicalNotch: geometry.hasPhysicalNotch, isPlaying: NowPlayingService.shared.isPlaying, isLive: LiveActivityCenter.shared.isShown(on: display), agentsWorking: AgentMonitor.shared.summary != nil && SettingsKey.bool("settings.live.agents", default: true), approvalPending: !AgentHub.shared.pending.isEmpty)
-        let pillSize = CGSize(width: geometry.compactFrame.width + extra, height: geometry.compactFrame.height)
+        // Once the pill has measured its wings it hugs them; the fixed
+        // allowance only covers the first frame.
+        let pillSize = CGSize(width: geometry.compactFrame.width + (island.compactWing.map { $0 * 2 } ?? extra),
+                              height: geometry.compactFrame.height)
         if island.compactSize != pillSize { island.compactSize = pillSize }
 
         if isCompact, ScreenshotMonitorService.shared.isHUDVisible {

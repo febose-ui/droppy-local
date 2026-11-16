@@ -107,7 +107,8 @@ final class AgentMenuBarItem: NSObject {
                 entry.toolTip = Self.subtitle(for: session, now: now)
             }
             entry.target = self
-            entry.image = NSImage(systemSymbolName: session.isWorking ? "circle.fill" : "circle", accessibilityDescription: nil)
+            let symbol = session.waitingFor != nil ? "hand.raised.fill" : (session.isWorking ? "circle.fill" : "circle")
+            entry.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             menu.addItem(entry)
         }
         menu.addItem(.separator())
@@ -116,10 +117,10 @@ final class AgentMenuBarItem: NSObject {
         menu.addItem(all)
         if item === hostItem {
             menu.addItem(.separator())
-            let droppy = NSMenuItem(title: "Open Droppy menu…", action: #selector(openDroppy), keyEquivalent: "")
+            let droppy = NSMenuItem(title: "Open Droppy menu\u{2026}", action: #selector(openDroppy), keyEquivalent: "")
             droppy.target = self
             menu.addItem(droppy)
-            let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: "")
+            let settings = NSMenuItem(title: "Settings\u{2026}", action: #selector(openSettings), keyEquivalent: "")
             settings.target = self
             menu.addItem(settings)
             let quit = NSMenuItem(title: "Quit Droppy Local", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
@@ -142,7 +143,9 @@ final class AgentMenuBarItem: NSObject {
 
     static func headline(_ sessions: [AgentSession]) -> String {
         let working = sessions.filter(\.isWorking).count
-        return "\(working) working \u{00B7} \(sessions.count - working) idle"
+        let waiting = sessions.filter { $0.waitingFor != nil }.count
+        let base = "\(working) working \u{00B7} \(sessions.count - working) idle"
+        return waiting > 0 ? "\(waiting) needs you \u{00B7} \(base)" : base
     }
 
     /// "Claude · droppy — Add an agents page", cut to fit a menu.

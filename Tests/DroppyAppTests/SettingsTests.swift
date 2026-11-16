@@ -770,6 +770,9 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(AgentMenuBarItem.subtitle(for: long, now: now), "Running a command \u{00B7} working 4m")
         XCTAssertEqual(AgentMenuBarItem.subtitle(for: agent("b", working: false), now: now), "Idle 4m")
         XCTAssertEqual(AgentMenuBarItem.headline([long, agent("b", working: false)]), "1 working \u{00B7} 1 idle")
+        var waiting = agent("w", .t3, working: true)
+        waiting.waitingFor = "needs your approval"
+        XCTAssertEqual(AgentMenuBarItem.headline([waiting, agent("b", working: false)]), "1 needs you \u{00B7} 1 working \u{00B7} 1 idle")
     }
 
     func testPillMakesRoomForAWorkingAgent() {
@@ -889,5 +892,48 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(state["t3-t1"], .running)
         XCTAssertEqual(state["t3-t2"], .waiting)
         XCTAssertEqual(state["t3-t3"], .stuck, "nothing new for half an hour")
+    }
+
+    func testClaudeCodexAndT3ExtractRecentStepsAndRedactedReplies() async throws {
+        let home = try agentHome()
+        let now = Date()
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let stamp = { (ago: TimeInterval) in formatter.string(from: now.addingTimeInterval(-ago)) }
+
+        try writeClaudeSession(home: home, pid: 10, id: "c1", status: "busy", startedAt: now.addingTimeInterval(-600), since: now.addingTimeInterval(-20))
+        try writeLines([
+            ["type": "user", "timestamp": stamp(500), "message": ["content": "Fix auth flow"]],
+            ["type": "assistant", "timestamp": stamp(300), "message": ["content": [["type": "tool_use", "name": "Read", "input": ["file_path": "/r/Auth.swift"]]]]],
+            ["type": "assistant", "timestamp": stamp(200), "message": ["content": [["type": "tool_use", "name": "Edit", "input": ["file_path": "/r/Auth.swift"]]]]],
+            ["type": "assistant", "timestamp": stamp(100), "message": ["content": [["type": "tool_use", "name": "Bash", "input": ["command": "swift test"]]]]],
+            ["type": "assistant", "timestamp": stamp(20), "message": ["content": [["type": "text", "text": "Updated Auth.swift; rotated Bearer ghp_1234567890abcdef1234567890abcdef1234."]]]],
+        ], to: home.appendingPathComponent(".claude/projects/-Users-x-my-app/c1.jsonl"))
+
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: now)
+        let codexDir = home.appendingPathComponent(String(format: ".codex/sessions/%04d/%02d/%02d", parts.year!, parts.month!, parts.day!))
+        try writeLines([
+            ["type": "session_meta", "timestamp": stamp(400), "payload": ["cwd": "/Users/x/proj", "timestamp": stamp(400)]],
+            ["type": "response_item", "timestamp": stamp(350), "payload": ["type": "message", "role": "user", "content": [["type": "input_text", "text": "Check status"]]]],
+            ["type": "response_item", "timestamp": stamp(200), "payload": ["type": "function_call", "name": "exec_command", "arguments": #"{"cmd":"git status"}"#]],
+            ["type": "event_msg", "timestamp": stamp(40), "payload": ["type": "agent_message", "message": "Repository is clean with token sk-proj-1234567890abcdef1234567890."]],
+            ["type": "event_msg", "timestamp": stamp(30), "payload": ["type": "task_complete"]],
+        ], to: codexDir.appendingPathComponent("rollout-steps.jsonl"))
+
+        let sessions = await AgentActivityReader(home: home, isAlive: { _ in true }).sessions(now: now)
+        let byID = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0) })
+
+        let claude = try XCTUnwrap(byID["claude-c1"])
+        XCTAssertEqual(claude.recentSteps.map(\.kind), [.prompt, .read, .edit, .ran])
+        XCTAssertEqual(claude.recentSteps.map(\.text), ["You asked: Fix auth flow", "Read Auth.swift", "Edited Auth.swift", "Ran swift test"])
+        let claudeReply = try XCTUnwrap(claude.lastReply)
+        XCTAssertFalse(claudeReply.contains("ghp_1234567890"))
+        XCTAssertTrue(claudeReply.contains("Updated Auth.swift"))
+
+        let codex = try XCTUnwrap(byID["codex-rollout-steps"])
+        XCTAssertEqual(codex.recentSteps.map(\.text), ["You asked: Check status", "Ran git status"])
+        let codexReply = try XCTUnwrap(codex.lastReply)
+        XCTAssertFalse(codexReply.contains("1234567890abcdef"))
+        XCTAssertTrue(codexReply.contains("Repository is clean"))
     }
 }

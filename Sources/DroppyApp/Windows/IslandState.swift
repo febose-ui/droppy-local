@@ -11,6 +11,9 @@ final class IslandState: ObservableObject {
     @Published var isPanelMounted = false
     /// The closed pill's size; the window can be larger while it animates.
     @Published var compactSize = CGSize(width: 340, height: 32)
+    /// One wing's width as the closed pill measured it (content plus padding);
+    /// nil until it has. The window hugs this rather than a fixed allowance.
+    @Published var compactWing: CGFloat?
     /// Something other than the hover asked for a particular place to open.
     @Published var destination: NotchHUDView.Destination?
     /// Set by the "New note" shortcut: Notes takes the keyboard in its add field.

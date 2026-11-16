@@ -51,6 +51,19 @@ final class HomeworkScheduleTests: XCTestCase {
         XCTAssertEqual(HomeworkBoard.overdueCount(items, now: wednesday), 1)
     }
 
+    /// Schedule's header pill: this morning's 8:30 deadline is overdue by the
+    /// evening, never "due soon"; due soon runs to the end of tomorrow.
+    func testDueSoonLeavesOverdueWorkOut() {
+        let items = [homework("morning", at(0, 8, 30)), homework("late", at(-1, 17)),
+                     homework("tonight", at(0, 17)), homework("tomorrow", at(1, 23, 59)),
+                     homework("fri", at(2, 9))]
+        XCTAssertEqual(HomeworkBoard.dueSoonCount(items, now: wednesday, calendar: cal), 2)
+        XCTAssertEqual(HomeworkBoard.overdueCount(items, now: wednesday), 2)
+        let evening = at(0, 20, 47)
+        XCTAssertEqual(HomeworkBoard.dueSoonCount(items, now: evening, calendar: cal), 1)
+        XCTAssertEqual(HomeworkBoard.overdueCount(items, now: evening), 3)
+    }
+
     func testQuickAddReadsDayWordAndSubjectTag() throws {
         let fri = try XCTUnwrap(HomeworkBoard.parseQuickAdd("Essay plan fri #Geography", now: wednesday, calendar: cal))
         XCTAssertEqual(fri.title, "Essay plan")

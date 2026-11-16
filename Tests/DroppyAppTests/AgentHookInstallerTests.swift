@@ -132,4 +132,20 @@ final class AgentHookInstallerTests: XCTestCase {
         XCTAssertThrowsError(try installer().connect(.claude))
         XCTAssertEqual(try String(contentsOf: home.appendingPathComponent(".claude/settings.json"), encoding: .utf8), "{ not json")
     }
+
+    @MainActor
+    func testCliDiscoveryFindsMiseAsdfAndPackageManagers() {
+        let testHome = URL(fileURLWithPath: "/Users/testuser")
+        let miseCodex = "/Users/testuser/.local/share/mise/shims/codex"
+        let asdfClaude = "/Users/testuser/.asdf/shims/claude"
+        let paths: Set<String> = [miseCodex, asdfClaude]
+        let exists: (String) -> Bool = { paths.contains($0) }
+
+        XCTAssertEqual(AgentTerminalLauncher.cliPath(for: .codex, home: testHome, exists: exists), miseCodex)
+        XCTAssertEqual(AgentTerminalLauncher.cliPath(for: .claude, home: testHome, exists: exists), asdfClaude)
+        XCTAssertEqual(CodexHookTrust.codexBinary(home: testHome, exists: exists), miseCodex)
+        XCTAssertTrue(AgentHookCenter.cliInstalled(.codex, home: testHome, exists: exists))
+        XCTAssertTrue(AgentHookCenter.cliInstalled(.claude, home: testHome, exists: exists))
+        XCTAssertFalse(AgentHookCenter.cliInstalled(.codex, home: testHome, exists: { _ in false }))
+    }
 }

@@ -50,17 +50,22 @@ struct HomeTile: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: DroppyUI.Space.xs + 1) {
-                // The tint painted through the symbol's shape. In the shelf,
-                // a symbol's own foreground style came out white for some
-                // glyphs (checklist, sparkles, note.text); a mask can't.
-                tint
-                    .frame(width: 13, height: 12)
-                    .mask {
-                        Image(systemName: icon)
-                            .font(.system(size: 9.5, weight: .semibold))
-                    }
-                    .accessibilityHidden(true)
+            HStack(spacing: DroppyUI.Space.s) {
+                // A tinted well behind the glyph, painted through a mask. In
+                // the shelf a symbol's own foreground style came out white for
+                // some glyphs (checklist, sparkles, note.text); a mask can't.
+                ZStack {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(tint.opacity(0.16))
+                        .frame(width: 21, height: 21)
+                    tint
+                        .frame(width: 12, height: 11)
+                        .mask {
+                            Image(systemName: icon)
+                                .font(.system(size: 9.5, weight: .semibold))
+                        }
+                }
+                .accessibilityHidden(true)
                 CapsText(label, tint: DroppyUI.textTertiary, size: 9.5)
                 Spacer(minLength: 0)
                 if action != nil {
@@ -84,11 +89,7 @@ struct HomeTile: View {
         }
         .padding(DroppyUI.Space.m)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(hovering ? DroppyUI.cardRaised : DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                .strokeBorder(DroppyUI.stroke, lineWidth: 1)
-        }
+        .notchSurface(tint: tint, highlighted: hovering)
         .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
         .accessibilityElement(children: .combine)
     }
@@ -153,7 +154,9 @@ private struct HomeAgentsTile: View {
                      detail: "Wants to run \(waiting.request.tool)", detailTint: DroppyUI.amber, action: action)
         } else if let first = working.first {
             HomeTile(icon: "sparkles", label: "Agents", tint: AgentDisplayState.running.tint,
-                     value: "\(working.count) running", detail: "\(first.project) \u{00B7} \(first.task)", action: action)
+                     value: "\(working.count) running",
+                     // T3 scratch threads have no project; the task says enough.
+                     detail: first.project == "No project" ? first.task : "\(first.project) \u{00B7} \(first.task)", action: action)
         } else {
             HomeTile(icon: "sparkles", label: "Agents", value: "None running",
                      detail: "Start one from Agents", action: action)

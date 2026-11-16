@@ -31,6 +31,23 @@
 
 ## Handoff log
 
+### 2026-11-16 08:40 — Claude (notch UI visual upgrade; not committed, not installed)
+- Owner: "make the notch UI a lot better, don't break anything." Visual-only pass, no layout/height/logic changes.
+- Shared: `NotchSurface` modifier in `Views/NotchKit.swift` (vertical wash, top highlight, faint tintable edge); card/stroke tokens lifted in `Design/DroppyDesign.swift`.
+- Every templated page header (`IslandPageTemplate`): Inter Tight title, a colour-signature pip (or the existing mood orb), and a soft hairline under the header. Pager tabs carry a per-tab tint (`Tab.tint` → `IslandNavItem.tint`): active pill is a tinted gradient with a tinted icon; bar got a top highlight.
+- Home: each tile has a tinted icon well and uses `notchSurface`. Agents: rows use `notchSurface` plus a state-coloured leading edge; approval cards got a warmer gradient. Notes rows: `notchSurface` with the selection/star emphasis kept. Homework rows: subtle subject/overdue-tinted cards and glowing colour bars. Closed pill: amber homework badge is now a capsule, slightly stronger top sheen.
+- Verified: `swift build -c release`; snapshots before/after in `/tmp/droppy-upgrade-before` and `/tmp/droppy-upgrade-s2` (all pages, empty/approval/sheet, light, closed pill) reviewed; `swift test` and `swift test -c release` 273 tests each, 1 skipped, 0 failures; `scripts/bundle.sh` release bundle built and signed.
+- Open: no live click-through (owner's no-pointer rule). The pre-existing uncommitted tree was left untouched beyond the files above; nothing committed, nothing pushed, nothing installed.
+
+### 2026-11-14 07:13 — Claude (closed pill hugs the notch; Agents rows without "No project"; installed, not committed)
+- Did: the closed pill sized its wings from fixed allowances (`compactExtraWidth`: 160pt a side whenever an agent ran). Now `IslandCompactPill` measures each wing's content through `HugWidth` (capped at `contentCap` 132pt), reports one wing width (`onWingWidth` → `IslandState.compactWing`), and `NotchPanel` sizes the window to notch + 2×wing; the old allowance only covers the first frame. Agents wing is icons + count (task in tooltip/menu); pinned note text ≤104pt, event title ≤72pt, the idle mint dot is gone. Snapshot renderer sets `island.compactSize` (`renderPill`) so `notch-compact*.png` show the real width. Agents: `AgentRowModel.headline`/`caption(now:)`: T3 scratch threads ("No project", `~/.t3/scratch`) lead with their title; "Observing in X"/"Working in X" placeholders become "Cursor Agent · open 2h 5m"; used by the row, session sheet header; Home tile drops "No project ·". Test `testScratchThreadsLeadWithTheirTitleAndPlaceholdersDontRepeatTheFolder`.
+- Verified: `swift test` / `swift test -c release` 269 tests each, 1 skipped, 0 failures; `scripts/install.sh release` built, installed and relaunched. Snapshots: agents pill ~392pt (was ~499), approval ~356pt. Live notch not captured (screencapture has no Screen Recording permission).
+- Open: `compactExtraWidth` is now only a first-frame fallback; could be trimmed. Previous turn's Schedule overdue change is in the same uncommitted tree.
+
+### 2026-11-14 07:01 — Claude (Schedule: overdue isn't "due soon"; not committed, not installed)
+- Did: Schedule's header said "1 due soon" for homework due 8:30 that morning while Homework/Home called it overdue. `HomeworkBoard.dueSoonCount` (now ..< end of tomorrow, overdue left out); the header pill shows "N overdue" in red when any, else "N due soon" (`Views/IslandTodayView.swift`); an unticked deadline row past due reads "Overdue · 8:30" in red (`Views/IslandCalendarView.swift`). Test `testDueSoonLeavesOverdueWorkOut`.
+- Verified: `swift test` / `swift test -c release` 268 tests each, 1 skipped, 0 failures. Snapshot re-rendered, but live data had no overdue item by then (Saturday), so the red pill is covered by the test, not a render.
+
 ### 2026-11-13 15:45 — Claude (one Agents row per Grok bot; installed)
 - Did: `GrokAgentReader.decode` groups runs by bot (`bot` id added to the query, name as fallback): row follows waiting > working > latest run, "N runs going", waiting_input/takeover set `waitingFor` (Waiting, not Done). `GrokAgentTests` rewritten for this.
 - Verified: `swift test` / `swift test -c release` 267 tests each, 1 skipped, 0 failures; `--agent-report` on live data shows one Perf row; installed and running from /Applications.

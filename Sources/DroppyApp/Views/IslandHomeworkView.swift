@@ -189,6 +189,7 @@ struct IslandHomeworkView: View {
             RoundedRectangle(cornerRadius: 1.5)
                 .fill(color.opacity(isDone ? 0.35 : 1))
                 .frame(width: 3, height: 26)
+                .shadow(color: color.opacity(isDone ? 0 : 0.4), radius: 4)
 
             Button {
                 withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) { store.toggleHomeworkDone(item) }
@@ -246,8 +247,23 @@ struct IslandHomeworkView: View {
                 .fixedSize()
         }
         .padding(.vertical, 5)
-        .padding(.horizontal, overdue ? 6 : 0)
-        .background(overdue ? DroppyUI.test.opacity(0.1) : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(.horizontal, 8)
+        .background {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            (overdue ? DroppyUI.test : color).opacity(overdue ? 0.15 : (hovered == item.id ? 0.12 : 0.06)),
+                            Color.white.opacity(hovered == item.id ? 0.03 : 0.012),
+                        ],
+                        startPoint: .leading, endPoint: .trailing
+                    )
+                )
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder((overdue ? DroppyUI.test : color).opacity(overdue ? 0.24 : 0.1), lineWidth: 1)
+        }
         .contentShape(Rectangle())
         .onHover { hovered = $0 ? item.id : (hovered == item.id ? nil : hovered) }
         .contextMenu {

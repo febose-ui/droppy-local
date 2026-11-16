@@ -288,9 +288,9 @@ struct AgentHookInstaller {
 /// Codex's own app server (`hooks/list` for the current hashes, then
 /// `config/batchWrite` under `hooks.state`), the same thing its hooks screen does.
 enum CodexHookTrust {
-    static func codexBinary() -> String? {
-        let candidates = [AppRuntime.home.appendingPathComponent(".local/bin/codex").path, "/opt/homebrew/bin/codex", "/usr/local/bin/codex"]
-        return candidates.first { FileManager.default.isExecutableFile(atPath: $0) }
+    static func codexBinary(home: URL = AppRuntime.home,
+                            exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
+        AgentTerminalLauncher.cliPath(for: .codex, home: home, exists: exists)
     }
 
     /// Droppy's entries in `hooksFile`, as Codex lists them.
@@ -377,10 +377,9 @@ final class AgentHookCenter: ObservableObject {
     private var lastRefresh: Date?
 
     /// Whether the agent's command-line tool is on this Mac at all.
-    static func cliInstalled(_ agent: AgentHookInstaller.Agent) -> Bool {
-        let name = agent == .claude ? "claude" : "codex"
-        return [AppRuntime.home.appendingPathComponent(".local/bin/\(name)").path, "/opt/homebrew/bin/\(name)", "/usr/local/bin/\(name)"]
-            .contains { FileManager.default.isExecutableFile(atPath: $0) }
+    static func cliInstalled(_ agent: AgentHookInstaller.Agent, home: URL = AppRuntime.home,
+                             exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> Bool {
+        AgentTerminalLauncher.cliPath(for: agent == .claude ? .claude : .codex, home: home, exists: exists) != nil
     }
 
     private var previewMode = false

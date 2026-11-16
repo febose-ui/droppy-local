@@ -47,5 +47,7 @@ struct IslandNavItem: Identifiable {
     let title: String
     let caption: String
     var badge = false
+    /// The page's colour, used for the active tab's glow.
+    var tint: Color = DroppyUI.accent
     let action: () -> Void
 }

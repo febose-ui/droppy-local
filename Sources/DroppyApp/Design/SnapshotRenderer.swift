@@ -46,7 +46,13 @@ enum SnapshotRenderer {
         // ever shows a real session, prompt or lap.
         AgentMonitor.shared.seedForPreview([])
         AgentHub.shared.seedForPreview(sessions: [], pending: [])
-        render(NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }), size: compactSize, to: url.appendingPathComponent("notch-compact.png"))
+        // The pill's window is as wide as the real one; the pill hugs its
+        // content inside it, as it does once the panel follows its measurement.
+        func renderPill(_ size: CGSize, _ name: String) {
+            island.compactSize = size
+            render(NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }), size: size, to: url.appendingPathComponent(name))
+        }
+        renderPill(compactSize, "notch-compact.png")
 
         // Fixed fixtures, so the render never shows what's really running.
         let agentsNow = Date()
@@ -115,13 +121,12 @@ enum SnapshotRenderer {
 
         // The closed pill with agents working: count and the latest task.
         island.isExpanded = false
-        render(
-            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }),
-            size: CGSize(
+        renderPill(
+            CGSize(
                 width: geometry.compactFrame.width + store.compactExtraWidth(hasPhysicalNotch: geometry.hasPhysicalNotch, isPlaying: false, agentsWorking: true),
                 height: geometry.compactFrame.height
             ),
-            to: url.appendingPathComponent("notch-compact-agents.png")
+            "notch-compact-agents.png"
         )
         island.isExpanded = true
 
@@ -211,7 +216,7 @@ enum SnapshotRenderer {
         render(
             AgentSessionSheet(row: sheetRow, session: sheetSession, now: t,
                               links: [AgentSessionLink(id: "h1", direction: .to, tool: "Codex", task: "Write the migration tests", rowID: nil)],
-                              canOpenTerminal: true, canJump: true, canStop: true, onClose: {})
+                              canOpenTerminal: true, canJump: true, canStop: true, onClose: {}, onSteer: { _ in })
                 .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
                 .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
                 .background(Color.black),
@@ -271,25 +276,23 @@ enum SnapshotRenderer {
         island.isExpanded = false
         // The Connect shot above cleared the approvals; this one needs them.
         approvalHub()
-        render(
-            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }),
-            size: CGSize(
+        renderPill(
+            CGSize(
                 width: geometry.compactFrame.width + store.compactExtraWidth(hasPhysicalNotch: geometry.hasPhysicalNotch, isPlaying: false, approvalPending: true),
                 height: geometry.compactFrame.height
             ),
-            to: url.appendingPathComponent("notch-compact-approval.png")
+            "notch-compact-approval.png"
         )
         AgentHub.shared.seedForPreview(sessions: [], pending: [])
         LiveActivityCenter.shared.previewShowsEverywhere = true
         LiveActivityCenter.shared.post("agents", symbol: "checkmark.circle.fill", tint: "#34D399",
                                        title: "Codex done", detail: "shop", tool: AgentSession.Tool.codex.rawValue, duration: 30)
-        render(
-            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }),
-            size: CGSize(
+        renderPill(
+            CGSize(
                 width: geometry.compactFrame.width + store.compactExtraWidth(hasPhysicalNotch: geometry.hasPhysicalNotch, isPlaying: false, isLive: true),
                 height: geometry.compactFrame.height
             ),
-            to: url.appendingPathComponent("notch-compact-done.png")
+            "notch-compact-done.png"
         )
         LiveActivityCenter.shared.previewShowsEverywhere = false
         island.isExpanded = true

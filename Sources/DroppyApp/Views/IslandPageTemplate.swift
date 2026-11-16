@@ -55,11 +55,23 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
     var body: some View {
         VStack(spacing: Self.spacing) {
             HStack(spacing: 8) {
-                if let headerOrb { MoodOrb(mood: headerOrb, size: 13).padding(.leading, -4) }
+                if let headerOrb {
+                    MoodOrb(mood: headerOrb, size: 13).padding(.leading, -4)
+                } else {
+                    // A small colour signature, so each page has its own accent
+                    // even where there is no live mood orb to show.
+                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                        .fill(LinearGradient(colors: [iconTint, iconTint.opacity(0.35)],
+                                             startPoint: .top, endPoint: .bottom))
+                        .frame(width: 4, height: 15)
+                        .shadow(color: iconTint.opacity(0.45), radius: 4, y: 0)
+                        .padding(.leading, 2)
+                }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
-                        .font(.system(size: 15, weight: .medium))
+                        .font(DroppyUI.display(15.5, .semibold))
                         .foregroundStyle(.white)
+                        .tracking(-0.25)
                         .lineLimit(1)
                     if !subtitle.isEmpty {
                         CapsText(subtitle, tint: .white.opacity(0.42), size: 9.5)
@@ -72,6 +84,12 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
                 if let headerTag { CapsText(headerTag.text, tint: headerTag.tint, size: 10.5).fixedSize() }
             }
             .frame(height: Self.headerHeight)
+            .overlay(alignment: .bottom) {
+                LinearGradient(colors: [.clear, .white.opacity(0.12), .clear],
+                               startPoint: .leading, endPoint: .trailing)
+                    .frame(height: 0.5)
+                    .padding(.horizontal, 2)
+            }
 
             VStack(spacing: 0) {
                 hero()

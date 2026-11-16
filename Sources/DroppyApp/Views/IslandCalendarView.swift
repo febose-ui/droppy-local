@@ -315,6 +315,7 @@ struct IslandDayList: View {
         let isDeadline = event.isHomeworkDeadline
         let isDone = isDeadline && store.isDone(event)
         let isOver = isDeadline ? isDone : !event.isAllDay && event.end <= now
+        let isLate = isDeadline && !isDone && !event.isAllDay && event.start < now
         let detail = isDeadline ? event.homeworkParts.subject : event.location
 
         return HStack(spacing: 8) {
@@ -360,10 +361,10 @@ struct IslandDayList: View {
                     .foregroundStyle(Color(hex: 0x3B82F6))
             }
 
-            Text(timeLabel(event, isDeadline: isDeadline))
-                .font(.system(size: 12))
+            Text(isLate ? "Overdue \u{00B7} \(islandShortTime(event.start))" : timeLabel(event, isDeadline: isDeadline))
+                .font(.system(size: 12, weight: isLate ? .semibold : .regular))
                 .monospacedDigit()
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(isLate ? DroppyUI.test : .white.opacity(0.55))
                 .fixedSize()
         }
         .padding(.horizontal, isNext ? Self.highlightInset : 0)

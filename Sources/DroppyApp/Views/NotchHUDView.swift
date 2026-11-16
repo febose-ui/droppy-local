@@ -50,6 +50,19 @@ struct NotchHUDView: View {
             case .clipboard: "Clipboard History"
             }
         }
+
+        /// The tab's colour signature, shared by its header pip and active pill.
+        var tint: Color {
+            switch self {
+            case .agents: DroppyUI.mint
+            case .today: Color(hex: "#5B8DEF")
+            case .homework: DroppyUI.amber
+            case .notes: Color(hex: "#FBBF24")
+            case .home: DroppyUI.accent
+            case .clipboard: Color(hex: "#6E8BF2")
+            case .shelf: .white.opacity(0.7)
+            }
+        }
     }
 
     /// A place to open at, for shortcuts and the menu bar.
@@ -67,6 +80,7 @@ struct NotchHUDView: View {
     @ObservedObject var screenModel: IslandScreenModel
     @ObservedObject private var calendar = CalendarService.shared
     @ObservedObject private var hub = AgentHub.shared
+    @ObservedObject private var agentMonitor = AgentMonitor.shared
     let onExpand: (Bool) -> Void
     var onContentHeight: ((CGFloat) -> Void)?
     var onPreferredWidth: ((CGFloat) -> Void)?
@@ -179,6 +193,9 @@ struct NotchHUDView: View {
                 onOpenAgents: {
                     tab = .agents
                     onExpand(true)
+                },
+                onWingWidth: { wing in
+                    if island.compactWing != wing { island.compactWing = wing }
                 }
             ) {
                 tab = .notes
@@ -256,7 +273,8 @@ struct NotchHUDView: View {
             title: item.label,
             caption: item.shortLabel,
             badge: item == .homework && pendingHomework.contains { $0.start < Calendar.current.startOfDay(for: Date()).addingTimeInterval(86_400) }
-                || item == .agents && !hub.pending.isEmpty
+                || item == .agents && (!hub.pending.isEmpty || agentMonitor.sessions.contains { $0.waitingFor != nil }),
+            tint: item.tint
         ) { select(item) }
     }
 

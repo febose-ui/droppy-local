@@ -87,6 +87,14 @@ enum HomeworkBoard {
         pending.filter { $0.start < now }.count
     }
 
+    /// Pending work still to come before the end of tomorrow. Overdue work is
+    /// left out: it is counted as overdue, never as "due soon".
+    static func dueSoonCount(_ pending: [CalendarEntry], now: Date, calendar: Calendar = .current) -> Int {
+        let end = calendar.date(byAdding: .day, value: 2, to: calendar.startOfDay(for: now))
+            ?? now.addingTimeInterval(48 * 3600)
+        return pending.filter { $0.start >= now && $0.start < end }.count
+    }
+
     // MARK: Quick add
 
     /// "Essay plan fri #Geography" → ("Essay plan", "Geography", Friday 17:00).

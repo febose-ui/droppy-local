@@ -58,6 +58,10 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     var waitingFor: String? = nil
     /// When it last did anything (a step, a reply), for telling stuck from busy.
     var lastActivityAt: Date? = nil
+    /// Recent steps parsed from the agent's transcript or store when unhooked.
+    var recentSteps: [ReplayStep] = []
+    /// Concise snippet of the agent's newest reply, when available.
+    var lastReply: String? = nil
 }
 
 /// What the closed pill and the menu bar say: how many are working, and the
@@ -237,6 +241,8 @@ actor AgentActivityReader {
         var startedAt: Date?
         var project: String?
         var cwd: String?
+        var recentSteps: [ReplayStep] = []
+        var lastReply: String?
     }
 
     private struct ClaudeRecord: Decodable {
@@ -349,7 +355,9 @@ actor AgentActivityReader {
                     statusSince: record.statusUpdatedAt.map { Date(timeIntervalSince1970: $0 / 1000) } ?? startedAt,
                     nativeSessionID: record.sessionId.lowercased(),
                     processID: record.pid,
-                    repoPath: record.cwd
+                    repoPath: record.cwd,
+                    recentSteps: digest.recentSteps,
+                    lastReply: digest.lastReply
                 )
             }
     }
@@ -358,25 +366,87 @@ actor AgentActivityReader {
         var digest = Digest()
         // A short nudge ("continue") is kept only if no real request is found.
         var followUp: String?
+        var collected: [(ReplayStep.Kind, String, Date?)] = []
+        let stepLimit = 6
         for line in lines.reversed() {
-            if digest.task != nil, digest.activity != nil { break }
+            if digest.task != nil, digest.activity != nil, digest.lastReply != nil, collected.count >= stepLimit { break }
             guard let object = json(line) else { continue }
+            let timestamp = date(object["timestamp"])
             switch object["type"] as? String {
             case "last-prompt" where digest.task == nil:
                 if let prompt = (object["lastPrompt"] as? String).flatMap(cleanPrompt) {
                     if isFollowUp(prompt) { followUp = followUp ?? prompt } else { digest.task = prompt }
                 }
-            case "assistant" where digest.activity == nil:
+            case "user":
+                let text = claudeUserText(object["message"])
+                if let prompt = text.flatMap(cleanPrompt) {
+                    if digest.task == nil {
+                        if isFollowUp(prompt) { followUp = followUp ?? prompt } else { digest.task = prompt }
+                    }
+                    if collected.count < stepLimit {
+                        collected.append((.prompt, "You asked: \(SecretRedactor.redact(String(prompt.prefix(120))))", timestamp))
+                    }
+                }
+            case "assistant":
                 let content = (object["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? []
-                if let use = content.last(where: { $0["type"] as? String == "tool_use" }), let name = use["name"] as? String {
-                    digest.activity = describe(tool: name, input: use["input"] as? [String: Any] ?? [:])
+                for block in content.reversed() {
+                    let blockType = block["type"] as? String
+                    if blockType == "tool_use", let name = block["name"] as? String {
+                        let input = block["input"] as? [String: Any] ?? [:]
+                        if digest.activity == nil {
+                            digest.activity = describe(tool: name, input: input)
+                        }
+                        if collected.count < stepLimit, let step = claudeStep(tool: name, input: input) {
+                            collected.append((step.0, step.1, timestamp))
+                        }
+                    } else if blockType == "text", digest.lastReply == nil,
+                              let reply = (block["text"] as? String).flatMap({ cleanReply($0) }) {
+                        digest.lastReply = reply
+                    }
                 }
             default:
                 break
             }
         }
         if digest.task == nil { digest.task = followUp }
+        digest.recentSteps = Self.finalizeSteps(collected)
         return digest
+    }
+
+    private static func claudeUserText(_ rawMessage: Any?) -> String? {
+        guard let message = rawMessage as? [String: Any] else { return nil }
+        if let text = message["content"] as? String { return text }
+        if let blocks = message["content"] as? [[String: Any]] {
+            return blocks.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined(separator: " ")
+        }
+        return nil
+    }
+
+    private static func claudeStep(tool: String, input: [String: Any]) -> (ReplayStep.Kind, String)? {
+        let file = (input["file_path"] as? String).map { ($0 as NSString).lastPathComponent }
+        switch tool {
+        case "Bash":
+            if let description = (input["description"] as? String).flatMap({ cleanReply($0, limit: 90) }) {
+                return (.ran, description)
+            }
+            if let command = (input["command"] as? String).flatMap(T3Step.commandWords) {
+                return (.ran, "Ran \(command)")
+            }
+            return (.ran, "Ran a command")
+        case "Edit", "Write", "MultiEdit", "NotebookEdit":
+            return (.edit, file.map { "Edited \($0)" } ?? "Edited a file")
+        case "Read":
+            return (.read, file.map { "Read \($0)" } ?? "Read a file")
+        case "Grep", "Glob":
+            return (.read, "Searched the code")
+        case "WebFetch", "WebSearch":
+            return (.other, "Looked something up online")
+        case "Agent", "Task":
+            return (.other, "Ran a helper agent")
+        default:
+            let short = tool.components(separatedBy: "__").last ?? tool
+            return (.other, "Used \(short.replacingOccurrences(of: "_", with: " "))")
+        }
     }
 
     private static func describe(tool: String, input: [String: Any]) -> String {
@@ -426,7 +496,9 @@ actor AgentActivityReader {
                     startedAt: startedAt,
                     statusSince: digest.statusSince ?? modified,
                     nativeSessionID: UUID(uuidString: String(file.deletingPathExtension().lastPathComponent.suffix(36)))?.uuidString.lowercased(),
-                    repoPath: digest.cwd
+                    repoPath: digest.cwd,
+                    recentSteps: digest.recentSteps,
+                    lastReply: digest.lastReply
                 )
             }
         }
@@ -435,33 +507,83 @@ actor AgentActivityReader {
     private static func readCodexTail(_ lines: [Data]) -> Digest {
         var digest = Digest()
         var foundStatus = false
+        var collected: [(ReplayStep.Kind, String, Date?)] = []
+        let stepLimit = 6
         for line in lines.reversed() {
-            if foundStatus, digest.task != nil, digest.activity != nil { break }
+            if foundStatus, digest.task != nil, digest.activity != nil, digest.lastReply != nil, collected.count >= stepLimit { break }
             guard let object = json(line), let payload = object["payload"] as? [String: Any] else { continue }
+            let timestamp = date(object["timestamp"])
             switch (object["type"] as? String, payload["type"] as? String) {
             case ("event_msg", "task_started"?) where !foundStatus:
                 foundStatus = true
                 digest.isWorking = true
-                digest.statusSince = date(object["timestamp"])
+                digest.statusSince = timestamp
             case ("event_msg", "task_complete"?) where !foundStatus, ("event_msg", "turn_aborted"?) where !foundStatus:
                 foundStatus = true
-                digest.statusSince = date(object["timestamp"])
-            case ("response_item", "message"?) where digest.task == nil && payload["role"] as? String == "user":
+                digest.statusSince = timestamp
+            case ("event_msg", "agent_message"?):
+                if digest.lastReply == nil, let message = (payload["message"] as? String).flatMap({ cleanReply($0) }) {
+                    digest.lastReply = message
+                }
+            case ("response_item", "message"?) where payload["role"] as? String == "user":
                 let content = payload["content"] as? [[String: Any]] ?? []
-                digest.task = content.compactMap { $0["text"] as? String }.compactMap(cleanPrompt).last
-            case ("response_item", "custom_tool_call"?) where digest.activity == nil,
-                 ("response_item", "function_call"?) where digest.activity == nil:
-                digest.activity = describeCodex(tool: payload["name"] as? String ?? "")
+                if let prompt = content.compactMap({ $0["text"] as? String }).compactMap(cleanPrompt).last {
+                    if digest.task == nil { digest.task = prompt }
+                    if collected.count < stepLimit {
+                        collected.append((.prompt, "You asked: \(SecretRedactor.redact(String(prompt.prefix(120))))", timestamp))
+                    }
+                }
+            case ("response_item", "message"?) where payload["role"] as? String == "assistant":
+                if digest.lastReply == nil {
+                    let content = payload["content"] as? [[String: Any]] ?? []
+                    let text = content.compactMap { $0["text"] as? String }.joined(separator: " ")
+                    digest.lastReply = cleanReply(text)
+                }
+            case ("response_item", "custom_tool_call"?), ("response_item", "function_call"?):
+                let name = payload["name"] as? String ?? ""
+                let args = codexArguments(payload)
+                if digest.activity == nil {
+                    digest.activity = describeCodex(tool: name, args: args)
+                }
+                if collected.count < stepLimit, let step = codexStep(tool: name, args: args) {
+                    collected.append((step.0, step.1, timestamp))
+                }
             default:
                 break
             }
         }
+        digest.recentSteps = Self.finalizeSteps(collected)
         return digest
     }
 
-    private static func describeCodex(tool: String) -> String {
+    private static func codexArguments(_ payload: [String: Any]) -> [String: Any] {
+        if let dict = payload["arguments"] as? [String: Any] { return dict }
+        if let raw = (payload["arguments"] as? String) ?? (payload["input"] as? String),
+           let data = raw.data(using: .utf8),
+           let dict = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+            return dict
+        }
+        return [:]
+    }
+
+    private static func codexStep(tool: String, args: [String: Any]) -> (ReplayStep.Kind, String)? {
+        if tool.contains("patch") || tool.contains("edit") {
+            return (.edit, "Edited files")
+        }
+        if tool.contains("exec") || tool.contains("shell") {
+            let cmd = ((args["cmd"] as? String) ?? (args["command"] as? String)).flatMap(T3Step.commandWords)
+            return (.ran, cmd.map { "Ran \($0)" } ?? "Ran a command")
+        }
+        if tool.isEmpty { return nil }
+        return (.other, "Used \(tool.replacingOccurrences(of: "_", with: " "))")
+    }
+
+    private static func describeCodex(tool: String, args: [String: Any] = [:]) -> String {
         if tool.contains("patch") || tool.contains("edit") { return "Editing files" }
-        if tool.contains("exec") || tool.contains("shell") { return "Running a command" }
+        if tool.contains("exec") || tool.contains("shell") {
+            let cmd = ((args["cmd"] as? String) ?? (args["command"] as? String)).flatMap(T3Step.commandWords)
+            return cmd.map { "Running \($0)" } ?? "Running a command"
+        }
         return tool.isEmpty ? "Working" : "Using \(tool.replacingOccurrences(of: "_", with: " "))"
     }
 
@@ -498,6 +620,10 @@ actor AgentActivityReader {
         let waiting: String?
         /// The newest update to any of the live run's items.
         let last: String?
+        /// Newest assistant reply snippet on this run.
+        let reply: String?
+        /// Up to 6 recent turn items packed as a JSON array.
+        let steps: String?
     }
 
     private static let t3Finished: Set<String> = ["completed", "cancelled", "failed", "interrupted"]
@@ -531,6 +657,8 @@ actor AgentActivityReader {
             let requested = Self.date(run.requested) ?? modified
             let project = run.project ?? run.root.map(Self.projectName) ?? "T3 Code"
             let step = isWorking ? run.item.flatMap(T3Step.init(json:)) : nil
+            let recentSteps = T3Step.replaySteps(from: run.steps, fallbackDate: requested)
+            let lastReply = run.reply.flatMap { Self.cleanReply($0) }
             return AgentSession(
                 id: "t3-\(run.id)",
                 tool: .t3,
@@ -550,7 +678,9 @@ actor AgentActivityReader {
                 waitingFor: isWorking ? run.waiting.map(T3Step.waitingText) : nil,
                 // A long build or test run is busy, not stuck.
                 lastActivityAt: step?.type == "command_execution" && step?.status == "running"
-                    ? nil : (Self.date(run.last) ?? step?.at ?? requested)
+                    ? nil : (Self.date(run.last) ?? step?.at ?? requested),
+                recentSteps: recentSteps,
+                lastReply: lastReply
             )
         }
     }
@@ -594,8 +724,9 @@ actor AgentActivityReader {
         return nil
     }
 
-    /// The live run's current step, open request and newest update. T3 added
-    /// these tables later than the rest; without them the plain run read still works.
+    /// The live run's current step, open request, newest update, assistant reply
+    /// and recent turn items. T3 added these tables later than the rest; without
+    /// them the plain run read still works.
     private static let t3LiveColumns = """
         CASE WHEN r.completed_at IS NULL THEN (SELECT json_object('type', i.type, 'status', i.status, \
           'title', substr(coalesce(json_extract(i.payload_json, '$.title'), ''), 1, 200), \
@@ -608,12 +739,22 @@ actor AgentActivityReader {
           WHERE q.thread_id = r.thread_id AND q.created_at >= r.requested_at AND q.status NOT IN ('resolved', 'cancelled', 'expired', 'rejected', 'completed') \
           ORDER BY q.created_at DESC LIMIT 1) END AS waiting, \
         CASE WHEN r.completed_at IS NULL THEN (SELECT max(i.updated_at) FROM orchestration_v2_projection_turn_items i \
-          WHERE i.run_id = r.run_id) END AS last
+          WHERE i.run_id = r.run_id) END AS last, \
+        (SELECT substr(coalesce(json_extract(m.payload_json, '$.text'), ''), 1, 400) FROM orchestration_v2_projection_messages m \
+         WHERE m.run_id = r.run_id AND m.role = 'assistant' ORDER BY m.created_at DESC LIMIT 1) AS reply, \
+        (SELECT json_group_array(s) FROM (SELECT json_object('type', i.type, 'status', i.status, \
+          'title', substr(coalesce(json_extract(i.payload_json, '$.title'), ''), 1, 200), \
+          'input', CASE WHEN json_type(i.payload_json, '$.input') = 'text' THEN substr(json_extract(i.payload_json, '$.input'), 1, 300) END, \
+          'file', coalesce(json_extract(i.payload_json, '$.changes[0].path'), json_extract(i.payload_json, '$.fileName')), \
+          'op', json_extract(i.payload_json, '$.changes[0].operation'), 'at', i.updated_at) AS s \
+          FROM orchestration_v2_projection_turn_items i \
+          WHERE i.run_id = r.run_id AND i.type NOT IN ('todo_list', 'checkpoint', 'notification', 'system_notice', 'assistant_message', 'reasoning') \
+          ORDER BY i.ordinal DESC LIMIT 6)) AS steps
 """
 
     private static func readT3(_ database: URL, since: Date) -> [T3Run] {
         if let runs = readT3(database, since: since, liveColumns: t3LiveColumns) { return runs }
-        return readT3(database, since: since, liveColumns: "NULL AS item, NULL AS waiting, NULL AS last") ?? []
+        return readT3(database, since: since, liveColumns: "NULL AS item, NULL AS waiting, NULL AS last, NULL AS reply, NULL AS steps") ?? []
     }
 
     /// nil when the query itself fails, so the caller can retry with less.
@@ -655,6 +796,26 @@ actor AgentActivityReader {
     }
 
     // MARK: Shared
+
+    private static func finalizeSteps(_ newestFirst: [(ReplayStep.Kind, String, Date?)]) -> [ReplayStep] {
+        newestFirst.reversed().enumerated().map { index, item in
+            ReplayStep(id: index + 1, kind: item.0, text: item.1, date: item.2 ?? .distantPast)
+        }
+    }
+
+    /// Collapses markdown clutter and whitespace into one readable, redacted reply line.
+    static func cleanReply(_ raw: String, limit: Int = 180) -> String? {
+        let noFences = raw.replacingOccurrences(of: #"```[\s\S]*?```"#, with: " ", options: .regularExpression)
+        let stripped = cleanPrompt(noFences) ?? ""
+        let trimmed = stripped
+            .replacingOccurrences(of: #"[`*_#>]"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let redacted = SecretRedactor.redact(trimmed)
+        if redacted.count <= limit { return redacted }
+        return String(redacted.prefix(limit - 1)).trimmingCharacters(in: .whitespaces) + "…"
+    }
 
     /// Parsed only when the file has changed, since a transcript can be tens of megabytes.
     private func digest(of file: URL, using parse: ([Data]) -> Digest) -> Digest {

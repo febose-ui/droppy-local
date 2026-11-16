@@ -10,6 +10,9 @@ struct IslandCompactPill: View {
     let geometry: NotchGeometry
     let onExpand: (Bool) -> Void
     var onOpenAgents: () -> Void = {}
+    /// The width one wing needs (content plus padding), reported so the
+    /// window can hug the notch instead of reserving a fixed width.
+    var onWingWidth: (CGFloat) -> Void = { _ in }
     let onOpenNotes: () -> Void
     @ObservedObject private var player = NowPlayingService.shared
     @ObservedObject private var calendar = CalendarService.shared
@@ -28,10 +31,28 @@ struct IslandCompactPill: View {
     /// The approval announced in full ("Claude needs you"); after three
     /// seconds the pill collapses to the agent's icon and an amber dot.
     @State private var announcedApproval: String?
+    /// Each wing's content at its natural width (capped at `contentCap`).
+    @State private var leftWidth: CGFloat = 0
+    @State private var rightWidth: CGFloat = 0
+
+    /// Padding at the pill's outer ends, and the gap kept clear of the notch.
+    static let outerPad: CGFloat = 10
+    static let innerGap: CGFloat = 8
+    /// The widest a wing's content may grow; past it, text truncates.
+    static let contentCap: CGFloat = 132
+
+    /// Both wings take the wider one's width so the notch stays centred.
+    /// Nil until the first measurement lands.
+    private var hugWing: CGFloat? {
+        let content = max(leftWidth, rightWidth)
+        guard content > 0 else { return nil }
+        return (content + Self.outerPad + Self.innerGap).rounded(.up)
+    }
 
     var body: some View {
         GeometryReader { proxy in
-            let wing = max(38, (proxy.size.width - geometry.compactFrame.width) / 2)
+            let available = max(38, (proxy.size.width - geometry.compactFrame.width) / 2)
+            let wing = hugWing.map { min(available, $0) } ?? available
             let pinned = store.pinnedNote
             let activity = live.isShown(on: geometry.screen) ? live.current : nil
             let working = showAgents ? agents.summary : nil
@@ -53,6 +74,7 @@ struct IslandCompactPill: View {
             HStack(spacing: 0) {
                 // Left wing, in the same priority `DroppyStore.compactExtraWidth`
                 // sizes the window for: player, charging, pinned note, battery.
+                HugWidth(cap: Self.contentCap, alignment: .leading) {
                 HStack(spacing: 6) {
                     if let approval {
                         // Needs approval: wins over everything else on the pill.
@@ -103,35 +125,23 @@ struct IslandCompactPill: View {
                         // A Menu flattens its label to text, so the orbs sit in a
                         // plain button that opens the Agents page; the chevron
                         // beside it lists the sessions and switches to their apps.
+                        let waitingCount = agents.sessions.filter { $0.waitingFor != nil }.count
                         Button(action: onOpenAgents) {
-                            // The task goes when the wing is too narrow for more than "…".
-                            ViewThatFits(in: .horizontal) {
-                                HStack(spacing: 4) {
-                                    WorkingAgentIcons(tools: workingTools)
-                                    Text("\(working.working) running")
-                                        .font(DroppyUI.font(9.5, .semibold))
-                                        .monospacedDigit()
-                                        .foregroundStyle(AgentDisplayState.running.tint)
-                                        .fixedSize()
-                                    Text(working.task)
-                                        .font(DroppyUI.font(9))
-                                        .foregroundStyle(DroppyUI.textSecondary)
-                                        .lineLimit(1)
-                                        .frame(minWidth: 60, alignment: .leading)
-                                }
-                                HStack(spacing: 4) {
-                                    WorkingAgentIcons(tools: workingTools)
-                                    Text("\(working.working) running")
-                                        .font(DroppyUI.font(9.5, .semibold))
-                                        .monospacedDigit()
-                                        .foregroundStyle(AgentDisplayState.running.tint)
-                                        .fixedSize()
-                                }
+                            // Icons and a count; the task is in the tooltip and
+                            // the menu, so the pill stays tight to the notch.
+                            HStack(spacing: 4) {
+                                WorkingAgentIcons(tools: workingTools)
+                                Text("\(working.working)")
+                                    .font(DroppyUI.number(10, .semibold))
+                                    .foregroundStyle(waitingCount > 0 ? DroppyUI.amber : AgentDisplayState.running.tint)
+                                    .fixedSize()
                             }
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(DroppyPressStyle())
-                        .help("\(working.working) working \u{00B7} \(working.tool.rawValue) in \(working.project)")
+                        .help(waitingCount > 0
+                              ? "\(waitingCount) waiting on you \u{00B7} \(working.tool.rawValue) in \(working.project): \(working.task)"
+                              : "\(working.working) running \u{00B7} \(working.tool.rawValue) in \(working.project): \(working.task)")
                         Menu {
                             ForEach(agents.sessions) { session in
                                 Button("\(session.tool.rawValue) · \(session.project) — \(session.task.prefix(56))") {
@@ -176,6 +186,7 @@ struct IslandCompactPill: View {
                                     .font(DroppyUI.font(9))
                                     .foregroundStyle(DroppyUI.textSecondary)
                                     .lineLimit(1)
+                                    .frame(maxWidth: 104, alignment: .leading)
                             }
                             .contentShape(Rectangle())
                         }
@@ -204,12 +215,15 @@ struct IslandCompactPill: View {
                 .id(leftID)
                 .transition(.opacity)
                 .animation(.easeOut(duration: 0.18), value: leftID)
-                .padding(.leading, 12)
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { leftWidth = $0 }
+                .padding(.leading, Self.outerPad)
                 .frame(width: wing, alignment: .leading)
 
                 Spacer(minLength: geometry.compactFrame.width)
 
                 // Right wing: next calendar event / clock
+                HugWidth(cap: Self.contentCap, alignment: .trailing) {
                 HStack(spacing: 6) {
                     if announcing, let approval {
                         Text(URL(fileURLWithPath: approval.request.repoPath).lastPathComponent)
@@ -238,6 +252,9 @@ struct IslandCompactPill: View {
                                             .monospacedDigit()
                                     }
                                     .foregroundStyle(DroppyUI.amber)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 2)
+                                    .background(DroppyUI.amber.opacity(0.15), in: Capsule())
                                     .fixedSize()
                                     .help("\(dueThisWeek) homework due this week")
                                 }
@@ -247,7 +264,7 @@ struct IslandCompactPill: View {
                                         .font(DroppyUI.font(9.5, .medium))
                                         .foregroundStyle(.white.opacity(0.76))
                                         .lineLimit(1)
-                                        .minimumScaleFactor(0.8)
+                                        .frame(maxWidth: 72, alignment: .trailing)
                                         .help("\(islandShortTime(event.start)) \(event.title)")
                                     Circle()
                                         .fill(Color(hex: event.colorHex ?? "#6E7BF2"))
@@ -260,11 +277,6 @@ struct IslandCompactPill: View {
                                             .font(.system(size: 8, weight: .semibold))
                                             .foregroundStyle(store.accentColor)
                                             .help("Stay awake active")
-                                    } else {
-                                        Circle()
-                                            .fill(DroppyUI.mint)
-                                            .frame(width: 5, height: 5)
-                                            .shadow(color: DroppyUI.mint.opacity(0.8), radius: 3)
                                     }
                                 }
                             }
@@ -274,17 +286,19 @@ struct IslandCompactPill: View {
                 .id(rightID)
                 .transition(.opacity)
                 .animation(.easeOut(duration: 0.18), value: rightID)
-                .padding(.trailing, 12)
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rightWidth = $0 }
+                .padding(.trailing, Self.outerPad)
                 .frame(width: wing, alignment: .trailing)
             }
-            .frame(width: proxy.size.width, height: proxy.size.height)
+            .frame(width: geometry.compactFrame.width + wing * 2, height: proxy.size.height)
             .background {
                 ZStack {
                     RoundedRectangle(cornerRadius: geometry.compactCornerRadius, style: .continuous)
                         .fill(Color.black)
                     LinearGradient(
                         stops: [
-                            .init(color: .white.opacity(pillHovering ? 0.08 : 0.03), location: 0.0),
+                            .init(color: .white.opacity(pillHovering ? 0.13 : 0.055), location: 0.0),
                             .init(color: .clear, location: 0.5)
                         ],
                         startPoint: .top,
@@ -313,7 +327,9 @@ struct IslandCompactPill: View {
             .onHover { hovering in
                 withAnimation(.easeOut(duration: 0.18)) { pillHovering = hovering }
             }
+            .frame(width: proxy.size.width, height: proxy.size.height)
         }
+        .onChange(of: hugWing) { _, wing in if let wing { onWingWidth(wing) } }
         // A new approval reads "Claude needs you" for three seconds, then the
         // pill collapses to the icon and dot until it's answered.
         .task(id: hub.pending.first?.id) {
@@ -322,6 +338,32 @@ struct IslandCompactPill: View {
             try? await Task.sleep(for: .seconds(3))
             guard !Task.isCancelled else { return }
             withAnimation(.snappy(duration: 0.3)) { announcedApproval = nil }
+        }
+    }
+}
+
+/// Lays its content out at most `cap` wide and takes only the width the
+/// content uses, so the closed pill can measure each wing at its natural size
+/// without that size depending on the wing it currently has.
+struct HugWidth: Layout {
+    var cap: CGFloat
+    var alignment: HorizontalAlignment = .leading
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let inner = ProposedViewSize(width: cap, height: proposal.height)
+        return subviews.reduce(.zero) { size, view in
+            let fit = view.sizeThatFits(inner)
+            return CGSize(width: max(size.width, fit.width), height: max(size.height, fit.height))
+        }
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let inner = ProposedViewSize(width: cap, height: proposal.height)
+        for view in subviews {
+            let fit = view.sizeThatFits(inner)
+            let leading = alignment == .trailing ? bounds.maxX - fit.width : bounds.minX
+            view.place(at: CGPoint(x: leading, y: bounds.midY), anchor: .leading,
+                       proposal: ProposedViewSize(width: fit.width, height: proposal.height))
         }
     }
 }

@@ -25,11 +25,13 @@ enum DroppyUI {
     // Surfaces
     static let window = Color(hex: "#08080B")
     static let panel = Color(hex: "#101015")
-    static let card = Color.white.opacity(0.045)
-    static let cardRaised = Color.white.opacity(0.075)
+    /// Cards sit a little proud of the black island. Lifted from 0.045/0.075
+    /// so rows read as separate panes without changing any layout.
+    static let card = Color.white.opacity(0.065)
+    static let cardRaised = Color.white.opacity(0.105)
     static let cardSunken = Color.black.opacity(0.35)
-    static let stroke = Color.white.opacity(0.085)
-    static let strokeStrong = Color.white.opacity(0.16)
+    static let stroke = Color.white.opacity(0.12)
+    static let strokeStrong = Color.white.opacity(0.2)
 
     // Type
     static let text = Color.white.opacity(0.96)

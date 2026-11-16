@@ -259,9 +259,14 @@ struct ShelfPanel: View {
         }
         .frame(maxWidth: ShelfMetrics.schoolWidth)
         .frame(height: ShelfMetrics.pagerHeight)
-        .background(Color.black.opacity(0.28), in: pagerShape)
+        .background(Color.black.opacity(0.32), in: pagerShape)
         .background(.ultraThinMaterial, in: pagerShape)
-        .overlay { pagerShape.strokeBorder(.white.opacity(0.1), lineWidth: 1) }
+        .overlay { pagerShape.strokeBorder(.white.opacity(0.14), lineWidth: 1) }
+        .overlay(alignment: .top) {
+            pagerShape.fill(LinearGradient(colors: [.white.opacity(0.1), .clear], startPoint: .top, endPoint: .bottom))
+                .frame(height: 1)
+                .clipShape(pagerShape)
+        }
         .environment(\.colorScheme, .dark)
     }
 
@@ -286,7 +291,7 @@ struct ShelfPanel: View {
     }
 
     private func navButton(_ item: IslandNavItem, spread: Bool = false) -> some View {
-        pagerButton(id: item.id, symbol: item.symbol, title: item.title, caption: item.caption, isActive: activeNav == item.id, badge: item.badge, spread: spread) {
+        pagerButton(id: item.id, symbol: item.symbol, title: item.title, caption: item.caption, isActive: activeNav == item.id, badge: item.badge, tint: item.tint, spread: spread) {
             onInteraction()
             item.action()
         }.id(item.id)
@@ -296,7 +301,7 @@ struct ShelfPanel: View {
         RoundedRectangle(cornerRadius: 15, style: .continuous)
     }
 
-    private func pagerButton(id: String, symbol: String, title: String, caption: String, isActive: Bool, badge: Bool = false, spread: Bool = false, action: @escaping () -> Void) -> some View {
+    private func pagerButton(id: String, symbol: String, title: String, caption: String, isActive: Bool, badge: Bool = false, tint: Color = DroppyUI.accent, spread: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 2) {
                 Image(systemName: symbol)
@@ -307,18 +312,26 @@ struct ShelfPanel: View {
                             Circle().fill(DroppyUI.amber).frame(width: 5, height: 5).offset(x: 4, y: -1)
                         }
                     }
+                    .foregroundStyle(isActive ? tint : .white.opacity(0.62))
                 Text(caption)
                     .font(.system(size: 9.5, weight: .medium))
                     .lineLimit(1)
                     .fixedSize()
+                    .foregroundStyle(isActive ? .white : .white.opacity(0.6))
             }
-            .foregroundStyle(isActive ? .white : .white.opacity(0.6))
             .padding(.horizontal, 4)
             .frame(minWidth: 34, maxWidth: spread ? .infinity : nil)
             .frame(height: ShelfMetrics.pagerHeight - 6)
             .background {
                 if isActive {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.16))
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(LinearGradient(colors: [tint.opacity(0.32), tint.opacity(0.12)],
+                                             startPoint: .top, endPoint: .bottom))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(tint.opacity(0.3), lineWidth: 0.8)
+                        }
+                        .shadow(color: tint.opacity(0.25), radius: 6, y: 1)
                         .matchedGeometryEffect(id: "pagerSelection", in: pagerSelection)
                 }
             }

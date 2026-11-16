@@ -22,7 +22,9 @@ struct IslandTodayView: View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let now = context.date
             let isToday = Calendar.current.isDate(selected, inSameDayAs: now)
-            let dueSoon = dueSoonCount(now)
+            let pending = store.allHomework(calendar.homework).filter { !store.isDone($0) }
+            let overdue = HomeworkBoard.overdueCount(pending, now: now)
+            let dueSoon = HomeworkBoard.dueSoonCount(pending, now: now)
 
             IslandPageTemplate(
                 icon: "calendar",
@@ -31,11 +33,17 @@ struct IslandTodayView: View {
                 subtitle: (isToday ? "Today \u{00B7} " : "") + selected.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)),
                 trailingHeader: {
                     HStack(spacing: 6) {
-                        if dueSoon > 0 {
+                        // Overdue work wins the one pill slot: it needs you more,
+                        // and calling it "due soon" after the deadline is wrong.
+                        if overdue > 0 || dueSoon > 0 {
                             Button {
                                 open(.homework)
                             } label: {
-                                TagPill(text: "\(dueSoon) due soon", tint: DroppyUI.amber)
+                                if overdue > 0 {
+                                    TagPill(text: "\(overdue) overdue", tint: DroppyUI.test)
+                                } else {
+                                    TagPill(text: "\(dueSoon) due soon", tint: DroppyUI.amber)
+                                }
                             }
                             .buttonStyle(DroppyPressStyle())
                         }
@@ -103,16 +111,5 @@ struct IslandTodayView: View {
             .padding(.vertical, 3)
             .background(Color.white.opacity(0.06), in: Capsule())
         }
-    }
-
-    // MARK: Helpers
-
-    /// Pending homework due before the end of tomorrow (overdue included).
-    private func dueSoonCount(_ now: Date) -> Int {
-        let cal = Calendar.current
-        let deadline = cal.date(byAdding: .day, value: 2, to: cal.startOfDay(for: now)) ?? now.addingTimeInterval(48 * 3600)
-        return store.allHomework(calendar.homework).filter {
-            !store.isDone($0) && $0.start < deadline
-        }.count
     }
 }

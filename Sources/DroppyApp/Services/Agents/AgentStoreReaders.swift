@@ -62,7 +62,10 @@ enum OpenCodeReader {
         (SELECT json_extract(p.data, '$.state.status') FROM part p WHERE p.session_id = s.id AND json_extract(p.data, '$.type') = 'tool' \
          ORDER BY p.time_created DESC LIMIT 1) AS toolStatus, \
         (SELECT coalesce(json_extract(p.data, '$.state.input.filePath'), json_extract(p.data, '$.state.input.path')) FROM part p \
-         WHERE p.session_id = s.id AND json_extract(p.data, '$.type') = 'tool' ORDER BY p.time_created DESC LIMIT 1) AS file \
+         WHERE p.session_id = s.id AND json_extract(p.data, '$.type') = 'tool' ORDER BY p.time_created DESC LIMIT 1) AS file, \
+        (SELECT substr(json_extract(p.data, '$.text'), 1, 400) FROM part p JOIN message m ON m.id = p.message_id \
+         WHERE p.session_id = s.id AND json_extract(p.data, '$.type') = 'text' AND json_extract(m.data, '$.role') = 'assistant' \
+         ORDER BY p.time_created DESC LIMIT 1) AS reply \
         FROM session s WHERE s.parent_id IS NULL AND s.time_archived IS NULL AND s.time_updated >= \(ms) \
         ORDER BY s.time_updated DESC LIMIT 20;
         """
@@ -78,6 +81,7 @@ enum OpenCodeReader {
             let directory = row["directory"] as? String
             let project = directory.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "OpenCode"
             let title = (row["title"] as? String).flatMap(AgentActivityReader.cleanPrompt)
+            let reply = (row["reply"] as? String).flatMap { AgentActivityReader.cleanReply($0) }
             return AgentSession(
                 id: "opencode-\(id)",
                 tool: .opencode,
@@ -89,7 +93,8 @@ enum OpenCodeReader {
                 statusSince: updated,
                 nativeSessionID: id,
                 failed: !isWorking && number(row["failed"]) == 1,
-                repoPath: directory
+                repoPath: directory,
+                lastReply: reply
             )
         }
     }
@@ -233,13 +238,69 @@ struct T3Step: Equatable {
 
     init?(json: String) {
         guard let data = json.data(using: .utf8),
-              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              let type = object["type"] as? String else { return nil }
+              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
+        self.init(object: object)
+    }
+
+    init?(object: [String: Any]) {
+        guard let type = object["type"] as? String else { return nil }
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         self.init(type: type, status: object["status"] as? String ?? "", title: object["title"] as? String ?? "",
                   input: object["input"] as? String, file: object["file"] as? String, operation: object["op"] as? String,
                   at: (object["at"] as? String).flatMap { formatter.date(from: $0) })
+    }
+
+    /// Converts T3 turn items JSON (newest-first or oldest-first array of objects or JSON strings) into chronological ReplaySteps.
+    static func replaySteps(from jsonArray: String?, fallbackDate: Date) -> [ReplayStep] {
+        guard let jsonArray, let data = jsonArray.data(using: .utf8),
+              let rawList = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else { return [] }
+        let parsed: [T3Step] = rawList.compactMap { entry in
+            if let dict = entry as? [String: Any] { return T3Step(object: dict) }
+            if let text = entry as? String { return T3Step(json: text) }
+            return nil
+        }
+        // Query orders newest-first; reverse so steps are oldest -> newest, matching HookSession.steps.
+        var result: [ReplayStep] = []
+        for (index, step) in parsed.reversed().enumerated() {
+            guard let (kind, text) = step.replayEntry else { continue }
+            result.append(ReplayStep(id: index + 1, kind: kind, text: text, date: step.at ?? fallbackDate))
+        }
+        return result
+    }
+
+    var replayEntry: (ReplayStep.Kind, String)? {
+        let running = status == "running"
+        let failed = status == "failed" || status == "error"
+        switch type {
+        case "command_execution":
+            let cmd = input.flatMap(Self.commandWords)
+            if running { return (.ran, cmd.map { "Running \($0)" } ?? "Running a command") }
+            if failed { return (.failed, cmd.map { "Failed: \($0)" } ?? "Command failed") }
+            return (.ran, cmd.map { "Ran \($0)" } ?? "Ran a command")
+        case "file_change":
+            let name = file.map { URL(fileURLWithPath: $0).lastPathComponent }
+            let verb = operation == "add" ? "Created" : operation == "delete" ? "Deleted" : "Edited"
+            return (.edit, name.map { "\(verb) \($0)" } ?? "Edited files")
+        case "dynamic_tool":
+            let trimmed = title.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty else { return (.other, "Used a tool") }
+            let parts = trimmed.split(separator: " ", maxSplits: 1).map(String.init)
+            let name = parts.count > 1 ? URL(fileURLWithPath: parts[1]).lastPathComponent : nil
+            switch parts[0] {
+            case "Read": return (.read, name.map { "Read \($0)" } ?? "Read a file")
+            case "Edit", "Write", "MultiEdit": return (.edit, name.map { "Edited \($0)" } ?? "Edited a file")
+            case "Grep", "Glob": return (.read, "Searched the code")
+            case "WebFetch", "WebSearch": return (.other, "Searched the web")
+            case "Task", "Agent": return (.other, "Ran a subagent")
+            default: return (.other, Self.shortTitle(trimmed))
+            }
+        case "file_search": return (.read, "Searched files")
+        case "web_search": return (.other, "Searched the web")
+        case "subagent": return (.other, title.isEmpty ? "Ran a subagent" : "Subagent: \(Self.shortTitle(title))")
+        case "compaction": return (.other, "Compacted context")
+        default: return nil
+        }
     }
 
     /// "Running swift test", "Editing NotesView.swift", "Thinking".

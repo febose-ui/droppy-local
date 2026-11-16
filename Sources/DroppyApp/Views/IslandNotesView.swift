@@ -812,14 +812,14 @@ struct NoteRow: View {
         }
         .padding(.vertical, 9)
         .padding(.horizontal, 10)
-        .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(isShown ? Color(hex: 0xFBBF24).opacity(0.07) : .white.opacity(hovering || isSelected ? 0.07 : (note.isCompleted ? 0.02 : 0.045)))
-        }
+        .notchSurface(tint: isShown ? Color(hex: 0xFBBF24) : nil,
+                      highlighted: hovering || isSelected, corner: 12)
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isSelected ? .white.opacity(0.32) : isShown ? Color(hex: 0xFBBF24).opacity(0.25) : .white.opacity(note.isCompleted ? 0.03 : 0.06),
-                              lineWidth: 1)
+            if isSelected || isShown {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(isSelected ? Color.white.opacity(0.34) : Color(hex: 0xFBBF24).opacity(0.4),
+                                  lineWidth: 1)
+            }
         }
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: hovering)

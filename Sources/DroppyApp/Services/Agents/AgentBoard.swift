@@ -56,6 +56,35 @@ struct AgentRowModel: Identifiable, Equatable {
     /// Files it has edited this session, when hooked.
     var filesEdited = 0
 
+    /// T3's scratch threads have no folder of their own; T3 files them under
+    /// a project called "No project" in `~/.t3/scratch`.
+    var hasRealProject: Bool {
+        let scratch = monitor?.repoPath.map { $0.hasSuffix("/.t3/scratch") } ?? false
+        return !scratch && project != "No project" && !project.isEmpty
+    }
+
+    /// A stand-in task a reader writes when it knows nothing but the folder:
+    /// "Working in shop", "Observing in shop".
+    var hasRealTitle: Bool {
+        let text = title.trimmingCharacters(in: .whitespaces)
+        return !text.isEmpty && text != "Working in \(project)" && text != "Observing in \(project)"
+    }
+
+    /// The row's first line: the project, or the work itself when there's no
+    /// real project ("Optimise battery", not "No project").
+    var headline: String {
+        hasRealProject || !hasRealTitle ? project : title
+    }
+
+    /// The row's third line: the newest step, else the task, else (when the
+    /// task would only repeat the headline) which tool and for how long.
+    func caption(now: Date) -> String {
+        if let lastLine, !lastLine.isEmpty { return lastLine }
+        if hasRealTitle && headline != title { return title }
+        let open = monitor.map { now.timeIntervalSince($0.startedAt) }
+        return open.map { "\(toolName) \u{00B7} open \(agentDuration($0, showsSeconds: false))" } ?? toolName
+    }
+
     /// "RUNNING · EDITING CHECKOUT.TS": what the row's second line shows.
     var statusLine: String {
         ([state.label] + (detail.map { [$0] } ?? [])).joined(separator: " \u{00B7} ")
@@ -94,6 +123,9 @@ enum AgentBoard {
             else if session.isWorking { state = .running }
             else if now.timeIntervalSince(session.statusSince) < doneWindow { state = .done }
             else { state = .observing }
+            let monitorLine: String? = state == .running
+                ? (session.recentSteps.last?.text ?? session.lastReply)
+                : (session.lastReply ?? session.recentSteps.last?.text)
             rows.append(AgentRowModel(
                 id: session.id,
                 title: hooked?.task ?? session.task,
@@ -106,7 +138,7 @@ enum AgentBoard {
                 canSteer: hooked?.kind.canSteer ?? false,
                 monitor: session,
                 viaName: session.via?.rawValue,
-                lastLine: hooked?.steps.last?.text,
+                lastLine: hooked?.steps.last?.text ?? monitorLine,
                 filesEdited: hooked?.editedFiles.count ?? 0
             ))
         }

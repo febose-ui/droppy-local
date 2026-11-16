@@ -232,6 +232,49 @@ enum AgentAppIcons {
     }
 }
 
+/// The refined surface shared by the notch's cards and rows: a soft vertical
+/// wash with a hairline top highlight and a faint edge. Purely visual — it
+/// adds no size, so pages keep their fixed heights. `tint` lets a card pick up
+/// the colour of the thing it represents (a tile, a state, a subject).
+struct NotchSurface: ViewModifier {
+    var tint: Color? = nil
+    var highlighted: Bool = false
+    var corner: CGFloat = DroppyUI.rTile
+
+    func body(content: Content) -> some View {
+        let base = tint ?? Color.white
+        content
+            .background {
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                base.opacity(highlighted ? 0.16 : 0.085),
+                                base.opacity(highlighted ? 0.07 : 0.03),
+                            ],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                    )
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [.white.opacity(highlighted ? 0.2 : 0.13), .white.opacity(0.045)],
+                            startPoint: .top, endPoint: .bottom
+                        ),
+                        lineWidth: 1
+                    )
+            }
+    }
+}
+
+extension View {
+    func notchSurface(tint: Color? = nil, highlighted: Bool = false, corner: CGFloat = DroppyUI.rTile) -> some View {
+        modifier(NotchSurface(tint: tint, highlighted: highlighted, corner: corner))
+    }
+}
+
 /// The dark card inside the panel that holds a replay, an approval or a lap.
 struct NotchCard: ViewModifier {
     var highlight: Color? = nil
