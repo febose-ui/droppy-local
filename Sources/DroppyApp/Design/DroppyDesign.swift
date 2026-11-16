@@ -36,7 +36,7 @@ enum DroppyUI {
     // Type
     static let text = Color.white.opacity(0.96)
     static let textSecondary = Color.white.opacity(0.56)
-    static let textTertiary = Color.white.opacity(0.34)
+    static let textTertiary = Color.white.opacity(0.42)
 
     // Radii
     static let rWindow: CGFloat = 20

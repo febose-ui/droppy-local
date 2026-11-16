@@ -85,6 +85,7 @@ struct NotchHUDView: View {
     var onContentHeight: ((CGFloat) -> Void)?
     var onPreferredWidth: ((CGFloat) -> Void)?
     @State private var tab: Tab = .agents
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("settings.shelf.enabled", store: .droppy) private var shelfEnabled = true
     @ObservedObject private var screenshotMonitor = ScreenshotMonitorService.shared
     @State private var lastCalendarRefresh = Date.distantPast
@@ -286,7 +287,7 @@ struct NotchHUDView: View {
     }
 
     private func select(_ target: Tab) {
-        withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
+        withAnimation(reduceMotion ? .linear(duration: 0.01) : .spring(response: 0.26, dampingFraction: 0.82)) {
             tab = target
             island.lastInteraction = Date()
         }

@@ -32,6 +32,7 @@ struct ShelfPanel: View {
     @State private var page: ShelfPage
     @State private var opened: Bool
     @State private var isDropTargeted = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var pagerSelection
     @AppStorage("settings.shelf.navigation", store: .droppy) private var showNavigation = true
     @AppStorage("settings.shelf.size", store: .droppy) private var shelfSize = "Regular"
@@ -116,7 +117,8 @@ struct ShelfPanel: View {
     }
 
     private var spring: Animation {
-        .spring(response: SettingsKey.islandSpringResponse * 0.8, dampingFraction: 0.86)
+        reduceMotion ? .linear(duration: 0.01)
+                     : .spring(response: SettingsKey.islandSpringResponse * 0.8, dampingFraction: 0.86)
     }
 
     var body: some View {
@@ -338,6 +340,9 @@ struct ShelfPanel: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel(caption)
+        .accessibilityHint(title)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
         .help(title)
     }
 

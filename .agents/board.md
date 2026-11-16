@@ -31,6 +31,12 @@
 
 ## Handoff log
 
+### 2026-11-16 09:05 — Claude (readability + accessibility follow-up; pushed to PR #4)
+- Owner: "anything else you think I should add?" Chose the low-risk item from the recommendations.
+- `DroppyUI.textTertiary` 0.34 → 0.42 for small caps/captions; pager buttons now have VoiceOver labels, hints and a selected trait; the pager slide and tab switch collapse to a near-instant animation under Reduce Motion (`ShelfPanel`, `NotchHUDView`).
+- Verified: `swift build -c release`; snapshots in `/tmp/droppy-upgrade-s3` reviewed; `swift test` and `swift test -c release` 273 tests each, 1 skipped, 0 failures.
+- Open (recommended, not done): fill the empty Agents / shelf-Home voids, a session-sheet step timeline, and check the new translucent surfaces on Dynamic/Liquid Glass (snapshots only cover solid black).
+
 ### 2026-11-16 08:40 — Claude (notch UI visual upgrade; not committed, not installed)
 - Owner: "make the notch UI a lot better, don't break anything." Visual-only pass, no layout/height/logic changes.
 - Shared: `NotchSurface` modifier in `Views/NotchKit.swift` (vertical wash, top highlight, faint tintable edge); card/stroke tokens lifted in `Design/DroppyDesign.swift`.
