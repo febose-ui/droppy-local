@@ -31,6 +31,10 @@
 
 ## Handoff log
 
+### 2026-11-16 09:36 — Claude (installed current build; the running app was stale)
+- Owner: "home is still empty asf." Cause: the running `/Applications` copy was the **Nov 14 07:13** build — none of the Nov 16 visual/Home work was installed. `scripts/install.sh release` rebuilt, validated the bundle ID, replaced only this app and relaunched it (PID 57652). No code change; the shelf Home second row and all earlier polish are now live.
+- Note: from now on, install after each pass when the owner is looking at the live app; offscreen snapshots alone don't update what's on screen.
+
 ### 2026-11-16 09:30 — Claude (shelf Home: second row of blocks)
 - Owner: "do a bit more things with home, it's super empty as well." The notch Home tab already fills its fixed height (player + volume ruler + 6-tile overview), so the empty one was shelf Home.
 - `HomeDayStrip` is now two rows: the existing Now / Homework / Agents row, plus Notes / Clips / Mac. Each is its own view so notes/clip/stats polls redraw one block, not the strip. `HomeBlock` grew an optional action so the informational Mac block isn't drawn as a dead button.
