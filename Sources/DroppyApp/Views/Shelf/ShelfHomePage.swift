@@ -38,6 +38,14 @@ struct ShelfHomePage: View {
             if let store {
                 HomeDayStrip(store: store, onOpen: onOpen)
                     .padding(.top, 2)
+                // The page keeps the shared height, so use the room below the
+                // strip for the rest of the day rather than leaving a void.
+                // Playing Next takes this space when the queue is open.
+                if !queue.isOpen {
+                    HomeAgenda()
+                        .padding(.top, DroppyUI.Space.l)
+                        .transition(.opacity)
+                }
             }
             // The page is as tall as every other, so Playing Next sits under
             // the day instead of replacing it.

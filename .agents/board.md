@@ -31,6 +31,12 @@
 
 ## Handoff log
 
+### 2026-11-16 09:15 — Claude (fill empty states, step timeline; glass check blocked)
+- Owner: "do that then" (all three remaining recommendations).
+- Empty Agents page: a short "HOW IT WORKS" guide card (start / approve / follow along) fills the former black void; empty-state frame 210 → 280. Shelf Home: `HomeAgenda` ("Later today", up to three entries) shows under the day strip when Playing Next is closed. Session sheet: `StepLine` now draws a connecting rail and opaque tinted nodes behind each step icon.
+- Glass finishes: **not verified**. `DROPPY_SHELF_REVIEW=nowPlaying DROPPY_SHELF_FINISH=dynamicGlass DROPPY_SHELF_FRONT=1` opened the window (rect 505,33,460,489) but `screencapture -x -R` returned "could not create image from rect" (no Screen Recording permission). Review process stopped. Code review only: the new surfaces are translucent white/tint fills in the same family as the old `DroppyUI.card`, so the change is incremental. Owner needs to grant Screen Recording access for a real check.
+- Verified: `swift build -c release`; snapshots in `/tmp/droppy-upgrade-s4` reviewed (empty Agents, shelf Home, session sheet); `swift test` and `swift test -c release` 273 tests each, 1 skipped, 0 failures; `scripts/bundle.sh` release bundle built and signed.
+
 ### 2026-11-16 09:05 — Claude (readability + accessibility follow-up; pushed to PR #4)
 - Owner: "anything else you think I should add?" Chose the low-risk item from the recommendations.
 - `DroppyUI.textTertiary` 0.34 → 0.42 for small caps/captions; pager buttons now have VoiceOver labels, hints and a selected trait; the pager slide and tab switch collapse to a near-instant animation under Reduce Motion (`ShelfPanel`, `NotchHUDView`).

@@ -185,7 +185,7 @@ struct IslandAgentsView: View {
                 if rows.isEmpty && hub.pending.isEmpty {
                     AgentsEmptyState { withAnimation(.snappy(duration: 0.2)) { showsLaunch = true } }
                         .frame(maxWidth: .infinity)
-                        .frame(height: 210)
+                        .frame(height: 280)
                         .transition(.opacity)
                 }
                 ForEach(items) { item in
@@ -464,21 +464,63 @@ private struct AgentsEmptyState: View {
     let start: () -> Void
 
     var body: some View {
-        VStack(spacing: DroppyUI.Space.m) {
-            AgentOrb(state: .observing, size: 9, breathes: false)
-            Text("No agents running")
-                .font(DroppyUI.font(12.5, .semibold))
-                .foregroundStyle(DroppyUI.text.opacity(0.9))
-            Button(action: start) {
-                Label("Start an agent", systemImage: "plus")
-                    .font(DroppyUI.font(11, .semibold))
-                    .foregroundStyle(AgentInk.onBright)
-                    .padding(.horizontal, DroppyUI.Space.l)
-                    .frame(height: 28)
-                    .background(.white.opacity(0.92), in: Capsule())
+        VStack(spacing: DroppyUI.Space.l) {
+            VStack(spacing: DroppyUI.Space.m) {
+                AgentOrb(state: .observing, size: 9, breathes: false)
+                Text("No agents running")
+                    .font(DroppyUI.font(12.5, .semibold))
+                    .foregroundStyle(DroppyUI.text.opacity(0.9))
+                Button(action: start) {
+                    Label("Start an agent", systemImage: "plus")
+                        .font(DroppyUI.font(11, .semibold))
+                        .foregroundStyle(AgentInk.onBright)
+                        .padding(.horizontal, DroppyUI.Space.l)
+                        .frame(height: 28)
+                        .background(.white.opacity(0.92), in: Capsule())
+                }
+                .buttonStyle(DroppyPressStyle())
+                .help("Start Claude Code, Codex or OpenCode in a project")
             }
-            .buttonStyle(DroppyPressStyle())
-            .help("Start Claude Code, Codex or OpenCode in a project")
+            // The page keeps its full height even with nothing running, so
+            // use the room for a short guide instead of leaving a black void.
+            VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
+                CapsText("HOW IT WORKS", tint: DroppyUI.textTertiary, size: 9.5)
+                AgentHowToRow(symbol: "terminal", tint: AgentDisplayState.running.tint,
+                              title: "Start one", detail: "Claude Code, Codex or OpenCode in a folder")
+                AgentHowToRow(symbol: "hand.raised", tint: DroppyUI.amber,
+                              title: "Approve here", detail: "Commands ask in the notch when one needs you")
+                AgentHowToRow(symbol: "clock.arrow.circlepath", tint: AgentDisplayState.done.tint,
+                              title: "Follow along", detail: "Live steps and checkpoints live in each session")
+            }
+            .padding(DroppyUI.Space.l)
+            .frame(maxWidth: 320, alignment: .leading)
+            .notchSurface()
+        }
+    }
+}
+
+/// One static line in the empty state's short guide.
+private struct AgentHowToRow: View {
+    let symbol: String
+    let tint: Color
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: DroppyUI.Space.m) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 18)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(DroppyUI.font(11.5, .semibold))
+                    .foregroundStyle(DroppyUI.text)
+                Text(detail)
+                    .font(DroppyUI.font(10.5))
+                    .foregroundStyle(DroppyUI.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }

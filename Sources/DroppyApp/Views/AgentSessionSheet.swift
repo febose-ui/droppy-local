@@ -361,10 +361,24 @@ private struct StepLine: View {
 
     var body: some View {
         HStack(spacing: DroppyUI.Space.s) {
-            Image(systemName: symbol)
-                .font(.system(size: 9.5, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: 16)
+            // A rail behind the icons ties the steps into one timeline. The
+            // opaque node punches a gap in it so each step reads as a point.
+            ZStack {
+                Rectangle()
+                    .fill(tint.opacity(0.32))
+                    .frame(width: 1)
+                    .frame(maxHeight: .infinity)
+                Circle()
+                    .fill(DroppyUI.panel)
+                    .frame(width: 15, height: 15)
+                Circle()
+                    .fill(tint.opacity(0.16))
+                    .frame(width: 12, height: 12)
+                Image(systemName: symbol)
+                    .font(.system(size: 8.5, weight: .semibold))
+                    .foregroundStyle(tint)
+            }
+            .frame(width: 16)
             Text(step.text)
                 .font(DroppyUI.font(11))
                 .foregroundStyle(DroppyUI.text.opacity(step.isStepIn ? 0.95 : 0.72))
