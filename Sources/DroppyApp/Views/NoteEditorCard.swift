@@ -28,6 +28,7 @@ struct NoteEditorCard: View {
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .buttonStyle(DroppyPressStyle())
+                .accessibilityLabel(IslandAccessibility.doneToggle(isDone: note.isCompleted, subject: title))
                 TextField("Title", text: $title, prompt: Text("Title").foregroundStyle(.white.opacity(0.3)))
                     .textFieldStyle(.plain)
                     .font(.system(size: 13.5, weight: .semibold))
@@ -42,6 +43,8 @@ struct NoteEditorCard: View {
                         .frame(width: 22, height: 22)
                 }
                 .buttonStyle(DroppyPressStyle())
+                .accessibilityLabel(IslandAccessibility.starToggle(isStarred: note.isImportant, subject: title))
+                .accessibilityAddTraits(note.isImportant ? .isSelected : [])
                 Button(action: close) {
                     Image(systemName: "chevron.up")
                         .font(.system(size: 10, weight: .bold))
@@ -49,6 +52,7 @@ struct NoteEditorCard: View {
                         .frame(width: 22, height: 22)
                 }
                 .buttonStyle(DroppyPressStyle())
+                .accessibilityLabel("Close note")
                 .help("Close (Esc)")
             }
 
@@ -67,6 +71,7 @@ struct NoteEditorCard: View {
                     .scrollIndicators(.never)
                     .focused(focus, equals: .body(note.id))
                     .onExitCommand(perform: close)
+                    .accessibilityLabel("Note body")
             }
             // Kept short so the checklist and the Save/Add-item row stay
             // inside the island's fixed page height when a note opens.
@@ -147,6 +152,7 @@ struct NoteEditorCard: View {
                     .foregroundStyle(item.done ? Color(hex: "#5FD49A") : .white.opacity(0.4))
             }
             .buttonStyle(DroppyPressStyle())
+            .accessibilityLabel(IslandAccessibility.doneToggle(isDone: item.done, subject: item.text))
             TextField("Item", text: Binding(
                 get: { note.checklist.first { $0.id == item.id }?.text ?? "" },
                 set: { text in update { note in if let i = note.checklist.firstIndex(where: { $0.id == item.id }) { note.checklist[i].text = text } } }
@@ -165,6 +171,7 @@ struct NoteEditorCard: View {
                     Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.4))
                 }
                 .buttonStyle(DroppyPressStyle())
+                .accessibilityLabel("Remove checklist item")
                 .help("Remove item")
             }
         }
@@ -283,6 +290,7 @@ struct AttachmentChip: View {
                     Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(.white.opacity(0.5))
                 }
                 .buttonStyle(DroppyPressStyle())
+                .accessibilityLabel("Remove attachment")
                 .help("Remove from the note")
             }
         }

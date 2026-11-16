@@ -962,6 +962,7 @@ private struct ChoiceButton: View {
             HStack(spacing: DroppyUI.Space.xs + 1) {
                 Text(title).font(DroppyUI.font(11, .semibold))
                 Text(key).font(DroppyUI.font(9.5, .medium)).opacity(0.55)
+                    .accessibilityHidden(true)
             }
             .foregroundStyle(foreground)
             .frame(maxWidth: .infinity)
@@ -971,6 +972,25 @@ private struct ChoiceButton: View {
         }
         .buttonStyle(DroppyPressStyle())
         .onHover { hovering = $0 }
+        .accessibilityLabel(spokenLabel)
+        .accessibilityHint(spokenHint)
+    }
+
+    /// The keycap is decorative; VoiceOver gets the action and what it does.
+    private var spokenLabel: String {
+        switch style {
+        case .allow: return "Approve"
+        case .always: return "Always allow"
+        case .deny: return "Deny"
+        }
+    }
+
+    private var spokenHint: String {
+        switch style {
+        case .allow: return "Allow this command"
+        case .always: return "Always allow this command in this project"
+        case .deny: return "Refuse this command"
+        }
     }
 
     private var foreground: Color {

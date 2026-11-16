@@ -90,6 +90,7 @@ struct IslandClipboardView: View {
                 .background(Color.white.opacity(0.06), in: Circle())
         }
         .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel(help)
         .help(help)
     }
 
@@ -166,6 +167,7 @@ struct IslandClipboardView: View {
                     .background(isSelected ? Color.white : Color.white.opacity(0.06), in: Capsule())
                 }
                 .buttonStyle(DroppyPressStyle())
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
             Spacer()
         }
@@ -251,6 +253,11 @@ struct IslandClipboardView: View {
         .onDrag { dragProvider(for: item) }
         .contextMenu { clipMenu(item) }
         .help(item.text)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(IslandAccessibility.clip(kind: kind.label, ago: ClipKind.ago(item.date),
+                                                    pinned: item.isPinned, starred: item.isStarred))
+        .accessibilityHint("Copies this clip to the clipboard")
+        .accessibilityAction(named: "Copy clip") { copy(item) }
     }
 
     private func cardHeader(_ item: ClipboardItem, kind: ClipKind, onArt: Bool) -> some View {
@@ -277,9 +284,11 @@ struct IslandClipboardView: View {
             Spacer(minLength: 0)
             if item.isStarred {
                 Image(systemName: "star.fill").font(.system(size: 7.5)).foregroundStyle(DroppyUI.amber)
+                    .accessibilityHidden(true)
             }
             if item.isPinned {
                 Image(systemName: "pin.fill").font(.system(size: 7.5)).foregroundStyle(onArt ? .black.opacity(0.7) : .white)
+                    .accessibilityHidden(true)
             }
             Menu { clipMenu(item) } label: {
                 Image(systemName: "ellipsis")
@@ -291,6 +300,7 @@ struct IslandClipboardView: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
+            .accessibilityLabel("More options for this clip")
         }
         .padding(5)
     }
@@ -479,6 +489,11 @@ struct IslandClipboardView: View {
         .onDrag { dragProvider(for: item) }
         .contextMenu { clipMenu(item) }
         .help(item.text)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(IslandAccessibility.clip(kind: ClipKind.of(item).label, ago: ClipKind.ago(item.date),
+                                                    pinned: item.isPinned, starred: item.isStarred))
+        .accessibilityHint("Copies this clip to the clipboard")
+        .accessibilityAction(named: "Copy clip") { copy(item) }
     }
 
     private func rowButton(_ symbol: String, tint: Color, help: String, action: @escaping () -> Void) -> some View {
@@ -490,6 +505,7 @@ struct IslandClipboardView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel(help)
         .help(help)
     }
 

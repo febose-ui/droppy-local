@@ -101,6 +101,9 @@ struct IslandCompactPill: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(DroppyPressStyle())
+                        .accessibilityLabel(hub.pending.count > 1
+                            ? "\(hub.pending.count) approvals needed, open Agents"
+                            : "\(approval.request.agentType.shortName) needs approval, open Agents")
                         .help("\(approval.request.agentType.shortName) needs you \u{00B7} open Agents")
                     } else if let activity {
                         HStack(spacing: 5) {
@@ -139,6 +142,9 @@ struct IslandCompactPill: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(DroppyPressStyle())
+                        .accessibilityLabel(waitingCount > 0
+                            ? "\(waitingCount) agents waiting on you, open Agents"
+                            : "\(working.working) agents running, open Agents")
                         .help(waitingCount > 0
                               ? "\(waitingCount) waiting on you \u{00B7} \(working.tool.rawValue) in \(working.project): \(working.task)"
                               : "\(working.working) running \u{00B7} \(working.tool.rawValue) in \(working.project): \(working.task)")
@@ -160,6 +166,7 @@ struct IslandCompactPill: View {
                         .menuStyle(.borderlessButton)
                         .menuIndicator(.hidden)
                         .fixedSize()
+                        .accessibilityLabel("Switch to an agent's app")
                         .help("Switch to an agent's app")
                     } else if player.isPlaying {
                         ArtworkTile(cornerRadius: 4.5)
@@ -191,6 +198,7 @@ struct IslandCompactPill: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(DroppyPressStyle())
+                        .accessibilityLabel("Open Notes")
                         .help("Open Notes")
                     } else if stats.battery.hasBattery {
                         HStack(spacing: 3) {
@@ -202,6 +210,8 @@ struct IslandCompactPill: View {
                                 .monospacedDigit()
                                 .foregroundStyle(DroppyUI.textSecondary)
                         }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel("Battery \(stats.battery.level) percent\(stats.battery.isCharging ? ", charging" : "")")
                     } else {
                         Button(action: onOpenNotes) {
                             Image(systemName: "note.text")
@@ -209,6 +219,7 @@ struct IslandCompactPill: View {
                                 .foregroundStyle(store.accentColor)
                         }
                         .buttonStyle(DroppyPressStyle())
+                        .accessibilityLabel("Open Notes")
                         .help("Open Notes")
                     }
                 }
@@ -324,6 +335,12 @@ struct IslandCompactPill: View {
             }
             .contentShape(Rectangle())
             .onTapGesture { onExpand(true) }
+            // The pill's tap target is gesture-only; keep its child buttons
+            // reachable while giving VoiceOver a named way to expand it.
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Island")
+            .accessibilityHint("Tap the pill to expand the island")
+            .accessibilityAction(named: "Open island") { onExpand(true) }
             .onHover { hovering in
                 withAnimation(.easeOut(duration: 0.18)) { pillHovering = hovering }
             }

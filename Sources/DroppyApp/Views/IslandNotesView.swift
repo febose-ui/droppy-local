@@ -423,6 +423,8 @@ struct IslandNotesView: View {
                     .frame(width: 24, height: 24)
             }
             .buttonStyle(DroppyPressStyle())
+            .accessibilityLabel(IslandAccessibility.starToggle(isStarred: important, subject: ""))
+            .accessibilityAddTraits(important ? .isSelected : [])
             .help(important ? "Starred: shows in the island" : "Star to show it in the island")
 
             if !trimmedDraft.isEmpty {
@@ -434,6 +436,7 @@ struct IslandNotesView: View {
                         .background(Color(hex: 0xFBBF24), in: Circle())
                 }
                 .buttonStyle(DroppyPressStyle())
+                .accessibilityLabel("Add note")
                 .help("Add (Return)")
                 .transition(.scale.combined(with: .opacity))
             }
@@ -469,6 +472,7 @@ struct IslandNotesView: View {
                     HStack(spacing: 4) {
                         Text("#" + tagFilter).font(.system(size: 11, weight: .semibold))
                         Image(systemName: "xmark").font(.system(size: 8, weight: .bold))
+                            .accessibilityHidden(true)
                     }
                     .foregroundStyle(TagChip.tint)
                     .padding(.horizontal, 7)
@@ -476,6 +480,7 @@ struct IslandNotesView: View {
                     .background(TagChip.tint.opacity(0.15), in: Capsule())
                 }
                 .buttonStyle(DroppyPressStyle())
+                .accessibilityLabel("Remove #\(tagFilter) filter")
                 .help("Show every note")
             }
             if !query.isEmpty {
@@ -486,6 +491,7 @@ struct IslandNotesView: View {
                     Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(.white.opacity(0.35))
                 }
                 .buttonStyle(DroppyPressStyle())
+                .accessibilityLabel("Clear search")
             }
         }
         .padding(.horizontal, 10)
@@ -523,6 +529,7 @@ struct IslandNotesView: View {
                 .foregroundStyle(.white.opacity(0.5))
         }
         .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel("Clear completed notes")
         .help("Remove finished notes")
     }
 
@@ -783,6 +790,9 @@ struct NoteRow: View {
                     .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(DroppyPressStyle())
+            .accessibilityLabel(IslandAccessibility.doneToggle(isDone: note.isCompleted,
+                                                              subject: NoteText.displayTitle(note.text)))
+            .accessibilityValue(note.isCompleted ? "Done" : "To do")
             .help(note.isCompleted ? "Mark as not done" : "Mark as done")
 
             VStack(alignment: .leading, spacing: 3) {
@@ -796,6 +806,10 @@ struct NoteRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture { act(.beginEdit) }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Open note: \(NoteText.displayTitle(note.text))")
+            .accessibilityHint("Opens this note for editing")
+            .accessibilityAction(named: "Edit note") { act(.beginEdit) }
 
             if note.isImportant || showsControls {
                 Button { act(.toggleStar) } label: {
@@ -806,6 +820,9 @@ struct NoteRow: View {
                         .frame(width: 22, height: 22)
                 }
                 .buttonStyle(DroppyPressStyle())
+                .accessibilityLabel(IslandAccessibility.starToggle(isStarred: note.isImportant,
+                                                                  subject: NoteText.displayTitle(note.text)))
+                .accessibilityAddTraits(note.isImportant ? .isSelected : [])
                 .help(note.isImportant ? "Unstar (S)" : "Star (S)")
             }
 
@@ -942,6 +959,7 @@ struct NoteRow: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
+        .accessibilityLabel("More options for note: \(NoteText.displayTitle(note.text))")
         .help("More")
     }
 }
@@ -1023,6 +1041,7 @@ struct HandoffChooser: View {
                 }
                 .buttonStyle(DroppyPressStyle())
                 .keyboardShortcut(.cancelAction)
+                .accessibilityLabel("Close")
             }
             Text(note.text)
                 .font(.system(size: 12))
@@ -1048,6 +1067,7 @@ struct HandoffChooser: View {
                     }
                     .buttonStyle(DroppyPressStyle())
                     .disabled(!available)
+                    .accessibilityAddTraits(tool == candidate ? .isSelected : [])
                     .help(available ? candidate.rawValue : "\(candidate.rawValue) isn't installed")
                 }
             }
@@ -1145,6 +1165,7 @@ struct TagChip: View {
                 .fixedSize()
         }
         .buttonStyle(DroppyPressStyle())
+        .accessibilityAddTraits(active ? .isSelected : [])
         .help(active ? "Show every note" : "Only notes tagged #\(tag)")
     }
 }

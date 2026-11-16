@@ -340,7 +340,7 @@ struct ShelfPanel: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(DroppyPressStyle())
-        .accessibilityLabel(caption)
+        .accessibilityLabel(IslandAccessibility.pager(caption: caption, badge: badge))
         .accessibilityHint(title)
         .accessibilityAddTraits(isActive ? .isSelected : [])
         .help(title)

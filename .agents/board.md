@@ -15,7 +15,7 @@
 - [x] "While you were gone" away summary (banner + Live Activity; hooked agents only)
 - [x] Hook installed in ~/.claude/settings.json and ~/.codex/hooks.json (owner asked 2026-11-11; backups *.bak-notchagent-20261111-132215; Codex must trust the new entries)
 - [x] Approve all (All N, ⌘↩), "Approved · X resumed" confirmation, overlap card with Hold, leverage, sentence away summary (Aria loop 1)
-- [ ] Approvals don't pop the island open by themselves; the pill badge is the signal (auto-open would need a collapse hold)
+- [x] Approvals don't pop the island open by themselves; the pill badge is the signal (confirmed 2026-11-16: `AgentHub.receive` only appends to `pending`; there is no open callback, so no collapse hold is needed)
 - [ ] Aria loop 2 candidates: laps trim/hide/split; Cursor/Amp journal laps; laps for unhooked sessions from Claude/Codex logs; export to a file; status-item fallback for Macs without a notch (check the current fallback)
 - [x] Gemini CLI / Cursor Agent / Copilot CLI observed from processes (argv, cwd, CPU, child PIDs)
 - [ ] FSEvents file-touch overlap for unhooked agents
@@ -30,6 +30,12 @@
 | --- | --- | --- | --- |
 
 ## Handoff log
+
+### 2026-11-16 23:56 — Claude (remaining VoiceOver label gaps; no owner input needed)
+- Owner: "continue working on this" → chose "Next open feature" from the offered options. The two board examples were no longer actionable: approvals already never auto-open the island (pill badge only), and FSEvents overlap wiring would regress the owner's "basic" Agents page (overlap UI deliberately removed). Picked the next non-decision-gated High/S item, GAP_ANALYSIS.md line 78 (remaining VoiceOver surfaces), directly continuing the 10:20 media-control task.
+- Audited every island page with an explore subagent; fixed Tier 1 operability blockers and Tier 2 colour/icon-only states, skipped decorative-image noise. `Views/IslandAccessibility.swift` is a small pure helper for state→spoken-word mappings (done/star/pin/pause/pager/clip), covered by `IslandAccessibilityTests` (3 new tests).
+- Labelled: closed pill expand action + approval/working/notes/battery wings; Clips header/pin/remove/menu buttons and both tap-to-copy gestures; Notes row tick/star/edit/menu, composer star/add, search clear, tag filter, clear-done, hand-off chooser; NoteEditorCard done/star/close/body/checklist/attachment; Homework row tick, Done expander and local-task delete; Schedule notes-due and deadline ticks plus category chips; Agents approval choices (keycaps hidden from VoiceOver, spoken "Approve"/"Always allow"/"Deny" + hints); pager badge ("needs attention"), Today homework pill and battery, shelf Home blocks, and agent session/launch sheet close and steer buttons.
+- Verified: `swift build -c release`; `swift test` and `swift test -c release` 276 tests each (was 273), 1 skipped, 0 failures; snapshots in `/tmp/droppy-a11y-snaps` reviewed (no visual change — these are accessibility-only modifiers). Live VoiceOver speech not exercised (owner's no-pointer/keyboard rule); labels verified by code and pure-function tests. Committed and pushed to PR #4; installed release build.
 
 ### 2026-11-16 10:20 — Claude (VoiceOver gaps on media controls; no subagents)
 - Owner: "continue then." Turned up a real accessibility defect: the volume ruler, both inline playback scrubbers, and the transport/output/queue buttons in the Home tab and shelf Home were drawn from shapes/SF Symbols with no VoiceOver label or adjustable action. GAP_ANALYSIS lists VoiceOver as High impact.

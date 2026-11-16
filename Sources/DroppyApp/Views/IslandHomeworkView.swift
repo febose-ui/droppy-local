@@ -144,6 +144,8 @@ struct IslandHomeworkView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(DroppyPressStyle())
+                        .accessibilityLabel("Done, \(done.count) items")
+                        .accessibilityValue(showDone ? "Expanded" : "Collapsed")
                         .padding(.top, 8)
                         if showDone {
                             ForEach(done.sorted { $0.start > $1.start }) { row($0, now: now, overdue: false) }
@@ -201,6 +203,8 @@ struct IslandHomeworkView: View {
                     .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(DroppyPressStyle())
+            .accessibilityLabel(IslandAccessibility.doneToggle(isDone: isDone, subject: item.homeworkDisplayTitle))
+            .accessibilityValue(isDone ? "Done" : "To do")
             .help(isDone ? "Mark as not done" : "Mark done")
 
             VStack(alignment: .leading, spacing: 0) {
@@ -234,6 +238,7 @@ struct IslandHomeworkView: View {
                         .foregroundStyle(DroppyUI.textTertiary)
                 }
                 .buttonStyle(DroppyPressStyle())
+                .accessibilityLabel("Delete task: \(item.homeworkDisplayTitle)")
                 .help("Delete task")
             }
 

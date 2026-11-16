@@ -435,6 +435,9 @@ struct HomeBlock: View {
         if let action {
             Button(action: action) { content }
                 .buttonStyle(DroppyPressStyle())
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(label), \(value), \(detail)")
+                .accessibilityHint("Opens \(label)")
         } else {
             content
         }

@@ -132,6 +132,7 @@ struct AgentSessionSheet: View {
             }
             .buttonStyle(DroppyPressStyle())
             .keyboardShortcut(.cancelAction)
+            .accessibilityLabel("Close session")
             .help("Close")
         }
     }
@@ -295,6 +296,7 @@ struct AgentSessionSheet: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(trimmed.isEmpty)
+                .accessibilityLabel("Send instruction to \(name)")
                 .help("Send instruction to \(name) on its next hook event")
             }
             .padding(.leading, DroppyUI.Space.m)

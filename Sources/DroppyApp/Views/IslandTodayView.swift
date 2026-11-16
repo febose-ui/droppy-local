@@ -46,6 +46,9 @@ struct IslandTodayView: View {
                                 }
                             }
                             .buttonStyle(DroppyPressStyle())
+                            .accessibilityLabel(overdue > 0
+                                ? "\(overdue) overdue, open Homework"
+                                : "\(dueSoon) due soon, open Homework")
                         }
                         if !isToday {
                             Button {
@@ -107,6 +110,8 @@ struct IslandTodayView: View {
                     .font(DroppyUI.font(8.5, .semibold))
                     .foregroundStyle(DroppyUI.textSecondary)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Battery \(stats.battery.level) percent\(stats.battery.isCharging ? ", charging" : "")")
             .padding(.horizontal, 6)
             .padding(.vertical, 3)
             .background(Color.white.opacity(0.06), in: Capsule())

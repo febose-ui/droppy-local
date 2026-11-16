@@ -131,6 +131,7 @@ struct IslandDayList: View {
                         Image(systemName: "circle").font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
                     }
                     .buttonStyle(DroppyPressStyle())
+                    .accessibilityLabel(IslandAccessibility.doneToggle(isDone: false, subject: note.text))
                     .help("Mark as done")
                     Text(note.text)
                         .font(.system(size: 11.5, weight: .medium))
@@ -253,6 +254,7 @@ struct IslandDayList: View {
             .contentShape(Capsule())
         }
         .buttonStyle(DroppyPressStyle())
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     /// Rows share the space when they fit, up to a comfortable height; past the
@@ -330,6 +332,8 @@ struct IslandDayList: View {
                             .contentTransition(.symbolEffect(.replace))
                     }
                     .buttonStyle(DroppyPressStyle())
+                    .accessibilityLabel(IslandAccessibility.doneToggle(isDone: isDone, subject: event.homeworkDisplayTitle))
+                    .accessibilityValue(isDone ? "Done" : "To do")
                     .help(isDone ? "Mark as not done" : "Mark complete")
                 } else {
                     Circle()

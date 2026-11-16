@@ -52,6 +52,7 @@ struct AgentLaunchSheet: View {
                 }
                 .buttonStyle(DroppyPressStyle())
                 .keyboardShortcut(.cancelAction)
+                .accessibilityLabel("Close")
                 .help("Close")
             }
             if let context {
