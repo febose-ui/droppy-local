@@ -19,7 +19,7 @@ struct NoteEditorCard: View {
     @State private var hoveredItem: UUID?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
                 Button(action: toggleDone) {
                     Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
@@ -68,7 +68,9 @@ struct NoteEditorCard: View {
                     .focused(focus, equals: .body(note.id))
                     .onExitCommand(perform: close)
             }
-            .frame(minHeight: 36, maxHeight: 92)
+            // Kept short so the checklist and the Save/Add-item row stay
+            // inside the island's fixed page height when a note opens.
+            .frame(minHeight: 32, maxHeight: 64)
             .padding(.leading, 21)
 
             if !note.checklist.isEmpty {

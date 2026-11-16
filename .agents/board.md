@@ -31,6 +31,12 @@
 
 ## Handoff log
 
+### 2026-11-16 10:00 — Claude (bug sweep: three concrete fixes, no subagents)
+- Owner: "fix all bugs" (and ignore subagents). Scoped to defects found by auditing crash logs (`~/Library/Logs/DiagnosticReports` — only the already-fixed Nov 13 Open-terminal crash), the system log (no Droppy errors in the last 2h), the docs' known-issue lists, and every snapshot for layout clipping.
+- Fixed: (1) `notch-shelf-queue` — the new second block row pushed Playing Next past the bottom; `HomeDayStrip(showsSecondRow:)` now hides row two while the queue is open, so all four tracks fit again. (2) `HomeClipsBlock` said "1 clips"; now singular. (3) Pre-existing: the expanded note editor's Add item / Saved row opened below the fold with no scroll cue; `NoteEditorCard` body maxHeight 92 → 64, spacing 8 → 6, and the notes list gained `.bottomScrollFade()`.
+- Verified: snapshots `/tmp/droppy-bugfix` and `/tmp/droppy-bugfix2` (queue, expanded note, homework, handoffs, hooks) reviewed; `swift test` and `swift test -c release` 273 tests each, 1 skipped, 0 failures; `scripts/install.sh release` installed and relaunched (PID 95473).
+- Not a claim that *every* bug is gone: the remaining board "Open" items are unbuilt features, unexercised live input, or owner-environment state (Codex hook trust), not reproducible defects I can fix here. Owner-specific bug reports welcome.
+
 ### 2026-11-16 09:36 — Claude (installed current build; the running app was stale)
 - Owner: "home is still empty asf." Cause: the running `/Applications` copy was the **Nov 14 07:13** build — none of the Nov 16 visual/Home work was installed. `scripts/install.sh release` rebuilt, validated the bundle ID, replaced only this app and relaunched it (PID 57652). No code change; the shelf Home second row and all earlier polish are now live.
 - Note: from now on, install after each pass when the owner is looking at the live app; offscreen snapshots alone don't update what's on screen.

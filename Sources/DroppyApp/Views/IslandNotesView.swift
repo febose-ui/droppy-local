@@ -245,6 +245,7 @@ struct IslandNotesView: View {
                             Color.clear.contentShape(Rectangle()).onTapGesture { if let open = expandedID { collapse(open) } }
                         }
                     }
+                    .bottomScrollFade()
                     .onChange(of: expandedID) { _, id in
                         guard let id else { return }
                         withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .top) }

@@ -36,7 +36,7 @@ struct ShelfHomePage: View {
             controlRow.padding(.top, 6)
             Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5).padding(.top, 12).padding(.bottom, 10)
             if let store {
-                HomeDayStrip(store: store, onOpen: onOpen)
+                HomeDayStrip(store: store, onOpen: onOpen, showsSecondRow: !queue.isOpen)
                     .padding(.top, 2)
                 // The page keeps the shared height, so use the room below the
                 // strip for the rest of the day rather than leaving a void.
@@ -301,6 +301,9 @@ struct PlayingNextList: View {
 struct HomeDayStrip: View {
     @ObservedObject var store: DroppyStore
     let onOpen: (NotchHUDView.Tab) -> Void
+    /// Playing Next needs the page's remaining height, so the extra row steps
+    /// aside while the queue is open (otherwise the last tracks get clipped).
+    var showsSecondRow = true
     @ObservedObject private var calendar = CalendarService.shared
 
     var body: some View {
@@ -314,10 +317,12 @@ struct HomeDayStrip: View {
             }
             // A second row fills the rest of the shared page height with the
             // parts of Droppy the top row doesn't cover.
-            HStack(alignment: .top, spacing: 14) {
-                HomeNotesBlock(store: store) { onOpen(.notes) }
-                HomeClipsBlock { onOpen(.clipboard) }
-                HomeMacBlock()
+            if showsSecondRow {
+                HStack(alignment: .top, spacing: 14) {
+                    HomeNotesBlock(store: store) { onOpen(.notes) }
+                    HomeClipsBlock { onOpen(.clipboard) }
+                    HomeMacBlock()
+                }
             }
         }
     }
@@ -387,7 +392,8 @@ struct HomeClipsBlock: View {
     var body: some View {
         let latest = clipboard.items.first
         HomeBlock(label: "Clips", tint: DroppyUI.accent,
-                  value: clipboard.items.isEmpty ? "None yet" : "\(clipboard.items.count) clips",
+                  value: clipboard.items.isEmpty ? "None yet"
+                      : "\(clipboard.items.count) \(clipboard.items.count == 1 ? "clip" : "clips")",
                   detail: latest.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: .newlines).first ?? "" }
                       ?? "Copy something",
                   action: action)
