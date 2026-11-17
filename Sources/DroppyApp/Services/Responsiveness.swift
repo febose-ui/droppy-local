@@ -74,6 +74,12 @@ final class NapGate {
 final class MainThreadWatchdog: @unchecked Sendable {
     static let shared = MainThreadWatchdog()
 
+    private static let stampFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter
+    }()
+
     let threshold: TimeInterval
     let logURL: URL
     private let queue = DispatchQueue(label: "droppy.watchdog", qos: .utility)
@@ -126,8 +132,7 @@ final class MainThreadWatchdog: @unchecked Sendable {
 
     /// Appends one timestamped line; the folder is created on first use.
     func write(_ message: String) {
-        let formatter = ISO8601DateFormatter()
-        let line = "\(formatter.string(from: Date())) \(message)\n"
+        let line = "\(Self.stampFormatter.string(from: Date())) \(message)\n"
         let folder = logURL.deletingLastPathComponent()
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         if let handle = try? FileHandle(forWritingTo: logURL) {
