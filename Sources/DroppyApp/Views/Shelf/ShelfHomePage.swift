@@ -26,7 +26,9 @@ struct ShelfHomePage: View {
     var onOpen: (NotchHUDView.Tab) -> Void = { _ in }
     @ObservedObject private var player = NowPlayingService.shared
     @ObservedObject private var queue = HomeQueueState.shared
-    @State private var output = AudioOutput.currentDevice()
+    /// Read off the main actor in `.task`: a `@State` default is evaluated on
+    /// every re-init of this view, and each Core Audio property read is IPC.
+    @State private var output: AudioOutput.Device?
     @State private var outputs: [AudioOutput.Device] = []
 
     var body: some View {
@@ -202,9 +204,10 @@ struct ShelfHomePage: View {
         .fixedSize()
         .accessibilityLabel(output.map { "Sound output: \($0.name)" } ?? "Sound output")
         .help(output.map { "Playing on \($0.name)" } ?? "Sound output")
-        .onAppear {
-            outputs = AudioOutput.devices()
-            output = AudioOutput.currentDevice()
+        .task {
+            let (list, current) = await AudioOutput.snapshotOffMain()
+            outputs = list
+            output = current
         }
     }
 

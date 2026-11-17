@@ -201,10 +201,8 @@ final class OffMainValueLoader<Value: Sendable>: @unchecked Sendable {
     func resolved(_ ticket: UInt64) async -> Value? {
         let work = load
         let value = await Task.detached(priority: .utility) { work() }.value
-        lock.lock()
-        defer { lock.unlock() }
-        guard generation == ticket else { return nil }
-        return value
+        let current = lock.withLock { generation == ticket }
+        return current ? value : nil
     }
 
     /// Runs a synchronous side effect off main (for example switching the

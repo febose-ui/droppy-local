@@ -97,6 +97,7 @@ final class HangFixesTests: XCTestCase {
 /// tests is from a single worker or synchronized with a lock.
 private final class SignalBox: @unchecked Sendable {
     private let semaphore = DispatchSemaphore(value: 0)
+    func wait() { semaphore.wait() }
     func wait(timeout: DispatchTime) -> DispatchTimeoutResult { semaphore.wait(timeout: timeout) }
     func signal() { semaphore.signal() }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreAudio
 
 /// One honest detail sheet per requested droplet. Real work is used where a
 /// public API exists; where it does not, the sheet says so plainly instead of
