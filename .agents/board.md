@@ -488,3 +488,10 @@
 ### 2026-11-17 16:50 — follow-on bug rounds (stopped; claim released)
 - Fixed five more confirmed defects on top of the audit: "tonight" + bare time evening hint in Notes; ClipboardSync watermark hiding older-but-new clips (now identity-based via `clipboard.sync.seen`); volume debounce commanding a stale player; a queued steer logged twice by AgentHub; and the `??`/`||` precedence that let an open note lose the island. Exact files/tests and a Swift 6 warning fix: docs/bug-audit-2026-11-17.md.
 - Verified after edits stopped: debug and release **354 tests each, 1 opt-in benchmark skipped, 0 failures**; release bundle, strict signature and git diff --check passed. No commit, push, install or live pointer/keyboard input. Fixtures and injected executors only; live iCloud sync, clock steps and player switches not exercised.
+
+### 2026-11-17 — Lane e: docs for today's shipped work
+- Added a dated 2026-11-17 entry to `docs/CHANGELOG.md`: all 16 bug-audit fixes as one plain trigger/result line each, six user-facing improvements, two sourced diagnostics results, and a Known limits line. Did not repeat the existing "Unreleased — after 1.0.0" lines.
+- Sourced fixes/limits from `docs/bug-audit-2026-11-17.md` and the six branch commit messages; numbers from today's board entries plus `docs/hang-analysis.md` and `docs/open-latency.md`; feature scope from `docs/droplet-features.md`, `docs/product-cleanup.md` and `docs/drop-automation.md`.
+- Left the `<!-- lead: evening lanes a–d results -->` placeholder in the new entry for tonight's lane results.
+- Files touched: `docs/CHANGELOG.md` and this board only. No build, test, script, app launch or install run; nothing outside the worktree written.
+- Left for the lead: fill the placeholder with lanes a–d results, test counts, the PR link and the install note.
