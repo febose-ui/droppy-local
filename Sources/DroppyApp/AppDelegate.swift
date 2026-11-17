@@ -24,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     private var settingsObserver: NSObjectProtocol?
     private var appliedDockIcon: Bool?
+    /// False for a second copy that yielded to the running one at launch.
+    private var ownsSharedState = false
 
     private let agentMenuBarItem = AgentMenuBarItem()
 
@@ -57,6 +59,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
         }
+        // Only a copy that got past the check owns the clipboard history, notes
+        // and agent socket on disk. A copy that quits here must not write them.
+        ownsSharedState = true
 
         NSApp.setActivationPolicy(.accessory)
         let startupBegan = ProcessInfo.processInfo.systemUptime
@@ -242,12 +247,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         RunLoop.main.add(timer, forMode: .common)
     }
 
+    /// "Clear history on quit" empties the history file the running copy uses,
+    /// so only the copy that owns it may do that.
+    static func clearsClipboardOnQuit(ownsSharedState: Bool, clearOnQuit: Bool) -> Bool {
+        ownsSharedState && clearOnQuit
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
-        AgentHub.shared.stopServer()
-        store.flushNotes()
+        if ownsSharedState {
+            AgentHub.shared.stopServer()
+            store.flushNotes()
+        }
         AwakeService.shared.setActive(false)
         ShortcutCenter.shared.stop()
-        if SettingsKey.bool(SettingsKey.clearOnQuit, default: false) {
+        if Self.clearsClipboardOnQuit(
+            ownsSharedState: ownsSharedState,
+            clearOnQuit: SettingsKey.bool(SettingsKey.clearOnQuit, default: false)
+        ) {
             ClipboardService.shared.clearAll()
         }
         if let settingsObserver { NotificationCenter.default.removeObserver(settingsObserver) }

@@ -336,8 +336,20 @@ final class NotchPanel: NSPanel {
     }
 
     func applyHiddenAlpha() {
-        let target: CGFloat = isHiddenForApp || isHiddenOnExternal ? 0 : isHiddenByUser ? 0.01 : 1
+        let hiddenOnExternal = isHiddenOnExternal
+        let target: CGFloat = isHiddenForApp || hiddenOnExternal ? 0 : isHiddenByUser ? 0.01 : 1
         if alphaValue != target { alphaValue = target }
+        // Alpha 0 still takes clicks. On an external display the closed pill
+        // sits over the top of other windows, so a hidden one must let them through.
+        let passes = Self.passesClicksThrough(hiddenForApp: isHiddenForApp, hiddenOnExternal: hiddenOnExternal)
+        if ignoresMouseEvents != passes { ignoresMouseEvents = passes }
+    }
+
+    /// Hidden for the app or on an external display: nothing is shown, so
+    /// nothing should be clickable. Hidden by the user (right-click reveal)
+    /// keeps its window, which is why it is not part of this.
+    static func passesClicksThrough(hiddenForApp: Bool, hiddenOnExternal: Bool) -> Bool {
+        hiddenForApp || hiddenOnExternal
     }
 
     /// Live Activities pane's "Show on external displays". The built-in screen

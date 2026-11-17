@@ -69,7 +69,17 @@ final class TrackedFolders {
     }
 
     nonisolated private static func listing(of path: String) -> Set<String> {
-        Set(((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).filter { !$0.hasPrefix(".") })
+        Set(((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).filter { !$0.hasPrefix(".") && isSettled($0) })
+    }
+
+    /// Browsers and Office write a file under a temporary name and rename it
+    /// when done (Chrome `.crdownload`, Safari `.download`, Firefox `.part`;
+    /// Word and Excel keep `~$` lock files). Reporting the temporary name adds
+    /// a partial item, then a second one for the finished file.
+    nonisolated static func isSettled(_ name: String) -> Bool {
+        if name.hasPrefix("~") { return false }
+        let inProgress = [".crdownload", ".download", ".part"]
+        return !inProgress.contains { name.lowercased().hasSuffix($0) }
     }
 
     private func folderChanged(_ path: String, generation: UUID) {
