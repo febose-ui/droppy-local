@@ -41,9 +41,11 @@ struct SettingsRootView: View {
                     ToolbarItemGroup(placement: .navigation) {
                         Button { model.goBack() } label: { Image(systemName: "chevron.left") }
                             .disabled(!model.canGoBack)
+                            .accessibilityLabel("Back")
                             .help("Back")
                         Button { model.goForward() } label: { Image(systemName: "chevron.right") }
                             .disabled(!model.canGoForward)
+                            .accessibilityLabel("Forward")
                             .help("Forward")
                     }
                     if model.route == .store {
@@ -144,6 +146,8 @@ struct SettingsRootView: View {
             Image(systemName: "line.3.horizontal.decrease")
         }
         .menuIndicator(.hidden)
+        .accessibilityLabel("Sort droplets")
+        .accessibilityValue(model.storeSort.rawValue)
     }
 
     private var storeSearch: some View {

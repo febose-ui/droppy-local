@@ -127,7 +127,7 @@ struct AppearancePane: View {
                     VStack(spacing: 0) {
                         SRowSeparator()
                         HStack(spacing: 8) {
-                            ForEach(DroppyPalette.presets, id: \.self) { hex in
+                            ForEach(Array(DroppyPalette.presets.enumerated()), id: \.element) { index, hex in
                                 Button { store.accentHex = hex } label: {
                                     Circle()
                                         .fill(DroppyPalette.color(hex))
@@ -136,6 +136,9 @@ struct AppearancePane: View {
                                         .overlay { Circle().strokeBorder(store.accentHex == hex ? .white : .clear, lineWidth: 1.5) }
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel(IslandAccessibility.accentSwatch(
+                                    index: index, count: DroppyPalette.presets.count, selected: store.accentHex == hex))
+                                .accessibilityAddTraits(store.accentHex == hex ? .isSelected : [])
                             }
                             Spacer()
                         }

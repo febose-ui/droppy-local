@@ -187,6 +187,7 @@ struct IslandNotesView: View {
             Image(systemName: "trash")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.55))
+                .accessibilityHidden(true)
             Text(store.noteRemovals.last?.label ?? "Deleted")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.white.opacity(0.85))
@@ -411,6 +412,8 @@ struct IslandNotesView: View {
                     .fixedSize()
                 }
                 .buttonStyle(DroppyPressStyle())
+                .accessibilityLabel(IslandAccessibility.suggestedDue(label: NoteDue.label(due: match.dueAt, hasTime: match.hasTime)))
+                .accessibilityHint("Keeps the phrase as text instead of a due date")
                 .help("Due \(NoteDue.label(due: match.dueAt, hasTime: match.hasTime)) from \u{201C}\(match.phrase)\u{201D}. Backspace or click to keep it as text.")
                 .transition(.scale.combined(with: .opacity))
             }
@@ -504,6 +507,7 @@ struct IslandNotesView: View {
             Image(systemName: "square.and.pencil")
                 .font(.system(size: 22, weight: .light))
                 .foregroundStyle(Color(hex: 0xFBBF24).opacity(0.8))
+                .accessibilityHidden(true)
             Text("Nothing here yet")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.9))
@@ -910,6 +914,7 @@ struct NoteRow: View {
                 .foregroundStyle(tint)
             }
             .buttonStyle(DroppyPressStyle())
+            .accessibilityLabel(IslandAccessibility.openHandoff(tool: tool, status: NoteHandoffs.label(status, tool: tool)))
             .help("Open \(tool)")
             if status == .finished {
                 Button { act(.toggleDone) } label: {

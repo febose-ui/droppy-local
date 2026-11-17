@@ -119,8 +119,18 @@ struct ShelfHomePage: View {
             .accessibilityLabel("Playback position")
             .accessibilityValue("\(Int(player.progress * 100)) percent")
             .accessibilityAdjustableAction { direction in
-                let delta = direction == .increment ? 0.05 : -0.05
-                player.seek(toFraction: player.progress + delta)
+                player.seek(toFraction: IslandAccessibility.seekFraction(
+                    current: player.progress, forward: direction == .increment))
+            }
+            // Keyboard path to the same seek the drag and VoiceOver give.
+            .focusable()
+            .onKeyPress(.leftArrow) {
+                player.seek(toFraction: IslandAccessibility.seekFraction(current: player.progress, forward: false))
+                return .handled
+            }
+            .onKeyPress(.rightArrow) {
+                player.seek(toFraction: IslandAccessibility.seekFraction(current: player.progress, forward: true))
+                return .handled
             }
             Text("-" + islandClock(max(0, player.duration - player.elapsed)))
         }

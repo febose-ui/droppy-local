@@ -43,4 +43,46 @@ final class IslandAccessibilityTests: XCTestCase {
         XCTAssertTrue(marked.contains("pinned"))
         XCTAssertFalse(plain.contains("pinned"))
     }
+
+    func testSpeedLabelsFollowTheStoredIndexAndFallBackToNormal() {
+        XCTAssertEqual(IslandAccessibility.speedLabel(index: 0), "Slowest")
+        XCTAssertEqual(IslandAccessibility.speedLabel(index: 1), "Normal")
+        XCTAssertEqual(IslandAccessibility.speedLabel(index: 2), "Fast")
+        XCTAssertEqual(IslandAccessibility.speedLabel(index: 3), "Fastest")
+        // An unset or out-of-range value is the default speed, not an error.
+        XCTAssertEqual(IslandAccessibility.speedLabel(index: 9), "Normal")
+    }
+
+    func testRemoveLabelNamesTheItemOnlyWhenThereIsOne() {
+        XCTAssertEqual(IslandAccessibility.removeItem(kind: "app", name: "Xcode"), "Remove app: Xcode")
+        XCTAssertEqual(IslandAccessibility.removeItem(kind: "folder", name: "Downloads"), "Remove folder: Downloads")
+        XCTAssertEqual(IslandAccessibility.removeItem(kind: "folder", name: ""), "Remove folder")
+    }
+
+    func testSuggestedDueAndHandoffLabelsFoldTheirState() {
+        XCTAssertEqual(IslandAccessibility.suggestedDue(label: "Tomorrow 5pm"), "Suggested due Tomorrow 5pm")
+        XCTAssertEqual(IslandAccessibility.openHandoff(tool: "Codex", status: "Running"), "Open Codex, Running")
+        XCTAssertEqual(IslandAccessibility.openHandoff(tool: "Codex", status: ""), "Open Codex")
+    }
+
+    func testAccentSwatchSaysPositionAndSelection() {
+        XCTAssertEqual(
+            IslandAccessibility.accentSwatch(index: 0, count: 12, selected: false),
+            "Accent colour 1 of 12"
+        )
+        XCTAssertEqual(
+            IslandAccessibility.accentSwatch(index: 8, count: 12, selected: true),
+            "Accent colour 9 of 12, selected"
+        )
+    }
+
+    func testSeekStepsByFiveHundredthsAndStopsAtTheTrackEnds() {
+        // Each arrow press moves one step, matching the VoiceOver adjust action.
+        XCTAssertEqual(IslandAccessibility.seekFraction(current: 0.5, forward: true), 0.55, accuracy: 1e-9)
+        XCTAssertEqual(IslandAccessibility.seekFraction(current: 0.5, forward: false), 0.45, accuracy: 1e-9)
+        // Past either end the target clamps rather than leaving the track.
+        XCTAssertEqual(IslandAccessibility.seekFraction(current: 0.98, forward: true), 1, accuracy: 1e-9)
+        XCTAssertEqual(IslandAccessibility.seekFraction(current: 0.02, forward: false), 0, accuracy: 1e-9)
+        XCTAssertEqual(IslandAccessibility.seekFraction(current: 1, forward: true), 1, accuracy: 1e-9)
+    }
 }
