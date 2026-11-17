@@ -1,4 +1,5 @@
 import Foundation
+import CoreFoundation
 
 /// The Stocks & Crypto droplet. Off by default because a fetch sends only the
 /// fixed symbols below to public endpoints; the app never sends user data or
@@ -61,10 +62,8 @@ enum MarketParser {
     }
 
     nonisolated private static func number(_ value: Any?) -> Double? {
-        if let n = value as? NSNumber { return n.doubleValue }
-        if let d = value as? Double { return d }
-        if let i = value as? Int { return Double(i) }
-        return nil
+        guard let n = value as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.isFinite else { return nil }
+        return n.doubleValue
     }
 }
 
@@ -82,41 +81,60 @@ final class MarketService: ObservableObject {
 
     private var lastFetch: Date?
     private var task: Task<Void, Never>?
+    private var generation = UUID()
+    private let defaults: UserDefaults
+    private let load: @Sendable (URL) async -> Data?
+
+    init(defaults: UserDefaults = .droppy, load: @escaping @Sendable (URL) async -> Data? = { await MarketService.get($0) }) {
+        self.defaults = defaults
+        self.load = load
+    }
+
+    private var enabled: Bool { defaults.bool(forKey: Self.enabledKey) }
 
     func settingsChanged() {
+        generation = UUID()
         task?.cancel()
         task = nil
+        isFetching = false
         quotes = []
         errorMessage = nil
         lastFetch = nil
-        if Self.isEnabled { Task { await fetch(force: true) } }
+        if enabled { Task { await fetch(force: true) } }
     }
 
     func fetch(force: Bool = false) async {
-        guard Self.isEnabled else { return }
+        guard enabled else { return }
         if !force, let lastFetch, Date().timeIntervalSince(lastFetch) < Self.cacheSeconds, !quotes.isEmpty { return }
+        if !force, let task { await task.value; return }
         task?.cancel()
+        let ticket = UUID()
+        generation = ticket
+        isFetching = true
+        errorMessage = nil
+        let load = self.load
         let current = Task { @MainActor [weak self] in
-            guard let self else { return }
-            self.isFetching = true
-            self.errorMessage = nil
             var found: [MarketQuote] = []
-            var failed = 0
+            var failed = false
             for symbol in MarketSymbols.stocks {
-                guard let url = MarketSymbols.stockURL(symbol), let data = await Self.get(url) else { failed += 1; continue }
-                found.append(contentsOf: MarketParser.stock(data))
-            }
-            guard let cryptoURL = MarketSymbols.cryptoURL, let cryptoData = await Self.get(cryptoURL) else {
                 guard !Task.isCancelled else { return }
-                failed += 1
-                if found.isEmpty { self.fail("Could not reach the quote service. Try again in a moment."); return }
-                self.publish(found)
-                return
+                let data: Data?
+                if let url = MarketSymbols.stockURL(symbol) { data = await load(url) } else { data = nil }
+                guard !Task.isCancelled else { return }
+                let quotes = data.map(MarketParser.stock) ?? []
+                if quotes.isEmpty { failed = true }
+                found += quotes
             }
-            found.append(contentsOf: MarketParser.crypto(cryptoData))
             guard !Task.isCancelled else { return }
-            guard !found.isEmpty else { self.fail("No quotes came back. Try again in a moment."); return }
-            if failed > 0 { self.errorMessage = "Some quotes could not be loaded." }
+            let data: Data?
+            if let url = MarketSymbols.cryptoURL { data = await load(url) } else { data = nil }
+            guard !Task.isCancelled, let self, self.enabled, self.generation == ticket else { return }
+            let coins = data.map(MarketParser.crypto) ?? []
+            if coins.count != MarketSymbols.crypto.count { failed = true }
+            found += coins
+            self.task = nil
+            guard !found.isEmpty else { self.fail("No quotes could be loaded. Try again in a moment."); return }
+            if failed { self.errorMessage = "Some quotes could not be loaded." }
             self.publish(found)
         }
         task = current
