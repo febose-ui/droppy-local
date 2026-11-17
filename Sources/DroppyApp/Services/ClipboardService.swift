@@ -23,7 +23,8 @@ public struct ClipboardItem: Identifiable, Codable, Equatable {
     public var sourceBundleID: String?
     /// A label of the user's, from the row's context menu.
     public var tag: String?
-    /// All URLs in a Finder copy. Absent in older saved entries and single files.
+    /// All URLs in a Finder copy, unique and in order. Absent in older saved
+    /// entries and single files; `text` is then the only path.
     public let filePaths: [String]?
     public var fileURLs: [URL] {
         guard type == .files || type == .images else { return [] }
@@ -34,11 +35,22 @@ public struct ClipboardItem: Identifiable, Codable, Equatable {
         type == other.type && text == other.text && filePaths == other.filePaths
     }
 
+    /// Unique paths in their original order, or nil unless there are at least
+    /// two. A single file is never a group, so it stores nil like older entries.
+    nonisolated static func groupPaths(_ paths: [String]?) -> [String]? {
+        guard let paths else { return nil }
+        var seen = Set<String>()
+        let unique = paths.filter { seen.insert($0).inserted }
+        return unique.count > 1 ? unique : nil
+    }
+
     /// Files and images keep their path in `text`; show just the name.
     public var previewText: String {
         switch type {
-        case .files, .images: (filePaths?.count ?? 0) > 1 ? "\(filePaths!.count) files" : detail == ClipboardService.copiedImageDetail ? "Image" : (text as NSString).lastPathComponent
-        default: text
+        case .files, .images:
+            if fileURLs.count > 1 { return "\(fileURLs.count) files" }
+            return detail == ClipboardService.copiedImageDetail ? "Image" : (text as NSString).lastPathComponent
+        default: return text
         }
     }
 
@@ -78,7 +90,7 @@ public struct ClipboardItem: Identifiable, Codable, Equatable {
         self.previewBase64 = previewBase64
         self.sourceBundleID = sourceBundleID
         self.tag = tag
-        self.filePaths = filePaths
+        self.filePaths = Self.groupPaths(filePaths)
     }
 }
 
@@ -193,17 +205,26 @@ public final class ClipboardService: ObservableObject {
     }
 
     public func addItem(_ item: ClipboardItem) {
+        // Re-adding a saved clip moves it to the top but keeps its pin, favorite and tag.
+        let kept = items.first { $0.hasSameContent(as: item) }
         items.removeAll { $0.hasSameContent(as: item) }
-        items.insert(item, at: 0)
+        var stored = item
+        if let kept {
+            stored.isPinned = kept.isPinned
+            stored.isStarred = kept.isStarred
+            stored.tag = kept.tag
+        }
+        items.insert(stored, at: 0)
         trim()
         saveItems()
     }
 
     /// Adds files picked or dropped on Clips. They land at the top in the order
-    /// given, and work even while copy tracking is paused.
+    /// given, and work even while copy tracking is paused. Images are told apart
+    /// by type from the name, so no file is read on the main actor.
     public func addFiles(_ urls: [URL]) {
         for url in urls.reversed() where url.isFileURL {
-            let isImage = (try? url.resourceValues(forKeys: [.contentTypeKey]).contentType)?.conforms(to: .image) ?? false
+            let isImage = UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) ?? false
             addItem(ClipboardItem(type: isImage ? .images : .files, text: url.path, detail: "Added file"))
         }
     }

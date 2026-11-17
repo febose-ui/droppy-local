@@ -37,9 +37,11 @@ actor ClipboardCaptureReader {
                let first = urls.first {
                 let isImage = (try? first.resourceValues(forKeys: [.contentTypeKey]).contentType)?.conforms(to: .image) ?? false
                 guard board.changeCount == expectedCount else { return nil }
-                return Capture(type: urls.count == 1 && isImage ? .images : .files, text: first.path,
-                               detail: urls.count > 1 ? "\(urls.count) files" : "Copied file",
-                               filePaths: urls.count > 1 ? urls.map(\.path) : nil)
+                // A repeated path in one copy is recorded once; one left is a single file.
+                let group = ClipboardItem.groupPaths(urls.map(\.path))
+                return Capture(type: group == nil && isImage ? .images : .files, text: first.path,
+                               detail: group.map { "\($0.count) files" } ?? "Copied file",
+                               filePaths: group)
             }
             if let string = board.string(forType: .string), !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 guard board.changeCount == expectedCount else { return nil }

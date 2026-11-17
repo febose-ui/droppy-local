@@ -117,8 +117,10 @@ struct TrayDragSource: NSViewRepresentable {
             if items.count > 1 { session.draggingFormation = .stack }
         }
 
+        /// One dragging item per distinct file, so a repeated path never drags twice.
         static func draggingItems(urls: [URL], bounds: NSRect, image: NSImage) -> [NSDraggingItem] {
-            urls.map { url in
+            var seen = Set<URL>()
+            return urls.filter { seen.insert($0).inserted }.map { url in
                 let item = NSDraggingItem(pasteboardWriter: url as NSURL)
                 item.setDraggingFrame(NSRect(x: (bounds.width - 44) / 2, y: bounds.height - 48, width: 44, height: 44), contents: image)
                 return item

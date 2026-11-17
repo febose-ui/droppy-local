@@ -9,6 +9,11 @@
 - Invalid settings imports are rejected before any settings change.
 - About now explains manual updates, optional iCloud sync and optional lyrics lookup. Inactive update and install-counter switches have been removed.
 - Shared media controls have spoken labels and an adjustable playback position. Decorative waveforms and shared press effects respect Reduce Motion.
+- Copying several files in Finder makes one clip. Copying it again or dragging it out brings back every file. Repeated files in one copy appear once.
+- A clip with a missing file will not copy a partial set of files to the clipboard; it shows a notice that a file is missing.
+- Dropping a file that is already in Clips keeps its pin, favorite and label.
+- Clips and the notch have spoken labels on their buttons and cards, and the notch has clearer text contrast, fuller Home and empty pages, and a step timeline.
+- Meeting links copied to Clips have an explicit Join action in their menu.
 
 This is a local development build with an ad-hoc signature. Developer ID signing, notarization and automatic app updates are not configured. Existing installations are updated manually; this work does not replace the installed app. See GAP_ANALYSIS.md for remaining features and validation limits.
 
