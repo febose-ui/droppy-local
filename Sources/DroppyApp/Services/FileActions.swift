@@ -217,28 +217,44 @@ enum FileConverter {
     }
 }
 
-extension Array where Element == NSItemProvider {
-    /// Reads the file URLs out of a drop, all at once.
-    func loadFileURLs(_ completion: @escaping @MainActor ([URL]) -> Void) -> Bool {
-        let files = filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
-        guard !files.isEmpty else { return false }
+enum DropLoads {
+    /// Runs `count` loads, however they finish, and hands back the URLs in the
+    /// order they were started. Loads finish in any order, so appending as they
+    /// arrive would reshuffle a multi-file drop.
+    static func urls(
+        count: Int,
+        start: (Int, @escaping (URL?) -> Void) -> Void,
+        completion: @escaping @MainActor ([URL]) -> Void
+    ) {
         let group = DispatchGroup()
         let lock = NSLock()
-        nonisolated(unsafe) var urls: [URL] = []
-        for provider in files {
+        nonisolated(unsafe) var slots = [URL?](repeating: nil, count: count)
+        for index in 0..<count {
             group.enter()
-            _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                if let url {
-                    lock.lock()
-                    urls.append(url)
-                    lock.unlock()
-                }
+            start(index) { url in
+                lock.lock()
+                slots[index] = url
+                lock.unlock()
                 group.leave()
             }
         }
         group.notify(queue: .main) {
-            onMain { completion(urls) }
+            lock.lock()
+            let ordered = slots.compactMap { $0 }
+            lock.unlock()
+            onMain { completion(ordered) }
         }
+    }
+}
+
+extension Array where Element == NSItemProvider {
+    /// Reads the file URLs out of a drop, all at once, in drop order.
+    func loadFileURLs(_ completion: @escaping @MainActor ([URL]) -> Void) -> Bool {
+        let files = filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !files.isEmpty else { return false }
+        DropLoads.urls(count: files.count, start: { index, done in
+            _ = files[index].loadObject(ofClass: URL.self) { url, _ in done(url) }
+        }, completion: completion)
         return true
     }
 }
