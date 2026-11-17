@@ -48,8 +48,8 @@ struct ClipboardPane: View {
                         SSetUp(label: shortcuts.summary(for: .clipboard) ?? "Set up") { model.shortcutSheet = .clipboard }
                     }
                     SToggleRow("Tags", key: "clipboard.tags", on: true, help: "Label entries so they are easy to find.")
-                    SToggleRow("Copy + favorite", key: "clipboard.copyFavorite", help: "Star an entry when it is copied twice.")
-                    SToggleRow("Auto-focus", key: "clipboard.autoFocus", help: "Put the cursor in search when it opens.")
+                    SToggleRow("Star when copied again", key: "clipboard.copyFavorite", help: "A copy that repeats an entry stars it. Has no effect while Skip duplicates is on.")
+                    SToggleRow("Focus search when opened", key: "clipboard.autoFocus", help: "Put the cursor in search when the clipboard opens.")
                 }
             }
             SSection(title: "History") {
@@ -60,7 +60,7 @@ struct ClipboardPane: View {
                     SToggleRow("No entry limit", key: SettingsKey.noEntryLimit, help: "Keep entries without a cap.")
                     SMenuRow(title: "Keep entries for", help: "Delete entries older than this. Pinned clips stay.", key: "clipboard.keepFor", options: ["1 day", "1 week", "1 month", "∞ Forever"], selected: "∞ Forever")
                     SMenuRow(title: "Pinned entries", help: "Where pinned entries sort.", key: "clipboard.pinnedOrder", options: ["Before favorites", "After favorites"], selected: "Before favorites")
-                    SToggleRow("Reject duplicates", key: SettingsKey.rejectDuplicates, help: "Ignore a copy that is already saved.")
+                    SToggleRow("Skip duplicates", key: SettingsKey.rejectDuplicates, help: "Ignore a copy that is already saved.")
                     SToggleRow("Sync clipboard history", key: ClipboardSync.enabledKey, help: "Share text clips with your other Macs through iCloud Drive. Files, images and passwords stay here.")
                     SButtonRow(title: "Import from another app", help: "A JSON export, or text with clips split by blank lines.", button: "Import history…") { importHistory() }
                 }

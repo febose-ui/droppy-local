@@ -16,7 +16,7 @@ struct GeneralPane: View {
 
     var body: some View {
         SPage {
-            SSection {
+            SSection(title: "Startup") {
                 SCard {
                     SRow(title: "Launch at login", help: "Start Droppy when you log in.") { SSwitch(isOn: $store.launchAtLogin) }
                     SRow(title: "Visibility") {
@@ -49,7 +49,7 @@ struct GeneralPane: View {
             SSection(title: "Hide in apps", subtitle: "The notch steps aside and clicks pass through while these apps are frontmost.") {
                 SAppList(key: SettingsKey.hideInApps)
             }
-            SSection(title: "File handling") {
+            SSection(title: "Files", subtitle: "What happens to files you drag into a basket or the shelf.") {
                 SCard {
                     SToggleRow("Auto-remove", key: SettingsKey.autoRemove, help: "Take files off a basket once they are dragged out.")
                     SToggleRow("Protect originals", key: SettingsKey.protectOriginals, help: "Keep a private copy in a basket, so moving or changing the original does not affect it.")
@@ -57,7 +57,7 @@ struct GeneralPane: View {
             }
             SSection(title: "Quick Actions") {
                 SCard {
-                    SToggleRow("Quick Actions", key: "general.quickActions", on: true, help: "Show action tiles when dragging files.")
+                    SToggleRow("Show Quick Actions", key: "general.quickActions", on: true, help: "Show action tiles when dragging files.")
                     SBlockRow(title: "Quick Action tiles") {
                         CloudBanner(width: SettingsMetrics.innerWidth, height: 120, seed: 5) { QuickTilesEditor() }
                         HStack(spacing: 6) {
@@ -69,23 +69,18 @@ struct GeneralPane: View {
                     }
                 }
             }
-            SSection(title: "Automation") {
+            SSection(title: "Automation", trailingSpace: 0) {
                 SCard {
-                    SToggleRow("Auto-copy OCR text", key: "general.autoOCR", help: "Copy recognised text straight away.")
-                    SToggleRow("Smart Export", key: SettingsKey.smartExport, help: "Save processed files to a folder you choose.")
+                    SToggleRow("Copy text from images", key: "general.autoOCR", help: "When Droppy reads text from an image, copy it to the clipboard straight away.")
+                    SToggleRow("Smart Export", key: SettingsKey.smartExport, help: "Save converted files to a folder you choose.")
                     if smartExport {
                         SRow(title: "Export folder", help: "Converted files go here.") {
                             SSetUp(label: exportFolderName, chevron: false, action: chooseExportFolder)
                         }
                     }
-                    SToggleRow("Tracked folders", key: "general.trackedFolders", help: "Watch folders for new files.")
+                    SToggleRow("Tracked folders", key: "general.trackedFolders", help: "Add new files from chosen folders to Clips.")
                 }
                 if trackedFolders { SFolderList(key: SettingsKey.trackedFolderList).padding(.top, 10) }
-            }
-            SSection(title: "Language", trailingSpace: 0) {
-                SCard {
-                    SMenuRow(title: "Language", help: "Interface language.", key: "general.language", options: ["English"], selected: "English")
-                }
             }
         }
     }

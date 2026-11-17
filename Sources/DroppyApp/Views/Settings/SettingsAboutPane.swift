@@ -58,7 +58,6 @@ struct AboutPane: View {
                 }
             }
             SCard {
-                SButtonRow(title: "Changelog", help: "See what changed.", button: "Open")
                 SButtonRow(title: "Introduction", help: "Play the opening of the island again.", button: "Replay", action: onReplayIntro)
             }
             .padding(.bottom, 12)

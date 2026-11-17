@@ -176,6 +176,15 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(model.matches(.basket))
     }
 
+    /// Rows removed for having no reader must not stay findable in the sidebar search.
+    func testSearchNoLongerFindsRemovedControls() {
+        let model = SettingsModel()
+        for term in ["hyper", "backlight", "pomodoro", "language", "screen recording", "focus mode"] {
+            model.search = term
+            XCTAssertEqual(SettingsRoute.allCases.filter(model.matches), [], "“\(term)” should match no page")
+        }
+    }
+
     func testCatalogMatchesRecordedCounts() {
         // The recording's 49, less Pomodoro and System Stats (removed with their pages, NotchAgent Pass 1).
         XCTAssertEqual(DropletCatalog.all.count, 47)

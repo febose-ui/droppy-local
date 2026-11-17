@@ -61,13 +61,11 @@ struct ShortcutsPane: View {
     var body: some View {
         SPage {
             SHero(route: .shortcuts, subtitle: "All of Droppy’s key combinations, together.")
-            SSection(title: "Hyper key", trailingSpace: 0) {
+            SSection(title: "Shortcuts", trailingSpace: 0) {
                 VStack(spacing: 10) {
-                    SCard { SToggleRow("Hyper key", key: "shortcuts.hyper", help: "Treat Caps Lock as ⌃⌥⇧⌘.") }
                     SCard { SLinkRow(title: "Shelf", subtitle: "Open the shelf at a chosen widget.", iconRoute: .shelf) { model.shortcutSheet = .shelf } }
                     SCard { SLinkRow(title: "Basket", subtitle: "Call the basket mid-drag and move between baskets.", iconRoute: .basket) { model.shortcutSheet = .basket } }
                     SCard { SLinkRow(title: "Clipboard", subtitle: "Open your history and act on what’s selected.", iconRoute: .clipboard) { model.shortcutSheet = .clipboard } }
-                    SCard { SLinkRow(title: "Live Activities", subtitle: "Change the keyboard backlight from anywhere.", iconRoute: .liveActivities) }
                 }
             }
         }

@@ -77,6 +77,51 @@ final class SettingsWiringTests: XCTestCase {
         XCTAssertEqual(LyricsService.line(in: lines, at: 25), "Chorus")
     }
 
+    /// The sidebar is the whole inventory of pages. Adding or dropping a page
+    /// has to change this list on purpose.
+    func testSidebarInventoryIsTheWholeSettingsWindow() {
+        let sidebar = SettingsRoute.sidebarGroups.flatMap { $0 } + SettingsRoute.dropletRows
+        XCTAssertEqual(sidebar, [
+            .general, .account, .store,
+            .shelf, .basket, .clipboard, .lockScreen,
+            .shortcuts, .liveActivities, .about,
+            .audioControl, .converter,
+        ])
+        XCTAssertEqual(Set(sidebar).count, sidebar.count, "a page appears in the sidebar once")
+
+        // Sub-pages have no sidebar row of their own; General stays lit for them.
+        let subpages: Set<SettingsRoute> = [.appearance, .permissions]
+        XCTAssertEqual(Set(SettingsRoute.allCases), Set(sidebar).union(subpages))
+        for page in subpages {
+            XCTAssertFalse(sidebar.contains(page))
+            XCTAssertEqual(page.sidebarRow, .general)
+        }
+        for page in sidebar {
+            XCTAssertEqual(page.sidebarRow, page)
+        }
+    }
+
+    func testEveryPageHasItsOwnNameIconAndSearchWords() {
+        let titles = SettingsRoute.allCases.map(\.title)
+        XCTAssertEqual(Set(titles).count, titles.count, "two pages share a name")
+        for page in SettingsRoute.allCases {
+            XCTAssertFalse(page.title.isEmpty)
+            XCTAssertFalse(page.symbol.isEmpty)
+            XCTAssertEqual(page.tint.count, 2, "\(page) needs a two-stop tint like its neighbours")
+            XCTAssertFalse(page.keywords.isEmpty)
+        }
+    }
+
+    /// Every row stores under `settings.*` once. A key that was already prefixed
+    /// must not gain a second prefix, or the switch writes a key nothing reads.
+    func testStorageKeysAreNeverPrefixedTwice() {
+        XCTAssertEqual(SettingsKey.storageKey("converter.format"), "settings.converter.format")
+        XCTAssertEqual(SettingsKey.storageKey("shelf.size"), "settings.shelf.size")
+        XCTAssertEqual(SettingsKey.storageKey(SettingsKey.convertFormat), SettingsKey.convertFormat)
+        XCTAssertEqual(SettingsKey.storageKey(SettingsKey.shelfAnimationSpeed), SettingsKey.shelfAnimationSpeed)
+        XCTAssertFalse(SettingsKey.storageKey("converter.format").contains("settings.settings."))
+    }
+
     func testStoreOnlyOffersWhatThisBuildHas() {
         func availability(_ name: String) -> DropletItem.Availability? {
             DropletCatalog.all.first { $0.name == name }?.availability
