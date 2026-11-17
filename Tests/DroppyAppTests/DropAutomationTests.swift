@@ -98,7 +98,7 @@ final class DropAutomationTests: XCTestCase {
     /// The ordered drop-accept helper (`[NSItemProvider].loadFileURLs`, backed by
     /// `DropLoads`) yields every file in drop order. This is the path Quick Actions
     /// and the Converter use for a multi-file drop.
-    func testDropProvidersLoadEveryFileURLInOrder() throws {
+    func testDropProvidersLoadEveryFileURLInOrder() async throws {
         let (folder, urls) = try makeDropFiles()
         defer { try? FileManager.default.removeItem(at: folder) }
 
