@@ -1,0 +1,13 @@
+{
+  "label": "after-integrated",
+  "pid": 55183,
+  "build": "installed",
+  "host": {"macos": "26.6.1", "model": "Mac16,12"},
+  "other_players_running": {"Spotify": true, "Music": false},
+  "settle_s": 60, "requested_s": 600, "started": "2026-11-17T07:54:53+0000", "finished": "2026-11-17T08:04:55+0000",
+  "samples": 99, "elapsed_s": 495.420,
+  "mean": {"cpu_percent": 0.03175, "interrupt_wakeups_s": 13.4533, "package_idle_wakeups_s": 0.6479, "footprint_mib": 33.601, "resident_mib": 55.343},
+  "max": {"cpu_percent": 0.08338, "interrupt_wakeups_s": 44.5547},
+  "footprint": {"first_mib": 34.735, "last_mib": 37.079, "min_mib": 30.532, "max_mib": 37.563, "drift_mib": 2.344},
+  "scope": "Per-process counters for this one process. Island state is operator-set and not recorded by the script. Ordinary host input and other apps are not suppressed. Observational, not a controlled benchmark."
+}

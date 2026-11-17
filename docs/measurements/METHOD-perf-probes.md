@@ -57,3 +57,16 @@ These are not implemented. Each needs its own measurement before anyone changes 
 - `Windows/NotchPanel.swift` (lead): add `ValidationRecorder.event("island-opened")` when the island becomes visible. Without it, island-open latency cannot be measured.
 - `NowPlayingService` cadence (owner decision): a paused or stopped player is polled every 15 s and an unwatched playing one every 8 s. Track and play-state changes already arrive as notifications, so the 8 s and 15 s polls mostly refresh elapsed time and volume. Lengthening them is a policy change, and AGENTS.md records the current cadence as deliberate. Measure first (suggestion 1 and 3 above).
 - `ClipboardSync` peer merge: every minute it re-reads and decodes every other Mac's JSON, even when none changed. Skipping unchanged files by modification date would avoid that, but needs care with the watermark semantics. Measure the folder size and merge time before changing it.
+
+## 2026-11-17 executed probes (lead)
+
+The probes were run on the installed app with Spotify open; ordinary host input was not suppressed. The `island-opened` event from suggestion 3 was implemented (`NotchPanel.setExpanded`), but this pass did not press a real shortcut, so latency is still unmeasured.
+
+| Probe | Before | After |
+| --- | --- | --- |
+| Idle CPU (mean / max) | 0.03065% / 0.11766% (120 samples) | 0.03175% / 0.08338% (99 samples) |
+| Interrupt wakeups (mean / max) | 5.1890/s / 17.3947/s | 13.4533/s / 44.5547/s |
+| Footprint first → last | 53.67 → 48.97 MiB | 34.735 → 37.079 MiB |
+| Launch: menu-ready / startup-ready | — | 14.6 ms / 152 ms |
+
+Raw data: `droppy-before-20261117.csv` (system temp, 10 min exactly), `idle-after-integrated-20261117-075353.{csv,json}`, `launch-after.json`. The after sample covered 495 s of monotonic time inside a 10-minute wall window; host sleep or throttling is the likely reason for the shorter sample. Footprint start differs by ~19 MiB between the two runs, so it is not a like-for-like comparison. CPU means are effectively the same (both ~0.031%). The higher wakeup rate in the after window is an observation, not evidence of a regression from these changes: agent and host activity differed between the two windows, and no factor was controlled. These numbers cannot establish whole-app idle performance, a footprint trend, or the under-100 ms island-open target.
