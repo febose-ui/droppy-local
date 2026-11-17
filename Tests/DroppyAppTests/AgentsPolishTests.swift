@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import DroppyApp
 
@@ -17,8 +18,9 @@ final class AgentsPolishTests: XCTestCase {
         XCTAssertEqual(AgentListRow.status(row(.running, detail: "editing checkout.ts", files: 1)), "Editing checkout.ts")
         XCTAssertEqual(AgentListRow.status(row(.running, detail: "editing checkout.ts", files: 3)), "Editing 3 files")
         XCTAssertEqual(AgentListRow.status(row(.waiting, detail: "needs approval")), "Waiting for you")
-        XCTAssertEqual(AgentListRow.status(row(.stuck, detail: "quiet for 12m")), "Quiet for 12m")
-        XCTAssertEqual(AgentListRow.status(row(.errored)), "Hit an error")
+        XCTAssertEqual(AgentListRow.status(row(.stuck, detail: "quiet for 12m")), "Stuck \u{00B7} quiet for 12m", "the state's word leads")
+        XCTAssertEqual(AgentListRow.status(row(.stuck)), "Stuck")
+        XCTAssertEqual(AgentListRow.status(row(.errored)), "Failed", "a failed run says so in one word")
         XCTAssertEqual(AgentListRow.status(row(.done)), "Done")
         XCTAssertEqual(AgentListRow.status(row(.done, detail: "stopped")), "Stopped")
         XCTAssertEqual(AgentListRow.status(row(.observing)), "Idle")
@@ -90,10 +92,25 @@ final class AgentsPolishTests: XCTestCase {
         XCTAssertEqual(hub.confirmation?.text, "Couldn't reach it to stop")
     }
 
+    /// A finished run is the session as it was while working, so its
+    /// statusSince is when that run began.
+    func testAnnouncerMeasuresTheRunNotTheSessionsAge() {
+        var announcer = AgentAnnouncer()
+        // Claude open for three hours, then one five-second turn: not news.
+        let shortTurn = AgentSession(id: "long-open", tool: .claude, project: "shop", task: "Fix checkout", activity: nil, isWorking: true,
+                                     startedAt: now.addingTimeInterval(-3 * 3600), statusSince: now.addingTimeInterval(-5))
+        XCTAssertNil(announcer.next(finished: [shortTurn], waiting: [], now: now),
+                     "a five-second turn isn't news just because the session is old")
+        // The same session after a ten-minute turn is.
+        let longTurn = AgentSession(id: "long-open", tool: .claude, project: "shop", task: "Fix checkout", activity: nil, isWorking: true,
+                                    startedAt: now.addingTimeInterval(-3 * 3600), statusSince: now.addingTimeInterval(-600))
+        XCTAssertEqual(announcer.next(finished: [longTurn], waiting: [], now: now), .done(longTurn, others: 0))
+    }
+
     func testAnnouncerKeepsShortRunsAndRepeatsOffThePill() {
         func session(_ id: String, ranFor seconds: TimeInterval, tool: AgentSession.Tool = .grok) -> AgentSession {
             AgentSession(id: id, tool: tool, project: "bots", task: "t", activity: nil, isWorking: false,
-                         startedAt: now.addingTimeInterval(-seconds), statusSince: now)
+                         startedAt: now.addingTimeInterval(-seconds), statusSince: now.addingTimeInterval(-seconds))
         }
         var announcer = AgentAnnouncer()
         XCTAssertNil(announcer.next(finished: [session("quick", ranFor: 3)], waiting: [], now: now), "a 3-second Grok run isn't news")
@@ -109,5 +126,39 @@ final class AgentsPolishTests: XCTestCase {
         XCTAssertEqual(announcer.next(finished: [], waiting: [asking], now: now), .needsYou(asking))
         XCTAssertNil(announcer.next(finished: [], waiting: [asking], now: now.addingTimeInterval(20)), "flapping doesn't repeat it")
         XCTAssertEqual(announcer.next(finished: [], waiting: [asking], now: now.addingTimeInterval(301)), .needsYou(asking))
+    }
+
+    /// A stuck or failed agent must not sit under "Working", where it reads as busy.
+    func testStuckAndFailedRowsGetTheirOwnSection() {
+        typealias Section = IslandAgentsView.AgentSection
+        XCTAssertEqual(Section.of(.waiting), .needsYou)
+        XCTAssertEqual(Section.of(.stuck), .needsLook)
+        XCTAssertEqual(Section.of(.errored), .needsLook)
+        XCTAssertEqual(Section.of(.running), .working)
+        XCTAssertEqual(Section.of(.done), .earlier)
+        XCTAssertEqual(Section.of(.observing), .earlier)
+        XCTAssertEqual(Section.needsLook.title, "Needs a look")
+        XCTAssertEqual(Section.allCases.map(\.title), ["Needs you", "Needs a look", "Working", "Earlier"], "most urgent first")
+    }
+
+    /// Return approves, Shift-Return always allows (only with a rule), Esc
+    /// denies, and only a focused row with nothing covering it answers at all.
+    func testApprovalKeysAnswerOnlyTheFocusedUncoveredRow() {
+        typealias Keys = ApprovalKeyPolicy
+        XCTAssertEqual(Keys.decision(for: .return, shift: false, hasRule: false, focused: true, covered: false), .allow)
+        XCTAssertEqual(Keys.decision(for: .return, shift: true, hasRule: true, focused: true, covered: false), .alwaysAllow)
+        XCTAssertNil(Keys.decision(for: .return, shift: true, hasRule: false, focused: true, covered: false), "nothing to always allow")
+        XCTAssertEqual(Keys.decision(for: .escape, shift: false, hasRule: true, focused: true, covered: false), .deny)
+
+        // A sheet open over the list: Esc closes the sheet, it must not deny
+        // the command underneath, and Return must not approve it.
+        XCTAssertNil(Keys.decision(for: .escape, shift: false, hasRule: true, focused: true, covered: true))
+        XCTAssertNil(Keys.decision(for: .return, shift: false, hasRule: true, focused: true, covered: true))
+        XCTAssertNil(Keys.decision(for: .return, shift: true, hasRule: true, focused: true, covered: true))
+
+        // Without keyboard focus on this row, nothing answers.
+        XCTAssertNil(Keys.decision(for: .return, shift: false, hasRule: false, focused: false, covered: false))
+        XCTAssertNil(Keys.decision(for: .escape, shift: false, hasRule: false, focused: false, covered: false))
+        XCTAssertNil(Keys.decision(for: .space, shift: false, hasRule: false, focused: true, covered: false), "other keys are ignored")
     }
 }

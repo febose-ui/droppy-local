@@ -895,7 +895,9 @@ struct AgentAnnouncer {
             for session in waiting { waitedAt[session.id] = now }
             return .needsYou(asking)
         }
-        let worth = finished.filter { now.timeIntervalSince($0.startedAt) >= Self.minimumWork }
+        // How long the run lasted: since it started working (statusSince), not
+        // since the session opened, which can be hours before a one-minute turn.
+        let worth = finished.filter { now.timeIntervalSince($0.statusSince) >= Self.minimumWork }
         guard let first = worth.first else { return nil }
         if let lastDone, now.timeIntervalSince(lastDone) < Self.doneGap { return nil }
         lastDone = now
