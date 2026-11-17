@@ -236,11 +236,18 @@ final class NowPlayingService: ObservableObject {
 
     private func setQueue(_ tracks: [QueuedTrack], note: String?) {
         if upNext != tracks {
+            let stable = Self.unchangedPositions(previous: upNext, next: tracks)
             upNext = tracks
-            let kept = Set(tracks.map(\.id))
-            upNextArtwork = upNextArtwork.filter { kept.contains($0.key) }
+            upNextArtwork = upNextArtwork.filter { stable.contains($0.key) }
         }
         if upNextNote != note { upNextNote = note }
+    }
+
+    /// Positions whose track is the same as before. Artwork is keyed by
+    /// playlist position, so a new playlist (or a new track at that position)
+    /// must not keep the previous track's picture.
+    static func unchangedPositions(previous: [QueuedTrack], next: [QueuedTrack]) -> Set<Int> {
+        Set(next.compactMap { previous.contains($0) ? $0.id : nil })
     }
 
     static func queueScript(limit: Int) -> String {
