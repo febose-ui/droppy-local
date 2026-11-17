@@ -31,6 +31,18 @@
 
 ## Handoff log
 
+### 2026-11-17 09:50 — Lead: gap-closing pass integrated, measured, verified
+- All five lanes ran on **Hy4 Flash** (opencode-go/hy4-flash-free, variant high) per the owner's instruction; an earlier Haiku 5.5 set was cancelled with no edits, and Hy4 Flash was available so no Hy3 fallback was needed. Lane 3's first run was provider-blocked and was relaunched with a code/test-only brief.
+- Lane 1 `b84e28f` → `4f19693`: defaults-key gated (`settings.diagnostics.hangStacks`) main-thread stack sampler (Mach PCs + frame pointers + dladdr, off-main) writing `hang-stacks.log`, four named-pasteboard probes, 7 tests, docs. Lead added the screenshot fix `5aeee42` (Desktop enumeration, per-file metadata and full image decode moved off-main; generation guard; 2 tests).
+- Lane 2 `801538e` → `9b292e3`: `DROPPY_OPEN_PROBE=1` + validation log arms a Darwin-notify trigger that hops to the main actor and calls the same `performShortcut(.toggleIsland)` as the hotkey; 7 tests, C poster/Python parser, docs.
+- Lane 3 `dc09fcc` → `07284e0`: 9 new tests (display/wake notification posting, pointer geometry/click-through, named-pasteboard drop order, no duplicate files), docs. `pmset sleepnow` skipped — HIDIdleTime 3.4 s < 5 min rule.
+- Lane 4 `2bcf393` → `48a4edf`: controlled 600 s / 120-sample idle probe with 60 s warm-up discard, per-run CSV/JSON, confidence intervals, comparison summary, methodology. Lead runs the four long passes.
+- Lane 5 `260e2e5` → `96a9aa1`: Lock screen, Audio Control and Wi-Fi names marked "Coming later" with honest notices; inert controls disabled but kept; 2 tests, decision table in docs.
+- Lead fixes: `77e64cb`, `1e7d470`, `f1859b0`, `7e5c391` (Swift 6 concurrency/test compile issues and three failing test fixtures), `25d74df` (hang results).
+- Verification: `swift build -c release`, `swift test`, `swift test -c release` all green — **335 tests**, 1 skipped, 0 failures. `scripts/bundle.sh` release and `codesign --verify --deep --strict` passed. Installed copy backed up (`build/Droppy Local.backup-20261117b.app`), release installed and relaunched.
+- Measured: island open 50 paired opens, p50 **0.22 ms**, p95 **0.41 ms**, max 97.6 ms (first open) — p95 < 100 ms PASS, with the stop signal being the recorder event (not a visible frame). Instrumented hang window: 647 → 647 turns (delta 0), no new stalls during clipboard/drop/media/display probes; two captured stacks were startup dyld/ICU/SwiftUI 0.956 s and QuartzCore layer display 0.237 s. Controlled idle rerun in progress; numbers to be appended with its summary.
+- Still Owner-only: VoiceOver speech, Screen Recording visuals, physical drag/hotkey, real external display and sleep/wake, signing/notarization. Lane 3 found `ClipboardService.acceptDrop` still appends files in load order rather than drop order — documented for follow-up, not changed here.
+
 ### 2026-11-17 — Lead plan: close the gaps (5 lanes, parallel)
 - Owner brief: turn the "Owner / not measured" list into measured results where a machine can, and fix the main-thread hangs. `main` at 3271d04, PR #4 merged, release installed; backup of installed copy at `build/Droppy Local.backup-20261117b.app`. Free RAM 37% at planning.
 - Evidence: `hangs.log` has 636 turns, all over 100 ms; worst 5.265 s (11-13 20:10), 3.190 s (11-16 17:23), 1.935 s; latest 0.174 s at 08:26. `MainThreadWatchdog` exists but is opt-in by env var and records no stack. `.droppyOpenNotch` notification and `island-opened` ValidationRecorder event already exist. No URL scheme in Info.plist.
