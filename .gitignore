@@ -25,3 +25,4 @@ dist/
 
 # Marketing-site mirror: re-mirrored from getdroppy.app, not needed by the Swift app
 public/
+backups/

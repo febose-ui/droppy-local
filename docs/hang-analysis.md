@@ -288,3 +288,18 @@ in `Sources/DroppyApp/Services/WindowList.swift`.
   these changes.
 - All Swift in this lane is written but not compiled or executed here; the
   lead's build/test run is the first verification.
+
+### Lead follow-up (2026-11-17 21:33)
+
+- Integrated and compiled. Lead fixes on top: `ShelfHomePage` read the output
+  device in a `@State` default (evaluated on every view re-init) and enumerated
+  devices in `onAppear`; both now load once off main through
+  `AudioOutput.snapshotOffMain()`. `OffMainValueLoader` uses `NSLock.withLock`
+  (lock()/unlock() are unavailable in async code).
+- The 21:10–21:13Z cluster (9 turns, max 0.432 s) came from the previously
+  installed build while five agent worktrees and the lead's builds started; the
+  test bundle never starts `MainRunLoopMonitor`, so tests do not write here.
+- After installing this build: 4 turns (21:30:19–21:31:04Z, max 0.417 s), all
+  in the launch and open-probe window, no stack captured (flag off). No
+  steady-state measurement was taken; treat these as launch cost, not a fix
+  verdict.

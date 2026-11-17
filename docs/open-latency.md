@@ -277,7 +277,7 @@ All maths is pure and in `scripts/probe-open-latency.py` (exercised by
 - `summarize`: `n`, `min`, `p50`, `p95`, `max`, `mean`, `values_ms`, and a
   `passes_target` flag for `p95 < 100 ms`.
 
-### Results table — PENDING (lead to fill)
+### Results (lead, 2026-11-17 21:30–21:31 UTC)
 
 Target: **p95 < 100 ms** for each series. Keep the first-open sample, record
 the desktop context (macOS version, model, Spotify/Music running, haptics),
@@ -285,8 +285,13 @@ and keep every log including bad runs.
 
 | Run | build | n opened / n committed | opened p50 (ms) | opened p95 (ms) | opened max (ms) | committed p50 (ms) | committed p95 (ms) | committed max (ms) | p95 < 100 ms? | Context |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| recheck-1 | installed release + new build | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | island closed, quiet desktop |
-| recheck-2 | same build, second pass | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | same context |
+| recheck-1 | installed release, branch `fix/bug-audit-2026-11-17` | 50 / 50 | 0.49 | 0.66 | 143.23 (first, cold) | 6.81 | 8.83 | 209.04 (first, cold) | PASS / PASS | island closed at start, macOS 26.6.1, Mac16,12, Spotify running, haptics default |
+| recheck-2 | same build, same process, second pass | 50 / 49 | 0.45 | 2.10 | 53.31 | ≈5.0 | ≈9.0 | 53.92 | PASS / PASS | same context; one committed event unpaired |
 
-Nothing in this section was built, run or measured by this lane; all numbers
-are PENDING. The lead runs the probe on the installed build.
+Measured by the lead on the installed release (launched with `open --env
+DROPPY_OPEN_PROBE=1 --env DROPPY_VALIDATION_LOG=<scratch base>` after a graceful
+quit; relaunched normally afterwards). Combined 100 opens: opened p50 0.48 ms /
+p95 1.67 ms; committed p50 5.91 ms / p95 9.03 ms. The only samples over 100 ms
+are the first, cold open (143 ms opened, 209 ms committed), up from 97.6 ms this
+morning; it builds the SwiftUI island content once. Neither series is a
+displayed frame (window-server compositing is not included).

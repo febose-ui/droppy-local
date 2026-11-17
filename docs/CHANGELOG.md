@@ -39,7 +39,14 @@
 
 - Physical drag between apps, real global hotkey presses, VoiceOver speech, Screen Recording and permission prompts, and signing/notarization are owner-checked only and were not exercised here. These are ad-hoc-signed local builds; Developer ID signing, notarization and automatic updates are not configured.
 
-<!-- lead: evening lanes a–d results -->
+### Evening
+
+- Opening the Audio Control and DockDoor details in Settings no longer reads Core Audio or the window list on the main thread, and the island's Home page no longer re-reads the sound output every time it redraws.
+- The Lock screen switch in the Settings toolbar is now greyed out and marked Coming later, because nothing uses it yet. Audio output switching works; per-app volume and Wi-Fi network names stay Coming later.
+- A homework item you ticked off stays ticked when the school timetable reloads, even if the timetable entry has no ID of its own.
+- Going back to the week already on screen while a different week is still loading no longer swaps in the wrong week's events.
+- A stuck agent row now says how long the agent has actually been quiet.
+- Re-measured island opens on the installed build: 100 scripted opens, 95th percentile 1.7 ms to open and 9 ms until the first frame is committed; the very first (cold) open took 143 ms / 209 ms.
 
 ## Unreleased — after 1.0.0
 

@@ -495,3 +495,12 @@
 - Left the `<!-- lead: evening lanes a–d results -->` placeholder in the new entry for tonight's lane results.
 - Files touched: `docs/CHANGELOG.md` and this board only. No build, test, script, app launch or install run; nothing outside the worktree written.
 - Left for the lead: fill the placeholder with lanes a–d results, test counts, the PR link and the install note.
+
+### 2026-11-17 21:33 — Lead: audit fixes + evening lanes integrated, PR #5, installed (stopped; claims released)
+- Audit diff split into 6 commits on `fix/bug-audit-2026-11-17` (Notes, Agents, Clips/Basket/shortcuts, Market, ClipboardSync/volume, docs). Lead addition: ClipboardSync seen set = the peer file's identities (a capped union could re-offer a clock-stepped clip every merge) + test.
+- Five **Hy4 Flash** lanes (opencode-go/hy4-flash-free, variant high; no Hy3 fallback needed), worktrees, no builds: a `bb1af31` Droplet Audio/DockDoor reads off main; b `1cd33a7` `island-open-committed` signal + dual-series probe; c `3f3af63` Lock screen toolbar switch disabled/Coming later + control audit; d `1fcdd22` stable timetable IDs, stale calendar refresh, stuck-row age; e `0648b96` CHANGELOG + handoff.
+- Lead fixes: lane a compile errors (CoreAudio import, NSLock in async, test helper); Home page output `@State` default/onAppear Core Audio reads moved off main; committed signal now a post-CA-commit `beforeWaiting` observer (main.async could fire pre-commit); probe self-test float compare; repeated derived timetable IDs numbered.
+- Verified: `swift test` and `swift test -c release` **371 tests, 1 skipped, 0 failures**, no warnings; `scripts/bundle.sh`, strict codesign, `git diff --check`, probe `--self-test`, script syntax checks passed. No CI workflow exists in the repo; merged on local checks.
+- Installed: backup `backups/Droppy Local.backup-20261117-2130.app` (ignored), graceful quit, ditto, binary matches build, signature OK, relaunched normally. 100 probe opens: opened p95 1.67 ms, committed p95 9.03 ms, cold first open 143/209 ms. Snapshots (Notes/Clips/Home) render; isolated Basket fixture stored 4 files in order; no new crash reports.
+- Open (unconfirmed, from lane d): AgentHub steer id case-sensitivity, queued steers kept after a stale session drops, LapBoard.slice hash attribution after trim, TimetableSource caches a failed read 20 s. Owner-only: physical drag, real hotkeys, VoiceOver, Screen Recording/permission prompts (incl. Location for Wi-Fi names), signing/notarization.
+
