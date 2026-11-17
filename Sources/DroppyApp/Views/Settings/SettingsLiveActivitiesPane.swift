@@ -23,7 +23,13 @@ struct LiveActivitiesPane: View {
                     live("Wi-Fi", "When Wi-Fi turns on or off", "wifi")
                     live("External drives", "Connected, with an Eject button", "drives")
                     SMenuRow(title: "Drive card duration", help: "How long the drive card stays up.", key: "live.driveDuration", options: ["3s", "6s", "10s"], selected: "6s")
-                    SButtonRow(title: "Wi-Fi network names", help: "Allow location access so network names can be read.", button: "Allow…")
+                    // The old "Allow…" button had no action and read no network
+                    // name. Keep the row, but say plainly that it isn't available.
+                    SRow(title: "Wi-Fi network names",
+                         subtitle: "Coming later — network names aren't read in this build",
+                         help: ComingLater.wifiNetworkNames.detail) {
+                        EmptyView()
+                    }
                 }
             }
             .padding(.top, 30)

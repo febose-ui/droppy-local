@@ -18,37 +18,45 @@ struct LockScreenPane: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         } content: {
-            VStack(spacing: 10) {
-                SCard {
-                    SToggleRow("High Alert", key: "lock.highAlert", on: true)
-                    SToggleRow("Fullscreen animated artwork", key: "lock.artwork", on: true)
+            SComingLaterNotice(notice: ComingLater.lockScreen)
+                .padding(.bottom, 18)
+            Group {
+                VStack(spacing: 10) {
+                    SCard {
+                        SToggleRow("High Alert", key: "lock.highAlert", on: true)
+                        SToggleRow("Fullscreen animated artwork", key: "lock.artwork", on: true)
+                    }
+                    SCard { SLinkRow(title: "Now Playing", subtitle: "The media card on the lock screen and its position.") }
                 }
-                SCard { SLinkRow(title: "Now Playing", subtitle: "The media card on the lock screen and its position.") }
-            }
-            .padding(.bottom, 29)
-            SSection(title: "Edge sliders") {
-                SCard {
-                    SToggleRow("Volume slider", key: "lock.volume", on: true, help: "Slide along the edge to change volume.", symbol: "speaker.wave.2.fill")
-                    SToggleRow("Brightness slider", key: "lock.brightness", on: true, help: "Slide along the edge to change brightness.", symbol: "sun.max.fill")
-                }
-            }
-            SSection(title: "Behavior") {
-                SCard {
-                    SToggleRow("Keep visible during screensaver", key: "lock.screensaver", help: "Stay on screen while the screensaver runs.")
-                    SSliderRow("Keep screen awake", key: "lock.awake", range: 0...60, initial: 0, snap: 5) { value in
-                        value == 0 ? "Off" : "\(Int(value))m"
+                .padding(.bottom, 29)
+                SSection(title: "Edge sliders") {
+                    SCard {
+                        SToggleRow("Volume slider", key: "lock.volume", on: true, help: "Slide along the edge to change volume.", symbol: "speaker.wave.2.fill")
+                        SToggleRow("Brightness slider", key: "lock.brightness", on: true, help: "Slide along the edge to change brightness.", symbol: "sun.max.fill")
                     }
                 }
-            }
-            SSection(title: "Widget backgrounds") {
-                SCard {
-                    SToggleRow("Darker timer background", key: "lock.darkTimer", symbol: "circle.lefthalf.filled")
-                    SToggleRow("Darker high alert background", key: "lock.darkAlert", symbol: "circle.lefthalf.filled")
+                SSection(title: "Behavior") {
+                    SCard {
+                        SToggleRow("Keep visible during screensaver", key: "lock.screensaver", help: "Stay on screen while the screensaver runs.")
+                        SSliderRow("Keep screen awake", key: "lock.awake", range: 0...60, initial: 0, snap: 5) { value in
+                            value == 0 ? "Off" : "\(Int(value))m"
+                        }
+                    }
+                }
+                SSection(title: "Widget backgrounds") {
+                    SCard {
+                        SToggleRow("Darker timer background", key: "lock.darkTimer", symbol: "circle.lefthalf.filled")
+                        SToggleRow("Darker high alert background", key: "lock.darkAlert", symbol: "circle.lefthalf.filled")
+                    }
+                }
+                SSection(title: "Small widgets", trailingSpace: 0) {
+                    SCard { SToggleRow("Status widgets row", key: "lock.statusRow", help: "Battery and connection icons in one row.", symbol: "square.grid.2x2.fill") }
                 }
             }
-            SSection(title: "Small widgets", trailingSpace: 0) {
-                SCard { SToggleRow("Status widgets row", key: "lock.statusRow", help: "Battery and connection icons in one row.", symbol: "square.grid.2x2.fill") }
-            }
+            // No reader exists for any lock.* key; the rows are kept for later
+            // but must not offer a switch that pretends to do something.
+            .disabled(true)
+            .opacity(0.6)
         }
     }
 }
