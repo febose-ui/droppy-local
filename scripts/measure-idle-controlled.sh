@@ -171,7 +171,9 @@ cmd_run() {
 
   local compiled
   compiled="$(mktemp -d "${TMPDIR:-/tmp}droppy-controlled-idle.XXXXXX")"
-  trap 'rm -rf "$compiled"' EXIT
+  # Expand at trap setup: under `set -u`, a function-local variable is unbound
+  # by the time an EXIT trap runs at top level.
+  trap "rm -rf '$compiled'" EXIT
   clang -O2 scripts/idle-sample.c -o "$compiled/idle-sample"
 
   local started finished sample_rc=0
