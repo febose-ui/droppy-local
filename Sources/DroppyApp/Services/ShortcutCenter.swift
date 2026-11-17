@@ -13,9 +13,10 @@ struct KeyCombo: Equatable {
     }
 
     init?(stored: String) {
-        let parts = stored.split(separator: ":").compactMap { Int($0) }
-        guard parts.count == 2 else { return nil }
-        self.init(keyCode: parts[0], modifiers: parts[1])
+        let parts = stored.split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.count == 2, let keyCode = Int(parts[0]), let modifiers = Int(parts[1]),
+              (0...127).contains(keyCode), UInt32(exactly: modifiers) != nil else { return nil }
+        self.init(keyCode: keyCode, modifiers: modifiers)
     }
 
     /// What the recorder keeps. A bare letter would stop that letter working

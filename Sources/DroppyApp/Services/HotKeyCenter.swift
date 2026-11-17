@@ -14,12 +14,14 @@ final class HotKeyCenter {
     /// Registers a shortcut; returns false if another app already owns it.
     @discardableResult
     func register(keyCode: Int, modifiers: Int, action: @escaping () -> Void) -> Bool {
+        guard (0...127).contains(keyCode), let code = UInt32(exactly: keyCode),
+              let flags = UInt32(exactly: modifiers) else { return false }
         installHandlerIfNeeded()
         let id = UInt32(handlers.count + 1)
         var ref: EventHotKeyRef?
         let status = RegisterEventHotKey(
-            UInt32(keyCode),
-            UInt32(modifiers),
+            code,
+            flags,
             EventHotKeyID(signature: signature, id: id),
             GetApplicationEventTarget(),
             0,

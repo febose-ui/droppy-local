@@ -26,8 +26,12 @@ final class ShelfTrayStore: ObservableObject {
 
     private var startupSweep: Task<Void, Never>?
     private let copiesFolder: URL
+    private var copyGeneration = UUID()
+    private let copyFiles: @Sendable ([URL], URL, Date) async -> [Item]
 
-    init(defaults: UserDefaults = .droppy, copiesFolder: URL? = nil, key: String = "shelf.tray.v1", copiesFolderName: String = "TrayCopies") {
+    init(defaults: UserDefaults = .droppy, copiesFolder: URL? = nil, key: String = "shelf.tray.v1", copiesFolderName: String = "TrayCopies",
+         copyFiles: @escaping @Sendable ([URL], URL, Date) async -> [Item] = { await ShelfTrayStore.copyFiles($0, to: $1, now: $2) }) {
+        self.copyFiles = copyFiles
         self.defaults = defaults
         self.key = key
         self.copiesFolder = copiesFolder ?? Self.defaultCopiesFolder(for: defaults, named: copiesFolderName)
@@ -63,7 +67,11 @@ final class ShelfTrayStore: ObservableObject {
 
     func add(_ urls: [URL], now: Date = Date()) {
         if defaults.bool(forKey: SettingsKey.protectOriginals) {
-            Task { await addCopies(of: urls, now: now) }
+            let generation = copyGeneration
+            Task {
+                guard generation == copyGeneration else { return }
+                await addCopies(of: urls, now: now)
+            }
         } else {
             insert(urls.map { Item(path: $0.path, added: now) })
         }
@@ -71,12 +79,24 @@ final class ShelfTrayStore: ObservableObject {
 
     /// Copied off the main thread: a dropped folder can be large.
     func addCopies(of urls: [URL], now: Date = Date()) async {
+        let generation = copyGeneration
         await startupSweep?.value
         startupSweep = nil
+        guard generation == copyGeneration else { return }
         var sources = knownSources
         let fresh = urls.filter { $0.isFileURL && sources.insert($0.path).inserted }
-        let folder = copiesFolder
-        let copies: [Item] = await Task.detached(priority: .utility) {
+        let copies = await copyFiles(fresh, copiesFolder, now)
+        guard generation == copyGeneration else {
+            copies.forEach(deleteCopy)
+            return
+        }
+        let known = knownSources
+        copies.filter { known.contains($0.source ?? $0.path) }.forEach(deleteCopy)
+        insert(copies)
+    }
+
+    nonisolated private static func copyFiles(_ fresh: [URL], to folder: URL, now: Date) async -> [Item] {
+        await Task.detached(priority: .utility) {
             fresh.compactMap { url in
                 let directory = folder.appendingPathComponent(UUID().uuidString, isDirectory: true)
                 let destination = directory.appendingPathComponent(url.lastPathComponent)
@@ -85,11 +105,11 @@ final class ShelfTrayStore: ObservableObject {
                     try FileManager.default.copyItem(at: url, to: destination)
                     return Item(path: destination.path, added: now, source: url.path)
                 } catch {
+                    try? FileManager.default.removeItem(at: directory)
                     return nil
                 }
             }
         }.value
-        insert(copies)
     }
 
     /// Reads dropped files from a drag; false when it holds none.
@@ -98,14 +118,10 @@ final class ShelfTrayStore: ObservableObject {
         let files = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
         guard !files.isEmpty else { return false }
         ValidationRecorder.event("drop-accepted", fields: ["store": key, "providers": String(files.count)])
-        for provider in files {
-            _ = provider.loadObject(ofClass: URL.self) { [weak self] url, _ in
-                guard let url else { return }
-                ValidationRecorder.event("drop-loaded")
-                Task { @MainActor in self?.add([url]) }
-            }
+        return files.loadFileURLs { [weak self] urls in
+            for _ in urls { ValidationRecorder.event("drop-loaded") }
+            self?.add(urls)
         }
-        return true
     }
 
     private var knownSources: Set<String> {
@@ -134,6 +150,7 @@ final class ShelfTrayStore: ObservableObject {
     }
 
     func clear() {
+        copyGeneration = UUID()
         items.forEach(deleteCopy)
         items.removeAll()
         save()

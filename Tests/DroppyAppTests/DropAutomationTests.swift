@@ -116,10 +116,6 @@ final class DropAutomationTests: XCTestCase {
     /// named pasteboard and a temporary folder (no live window), it accepts every
     /// distinct file and never stores a repeated file twice.
     ///
-    /// Note: `acceptDrop` appends each URL as its load completes, so the *stored*
-    /// order is not guaranteed; order is preserved by the `DropLoads` helper above
-    /// and in `BugHuntRegressionTests`. Wiring `acceptDrop` through that helper is
-    /// a gap in `ClipboardService.swift` (not owned by this lane).
     func testAcceptDropSeesEveryFileOnceWithNoDuplicates() async throws {
         let (folder, urls) = try makeDropFiles()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -138,5 +134,6 @@ final class DropAutomationTests: XCTestCase {
         XCTAssertEqual(Set(service.items.map { ($0.fileURLs.first?.lastPathComponent) ?? $0.text }),
                        Set(urls.map(\.lastPathComponent)), "every distinct file is accepted")
         XCTAssertEqual(service.items.count, urls.count, "a repeated file is not stored twice")
+        XCTAssertEqual(service.items.map { $0.fileURLs.first?.lastPathComponent }, urls.map { Optional($0.lastPathComponent) }, "the first occurrence keeps its drop position")
     }
 }
