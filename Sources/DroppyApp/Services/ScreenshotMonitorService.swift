@@ -33,6 +33,9 @@ public final class ScreenshotMonitorService: ObservableObject {
     private var desktopFolderURL: URL?
     private var lastShownURL: URL?
     private var dismissWorkItem: DispatchWorkItem?
+    /// A folder can emit several writes for one screenshot. Only the newest
+    /// check may announce, so an older decode finishing later is discarded.
+    private var screenshotCheckGeneration: UInt64 = 0
     /// The HUD hides itself after this long unless the pointer is on it.
     static let visibleDuration: TimeInterval = 8
     /// Set by the island while the pointer rests on the HUD.
@@ -181,23 +184,40 @@ public final class ScreenshotMonitorService: ObservableObject {
         self.source = s
     }
 
+    /// Enumeration, metadata and image decoding are disk work. A large
+    /// screenshot can take well over 100 ms to decode, so none of it runs on
+    /// the main run loop; only the final HUD update hops back.
     private func checkForNewScreenshots() {
         guard let desktop = desktopFolderURL else { return }
-        guard let files = try? FileManager.default.contentsOfDirectory(at: desktop, includingPropertiesForKeys: [.contentModificationDateKey]) else { return }
-
-        let sorted = files.filter { $0.lastPathComponent.hasPrefix("Screenshot") || $0.lastPathComponent.hasPrefix("Screen Shot") }
-            .compactMap { url -> (URL, Date)? in
-                guard let values = try? url.resourceValues(forKeys: [.contentModificationDateKey]),
+        let generation = screenshotCheckGeneration &+ 1
+        screenshotCheckGeneration = generation
+        Task.detached(priority: .utility) { [weak self] in
+            let files = (try? FileManager.default.contentsOfDirectory(
+                at: desktop, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+            let entries: [(URL, Date)] = files.compactMap { url in
+                guard Self.isScreenshotName(url.lastPathComponent),
+                      let values = try? url.resourceValues(forKeys: [.contentModificationDateKey]),
                       let date = values.contentModificationDate else { return nil }
                 return (url, date)
             }
-            .sorted(by: { $0.1 > $1.1 })
-
-        // Any write to the folder fires this; only announce each screenshot once.
-        if let newest = sorted.first, Date().timeIntervalSince(newest.1) < 5, newest.0 != lastShownURL {
-            lastShownURL = newest.0
+            guard let newest = Self.newest(entries) else { return }
             let image = NSImage(contentsOf: newest.0)
-            triggerHUD(filename: newest.0.lastPathComponent, url: newest.0, image: image)
+            await MainActor.run {
+                guard let self, self.screenshotCheckGeneration == generation else { return }
+                // Any write to the folder fires this; only announce each screenshot once.
+                guard self.lastShownURL != newest.0 else { return }
+                self.lastShownURL = newest.0
+                self.triggerHUD(filename: newest.0.lastPathComponent, url: newest.0, image: image)
+            }
         }
+    }
+
+    nonisolated static func isScreenshotName(_ name: String) -> Bool {
+        name.hasPrefix("Screenshot") || name.hasPrefix("Screen Shot")
+    }
+
+    /// The newest screenshot written in the last five seconds, or nil.
+    nonisolated static func newest(_ entries: [(URL, Date)], now: Date = Date()) -> (URL, Date)? {
+        entries.filter { now.timeIntervalSince($0.1) < 5 }.max { $0.1 < $1.1 }
     }
 }
