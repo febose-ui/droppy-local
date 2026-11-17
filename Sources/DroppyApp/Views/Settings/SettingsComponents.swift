@@ -125,6 +125,34 @@ struct SCard<Content: View>: View {
     }
 }
 
+/// A plain, honest note for a page whose controls are kept but not wired to a
+/// reader yet (see `ComingLater`). Deliberately not a control: it says clearly
+/// that the feature isn't available in this build.
+struct SComingLaterNotice: View {
+    let notice: ComingLater.Notice
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "clock.arrow.circlepath")
+                .font(.system(size: 15))
+                .foregroundStyle(Color(hex: "#F0B249"))
+                .frame(width: 18)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(notice.title)
+                    .font(.system(size: 13, weight: .semibold))
+                Text(notice.detail)
+                    .font(.system(size: 11))
+                    .foregroundStyle(SettingsMetrics.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(12)
+        .background(SettingsMetrics.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(notice.title). \(notice.detail)")
+    }
+}
+
 // MARK: - Rows
 
 struct SInfo: View {

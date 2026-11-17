@@ -135,4 +135,33 @@ final class SettingsWiringTests: XCTestCase {
             XCTFail("Lyrics should be a real install")
         }
     }
+
+    /// The three features left open by the previous session have no reader in
+    /// this build. They must be labelled "Coming later", never shown as working.
+    func testComingLaterCoversOnlyTheThreeUnbuiltFeatures() {
+        XCTAssertEqual(ComingLater.routesWithInertControls, [.lockScreen, .audioControl])
+        XCTAssertNotNil(ComingLater.notice(for: .lockScreen))
+        XCTAssertNotNil(ComingLater.notice(for: .audioControl))
+        XCTAssertFalse(ComingLater.wifiNetworkNames.detail.isEmpty)
+        // Every other page is still treated as a real, working feature.
+        for page in SettingsRoute.allCases where !ComingLater.routesWithInertControls.contains(page) {
+            XCTAssertNil(ComingLater.notice(for: page), "\(page) should not be marked Coming later")
+        }
+    }
+
+    /// The note must explain what's missing and say it isn't in this build, so
+    /// the owner is never left thinking a switch does something it doesn't.
+    func testComingLaterCopyNamesTheMissingAPIAndSaysItIsNotInThisBuild() {
+        let notices = [ComingLater.lockScreen, .audioControl, .wifiNetworkNames]
+        for notice in notices {
+            XCTAssertEqual(notice.title, "Coming later")
+            XCTAssertTrue(notice.detail.localizedCaseInsensitiveContains("build"), "\(notice.title)")
+            XCTAssertTrue(notice.detail.localizedCaseInsensitiveContains("yet"), "\(notice.title)")
+        }
+        XCTAssertTrue(ComingLater.lockScreen.detail.contains("SkyLight"))
+        XCTAssertTrue(ComingLater.audioControl.detail.localizedCaseInsensitiveContains("process taps"))
+        XCTAssertTrue(ComingLater.wifiNetworkNames.detail.localizedCaseInsensitiveContains("Location"))
+        // The Wi-Fi on/off alert is real and is not taken away by this note.
+        XCTAssertTrue(ComingLater.wifiNetworkNames.detail.contains("still works"))
+    }
 }
