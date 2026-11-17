@@ -36,7 +36,7 @@ struct IslandAgentsView: View {
                 card: {
                     let covered = showsLaunch || detailRowID != nil || handOffRowID != nil
                     ZStack {
-                        list(rows, now: context.date)
+                        list(rows, now: context.date, covered: covered)
                             .opacity(covered ? 0.25 : 1)
                             .allowsHitTesting(!covered)
                         if let row = rows.first(where: { $0.id == detailRowID }) {
@@ -140,16 +140,44 @@ struct IslandAgentsView: View {
         }
     }
 
-    /// Needs you, then Working, then Earlier; empty groups are left out.
+    /// The groups the list falls into, most urgent first. A stuck or failed
+    /// agent is not "Working": it gets its own group, so it can't pass for busy.
+    enum AgentSection: CaseIterable {
+        case needsYou, needsLook, working, earlier
+
+        var title: String {
+            switch self {
+            case .needsYou: "Needs you"
+            case .needsLook: "Needs a look"
+            case .working: "Working"
+            case .earlier: "Earlier"
+            }
+        }
+
+        var tint: Color {
+            switch self {
+            case .needsYou: DroppyUI.amber
+            case .needsLook: AgentDisplayState.stuck.tint
+            case .working, .earlier: DroppyUI.textTertiary
+            }
+        }
+
+        static func of(_ state: AgentDisplayState) -> AgentSection {
+            switch state {
+            case .waiting: .needsYou
+            case .stuck, .errored: .needsLook
+            case .running: .working
+            case .done, .observing: .earlier
+            }
+        }
+    }
+
+    /// Each section's rows, in order; empty sections are left out.
     private func items(_ rows: [AgentRowModel]) -> [Item] {
-        let groups: [(String, Color, [AgentRowModel])] = [
-            ("Needs you", DroppyUI.amber, rows.filter { $0.state == .waiting }),
-            ("Working", DroppyUI.textTertiary, rows.filter { [.running, .stuck, .errored].contains($0.state) }),
-            ("Earlier", DroppyUI.textTertiary, rows.filter { $0.state == .done || $0.state == .observing }),
-        ]
-        return groups.flatMap { title, tint, members -> [Item] in
+        AgentSection.allCases.flatMap { section -> [Item] in
+            let members = rows.filter { AgentSection.of($0.state) == section }
             guard !members.isEmpty else { return [] }
-            return [.heading(title, count: members.count, tint: tint)] + members.map { .row($0, approval: approval(for: $0)) }
+            return [.heading(section.title, count: members.count, tint: section.tint)] + members.map { .row($0, approval: approval(for: $0)) }
         }
     }
 
@@ -160,7 +188,9 @@ struct IslandAgentsView: View {
         return hub.pending.first { keys.contains($0.request.agentId.lowercased()) }
     }
 
-    private func list(_ rows: [AgentRowModel], now: Date) -> some View {
+    /// `covered` is true while a sheet is open over the list; the rows under it
+    /// must not take keys then.
+    private func list(_ rows: [AgentRowModel], now: Date, covered: Bool) -> some View {
         let items = items(rows)
         let matched = Set(items.compactMap { item -> String? in
             if case .row(_, let approval) = item { return approval?.id }
@@ -179,7 +209,7 @@ struct IslandAgentsView: View {
                     ConfirmationLine(confirmation: done).transition(.opacity)
                 }
                 ForEach(orphans) { item in
-                    ApprovalCard(item: item, island: island, autoFocus: item.id == firstApproval)
+                    ApprovalCard(item: item, island: island, autoFocus: item.id == firstApproval, covered: covered)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 if rows.isEmpty && hub.pending.isEmpty {
@@ -195,7 +225,7 @@ struct IslandAgentsView: View {
                             title: title,
                             count: count,
                             tint: tint,
-                            actionTitle: title == "Needs you" && hub.pending.count > 1 ? "Approve all" : nil,
+                            actionTitle: title == AgentSection.needsYou.title && hub.pending.count > 1 ? "Approve all" : nil,
                             onAction: { hub.approveAll() }
                         )
                             .padding(.top, item.id == items.first?.id ? 0 : DroppyUI.Space.xs)
@@ -204,7 +234,7 @@ struct IslandAgentsView: View {
                         Group {
                             if let approval {
                                 AgentApprovalRow(row: row, item: approval, now: now, island: island,
-                                                 autoFocus: approval.id == firstApproval) { openSheet(row) }
+                                                 autoFocus: approval.id == firstApproval, covered: covered) { openSheet(row) }
                             } else {
                                 AgentListRow(row: row, now: now, actions: actions(for: row)) { openSheet(row) }
                             }
@@ -717,8 +747,9 @@ struct AgentListRow: View {
         .help("\(row.toolName) \u{00B7} \(row.hasRealProject ? row.project : "no project") \u{00B7} click for the session")
     }
 
-    /// The row's short status: "Thinking", "Editing 3 files", "Waiting for
-    /// you", "Quiet for 12m", "Done".
+    /// The row's short status, the state's word first where it matters:
+    /// "Thinking", "Editing 3 files", "Waiting for you", "Stuck · quiet for
+    /// 12m", "Failed", "Done".
     static func status(_ row: AgentRowModel) -> String {
         let detail = row.detail?.trimmingCharacters(in: .whitespaces)
         let said = (detail?.isEmpty ?? true) ? nil : detail
@@ -730,9 +761,9 @@ struct AgentListRow: View {
             if row.filesEdited > 1, said.lowercased().hasPrefix("editing") { return "Editing \(row.filesEdited) files" }
             return capitalizedFirst(said)
         case .stuck:
-            return said.map(capitalizedFirst) ?? "Stuck"
+            return said.map { "Stuck \u{00B7} \($0)" } ?? "Stuck"
         case .errored:
-            return said.map { "Error \u{00B7} \($0)" } ?? "Hit an error"
+            return said.map { "Failed \u{00B7} \($0)" } ?? "Failed"
         case .done:
             return said == "stopped" ? "Stopped" : "Done"
         case .observing:
@@ -769,6 +800,8 @@ struct AgentApprovalRow: View {
     let now: Date
     var island: IslandState?
     var autoFocus = true
+    /// A sheet is open over the list: this row must not answer keys.
+    var covered = false
     let open: () -> Void
     @ObservedObject private var hub = AgentHub.shared
 
@@ -788,7 +821,7 @@ struct AgentApprovalRow: View {
                 .fill(LinearGradient(colors: [DroppyUI.amber.opacity(0.14), DroppyUI.amber.opacity(0.05)],
                                      startPoint: .top, endPoint: .bottom))
         }
-        .modifier(ApprovalKeys(item: item, island: island, autoFocus: autoFocus))
+        .modifier(ApprovalKeys(item: item, island: island, autoFocus: autoFocus, covered: covered))
         .contextMenu {
             Button("Open session", action: open)
             if let rule = item.proposedRule {
@@ -838,12 +871,34 @@ private struct ApprovalChoices: View {
     }
 }
 
+/// What an approval's keys do. Return approves, Shift-Return always allows
+/// (only when there is a rule to allow), Esc denies. A key does nothing unless
+/// the row has focus and no sheet covers the list, so Esc meant to close a
+/// sheet never denies a command waiting behind it.
+enum ApprovalKeyPolicy {
+    enum Decision: Equatable { case allow, alwaysAllow, deny }
+
+    static func decision(for key: KeyEquivalent, shift: Bool, hasRule: Bool, focused: Bool, covered: Bool) -> Decision? {
+        guard focused, !covered else { return nil }
+        switch key {
+        case .return:
+            if shift { return hasRule ? .alwaysAllow : nil }
+            return .allow
+        case .escape:
+            return .deny
+        default:
+            return nil
+        }
+    }
+}
+
 /// Keys for an approval (Return, Shift-Return, Esc) once it has focus, and
 /// the amber edge that shows it has.
 private struct ApprovalKeys: ViewModifier {
     let item: PendingApproval
     var island: IslandState?
     var autoFocus: Bool
+    var covered = false
     @ObservedObject private var hub = AgentHub.shared
     @FocusState private var focused: Bool
 
@@ -857,21 +912,21 @@ private struct ApprovalKeys: ViewModifier {
             .focusEffectDisabled()
             .focused($focused)
             .onKeyPress(phases: .down) { press in
-                guard focused else { return .ignored }
-                switch press.key {
-                case .return:
-                    if press.modifiers.contains(.shift) {
-                        if item.proposedRule != nil { hub.decide(item.id, .alwaysAllow) }
-                    } else {
-                        hub.decide(item.id, .allow)
-                    }
-                    return .handled
-                case .escape:
-                    hub.decide(item.id, .deny)
-                    return .handled
-                default:
-                    return .ignored
+                guard let decision = ApprovalKeyPolicy.decision(
+                    for: press.key, shift: press.modifiers.contains(.shift), hasRule: item.proposedRule != nil,
+                    focused: focused, covered: covered
+                ) else { return .ignored }
+                switch decision {
+                case .allow: hub.decide(item.id, .allow)
+                case .alwaysAllow: hub.decide(item.id, .alwaysAllow)
+                case .deny: hub.decide(item.id, .deny)
                 }
+                return .handled
+            }
+            // A sheet opening over the list gives up the focus, so its keys
+            // go to the sheet, not to a command the person can't see.
+            .onChange(of: covered) { _, isCovered in
+                if isCovered { focused = false }
             }
             .simultaneousGesture(TapGesture().onEnded {
                 island?.makeKey()
@@ -918,6 +973,7 @@ struct ApprovalCard: View {
     let item: PendingApproval
     var island: IslandState?
     var autoFocus = true
+    var covered = false
 
     var body: some View {
         let request = item.request
@@ -944,7 +1000,7 @@ struct ApprovalCard: View {
                 .fill(LinearGradient(colors: [DroppyUI.amber.opacity(0.14), DroppyUI.amber.opacity(0.05)],
                                      startPoint: .top, endPoint: .bottom))
         }
-        .modifier(ApprovalKeys(item: item, island: island, autoFocus: autoFocus))
+        .modifier(ApprovalKeys(item: item, island: island, autoFocus: autoFocus, covered: covered))
     }
 }
 

@@ -264,6 +264,36 @@ enum SnapshotRenderer {
             to: url.appendingPathComponent("notch-agents-handoff.png")
         )
 
+        // Every state on one page (running, waiting, stuck, failed, done, idle),
+        // so the words, dots and sections can be compared at a glance.
+        let beforeStates = AgentMonitor.shared.sessions
+        var waitingRow = AgentSession(id: "states-wait", tool: .t3, project: "droppy", task: "Tidy the Settings sidebar", activity: "Thinking",
+                                      isWorking: true, startedAt: t.addingTimeInterval(-900), statusSince: t.addingTimeInterval(-90))
+        waitingRow.waitingFor = "needs your approval"
+        var failedRow = AgentSession(id: "states-failed", tool: .t3, project: "droppy", task: "Make the notes page nicer", activity: nil,
+                                     isWorking: false, startedAt: t.addingTimeInterval(-1200), statusSince: t.addingTimeInterval(-180))
+        failedRow.failed = true
+        AgentMonitor.shared.seedForPreview([
+            AgentSession(id: "states-run", tool: .claude, project: "shop", task: "Fix double checkout submission", activity: "Editing checkout.ts",
+                         isWorking: true, startedAt: t.addingTimeInterval(-600), statusSince: t.addingTimeInterval(-41),
+                         lastActivityAt: t.addingTimeInterval(-5)),
+            waitingRow,
+            AgentSession(id: "states-stuck", tool: .codex, project: "shop", task: "Migrate orders table to the new schema", activity: "Running tests",
+                         isWorking: true, startedAt: t.addingTimeInterval(-3600), statusSince: t.addingTimeInterval(-1800),
+                         lastActivityAt: t.addingTimeInterval(-12 * 60)),
+            failedRow,
+            AgentSession(id: "states-done", tool: .codex, project: "website", task: "Speed up the landing page images", activity: nil,
+                         isWorking: false, startedAt: t.addingTimeInterval(-900), statusSince: t.addingTimeInterval(-120)),
+            AgentSession(id: "states-idle", tool: .grok, project: "grokbot", task: "Nightly summary", activity: nil,
+                         isWorking: false, startedAt: t.addingTimeInterval(-9000), statusSince: t.addingTimeInterval(-4000)),
+        ])
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .agents),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-agents-states.png")
+        )
+        AgentMonitor.shared.seedForPreview(beforeStates)
+
         AgentHookCenter.shared.seedForPreview([
             .claude: connected,
             .codex: AgentHookInstaller.Status(installed: true, current: true, reachable: true, trusted: false),
