@@ -186,6 +186,12 @@ final class NowPlayingService: ObservableObject {
         volumeUpdateTask = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
             guard let self else { return }
+            // A player can take over during the debounce; don't set the old
+            // app's volume and don't hold back the new source's volume reads.
+            guard self.source == app else {
+                self.volumeUpdateTask = nil
+                return
+            }
             self.commandRevision += 1
             self.run("tell application \"\(app)\" to set sound volume to \(target)") { [weak self] in
                 guard let self, self.volumeRevision == revision else { return }
