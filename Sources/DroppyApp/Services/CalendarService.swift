@@ -38,6 +38,11 @@ final class CalendarService: ObservableObject {
     private var lastRefresh: Date?
     private var previewMode = false
 
+    /// Test seam: awaited after a refresh has fetched its data but before it
+    /// publishes. Production never sets it; a test holds a refresh here to
+    /// prove a newer range request invalidates the older one.
+    var beforePublish: (@Sendable () async -> Void)?
+
     var isAuthorized: Bool {
         get async {
             await timetable.reloadIfNeeded()
@@ -123,15 +128,18 @@ final class CalendarService: ObservableObject {
 
     private func load(from start: Date, to end: Date) async {
         guard !previewMode else { return }
-        // Switching tabs shouldn't re-query EventKit; a fresh range is enough.
+        requestID += 1
+        let ticket = requestID
+        requestedRange = DateInterval(start: start, end: end)
+        // Switching back to the range already on screen shouldn't re-query
+        // EventKit, but it must still invalidate an older in-flight load:
+        // otherwise that stale request lands after the user has returned and
+        // replaces the range they are looking at.
         if let loadedRange, loadedRange.start == start, loadedRange.end == end,
            let lastRefresh, Date().timeIntervalSince(lastRefresh) < 20 {
             return
         }
 
-        requestID += 1
-        let ticket = requestID
-        requestedRange = DateInterval(start: start, end: end)
         guard await ensureAccess(), ticket == requestID, !Task.isCancelled else { return }
         let today = calendarStartOfToday()
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: today)!
@@ -147,6 +155,7 @@ final class CalendarService: ObservableObject {
             todayEvents = await eventReader.events(from: today, to: tomorrow)
             assignments = []
         }
+        if let beforePublish { await beforePublish() }
         guard ticket == requestID, !previewMode, !Task.isCancelled else { return }
         if monthEntries != rangeEvents { monthEntries = rangeEvents }
         if homework != assignments { homework = assignments }
