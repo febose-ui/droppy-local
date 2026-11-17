@@ -203,7 +203,7 @@ public final class ScreenshotMonitorService: ObservableObject {
             guard let newest = Self.newest(entries) else { return }
             let image = NSImage(contentsOf: newest.0)
             await MainActor.run {
-                guard let self, self.screenshotCheckGeneration == generation else { return }
+                guard self.screenshotCheckGeneration == generation else { return }
                 // Any write to the folder fires this; only announce each screenshot once.
                 guard self.lastShownURL != newest.0 else { return }
                 self.lastShownURL = newest.0

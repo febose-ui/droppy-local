@@ -133,7 +133,7 @@ final class DropAutomationTests: XCTestCase {
 
         XCTAssertTrue(service.acceptDrop(providers))
         for _ in 0..<200 where service.items.count < urls.count {
-            await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(10))
         }
         XCTAssertEqual(Set(service.items.map { ($0.fileURLs.first?.lastPathComponent) ?? $0.text }),
                        Set(urls.map(\.lastPathComponent)), "every distinct file is accepted")
