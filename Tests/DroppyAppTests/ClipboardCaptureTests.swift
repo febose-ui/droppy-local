@@ -103,6 +103,46 @@ final class ClipboardCaptureTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
     }
 
+    /// A copy of many files becomes one clip that stores paths only: no private
+    /// copies are made of the user's files, and nothing is read as image bytes.
+    func testCopyOfManyFilesIsOneClipOfPathsWithNoPrivateCopies() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("DroppyMany-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let urls = try (0..<200).map { index -> URL in
+            let url = folder.appendingPathComponent("file-\(index).txt")
+            try Data("\(index)".utf8).write(to: url)
+            return url
+        }
+        let board = NSPasteboard(name: .init("DroppyCapture-\(UUID().uuidString)"))
+        defer { board.releaseGlobally() }
+        let service = ClipboardService(startMonitoring: false, defaults: TestDefaults.make().defaults, pasteboard: board)
+        board.clearContents(); XCTAssertTrue(board.writeObjects(urls as [NSURL]))
+        service.checkPasteboard()
+        try await waitForCaptures(service)
+        XCTAssertEqual(service.items.count, 1)
+        let item = try XCTUnwrap(service.items.first)
+        XCTAssertEqual(item.type, .files)
+        XCTAssertEqual(item.fileURLs, urls)
+        XCTAssertEqual(item.previewText, "200 files")
+    }
+
+    /// Fails before the fix: a copy listing one file twice was recorded and copied with the repeat.
+    func testRepeatedPathInOneCopyIsRecordedOnce() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("DroppyRepeat-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let a = folder.appendingPathComponent("a.txt"), b = folder.appendingPathComponent("b.txt")
+        try Data("a".utf8).write(to: a); try Data("b".utf8).write(to: b)
+        let board = NSPasteboard(name: .init("DroppyCapture-\(UUID().uuidString)"))
+        defer { board.releaseGlobally() }
+        let service = ClipboardService(startMonitoring: false, defaults: TestDefaults.make().defaults, pasteboard: board)
+        board.clearContents(); XCTAssertTrue(board.writeObjects([a, b, a] as [NSURL]))
+        service.checkPasteboard()
+        try await waitForCaptures(service)
+        XCTAssertEqual(service.items.first?.fileURLs, [a, b])
+    }
+
     func testLateCaptureCannotEvictNewerHistory() {
         let defaults = TestDefaults.make().defaults
         defaults.set(1, forKey: SettingsKey.historyLimit)
