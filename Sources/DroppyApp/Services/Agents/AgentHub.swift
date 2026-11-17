@@ -289,7 +289,6 @@ final class AgentHub: ObservableObject {
         // A steer waiting for this agent answers the request: deny with the instruction.
         if let steer = takeSteer(for: request.agentId) {
             appendStep(.askedToRun, "Asked to run \(shown)", to: request.agentId)
-            appendStep(.steered, "You: \(SecretRedactor.redact(steer.text))", to: request.agentId)
             connection?.reply(.approvalDecision(ApprovalDecision(requestId: request.requestId, decision: .deny, message: steer.text)))
             receipts[request.agentId] = SteerReceipt(text: steer.text, status: .sentWithDenial, date: now())
             return

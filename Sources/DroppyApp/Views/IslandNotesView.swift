@@ -41,6 +41,12 @@ struct IslandNotesView: View {
             }
         }
     }
+    /// An open note keeps the island open even when focus moves to the list
+    /// (a button in the card can do that). `??` binds looser than `||`, so the
+    /// parenthesised form is required; keep the logic here for tests.
+    static func keepsIslandOpen(field: EditingField?, noteExpanded: Bool) -> Bool {
+        (field?.isText ?? false) || noteExpanded
+    }
     @FocusState private var editing: EditingField?
     /// The removal the "Deleted · Undo" bar offers; it goes after `undoBarSeconds`.
     @State private var undoBarID: UUID?
@@ -108,7 +114,7 @@ struct IslandNotesView: View {
         .tag(NoteDue.headerTag(store.notes),
              tint: pendingCount == 0 ? Color(hex: "#5FD49A") : DroppyUI.amber)
         .onChange(of: editing) { _, new in
-            island.isEditingText = new?.isText ?? false || expandedID != nil
+            island.isEditingText = Self.keepsIslandOpen(field: new, noteExpanded: expandedID != nil)
             island.lastInteraction = Date()
             // Focus moving to the add field, search or another note closes the open one.
             // The list itself can take focus from a click on a button inside the card, so it doesn't.

@@ -14,6 +14,42 @@ final class NotesTests: XCTestCase {
         DroppyStore(defaults: TestDefaults.make().1)
     }
 
+    func testCaptureKeepsEveryTextInOneDraft() throws {
+        let draft = try XCTUnwrap(NoteCapture.draft(files: [], links: [], texts: ["", "Title\nBody", "Second block", "Third block"]))
+        XCTAssertEqual(draft.title, "Title")
+        XCTAssertEqual(draft.body, "Body\n\nSecond block\n\nThird block")
+        let link = URL(string: "https://example.com")!
+        let linked = try XCTUnwrap(NoteCapture.draft(files: [], links: [link], texts: ["First", "Second"]))
+        XCTAssertEqual(linked.body, "First\n\nSecond")
+    }
+
+    func testLegacyDuplicateIDsDoNotOverwriteNotes() throws {
+        let first = IslandNote(text: "First")
+        var second = IslandNote(text: "Second")
+        second.id = first.id
+        let defaults = TestDefaults.make().defaults
+        defaults.set(try JSONEncoder().encode([first, second]), forKey: NotesDatabase.legacyKey)
+        let db = try XCTUnwrap(NotesDatabase(url: try tempFolder().appendingPathComponent("notes.db")))
+        XCTAssertEqual(db.importLegacy(from: defaults).importedCount, 2)
+        let notes = db.loadAll()
+        XCTAssertEqual(notes.map(\.text), ["First", "Second"])
+        XCTAssertEqual(Set(notes.map(\.id)).count, 2)
+    }
+
+    func testInvalidAMPMMinutesAreNotNormalizedIntoADifferentTime() {
+        XCTAssertNil(NoteDateParser.parse("call 5:99pm"))
+        XCTAssertNotNil(NoteDateParser.parse("call 5:59pm"))
+    }
+
+    func testOpenNoteKeepsTheIslandOpenWhenTheListTakesFocus() {
+        XCTAssertTrue(IslandNotesView.keepsIslandOpen(field: .list, noteExpanded: true),
+                      "focus in the list must not close an open note")
+        XCTAssertTrue(IslandNotesView.keepsIslandOpen(field: .draft, noteExpanded: false))
+        XCTAssertTrue(IslandNotesView.keepsIslandOpen(field: .title(UUID()), noteExpanded: true))
+        XCTAssertFalse(IslandNotesView.keepsIslandOpen(field: .list, noteExpanded: false))
+        XCTAssertFalse(IslandNotesView.keepsIslandOpen(field: nil, noteExpanded: false))
+    }
+
     func testClosingANoteTidiesItAndAsksWhenNothingIsLeft() throws {
         var note = IslandNote(text: "Groceries", body: "Big shop\n- [ ] milk\n- [x] eggs\n")
         note.checklist = [ChecklistItem(text: "bread"), ChecklistItem(text: "  ")]
@@ -359,6 +395,9 @@ final class NoteDateTests: XCTestCase {
         XCTAssertEqual(parse("pay rent by 20 nov")?.dueAt, date(2026, 11, 20))
         XCTAssertEqual(parse("dentist jan 3rd at 9:15")?.dueAt, date(2027, 1, 3, 9, 15), "a passed month means next year")
         XCTAssertEqual(parse("film tonight")?.dueAt, date(2026, 11, 11, 20))
+        XCTAssertEqual(parse("film tonight 8:30")?.dueAt, date(2026, 11, 11, 20, 30), "a bare time inherits the evening")
+        XCTAssertEqual(parse("call at 11 tonight")?.dueAt, date(2026, 11, 11, 23), "at 11 tonight is 23:00, not an already-passed 11:00")
+        XCTAssertEqual(parse("tonight 8pm")?.dueAt, date(2026, 11, 11, 20), "an explicit pm still wins")
         XCTAssertEqual(parse("lunch with sam at noon")?.dueAt, date(2026, 11, 12, 12), "a time already gone today means tomorrow")
         XCTAssertEqual(parse("standup at 9")?.dueAt, date(2026, 11, 12, 9))
         XCTAssertEqual(parse("call at 5")?.dueAt, date(2026, 11, 11, 17), "a bare 5 is the afternoon")

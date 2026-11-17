@@ -167,6 +167,7 @@ final class NotesDatabase: @unchecked Sendable {
     /// An entry that won't decode still keeps its text if it has any.
     static func decodeLegacy(_ data: Data, now: Date) -> [IslandNote] {
         guard let array = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else { return [] }
+        var seen = Set<UUID>()
         return array.enumerated().compactMap { offset, element -> IslandNote? in
             var note: IslandNote
             // `data(withJSONObject:)` raises (not throws) on a bare number or string.
@@ -177,6 +178,11 @@ final class NotesDatabase: @unchecked Sendable {
                 note = IslandNote(text: text)
             } else {
                 return nil
+            }
+            // A duplicate legacy id must not overwrite a different note on import.
+            if !seen.insert(note.id).inserted {
+                note.id = UUID()
+                seen.insert(note.id)
             }
             note.sortIndex = Double(offset)
             // Keep the old list's order for notes that never had a creation time.

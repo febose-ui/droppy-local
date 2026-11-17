@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreAudio
 
 /// One honest detail sheet per requested droplet. Real work is used where a
 /// public API exists; where it does not, the sheet says so plainly instead of
@@ -179,25 +180,50 @@ private struct MarketsDetail: View {
 // MARK: - Audio Control (real system output device; per-app is Coming later)
 
 struct AudioControlDetail: View {
-    @State private var devices = AudioOutput.devices()
-    @State private var current = AudioOutput.currentDeviceID()
+    private struct DeviceRow: Identifiable, Equatable, Sendable {
+        let id: AudioDeviceID
+        let name: String
+        let symbolName: String
+    }
+
+    private struct Snapshot: Sendable {
+        let devices: [DeviceRow]
+        let current: AudioDeviceID?
+    }
+
+    @State private var snapshot = Snapshot(devices: [], current: nil)
+    @State private var loading = true
+    @State private var loader = OffMainValueLoader(load: {
+        Snapshot(
+            devices: AudioOutput.devices().map {
+                DeviceRow(id: $0.id, name: $0.name, symbolName: $0.symbol)
+            },
+            current: AudioOutput.currentDeviceID()
+        )
+    })
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("System output").font(.system(size: 11, weight: .semibold)).foregroundStyle(SettingsMetrics.secondary)
-            if devices.isEmpty {
-                Text("No output devices found.").font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+            if snapshot.devices.isEmpty {
+                Text(loading ? "Reading output devices…" : "No output devices found.")
+                    .font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
             } else {
-                ForEach(devices) { device in
+                ForEach(snapshot.devices) { device in
                     HStack(spacing: 8) {
-                        Image(systemName: device.symbol).frame(width: 18)
+                        Image(systemName: device.symbolName).frame(width: 18)
                         Text(device.name).font(.system(size: 12)).lineLimit(1)
                         Spacer()
-                        if device.id == current {
+                        if device.id == snapshot.current {
                             Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(hex: "#34C759"))
                         } else {
                             Button("Use") {
-                                if AudioOutput.setDefault(device.id) { current = AudioOutput.currentDeviceID() }
+                                let id = device.id
+                                Task { @MainActor in
+                                    if let fresh = await loader.performAndReload({ _ = AudioOutput.setDefault(id) }) {
+                                        snapshot = fresh
+                                    }
+                                }
                             }
                             .buttonStyle(.plain)
                             .foregroundStyle(Color(hex: "#5B8DF6"))
@@ -210,6 +236,16 @@ struct AudioControlDetail: View {
                 .font(.system(size: 10)).foregroundStyle(SettingsMetrics.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4)
+        }
+        .overlay {
+            if loading && !snapshot.devices.isEmpty { ProgressView().controlSize(.small) }
+        }
+        .task {
+            let ticket = loader.loadFresh()
+            if let value = await loader.resolved(ticket) {
+                snapshot = value
+                loading = false
+            }
         }
     }
 }
@@ -237,12 +273,15 @@ private struct ThawDetail: View {
 // MARK: - DockDoor (public window list, no previews)
 
 private struct WindowListDetail: View {
-    @State private var windows = WindowList.onScreen()
+    @State private var windows: [WindowEntry] = []
+    @State private var loading = true
+    @State private var loader = OffMainValueLoader(load: { WindowList.onScreen() })
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if windows.isEmpty {
-                Text("No named windows are on screen right now.").font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                Text(loading ? "Reading the window list…" : "No named windows are on screen right now.")
+                    .font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
             } else {
                 ForEach(windows.prefix(12)) { window in
                     HStack(spacing: 8) {
@@ -257,7 +296,16 @@ private struct WindowListDetail: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4)
         }
-        .task { windows = WindowList.onScreen() }
+        .overlay {
+            if loading && !windows.isEmpty { ProgressView().controlSize(.small) }
+        }
+        .task {
+            let ticket = loader.loadFresh()
+            if let value = await loader.resolved(ticket) {
+                windows = value
+                loading = false
+            }
+        }
     }
 }
 

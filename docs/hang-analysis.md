@@ -184,3 +184,122 @@ designed so that all sampling and IO stay off the main thread.
   controlled, so a before/after difference is not automatically attributable.
 - The probes reproduce traffic, not the owner's real drag/hotkey input; no
   physical input was synthesized.
+
+## 2026-11-17 evening — Droplet detail sheets (Lane a)
+
+**I did not build, run, launch or measure anything.** Everything below is from
+reading source, the owning commit, and read-only tails of `hangs.log` and
+`hang-stacks.log`. The lead holds the build/test lock.
+
+### The new log lines
+
+`hangs.log` was 647 lines at 09:50 and 685 at the time the task was written
+(38 new turns since 09:54Z). While this section was being written it had grown
+to 694 lines; the counts below are that snapshot, so later lines are not
+included.
+
+| Window | Total | ≥1 s | 0.5–1 s | 0.2–0.5 s | 0.1–0.2 s |
+| --- | --- | --- | --- | --- | --- |
+| 09:54:55Z–16:02:45Z (the 38-turn window in the brief) | 37 | 1 | 2 | 19 | 15 |
+| 21:10:14Z–21:13:11Z (arrived while writing) | 10 | 0 | 0 | 3 | 7 |
+| Whole file at snapshot | 694 | 7 | 25 | 204 | 458 |
+
+Worst turns in the new window: 1.279 s (10:02:54Z), 0.758 s (10:04:05Z),
+0.500 s (10:27:24Z), 0.459 s (13:37:22Z), 0.432 s (21:10:56Z).
+`hang-stacks.log` still contains only the two entries recorded above (09:32
+and 09:40); there is **no stack for any of the new turns**, so their cause is
+not measured, only inferred from code.
+
+One caveat on the brief's timeline: the 1.279 s and 0.758 s turns are at
+10:02 and 10:04Z, but `dd8f864` is timestamped 10:26:10Z. The 0.500 s at
+10:27:24Z does follow it. The "they began after dd8f864" story therefore fits
+the smaller recurring turns but not the two largest ones.
+
+### Confirmed synchronous main-thread work in the detail path
+
+Both defects were introduced with `DropletDetailSheet.swift` in `dd8f864` and
+are fixed in this lane:
+
+- `DropletDetailSheet.swift` — `AudioControlDetail`: the `@State` initializers
+  called `AudioOutput.devices()` and `AudioOutput.currentDeviceID()` directly.
+  Those are synchronous Core Audio HAL property reads (`AudioObjectGetPropertyData`
+  / `...Size`, plus one name and one transport read per device) made whenever
+  the view struct was created — i.e. when the sheet opened and on re-render.
+  The "Use" button also called `AudioOutput.setDefault` and `currentDeviceID()`
+  on the main actor.
+- `DropletDetailSheet.swift` — `WindowListDetail`: the `@State` initializer and
+  the `.task` both called `WindowList.onScreen()`, which is a synchronous
+  `CGWindowListCopyWindowInfo` call into the window server, on the main actor.
+
+Fix (file:function): `Responsiveness.swift` — new `OffMainValueLoader<Value>`,
+which runs the injected synchronous closure on a `Task.detached(priority:
+.utility)`, hands back the value on the main actor only while its ticket is
+still the generation's current one, and exposes `performAndReload` for the
+device-switch side effect. `DropletDetailSheet.swift` — `AudioControlDetail`
+and `WindowListDetail` now start empty with a loading state and fill from that
+helper; a result from a superseded load is discarded. No Core Audio or
+`CGWindowList` call remains on the main actor in these two sheets.
+
+Regression tests: `Tests/DroppyAppTests/HangFixesTests.swift` injects a
+suspended loader and asserts (1) the work runs off main while a main-actor hop
+still completes, (2) a result whose ticket was superseded is discarded, and
+(3) the `performAndReload` side effect runs off main. No window, network or
+real system call is used.
+
+### Reviewed and already off the main actor
+
+- `DropletDetailSheet.swift` — `AIStatsDetail` already awaits
+  `AgentHub.shared.lapRecorder?.laps(since:)` inside `.task`; `LapRecorder` is an
+  actor and its SQLite reads run there. `AgentStatsSummary.from` is pure. The
+  `map` to `AgentStatsLap` only reads scalars. Not changed here.
+- `DropletDetailSheet.swift` — `MarketsDetail` uses `MarketService`, whose
+  fetches are `async` URLSession calls and whose parsers are `nonisolated`.
+- `SessionLapReader` is an actor; `MainRunLoopMonitor` and `HangInstrumentation`
+  write and sample on background queues. No main-thread IO was found in any
+  other file owned by this lane (`DropletDetail.swift`, `AgentStatsSummary.swift`,
+  `LapRecorder.swift`, `SessionLapReader.swift`, `Responsiveness.swift` apart
+  from the addition above).
+
+### Confirmed but outside this lane's files — needs handoff
+
+`Sources/DroppyApp/Views/Shelf/ShelfHomePage.swift:205-208` calls
+`AudioOutput.devices()` and `AudioOutput.currentDevice()` from `onAppear` on
+the main actor, and line 186 calls `AudioOutput.setDefault` on the main actor.
+This is the same class of blocking Core Audio IPC, it predates `dd8f864`, and
+it is a better fit for the 10:02/10:04 turns than the droplet sheets. I did
+**not** edit that file; whoever owns it should apply the same
+`OffMainValueLoader` pattern.
+
+`WindowList.onScreen` itself is pure filtering once given an array
+(`WindowList.entries(from:)` is already unit-tested), so no change was needed
+in `Sources/DroppyApp/Services/WindowList.swift`.
+
+### Still unexplained
+
+- No stack was captured for the new turns, so the fixes above remove real
+  main-thread calls but are not proven to account for the 38 turns. Only a
+  lead-run before/after window (with the stack flag on) can establish that.
+- The two largest new turns predate the suspect commit; their cause remains
+  open. The `ShelfHomePage.onAppear` calls above are the leading suspicion but
+  are equally unmeasured.
+- The 21:10Z cluster arrived during this write-up and has no stack either.
+- `hangs.log` counts are observational: other apps and host activity were not
+  controlled, so a later difference is not automatically attributable to
+  these changes.
+- All Swift in this lane is written but not compiled or executed here; the
+  lead's build/test run is the first verification.
+
+### Lead follow-up (2026-11-17 21:33)
+
+- Integrated and compiled. Lead fixes on top: `ShelfHomePage` read the output
+  device in a `@State` default (evaluated on every view re-init) and enumerated
+  devices in `onAppear`; both now load once off main through
+  `AudioOutput.snapshotOffMain()`. `OffMainValueLoader` uses `NSLock.withLock`
+  (lock()/unlock() are unavailable in async code).
+- The 21:10–21:13Z cluster (9 turns, max 0.432 s) came from the previously
+  installed build while five agent worktrees and the lead's builds started; the
+  test bundle never starts `MainRunLoopMonitor`, so tests do not write here.
+- After installing this build: 4 turns (21:30:19–21:31:04Z, max 0.417 s), all
+  in the launch and open-probe window, no stack captured (flag off). No
+  steady-state measurement was taken; treat these as launch cost, not a fix
+  verdict.

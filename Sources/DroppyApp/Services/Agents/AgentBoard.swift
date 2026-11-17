@@ -185,7 +185,13 @@ enum AgentBoard {
         case .waiting: return waitingDetail(hooked: hooked, session: session)
         case .running: return hooked?.activity ?? session.activity.map(lowercasedFirst)
         case .stuck:
-            let quiet = hooked.map { now.timeIntervalSince($0.lastEventAt) } ?? session.lastActivityAt.map { now.timeIntervalSince($0) } ?? 0
+            // `rows` marks a session stuck when *either* heartbeat is old. The
+            // detail must quote that old heartbeat, not the other one: a T3 run
+            // that went quiet while its hook still pings used to read
+            // "Stuck · quiet for 1m", which contradicts the state.
+            let quiet = [hooked.map({ now.timeIntervalSince($0.lastEventAt) }),
+                         session.lastActivityAt.map({ now.timeIntervalSince($0) })]
+                .compactMap { $0 }.max() ?? 0
             return "quiet for \(islandTimeLeft(quiet))"
         case .done where session.stopped: return "stopped"
         default: return nil

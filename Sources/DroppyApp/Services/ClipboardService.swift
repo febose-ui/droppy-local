@@ -223,27 +223,24 @@ public final class ClipboardService: ObservableObject {
     /// given, and work even while copy tracking is paused. Images are told apart
     /// by type from the name, so no file is read on the main actor.
     public func addFiles(_ urls: [URL]) {
-        for url in urls.reversed() where url.isFileURL {
+        var seen = Set<URL>()
+        let unique = urls.filter { $0.isFileURL && seen.insert($0).inserted }
+        for url in unique.reversed() {
             let isImage = UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) ?? false
             addItem(ClipboardItem(type: isImage ? .images : .files, text: url.path, detail: "Added file"))
         }
     }
 
-    /// Files dropped on Clips, the open island or the closed notch. Each URL
-    /// loads on its own and lands at the top when it arrives.
+    /// Files dropped on Clips, the open island or the closed notch, in drop order.
     @discardableResult
     public func acceptDrop(_ providers: [NSItemProvider]) -> Bool {
         let files = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
         guard !files.isEmpty else { return false }
         ValidationRecorder.event("drop-accepted", fields: ["store": "clips", "providers": String(files.count)])
-        for provider in files {
-            _ = provider.loadObject(ofClass: URL.self) { [weak self] url, _ in
-                guard let url else { return }
-                ValidationRecorder.event("drop-loaded")
-                Task { @MainActor in self?.addFiles([url]) }
-            }
+        return files.loadFileURLs { [weak self] urls in
+            for _ in urls { ValidationRecorder.event("drop-loaded") }
+            self?.addFiles(urls)
         }
-        return true
     }
 
     /// A file or image clip whose file has been moved or deleted since it was added.

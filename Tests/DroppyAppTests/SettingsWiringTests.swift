@@ -47,9 +47,9 @@ final class SettingsWiringTests: XCTestCase {
         try JSONEncoder().encode(other).write(to: folder.appendingPathComponent("OTHER.json"))
         try JSONEncoder().encode([ClipboardSync.SharedClip(text: "mine", date: Date())]).write(to: folder.appendingPathComponent("ME.json"))
 
-        let (first, merged) = ClipboardSync.readOthers(in: folder, excluding: "ME.json", mergedUpTo: [:])
+        let (first, merged, seen) = ClipboardSync.readOthers(in: folder, excluding: "ME.json", mergedUpTo: [:], seenUpTo: [:])
         XCTAssertEqual(first.map(\.text), ["from other"])
-        let (second, _) = ClipboardSync.readOthers(in: folder, excluding: "ME.json", mergedUpTo: merged)
+        let (second, _, _) = ClipboardSync.readOthers(in: folder, excluding: "ME.json", mergedUpTo: merged, seenUpTo: seen)
         XCTAssertTrue(second.isEmpty, "a clip merged once must not come back after it is deleted here")
     }
 

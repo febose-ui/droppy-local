@@ -183,6 +183,29 @@ final class RegressionTests: XCTestCase {
     }
 
     @MainActor
+    func testVolumeDebounceDoesNotCommandAFormerSource() async throws {
+        var playing = "Music"
+        var commands: [String] = []
+        let player = NowPlayingService(automaticallyPoll: false, playersProvider: { ["Spotify", "Music"] }, scriptExecutor: { script, done in
+            commands.append(script)
+            for app in ["Spotify", "Music"] where script.contains("tell application \"\(app)\"") && script.contains("current track") {
+                done("\(app) Song|||Artist|||\(playing == app ? "playing" : "paused")|||10|||200|||80")
+                return
+            }
+            done(nil)
+        })
+        player.refresh()
+        XCTAssertEqual(player.source, "Music")
+        playing = "Spotify"
+        player.setVolume(0.9)
+        player.refresh()
+        XCTAssertEqual(player.source, "Spotify")
+        try await Task.sleep(for: .milliseconds(250))
+        XCTAssertFalse(commands.contains { $0.contains("set sound volume") && $0.contains("\"Music\"") },
+                       "a queued volume change must not land on the app that lost playback")
+    }
+
+    @MainActor
     func testPlayingAppWinsWhenBothPlayersRun() {
         var states = ["Spotify": "paused", "Music": "playing"]
         let player = NowPlayingService(automaticallyPoll: false, playersProvider: { ["Spotify", "Music"] }, scriptExecutor: { script, done in

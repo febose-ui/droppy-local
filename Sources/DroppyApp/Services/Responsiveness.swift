@@ -169,3 +169,46 @@ private struct UncheckedWork: @unchecked Sendable {
     let work: @MainActor () -> Void
     init(_ work: @escaping @MainActor () -> Void) { self.work = work }
 }
+
+/// Runs a synchronous system call (Core Audio enumeration, `CGWindowList`, a
+/// SQLite read) on a utility task instead of on the main actor. A view can be
+/// created or re-rendered while a load is still in flight, so every load takes
+/// a ticket: a result is published only while its ticket is still current and
+/// a newer load has not superseded it.
+///
+/// The work and the current-ticket check are injected; the tests drive a
+/// suspended loader to prove the caller's actor stays free and that a late
+/// result is discarded.
+final class OffMainValueLoader<Value: Sendable>: @unchecked Sendable {
+    private let load: @Sendable () -> Value
+    private let lock = NSLock()
+    private var generation: UInt64 = 0
+
+    init(load: @escaping @Sendable () -> Value) { self.load = load }
+
+    /// Starts a load and returns its ticket. Call `resolved(_:)` with it.
+    @discardableResult
+    func loadFresh() -> UInt64 {
+        lock.lock()
+        defer { lock.unlock() }
+        generation &+= 1
+        return generation
+    }
+
+    /// Waits for the value requested by `ticket` and returns it. Returns nil
+    /// when a newer load has begun, so the caller must not overwrite its state
+    /// with a stale result. The caller resumes on whichever actor awaited it.
+    func resolved(_ ticket: UInt64) async -> Value? {
+        let work = load
+        let value = await Task.detached(priority: .utility) { work() }.value
+        let current = lock.withLock { generation == ticket }
+        return current ? value : nil
+    }
+
+    /// Runs a synchronous side effect off main (for example switching the
+    /// default output device), then starts a fresh load for the updated value.
+    func performAndReload(_ work: @escaping @Sendable () -> Void) async -> Value? {
+        await Task.detached(priority: .utility) { work() }.value
+        return await resolved(loadFresh())
+    }
+}

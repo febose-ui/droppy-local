@@ -1,5 +1,53 @@
 # Release notes
 
+## 2026-11-17
+
+### Fixes
+
+- Dropping several files on Clips or the Basket now keeps the order you dropped them in, and repeated files no longer shift position.
+- Dropping several pieces of text into a note now keeps all of them in one note instead of losing some when items load out of order.
+- Importing an old notes export where two notes share the same ID no longer makes one overwrite the other.
+- A note typed with an invalid time such as "5:99pm" is rejected instead of being silently changed to a different time.
+- A note like "film tonight 8:30" now reads the bare number as 20:30; an explicit "8pm" still means 8pm.
+- If a launch folder's name contains shell characters such as `$()` or backticks, the diagnostic quotes it as text instead of trying to run it.
+- A checkpoint whose first file name starts with a space keeps that exact name.
+- A malformed saved shortcut (negative, oversized or broken parts) can no longer crash the app when it registers.
+- Turning Stocks & Crypto off while a quote request is still running clears the loading state at once and ignores the late reply.
+- If stock quotes load but crypto fails, or a quote comes back empty, the quotes you do have stay visible with a note that something is missing instead of a made-up price.
+- A quote field that is a boolean or an out-of-range number is rejected instead of being shown as a price.
+- Clearing the Basket while a protected copy is queued or in progress no longer lets that copy reappear; duplicate and failed copies are cleaned up.
+- A clip from a synced Mac whose timestamp is older than expected (for example after a clock change) is imported once instead of being hidden forever or re-offered on every sync.
+- If Spotify or Music takes over playback within the short volume-debounce window, the queued volume change is dropped instead of going to the app that lost playback.
+- An instruction queued for an agent that then asks for approval is recorded once instead of twice.
+- Clicking a button inside an open note no longer closes the island by making it lose focus.
+
+### Improvements
+
+- Agents rows now have a "Needs a look" section for stuck or failed agents, and a brief burst of work at the end of a long-idle agent no longer gets announced as "done".
+- Approval keys stay inert while a detail sheet (session, launch or hand-off) is open, so closing the sheet cannot accidentally deny a request.
+- Only the copy of the app that owns your history writes it at quit, so a second launch can no longer clear the running copy's data.
+- Downloads still in progress are ignored by tracked folders, so a file is reported once, under its final name.
+- A hidden island (hidden in an app or on an external display) no longer intercepts clicks.
+- Playing Next keeps the right artwork when the playlist or the track at a position changes.
+
+### Diagnostics
+
+- A debug-only, opt-in trigger can time island opens along the same path the ⇧⌘D shortcut uses. In a scripted 50-open run the median open was 0.22 ms and the 95th percentile 0.41 ms (first open 97.6 ms); this measures main-thread response, not a visible frame.
+- The opt-in stall sampler caught one startup stall (~0.96 s, one-off dyld/SwiftUI warm-up) and one compositing stall (~0.24 s); a short scripted probe window added no new stalls (647 main-loop turns before and after).
+
+### Known limits
+
+- Physical drag between apps, real global hotkey presses, VoiceOver speech, Screen Recording and permission prompts, and signing/notarization are owner-checked only and were not exercised here. These are ad-hoc-signed local builds; Developer ID signing, notarization and automatic updates are not configured.
+
+### Evening
+
+- Opening the Audio Control and DockDoor details in Settings no longer reads Core Audio or the window list on the main thread, and the island's Home page no longer re-reads the sound output every time it redraws.
+- The Lock screen switch in the Settings toolbar is now greyed out and marked Coming later, because nothing uses it yet. Audio output switching works; per-app volume and Wi-Fi network names stay Coming later.
+- A homework item you ticked off stays ticked when the school timetable reloads, even if the timetable entry has no ID of its own.
+- Going back to the week already on screen while a different week is still loading no longer swaps in the wrong week's events.
+- A stuck agent row now says how long the agent has actually been quiet.
+- Re-measured island opens on the installed build: 100 scripted opens, 95th percentile 1.7 ms to open and 9 ms until the first frame is committed; the very first (cold) open took 143 ms / 209 ms.
+
 ## Unreleased — after 1.0.0
 
 - Turning off clipboard sync cancels queued work and ignores old downloads. A file write already in progress can still finish.

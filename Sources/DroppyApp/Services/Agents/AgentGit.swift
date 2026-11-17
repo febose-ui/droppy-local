@@ -12,7 +12,7 @@ enum AgentGit {
     }
 
     @discardableResult
-    static func run(_ arguments: [String], in folder: String, environment: [String: String] = [:]) -> Result {
+    static func run(_ arguments: [String], in folder: String, environment: [String: String] = [:], trimOutput: Bool = true) -> Result {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
         process.arguments = ["-C", folder] + arguments
@@ -27,7 +27,8 @@ enum AgentGit {
         guard (try? process.run()) != nil else { return Result(status: -1, output: "") }
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        return Result(status: process.terminationStatus, output: String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+        let text = String(decoding: data, as: UTF8.self)
+        return Result(status: process.terminationStatus, output: trimOutput ? text.trimmingCharacters(in: .whitespacesAndNewlines) : text)
     }
 
     /// The repository's top folder, or nil when `folder` isn't in one.
@@ -137,7 +138,7 @@ enum AgentCheckpoints {
     }
 
     static func files(in commit: String, repo: String) -> [String] {
-        let result = AgentGit.run(["ls-tree", "-r", "--name-only", "-z", commit], in: repo)
+        let result = AgentGit.run(["ls-tree", "-r", "--name-only", "-z", commit], in: repo, trimOutput: false)
         return result.ok ? result.output.split(separator: "\0").map(String.init) : []
     }
 }

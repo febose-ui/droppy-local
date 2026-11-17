@@ -11,13 +11,23 @@ quits or installs anything. Each notification goes through the app's real hotkey
 callback (performShortcut(.toggleIsland)); because that is a toggle, the script
 alternates open/close and keeps going until it has observed `count` opens.
 
+Two opt-in stop signals are timed, both paired to the same `open-trigger`:
+  * island-opened          — end of NotchPanel.setExpanded(true)
+  * island-open-committed  — the next main run-loop turn, after SwiftUI has
+                             laid out/committed the first frame
+Both series get their own n/min/p50/p95/max. The committed series is the closer
+proxy for time-to-first-frame; opened stays comparable with earlier runs.
+
 Usage:
     python3 -I scripts/probe-open-latency.py <base> [--count 50] [--interval 0.25] \
         [--poster PATH] [--parse-only]
+    python3 -I scripts/probe-open-latency.py --self-test
 
-`--parse-only` skips posting and just re-parses an existing log. A JSON summary
-is written beside the log as <base>.open-latency.json (never into docs/, which
-another lane owns). See docs/open-latency.md for the method and limits.
+`--parse-only` skips posting and just re-parses an existing log. `--self-test`
+exercises the pure pairing/percentile maths on synthetic events (no app, no
+posting, no log needed). A JSON summary is written beside the log as
+<base>.open-latency.json (never into docs/, which another lane owns). See
+docs/open-latency.md for the method, the pure parser maths and the limits.
 """
 import argparse
 import json
@@ -33,8 +43,9 @@ from datetime import datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 POSTER_SOURCE = os.path.join(HERE, "probe-open-latency-post.c")
 NOTIFY_NAME = "droppy.probeOpenIsland"
-OPEN_EVENT = "island-opened"
 TRIGGER_EVENT = "open-trigger"
+OPEN_EVENT = "island-opened"
+COMMITTED_EVENT = "island-open-committed"
 PAIR_WINDOW_S = 5.0
 
 
@@ -63,12 +74,26 @@ def count_toggles(events):
                if e.get("event") == "shortcut" and e.get("fields", {}).get("action") == "toggleIsland")
 
 
-def pair_latencies_ms(events):
-    """Pair each island-opened with the nearest preceding open-trigger.
+def pair_latencies_ms(events, stop_event=OPEN_EVENT):
+    """Pure: pair each `stop_event` with the nearest preceding open-trigger.
 
-    A trigger that toggled the island CLOSED emits no island-opened; the next
-    trigger simply replaces it, so only real opens are paired. Events keep call
-    order because ValidationRecorder writes on one serial queue.
+    Works for both stop signals without changing the rule. A trigger that
+    toggled the island CLOSED emits no stop event; the next trigger simply
+    replaces it, so only real opens are paired. Events keep call order because
+    ValidationRecorder writes on one serial queue.
+
+    For `island-open-committed` this is still the right trigger: the committed
+    event follows its `island-opened` by one main run-loop turn (~16 ms), while
+    the next trigger is at least one `--interval` (0.25 s) away. No trigger can
+    land between an open and its commit at the supported cadence.
+
+    The maths (used by `--self-test` and documented in docs/open-latency.md):
+      last_trigger = None
+      for event in call order:
+        if event is open-trigger: last_trigger = event.time
+        elif event is stop_event:
+          if 0 <= event.time - last_trigger < PAIR_WINDOW_S: emit difference
+          last_trigger = None
     """
     latencies = []
     last_trigger = None
@@ -77,7 +102,7 @@ def pair_latencies_ms(events):
         when = float(e.get("time", 0))
         if kind == TRIGGER_EVENT:
             last_trigger = when
-        elif kind == OPEN_EVENT:
+        elif kind == stop_event:
             if last_trigger is not None and 0 <= when - last_trigger < PAIR_WINDOW_S:
                 latencies.append((when - last_trigger) * 1000.0)
             last_trigger = None
@@ -101,7 +126,7 @@ def percentile(values, fraction):
 
 def summarize(latencies):
     if not latencies:
-        return {"n": 0, "note": "no trigger/island-opened pairs in this log"}
+        return {"n": 0, "note": "no trigger/stop-signal pairs in this log"}
     return {
         "n": len(latencies),
         "min_ms": round(min(latencies), 2),
@@ -113,6 +138,51 @@ def summarize(latencies):
         "passes_target": percentile(latencies, 0.95) < 100,
         "values_ms": [round(v, 2) for v in latencies],
     }
+
+
+def self_test():
+    """Pure checks of the pairing/percentile maths. No app, post or log needed.
+
+    Returns the names of the checks passed; raises AssertionError on failure so
+    `--self-test` exits non-zero. Kept here (rather than in a thrown-away block)
+    so the doc can point at the exact functions the probe uses in production.
+    """
+    def ev(kind, when):
+        return {"event": kind, "time": when}
+
+    # open, close (no stop), open: two paired opens, close trigger ignored.
+    events = [
+        ev(TRIGGER_EVENT, 100.0),
+        ev(OPEN_EVENT, 100.2),
+        ev(COMMITTED_EVENT, 100.23),
+        ev(TRIGGER_EVENT, 100.5),          # close — emits neither stop event
+        ev(TRIGGER_EVENT, 100.8),
+        ev(OPEN_EVENT, 101.1),             # +300 ms
+        ev(COMMITTED_EVENT, 101.14),       # +340 ms
+    ]
+    opened = pair_latencies_ms(events, OPEN_EVENT)
+    committed = pair_latencies_ms(events, COMMITTED_EVENT)
+    assert len(opened) == 2, opened
+    assert len(committed) == 2, committed
+    assert all(abs(a - b) < 1e-6 for a, b in zip(opened, [200.0, 300.0])), opened
+    assert all(abs(a - b) < 1e-6 for a, b in zip(committed, [230.0, 340.0])), committed
+
+    # A stop event with no preceding trigger, or beyond the window, is ignored.
+    assert pair_latencies_ms([ev(OPEN_EVENT, 1.0)]) == []
+    assert pair_latencies_ms([ev(TRIGGER_EVENT, 0.0), ev(OPEN_EVENT, 9.0)]) == []
+
+    # Linear-interpolated percentile (numpy default convention).
+    assert percentile([], 0.5) is None
+    assert percentile([7.0], 0.95) == 7.0
+    assert percentile([0.0, 10.0, 20.0, 30.0], 0.50) == 15.0
+    assert percentile([0.0, 10.0, 20.0, 30.0], 0.25) == 7.5
+    assert abs(percentile([0.0, 10.0, 20.0, 30.0], 0.95) - 28.5) < 1e-9
+
+    stats = summarize([1.0, 2.0, 3.0, 4.0])
+    assert stats["n"] == 4 and stats["min_ms"] == 1.0 and stats["max_ms"] == 4.0
+    assert stats["p50_ms"] == 2.5 and stats["p95_ms"] == 3.85
+    return ["pair-open", "pair-committed", "no-trigger", "pair-window",
+            "percentile", "summarize"]
 
 
 def build_poster(destination):
@@ -152,13 +222,27 @@ def drive(base, count, interval, poster, log_path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("base", help="validation-log base used by the running app")
+    parser.add_argument("base", nargs="?", help="validation-log base used by the running app")
     parser.add_argument("--count", type=int, default=50, help="number of opens to collect (default 50)")
     parser.add_argument("--interval", type=float, default=0.25, help="seconds between trigger posts")
     parser.add_argument("--poster", help="path to a compiled probe-open-latency-post helper")
     parser.add_argument("--parse-only", action="store_true", help="do not post; just parse the log")
+    parser.add_argument("--self-test", action="store_true",
+                        help="check the pure pairing/percentile maths on synthetic data, then exit")
     args = parser.parse_args()
 
+    if args.self_test:
+        try:
+            checks = self_test()
+        except AssertionError as exc:
+            print(f"self-test FAILED: {exc}", file=sys.stderr)
+            return 1
+        print("self-test passed: " + ", ".join(checks))
+        return 0
+
+    if not args.base:
+        print("a validation-log base is required unless --self-test is given", file=sys.stderr)
+        return 2
     if args.count < 1 or args.count > 1000:
         print("--count must be 1..1000", file=sys.stderr)
         return 2
@@ -180,8 +264,16 @@ def main():
         posts = drive(args.base, args.count, args.interval, poster, log_path)
 
     events = read_events(log_path)
-    latencies = pair_latencies_ms(events)
-    summary = summarize(latencies)
+    opened_latencies = pair_latencies_ms(events, OPEN_EVENT)
+    committed_latencies = pair_latencies_ms(events, COMMITTED_EVENT)
+    summary = summarize(opened_latencies)
+    committed = summarize(committed_latencies)
+    # Flat opened keys stay for compatibility with earlier runs. The committed
+    # series is nested and also mirrored as committed_* for easy table filling.
+    summary["committed"] = committed
+    for key in ("n", "min_ms", "p50_ms", "p95_ms", "max_ms", "mean_ms", "values_ms"):
+        if key in committed:
+            summary["committed_" + key] = committed[key]
     summary.update({
         "label": os.path.basename(args.base),
         "source": os.path.basename(log_path),
@@ -189,8 +281,11 @@ def main():
         "trigger_posts": posts,
         "island_opened_events": count_opened(events),
         "scope": ("Latency is measured inside the app, from receiving the trigger to "
-                  "recording island-opened; IPC transit and visible frame time are "
-                  "not included. No shortcut key, mouse or keyboard was driven."),
+                  "each stop signal. island-opened ends setExpanded(true); "
+                  "island-open-committed is the next main run-loop turn, after "
+                  "SwiftUI's first-frame layout/commit. IPC transit and window-server "
+                  "compositing are not included. No shortcut key, mouse or keyboard "
+                  "was driven."),
     })
 
     out_path = args.base + ".open-latency.json"
@@ -199,10 +294,16 @@ def main():
         handle.write("\n")
 
     print(f"island opens: {summary.get('n', 0)}  (trigger posts: {posts})")
-    print(f"p50 {summary.get('p50_ms', 'n/a')} ms   p95 {summary.get('p95_ms', 'n/a')} ms   "
+    print(f"trigger -> island-opened:          n={summary.get('n', 0)}  "
+          f"p50 {summary.get('p50_ms', 'n/a')} ms   p95 {summary.get('p95_ms', 'n/a')} ms   "
           f"min {summary.get('min_ms', 'n/a')} ms   max {summary.get('max_ms', 'n/a')} ms")
+    print(f"trigger -> island-open-committed:  n={committed.get('n', 0)}  "
+          f"p50 {committed.get('p50_ms', 'n/a')} ms   p95 {committed.get('p95_ms', 'n/a')} ms   "
+          f"min {committed.get('min_ms', 'n/a')} ms   max {committed.get('max_ms', 'n/a')} ms")
     if "passes_target" in summary:
-        print("p95 < 100 ms target: " + ("PASS" if summary["passes_target"] else "FAIL"))
+        print("island-opened p95 < 100 ms target: " + ("PASS" if summary["passes_target"] else "FAIL"))
+    if "passes_target" in committed:
+        print("island-open-committed p95 < 100 ms target: " + ("PASS" if committed["passes_target"] else "FAIL"))
     print(f"wrote {out_path}")
     return 0
 

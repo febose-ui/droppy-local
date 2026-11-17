@@ -13,7 +13,11 @@ final class ClipboardSync {
     nonisolated static let enabledKey = "settings.clipboard.icloudSync"
     private static let machineKey = "clipboard.sync.machineID"
     private static let mergedKey = "clipboard.sync.merged"
-    static let maximumShared = 200
+    /// A timestamp watermark alone hides a genuinely new clip whose date is
+    /// older than everything seen so far (a clock step or a rewritten file).
+    /// Each peer file also keeps the identities already imported from it.
+    private static let seenKey = "clipboard.sync.seen"
+    nonisolated static let maximumShared = 200
 
     struct SharedClip: Codable, Equatable, Sendable {
         var text: String
@@ -120,43 +124,61 @@ final class ClipboardSync {
         let own = "\(machineID).json"
         let folder = self.folder
         let merged = defaults.dictionary(forKey: Self.mergedKey) as? [String: Double] ?? [:]
+        let seen = defaults.dictionary(forKey: Self.seenKey) as? [String: [String]] ?? [:]
         let epoch = epoch
         let storage = storage
         let task = Task { [weak self] in
-            let (incoming, updated) = await storage.read(in: folder, excluding: own, mergedUpTo: merged)
+            let (incoming, updated, updatedSeen) = await storage.read(in: folder, excluding: own, mergedUpTo: merged, seenUpTo: seen)
             guard !Task.isCancelled else { return }
-            self?.finishMerge(incoming, updated, epoch: epoch, into: clipboard)
+            self?.finishMerge(incoming, updated, updatedSeen, epoch: epoch, into: clipboard)
         }
         mergeTask = task
         return task
     }
 
-    private func finishMerge(_ incoming: [SharedClip], _ merged: [String: Double], epoch: UUID, into clipboard: ClipboardService) {
+    private func finishMerge(_ incoming: [SharedClip], _ merged: [String: Double], _ seen: [String: [String]], epoch: UUID, into clipboard: ClipboardService) {
         guard isEnabled, epoch == self.epoch else { return }
         mergeTask = nil
-        let previous = defaults.dictionary(forKey: Self.mergedKey) as? [String: Double] ?? [:]
-        var updated = previous
-        for (file, date) in merged { updated[file] = max(updated[file] ?? 0, date) }
+        let previousMerged = defaults.dictionary(forKey: Self.mergedKey) as? [String: Double] ?? [:]
+        var updatedMerged = previousMerged
+        for (file, date) in merged { updatedMerged[file] = max(updatedMerged[file] ?? 0, date) }
         // Merges run every minute; an unchanged watermark must not rewrite the preference file.
-        if updated != previous { defaults.set(updated, forKey: Self.mergedKey) }
+        if updatedMerged != previousMerged { defaults.set(updatedMerged, forKey: Self.mergedKey) }
+        let previousSeen = defaults.dictionary(forKey: Self.seenKey) as? [String: [String]] ?? [:]
+        if seen != previousSeen { defaults.set(seen, forKey: Self.seenKey) }
         guard !incoming.isEmpty else { return }
         clipboard.importTexts(incoming.sorted { $0.date > $1.date }.map(\.text), detail: "From another Mac")
     }
 
-    nonisolated static func readOthers(in folder: URL, excluding own: String, mergedUpTo merged: [String: Double]) -> ([SharedClip], [String: Double]) {
+    /// Clip identity is its text plus the time it was copied, so a clip that
+    /// appears later with an older date is still recognised as new.
+    nonisolated private static func identity(of clip: SharedClip) -> String {
+        "\(Int((clip.date.timeIntervalSince1970 * 1000).rounded()))|\(clip.text)"
+    }
+
+    nonisolated static func readOthers(in folder: URL, excluding own: String, mergedUpTo merged: [String: Double],
+                                       seenUpTo seen: [String: [String]]) -> ([SharedClip], [String: Double], [String: [String]]) {
         var merged = merged
+        var seen = seen
         var incoming: [SharedClip] = []
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         for file in files where file.pathExtension == "json" && file.lastPathComponent != own {
             guard let data = try? Data(contentsOf: file),
                   let clips = try? JSONDecoder().decode([SharedClip].self, from: data) else { continue }
-            let since = merged[file.lastPathComponent] ?? 0
-            incoming += clips.filter { $0.date.timeIntervalSince1970 > since }
+            let name = file.lastPathComponent
+            let known = Set(seen[name] ?? [])
+            let identities = Set(clips.map(identity(of:)))
+            incoming += clips.filter { !known.contains(identity(of: $0)) }
+            // Only identities still in the peer's file can come back, so keep exactly
+            // those: a capped union could evict a clock-stepped clip and re-offer it.
+            seen[name] = identities.sorted()
+            // The watermark stays for older installs and diagnostics, but it no
+            // longer decides what is new — the identity set does.
             if let newest = clips.map(\.date.timeIntervalSince1970).max() {
-                merged[file.lastPathComponent] = max(since, newest)
+                merged[name] = max(merged[name] ?? 0, newest)
             }
         }
-        return (incoming, merged)
+        return (incoming, merged, seen)
     }
 }
 
@@ -165,7 +187,8 @@ final class ClipboardSync {
 /// overlap or run on the UI executor. Cancellation prevents queued operations.
 protocol ClipboardSyncStorage: Sendable {
     func write(_ clips: [ClipboardSync.SharedClip], to url: URL) async
-    func read(in folder: URL, excluding own: String, mergedUpTo: [String: Double]) async -> ([ClipboardSync.SharedClip], [String: Double])
+    func read(in folder: URL, excluding own: String, mergedUpTo: [String: Double],
+              seenUpTo: [String: [String]]) async -> ([ClipboardSync.SharedClip], [String: Double], [String: [String]])
 }
 
 actor ClipboardSyncFileStorage: ClipboardSyncStorage {
@@ -177,8 +200,9 @@ actor ClipboardSyncFileStorage: ClipboardSyncStorage {
         try? data.write(to: url, options: .atomic)
     }
 
-    func read(in folder: URL, excluding own: String, mergedUpTo: [String: Double]) -> ([ClipboardSync.SharedClip], [String: Double]) {
-        guard !Task.isCancelled else { return ([], mergedUpTo) }
-        return ClipboardSync.readOthers(in: folder, excluding: own, mergedUpTo: mergedUpTo)
+    func read(in folder: URL, excluding own: String, mergedUpTo: [String: Double],
+              seenUpTo: [String: [String]]) -> ([ClipboardSync.SharedClip], [String: Double], [String: [String]]) {
+        guard !Task.isCancelled else { return ([], mergedUpTo, seenUpTo) }
+        return ClipboardSync.readOthers(in: folder, excluding: own, mergedUpTo: mergedUpTo, seenUpTo: seenUpTo)
     }
 }

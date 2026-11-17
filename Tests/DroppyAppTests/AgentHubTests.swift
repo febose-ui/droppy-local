@@ -116,6 +116,19 @@ final class AgentHubTests: XCTestCase {
         XCTAssertEqual(hub.sessions["s1"]?.steps.map(\.kind), [.read, .read, .steered])
     }
 
+    func testQueuedSteerDeliveredByAnApprovalIsRecordedOnce() {
+        let hub = hub()
+        let base = AgentTelemetry(agentId: "s1", agentType: .claude, repoPath: "/r", state: .running, event: "PostToolUse", tool: "Read", files: ["/r/a.swift"])
+        hub.handle(.telemetry(base), connection: nil)
+        hub.steer("s1", text: "stop after tests")
+        XCTAssertEqual(hub.receipts["s1"]?.status, .queued)
+        hub.handle(.approvalRequest(request("rm -rf build")), connection: nil)
+        let steps = hub.sessions["s1"]?.steps ?? []
+        XCTAssertEqual(steps.filter { $0.kind == .steered }.count, 1, "takeSteer already records the instruction")
+        XCTAssertEqual(steps.first(where: { $0.kind == .steered })?.text, "You: stop after tests")
+        XCTAssertEqual(hub.sessions["s1"]?.stepIns, 1)
+    }
+
     func testTelemetryBuildsReplayCommitsAndOverlaps() {
         var clock = Date(timeIntervalSince1970: 1_000_000)
         let hub = AgentHub(defaults: TestDefaults.make().defaults, now: { clock })

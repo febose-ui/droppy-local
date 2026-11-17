@@ -245,7 +245,22 @@ final class NotchPanel: NSPanel {
             installOutsideClickMonitor()
             // Opt-in only: a validation log can now time an open against the
             // preceding shortcut without changing normal-launch behaviour.
-            ValidationRecorder.event("island-opened", fields: ["display": String(displayID)])
+            ValidationRecorder.islandOpened(display: displayID)
+            // A second stop signal once this turn's Core Animation transaction
+            // (the first frame of the open) has been committed. A main-queue block
+            // can run before that commit in the same run-loop pass, so use a
+            // one-shot beforeWaiting observer ordered after Core Animation's
+            // commit observer (order 2,000,000). Gated on the log env: a normal
+            // launch adds no observer.
+            if ValidationRecorder.isEnabled {
+                let display = displayID
+                let observer = CFRunLoopObserverCreateWithHandler(
+                    kCFAllocatorDefault, CFRunLoopActivity.beforeWaiting.rawValue, false, 2_000_001
+                ) { _, _ in
+                    ValidationRecorder.islandOpenCommitted(display: display)
+                }
+                CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+            }
         } else {
             NotchFocus.isClosed = true
             waitingForPointerUntil = nil

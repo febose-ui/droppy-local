@@ -60,6 +60,9 @@ actor TimetableSource {
         formatter.dateFormat = "yyyy-MM-dd HH:mm"
 
         var loaded: [CalendarEntry] = []
+        // Two identical id-less slots would derive the same id; number repeats
+        // in store order so each stays unique and stable across reads.
+        var derivedCounts: [String: Int] = [:]
         for item in parsed {
             guard let date = item["date"] as? String,
                   let startTime = item["startTime"] as? String,
@@ -74,7 +77,7 @@ actor TimetableSource {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
 
             loaded.append(CalendarEntry(
-                id: item["id"] as? String ?? UUID().uuidString,
+                id: Self.unique(Self.stableID(item, date: date, startTime: startTime, category: category), counts: &derivedCounts),
                 title: clean(title),
                 start: start,
                 end: end,
@@ -109,6 +112,24 @@ actor TimetableSource {
                     && $0.start < end
             }
             .sorted { $0.start < $1.start }
+    }
+
+    private static func unique(_ id: String, counts: inout [String: Int]) -> String {
+        let seen = counts[id, default: 0]
+        counts[id] = seen + 1
+        return seen == 0 ? id : "\(id)#\(seen + 1)"
+    }
+
+    /// An entry without an id from StudyEnhanced must still have the same
+    /// identity on every read: `completedHomework` is keyed by that id, so a
+    /// fresh UUID each time (the load repeats every 20s) would silently lose
+    /// every tick-off. Prefer the store's id when it has one; otherwise derive
+    /// one from the fields that identify the timetable slot.
+    private static func stableID(_ item: [String: Any], date: String, startTime: String, category: String) -> String {
+        if let id = item["id"] as? String, !id.isEmpty { return id }
+        let title = (item["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let endTime = item["endTime"] as? String ?? ""
+        return "sch-\(date)-\(startTime)-\(endTime)-\(category)-\(title)"
     }
 
     /// Canvas files timetabled support lessons ("Mathematics support lesson",

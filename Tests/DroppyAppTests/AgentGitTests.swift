@@ -63,6 +63,16 @@ final class AgentGitTests: XCTestCase {
         XCTAssertTrue(AgentCheckpoints.files(in: safety.commit, repo: safety.repo).contains("src/new.swift"), "the undo can be undone")
     }
 
+    func testCheckpointKeepsLeadingWhitespaceInFileNames() throws {
+        try write(" leading.txt", "before")
+        let checkpoint = try XCTUnwrap(AgentCheckpoints.take(in: repo.path, label: "Whitespace"))
+        XCTAssertTrue(AgentCheckpoints.files(in: checkpoint.commit, repo: checkpoint.repo).contains(" leading.txt"))
+        try write("  added.txt", "after")
+        _ = try XCTUnwrap(AgentCheckpoints.restore(checkpoint))
+        XCTAssertEqual(read(" leading.txt"), "before")
+        XCTAssertNil(read("  added.txt"))
+    }
+
     func testDiscardRemovesTheRefAndOutsideARepoThereIsNoCheckpoint() throws {
         let checkpoint = try XCTUnwrap(AgentCheckpoints.take(in: repo.appendingPathComponent("src").path, label: "Before: ls"))
         XCTAssertEqual(checkpoint.repo, AgentGit.topLevel(repo.path))

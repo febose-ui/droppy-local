@@ -68,7 +68,7 @@ enum AgentTerminalLauncher {
         """
         #!/bin/zsh -l
         rm -f -- "$0"
-        cd -- \(shellQuote(folder)) || { echo "Droppy: can't open \(folder.replacingOccurrences(of: "\"", with: ""))"; exit 1; }
+        cd -- \(shellQuote(folder)) || { echo \(shellQuote("Droppy: can't open " + folder)); exit 1; }
         exec \(([cli] + arguments).map(shellQuote).joined(separator: " "))
 
         """

@@ -478,3 +478,29 @@
 ### 2026-11-11 19:51 — Claude (remove Ask; stopped, claim released)
 - Owner: "get rid of ask". Removed the Ask tab, Services/Ask, IslandAskView, Ask settings, the Hold to talk shortcut and AskTests; HotKeyCenter/ShortcutCenter are identical to before hold-to-talk. Pager: Agents | Home | Schedule, Homework, Notes, Clips.
 - Left on the Mac: any Anthropic key saved earlier stays in the login Keychain (service local.febose.droppy.anthropic) and the ask.* preferences stay unused.
+
+
+### 2026-11-17 12:56 — Codex: broad native bug audit (stopped; claim released)
+- Fixed 11 groups of confirmed defects: Clips/Basket drop order, Notes text/order loss, duplicate legacy note IDs, invalid minute parsing, shell evaluation in missing-folder errors, whitespace checkpoint names, malformed-shortcut crashes, market cancellation/loading, partial-market errors, invalid market numbers, and pending/duplicate Basket copy cleanup. Details and exact files/tests: docs/bug-audit-2026-11-17.md. No commit, push, install or live input.
+- Verified: baseline 340 tests; final debug/release **350 tests each, 1 opt-in benchmark skipped, 0 failures**, no compiler warnings. Focused 40/40; strengthened market parser assertions 3/3 in both configurations. 10 shell + 3 Python syntax checks, release bundle and strict signature, git diff --check passed. Logs: build/bug-audit-*.log.
+- Limits: repository-wide risk scan and targeted source review, not exhaustive line-by-line proof; physical drag/hotkeys, hardware display/sleep, VoiceOver and permission prompts remain unverified. Release artifact: build/Droppy Local.app.
+
+### 2026-11-17 16:50 — follow-on bug rounds (stopped; claim released)
+- Fixed five more confirmed defects on top of the audit: "tonight" + bare time evening hint in Notes; ClipboardSync watermark hiding older-but-new clips (now identity-based via `clipboard.sync.seen`); volume debounce commanding a stale player; a queued steer logged twice by AgentHub; and the `??`/`||` precedence that let an open note lose the island. Exact files/tests and a Swift 6 warning fix: docs/bug-audit-2026-11-17.md.
+- Verified after edits stopped: debug and release **354 tests each, 1 opt-in benchmark skipped, 0 failures**; release bundle, strict signature and git diff --check passed. No commit, push, install or live pointer/keyboard input. Fixtures and injected executors only; live iCloud sync, clock steps and player switches not exercised.
+
+### 2026-11-17 — Lane e: docs for today's shipped work
+- Added a dated 2026-11-17 entry to `docs/CHANGELOG.md`: all 16 bug-audit fixes as one plain trigger/result line each, six user-facing improvements, two sourced diagnostics results, and a Known limits line. Did not repeat the existing "Unreleased — after 1.0.0" lines.
+- Sourced fixes/limits from `docs/bug-audit-2026-11-17.md` and the six branch commit messages; numbers from today's board entries plus `docs/hang-analysis.md` and `docs/open-latency.md`; feature scope from `docs/droplet-features.md`, `docs/product-cleanup.md` and `docs/drop-automation.md`.
+- Left the `<!-- lead: evening lanes a–d results -->` placeholder in the new entry for tonight's lane results.
+- Files touched: `docs/CHANGELOG.md` and this board only. No build, test, script, app launch or install run; nothing outside the worktree written.
+- Left for the lead: fill the placeholder with lanes a–d results, test counts, the PR link and the install note.
+
+### 2026-11-17 21:33 — Lead: audit fixes + evening lanes integrated, PR #5, installed (stopped; claims released)
+- Audit diff split into 6 commits on `fix/bug-audit-2026-11-17` (Notes, Agents, Clips/Basket/shortcuts, Market, ClipboardSync/volume, docs). Lead addition: ClipboardSync seen set = the peer file's identities (a capped union could re-offer a clock-stepped clip every merge) + test.
+- Five **Hy4 Flash** lanes (opencode-go/hy4-flash-free, variant high; no Hy3 fallback needed), worktrees, no builds: a `bb1af31` Droplet Audio/DockDoor reads off main; b `1cd33a7` `island-open-committed` signal + dual-series probe; c `3f3af63` Lock screen toolbar switch disabled/Coming later + control audit; d `1fcdd22` stable timetable IDs, stale calendar refresh, stuck-row age; e `0648b96` CHANGELOG + handoff.
+- Lead fixes: lane a compile errors (CoreAudio import, NSLock in async, test helper); Home page output `@State` default/onAppear Core Audio reads moved off main; committed signal now a post-CA-commit `beforeWaiting` observer (main.async could fire pre-commit); probe self-test float compare; repeated derived timetable IDs numbered.
+- Verified: `swift test` and `swift test -c release` **371 tests, 1 skipped, 0 failures**, no warnings; `scripts/bundle.sh`, strict codesign, `git diff --check`, probe `--self-test`, script syntax checks passed. No CI workflow exists in the repo; merged on local checks.
+- Installed: backup `backups/Droppy Local.backup-20261117-2130.app` (ignored), graceful quit, ditto, binary matches build, signature OK, relaunched normally. 100 probe opens: opened p95 1.67 ms, committed p95 9.03 ms, cold first open 143/209 ms. Snapshots (Notes/Clips/Home) render; isolated Basket fixture stored 4 files in order; no new crash reports.
+- Open (unconfirmed, from lane d): AgentHub steer id case-sensitivity, queued steers kept after a stale session drops, LapBoard.slice hash attribution after trim, TimetableSource caches a failed read 20 s. Owner-only: physical drag, real hotkeys, VoiceOver, Screen Recording/permission prompts (incl. Location for Wi-Fi names), signing/notarization.
+

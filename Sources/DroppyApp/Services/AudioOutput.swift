@@ -4,7 +4,7 @@ import Foundation
 /// Reads and switches the system's default audio output device, for the Music
 /// tab and Now Playing's output button.
 enum AudioOutput {
-    struct Device: Identifiable, Equatable {
+    struct Device: Identifiable, Equatable, Sendable {
         let id: AudioDeviceID
         let name: String
         let transport: UInt32
@@ -30,6 +30,12 @@ enum AudioOutput {
     }
 
     /// Every device that can play sound, in the system's order.
+    /// Output devices and the current one, read on a utility task so a view's
+    /// appearance never waits on Core Audio IPC.
+    static func snapshotOffMain() async -> ([Device], Device?) {
+        await Task.detached(priority: .userInitiated) { (devices(), currentDevice()) }.value
+    }
+
     static func devices() -> [Device] {
         var address = globalAddress(kAudioHardwarePropertyDevices)
         var size: UInt32 = 0

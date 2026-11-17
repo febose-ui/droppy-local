@@ -26,7 +26,7 @@ struct LiveActivitiesPane: View {
                     // The old "Allow…" button had no action and read no network
                     // name. Keep the row, but say plainly that it isn't available.
                     SRow(title: "Wi-Fi network names",
-                         subtitle: "Coming later — network names aren't read in this build",
+                         subtitle: WiFiNameStatus.text(for: .noReaderInThisBuild),
                          help: ComingLater.wifiNetworkNames.detail) {
                         EmptyView()
                     }
