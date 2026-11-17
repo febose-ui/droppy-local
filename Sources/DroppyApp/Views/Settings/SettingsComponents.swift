@@ -135,6 +135,8 @@ struct SInfo: View {
             .font(.system(size: 11))
             .foregroundStyle(SettingsMetrics.tertiary)
             .help(help)
+            .accessibilityLabel("More information")
+            .accessibilityHint(help)
     }
 }
 
@@ -391,6 +393,7 @@ struct SAppList: View {
                                 Image(systemName: "minus.circle.fill").foregroundStyle(SettingsMetrics.secondary)
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(IslandAccessibility.removeItem(kind: "app", name: name(of: id)))
                             .help("Remove \(name(of: id))")
                         }
                     }
@@ -457,6 +460,8 @@ struct SFolderList: View {
                                 Image(systemName: "minus.circle.fill").foregroundStyle(SettingsMetrics.secondary)
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(IslandAccessibility.removeItem(kind: "folder", name: FileManager.default.displayName(atPath: path)))
+                            .help("Remove folder")
                         }
                     }
                 }
@@ -575,6 +580,8 @@ struct SSpeedRow: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(IslandAccessibility.speedLabel(index: index))
+                    .accessibilityAddTraits(speed == index ? .isSelected : [])
                 }
             }
             .background(SettingsMetrics.chip.opacity(0.7), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -675,6 +682,7 @@ struct SThumbRow: View {
                             }
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(selection == choice.id ? .isSelected : [])
                     }
                 }
                 .padding(.vertical, 9)
@@ -709,13 +717,23 @@ struct SBlockRow<Content: View>: View {
 
 struct SToast: View {
     let text: String
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         Text(text)
             .font(.system(size: 12, weight: .medium))
             .padding(.horizontal, 14)
             .frame(height: 30)
-            .background(.ultraThinMaterial, in: Capsule())
+            // Reduce Transparency: a solid chip instead of the frosted material.
+            .background {
+                if reduceTransparency {
+                    Capsule().fill(Color(hex: "#1C1C1E"))
+                } else {
+                    Capsule().fill(.ultraThinMaterial)
+                }
+            }
             .overlay { Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1) }
+            // A toast appears without focus, so VoiceOver would never reach it.
+            .onAppear { AccessibilityNotification.Announcement(text).post() }
     }
 }

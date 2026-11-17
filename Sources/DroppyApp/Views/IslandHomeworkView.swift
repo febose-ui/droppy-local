@@ -61,6 +61,7 @@ struct IslandHomeworkView: View {
             Image(systemName: "plus")
                 .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(DroppyUI.textTertiary)
+                .accessibilityHidden(true)
             TextField("Add a task \u{2014} \u{201C}Essay plan fri #Geography\u{201D}", text: $draft)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
