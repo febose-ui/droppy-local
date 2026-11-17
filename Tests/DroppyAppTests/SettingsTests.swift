@@ -945,4 +945,62 @@ final class SettingsTests: XCTestCase {
         XCTAssertFalse(codexReply.contains("1234567890abcdef"))
         XCTAssertTrue(codexReply.contains("Repository is clean"))
     }
+
+    // MARK: 2026-11-17 evening — dead Settings controls audit
+
+    /// Every control we kept for parity is classified once, with an honest
+    /// reason and a pointer to the reader (or the absence of one).
+    func testDeadControlAuditIsCompleteAndLabelled() {
+        XCTAssertEqual(Set(SettingsControlAudit.controls.map(\.id)).count, SettingsControlAudit.controls.count)
+        for control in SettingsControlAudit.controls {
+            XCTAssertFalse(control.reason.isEmpty, "\(control.id) needs a one-line reason")
+            XCTAssertFalse(control.evidence.isEmpty, "\(control.id) needs a reader/absence citation")
+        }
+        // The three pages/controls still coming later each carry a "Coming
+        // later" notice that names the missing API and says it isn't in the build.
+        let notices = [ComingLater.lockScreen, ComingLater.audioControl, ComingLater.wifiNetworkNames]
+        for notice in notices {
+            XCTAssertEqual(notice.title, "Coming later")
+            XCTAssertTrue(notice.detail.localizedCaseInsensitiveContains("build"))
+            XCTAssertTrue(notice.detail.localizedCaseInsensitiveContains("yet"))
+        }
+    }
+
+    /// The lock screen page and its toolbar switch stay Coming later: no reader
+    /// exists for any lock key. Pin that no default is silently read either.
+    func testLockScreenControlsAndToolbarStayComingLater() {
+        XCTAssertEqual(SettingsControlAudit.state(for: "lockScreen.controls"), .comingLater)
+        XCTAssertEqual(SettingsControlAudit.state(for: "lockScreen.toolbar"), .comingLater)
+        XCTAssertTrue(ComingLater.lockScreen.detail.contains("SkyLight"))
+        let defaults = freshDefaults()
+        for key in ["lock.highAlert", "lock.artwork", "lock.awake", "lock.screensaver", "settings.lock.enabled"] {
+            XCTAssertNil(defaults.object(forKey: key), "\(key) has no reader and no stored value")
+        }
+    }
+
+    /// dd8f864 made the system-output part real on BOTH surfaces. The footnote
+    /// must not claim the whole page is dead while "Use" buttons switch output.
+    func testAudioControlWorksForOutputAndIsComingLaterOnlyForApps() {
+        XCTAssertEqual(SettingsControlAudit.state(for: "audioControl.systemOutput"), .works)
+        XCTAssertEqual(SettingsControlAudit.state(for: "audioControl.perApp"), .comingLater)
+        XCTAssertTrue(SettingsControlAudit.audioDetailAdmitsSystemOutputWorks,
+                      "the footnote must acknowledge the working system output")
+        let evidence = SettingsControlAudit.controls.first { $0.id == "audioControl.systemOutput" }?.evidence ?? ""
+        XCTAssertTrue(evidence.contains("AudioControlDetail"))
+        XCTAssertTrue(evidence.contains("DropletDetailSheet"), "pane and sheet share the one working view")
+    }
+
+    /// The Wi-Fi row's status text is a pure mapping: this build reports the
+    /// no-reader case, never a fabricated network name or a live-looking button.
+    func testWiFiNameStatusTextMapsHonestly() {
+        XCTAssertEqual(WiFiNameStatus.text(for: .noReaderInThisBuild),
+                       "Coming later — network names aren't read in this build")
+        XCTAssertEqual(WiFiNameStatus.text(for: .needsLocationAccess),
+                       "Coming later — allow Location access to read the network name")
+        XCTAssertEqual(WiFiNameStatus.text(for: .showingName("Studio")), "Studio")
+        XCTAssertEqual(SettingsControlAudit.state(for: "wifiNetworkNames"), .comingLater)
+        XCTAssertTrue(ComingLater.wifiNetworkNames.detail.localizedCaseInsensitiveContains("Location"))
+        XCTAssertTrue(ComingLater.wifiNetworkNames.detail.contains("still works"),
+                      "the Wi-Fi on/off alert stays real")
+    }
 }

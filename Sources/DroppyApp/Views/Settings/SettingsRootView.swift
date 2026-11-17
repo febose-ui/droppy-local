@@ -169,7 +169,19 @@ struct SettingsRootView: View {
         case .clipboard:
             Toggle("Clipboard", isOn: Binding(get: { !clipboard.isPaused }, set: { clipboard.isPaused = !$0 }))
                 .labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
-        case .lockScreen: Toggle("Lock screen", isOn: $lockEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
+        case .lockScreen:
+            // No feature reads settings.lock.enabled. Keep the switch visible
+            // for parity, but disable it and say plainly that it is Coming
+            // later rather than offering a control that does nothing.
+            Toggle("Lock screen", isOn: $lockEnabled)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .padding(.horizontal, 6)
+                .disabled(true)
+                .help(ComingLater.lockScreen.detail)
+                .accessibilityLabel("Lock screen — \(ComingLater.lockScreen.title)")
+                .accessibilityHint(ComingLater.lockScreen.detail)
         case .shortcuts:
             Menu {
                 ForEach(["All", "Assigned", "Unassigned"], id: \.self) { option in
