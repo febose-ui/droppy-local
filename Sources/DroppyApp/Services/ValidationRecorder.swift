@@ -5,9 +5,41 @@ import Foundation
 enum ValidationRecorder {
     private static let queue = DispatchQueue(label: "droppy.validation", qos: .utility)
 
+    /// The two stop signals for the open-latency probe. `islandOpenedEvent` is
+    /// recorded at the end of `NotchPanel.setExpanded(true)`; `islandOpenCommittedEvent`
+    /// is recorded after the next main run-loop turn, once SwiftUI has laid out
+    /// and committed the first frame. Both are opt-in (see `isEnabled`).
+    static let islandOpenedEvent = "island-opened"
+    static let islandOpenCommittedEvent = "island-open-committed"
+    static let openTriggerEvent = "open-trigger"
+
+    /// True only when an opt-in validation log is configured. Callers can gate
+    /// even the cost of *scheduling* follow-up work on this; `event` still
+    /// no-ops on its own, so ordinary launches perform no extra work at all.
+    static var isEnabled: Bool {
+        guard let base = ProcessInfo.processInfo.environment["DROPPY_VALIDATION_LOG"], !base.isEmpty else { return false }
+        return true
+    }
+
     static func event(_ name: String, fields: [String: String] = [:]) {
-        guard let base = ProcessInfo.processInfo.environment["DROPPY_VALIDATION_LOG"], !base.isEmpty else { return }
+        guard isEnabled, let base = ProcessInfo.processInfo.environment["DROPPY_VALIDATION_LOG"], !base.isEmpty else { return }
         append(name, fields: fields, to: URL(fileURLWithPath: base + ".events.jsonl"))
+    }
+
+    /// Fields carried by both open stop signals, so each can be attributed to
+    /// the same display. Pure, so the event shape is covered by a unit test.
+    static func islandOpenFields(display: UInt32) -> [String: String] {
+        ["display": String(display)]
+    }
+
+    /// Convenience so the call site keeps the same timestamp semantics: `event`
+    /// captures `Date()` synchronously, then writes on the utility queue.
+    static func islandOpened(display: UInt32) {
+        event(islandOpenedEvent, fields: islandOpenFields(display: display))
+    }
+
+    static func islandOpenCommitted(display: UInt32) {
+        event(islandOpenCommittedEvent, fields: islandOpenFields(display: display))
     }
 
     /// Fields attached to one open-latency probe trigger. Kept as a pure helper
@@ -19,7 +51,7 @@ enum ValidationRecorder {
     /// Marks the instant the debug open trigger was received, before the hotkey
     /// callback runs. The parser pairs this with the following `island-opened`.
     static func openTrigger(sequence: Int) {
-        event("open-trigger", fields: openTriggerFields(sequence: sequence))
+        event(openTriggerEvent, fields: openTriggerFields(sequence: sequence))
     }
 
     static func append(_ name: String, fields: [String: String], to url: URL) {

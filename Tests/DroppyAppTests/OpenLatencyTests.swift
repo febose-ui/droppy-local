@@ -45,4 +45,26 @@ final class OpenLatencyTests: XCTestCase {
         XCTAssertEqual(fields["source"], "probe")
         XCTAssertEqual(Set(fields.keys), ["sequence", "source"])
     }
+
+    // MARK: - Both stop signals
+
+    func testOpenedAndCommittedEventNamesAreDistinctAndStable() {
+        XCTAssertEqual(ValidationRecorder.islandOpenedEvent, "island-opened")
+        XCTAssertEqual(ValidationRecorder.islandOpenCommittedEvent, "island-open-committed")
+        XCTAssertNotEqual(ValidationRecorder.islandOpenedEvent, ValidationRecorder.islandOpenCommittedEvent)
+        XCTAssertNotEqual(ValidationRecorder.islandOpenCommittedEvent, ValidationRecorder.openTriggerEvent)
+    }
+
+    func testBothOpenStopSignalsCarryTheSameDisplayField() {
+        let opened = ValidationRecorder.islandOpenFields(display: 42)
+        let committed = ValidationRecorder.islandOpenFields(display: 42)
+        XCTAssertEqual(opened, committed)
+        XCTAssertEqual(opened["display"], "42")
+        XCTAssertEqual(Set(opened.keys), ["display"])
+    }
+
+    func testOpenStopSignalDisplayFieldTracksTheDisplayID() {
+        XCTAssertEqual(ValidationRecorder.islandOpenFields(display: 0)["display"], "0")
+        XCTAssertEqual(ValidationRecorder.islandOpenFields(display: 12_345)["display"], "12345")
+    }
 }
