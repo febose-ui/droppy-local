@@ -478,3 +478,13 @@
 ### 2026-11-11 19:51 — Claude (remove Ask; stopped, claim released)
 - Owner: "get rid of ask". Removed the Ask tab, Services/Ask, IslandAskView, Ask settings, the Hold to talk shortcut and AskTests; HotKeyCenter/ShortcutCenter are identical to before hold-to-talk. Pager: Agents | Home | Schedule, Homework, Notes, Clips.
 - Left on the Mac: any Anthropic key saved earlier stays in the login Keychain (service local.febose.droppy.anthropic) and the ask.* preferences stay unused.
+
+
+### 2026-11-17 12:56 — Codex: broad native bug audit (stopped; claim released)
+- Fixed 11 groups of confirmed defects: Clips/Basket drop order, Notes text/order loss, duplicate legacy note IDs, invalid minute parsing, shell evaluation in missing-folder errors, whitespace checkpoint names, malformed-shortcut crashes, market cancellation/loading, partial-market errors, invalid market numbers, and pending/duplicate Basket copy cleanup. Details and exact files/tests: docs/bug-audit-2026-11-17.md. No commit, push, install or live input.
+- Verified: baseline 340 tests; final debug/release **350 tests each, 1 opt-in benchmark skipped, 0 failures**, no compiler warnings. Focused 40/40; strengthened market parser assertions 3/3 in both configurations. 10 shell + 3 Python syntax checks, release bundle and strict signature, git diff --check passed. Logs: build/bug-audit-*.log.
+- Limits: repository-wide risk scan and targeted source review, not exhaustive line-by-line proof; physical drag/hotkeys, hardware display/sleep, VoiceOver and permission prompts remain unverified. Release artifact: build/Droppy Local.app.
+
+### 2026-11-17 16:50 — follow-on bug rounds (stopped; claim released)
+- Fixed five more confirmed defects on top of the audit: "tonight" + bare time evening hint in Notes; ClipboardSync watermark hiding older-but-new clips (now identity-based via `clipboard.sync.seen`); volume debounce commanding a stale player; a queued steer logged twice by AgentHub; and the `??`/`||` precedence that let an open note lose the island. Exact files/tests and a Swift 6 warning fix: docs/bug-audit-2026-11-17.md.
+- Verified after edits stopped: debug and release **354 tests each, 1 opt-in benchmark skipped, 0 failures**; release bundle, strict signature and git diff --check passed. No commit, push, install or live pointer/keyboard input. Fixtures and injected executors only; live iCloud sync, clock steps and player switches not exercised.
