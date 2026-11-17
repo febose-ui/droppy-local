@@ -20,6 +20,27 @@ final class AgentTerminalLauncherTests: XCTestCase {
         XCTAssertTrue(script.contains("exec '/x/claude' '--resume' 'it'\\''s; rm -rf ~'"))
     }
 
+    func testMissingFolderErrorDoesNotEvaluateShellSubstitutions() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let script = directory.appendingPathComponent("launch.command")
+        let folder = directory.path + "/missing-$(touch injected)-`touch injected2`"
+        try AgentTerminalLauncher.script(cli: "/usr/bin/true", arguments: [], folder: folder)
+            .write(to: script, atomically: true, encoding: .utf8)
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        process.arguments = ["-f", script.path]
+        process.currentDirectoryURL = directory
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.appendingPathComponent("injected").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.appendingPathComponent("injected2").path))
+    }
+
     func testOnlyFinishedSessionsWithAnIdAndFolderCanResume() {
         let now = Date()
         func session(_ tool: AgentSession.Tool, working: Bool = false, id: String? = "s1", repo: String? = "/tmp") -> AgentSession {
