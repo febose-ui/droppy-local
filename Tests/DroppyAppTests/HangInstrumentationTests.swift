@@ -80,8 +80,8 @@ final class HangInstrumentationTests: XCTestCase {
         XCTAssertTrue(line.contains("ImageIO CGImageDecode"), line)
         XCTAssertTrue(line.contains("AppKit drawRect"), line)
         XCTAssertTrue(line.contains("main thread stalled"), line)
-        // Timestamp/duration line followed by one line per frame.
-        XCTAssertEqual(line.split(separator: "\n", omittingEmptySubsequences: false).count, 3)
+        // Timestamp/duration line, one line per frame, and a trailing newline.
+        XCTAssertEqual(line.split(separator: "\n", omittingEmptySubsequences: false).count, 4)
 
         let empty = HangStackRecorder.format(duration: 1.5, frames: [])
         XCTAssertTrue(empty.contains("1.500s"), empty)
@@ -122,6 +122,7 @@ final class HangInstrumentationTests: XCTestCase {
         XCTAssertTrue(written.lines[1].contains("<no frames sampled>"), written.lines[1])
 
         let text = written.lines.joined()
+        try FileManager.default.createDirectory(at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(text.utf8).write(to: log)
         let onDisk = try String(contentsOf: log, encoding: .utf8)
         XCTAssertEqual(onDisk, text)

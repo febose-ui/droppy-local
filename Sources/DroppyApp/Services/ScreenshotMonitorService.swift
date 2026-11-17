@@ -218,6 +218,7 @@ public final class ScreenshotMonitorService: ObservableObject {
 
     /// The newest screenshot written in the last five seconds, or nil.
     nonisolated static func newest(_ entries: [(URL, Date)], now: Date = Date()) -> (URL, Date)? {
-        entries.filter { now.timeIntervalSince($0.1) < 5 }.max { $0.1 < $1.1 }
+        entries.filter { Self.isScreenshotName($0.0.lastPathComponent) && now.timeIntervalSince($0.1) < 5 }
+            .max { $0.1 < $1.1 }
     }
 }
