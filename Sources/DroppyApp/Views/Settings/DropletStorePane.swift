@@ -40,19 +40,21 @@ struct DropletItem: Identifiable {
         case page(NotchHUDView.Tab)
         case pane(SettingsRoute)
         case toggle(key: String, note: String)
+        case detail(DropletDetail)
         case unavailable
     }
 
     var availability: Availability {
         switch name {
-        case "Calendar": .page(.today)
-        case "Agents": .page(.agents)
-        case "Apple Music Integration", "Spotify Integration": .page(.home)
-        case "Notes": .page(.notes)
-        case "Converter", "OCR": .pane(.converter)
-        case "Audio Control": .unavailable
-        case "Lyrics": .toggle(key: LyricsService.enabledKey, note: "Lines come from lrclib.net, which is sent the song and artist")
-        default: .unavailable
+        case "Calendar": return .page(.today)
+        case "Agents": return .page(.agents)
+        case "Apple Music Integration", "Spotify Integration": return .page(.home)
+        case "Notes": return .page(.notes)
+        case "Converter", "OCR": return .pane(.converter)
+        case "Lyrics": return .toggle(key: LyricsService.enabledKey, note: "Lines come from lrclib.net, which is sent the song and artist")
+        default:
+            if let detail = DropletDetail.forStoreName(name) { return .detail(detail) }
+            return .unavailable
         }
     }
 }
@@ -129,6 +131,7 @@ struct DropletStorePane: View {
 
     @EnvironmentObject private var model: SettingsModel
     @State private var filter: Filter = .all
+    @State private var selectedDetail: DropletDetail?
     let onScroll: (CGFloat) -> Void
 
     private var visible: [DropletItem] {
@@ -166,7 +169,7 @@ struct DropletStorePane: View {
 
                 hero
                 LazyVStack(spacing: 0) {
-                    ForEach(visible) { DropletRow(item: $0) }
+                    ForEach(visible) { DropletRow(item: $0) { selectedDetail = $0 } }
                 }
                 .padding(.top, 14)
 
@@ -179,6 +182,9 @@ struct DropletStorePane: View {
         }
         .coordinateSpace(name: "store")
         .onPreferenceChange(StoreScrollKey.self) { onScroll($0) }
+        .sheet(item: $selectedDetail) { detail in
+            DropletDetailSheet(detail: detail)
+        }
     }
 
     private var hero: some View {
@@ -221,6 +227,7 @@ private struct StoreScrollKey: PreferenceKey {
 
 private struct DropletRow: View {
     let item: DropletItem
+    var onDetail: (DropletDetail) -> Void = { _ in }
     @EnvironmentObject private var model: SettingsModel
     @State private var hovering = false
     @AppStorage(LyricsService.enabledKey, store: .droppy) private var lyricsOn = false
@@ -229,14 +236,21 @@ private struct DropletRow: View {
         switch item.availability {
         case .page, .pane: true
         case .toggle: lyricsOn
+        case .detail: false
         case .unavailable: false
         }
+    }
+
+    private var isDetail: Bool {
+        if case .detail = item.availability { return true }
+        return false
     }
 
     private var actionLabel: String {
         switch item.availability {
         case .page, .pane: "Open"
         case .toggle: isInstalled ? "Remove" : "Install"
+        case .detail: "Details"
         case .unavailable: "Not in this build"
         }
     }
@@ -251,6 +265,8 @@ private struct DropletRow: View {
             lyricsOn.toggle()
             LyricsService.shared.settingsChanged()
             model.show(lyricsOn ? "\(item.name) installed. \(note)." : "\(item.name) removed")
+        case .detail(let detail):
+            onDetail(detail)
         case .unavailable:
             break
         }
@@ -289,7 +305,7 @@ private struct DropletRow: View {
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(SettingsMetrics.tertiary)
                     } else {
-                        Image(systemName: isInstalled ? "checkmark.circle.fill" : "arrow.down.circle.fill")
+                        Image(systemName: isInstalled ? "checkmark.circle.fill" : isDetail ? "info.circle" : "arrow.down.circle.fill")
                             .font(.system(size: 11))
                             .foregroundStyle(isInstalled ? Color(hex: "#34C759") : Color(hex: "#F08A24"))
                         Text(actionLabel)

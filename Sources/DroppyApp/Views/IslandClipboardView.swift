@@ -416,6 +416,9 @@ struct IslandClipboardView: View {
                 Button("Quick Look") { FilePreviewWindow.shared.show(URL(fileURLWithPath: item.text)) }
             }
             ShareLink(items: item.fileURLs) { Label("Share…", systemImage: "square.and.arrow.up") }
+            if NearbyShare.canShare(item.fileURLs) {
+                Button("Nearby share") { _ = NearbyShare.share(item.fileURLs) }
+            }
             Divider()
         }
         if let saveToNotes, item.type != .images {

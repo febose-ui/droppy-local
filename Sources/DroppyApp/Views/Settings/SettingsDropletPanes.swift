@@ -9,28 +9,12 @@ struct AudioControlPane: View {
 
     var body: some View {
         SPage {
-            SHero(route: .audioControl, subtitle: "Per-app volume sliders", help: "Set a separate volume for each app.")
-            SComingLaterNotice(notice: ComingLater.audioControl)
-                .padding(.bottom, 24)
-            Group {
-                SSection(title: "Behavior") {
-                    SCard {
-                        SToggleRow("Remember volumes", key: "audio.remember", on: true, help: "Restore each app’s level.")
-                        SToggleRow("Show paused apps", key: "audio.paused", on: true, help: "List apps that aren’t playing right now.")
-                        SToggleRow("Include system sounds", key: "audio.system", on: true, help: "Add a slider for alerts.")
-                    }
-                }
-                SSection(title: "Volume") {
-                    SCard {
-                        SMenuRow(title: "Volume curve", help: "How slider movement maps to loudness.", key: "audio.curve", options: ["Natural", "Linear"], selected: "Natural", symbols: ["Natural": "waveform.path", "Linear": "line.diagonal"])
-                    }
-                    .padding(.bottom, 13)
-                    SLooseButton(title: "Reset all volumes")
+            SHero(route: .audioControl, subtitle: "System output and app volumes", help: "Switch where sound plays. Per-app sliders are not in this build.")
+            SSection(title: "System output") {
+                SCard {
+                    AudioControlDetail()
                 }
             }
-            // No reader exists for any audio.* key and no process tap is created.
-            .disabled(true)
-            .opacity(0.6)
         }
     }
 }
