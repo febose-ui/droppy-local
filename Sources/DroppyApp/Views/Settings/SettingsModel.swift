@@ -78,14 +78,14 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
     var keywords: String {
         switch self {
         case .account: "profile local account name delete sync icloud"
-        case .general: "launch login visibility menu bar dock icon appearance permissions notch right-click reveal haptic mission control screenshots hide apps file handling auto-remove protect originals quick actions automation ocr smart export tracked folders language"
+        case .general: "launch login visibility menu bar dock icon appearance permissions notch right-click reveal haptic mission control screenshots hide apps file handling auto-remove protect originals quick actions automation text images smart export tracked folders"
         case .store: "droplets install community plugins local handbook repository"
         case .shelf: "size widgets custom favorites behavior auto-collapse collapse delay auto-expand animation speed gestures navigation retention sync basket keyboard shortcuts"
         case .basket: "instant appear shake sensitivity auto-hide sync shelf multi-basket keyboard shortcuts"
         case .clipboard: "locations appearance layout type filters titles source animation tags favorite auto-focus history limit entries pinned duplicates import privacy passwords excluded"
         case .lockScreen: "high alert artwork now playing edge sliders volume brightness screensaver awake widget backgrounds timer status"
-        case .shortcuts: "hyper key shelf basket clipboard live activities keyboard"
-        case .liveActivities: "multi volume brightness keyboard battery file tray caps lock recording screen updates airpods headphones focus internet vpn wi-fi drives meetings pomodoro calendar notifications terminal agents external displays physical notch fullscreen backlight media"
+        case .shortcuts: "shelf basket clipboard keyboard shortcuts"
+        case .liveActivities: "volume brightness battery file tray caps lock recording airpods headphones internet vpn wi-fi drives agents external displays physical notch fullscreen media"
         case .about: "version update channel privacy tracking data troubleshooting export import reset changelog introduction"
         case .audioControl: "volumes paused apps system sounds curve reset"
         case .converter: "files convert"
@@ -159,8 +159,9 @@ final class SettingsModel: ObservableObject {
     }
 }
 
-/// Preference keys the rest of the app reads. Everything else in the window
-/// is stored under `settings.*` too, but nothing consumes it yet.
+/// Preference keys the rest of the app reads. Every row in the window stores
+/// under `settings.*`, and a row whose key nothing reads is removed rather than
+/// left as a switch that does nothing.
 enum SettingsKey {
     static let menuBarIcon = "settings.general.menuBarIcon"
     static let dockIcon = "settings.general.dockIcon"
@@ -196,6 +197,12 @@ enum SettingsKey {
     static let trackedFolderList = "settings.general.trackedFolderList"
     static let clipboardMenuBar = "settings.clipboard.locationMenuBar"
     static let clipboardShelfMenu = "settings.clipboard.locationShelf"
+
+    /// The `settings.*` key a row stores under. Rows take either the full key or
+    /// the short name, so a key is never prefixed twice.
+    static func storageKey(_ key: String) -> String {
+        key.hasPrefix("settings.") ? key : "settings.\(key)"
+    }
 
     static func bool(_ key: String, default fallback: Bool) -> Bool {
         UserDefaults.droppy.object(forKey: key) as? Bool ?? fallback

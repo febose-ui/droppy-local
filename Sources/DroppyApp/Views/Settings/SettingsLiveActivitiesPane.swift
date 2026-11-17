@@ -6,32 +6,28 @@ import UniformTypeIdentifiers
 
 struct LiveActivitiesPane: View {
     var body: some View {
-        SPinnedPage(caption: "Multi Live Activities") {
+        SPinnedPage(caption: "Live Activities") {
             CloudBanner(width: SettingsMetrics.contentWidth, height: 190, seed: 14) { LiveMock() }
         } content: {
-            SSection(title: "Layout") {
-                SCard { SToggleRow("Multi Live Activities", key: "live.multi", on: true) }
-            }
-            .padding(.top, 30)
-            SSection(title: "System") {
+            // Every switch here is read by LiveActivityCenter or a service it drives.
+            SSection(title: "System alerts", subtitle: "Shown in the notch when something changes.") {
                 SCard {
-                    live("Volume", "Takes over the volume overlay", "volume")
-                    live("Brightness", "Takes over the brightness overlay", "brightness")
-                    live("Keyboard brightness", "Takes over the backlight overlay", "keyboard")
+                    live("Volume", "When the volume changes", "volume")
+                    live("Brightness", "When the screen brightness changes", "brightness")
                     live("Battery status", "Charging and low power", "battery")
                     live("Caps Lock", "Shows on or off", "capsLock")
-                    live("Recording status", "Microphone and screen in use", "recording")
-                    live("Screen recording", "Controls and a preview of the clip", "screenRecording")
-                    live("Droppy updates", "When a new build is ready", "updates")
+                    live("Recording status", "When the microphone is in use", "recording")
                     live("AirPods & headphones", "When they connect", "airpods")
-                    live("Focus mode", "When it changes", "focus", on: false)
                     live("No internet", "When you go offline", "offline")
-                    live("VPN connected", "Tunnel and time connected", "vpn")
-                    live("Wi-Fi", "Network and hotspot battery", "wifi")
+                    live("VPN", "When a VPN connects or disconnects", "vpn")
+                    live("Wi-Fi", "When Wi-Fi turns on or off", "wifi")
                     live("External drives", "Connected, with an Eject button", "drives")
+                    SMenuRow(title: "Drive card duration", help: "How long the drive card stays up.", key: "live.driveDuration", options: ["3s", "6s", "10s"], selected: "6s")
+                    SButtonRow(title: "Wi-Fi network names", help: "Allow location access so network names can be read.", button: "Allow…")
                 }
             }
-            SSection(title: "Agent monitor") {
+            .padding(.top, 30)
+            SSection(title: "Agents") {
                 SCard {
                     SToggleRow("Show agent menu bar item", key: AgentMenuBarItem.enabledKey, on: true)
                     SToggleRow("Show task in menu bar title", key: "settings.agents.taskInMenuBar", on: false,
@@ -43,33 +39,17 @@ struct LiveActivitiesPane: View {
                     }
                 }
             }
-            SSection(title: "Agent hooks") {
+            SSection(title: "Connections") {
                 AgentHookSettings()
             }
             SSection(title: "Checkpoints") {
                 SCard {
                     SToggleRow("Checkpoint before approved commands", key: "agents.checkpoints", on: true,
-                               subtitle: "A git snapshot of the project, kept under refs/droppy, so Undo to checkpoint can put the files back. Your branch, index and stash are never touched.")
+                               subtitle: "Saves a snapshot of the project before an approved command runs, so Undo to checkpoint can put the files back. Your branch, staged changes and stash are never touched.")
                 }
             }
             SSection(title: "Agent privacy") {
                 AgentPrivacySettings()
-            }
-            SSection(title: "Droplets") {
-                SCard {
-                    droplet("Meetings", "Call time and live audio", "phone.fill", Color(hex: "#30D158"))
-                    droplet("Calendar", "How far through an event you are", "calendar", Color(hex: "#FF453A"))
-                    droplet("Notifications", "Alerts as they arrive", "bell.fill", Color(hex: "#FF453A"))
-                    droplet("High Alert", "While the Mac is kept awake", "cup.and.saucer.fill", Color(hex: "#FF9F0A"))
-                    droplet("Termi-Notch", "A terminal in the notch", "terminal.fill", .white)
-                    droplet("Agents", "Coding agent progress", "cpu.fill", Color(hex: "#5E5CE6"))
-                }
-                .padding(.bottom, 10)
-                VStack(spacing: 10) {
-                    SCard { SButtonRow(title: "Wi-Fi network names", help: "Allow location access so network names can be read.", button: "Allow…") }
-                    SCard { SMenuRow(title: "Drive card duration", help: "How long the drive card stays up.", key: "live.driveDuration", options: ["3s", "6s", "10s"], selected: "6s") }
-                    SCard { SToggleRow("Hide the macOS capture thumbnail", key: "live.hideThumb", help: "Show captures here instead of in the corner.") }
-                }
             }
             SSection(title: "Visibility") {
                 SCard {
@@ -84,9 +64,9 @@ struct LiveActivitiesPane: View {
                     SToggleRow("Hide physical notch", key: "live.hideNotch", help: "Paint the menu bar black around the notch.")
                 }
             }
-            SSection(title: "Behavior") {
+            SSection(title: "Alert display") {
                 SCard {
-                    SMenuRow(title: "Show compact HUDs on", help: "Which display gets the small overlays.", key: "live.hudDisplay", options: ["Under pointer", "Main display", "All displays"], selected: "Under pointer", symbols: ["Under pointer": "cursorarrow.rays", "Main display": "display", "All displays": "display.2"])
+                    SMenuRow(title: "Show alerts on", help: "Which display gets the small alerts.", key: "live.hudDisplay", options: ["Under pointer", "Main display", "All displays"], selected: "Under pointer", symbols: ["Under pointer": "cursorarrow.rays", "Main display": "display", "All displays": "display.2"])
                     SMenuRow(title: "In fullscreen", help: "What happens over fullscreen apps.", key: "live.fullscreen", options: ["Show all", "Hide all"], selected: "Hide all", symbols: ["Show all": "eye", "Hide all": "eye"])
                 }
             }
@@ -97,40 +77,10 @@ struct LiveActivitiesPane: View {
         SToggleRow(title, key: "live.\(key)", on: on, subtitle: subtitle)
     }
 
-    private func droplet(_ title: String, _ subtitle: String, _ symbol: String, _ tint: Color) -> some View {
-        DropletLiveRow(title: title, subtitle: subtitle, symbol: symbol, tint: tint)
-    }
-
     private func externalNotch(width: CGFloat) -> some View {
         VStack {
             Capsule().fill(.black).frame(width: width, height: 9).padding(.top, 5)
             Spacer()
-        }
-    }
-}
-
-struct DropletLiveRow: View {
-    let title: String
-    let subtitle: String
-    let symbol: String
-    let tint: Color
-    @AppStorage private var isOn: Bool
-    @EnvironmentObject private var model: SettingsModel
-
-    init(title: String, subtitle: String, symbol: String, tint: Color) {
-        self.title = title
-        self.subtitle = subtitle
-        self.symbol = symbol
-        self.tint = tint
-        _isOn = AppStorage(wrappedValue: false, "settings.live.droplet.\(title)", store: .droppy)
-    }
-
-    var body: some View {
-        SRow(title: title, subtitle: subtitle, tile: AnyView(Image(systemName: symbol).font(.system(size: 11)).foregroundStyle(tint).frame(width: 14))) {
-            HStack(spacing: 10) {
-                SSetUp(label: "Set up", name: title, chevron: false)
-                SSwitch(isOn: $isOn)
-            }
         }
     }
 }
