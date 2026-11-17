@@ -53,9 +53,9 @@ enum NoteCapture {
         let allLinks = links + textLinks.filter { !links.contains($0) }
         guard var result = draft(files: files) ?? draft(links: allLinks) ?? plainTexts.lazy.compactMap({ draft(text: $0) }).first else { return nil }
         if !files.isEmpty { result.attachments += allLinks.map(NoteAttachment.link) }
-        if !files.isEmpty || !allLinks.isEmpty, let text = plainTexts.first?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
-            result.body = text
-        }
+        let nonempty = plainTexts.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        let remaining = !files.isEmpty || !allLinks.isEmpty ? nonempty : Array(nonempty.dropFirst())
+        result.body = ([result.body] + remaining).filter { !$0.isEmpty }.joined(separator: "\n\n")
         return result
     }
 
@@ -73,30 +73,32 @@ enum NoteCapture {
     static func load(_ providers: [NSItemProvider], completion: @escaping @MainActor (Draft?) -> Void) {
         let group = DispatchGroup()
         let lock = NSLock()
-        var files: [URL] = [], links: [URL] = [], texts: [String] = []
-        for provider in providers {
+        var files = [URL?](repeating: nil, count: providers.count)
+        var links = [URL?](repeating: nil, count: providers.count)
+        var texts = [String?](repeating: nil, count: providers.count)
+        for (index, provider) in providers.enumerated() {
             if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
                 group.enter()
                 _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                    if let url, url.isFileURL { lock.withLock { files.append(url) } }
+                    if let url, url.isFileURL { lock.withLock { files[index] = url } }
                     group.leave()
                 }
             } else if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
                 group.enter()
                 _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                    if let url { lock.withLock { url.isFileURL ? files.append(url) : links.append(url) } }
+                    if let url { lock.withLock { if url.isFileURL { files[index] = url } else { links[index] = url } } }
                     group.leave()
                 }
             } else if provider.canLoadObject(ofClass: String.self) {
                 group.enter()
                 _ = provider.loadObject(ofClass: String.self) { text, _ in
-                    if let text { lock.withLock { texts.append(text) } }
+                    if let text { lock.withLock { texts[index] = text } }
                     group.leave()
                 }
             }
         }
         group.notify(queue: .main) {
-            let result = lock.withLock { draft(files: files, links: links, texts: texts) }
+            let result = lock.withLock { draft(files: files.compactMap { $0 }, links: links.compactMap { $0 }, texts: texts.compactMap { $0 }) }
             onMain { completion(result) }
         }
     }

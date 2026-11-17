@@ -20,6 +20,8 @@ enum NoteDateParser {
         var hour: Int?
         var minute = 0
         var exact: Date?      // "in 2h"
+        /// A bare hour with no am/pm, so an evening day word can supply the PM.
+        var bareHour = false
         /// A bare weekday that's today: if its time has already gone, it means next week's.
         var rollsWeekly = false
     }
@@ -108,18 +110,19 @@ enum NoteDateParser {
         for m in matches(#"\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b"#) {
             guard var hour = Int(group(m, 1) ?? ""), hour >= 1, hour <= 12 else { continue }
             let minute = Int(group(m, 2) ?? "") ?? 0
+            guard minute < 60 else { continue }
             if group(m, 3) == "pm", hour < 12 { hour += 12 }
             if group(m, 3) == "am", hour == 12 { hour = 0 }
             times.append(Piece(range: m.range, hour: hour, minute: minute))
         }
         for m in matches(#"\b(?:at\s+)?([01]?\d|2[0-3]):([0-5]\d)\b(?!\s*(?:am|pm))"#) {
-            times.append(Piece(range: m.range, hour: Int(group(m, 1) ?? "") ?? 0, minute: Int(group(m, 2) ?? "") ?? 0))
+            times.append(Piece(range: m.range, hour: Int(group(m, 1) ?? "") ?? 0, minute: Int(group(m, 2) ?? "") ?? 0, bareHour: true))
         }
         for m in matches(#"\bat\s+(\d{1,2})\b(?!\s*(?::|am|pm|\d|%|st|nd|rd|th))"#) {
             guard var hour = Int(group(m, 1) ?? ""), hour <= 23 else { continue }
             // "at 5" means the afternoon; nobody plans for 5 in the morning by default.
             if hour >= 1, hour <= 7 { hour += 12 }
-            times.append(Piece(range: m.range, hour: hour))
+            times.append(Piece(range: m.range, hour: hour, bareHour: true))
         }
         for m in matches(#"\b(?:at\s+)?(noon|midday|midnight)\b"#) {
             times.append(Piece(range: m.range, hour: group(m, 1) == "midnight" ? 0 : 12))
@@ -136,7 +139,10 @@ enum NoteDateParser {
             due = exact
             hasTime = true
         } else if let base = day?.day {
-            if let hour = time?.hour ?? day?.hour {
+            if var hour = time?.hour ?? day?.hour {
+                // "tonight" supplies an evening hint: a bare "8:30" or "at 11"
+                // means 20:30 / 23:00, not a time that has already gone by.
+                if day?.hour == 20, time?.bareHour == true, hour < 12 { hour += 12 }
                 var timed = calendar.date(bySettingHour: hour, minute: time?.minute ?? 0, second: 0, of: base) ?? base
                 if day?.rollsWeekly == true, timed <= now { timed = calendar.date(byAdding: .day, value: 7, to: timed) ?? timed }
                 due = timed
