@@ -284,6 +284,7 @@ struct AttachmentChip: View {
                 .foregroundStyle(Color(hex: "#7CC4FA").opacity(missing ? 0.45 : 0.95))
             }
             .buttonStyle(DroppyPressStyle())
+            .accessibilityLabel(help)
             .help(help)
             if let onRemove, hovering {
                 Button(action: onRemove) {
@@ -304,7 +305,12 @@ struct AttachmentChip: View {
 
     private var help: String {
         switch attachment.kind {
-        case .link: "Open \(attachment.url?.absoluteString ?? "")"
+        case .link:
+            if let url = attachment.url, let provider = MeetingLinks.provider(for: url) {
+                "Join \(provider) meeting"
+            } else {
+                "Open \(attachment.url?.absoluteString ?? "")"
+            }
         case .file: missing ? "This file has moved or been deleted" : "Show \(attachment.url?.lastPathComponent ?? "it") in Finder"
         case .text: "Copy the text"
         }

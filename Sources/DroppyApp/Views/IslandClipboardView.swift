@@ -401,6 +401,10 @@ struct IslandClipboardView: View {
 
     @ViewBuilder
     private func clipMenu(_ item: ClipboardItem) -> some View {
+        if let link = MeetingLinks.meetingURL(in: item.text), let provider = MeetingLinks.provider(for: link) {
+            Button("Join \(provider) meeting") { MeetingLinks.join(link) }
+            Divider()
+        }
         if item.type == .files || item.type == .images {
             if item.fileURLs.count > 1 {
                 Menu("Quick Look") {

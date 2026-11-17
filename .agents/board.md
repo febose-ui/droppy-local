@@ -31,6 +31,12 @@
 
 ## Handoff log
 
+### 2026-11-17 07:24 — Claude (meeting links; explicit Join only)
+- Owner: "continue" → picked the next unblocked GAP rank 16 (meeting URL join). Ranks 12/13/14 need owner physical validation, 15/17/18/19 need owner decisions, so 16 was the first implementable one.
+- `Services/MeetingLinks.swift`: recognises Zoom / Google Meet / Teams (incl. teams.live.com) / Webex hosts with subdomain matching and http(s) only; finds a link in pasted invite text, trimming trailing punctuation. Detection is pure; `join(_:)` is the only place that calls `NSWorkspace.open`, and only from an explicit click. No auto-open or permission requested.
+- Surfaces: Join pill on Schedule rows with a recognised `CalendarEntry.link` (that field existed but was unused in the UI); "Join <provider> meeting" in the Clips menu when the clip text contains a meeting link; note link chips labelled "Join <provider> meeting" instead of "Open <url>". `MeetingLinksTests` (3) covers providers, subdomains, lookalikes, non-web schemes and invite extraction. Snapshot fixture seeds a Teams link so `calendar-day.png` shows the Join pill.
+- Verified: `swift build -c release`; `swift test` / `swift test -c release` 279 tests each (was 276), 1 skipped, 0 failures; snapshot `/tmp/droppy-meeting-snaps/calendar-day.png` reviewed — Join pill fits the row. GAP_ANALYSIS rank 16 marked implemented. Committed, pushed to PR #4, release installed. Actual meeting hand-off not exercised (owner-run).
+
 ### 2026-11-16 23:56 — Claude (remaining VoiceOver label gaps; no owner input needed)
 - Owner: "continue working on this" → chose "Next open feature" from the offered options. The two board examples were no longer actionable: approvals already never auto-open the island (pill badge only), and FSEvents overlap wiring would regress the owner's "basic" Agents page (overlap UI deliberately removed). Picked the next non-decision-gated High/S item, GAP_ANALYSIS.md line 78 (remaining VoiceOver surfaces), directly continuing the 10:20 media-control task.
 - Audited every island page with an explore subagent; fixed Tier 1 operability blockers and Tier 2 colour/icon-only states, skipped decorative-image noise. `Views/IslandAccessibility.swift` is a small pure helper for state→spoken-word mappings (done/star/pin/pause/pager/clip), covered by `IslandAccessibilityTests` (3 new tests).

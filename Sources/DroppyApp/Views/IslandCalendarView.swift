@@ -365,6 +365,20 @@ struct IslandDayList: View {
                     .foregroundStyle(Color(hex: 0x3B82F6))
             }
 
+            if let link = event.link, let provider = MeetingLinks.provider(for: link) {
+                Button { MeetingLinks.join(link) } label: {
+                    Text("Join")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(DroppyUI.mint)
+                        .padding(.horizontal, 7)
+                        .frame(height: 18)
+                        .background(DroppyUI.mint.opacity(0.16), in: Capsule())
+                }
+                .buttonStyle(DroppyPressStyle())
+                .accessibilityLabel("Join \(provider) meeting: \(event.title)")
+                .help("Join \(provider) meeting")
+            }
+
             Text(isLate ? "Overdue \u{00B7} \(islandShortTime(event.start))" : timeLabel(event, isDeadline: isDeadline))
                 .font(.system(size: 12, weight: isLate ? .semibold : .regular))
                 .monospacedDigit()

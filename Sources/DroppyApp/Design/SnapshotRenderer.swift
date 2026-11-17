@@ -373,7 +373,8 @@ enum SnapshotRenderer {
             sample.append(CalendarEntry(
                 id: "sample-\(index)", title: item.0, start: start, end: start.addingTimeInterval(Double(minutes) * 60),
                 isAllDay: false, calendarName: "School", colorHex: item.4,
-                location: item.3.isEmpty ? nil : item.3
+                location: item.3.isEmpty ? nil : item.3,
+                link: item.0 == "Geography" ? URL(string: "https://teams.microsoft.com/l/meetup-join/1") : nil
             ))
         }
         // The rest of the week too, so the week grid and the day list both have content.

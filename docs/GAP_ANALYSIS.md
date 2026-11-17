@@ -135,7 +135,7 @@ Ranked by impact per effort, with data-loss prevention first. Decision-gated wor
 | 13 | Sleep/wake lifecycle regressions | High | M | Fake lifecycle + owner validation |
 | 14 | Fullscreen/Spaces/display validation | High | M | Owner-run physical checks |
 | 15 | Idle expiry on presentation | Medium | S | Decision: data-removal semantics |
-| 16 | Meeting URL join | Medium | M | Explicit click only |
+| 16 | Meeting URL join | Medium | M | Implemented 2026-11-17: explicit Join in Schedule rows, Clips menus and note link chips; no auto-open |
 | 17 | Group drag-out and richer shelf selection | High | M | Owner decision on UI |
 | 18 | Signed/notarized release and Sparkle | High | L | Owner distribution decision |
 | 19 | Rich text and encrypted history | High | L | Owner storage/migration decision |
@@ -184,3 +184,7 @@ Same 60s offscreen release fixture: CPU **0.00150 → 0.00177%**, physical footp
 `Services/MediaScriptRunner.swift` wraps scripts with a numeric error envelope. Automation errors -1743/-1744 are distinguished from player unavailability without parsing localized stderr. `NowPlayingService` has an injectable typed result executor; `MediaRecoveryRow` provides a clear explanation, Automation Settings and explicit retry. No additional permission is requested by the UI. Metadata/control scripts retain their original statements and execute off-main.
 
 `MediaPermissionTests` covers denial → success recovery, fake error UI rendering, marker-like track names, process failures, and real osascript execution of pure local success/error expressions that never target a player. Debug/release **164 tests, 1 skipped, 0 failures**; release bundle passes. Actual OS permission denial/re-enabling remains unexercised. Same 60s offscreen fixture: CPU **0.00231%**, physical footprint **20.020 MiB**, interrupt wakeups **1.382/s**. Raw media CSV/JSON are under docs/measurements; compare with the app-shell baseline only. Empty media in this fixture does not measure live AppleScript/provider costs.
+
+## Continuation: meeting links (rank 16)
+
+`Services/MeetingLinks.swift` recognises Zoom, Google Meet, Teams and Webex links (including subdomains, case-insensitive, http(s) only) and finds one inside pasted invite text with trailing punctuation trimmed. Detection is pure; `NSWorkspace.open` is called only from a button or menu item the person clicked — nothing auto-opens. Schedule rows with a recognised `CalendarEntry.link` get a small Join pill, Clips get "Join <provider> meeting" in the clip menu for text containing a meeting link, and note link chips say "Join <provider> meeting". `MeetingLinksTests` covers providers, subdomains, lookalike hosts, non-web schemes and invite-text extraction. Debug/release **279 tests, 1 skipped, 0 failures**. Snapshot `calendar-day.png` seeds a Teams link so the Join pill is visible. Actual browser/app hand-off is an owner-run check.
