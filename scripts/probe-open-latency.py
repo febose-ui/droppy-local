@@ -176,7 +176,7 @@ def self_test():
     assert percentile([7.0], 0.95) == 7.0
     assert percentile([0.0, 10.0, 20.0, 30.0], 0.50) == 15.0
     assert percentile([0.0, 10.0, 20.0, 30.0], 0.25) == 7.5
-    assert percentile([0.0, 10.0, 20.0, 30.0], 0.95) == 28.5
+    assert abs(percentile([0.0, 10.0, 20.0, 30.0], 0.95) - 28.5) < 1e-9
 
     stats = summarize([1.0, 2.0, 3.0, 4.0])
     assert stats["n"] == 4 and stats["min_ms"] == 1.0 and stats["max_ms"] == 4.0
