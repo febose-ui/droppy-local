@@ -32,17 +32,24 @@ scripts and this note.
 
 ## What is measured
 
-Per open, two events carry wall-clock timestamps captured at call time:
+Per open, three opt-in events carry wall-clock timestamps captured at call time:
 
 1. `open-trigger` — when the app received the debug trigger (just before
    `performShortcut`).
-2. `island-opened` — near the end of `setExpanded(true)`.
+2. `island-opened` — near the end of `setExpanded(true)` (the **original** stop
+   signal; unchanged and comparable with earlier runs).
+3. `island-open-committed` — on the next main run-loop turn after expansion,
+   once SwiftUI has laid out and committed the first frame (added 2026-11-17).
 
-Latency = `island-opened.time - open-trigger.time`, in milliseconds. Because the
-hotkey callback is a **toggle**, every other trigger closes the island and emits
-no `island-opened`; the parser pairs each open with the *nearest preceding*
-trigger and ignores closes. Events keep call order because `ValidationRecorder`
-writes on one serial queue.
+Two latency series are reported, both in milliseconds against the same
+`open-trigger`: `island-opened.time - open-trigger.time` and
+`island-open-committed.time - open-trigger.time`. Because the hotkey callback
+is a **toggle**, every other trigger closes the island and emits neither stop
+signal; the parser pairs each stop signal with the *nearest preceding* trigger
+and ignores closes. This is correct for `island-open-committed` because it
+follows its `island-opened` by one run-loop turn (~16 ms), far inside the probe's
+`--interval` (0.25 s), so no new trigger can land in between. Events keep call
+order because `ValidationRecorder` writes on one serial queue.
 
 **Start-up events (`startup-menu-ready`, `startup-ready`) measure AppDelegate
 set-up, not a visible frame.** They are not island-open latency and must not be
@@ -110,11 +117,13 @@ script prints them and writes the full `values_ms` array to
 
 ## Limits
 
-- The stop signal is the **`island-opened` recorder event**, not a displayed
-  frame. The measurement ends when the event is recorded near the end of
-  `setExpanded(true)`; it does **not** include SwiftUI layout/commit or the
-  window server compositing the visible island. p95 here is a proxy for
-  main-thread response, not a first-pixel-time guarantee.
+- The original stop signal is the **`island-opened` recorder event**, recorded
+  near the end of `setExpanded(true)`; it does **not** include SwiftUI
+  layout/commit. Since 2026-11-17 a second, opt-in **`island-open-committed`**
+  event is recorded on the next main run-loop turn, after the first-frame layout
+  and commit. Neither is a displayed frame: window-server compositing is still
+  not included, so p95 remains a proxy for main-thread plus first-layout
+  response, not a first-pixel-time guarantee.
 - The start signal is when the **app receives** the trigger. Darwin-notify IPC
   transit from the poster process to the app is not included. That is intentional:
   a real hotkey is delivered in-process, so transit is not part of the hotkey
@@ -144,6 +153,137 @@ it — do not optimize on assumption.
 
 `Tests/DroppyAppTests/OpenLatencyTests.swift` covers the gate (off for normal,
 isolated, missing-flag and empty-log launches; on only for an opted-in real
-launch), the distinct notification name, and the trigger event shape. These fail
-on the pre-change tree because the helpers do not exist, and they do not launch
-an app or post a real notification.
+launch), the distinct notification name, the trigger event shape, and (since
+2026-11-17) both stop-signal event names and their shared display field. These
+fail on the pre-change tree because the helpers do not exist, and they do not
+launch an app or post a real notification. The Python parser maths is covered
+by `python3 -I scripts/probe-open-latency.py --self-test` (no app, post or log
+needed) and documented under "Pure parser maths" below.
+
+## 2026-11-17 evening re-check (Lane b)
+
+This section supersedes the older "What is measured" / "Limits" wording where
+they mention only one stop signal. The earlier `island-opened` series is kept
+unchanged for comparability; `island-open-committed` is new.
+
+### What changed
+
+- `Services/ValidationRecorder.swift`: added `islandOpenedEvent`,
+  `islandOpenCommittedEvent` and `openTriggerEvent` name constants, an `isEnabled`
+  gate, the pure `islandOpenFields(display:)` helper, and `islandOpened` /
+  `islandOpenCommitted` convenience emitters. `event()` now also checks
+  `isEnabled`. Timestamp capture (`Date()` at call time) and the utility-queue
+  write are unchanged.
+- `Windows/NotchPanel.swift` (`setExpanded(true)`): `island-opened` now goes
+  through the helper. A gated `DispatchQueue.main.async` emits
+  `island-open-committed` on the **next main run-loop turn**, guarded by
+  `island.isExpanded`. With no `DROPPY_VALIDATION_LOG`, `isEnabled` is false and
+  not even a block is enqueued — zero cost in a normal launch.
+- `scripts/probe-open-latency.py`: `pair_latencies_ms(events, stop_event)` is now
+  parameterised and pure; both series get n/min/p50/p95/max in stdout and JSON
+  (top-level `p50_ms` etc. for opened, a nested `committed` object plus flat
+  `committed_p50_ms` etc. for committed). Added `--self-test`.
+- `Tests/DroppyAppTests/OpenLatencyTests.swift`: three pure tests for the event
+  names and the shared display field.
+- No synchronous open-path regression was found in the re-diff; **no latency
+  behaviour was speculation-fixed**. Candidate verdicts below.
+
+### Candidate review: every change since 25d74df
+
+| Candidate | file:line | On the open path? | Verdict |
+| --- | --- | --- | --- |
+| `setExpanded` (haptic, UserDefaults, `updateGeometry`, `orderFrontRegardless`, outside-click monitor) | `Sources/DroppyApp/Windows/NotchPanel.swift:215-274` | Yes | File **not changed** in this range. No new work. |
+| `updateGeometry` (`NotchDetector.geometry`, `compactExtraWidth`, `setFrame`) | `Sources/DroppyApp/Windows/NotchPanel.swift:451-519` | Yes | **Not changed**. |
+| `NotchHUDView.body` / `expandedPanel` / `onAppear` / `.task` | `Sources/DroppyApp/Views/NotchHUDView.swift:112-179` | Yes | **Not changed**; `refreshCalendar()` is an async `Task`. |
+| `openingTab` (reads `AgentVisibility` / defaults) | `Sources/DroppyApp/Views/NotchHUDView.swift:250-253` | Init / close only | **Not changed**; never runs on the open turn. |
+| `island-opened` recorder event | `.../NotchPanel.swift:248`, `Services/ValidationRecorder.swift` | Yes | Timestamp is synchronous, IO on a utility queue. Behaviour preserved by the refactor. |
+| `MarketService` (network fetch, `@MainActor`) | `Services/MarketService.swift:73-163` | No | Used only by Settings › Droplet detail sheet; off by default; fetch runs on `Task`. |
+| `AgentStatsSummary` | `Services/AgentStatsSummary.swift:1-50` | No | Only the Settings droplet detail sheet; pure aggregation. |
+| `WindowList` | `Services/WindowList.swift:1-32` | No | Only the Settings detail sheet's `.task`. |
+| `NearbyShare` | `Services/NearbyShare.swift:1-22` | No | Clips context menu + Settings; `canShare` (AirDrop query) is evaluated only when that menu is drawn, not on open. |
+| `ClipboardService.addFiles` / `acceptDrop` | `Services/ClipboardService.swift:226-241` | No | Drop path; ordered loader loads file URLs asynchronously. |
+| `ShelfTrayStore.add` / `addCopies` / `acceptDrop` | `Views/Shelf/ShelfTrayStore.swift:67-121` | No | Drop path; copies run on a detached utility task. |
+| `ClipboardSync.readOthers` / `finishMerge` | `Services/ClipboardSync.swift:124-200` | No | Actor/`Task`, off main, on startup and a 1-minute cadence. |
+| `NowPlayingService` volume debounce guard | `Services/NowPlayingService.swift:186-196` | No | Only on a volume command; async. |
+| `HotKeyCenter.register` bounds guard | `Services/HotKeyCenter.swift:14-22` | No | Startup registration only. |
+| `ShortcutCenter.KeyCombo(stored:)` | `Services/ShortcutCenter.swift:13-20` | No | Startup / settings only. |
+| `IslandNotesView.keepsIslandOpen` | `Views/IslandNotesView.swift:44-48` | No | Only in `onChange(of: editing)`. |
+| `NoteCapture` / `NoteDates` / `NotesDatabase.decodeLegacy` | `Services/Notes/*` | No | Note capture and legacy import; not on open. |
+
+### Which build, and the single-instance rule
+
+`AppDelegate.swift:56-64` terminates a second copy with the same bundle ID
+("one island per Mac"): **a second instance is not safe** while the installed
+copy runs — it quits itself and records nothing. The 09:50 baseline was the
+installed release, so quit that copy and relaunch the same installed build with
+the environment set. Launching the in-bundle executable directly preserves
+bundle identity (its `Info.plist` lives inside the `.app`) and passes the env
+reliably:
+
+```bash
+BASE=/tmp/droppy-open-probe-20261117
+osascript -e 'quit app "Droppy Local"'
+pgrep -fl 'Droppy Local' || true                       # must be empty
+DROPPY_OPEN_PROBE=1 DROPPY_VALIDATION_LOG="$BASE" \
+  "/Applications/Droppy Local.app/Contents/MacOS/Droppy Local" >/dev/null 2>&1 &
+sleep 2
+pgrep -fl 'Droppy Local'                               # exactly one copy
+```
+
+Do **not** set `DROPPY_ISOLATED_REVIEW_ROOT` — isolation disables the probe
+(`OpenLatencyProbe.isEnabled`). The island must start **closed** and unobstructed.
+
+**Committed numbers need the new build.** If `/Applications/Droppy Local.app`
+is still the pre-change copy, `island-opened` will populate but
+`island-open-committed` will be `n=0`. To get both series, the lead must first
+install this branch's release (`scripts/install.sh release`) and then relaunch
+with the env above. (Alternative for a dev-only read: run
+`DROPPY_OPEN_PROBE=1 DROPPY_VALIDATION_LOG="$BASE" .build/release/DroppyApp`
+after quitting the installed copy — but that is not the installed release.)
+After the run, quit the probe copy and relaunch the installed app normally
+(no env vars) so the owner's app is back to its usual state.
+
+### Exact commands (lead holds the build/test lock)
+
+```bash
+# 0. Pure parser/self-check — no app, no posting, no log file needed:
+python3 -I scripts/probe-open-latency.py --self-test
+
+# 1. 50 paired opens (posts Darwin notifications; do not click or type while it runs):
+python3 -I scripts/probe-open-latency.py "$BASE" --count 50 --interval 0.25
+
+# 2. Re-parse the same log without posting again:
+python3 -I scripts/probe-open-latency.py "$BASE" --parse-only
+```
+
+Step 1 prints both series and writes `$BASE.open-latency.json`. No `swift build`,
+`swift test`, `swift run`, install, relaunch, `open` of another app or physical
+input is needed for these steps; the only launch is the env-var relaunch above.
+
+### Pure parser maths
+
+All maths is pure and in `scripts/probe-open-latency.py` (exercised by
+`--self-test`):
+
+- `pair_latencies_ms(events, stop_event)`: walk events in call order; keep
+  `last_trigger = event.time` on `open-trigger`; on `stop_event`, if
+  `0 <= event.time - last_trigger < 5 s`, emit `(event.time - last_trigger) * 1000`
+  and clear `last_trigger`. Called twice, once per stop signal.
+- `percentile(values, f)`: sort; for `n > 1`, `i = (n-1)·f`, interpolate between
+  `floor(i)` and `ceil(i)` (numpy's default convention).
+- `summarize`: `n`, `min`, `p50`, `p95`, `max`, `mean`, `values_ms`, and a
+  `passes_target` flag for `p95 < 100 ms`.
+
+### Results table — PENDING (lead to fill)
+
+Target: **p95 < 100 ms** for each series. Keep the first-open sample, record
+the desktop context (macOS version, model, Spotify/Music running, haptics),
+and keep every log including bad runs.
+
+| Run | build | n opened / n committed | opened p50 (ms) | opened p95 (ms) | opened max (ms) | committed p50 (ms) | committed p95 (ms) | committed max (ms) | p95 < 100 ms? | Context |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| recheck-1 | installed release + new build | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | island closed, quiet desktop |
+| recheck-2 | same build, second pass | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | same context |
+
+Nothing in this section was built, run or measured by this lane; all numbers
+are PENDING. The lead runs the probe on the installed build.
