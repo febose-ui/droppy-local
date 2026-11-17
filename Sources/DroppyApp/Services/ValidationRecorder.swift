@@ -10,6 +10,18 @@ enum ValidationRecorder {
         append(name, fields: fields, to: URL(fileURLWithPath: base + ".events.jsonl"))
     }
 
+    /// Fields attached to one open-latency probe trigger. Kept as a pure helper
+    /// so the event shape is covered by a test without posting a real notification.
+    static func openTriggerFields(sequence: Int) -> [String: String] {
+        ["sequence": String(sequence), "source": "probe"]
+    }
+
+    /// Marks the instant the debug open trigger was received, before the hotkey
+    /// callback runs. The parser pairs this with the following `island-opened`.
+    static func openTrigger(sequence: Int) {
+        event("open-trigger", fields: openTriggerFields(sequence: sequence))
+    }
+
     static func append(_ name: String, fields: [String: String], to url: URL) {
         let time = Date().timeIntervalSince1970
         queue.async {

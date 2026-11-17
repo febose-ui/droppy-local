@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import CoreFoundation
 import SwiftUI
 
 /// One island per display, a menu bar item, the floating player and a single
@@ -26,6 +27,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var appliedDockIcon: Bool?
     /// False for a second copy that yielded to the running one at launch.
     private var ownsSharedState = false
+    /// Sequence on the opt-in open-latency trigger; paired by the log parser.
+    private var probeSequence = 0
 
     private let agentMenuBarItem = AgentMenuBarItem()
 
@@ -116,6 +119,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let raw = note.userInfo?["tab"] as? String, let tab = NotchHUDView.Tab(rawValue: raw) else { return }
             Task { @MainActor in self?.activeNotchPanel?.open(at: .page(tab)) }
         }
+        // Debug-only, cross-process open trigger. In a normal or isolated launch
+        // this is a no-op; see OpenLatencyProbe for the gate.
+        installOpenProbe()
         setupHotkeys()
         startDisplaySync()
         showIntroIfNeeded()
@@ -380,6 +386,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Arms the scripted open trigger only for an opted-in, non-isolated launch
+    /// with a validation log. The Darwin notify callback hops to the main actor
+    /// and re-posts locally, so the handler runs on the same thread as a real
+    /// Carbon hotkey and calls the exact same `performShortcut` callback.
+    private func installOpenProbe() {
+        guard OpenLatencyProbe.isEnabled(
+            isolated: AppRuntime.isIsolated,
+            environment: ProcessInfo.processInfo.environment
+        ) else { return }
+        CFNotificationCenterAddObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            nil,
+            { _, _, _, _, _ in
+                onMain { NotificationCenter.default.post(name: .droppyProbeOpenIsland, object: nil) }
+            },
+            OpenLatencyProbe.notificationName as CFString,
+            nil,
+            .deliverImmediately
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(probeOpenIsland),
+            name: .droppyProbeOpenIsland,
+            object: nil
+        )
+    }
+
+    @objc private func probeOpenIsland() {
+        ValidationRecorder.openTrigger(sequence: probeSequence)
+        probeSequence += 1
+        // The same callback the ⇧⌘D hotkey uses; no shortcut key is pressed.
+        performShortcut(.toggleIsland)
+    }
+
     private func performShortcut(_ action: ShortcutAction) {
         ValidationRecorder.event("shortcut", fields: ["action": action.rawValue])
         switch action {
@@ -459,6 +499,25 @@ extension Notification.Name {
     static let droppyOpenSettings = Notification.Name("droppy.openSettings")
     /// userInfo["tab"] is a `NotchHUDView.Tab` raw value.
     static let droppyOpenPage = Notification.Name("droppy.openPage")
+    /// Local hop from the Darwin notify callback to the main-actor handler.
+    static let droppyProbeOpenIsland = Notification.Name("droppy.probeOpenIsland")
+}
+
+/// Gate and naming for the scripted island-open probe. Kept as a pure helper so
+/// the gating rules are unit-testable without launching an app or pressing a key.
+enum OpenLatencyProbe {
+    /// Darwin notify name posted by `scripts/probe-open-latency-post.c`.
+    static let notificationName = "droppy.probeOpenIsland"
+
+    /// The trigger is armed only when a real (non-isolated) copy is launched
+    /// with both an explicit debug flag and a validation log. Normal launches,
+    /// review runs and isolated runs never observe the notification.
+    static func isEnabled(isolated: Bool, environment: [String: String]) -> Bool {
+        guard !isolated,
+              environment["DROPPY_OPEN_PROBE"] == "1",
+              let log = environment["DROPPY_VALIDATION_LOG"], !log.isEmpty else { return false }
+        return true
+    }
 }
 
 /// One display as the islands see it; a change in either value needs a rebuild.
