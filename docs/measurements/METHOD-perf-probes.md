@@ -70,3 +70,45 @@ The probes were run on the installed app with Spotify open; ordinary host input 
 | Launch: menu-ready / startup-ready | — | 14.6 ms / 152 ms |
 
 Raw data: `droppy-before-20261117.csv` (system temp, 10 min exactly), `idle-after-integrated-20261117-075353.{csv,json}`, `launch-after.json`. The after sample covered 495 s of monotonic time inside a 10-minute wall window; host sleep or throttling is the likely reason for the shorter sample. Footprint start differs by ~19 MiB between the two runs, so it is not a like-for-like comparison. CPU means are effectively the same (both ~0.031%). The higher wakeup rate in the after window is an observation, not evidence of a regression from these changes: agent and host activity differed between the two windows, and no factor was controlled. These numbers cannot establish whole-app idle performance, a footprint trend, or the under-100 ms island-open target.
+
+## Controlled idle rerun (Lane 4, 2026-11-17)
+
+The 2026-11-17 before/after pair above is **not comparable** and is preserved only as history. One window yielded 120 samples / 600 s monotonic, the other 99 samples / 495 s; footprint start differed by ~19 MiB (steady state vs. freshly launched); agent and host activity were uncontrolled; and no media or island state was held constant. `scripts/measure-idle.sh` is left as-is. This section defines a replacement probe with a fixed protocol and an explicit repeatability range.
+
+### Script and protocol
+
+`scripts/measure-idle-controlled.sh` reuses read-only `scripts/idle-sample.c` (unchanged) and never launches, quits, installs or relaunches any app. It samples one already-running `DroppyApp` PID with `proc_pid_rusage` on `CLOCK_MONOTONIC`. It starts no media app, so it quits none: Spotify was running at planning time and is deliberately left alone. The only OS interactions are read-only `pgrep`/`ps`/`sw_vers`/`sysctl`/`PlistBuddy`/`git rev-parse`/`shasum`, plus a temporary `clang` compile of the sampler.
+
+Per run:
+
+- **Fixed window:** `idle-sample.c PID 600` produces exactly 120 five-second samples over 600 s of monotonic time (5 s × 120 = 600 s). A run is only `valid` when it has 120 rows and a last-sample elapsed of 595–605 s; the sampler's exit code is also checked. A bad run is kept (CSV + JSON) and flagged `valid: false` with the reason — never silently trimmed or back-filled.
+- **Warm-up discard (`--warmup`, default 12 = 60 s):** the first N samples are excluded from **every** statistic, so `footprint_first_mib` is a settled baseline that can be compared across phases. This directly addresses the ~19 MiB footprint-start mismatch above. The raw CSV keeps all 120 samples; the JSON records `total_samples`, `samples_used` and `warmup_samples_discarded`. All four runs in a comparison must use the same `--warmup`.
+- **Recorded context:** build identity (`kind`, app path, bundle id/version, git commit, binary SHA-256, exact launch command), host (macOS/build/arch/model/chip), Spotify/Music state before and after, best-effort `claude`/`codex`/`node` process counts before and after, ISO start/finish and the exact script invocation. A player state change during a run is recorded as a confound. Island state is operator-set and goes in `--note`; it is not auto-detected.
+- **Statistics:** mean and max CPU, mean and max interrupt wakeups, package-idle wakeup mean, footprint first/last/min/max/drift, resident mean, and a per-run 95 % CI for the CPU mean. The CI assumes independent samples; five-second samples are autocorrelated, so it **overstates precision** and is secondary.
+
+Four runs, same host and same installed build unless the lead intentionally changes the build between the before and after phases (record the git commit / SHA-256 in each JSON):
+
+```sh
+scripts/measure-idle-controlled.sh run before-1 --note "closed island; Spotify playing; host idle"
+scripts/measure-idle-controlled.sh run before-2 --note "closed island; Spotify playing; host idle"
+scripts/measure-idle-controlled.sh run after-1  --note "closed island; Spotify playing; host idle"
+scripts/measure-idle-controlled.sh run after-2  --note "closed island; Spotify playing; host idle"
+scripts/measure-idle-controlled.sh summarize
+```
+
+Before each run: launch/relaunch the app, set the island to closed, leave Spotify in the same state, and allow a short operator settle. Add `--pid N` only if more than one `DroppyApp` exists. Re-running a tag needs `--force`. Each run takes ~10 min of measurement plus the settle; four runs take ~40 min. If any run is `valid: false`, re-run that tag with `--force` before summarizing.
+
+**Raw output paths** (relative to the repo root; all under `docs/measurements/`):
+
+- `idle-controlled-before-1.csv` / `.json`, `idle-controlled-before-2.csv` / `.json`
+- `idle-controlled-after-1.csv` / `.json`, `idle-controlled-after-2.csv` / `.json`
+- `idle-controlled-comparison.json`
+
+`summarize` re-derives metrics from the four CSVs and writes `idle-controlled-comparison.json`: for each phase it reports `confidence_range_min_max` (min and max across the repeated runs) for CPU mean/max, wakeup mean/max, package wakeups and footprint first/last/min/max/drift, plus `mean_of_runs` and a `delta_after_minus_before_mean`. The **primary confidence statement is that min/max-across-repeats range**; it needs at least two valid runs per phase and the script warns when that is not met.
+
+### What this establishes, and what it does not
+
+Establishes: the repeatability of this per-process idle probe on this host under an operator-held state; whether CPU, wakeups and settled footprint are stable or drifting within and between two builds; a like-for-like before/after comparison when the four runs share host, media state, island state and warm-up.
+
+Does **not** establish: whole-app or system-wide performance (one PID only); a cause for any wakeup or CPU difference (ordinary host input and other apps are not suppressed and agent activity is only counted, never controlled); a general footprint trend if the phases used different settle/warm-up or states; island-open latency or launch time (use the separate probes); real music playback, physical drag or Caps Lock behaviour; any result from a `valid: false` run. A non-zero delta is a signal to investigate, not proof that a code change caused it. The old CSVs and the 2026-11-17 table above remain untouched as historical records.
+
