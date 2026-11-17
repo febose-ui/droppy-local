@@ -48,4 +48,18 @@ final class MediaLifecycleTests: XCTestCase {
         XCTAssertNil(player.scheduledPollInterval)
     }
 
+    /// Queue artwork is keyed by playlist position. Only positions whose track
+    /// is unchanged may keep their picture; otherwise a different track at the
+    /// same position would show the previous track's artwork.
+    @MainActor
+    func testQueueArtworkKeepsOnlyPositionsWhoseTrackIsUnchanged() {
+        let before = [QueuedTrack(id: 1, name: "A", artist: "x"), QueuedTrack(id: 2, name: "B", artist: "y")]
+        let sameTrackAtOne = [QueuedTrack(id: 1, name: "A", artist: "x"), QueuedTrack(id: 2, name: "C", artist: "z")]
+        XCTAssertEqual(NowPlayingService.unchangedPositions(previous: before, next: sameTrackAtOne), [1])
+
+        let otherPlaylist = [QueuedTrack(id: 1, name: "Q", artist: "w"), QueuedTrack(id: 2, name: "R", artist: "v")]
+        XCTAssertEqual(NowPlayingService.unchangedPositions(previous: before, next: otherPlaylist), [])
+
+        XCTAssertEqual(NowPlayingService.unchangedPositions(previous: [], next: before), [])
+    }
 }

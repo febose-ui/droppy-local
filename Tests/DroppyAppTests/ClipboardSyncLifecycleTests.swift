@@ -1,6 +1,24 @@
 import XCTest
 @testable import DroppyApp
 
+/// Counts writes to the merge watermark, the preference a merge rewrites.
+private final class CountingDefaults: UserDefaults {
+    var watermarkWrites = 0
+    override init?(suiteName suitename: String?) { super.init(suiteName: suitename) }
+    override func set(_ value: Any?, forKey defaultName: String) {
+        if defaultName == "clipboard.sync.merged" { watermarkWrites += 1 }
+        super.set(value, forKey: defaultName)
+    }
+}
+
+/// Reports the same peer watermark on every read, as an idle iCloud folder would.
+private actor UnchangingSyncStorage: ClipboardSyncStorage {
+    func write(_ clips: [ClipboardSync.SharedClip], to url: URL) {}
+    func read(in folder: URL, excluding own: String, mergedUpTo: [String: Double]) -> ([ClipboardSync.SharedClip], [String: Double]) {
+        ([], ["PEER.json": 1_000])
+    }
+}
+
 private actor SuspendedSyncStorage: ClipboardSyncStorage {
     private var continuation: CheckedContinuation<([ClipboardSync.SharedClip], [String: Double]), Never>?
     private(set) var reads = 0
@@ -68,6 +86,25 @@ final class ClipboardSyncLifecycleTests: XCTestCase {
         XCTAssertNil(sync.writeOwn([.init(type: .all, text: "must not write")]))
         let kept = try JSONDecoder().decode([ClipboardSync.SharedClip].self, from: Data(contentsOf: file))
         XCTAssertEqual(kept.map(\.text), ["new"])
+    }
+
+    /// Merges run every minute. The first one records a new peer watermark;
+    /// the repeats find nothing new and must not rewrite the preference.
+    func testRepeatMergeWithUnchangedWatermarkDoesNotRewritePreferences() async throws {
+        let name = TestDefaults.make().name
+        let defaults = try XCTUnwrap(CountingDefaults(suiteName: name))
+        defaults.set(true, forKey: ClipboardSync.enabledKey)
+        let sync = ClipboardSync(folder: .init(fileURLWithPath: "/unused"), defaults: defaults, storage: UnchangingSyncStorage())
+        let clipboard = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
+
+        await sync.mergeOthers(into: clipboard)?.value
+        XCTAssertEqual(defaults.watermarkWrites, 1)
+        XCTAssertEqual(defaults.dictionary(forKey: "clipboard.sync.merged") as? [String: Double], ["PEER.json": 1_000])
+
+        await sync.mergeOthers(into: clipboard)?.value
+        await sync.mergeOthers(into: clipboard)?.value
+        XCTAssertEqual(defaults.watermarkWrites, 1)
+        XCTAssertTrue(clipboard.items.isEmpty)
     }
 
     func testInvalidMachineIDCannotEscapeSyncFolder() {

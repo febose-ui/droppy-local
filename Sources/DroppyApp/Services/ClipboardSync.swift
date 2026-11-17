@@ -134,9 +134,11 @@ final class ClipboardSync {
     private func finishMerge(_ incoming: [SharedClip], _ merged: [String: Double], epoch: UUID, into clipboard: ClipboardService) {
         guard isEnabled, epoch == self.epoch else { return }
         mergeTask = nil
-        var updated = defaults.dictionary(forKey: Self.mergedKey) as? [String: Double] ?? [:]
+        let previous = defaults.dictionary(forKey: Self.mergedKey) as? [String: Double] ?? [:]
+        var updated = previous
         for (file, date) in merged { updated[file] = max(updated[file] ?? 0, date) }
-        defaults.set(updated, forKey: Self.mergedKey)
+        // Merges run every minute; an unchanged watermark must not rewrite the preference file.
+        if updated != previous { defaults.set(updated, forKey: Self.mergedKey) }
         guard !incoming.isEmpty else { return }
         clipboard.importTexts(incoming.sorted { $0.date > $1.date }.map(\.text), detail: "From another Mac")
     }
