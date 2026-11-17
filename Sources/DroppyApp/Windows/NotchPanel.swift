@@ -245,7 +245,7 @@ final class NotchPanel: NSPanel {
             installOutsideClickMonitor()
             // Opt-in only: a validation log can now time an open against the
             // preceding shortcut without changing normal-launch behaviour.
-            ValidationRecorder.event("island-opened", ["display": String(displayID)])
+            ValidationRecorder.event("island-opened", fields: ["display": String(displayID)])
         } else {
             NotchFocus.isClosed = true
             waitingForPointerUntil = nil
