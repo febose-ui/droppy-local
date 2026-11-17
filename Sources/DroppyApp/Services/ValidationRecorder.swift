@@ -7,8 +7,8 @@ enum ValidationRecorder {
 
     /// The two stop signals for the open-latency probe. `islandOpenedEvent` is
     /// recorded at the end of `NotchPanel.setExpanded(true)`; `islandOpenCommittedEvent`
-    /// is recorded after the next main run-loop turn, once SwiftUI has laid out
-    /// and committed the first frame. Both are opt-in (see `isEnabled`).
+    /// is recorded just after the main run loop commits the open's first Core
+    /// Animation transaction (SwiftUI layout included). Both are opt-in (see `isEnabled`).
     static let islandOpenedEvent = "island-opened"
     static let islandOpenCommittedEvent = "island-open-committed"
     static let openTriggerEvent = "open-trigger"

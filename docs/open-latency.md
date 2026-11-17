@@ -38,8 +38,9 @@ Per open, three opt-in events carry wall-clock timestamps captured at call time:
    `performShortcut`).
 2. `island-opened` — near the end of `setExpanded(true)` (the **original** stop
    signal; unchanged and comparable with earlier runs).
-3. `island-open-committed` — on the next main run-loop turn after expansion,
-   once SwiftUI has laid out and committed the first frame (added 2026-11-17).
+3. `island-open-committed` — from a one-shot `beforeWaiting` run-loop observer
+   ordered after Core Animation's commit observer, i.e. once the open's first
+   transaction (SwiftUI layout + CA commit) has been committed (added 2026-11-17).
 
 Two latency series are reported, both in milliseconds against the same
 `open-trigger`: `island-opened.time - open-trigger.time` and
@@ -120,8 +121,8 @@ script prints them and writes the full `values_ms` array to
 - The original stop signal is the **`island-opened` recorder event**, recorded
   near the end of `setExpanded(true)`; it does **not** include SwiftUI
   layout/commit. Since 2026-11-17 a second, opt-in **`island-open-committed`**
-  event is recorded on the next main run-loop turn, after the first-frame layout
-  and commit. Neither is a displayed frame: window-server compositing is still
+  event is recorded right after the main run loop commits the open's first
+  Core Animation transaction. Neither is a displayed frame: window-server compositing is still
   not included, so p95 remains a proxy for main-thread plus first-layout
   response, not a first-pixel-time guarantee.
 - The start signal is when the **app receives** the trigger. Darwin-notify IPC
@@ -175,10 +176,12 @@ unchanged for comparability; `island-open-committed` is new.
   `isEnabled`. Timestamp capture (`Date()` at call time) and the utility-queue
   write are unchanged.
 - `Windows/NotchPanel.swift` (`setExpanded(true)`): `island-opened` now goes
-  through the helper. A gated `DispatchQueue.main.async` emits
-  `island-open-committed` on the **next main run-loop turn**, guarded by
-  `island.isExpanded`. With no `DROPPY_VALIDATION_LOG`, `isEnabled` is false and
-  not even a block is enqueued — zero cost in a normal launch.
+  through the helper. A gated one-shot `CFRunLoopObserver` (`beforeWaiting`, order
+  2,000,001 — after Core Animation's 2,000,000 commit observer) emits
+  `island-open-committed`. Lead change: the lane first used
+  `DispatchQueue.main.async`, but a main-queue block can run in the same run-loop
+  pass *before* the commit, so it was not a commit signal. With no
+  `DROPPY_VALIDATION_LOG`, `isEnabled` is false and no observer is added.
 - `scripts/probe-open-latency.py`: `pair_latencies_ms(events, stop_event)` is now
   parameterised and pure; both series get n/min/p50/p95/max in stdout and JSON
   (top-level `p50_ms` etc. for opened, a nested `committed` object plus flat

@@ -246,16 +246,20 @@ final class NotchPanel: NSPanel {
             // Opt-in only: a validation log can now time an open against the
             // preceding shortcut without changing normal-launch behaviour.
             ValidationRecorder.islandOpened(display: displayID)
-            // A second stop signal after SwiftUI has laid out and committed the
-            // first frame. Scheduling it is gated on the log env too, so a normal
-            // launch does not even enqueue a block. `DispatchQueue.main.async`
-            // runs on the next main run-loop turn, after this turn's layout/commit.
+            // A second stop signal once this turn's Core Animation transaction
+            // (the first frame of the open) has been committed. A main-queue block
+            // can run before that commit in the same run-loop pass, so use a
+            // one-shot beforeWaiting observer ordered after Core Animation's
+            // commit observer (order 2,000,000). Gated on the log env: a normal
+            // launch adds no observer.
             if ValidationRecorder.isEnabled {
                 let display = displayID
-                DispatchQueue.main.async { [weak self] in
-                    guard let self, self.island.isExpanded else { return }
+                let observer = CFRunLoopObserverCreateWithHandler(
+                    kCFAllocatorDefault, CFRunLoopActivity.beforeWaiting.rawValue, false, 2_000_001
+                ) { _, _ in
                     ValidationRecorder.islandOpenCommitted(display: display)
                 }
+                CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
             }
         } else {
             NotchFocus.isClosed = true
