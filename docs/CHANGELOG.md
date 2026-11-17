@@ -14,6 +14,9 @@
 - Dropping a file that is already in Clips keeps its pin, favorite and label.
 - Clips and the notch have spoken labels on their buttons and cards, and the notch has clearer text contrast, fuller Home and empty pages, and a step timeline.
 - Meeting links copied to Clips have an explicit Join action in their menu.
+- Settings now says "Coming later" for the lock-screen player, per-app volume sliders and Wi-Fi network names instead of showing switches that do nothing.
+- Scrutinising a screenshot no longer stalls the notch: folder scanning and image decoding happen away from the main thread.
+- Optional diagnostics can capture what the main thread was doing during a stall (off by default; see docs/hang-analysis.md).
 
 This is a local development build with an ad-hoc signature. Developer ID signing, notarization and automatic app updates are not configured. Existing installations are updated manually; this work does not replace the installed app. See GAP_ANALYSIS.md for remaining features and validation limits.
 
