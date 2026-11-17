@@ -74,7 +74,7 @@ actor TimetableSource {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
 
             loaded.append(CalendarEntry(
-                id: item["id"] as? String ?? UUID().uuidString,
+                id: Self.stableID(item, date: date, startTime: startTime, category: category),
                 title: clean(title),
                 start: start,
                 end: end,
@@ -109,6 +109,18 @@ actor TimetableSource {
                     && $0.start < end
             }
             .sorted { $0.start < $1.start }
+    }
+
+    /// An entry without an id from StudyEnhanced must still have the same
+    /// identity on every read: `completedHomework` is keyed by that id, so a
+    /// fresh UUID each time (the load repeats every 20s) would silently lose
+    /// every tick-off. Prefer the store's id when it has one; otherwise derive
+    /// one from the fields that identify the timetable slot.
+    private static func stableID(_ item: [String: Any], date: String, startTime: String, category: String) -> String {
+        if let id = item["id"] as? String, !id.isEmpty { return id }
+        let title = (item["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let endTime = item["endTime"] as? String ?? ""
+        return "sch-\(date)-\(startTime)-\(endTime)-\(category)-\(title)"
     }
 
     /// Canvas files timetabled support lessons ("Mathematics support lesson",
