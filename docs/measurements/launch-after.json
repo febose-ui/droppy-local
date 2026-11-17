@@ -1,0 +1,26 @@
+{
+  "generated": "2026-11-17T07:51:32+00:00",
+  "island_open_latency_ms": null,
+  "island_open_note": "unmeasured: no island-opened event in this log",
+  "label": "after",
+  "scope": "One launch per log file. Startup is measured from process start by the app itself. Keyboard/pointer input was not driven by this script.",
+  "source": "droppy-validation-after.events.jsonl",
+  "startup_menu_ready_ms": {
+    "max": 14.589166661608033,
+    "median": 14.589166661608033,
+    "min": 14.589166661608033,
+    "n": 1,
+    "values": [
+      14.589166661608033
+    ]
+  },
+  "startup_ready_ms": {
+    "max": 152.0110416749958,
+    "median": 152.0110416749958,
+    "min": 152.0110416749958,
+    "n": 1,
+    "values": [
+      152.0110416749958
+    ]
+  }
+}
