@@ -31,6 +31,17 @@
 
 ## Handoff log
 
+### 2026-11-17 — Lead plan: "continue and finish it properly" (5 lanes, parallel)
+- Owner brief: polish and reliability over new features. Read AGENTS.md, README, GAP_ANALYSIS, agents-polish, bugfix-review, isolated-review, CHANGELOG, measurements, agent-hook first. Current branch `codex/clipboard-file-groups` at 86ef97b, 82 commits ahead of main, 0 behind (fast-forward possible). Logs: only `hangs.log` in ~/Library/Logs/DroppyLocal.
+- Five lanes, each a separate Claude Haiku 5.5 delegate in its own worktree (no two lanes edit the same file). Lead holds the build/test lock: **delegates must NOT run `swift build`, `swift test`, `swift run`, install or relaunch** — they write code + regression tests and report; lead integrates and runs all checks sequentially. Verify free memory before heavy commands; 55% free at plan time.
+- Lane 1 (branch/release hygiene): own ClipboardService, ClipboardCaptureReader, IslandClipboardView, TrayFileTile, ClipboardFileGroupTests, ClipboardCaptureTests, CHANGELOG. Audit grouping/ungrouping/drag-out/persistence/large+many files against main; fix half-done pieces; report merge readiness. **Lead alone merges main, pushes and deletes the merged remote branch** after all lanes are green.
+- Lane 2 (Agents UI): own IslandAgentsView, AgentSessionSheet, AgentLaunchSheet, IslandCompactPill, AgentMonitor, LiveActivityCenter, SnapshotRenderer, AgentsPolishTests/AgentBoardTests. Status at a glance, in-row approve/deny + keys, short self-clearing notifications, empty/error states, snapshot review incl. light mode.
+- Lane 3 (bug hunt): own AppDelegate, NotchPanel, NotchPanel+Pointer, Responsiveness, ScreenshotMonitorService, TrackedFolders, FileActions, bugfix-review.md, ResponsivenessTests/MenuTrackingTests/IntegrationRoundTests. Read logs + leftovers, fix with a regression test each.
+- Lane 4 (accessibility + input): own IslandAccessibility, NotchKit, all Views/Settings/*, IslandNotesView, NoteEditorCard, IslandHomeworkView, IslandCalendarView, IslandTodayView, ShelfHomePage, IslandAccessibilityTests. Finish labels/actions, keyboard/focus, Reduce Motion/Transparency, Dynamic Type.
+- Lane 5 (performance): own NowPlayingService, SystemStatsService, ClipboardSync, scripts/ (new perf scripts), docs/measurements/, MediaLifecycleTests/StatsSamplingTests. Before/after 10-min idle, footprint, launch and open latency; remove polling, cap caches.
+- Backlog (Settings cleanup, first-run screen, settings export/import, crash-safe persistence) goes to the first lane that finishes. Owner-only items (physical input, Screen Recording permission, signing/notarization, product decisions) go in the final report's Owner section.
+- Finish bar: full suite green, installed copy backed up then replaced and smoke-tested (drop file, copy text, open island, approve a test-hook action, quit cleanly), dated board entry, plain-English report with commit hashes and numbers.
+
 ### 2026-11-17 07:24 — Claude (meeting links; explicit Join only)
 - Owner: "continue" → picked the next unblocked GAP rank 16 (meeting URL join). Ranks 12/13/14 need owner physical validation, 15/17/18/19 need owner decisions, so 16 was the first implementable one.
 - `Services/MeetingLinks.swift`: recognises Zoom / Google Meet / Teams (incl. teams.live.com) / Webex hosts with subdomain matching and http(s) only; finds a link in pasted invite text, trimming trailing punctuation. Detection is pure; `join(_:)` is the only place that calls `NSWorkspace.open`, and only from an explicit click. No auto-open or permission requested.
