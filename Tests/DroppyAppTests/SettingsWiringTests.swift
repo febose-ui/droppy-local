@@ -152,7 +152,7 @@ final class SettingsWiringTests: XCTestCase {
     /// The note must explain what's missing and say it isn't in this build, so
     /// the owner is never left thinking a switch does something it doesn't.
     func testComingLaterCopyNamesTheMissingAPIAndSaysItIsNotInThisBuild() {
-        let notices = [ComingLater.lockScreen, .audioControl, .wifiNetworkNames]
+        let notices = [ComingLater.lockScreen, ComingLater.audioControl, ComingLater.wifiNetworkNames]
         for notice in notices {
             XCTAssertEqual(notice.title, "Coming later")
             XCTAssertTrue(notice.detail.localizedCaseInsensitiveContains("build"), "\(notice.title)")

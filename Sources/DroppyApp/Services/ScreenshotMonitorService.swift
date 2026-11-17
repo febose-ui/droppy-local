@@ -191,7 +191,7 @@ public final class ScreenshotMonitorService: ObservableObject {
         guard let desktop = desktopFolderURL else { return }
         let generation = screenshotCheckGeneration &+ 1
         screenshotCheckGeneration = generation
-        Task.detached(priority: .utility) { [weak self] in
+        Task.detached(priority: .utility) { [self] in
             let files = (try? FileManager.default.contentsOfDirectory(
                 at: desktop, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
             let entries: [(URL, Date)] = files.compactMap { url in
