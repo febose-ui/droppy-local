@@ -36,7 +36,7 @@ cleared the hub before that render. The renderer now re-seeds it.
 - **Rows** (`Views/IslandAgentsView.swift`): three fixed lines. The app icon
   (with T3 as a badge), the project and the time ("<1m", "4m", "1h 5m", "4m
   ago"). Then a status dot and a short status ("Thinking", "Editing 3 files",
-  "Waiting for you", "Quiet for 12m", "Done"). Then the last step the hook
+  "Waiting for you", "Stuck · quiet for 12m", "Failed", "Done"). Then the last step the hook
   saw, faded and truncated, or the task when it isn't hooked. Hover no longer
   swaps the time for buttons, so rows don't shift.
 - **Dot colours** (`AgentDisplayState.tint`, `OrbMood`): working is a soft
