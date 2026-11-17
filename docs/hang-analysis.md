@@ -118,10 +118,33 @@ app state for the after count and record the date.
 Delta is **not** a reduction until the lead has actually run the after window.
 Do not attribute any change to this instrumentation without that measurement.
 
+### Lead result — 2026-11-17 scripted probe window
+
+The installed release was relaunched with `-settings.diagnostics.hangStacks 1`.
+Over a probe window covering a 200-payload clipboard burst, 12 × 2 MB file drop
+on a named pasteboard, 80 media-change notifications and an 8-step display
+dry-run, `hangs.log` stayed at **647 turns before and 647 after (delta 0)**, and
+no new `hang-stacks.log` entry appeared. This is a short, synthetic window; it
+shows these traffic patterns did not create a stall on this run, not that stalls
+can never recur.
+
+Two stalls were captured earlier in the same instrumented launch:
+- 0.956 s during startup: dyld / Swift metadata / ICU locale loading and
+  SwiftUI `AttributeGraph` update — one-time warm-up work, not app IO.
+- 0.237 s: QuartzCore `CABackingStoreUpdate` / layer display during a normal
+  AppKit update cycle — system compositing.
+
+The ScreenshotMonitorService work described below was moved off the main actor
+by the lead in commit `5aeee42` (enumeration, per-file metadata and full-size
+decode now run on a utility task; only the HUD publish hops back, guarded by a
+generation counter). `Tests/DroppyAppTests/ScreenshotMonitorTests.swift` covers
+the pure selection. The historical 638-turn log predates that fix and these two
+captured stacks, so no overall reduction is claimed.
+
 ## Concrete main-thread work found in review (NOT fixed here)
 
-`Sources/DroppyApp/Services/ScreenshotMonitorService.swift` is **not owned by
-this lane**, so it was read but not edited. Its file-system source dispatches to
+`Sources/DroppyApp/Services/ScreenshotMonitorService.swift` was **not owned by
+this lane**; it was read but not edited here. Its file-system source dispatches to
 `.main` (line 171) and `checkForNewScreenshots()` (lines 184–201) runs on the
 main actor and, on every write to the Desktop folder:
 
