@@ -71,6 +71,19 @@ final class BugHuntRound4Tests: XCTestCase {
         XCTAssertTrue(DroppyStore(defaults: defaults).isDone(second[0]), "the stored tick-off must survive a re-import")
     }
 
+    /// Two identical id-less slots must not share a derived id (a list keyed by
+    /// id would drop one), and each keeps its own id on the next read.
+    func testIdenticalIDLessSlotsGetDistinctStableIDs() async throws {
+        let entry = item(date: "2026-11-17", start: "09:00", end: "09:30",
+                         category: "canvas-homework", title: "Essay plan")
+        let database = try makeTimetable([entry, entry])
+        let first = await TimetableSource(storagePaths: [database.path]).events(from: .distantPast, to: .distantFuture)
+        let second = await TimetableSource(storagePaths: [database.path]).events(from: .distantPast, to: .distantFuture)
+        XCTAssertEqual(first.count, 2)
+        XCTAssertEqual(Set(first.map(\.id)).count, 2, "derived ids must be unique")
+        XCTAssertEqual(first.map(\.id), second.map(\.id), "and stable across reads")
+    }
+
     func testTimetableStoreIDStillWinsWhenPresent() async throws {
         let entry = item(id: "canvas-42", date: "2026-11-17", start: "09:00", end: "09:30",
                          category: "canvas-homework", title: "Essay plan")

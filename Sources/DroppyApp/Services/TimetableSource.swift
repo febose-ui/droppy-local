@@ -60,6 +60,9 @@ actor TimetableSource {
         formatter.dateFormat = "yyyy-MM-dd HH:mm"
 
         var loaded: [CalendarEntry] = []
+        // Two identical id-less slots would derive the same id; number repeats
+        // in store order so each stays unique and stable across reads.
+        var derivedCounts: [String: Int] = [:]
         for item in parsed {
             guard let date = item["date"] as? String,
                   let startTime = item["startTime"] as? String,
@@ -74,7 +77,7 @@ actor TimetableSource {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
 
             loaded.append(CalendarEntry(
-                id: Self.stableID(item, date: date, startTime: startTime, category: category),
+                id: Self.unique(Self.stableID(item, date: date, startTime: startTime, category: category), counts: &derivedCounts),
                 title: clean(title),
                 start: start,
                 end: end,
@@ -109,6 +112,12 @@ actor TimetableSource {
                     && $0.start < end
             }
             .sorted { $0.start < $1.start }
+    }
+
+    private static func unique(_ id: String, counts: inout [String: Int]) -> String {
+        let seen = counts[id, default: 0]
+        counts[id] = seen + 1
+        return seen == 0 ? id : "\(id)#\(seen + 1)"
     }
 
     /// An entry without an id from StudyEnhanced must still have the same
