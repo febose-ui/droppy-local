@@ -58,6 +58,9 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     var waitingFor: String? = nil
     /// When it last did anything (a step, a reply), for telling stuck from busy.
     var lastActivityAt: Date? = nil
+    /// Its current turn is a command that is still running. No hook events or
+    /// transcript updates arrive while it runs, so it must not read as Stuck.
+    var isRunningCommand = false
     /// Recent steps parsed from the agent's transcript or store when unhooked.
     var recentSteps: [ReplayStep] = []
     /// Concise snippet of the agent's newest reply, when available.
@@ -659,6 +662,7 @@ actor AgentActivityReader {
             let step = isWorking ? run.item.flatMap(T3Step.init(json:)) : nil
             let recentSteps = T3Step.replaySteps(from: run.steps, fallbackDate: requested)
             let lastReply = run.reply.flatMap { Self.cleanReply($0) }
+            let runningCommand = step?.type == "command_execution" && step?.status == "running"
             return AgentSession(
                 id: "t3-\(run.id)",
                 tool: .t3,
@@ -676,9 +680,10 @@ actor AgentActivityReader {
                 repoPath: run.root,
                 via: run.provider.flatMap(Self.t3Tool),
                 waitingFor: isWorking ? run.waiting.map(T3Step.waitingText) : nil,
-                // A long build or test run is busy, not stuck.
-                lastActivityAt: step?.type == "command_execution" && step?.status == "running"
-                    ? nil : (Self.date(run.last) ?? step?.at ?? requested),
+                // A long build or test run is busy, not stuck. Both clocks go
+                // quiet while it runs, so carry the fact through to the board.
+                lastActivityAt: runningCommand ? nil : (Self.date(run.last) ?? step?.at ?? requested),
+                isRunningCommand: runningCommand,
                 recentSteps: recentSteps,
                 lastReply: lastReply
             )
