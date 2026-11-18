@@ -1,5 +1,7 @@
 # Agent board
 
+**Status 2026-11-18 — Step 1 merged; Step 2 (three features) in flight:** PR #6 (https://github.com/febose-ui/droppy-local/pull/6) merged the 2026-11-18 bug audit to main — 12 defects fixed with regression tests, final suites 394/1 skipped/0 failures in debug and release. Step 2's three improvements (written here before implementation, per the brief): **F1 Basket multi-file drag-out + clear-after-drop**, **F2 Clips storage cap with oldest-first cleanup**, **F3 Homework tonight view + due-soon highlighting** — one PR per feature, each with tests; the island-open p95 re-measurement runs in Step 3 on the shipped build and lands in docs/open-latency.md.
+
 **Status 2026-11-18 — Bug-audit pass (lead + 5 Hy4 Flash subagents):** branch `fix/bug-audit-2026-11-18` carries the 2026-11-18 audit: 12 confirmed defects fixed with regression tests (2× P1 Notes decode/row-deletion, P1 Basket silent copy failure, 2× P1 Agents stuck-mislabel and hook status, 4× P2 Clips retention/probes/card-decode, P2 Agents hand-installed disconnect, P2 Notes hardening), plus 6 school-area pinning tests and a lead fix for main-thread screenshot decode in Clips cards. Debug suite 371 → 394 tests green. Baselines: `swift test` and `swift test -c release` both 371/1 skipped/0 failures at `46ad8f0`. Full walkthrough, per-area findings and open items in `docs/bug-audit-2026-11-18.md`.
 
 **Status 2026-11-11 19:43 — Install + hooks + Part B done (Claude, stopped):** /Applications/Droppy Local.app installed (Open at Login there), hooks at ~/.notchagent/bin/agent-hook for Claude Code and Codex (Codex trust recorded), Connect/Repair/Disconnect, New agent/Resume/Open terminal, Show the island on <display>, worktrees + checkpoints with Undo, Hand to…, Ask removed again at the owner's request (no hold-to-talk). PR #4 open, not merged. Next: owner clicks Allow once in the notch for the live approval proof; Codex approval proof after its usage limit resets.
@@ -30,6 +32,17 @@
 
 | Agent | Claimed at | Files | Work |
 | --- | --- | --- | --- |
+
+## Step 2 feature plan (2026-11-18, written before implementation)
+
+- **F1 — Basket: drag every file out at once, plus "clear after drop".**
+  A drag from the basket header (or its "all files" chip) starts one drag session carrying every distinct file in the current slot (`TrayDragSource` with `additionalURLs`, the same mechanism a grouped clip drags with). A per-slot **clear after drop** option (default off, stored beside `basket.slotN.v1`) empties that slot's tiles when the drag the app started actually delivers — `NSDraggingSource.draggingEnded` with a copy/move operation, observable because the app owns the drag, no Accessibility permission involved; a cancelled or rejected drop (`.none`/`.generic`) keeps the files. Missing and failed-copy tiles are never part of the mass drag. Pure store logic (slot flag, remove-on-deliver, persistence) tested headlessly; the drag session itself is owner-exercised.
+- **F2 — Clips: a storage cap with oldest-first cleanup.**
+  A new Clipboard setting, **size cap** (`settings.clipboard.sizeCapMB`, default 50 MB, 0 = no cap; independent of the existing entry-count limit), enforced at capture and on the same display-time pass that prunes expired clips: unpinned clips are evicted oldest-first (capture time) until the stored footprint — text UTF-8 bytes plus the bytes of each stored image file — is under the cap. Pinned clips are exempt; the newest clip is never evicted by its own capture; eviction deletes its cached image file. No new timer. Pure eviction logic tested with fixture items; the Settings row shows the cap and is covered by the settings wiring tests.
+- **F3 — Homework: a "tonight" view and due-soon highlighting.**
+  The Homework page header gains a **Tonight** chip with a count: pending work due before midnight today, plus overdue — the workload of this evening. Tapping it filters the list to exactly that set (pure `HomeworkBoard.tonight` function, own tests for midnight/no-due/overdue-inclusion edges); a second tap shows everything again. Rows due within 24 hours get an amber time treatment (overdue keeps its red), so the "due soon" state is visible on the row itself, not only in the pill badge. No count shown anywhere else changes (the pill, Schedule header and Home tiles keep their existing arithmetic).
+
+Each feature: its own branch off main, one PR, regression tests, lead-run debug+release suites. The dead/half-done-page item from the brief's example list was already satisfied on 2026-11-17 (Lock screen, Audio Control and Wi-Fi read "Coming later" with honest notices, verified again in this audit's walkthrough), so it is not repeated here.
 
 ## Handoff log
 
