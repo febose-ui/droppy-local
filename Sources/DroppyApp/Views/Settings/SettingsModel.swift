@@ -177,6 +177,9 @@ enum SettingsKey {
     static let clearOnQuit = "settings.clipboard.clearOnQuit"
     static let rejectDuplicates = "settings.clipboard.rejectDuplicates"
     static let keepEntriesFor = "settings.clipboard.keepFor"
+    /// Registry alias: the size cap's single source is
+    /// `ClipboardService.sizeCapKey`.
+    static let sizeCapMB = ClipboardService.sizeCapKey
     static let rightClickReveal = "settings.general.rightClickReveal"
     static let holdToReveal = "settings.general.holdReveal"
     static let hideInApps = "settings.general.hideInApps"
