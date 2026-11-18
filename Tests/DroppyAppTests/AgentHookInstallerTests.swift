@@ -127,6 +127,62 @@ final class AgentHookInstallerTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: home.appendingPathComponent(".codex/hooks.json").path))
     }
 
+    /// Status reads the full Droppy entry, not just its command: a shortened
+    /// approval timeout would time out the card before a person can answer,
+    /// so it must read as needing repair.
+    func testStatusNeedsRepairWhenTheApprovalTimeoutOrMatcherChanged() throws {
+        let installer = installer()
+        try installer.connect(.claude)
+        XCTAssertTrue(installer.status(.claude).isGood)
+
+        var config = try read(".claude/settings.json")
+        var hooks = try XCTUnwrap(config["hooks"] as? [String: Any])
+        var permission = try XCTUnwrap(hooks["PermissionRequest"] as? [[String: Any]])
+        var group = permission[0]
+        var hook = try XCTUnwrap(group["hooks"] as? [[String: Any]])
+        hook[0]["timeout"] = 5
+        group["hooks"] = hook
+        permission[0] = group
+        hooks["PermissionRequest"] = permission
+        config["hooks"] = hooks
+        try write(config, ".claude/settings.json")
+
+        let changed = installer.status(.claude)
+        XCTAssertTrue(changed.stale, "the 600 second approval window was shortened")
+        XCTAssertFalse(changed.installed)
+        XCTAssertEqual(changed.summary, "Needs repair: the hook is out of date")
+
+        _ = try installer.connect(.claude)
+        XCTAssertTrue(installer.status(.claude).isGood, "repair restores the entry")
+    }
+
+    func testStatusNeedsRepairWhenTheApprovalMatcherChanged() throws {
+        let installer = installer()
+        try installer.connect(.claude)
+        var config = try read(".claude/settings.json")
+        var hooks = try XCTUnwrap(config["hooks"] as? [String: Any])
+        var permission = try XCTUnwrap(hooks["PermissionRequest"] as? [[String: Any]])
+        permission[0]["matcher"] = "Edit"
+        hooks["PermissionRequest"] = permission
+        config["hooks"] = hooks
+        try write(config, ".claude/settings.json")
+
+        let changed = installer.status(.claude)
+        XCTAssertTrue(changed.stale, "a matcher that misses commands is not a working approval hook")
+        XCTAssertFalse(changed.installed)
+    }
+
+    /// Disconnect works on a config that was installed by hand: there is no
+    /// install record yet, so ~/.notchagent may not exist at all.
+    func testDisconnectWithoutAPriorConnectStillSucceeds() throws {
+        try write(["hooks": ["Stop": [otherHook]]], ".claude/settings.json")
+        let installer = installer()
+        XCTAssertNoThrow(try installer.disconnect(.claude))
+        let after = try read(".claude/settings.json")
+        XCTAssertNotNil((after["hooks"] as? [String: Any])?["Stop"], "someone else's hook stays")
+        XCTAssertFalse(String(describing: after).contains("agent-hook"))
+    }
+
     func testUnreadableConfigIsLeftAlone() throws {
         try "{ not json".write(to: home.appendingPathComponent(".claude/settings.json"), atomically: true, encoding: .utf8)
         XCTAssertThrowsError(try installer().connect(.claude))

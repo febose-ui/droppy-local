@@ -100,8 +100,17 @@ struct AgentHookInstaller {
         guard let config = try? load(configFile(agent)) else { return status }
         let ours = droppyCommands(in: config, agent: agent)
         let wanted = command(agent)
-        status.stale = ours.contains { $0.command != wanted }
-        status.installed = Self.entries(agent).allSatisfy { entry in ours.contains { $0.event == entry.event && $0.command == wanted } }
+        let wantedEntries = Dictionary(Self.entries(agent).map { ($0.event, $0) }, uniquingKeysWith: { first, _ in first })
+        // A Droppy entry with a changed timeout or matcher is no use: the
+        // approval card would time out before a person could answer it.
+        func isCurrent(_ found: Found) -> Bool {
+            guard let entry = wantedEntries[found.event] else { return false }
+            return found.command == wanted && found.matcher == entry.matcher && found.timeout == entry.timeout
+        }
+        status.stale = ours.contains { !isCurrent($0) }
+        status.installed = Self.entries(agent).allSatisfy { entry in
+            ours.contains { $0.event == entry.event && isCurrent($0) }
+        }
         let hookMatches: Bool = {
             guard FileManager.default.isExecutableFile(atPath: stableHook.path) else { return false }
             guard let source = hookSource else { return true }
@@ -173,7 +182,12 @@ struct AgentHookInstaller {
 
     // MARK: Editing
 
-    private struct Found { let event: String; let command: String }
+    private struct Found {
+        let event: String
+        let command: String
+        let matcher: String?
+        let timeout: Int?
+    }
 
     private func droppyCommands(in config: [String: Any], agent: Agent) -> [Found] {
         let hooks = config["hooks"] as? [String: Any] ?? [:]
@@ -181,7 +195,7 @@ struct AgentHookInstaller {
             (value as? [[String: Any]] ?? []).flatMap { group in
                 (group["hooks"] as? [[String: Any]] ?? []).compactMap { hook in
                     guard let command = hook["command"] as? String, Self.isDroppyCommand(command, agent: agent) else { return nil }
-                    return Found(event: event, command: command)
+                    return Found(event: event, command: command, matcher: group["matcher"] as? String, timeout: hook["timeout"] as? Int)
                 }
             }
         }
@@ -270,6 +284,9 @@ struct AgentHookInstaller {
     private func forget(_ agent: Agent) throws {
         var all = records()
         all[agent.rawValue] = nil
+        // Disconnect can be used on a config installed by hand, before this
+        // app ever made ~/.notchagent for its install record.
+        try FileManager.default.createDirectory(at: record.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONSerialization.data(withJSONObject: all, options: [.prettyPrinted, .sortedKeys]).write(to: record, options: .atomic)
     }
 
