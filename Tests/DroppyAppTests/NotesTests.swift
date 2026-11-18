@@ -289,6 +289,24 @@ final class NotesTests: XCTestCase {
         XCTAssertEqual(database.importLegacy(from: defaults), .alreadyImported)
     }
 
+    func testOneDamagedFieldDoesNotDropTheRestOfANote() throws {
+        let url = try tempFolder().appendingPathComponent("notes.db")
+        let defaults = TestDefaults.make().1
+        // A legacy entry with a string where a Double/Date is expected used to fail
+        // the whole decode, so only its text survived and the rest was lost.
+        defaults.set(try legacyData([
+            ["id": UUID().uuidString, "text": "Keep me", "isImportant": true, "isCompleted": true,
+             "dueAt": "not-a-date", "sortIndex": "oops", "body": "Body text"],
+        ]), forKey: NotesDatabase.legacyKey)
+        let database = try XCTUnwrap(NotesDatabase(url: url))
+        XCTAssertEqual(database.importLegacy(from: defaults).importedCount, 1)
+        let note = try XCTUnwrap(database.loadAll().first)
+        XCTAssertEqual(note.text, "Keep me")
+        XCTAssertEqual(note.body, "Body text")
+        XCTAssertTrue(note.isImportant)
+        XCTAssertTrue(note.isCompleted)
+    }
+
     func testImportKeepsNotesAlreadyInTheDatabaseAndAddsNoDuplicates() throws {
         let url = try tempFolder().appendingPathComponent("notes.db")
         let defaults = TestDefaults.make().1
@@ -337,6 +355,29 @@ final class NotesTests: XCTestCase {
         XCTAssertEqual(saved.attachments.first?.domain, "example.com")
         XCTAssertFalse(saved.dueHasTime)
         XCTAssertNil(defaults.data(forKey: NotesDatabase.legacyKey), "with a database nothing goes to preferences")
+    }
+
+    func testAValueThatCannotBeEncodedDoesNotDeleteTheRow() throws {
+        let url = try tempFolder().appendingPathComponent("notes.db")
+        let database = try XCTUnwrap(NotesDatabase(url: url))
+        let note = IslandNote(text: "Keep me")
+        database.save([note])
+        database.flush()
+        XCTAssertEqual(database.loadAll().map(\.text), ["Keep me"])
+
+        // JSONEncoder throws on a non-finite Double. A save that skips such a
+        // note used to treat it as absent and DELETE its previously good row.
+        var broken = note
+        broken.sortIndex = .nan
+        database.save([broken])
+        database.flush()
+        XCTAssertEqual(database.loadAll().map(\.text), ["Keep me"])
+
+        var repaired = note
+        repaired.text = "Repaired"
+        database.save([repaired])
+        database.flush()
+        XCTAssertEqual(database.loadAll().map(\.text), ["Repaired"])
     }
 
     func testCompletingStampsAndClearsTheFinishTime() {
