@@ -287,6 +287,13 @@ and keep every log including bad runs.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | recheck-1 | installed release, branch `fix/bug-audit-2026-11-17` | 50 / 50 | 0.49 | 0.66 | 143.23 (first, cold) | 6.81 | 8.83 | 209.04 (first, cold) | PASS / PASS | island closed at start, macOS 26.6.1, Mac16,12, Spotify running, haptics default |
 | recheck-2 | same build, same process, second pass | 50 / 49 | 0.45 | 2.10 | 53.31 | ≈5.0 | ≈9.0 | 53.92 | PASS / PASS | same context; one committed event unpaired |
+| audit-1 (2026-11-18) | installed release, main `823ade5` (bug audit #6 + features #13/#14/#15) | 50 / 49 | 0.25 | 1.39 | 79.28 (first, cold) | 2.66 | 3.93 | 95.83 (first, cold) | PASS / PASS | graceful quit then `open --env DROPPY_OPEN_PROBE=1 --env DROPPY_VALIDATION_LOG=<base>`; island closed at start; normal launch restored afterwards; probe log and JSON kept under the session temp folder per the "keep every log" rule |
+
+The 2026-11-18 row is a re-measurement after the audit fixes and the three
+Step-2 features landed, not an A/B claim: run-to-run host load varies, so the
+small shift from the 11-17 numbers is not attributed to the changes. Both runs
+sit far inside the 100 ms target. The one unpaired committed event matches the
+behaviour noted in recheck-2.
 
 Measured by the lead on the installed release (launched with `open --env
 DROPPY_OPEN_PROBE=1 --env DROPPY_VALIDATION_LOG=<scratch base>` after a graceful

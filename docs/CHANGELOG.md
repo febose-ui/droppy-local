@@ -2,6 +2,12 @@
 
 ## 2026-11-18
 
+### New
+
+- The Basket can hand all of its files over at once: a "Drag all" chip on the header starts one drag carrying every file in the slot, and an optional per-slot "clear after drop" empties it when another app actually takes the files. A cancelled drag keeps everything.
+- Clips keeps its storage bounded: a new Clipboard "Size cap" setting (50 MB by default, 0 = off) evicts the oldest unpinned clips once saved text and copied images pass it. Pinned clips stay, and a clip never evicts itself on arrival.
+- Homework gets a "Tonight" filter — one tap narrows the list to what's due before midnight plus everything overdue — and rows due within a day show their time in amber so "due soon" is visible on the row itself.
+
 ### Fixes
 
 - A note with one damaged saved field (an old value stored the wrong way) no longer disappears or loses its star, body and due date; the rest of the note survives.
