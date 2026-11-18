@@ -114,6 +114,11 @@ public final class ClipboardService: ObservableObject {
     private let captureReader = ClipboardCaptureReader()
     private var imageSweep: Task<Void, Never>?
     private var captureGeneration: UInt64 = 0
+    /// Retention is wall-clock based, so clips can age out while the app is idle
+    /// and no pasteboard change arrives to trigger `pruneExpired`. Check when the
+    /// history is about to be shown, but only occasionally (no idle timer).
+    private var lastRetentionDisplayCheck: Date = .distantPast
+    private static let retentionDisplayCheckInterval: TimeInterval = 60
     private struct PendingRemoval {
         let text: String
         let type: ClipboardItemType
@@ -164,6 +169,7 @@ public final class ClipboardService: ObservableObject {
     }
 
     public var filteredItems: [ClipboardItem] {
+        pruneExpiredForDisplay()
         var result = items
         if selectedFilter != .all {
             result = result.filter { $0.type == selectedFilter }
@@ -263,6 +269,17 @@ public final class ClipboardService: ObservableObject {
         items.filter { item in !kept.contains { $0.id == item.id } }.forEach(deleteOwnImage)
         items = kept
         saveItems()
+    }
+
+    /// Called when the history is read for display. Age-based retention can
+    /// elapse during a long idle with no copy, so prune here rather than leaving
+    /// expired clips visible until the next pasteboard change. The check itself
+    /// is cheap; the actual prune hops back to this actor on the next turn so it
+    /// never mutates `@Published` state in the middle of a SwiftUI body.
+    private func pruneExpiredForDisplay(now: Date = Date()) {
+        guard now.timeIntervalSince(lastRetentionDisplayCheck) >= Self.retentionDisplayCheckInterval else { return }
+        lastRetentionDisplayCheck = now
+        Task { @MainActor [weak self] in self?.pruneExpired(now: now) }
     }
 
     /// The Settings window's limit, or the built-in default when unset.
