@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 struct ClipboardPane: View {
     @ObservedObject private var clipboard = ClipboardService.shared
     @AppStorage(SettingsKey.historyLimit, store: .droppy) private var historyLimit = Double(ClipboardService.maximumItems)
+    @AppStorage(ClipboardService.sizeCapKey, store: .droppy) private var sizeCapMB = ClipboardService.defaultSizeCapMB
     @ObservedObject private var shortcuts = ShortcutCenter.shared
     @EnvironmentObject private var model: SettingsModel
 
@@ -59,6 +60,19 @@ struct ClipboardPane: View {
                     }
                     SToggleRow("No entry limit", key: SettingsKey.noEntryLimit, help: "Keep entries without a cap.")
                     SMenuRow(title: "Keep entries for", help: "Delete entries older than this. Pinned clips stay.", key: "clipboard.keepFor", options: ["1 day", "1 week", "1 month", "∞ Forever"], selected: "∞ Forever")
+                    SRow(title: "Size cap", help: "Delete the oldest clips once saved text and copied images pass this size. Pinned clips stay; 0 turns the cap off.") {
+                        HStack(spacing: 9) {
+                            Stepper("", value: $sizeCapMB, in: 0...1000, step: 10)
+                                .labelsHidden()
+                                .controlSize(.small)
+                            Text(sizeCapMB == 0 ? "Off" : "\(sizeCapMB) MB")
+                                .font(.system(size: 13))
+                                .fixedSize()
+                                .padding(.horizontal, 10)
+                                .frame(height: 26)
+                                .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        }
+                    }
                     SMenuRow(title: "Pinned entries", help: "Where pinned entries sort.", key: "clipboard.pinnedOrder", options: ["Before favorites", "After favorites"], selected: "Before favorites")
                     SToggleRow("Skip duplicates", key: SettingsKey.rejectDuplicates, help: "Ignore a copy that is already saved.")
                     SToggleRow("Sync clipboard history", key: ClipboardSync.enabledKey, help: "Share text clips with your other Macs through iCloud Drive. Files, images and passwords stay here.")
