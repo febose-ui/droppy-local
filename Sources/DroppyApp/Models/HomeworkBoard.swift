@@ -95,6 +95,34 @@ enum HomeworkBoard {
         return pending.filter { $0.start >= now && $0.start < end }.count
     }
 
+    // MARK: Tonight & due soon (Homework page filter and row treatment)
+
+    /// The evening's workload: every pending item that is overdue or due before
+    /// midnight tonight, soonest first. The bound is the *start of tomorrow*,
+    /// so 23:59 today is in but 00:00 tomorrow is not (nor 00:01, nor later).
+    /// `pending` is the caller's concern — done items never reach here.
+    static func tonight(_ pending: [CalendarEntry], now: Date, calendar: Calendar = .current) -> [CalendarEntry] {
+        let startOfTomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
+            ?? calendar.startOfDay(for: now).addingTimeInterval(24 * 3600)
+        return sorted(pending.filter { $0.start < startOfTomorrow })
+    }
+
+    /// The list the Homework page shows for a given chip selection. The filter
+    /// is a pure switch: off keeps the full pending list, on narrows it to the
+    /// tonight set. It never mutates the array the header/pill counts use.
+    static func visiblePending(
+        _ pending: [CalendarEntry], tonightOnly: Bool, now: Date, calendar: Calendar = .current
+    ) -> [CalendarEntry] {
+        tonightOnly ? tonight(pending, now: now, calendar: calendar) : pending
+    }
+
+    /// True when a deadline lands in the next 24 hours and is not yet overdue.
+    /// Overdue work keeps its red treatment; a far-off deadline stays plain.
+    static func isDueSoon(due: Date, now: Date) -> Bool {
+        let interval = due.timeIntervalSince(now)
+        return interval >= 0 && interval <= 24 * 3600
+    }
+
     // MARK: Quick add
 
     /// "Essay plan fri #Geography" → ("Essay plan", "Geography", Friday 17:00).
