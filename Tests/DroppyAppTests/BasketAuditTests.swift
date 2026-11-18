@@ -126,9 +126,10 @@ final class BasketAuditTests: XCTestCase {
     }
 
     private func writePNG(at url: URL) throws {
-        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2, pixelsHeight: 2, bitsPerSample: 8,
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2, bitsPerSample: 8,
                                    samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                                    colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-        try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: url)
+        let png: Data = try XCTUnwrap(rep.representation(using: NSBitmapImageRep.FileType.png, properties: [:]))
+        try png.write(to: url)
     }
 }

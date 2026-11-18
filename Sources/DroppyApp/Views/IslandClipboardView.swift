@@ -1,4 +1,5 @@
 import SwiftUI
+import ImageIO
 import UniformTypeIdentifiers
 
 /// The Clips tab: copy history and files on one card. Drop files anywhere on the
@@ -227,37 +228,43 @@ struct IslandClipboardView: View {
         let missing = clipboard.isMissing(item)
         let copied = copiedID == item.id
         let kind = ClipKind.of(item)
-        let image = kind == .image && !missing ? NSImage(contentsOfFile: item.text) : nil
         let swatch = kind.swatch
         // Chips sit on a picture or a colour as white pills, as Droppy's do.
-        let onArt = image != nil || swatch != nil
+        // An image clip will have art, so it counts before the art arrives.
+        let onArt = kind == .image && !missing || swatch != nil
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
 
-        return ZStack {
-            cardPreview(item, kind: kind, missing: missing, image: image)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // The artwork is decoded off the main thread at the size the card
+        // draws it; a full-resolution screenshot decode used to run here in
+        // the body (see ClipArtwork).
+        let artPath = kind == .image && !missing ? item.text : ""
+        return ClipCardArt(path: artPath) { art in
+            ZStack {
+                cardPreview(item, kind: kind, missing: missing, image: art.image)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+            .frame(height: 108)
+            .background(swatch.map { Color(nsColor: $0) } ?? Color(hex: "#1A1A1A"), in: shape)
+            .overlay(alignment: .bottom) {
+                cardFooter(item, kind: kind, missing: missing, copied: copied, pixelSize: art.pixelSize, swatch: swatch)
+            }
+            .overlay { groupDragOverlay(item) }
+            .overlay(alignment: .top) { cardHeader(item, kind: kind, onArt: onArt) }
+            .overlay {
+                shape.strokeBorder(copied ? .white.opacity(0.9) : .white.opacity(item.isPinned ? 0.34 : 0.1), lineWidth: copied ? 2 : 1)
+            }
+            .clipShape(shape)
+            .contentShape(shape)
+            .onTapGesture { copy(item) }
+            .onDrag { dragProvider(for: item) }
+            .contextMenu { clipMenu(item) }
+            .help(item.text)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(IslandAccessibility.clip(kind: kind.label, ago: ClipKind.ago(item.date),
+                                                        pinned: item.isPinned, starred: item.isStarred))
+            .accessibilityHint("Copies this clip to the clipboard")
+            .accessibilityAction(named: "Copy clip") { copy(item) }
         }
-        .frame(height: 108)
-        .background(swatch.map { Color(nsColor: $0) } ?? Color(hex: "#1A1A1A"), in: shape)
-        .overlay(alignment: .bottom) {
-            cardFooter(item, kind: kind, missing: missing, copied: copied, image: image, swatch: swatch)
-        }
-        .overlay { groupDragOverlay(item) }
-        .overlay(alignment: .top) { cardHeader(item, kind: kind, onArt: onArt) }
-        .overlay {
-            shape.strokeBorder(copied ? .white.opacity(0.9) : .white.opacity(item.isPinned ? 0.34 : 0.1), lineWidth: copied ? 2 : 1)
-        }
-        .clipShape(shape)
-        .contentShape(shape)
-        .onTapGesture { copy(item) }
-        .onDrag { dragProvider(for: item) }
-        .contextMenu { clipMenu(item) }
-        .help(item.text)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(IslandAccessibility.clip(kind: kind.label, ago: ClipKind.ago(item.date),
-                                                    pinned: item.isPinned, starred: item.isStarred))
-        .accessibilityHint("Copies this clip to the clipboard")
-        .accessibilityAction(named: "Copy clip") { copy(item) }
     }
 
     private func cardHeader(_ item: ClipboardItem, kind: ClipKind, onArt: Bool) -> some View {
@@ -356,7 +363,7 @@ struct IslandClipboardView: View {
     }
 
     @ViewBuilder
-    private func cardFooter(_ item: ClipboardItem, kind: ClipKind, missing: Bool, copied: Bool, image: NSImage?, swatch: NSColor?) -> some View {
+    private func cardFooter(_ item: ClipboardItem, kind: ClipKind, missing: Bool, copied: Bool, pixelSize: (width: Int, height: Int)?, swatch: NSColor?) -> some View {
         let ink: Color = swatch != nil ? kind.swatchInk.opacity(0.7) : .white.opacity(0.55)
         Group {
             if copied {
@@ -364,7 +371,7 @@ struct IslandClipboardView: View {
             } else if missing {
                 Text("Missing").foregroundStyle(DroppyUI.amber)
             } else if kind == .image {
-                if let size = image.flatMap(ClipKind.pixelSize) { footerPill("\(size.width) \u{00D7} \(size.height)", strong: false) }
+                if let size = pixelSize { footerPill("\(size.width) \u{00D7} \(size.height)", strong: false) }
             } else if kind == .file {
                 HStack(spacing: 6) {
                     Text(item.previewText).truncationMode(.middle)
@@ -575,5 +582,55 @@ struct IslandClipboardView: View {
         NSApp.activate()
         guard panel.runModal() == .OK else { return }
         clipboard.addFiles(panel.urls)
+    }
+}
+
+/// The card's artwork, decoded off the main thread at the size the card draws
+/// it. `NSImage(contentsOfFile:)` in the card body decoded whole screenshots
+/// (tens of megabytes per card) during rendering; ImageIO's thumbnailer never
+/// decodes the full bitmap, and the source's true pixel size is read without
+/// decoding at all so the footer still describes the original.
+enum ClipArtwork {
+    /// Two card widths at 2x; the largest the card can show.
+    static let cardPixels = 1280
+
+    struct Art {
+        let image: NSImage?
+        let pixelSize: (width: Int, height: Int)?
+    }
+
+    static func load(path: String) async -> Art {
+        guard !path.isEmpty else { return Art(image: nil, pixelSize: nil) }
+        return await Task.detached(priority: .utility) {
+            Art(image: ImageDownsampler.image(atPath: path, maxPixels: cardPixels),
+                pixelSize: pixelSize(atPath: path))
+        }.value
+    }
+
+    /// ImageIO properties only; no pixel decode. Runs off the main thread.
+    static func pixelSize(atPath path: String) -> (width: Int, height: Int)? {
+        guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int else { return nil }
+        return (width, height)
+    }
+}
+
+/// Owns one card's artwork state so the decode never runs in a SwiftUI body.
+/// A path change (a different clip at the same grid slot) restarts the load;
+/// a cancelled load (the card scrolled away or moved) publishes nothing.
+private struct ClipCardArt<Content: View>: View {
+    let path: String
+    @State private var art = ClipArtwork.Art(image: nil, pixelSize: nil)
+    let content: (ClipArtwork.Art) -> Content
+
+    var body: some View {
+        content(art)
+            .task(id: path) {
+                let loaded = await ClipArtwork.load(path: path)
+                guard !Task.isCancelled else { return }
+                art = loaded
+            }
     }
 }

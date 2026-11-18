@@ -18,6 +18,7 @@ final class AgentsAuditTests: XCTestCase {
 
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let now = self.now
         let stamp = { (secondsAgo: TimeInterval) in formatter.string(from: now.addingTimeInterval(-secondsAgo)) }
         let setup = """
         CREATE TABLE orchestration_v2_projection_messages (run_id TEXT, role TEXT, created_at TEXT, payload_json TEXT);
