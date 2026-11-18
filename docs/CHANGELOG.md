@@ -1,5 +1,22 @@
 # Release notes
 
+## 2026-11-18
+
+### Fixes
+
+- A note with one damaged saved field (an old value stored the wrong way) no longer disappears or loses its star, body and due date; the rest of the note survives.
+- A value that cannot be saved no longer deletes a good note from disk.
+- With Protect originals on, a file whose private copy failed (it was moved, unreadable, or the disk was full) now shows an amber-badged tile saying so, instead of silently vanishing from the Basket. Dropping it again retries the copy.
+- A long-running command (a full test suite, for example) is no longer labelled "Stuck · quiet for Nm" while it runs: a running command emits no hook events, and both stuck clocks now know that.
+- Hook status says "Needs repair" when an approval entry's timeout or matcher has been changed, instead of "Connected" for a card that would time out before you could answer.
+- Disconnecting the hooks on a config that was installed by hand now succeeds instead of reporting failure after doing the work.
+- Clips now prunes entries that aged out while the app was idle, instead of showing expired clips until the next copy.
+- Image clips decode at the size the card shows, off the main thread; a full-resolution screenshot no longer stalls the page for every card that renders it, and the card's size pill still reports the original's true pixels.
+
+### Diagnostics
+
+- The clipboard and drop probe scripts now read their documented count/bytes arguments when pointed at an isolated review app, and the drop probe looks up the board under the key the review app actually writes.
+
 ## 2026-11-17
 
 ### Fixes
