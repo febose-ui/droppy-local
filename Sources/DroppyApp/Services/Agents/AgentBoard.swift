@@ -118,8 +118,8 @@ enum AgentBoard {
             let state: AgentDisplayState
             if waiting != nil || session.waitingFor != nil { state = .waiting }
             else if session.failed || hooked?.state == .errored { state = .errored }
-            else if session.isWorking, let hooked, now.timeIntervalSince(hooked.lastEventAt) >= stuckAfter { state = .stuck }
-            else if session.isWorking, let last = session.lastActivityAt, now.timeIntervalSince(last) >= stuckAfter { state = .stuck }
+            else if session.isWorking, !session.isRunningCommand, let hooked, now.timeIntervalSince(hooked.lastEventAt) >= stuckAfter { state = .stuck }
+            else if session.isWorking, !session.isRunningCommand, let last = session.lastActivityAt, now.timeIntervalSince(last) >= stuckAfter { state = .stuck }
             else if session.isWorking { state = .running }
             else if now.timeIntervalSince(session.statusSince) < doneWindow { state = .done }
             else { state = .observing }

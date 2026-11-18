@@ -101,7 +101,18 @@ final class NotesDatabase: @unchecked Sendable {
         var next: [UUID: Data] = [:]
         var changed: [IslandNote] = []
         for note in notes {
-            guard let data = try? Self.encoder.encode(note) else { continue }
+            let data: Data
+            if let encoded = try? Self.encoder.encode(note) {
+                data = encoded
+            } else if let previous = saved[note.id] {
+                // A value that can't be encoded (a non-finite sortIndex, for
+                // instance) must not look like a deletion: keep the last good
+                // bytes until the note is repaired.
+                next[note.id] = previous
+                continue
+            } else {
+                continue
+            }
             next[note.id] = data
             if saved[note.id] != data { changed.append(note) }
         }

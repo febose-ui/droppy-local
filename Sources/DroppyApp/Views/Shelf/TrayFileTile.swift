@@ -13,6 +13,13 @@ struct TrayFileTile: View {
             Image(nsImage: NSWorkspace.shared.icon(forFile: item.path))
                 .resizable()
                 .frame(width: 44, height: 44)
+                .overlay(alignment: .topLeading) {
+                    if item.copyFailed {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.orange)
+                    }
+                }
             Text(item.name)
                 .font(.system(size: 9, weight: .medium))
                 .foregroundStyle(.white.opacity(0.8))
@@ -44,7 +51,7 @@ struct TrayFileTile: View {
             Divider()
             Button("Remove from Tray", role: .destructive) { tray.remove(item) }
         }
-        .help(item.path)
+        .help(item.copyFailed ? "Couldn’t make a private copy of \(item.name)" : item.path)
     }
 }
 

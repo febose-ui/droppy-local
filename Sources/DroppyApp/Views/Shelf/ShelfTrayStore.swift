@@ -12,9 +12,31 @@ final class ShelfTrayStore: ObservableObject {
         var added = Date()
         /// The original, when `path` is a private copy (Protect originals).
         var source: String?
+        /// Protect originals was on but the private copy could not be made.
+        /// `path` stays on the original so the file is shown instead of vanishing.
+        var copyFailed = false
 
         var url: URL { URL(fileURLWithPath: path) }
         var name: String { url.lastPathComponent }
+
+        init(id: UUID = UUID(), path: String, added: Date = Date(), source: String? = nil, copyFailed: Bool = false) {
+            self.id = id
+            self.path = path
+            self.added = added
+            self.source = source
+            self.copyFailed = copyFailed
+        }
+
+        private enum CodingKeys: String, CodingKey { case id, path, added, source, copyFailed }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+            path = try c.decode(String.self, forKey: .path)
+            added = try c.decodeIfPresent(Date.self, forKey: .added) ?? Date()
+            source = try c.decodeIfPresent(String.self, forKey: .source)
+            copyFailed = try c.decodeIfPresent(Bool.self, forKey: .copyFailed) ?? false
+        }
     }
 
 
@@ -73,7 +95,9 @@ final class ShelfTrayStore: ObservableObject {
                 await addCopies(of: urls, now: now)
             }
         } else {
+            let removed = removeFailedPlaceholders(for: Set(urls.map(\.path)))
             insert(urls.map { Item(path: $0.path, added: now) })
+            if removed { save() }
         }
     }
 
@@ -90,9 +114,16 @@ final class ShelfTrayStore: ObservableObject {
             copies.forEach(deleteCopy)
             return
         }
+        // A failed copy is only a placeholder: a re-drop of the same source
+        // replaces it, and it must not deduplicate the new copy away.
+        let removed = removeFailedPlaceholders(for: Set(fresh.map(\.path)))
+        let succeeded = Set(copies.map { $0.source ?? $0.path })
+        let failed = fresh.filter { !succeeded.contains($0.path) }
+        let placeholders = failed.map { Item(path: $0.path, added: now, copyFailed: true) }
         let known = knownSources
         copies.filter { known.contains($0.source ?? $0.path) }.forEach(deleteCopy)
-        insert(copies)
+        insert(copies + placeholders)
+        if removed { save() }
     }
 
     nonisolated private static func copyFiles(_ fresh: [URL], to folder: URL, now: Date) async -> [Item] {
@@ -124,8 +155,18 @@ final class ShelfTrayStore: ObservableObject {
         }
     }
 
+    /// Failed placeholders are not real entries; they leave a source retryable.
     private var knownSources: Set<String> {
-        Set(items.map { $0.source ?? $0.path })
+        Set(items.filter { !$0.copyFailed }.map { $0.source ?? $0.path })
+    }
+
+    @discardableResult
+    private func removeFailedPlaceholders(for paths: Set<String>) -> Bool {
+        let had = items.contains { $0.copyFailed && paths.contains($0.source ?? $0.path) }
+        if had {
+            items.removeAll { $0.copyFailed && paths.contains($0.source ?? $0.path) }
+        }
+        return had
     }
 
     private func insert(_ new: [Item]) {

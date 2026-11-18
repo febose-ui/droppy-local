@@ -59,6 +59,29 @@ final class AgentBoardTests: XCTestCase {
         XCTAssertEqual(AgentBoard.rows(sessions: [session], hook: [:], pending: [], now: now).first?.state, .running)
     }
 
+    /// A command that is still running produces no hook events and no new
+    /// transcript items: it must not be called Stuck just because both clocks
+    /// went quiet. This is the case `AgentSession.isRunningCommand` carries.
+    func testRunningCommandIsNotStuckWhenTheHookHeartbeatGoesQuiet() {
+        let now = Date(timeIntervalSince1970: 2_000_000)
+        var running = AgentSession(id: "t3-run", tool: .t3, project: "shop", task: "Run the suite", activity: "Running swift test",
+                                   isWorking: true, startedAt: now.addingTimeInterval(-1800), statusSince: now.addingTimeInterval(-900),
+                                   nativeSessionID: "hook-1")
+        running.isRunningCommand = true
+        let hook: [String: HookSession] = [
+            "hook-1": HookSession(id: "hook-1", kind: .claude, repoPath: "/r/shop", state: .running,
+                                  startedAt: now.addingTimeInterval(-1800), lastEventAt: now.addingTimeInterval(-12 * 60))
+        ]
+        let during = AgentBoard.rows(sessions: [running], hook: hook, pending: [], now: now)
+        XCTAssertEqual(during.first?.state, .running, "a 12 minute test run is busy, not stuck")
+
+        running.isRunningCommand = false
+        running.lastActivityAt = now.addingTimeInterval(-12 * 60)
+        let after = AgentBoard.rows(sessions: [running], hook: hook, pending: [], now: now)
+        XCTAssertEqual(after.first?.state, .stuck, "once the command is over the quiet heartbeat does mean stuck")
+        XCTAssertEqual(after.first?.detail, "quiet for 12m")
+    }
+
     func testFollowUpPromptsDontBecomeTitles() {
         XCTAssertTrue(AgentActivityReader.isFollowUp("continue"))
         XCTAssertTrue(AgentActivityReader.isFollowUp("do that then"))
