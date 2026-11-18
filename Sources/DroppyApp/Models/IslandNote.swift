@@ -74,22 +74,25 @@ struct IslandNote: Identifiable, Codable, Equatable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
-        text = try c.decodeIfPresent(String.self, forKey: .text) ?? ""
-        isImportant = try c.decodeIfPresent(Bool.self, forKey: .isImportant) ?? false
-        isCompleted = try c.decodeIfPresent(Bool.self, forKey: .isCompleted) ?? false
+        // Every field is optional on disk so old notes and a single damaged value
+        // cannot drop the whole note: a bad field falls back and the rest survives.
+        // Collections below were already lenient; scalars must be too.
+        id = (try? c.decodeIfPresent(UUID.self, forKey: .id)) ?? UUID()
+        text = (try? c.decodeIfPresent(String.self, forKey: .text)) ?? ""
+        isImportant = (try? c.decodeIfPresent(Bool.self, forKey: .isImportant)) ?? false
+        isCompleted = (try? c.decodeIfPresent(Bool.self, forKey: .isCompleted)) ?? false
         // Notes from before this field have no birthday; the distant past keeps them oldest.
-        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date(timeIntervalSinceReferenceDate: 0)
-        completedAt = try c.decodeIfPresent(Date.self, forKey: .completedAt)
-        dueAt = try c.decodeIfPresent(Date.self, forKey: .dueAt)
-        dueHasTime = try c.decodeIfPresent(Bool.self, forKey: .dueHasTime) ?? true
-        remindAt = try c.decodeIfPresent(Date.self, forKey: .remindAt)
-        remindedFor = try c.decodeIfPresent(Date.self, forKey: .remindedFor)
-        body = try c.decodeIfPresent(String.self, forKey: .body) ?? ""
+        createdAt = (try? c.decodeIfPresent(Date.self, forKey: .createdAt)) ?? Date(timeIntervalSinceReferenceDate: 0)
+        completedAt = try? c.decodeIfPresent(Date.self, forKey: .completedAt)
+        dueAt = try? c.decodeIfPresent(Date.self, forKey: .dueAt)
+        dueHasTime = (try? c.decodeIfPresent(Bool.self, forKey: .dueHasTime)) ?? true
+        remindAt = try? c.decodeIfPresent(Date.self, forKey: .remindAt)
+        remindedFor = try? c.decodeIfPresent(Date.self, forKey: .remindedFor)
+        body = (try? c.decodeIfPresent(String.self, forKey: .body)) ?? ""
         checklist = (try? c.decodeIfPresent([ChecklistItem].self, forKey: .checklist)) ?? []
         tags = (try? c.decodeIfPresent([String].self, forKey: .tags)) ?? []
         attachments = (try? c.decodeIfPresent([NoteAttachment].self, forKey: .attachments)) ?? []
-        sortIndex = try c.decodeIfPresent(Double.self, forKey: .sortIndex) ?? 0
+        sortIndex = (try? c.decodeIfPresent(Double.self, forKey: .sortIndex)) ?? 0
         handoff = try? c.decodeIfPresent(NoteHandoff.self, forKey: .handoff)
         if tags.isEmpty { refreshDerived() }
     }
