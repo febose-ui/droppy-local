@@ -30,7 +30,7 @@ final class ClipsAuditTests: XCTestCase {
         try FileManager.default.createDirectory(at: fakeBin, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: fakeBin) }
         let fakeSwift = fakeBin.appendingPathComponent("swift")
-        try "#!/bin/sh\nprintf '%s\\n' \"$@\"\n".write(to: fakeSwift, options: .atomic)
+        try Data("#!/bin/sh\nprintf '%s\\n' \"$@\"\n".utf8).write(to: fakeSwift, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fakeSwift.path)
 
         var env = ProcessInfo.processInfo.environment
@@ -111,5 +111,37 @@ final class ClipsAuditTests: XCTestCase {
         _ = service.filteredItems // what the Clips page reads when it renders
         for _ in 0..<300 where service.items.count > 1 { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(service.items.map(\.text), ["fresh"])
+    }
+
+    /// The image card used to decode the whole file synchronously in the card
+    /// body (`NSImage(contentsOfFile:)`), a main-thread stall for large
+    /// screenshots. The loader draws a thumbnail at display size while the
+    /// footer still reports the source's true pixels, and an absent path loads
+    /// nothing.
+    func testClipArtworkDecodesAtDisplaySizeAndKeepsTheTruePixelSize() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("DroppyClipArt-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("big.png")
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2000, pixelsHigh: 1200, bitsPerSample: 8,
+                                   samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                   colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        let png: Data = try XCTUnwrap(rep.representation(using: NSBitmapImageRep.FileType.png, properties: [:]))
+        try png.write(to: url)
+
+        let art = await ClipArtwork.load(path: url.path)
+        let image = try XCTUnwrap(art.image, "the thumbnail decodes")
+        XCTAssertLessThanOrEqual(max(image.size.width, image.size.height), CGFloat(ClipArtwork.cardPixels),
+                                 "the drawn bitmap is capped at display size, never the full file")
+        XCTAssertEqual(art.pixelSize?.width, 2000, "the footer still describes the original")
+        XCTAssertEqual(art.pixelSize?.height, 1200)
+
+        let empty = await ClipArtwork.load(path: "")
+        XCTAssertNil(empty.image)
+        XCTAssertNil(empty.pixelSize)
+
+        let missing = await ClipArtwork.load(path: folder.appendingPathComponent("gone.png").path)
+        XCTAssertNil(missing.image, "a file that cannot be read shows no art, not a crash")
     }
 }
