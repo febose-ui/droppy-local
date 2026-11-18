@@ -29,7 +29,9 @@ struct TrayFileTile: View {
         }
         .frame(width: 72, height: 78)
         .overlay {
-            TrayDragSource(url: item.url) {
+            TrayDragSource(url: item.url, onDragEnded: { operation in
+                tray.clearAfterDelivery(operation)
+            }) {
                 if SettingsKey.bool(SettingsKey.autoRemove, default: false) { tray.removeAfterDrag(item) }
             }
         }
@@ -64,6 +66,10 @@ struct TrayDragSource: NSViewRepresentable {
     let url: URL
     var additionalURLs: [URL] = []
     var onClick: (() -> Void)? = nil
+    /// Called whenever a drag this view started ends, with the operation the
+    /// destination chose (`.none` when cancelled). Optional so every existing
+    /// caller keeps its current behaviour untouched.
+    var onDragEnded: ((NSDragOperation) -> Void)? = nil
     let onDelivered: () -> Void
 
     func makeNSView(context: Context) -> SourceView { SourceView() }
@@ -76,6 +82,7 @@ struct TrayDragSource: NSViewRepresentable {
         view.setAccessibilityLabel(additionalURLs.isEmpty ? "Preview " + url.lastPathComponent : "Copy \(additionalURLs.count + 1) files")
         view.setAccessibilityHelp("Press Space for Quick Look. Drag to copy this file.")
         view.onDelivered = onDelivered
+        view.onDragEnded = onDragEnded
     }
 
     final class SourceView: NSView, NSDraggingSource {
@@ -83,6 +90,7 @@ struct TrayDragSource: NSViewRepresentable {
         var additionalURLs: [URL] = []
         var onClick: (() -> Void)?
         var onDelivered: (() -> Void)?
+        var onDragEnded: ((NSDragOperation) -> Void)?
         private var mouseDown: NSEvent?
         /// The island can collapse mid-drag; stay alive to hear how it ended.
         private var keepAlive: SourceView?
@@ -140,6 +148,9 @@ struct TrayDragSource: NSViewRepresentable {
 
         func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
             if operation != [] { onDelivered?() }
+            // New callers can inspect the real operation; existing ones leave
+            // this nil, so their delivery behaviour is unchanged.
+            onDragEnded?(operation)
             TrayDragSource.activeDrags -= 1
             keepAlive = nil
         }

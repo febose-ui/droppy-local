@@ -420,11 +420,18 @@ private struct BasketContent: View {
     }
 
     private var header: some View {
-        HStack(spacing: 6) {
+        let dragURLs = store.massDragURLs()
+        return HStack(spacing: 6) {
             Image(systemName: "basket.fill").font(.system(size: 11))
             Text(store.items.isEmpty ? "Basket" : "\(store.items.count) file\(store.items.count == 1 ? "" : "s")")
                 .font(.system(size: 12, weight: .semibold))
             Spacer()
+            if !store.items.isEmpty {
+                // No chips on an empty slot: a drag or a toggle that does
+                // nothing is not drawn at all.
+                if !dragURLs.isEmpty { dragAllChip(dragURLs) }
+                clearAfterDropToggle
+            }
             Button(action: model.onClose) {
                 Image(systemName: "xmark")
                     .font(.system(size: 9, weight: .bold))
@@ -439,6 +446,48 @@ private struct BasketContent: View {
         .padding(.horizontal, 4)
         .frame(height: 22)
         .background { WindowDragHandle() }
+    }
+
+    /// One drag carrying every distinct, still-existing file in this slot.
+    /// The source sits on the header chip, not the well: a file let go in the
+    /// basket must still land in it, and the rest of the header still moves it.
+    private func dragAllChip(_ urls: [URL]) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: "square.and.arrow.up")
+            Text("Drag all")
+        }
+        .font(.system(size: 10, weight: .medium))
+        .foregroundStyle(.white.opacity(0.72))
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(.white.opacity(0.10), in: Capsule())
+        .contentShape(Capsule())
+        .overlay {
+            TrayDragSource(
+                url: urls[0],
+                additionalURLs: Array(urls.dropFirst()),
+                onDragEnded: { operation in store.clearAfterDelivery(operation) }
+            ) {
+                if SettingsKey.bool(SettingsKey.autoRemove, default: false) {
+                    let paths = Set(urls.map(\.path))
+                    for item in store.items where paths.contains(item.path) {
+                        store.removeAfterDrag(item)
+                    }
+                }
+            }
+        }
+        .help("Drag all \(urls.count) files out")
+    }
+
+    private var clearAfterDropToggle: some View {
+        Button { store.clearAfterDrop.toggle() } label: {
+            Image(systemName: store.clearAfterDrop ? "trash.circle.fill" : "trash.circle")
+                .font(.system(size: 13))
+                .foregroundStyle(.white.opacity(store.clearAfterDrop ? 0.95 : 0.5))
+                .frame(width: 20, height: 20)
+        }
+        .buttonStyle(DroppyPressStyle())
+        .help(store.clearAfterDrop ? "Clear after drop · On" : "Clear after drop · Off")
     }
 
     private var emptyState: some View {

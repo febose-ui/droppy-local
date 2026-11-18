@@ -42,9 +42,23 @@ final class ShelfTrayStore: ObservableObject {
 
     @Published private(set) var items: [Item] = []
 
+    /// Per-slot "clear after drop": a delivered drag empties this slot.
+    /// Default off, stored beside this store's own items key. The backing value
+    /// is set directly on load so upgrading never writes the key back.
+    @Published private var clearAfterDropValue = false
+    var clearAfterDrop: Bool {
+        get { clearAfterDropValue }
+        set {
+            clearAfterDropValue = newValue
+            defaults.set(newValue, forKey: clearAfterDropKey)
+        }
+    }
+
     private let defaults: UserDefaults
     private let key: String
     static let retentionKey = "settings.shelf.retention"
+
+    private var clearAfterDropKey: String { key + ".clearAfterDrop" }
 
     private var startupSweep: Task<Void, Never>?
     private let copiesFolder: URL
@@ -61,6 +75,7 @@ final class ShelfTrayStore: ObservableObject {
            let saved = try? JSONDecoder().decode([Item].self, from: data) {
             items = saved
         }
+        clearAfterDropValue = defaults.bool(forKey: clearAfterDropKey)
         prune()
         sweepOrphanedCopies()
     }
@@ -195,6 +210,30 @@ final class ShelfTrayStore: ObservableObject {
         items.forEach(deleteCopy)
         items.removeAll()
         save()
+    }
+
+    /// A drag is a real delivery only for copy or move. A cancelled drag
+    /// (`.none`) or an unspecified `.generic` drop keeps the slot's files.
+    static func deliveryClearsSlot(_ operation: NSDragOperation) -> Bool {
+        operation.contains(.copy) || operation.contains(.move)
+    }
+
+    /// With clear-after-drop on, a copy/move the app dragged out empties this
+    /// slot. Cancelled or generic drags leave everything in place.
+    func clearAfterDelivery(_ operation: NSDragOperation) {
+        guard clearAfterDrop, Self.deliveryClearsSlot(operation) else { return }
+        clear()
+    }
+
+    /// Files a "Drag all" session carries: distinct by path, still on disk,
+    /// never failed-copy placeholders. Store order is kept so the drag is stable.
+    func massDragURLs(fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> [URL] {
+        var seen = Set<String>()
+        var urls: [URL] = []
+        for item in items where !item.copyFailed && fileExists(item.path) && seen.insert(item.path).inserted {
+            urls.append(item.url)
+        }
+        return urls
     }
 
     private func deleteCopy(of item: Item) {
