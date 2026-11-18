@@ -11,6 +11,7 @@ struct IslandHomeworkView: View {
 
     @State private var draft = ""
     @State private var showDone = false
+    @State private var showTonight = false
     @State private var hovered: String?
     @FocusState private var composing: Bool
 
@@ -22,6 +23,7 @@ struct IslandHomeworkView: View {
             let done = all.filter { store.isDone($0) }
             let overdue = HomeworkBoard.overdueCount(pending, now: now)
             let week = HomeworkBoard.dueThisWeek(pending, now: now)
+            let tonight = HomeworkBoard.tonight(pending, now: now)
 
             IslandPageTemplate(
                 icon: "checklist",
@@ -32,12 +34,19 @@ struct IslandHomeworkView: View {
                     HStack(spacing: 6) {
                         if overdue > 0 { TagPill(text: "\(overdue) overdue", tint: DroppyUI.test) }
                         TagPill(text: "\(week) this week", tint: DroppyUI.amber)
+                        // Hidden when there is nothing for tonight, so the
+                        // header stays uncluttered; kept while the filter is on
+                        // so it can always be tapped off again.
+                        if !tonight.isEmpty || showTonight { tonightChip(count: tonight.count) }
                     }
                 },
                 card: {
                     VStack(spacing: 8) {
                         composer
-                        list(pending: pending, done: done, now: now)
+                        list(
+                            pending: HomeworkBoard.visiblePending(pending, tonightOnly: showTonight, now: now),
+                            done: done, now: now
+                        )
                     }
                 }
             )
@@ -50,6 +59,31 @@ struct IslandHomeworkView: View {
         if overdue > 0 { parts.append("\(overdue) overdue") }
         parts.append("\(done) done")
         return parts.joined(separator: " \u{00B7} ")
+    }
+
+    /// A compact toggle beside the existing counts — no new section, no height
+    /// change. Tapping narrows the list to the tonight set; tapping again
+    /// restores every group. It stays visible while on even at zero, so a last
+    /// ticked-off item never leaves a filter you cannot switch off.
+    private func tonightChip(count: Int) -> some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.16)) { showTonight.toggle() }
+            island.lastInteraction = Date()
+        } label: {
+            Text("Tonight \(count)")
+                .font(DroppyUI.font(9.5, .semibold))
+                .foregroundStyle(DroppyUI.amber)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(DroppyUI.amber.opacity(showTonight ? 0.28 : 0.14), in: Capsule())
+                .overlay {
+                    Capsule().strokeBorder(DroppyUI.amber.opacity(showTonight ? 0.5 : 0), lineWidth: 1)
+                }
+        }
+        .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel("Tonight, \(count) items")
+        .accessibilityValue(showTonight ? "Filter on, showing only tonight" : "Filter off, showing all homework")
+        .help(showTonight ? "Show all homework" : "Show only work due tonight")
     }
 
     // MARK: Quick add
@@ -187,6 +221,9 @@ struct IslandHomeworkView: View {
         let subject = item.homeworkParts.subject ?? (HomeworkBoard.isLocal(item) ? "My task" : "General")
         let color = Color(hex: HomeworkBoard.colorHex(forSubject: subject))
         let isLocal = HomeworkBoard.isLocal(item)
+        // Overdue keeps its red treatment; work due in the next 24 hours gets
+        // amber on the time so "due soon" shows on the row, not just the pill.
+        let dueSoon = !isDone && !overdue && HomeworkBoard.isDueSoon(due: item.start, now: now)
 
         return HStack(spacing: 9) {
             RoundedRectangle(cornerRadius: 1.5)
@@ -243,12 +280,10 @@ struct IslandHomeworkView: View {
                 .help("Delete task")
             }
 
-            // The row already sits under the red Overdue heading, so the time
-            // alone is enough; "Overdue · Today 8:30" cut the title short.
             Text(islandDueLabel(item.start, now: now))
-                .font(.system(size: 11, weight: overdue ? .semibold : .regular))
+                .font(.system(size: 11, weight: (overdue || dueSoon) ? .semibold : .regular))
                 .monospacedDigit()
-                .foregroundStyle(overdue ? DroppyUI.test : DroppyUI.textSecondary)
+                .foregroundStyle(overdue ? DroppyUI.test : (dueSoon ? DroppyUI.amber : DroppyUI.textSecondary))
                 .lineLimit(1)
                 .fixedSize()
         }
