@@ -99,6 +99,20 @@ final class DroppyStore: ObservableObject {
         HomeworkBoard.sorted(canvas + localTasks.map(HomeworkBoard.entry(for:)))
     }
 
+    /// Imports one task at a time: a single damaged entry (a bad `due`, or a
+    /// format from an older build) must not make the whole saved list vanish.
+    /// The same element-by-element rule notes already use on import.
+    private static func decodeLocalTasks(_ data: Data) -> [LocalTask] {
+        guard let array = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else { return [] }
+        let decoder = JSONDecoder()
+        return array.compactMap { element in
+            guard JSONSerialization.isValidJSONObject(element),
+                  let item = try? JSONSerialization.data(withJSONObject: element),
+                  let task = try? decoder.decode(LocalTask.self, from: item) else { return nil }
+            return task
+        }
+    }
+
     /// Adds the task `text` describes; nil when there was no title in it.
     @discardableResult
     func addLocalTask(from text: String, now: Date = Date()) -> LocalTask? {
@@ -156,7 +170,7 @@ final class DroppyStore: ObservableObject {
         pinnedNoteID = defaults.string(forKey: "pinnedNoteID").flatMap(UUID.init(uuidString:))
         completedHomework = Set(defaults.stringArray(forKey: "homeworkDone.v1") ?? [])
         localTasks = defaults.data(forKey: "localTasks.v1")
-            .flatMap { try? JSONDecoder().decode([LocalTask].self, from: $0) } ?? []
+            .map(Self.decodeLocalTasks) ?? []
         if let notesDatabase {
             notesDatabase.importLegacy(from: defaults)
             notes = notesDatabase.loadAll()
