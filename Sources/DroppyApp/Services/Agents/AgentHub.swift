@@ -369,10 +369,20 @@ final class AgentHub: ObservableObject {
         connections[id] = nil
         // The hook gave up (timed out, or the agent was stopped): drop its card.
         guard let index = pending.firstIndex(where: { $0.connectionID == id }) else { return }
-        let request = pending.remove(at: index).request
+        let item = pending.remove(at: index)
+        let request = item.request
         // Nothing was approved, so its checkpoint isn't needed.
         settleCheckpoint(request.requestId, kind: .ask, agent: request.agentId)
-        update(request.agentId) { $0.state = .running; $0.activity = nil }
+        let waited = max(0, now().timeIntervalSince(item.receivedAt))
+        // The wait is hands-on time, not agent working time. Restart the
+        // heartbeat here or touch() would add the whole wait to agentSeconds
+        // on the next event (and the row would read Stuck from an idle card).
+        update(request.agentId) { session in
+            session.state = .running
+            session.activity = nil
+            session.handsOnSeconds += waited
+            session.lastEventAt = now()
+        }
     }
 
     // MARK: Decisions
@@ -410,7 +420,15 @@ final class AgentHub: ObservableObject {
         }
         settleCheckpoint(requestID, kind: kind, agent: request.agentId)
         let waited = max(0, now().timeIntervalSince(item.receivedAt))
-        update(request.agentId) { $0.state = .running; $0.activity = nil; $0.handsOnSeconds += waited }
+        // The wait belongs to handsOnSeconds only. Moving lastEventAt to now
+        // keeps touch() from banking the same interval as agent working time
+        // on the next event, and stops the idle card reading as Stuck.
+        update(request.agentId) { session in
+            session.state = .running
+            session.activity = nil
+            session.handsOnSeconds += waited
+            session.lastEventAt = now()
+        }
         guard let connection = connections.removeValue(forKey: item.connectionID) else { return }
         if kind == .ask { connection.close() } else { connection.reply(.approvalDecision(reply)) }
     }
