@@ -296,8 +296,20 @@ public final class ClipboardService: ObservableObject {
             self.pruneExpired(now: now)
             // The size cap rides the same rate-limited display pass — no new
             // timer, and it never mutates @Published inside a SwiftUI body.
-            self.enforceSizeCap()
+            // It must keep the capture path's newcomer protection: the most
+            // recent clip is never evicted here, even when it alone is larger
+            // than the cap. Without this, opening Clips immediately deleted the
+            // oversized clip `recordCapture` had deliberately just kept.
+            self.enforceSizeCap(protecting: Self.newestIDs(self.items))
         }
+    }
+
+    /// The newest arrival(s) at display time — the equivalent of the newcomer
+    /// a capture or import protects. Every clip in an imported batch shares a
+    /// date, so protect all of them, not just whichever happens to sort first.
+    private static func newestIDs(_ items: [ClipboardItem]) -> Set<UUID> {
+        guard let newest = items.map(\.date).max() else { return [] }
+        return Set(items.filter { $0.date == newest }.map(\.id))
     }
 
     /// The Settings window's limit, or the built-in default when unset.
@@ -307,9 +319,14 @@ public final class ClipboardService: ObservableObject {
         return stored > 0 ? stored : Self.maximumItems
     }
 
-    /// Caps history length without ever dropping a pinned clip.
-    private func trim() {
-        while items.count > historyLimit, let index = items.lastIndex(where: { !$0.isPinned }) {
+    /// Caps history length without ever dropping a pinned clip or a batch that
+    /// has just been added. Imports are appended behind the current history, so
+    /// they sit at the tail — exactly where this trims. Without `protecting`, a
+    /// full history discarded the whole import (including a sync merge) as soon
+    /// as it arrived, while the older clips it was meant to replace stayed.
+    private func trim(protecting: Set<UUID> = []) {
+        while items.count > historyLimit,
+              let index = items.lastIndex(where: { !$0.isPinned && !protecting.contains($0.id) }) {
             deleteOwnImage(items.remove(at: index))
         }
     }
@@ -577,7 +594,8 @@ extension ClipboardService {
     }
 
     /// Adds text clips behind the current history, skipping any already saved.
-    /// Returns how many were added.
+    /// The new batch is kept even when the history is at its limit: older
+    /// unpinned clips make room for it. Returns how many were added.
     @discardableResult
     func importTexts(_ texts: [String], detail: String = "Imported", date: Date = Date()) -> Int {
         var known = Set(items.map(\.text))
@@ -592,8 +610,9 @@ extension ClipboardService {
             added += 1
         }
         guard added > 0 else { return 0 }
-        trim()
-        // The batch being imported is never evicted by its own arrival.
+        // The batch being imported is never evicted by its own arrival, neither
+        // by the entry-count limit nor by the byte cap.
+        trim(protecting: addedIDs)
         enforceSizeCap(protecting: addedIDs)
         saveItems()
         return added
