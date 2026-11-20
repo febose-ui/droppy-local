@@ -22,6 +22,11 @@ final class CalendarService: ObservableObject {
 
     @Published private(set) var entries: [CalendarEntry] = []
     @Published private(set) var monthEntries: [CalendarEntry] = []
+    /// The full set of today's entries (all-day and homework included), kept
+    /// separately from `monthEntries`. Browsing the Schedule to another week
+    /// replaces `monthEntries` with that week, but Home's Now / Next and
+    /// "Later today" still ask for *today* — they must not go blank.
+    private var fullTodayEntries: [CalendarEntry] = []
     @Published private(set) var homework: [CalendarEntry] = []
     @Published private(set) var accessGranted = false
     @Published private(set) var accessDenied = false
@@ -85,12 +90,23 @@ final class CalendarService: ObservableObject {
 
     func events(on day: Date) -> [CalendarEntry] {
         let calendar = Calendar.current
-        return monthEntries
+        return Self.source(for: day, monthEntries: monthEntries, fullTodayEntries: fullTodayEntries,
+                           loadedRange: loadedRange, now: Date())
             .filter { $0.occurs(on: day, calendar: calendar) }
             .sorted { lhs, rhs in
                 if lhs.isAllDay != rhs.isAllDay { return lhs.isAllDay }
                 return lhs.start < rhs.start
             }
+    }
+
+    /// Home asks for today even while the Schedule is showing a different week.
+    /// In that case the browsed range (`monthEntries`) cannot answer: fall back
+    /// to today's own snapshot, which every load refreshes regardless of range.
+    private static func source(for day: Date, monthEntries: [CalendarEntry], fullTodayEntries: [CalendarEntry],
+                               loadedRange: DateInterval?, now: Date) -> [CalendarEntry] {
+        guard Calendar.current.isDate(day, inSameDayAs: now),
+              let range = loadedRange, now < range.start || now >= range.end else { return monthEntries }
+        return fullTodayEntries
     }
 
     /// The day's timetable without homework deadlines.
@@ -158,6 +174,9 @@ final class CalendarService: ObservableObject {
         if let beforePublish { await beforePublish() }
         guard ticket == requestID, !previewMode, !Task.isCancelled else { return }
         if monthEntries != rangeEvents { monthEntries = rangeEvents }
+        // Today's full set is refreshed on every load, whatever range was
+        // requested, so Home stays correct after the Schedule browses elsewhere.
+        if fullTodayEntries != todayEvents { fullTodayEntries = todayEvents }
         if homework != assignments { homework = assignments }
         let compact = todayEvents.filter { !$0.isAllDay && $0.category != "canvas-homework" }
         if entries != compact { entries = compact }
@@ -170,6 +189,7 @@ final class CalendarService: ObservableObject {
         previewMode = true
         monthEntries = items.sorted { $0.start < $1.start }
         entries = items
+        fullTodayEntries = items
         // Homework lives in its own published list (fed by the timetable source
         // at refresh time), so previews must seed it too or they show live data.
         homework = items.filter { $0.category == "canvas-homework" }
