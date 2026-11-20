@@ -109,7 +109,7 @@ extension NotchPanel {
         // Closed. The window can still be large while it finishes closing, so
         // only the pill's own area counts.
         guard NSMouseInRect(mouse, display.frame, false), compactHotZone.contains(mouse),
-              NotchDetector.isPointerAtTop(of: display) else {
+              NotchDetector.isPointerAtTop(of: display, pillWidth: island.compactSize.width) else {
             hoverStartedAt = nil
             return
         }
