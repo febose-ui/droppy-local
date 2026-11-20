@@ -1,5 +1,23 @@
 # Release notes
 
+## 2026-11-20
+
+### Fixes
+
+- Importing clips (or receiving a clip from another Mac) while Clips is at its entry limit no longer throws the new clips away and keeps the old ones; a sync-imported clip is no longer marked "seen" before it is lost.
+- Opening Clips no longer deletes a just-copied clip that is larger than the size cap, together with its cached image.
+- The closed notch responds to hover across its whole width again, including the clock, homework and running-agent wings.
+- "Open island" from the menu, the Dock, a notification or the intro now reveals a notch you hid with a right-click; a notch hidden for a frontmost app stays hidden.
+- An imported or old out-of-range "Shake sensitivity" value no longer traps when Settings › Basket opens.
+- Exporting settings from a fresh install (or after Hard reset) now produces a file Import accepts.
+- Text recognised from a screenshot no longer appears on — or is copied from — a newer screenshot's card if you take another while recognition is running.
+- A long approval no longer counts twice: the wait is hands-on time only, a freshly approved agent is not mislabelled "Stuck", and a timed-out hook no longer drops the wait entirely.
+- Browsing the Schedule to another week no longer blanks Home's "Now / Next" and "Later today".
+- One malformed saved local homework task no longer erases all of them on relaunch.
+- Repeated values in a saved Quick Action list no longer give the tile editor duplicate rows.
+
+See `docs/bug-hunt-2026-11-20.md` for repro steps, PR links and measurements.
+
 ## 2026-11-18
 
 ### New
