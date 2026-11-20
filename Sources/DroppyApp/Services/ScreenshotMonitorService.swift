@@ -36,6 +36,9 @@ public final class ScreenshotMonitorService: ObservableObject {
     /// A folder can emit several writes for one screenshot. Only the newest
     /// check may announce, so an older decode finishing later is discarded.
     private var screenshotCheckGeneration: UInt64 = 0
+    /// OCR of a large screenshot takes a moment. A second screenshot can arrive
+    /// while it runs; its text must not land on the newer card.
+    private var extractionGeneration: UInt64 = 0
     /// The HUD hides itself after this long unless the pointer is on it.
     static let visibleDuration: TimeInterval = 8
     /// Set by the island while the pointer rests on the HUD.
@@ -52,6 +55,10 @@ public final class ScreenshotMonitorService: ObservableObject {
     }
 
     public func triggerHUD(filename: String, url: URL? = nil, image: NSImage? = nil) {
+        // Invalidate any recognition still running for the previous card. Its
+        // completion must not write into this one's HUD or the clipboard.
+        extractionGeneration &+= 1
+        isExtractingText = false
         latestScreenshot = ScreenshotItem(filename: filename, url: url, timestamp: Date(), image: image)
         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
             isHUDVisible = true
@@ -107,6 +114,16 @@ public final class ScreenshotMonitorService: ObservableObject {
         dismiss()
     }
 
+    /// Applies a recognition result only to the screenshot it came from. When
+    /// another screenshot replaces the card mid-recognition, `item` no longer
+    /// has `id` and nothing is shown or copied.
+    nonisolated static func appliedText(_ recognized: String, to item: ScreenshotItem?, from id: UUID) -> ScreenshotItem? {
+        guard let item, item.id == id else { return nil }
+        var updated = item
+        updated.extractedText = recognized.isEmpty ? "No readable text detected" : recognized
+        return updated
+    }
+
     public func extractText() {
         guard let item = latestScreenshot, let image = item.image,
               let tiffData = image.tiffRepresentation,
@@ -116,8 +133,11 @@ public final class ScreenshotMonitorService: ObservableObject {
             return
         }
 
+        let id = item.id
+        extractionGeneration &+= 1
+        let generation = extractionGeneration
         isExtractingText = true
-        Task.detached {
+        Task.detached { [weak self] in
             let request = VNRecognizeTextRequest()
             request.recognitionLevel = .accurate
             let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
@@ -127,14 +147,22 @@ public final class ScreenshotMonitorService: ObservableObject {
             let recognizedStrings = results.compactMap { $0.topCandidates(1).first?.string }
             let fullText = recognizedStrings.joined(separator: "\n")
 
-            await MainActor.run {
-                self.isExtractingText = false
-                let text = fullText.isEmpty ? "No readable text detected" : fullText
-                self.latestScreenshot?.extractedText = text
-                AppRuntime.clipboard.clearContents()
-                AppRuntime.clipboard.setString(text, forType: .string)
-            }
+            await self?.applyExtractedText(fullText, to: id, generation: generation)
         }
+    }
+
+    /// Publishes a recognition result on the main actor only while it still
+    /// belongs to the card on screen. Keeping this off the detached closure
+    /// avoids capturing a rebinding `self` in concurrently-executing code.
+    @MainActor
+    private func applyExtractedText(_ text: String, to id: UUID, generation: UInt64) {
+        guard extractionGeneration == generation else { return }
+        isExtractingText = false
+        guard let updated = Self.appliedText(text, to: latestScreenshot, from: id),
+              let copied = updated.extractedText else { return }
+        latestScreenshot = updated
+        AppRuntime.clipboard.clearContents()
+        AppRuntime.clipboard.setString(copied, forType: .string)
     }
 
     /// Where macOS saves screenshots: the user's choice in the Screenshot

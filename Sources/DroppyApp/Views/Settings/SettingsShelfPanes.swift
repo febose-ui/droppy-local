@@ -49,7 +49,7 @@ struct BasketPane: View {
                 SCard {
                     SToggleRow("Instant appear", key: "basket.instant", help: "Show the basket the moment a drag starts.")
                     SSliderRow("Shake sensitivity", key: "basket.shake", range: 0...4, initial: 2, step: 1, help: "How firmly to shake a drag to call the basket.", trackWidth: 287) { value in
-                        ["Gentle", "Soft", "Balanced", "Firm", "Strong"][Int(value)]
+                        ShakeDetector.sensitivityLabel(for: Int(value))
                     }
                 }
             }

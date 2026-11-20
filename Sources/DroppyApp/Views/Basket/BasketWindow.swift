@@ -17,6 +17,15 @@ struct ShakeDetector {
     }
 
     /// Basket pane's Shake sensitivity, Gentle through Strong.
+    static let sensitivityLabels = ["Gentle", "Soft", "Balanced", "Firm", "Strong"]
+
+    /// The pane's label must clamp like `travel` does. A saved value outside
+    /// 0...4 (an older build, or an imported settings file) must not trap when
+    /// the Basket pane draws its sensitivity chip.
+    static func sensitivityLabel(for level: Int) -> String {
+        sensitivityLabels[min(max(level, 0), sensitivityLabels.count - 1)]
+    }
+
     static func travel(forSensitivity level: Int) -> CGFloat {
         [25, 40, 60, 90, 130][min(max(level, 0), 4)]
     }
