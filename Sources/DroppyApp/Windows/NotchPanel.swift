@@ -210,12 +210,25 @@ final class NotchPanel: NSPanel {
         frameRect
     }
 
+    /// An explicit open (menu, shortcut, notification, Dock reopen, intro)
+    /// reveals a pill the user hid with a right-click; a pill hidden because a
+    /// chosen app is frontmost stays hidden. Keeping this decision here means
+    /// every open entry point behaves the same.
+    static func openRevealsHiddenPill(isHiddenByUser: Bool, isHiddenForApp: Bool)
+        -> (reveal: Bool, canOpen: Bool) {
+        (reveal: isHiddenByUser && !isHiddenForApp, canOpen: !isHiddenForApp)
+    }
+
     /// `byPointer` is false for the keyboard, the menu and the intro, where the
     /// pointer is somewhere else and mustn't count as having left.
     func setExpanded(_ expanded: Bool, animated: Bool = true, byPointer: Bool = false) {
         collapseWorkItem?.cancel()
         collapseWorkItem = nil
-        if expanded, isHiddenByUser || isHiddenForApp { return }
+        if expanded {
+            let policy = Self.openRevealsHiddenPill(isHiddenByUser: isHiddenByUser, isHiddenForApp: isHiddenForApp)
+            if policy.reveal { isHiddenByUser = false }
+            guard policy.canOpen else { return }
+        }
         guard island.isExpanded != expanded || !isVisible else {
             if expanded { orderFrontRegardless() }
             return
@@ -321,14 +334,13 @@ final class NotchPanel: NSPanel {
     }
 
     /// Opens at a particular place; used by shortcuts and the menu bar.
+    /// Revealing a user-hidden pill is handled by `setExpanded(true)`.
     func open(at destination: NotchHUDView.Destination) {
-        if isHiddenByUser { isHiddenByUser = false }
         island.destination = destination
         setExpanded(true)
     }
 
     func toggle() {
-        if isHiddenByUser { isHiddenByUser = false }
         setExpanded(!island.isExpanded)
     }
 
@@ -431,7 +443,6 @@ final class NotchPanel: NSPanel {
             Task { @MainActor in
                 guard let self, NSEvent.pressedMouseButtons & 1 != 0,
                       Self.pointerHolds(NSEvent.mouseLocation, frame: self.frame, margin: 0) else { return }
-                if self.isHiddenByUser { self.isHiddenByUser = false }
                 self.setExpanded(true)
             }
         }
