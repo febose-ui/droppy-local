@@ -60,11 +60,75 @@ final class AgentsPolishTests: XCTestCase {
     }
 
     func testNewlyWaitingSessionsAreAnnouncedOnce() {
+        var announcer = AgentAnnouncer()
         let calm = AgentSession(id: "t", tool: .t3, project: "shop", task: "Ship", activity: nil, isWorking: true, startedAt: now, statusSince: now)
         var asking = calm
         asking.waitingFor = "needs your approval"
-        XCTAssertEqual(AgentMonitor.newlyWaiting(from: [calm], to: [asking]).map(\.id), ["t"])
-        XCTAssertTrue(AgentMonitor.newlyWaiting(from: [asking], to: [asking]).isEmpty, "still waiting isn't news")
+        XCTAssertEqual(announcer.next(finished: [], waiting: [asking], now: now), .needsYou(asking))
+        XCTAssertNil(announcer.next(finished: [], waiting: [asking], now: now.addingTimeInterval(20)), "still waiting isn't news")
+    }
+
+    /// Two agents starting to wait in the same poll each get their own
+    /// announcement: the first now, the second on the next poll. Marking
+    /// every waiter as said while announcing only one silenced the second.
+    func testAnnouncerGivesEverySamePollWaiterItsTurn() {
+        var announcer = AgentAnnouncer()
+        var a = AgentSession(id: "a", tool: .t3, project: "shop", task: "t", activity: nil, isWorking: true, startedAt: now, statusSince: now)
+        a.waitingFor = "needs your approval"
+        var b = AgentSession(id: "b", tool: .t3, project: "site", task: "t", activity: nil, isWorking: true, startedAt: now, statusSince: now)
+        b.waitingFor = "has a question for you"
+        XCTAssertEqual(announcer.next(finished: [], waiting: [a, b], now: now), .needsYou(a))
+        XCTAssertEqual(announcer.next(finished: [], waiting: [a, b], now: now.addingTimeInterval(10)), .needsYou(b),
+                       "the second waiter gets its turn on the next poll")
+        XCTAssertNil(announcer.next(finished: [], waiting: [a, b], now: now.addingTimeInterval(20)),
+                     "neither repeats within five minutes")
+    }
+
+    /// The monitor feeds the announcer every waiting session, not only the
+    /// ones that just started waiting, so a second same-poll approval is
+    /// still passed on the next poll. Launch stays quiet.
+    func testTwoApprovalsInTheSamePollBothReachThePill() {
+        let monitor = AgentMonitor(defaults: TestDefaults.make().defaults)
+        var said: [(title: String, detail: String?)] = []
+        let observation = LiveActivityCenter.shared.$current.sink { activity in
+            if let activity, activity.symbol == "hand.raised.fill" { said.append((activity.title, activity.detail)) }
+        }
+        defer { observation.cancel() }
+        said.removeAll() // the sink replays the current value; only new posts count
+        let now = Date()
+        func session(_ id: String, project: String, waiting: Bool) -> AgentSession {
+            var s = AgentSession(id: id, tool: .t3, project: project, task: "Work", activity: nil,
+                                 isWorking: true, startedAt: now, statusSince: now)
+            if waiting { s.waitingFor = "needs your approval" }
+            return s
+        }
+        monitor.apply([session("a", project: "shop", waiting: false), session("b", project: "site", waiting: false)])
+        XCTAssertTrue(said.isEmpty)
+        // Both start waiting in the same poll.
+        monitor.apply([session("a", project: "shop", waiting: true), session("b", project: "site", waiting: true)])
+        XCTAssertEqual(said.map(\.detail), ["shop"], "the first waiter is announced at once")
+        // The next poll: the second is still waiting and gets its turn.
+        monitor.apply([session("a", project: "shop", waiting: true), session("b", project: "site", waiting: true)])
+        XCTAssertEqual(said.map(\.detail), ["shop", "site"], "the second same-poll approval must not be silenced")
+        monitor.apply([session("a", project: "shop", waiting: true), session("b", project: "site", waiting: true)])
+        XCTAssertEqual(said.count, 2, "still waiting isn't news again")
+    }
+
+    /// Agents already waiting when the app launches are not announced; the
+    /// page and the pill's approval state show them instead.
+    func testWaitingAtLaunchIsNotAnnounced() {
+        let monitor = AgentMonitor(defaults: TestDefaults.make().defaults)
+        var said = 0
+        let observation = LiveActivityCenter.shared.$current.sink { activity in
+            if let activity, activity.symbol == "hand.raised.fill" { said += 1 }
+        }
+        defer { observation.cancel() }
+        said = 0 // the sink replays the current value; only new posts count
+        var asking = AgentSession(id: "a", tool: .t3, project: "shop", task: "Work", activity: nil,
+                                  isWorking: true, startedAt: Date(), statusSince: Date())
+        asking.waitingFor = "needs your approval"
+        monitor.apply([asking])
+        XCTAssertEqual(said, 0, "launch stays quiet")
     }
 
     func testStopOneAgentDeniesItsApprovalFirst() {

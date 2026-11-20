@@ -31,14 +31,22 @@ enum StudyEnhancedStorage {
     /// UTF-16 blobs. Keys and values are selected as hex so the pipe can't be
     /// confused by the "|" StudyEnhanced puts in its keys.
     static func values(matching pattern: String, paths: [String]) -> [String: String] {
-        guard !pattern.contains("'"), !pattern.contains(";") else { return [:] }
+        readValues(matching: pattern, paths: paths).values
+    }
+
+    /// The same read, also reporting whether every database could be read.
+    /// A failed sqlite3 run (a locked or damaged file) is not an empty store,
+    /// and callers that cache the result must tell the two apart.
+    static func readValues(matching pattern: String, paths: [String]) -> (values: [String: String], ok: Bool) {
+        guard !pattern.contains("'"), !pattern.contains(";") else { return ([:], false) }
         var values: [String: String] = [:]
+        var ok = true
         for path in paths where !path.isEmpty {
-            for (key, value) in query(pattern: pattern, path: path) {
-                values[key] = value
-            }
+            let (rows, success) = query(pattern: pattern, path: path)
+            if !success { ok = false }
+            for (key, value) in rows { values[key] = value }
         }
-        return values
+        return (values, ok)
     }
 
     /// WebKit stores strings as UTF-16, so a NUL in the first bytes is the tell.
@@ -50,7 +58,7 @@ enum StudyEnhancedStorage {
         return String(data: data, encoding: .utf8)
     }
 
-    private static func query(pattern: String, path: String) -> [String: String] {
+    private static func query(pattern: String, path: String) -> ([String: String], Bool) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
         process.arguments = [
@@ -68,13 +76,13 @@ enum StudyEnhancedStorage {
         do {
             try process.run()
         } catch {
-            return [:]
+            return ([:], false)
         }
         // Drain before waiting: a hex blob can be larger than the pipe buffer.
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         guard process.terminationStatus == 0,
-              let dump = String(data: data, encoding: .utf8) else { return [:] }
+              let dump = String(data: data, encoding: .utf8) else { return ([:], false) }
 
         var values: [String: String] = [:]
         for line in dump.split(separator: "\n") {
@@ -86,7 +94,7 @@ enum StudyEnhancedStorage {
                   let value = text(from: valueData) else { continue }
             values[key] = value
         }
-        return values
+        return (values, true)
     }
 }
 

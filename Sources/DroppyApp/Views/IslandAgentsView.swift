@@ -406,7 +406,7 @@ struct IslandAgentsView: View {
 
     private func tool(of row: AgentRowModel) -> AgentSession.Tool? {
         if let tool = row.monitor?.tool { return tool }
-        return row.hookID.flatMap { hub.sessions[$0]?.kind }.flatMap { AgentSession.Tool(rawValue: $0 == .claude ? "Claude Code" : $0.displayName) }
+        return row.hookID.flatMap { hub.sessions[$0]?.kind }.flatMap(\.sessionTool)
     }
 
     /// The original task, what it did and what it changed, ready to edit.

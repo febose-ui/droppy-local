@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 
 struct ClipboardPane: View {
     @ObservedObject private var clipboard = ClipboardService.shared
+    @ObservedObject private var sync = ClipboardSync.shared
     @AppStorage(SettingsKey.historyLimit, store: .droppy) private var historyLimit = Double(ClipboardService.maximumItems)
     @AppStorage(ClipboardService.sizeCapKey, store: .droppy) private var sizeCapMB = ClipboardService.defaultSizeCapMB
     @ObservedObject private var shortcuts = ShortcutCenter.shared
@@ -76,6 +77,9 @@ struct ClipboardPane: View {
                     SMenuRow(title: "Pinned entries", help: "Where pinned entries sort.", key: "clipboard.pinnedOrder", options: ["Before favorites", "After favorites"], selected: "Before favorites")
                     SToggleRow("Skip duplicates", key: SettingsKey.rejectDuplicates, help: "Ignore a copy that is already saved.")
                     SToggleRow("Sync clipboard history", key: ClipboardSync.enabledKey, help: "Share text clips with your other Macs through iCloud Drive. Files, images and passwords stay here.")
+                    if sync.isEnabled, let problem = sync.writeProblem {
+                        SyncProblemNotice(problem: problem)
+                    }
                     SButtonRow(title: "Import from another app", help: "A JSON export, or text with clips split by blank lines.", button: "Import history…") { importHistory() }
                 }
                 .padding(.bottom, 15)
@@ -111,6 +115,33 @@ struct ClipboardPane: View {
         }
         let added = clipboard.importTexts(texts)
         model.show(added == 0 ? "Everything there is already saved" : "Imported \(added) clip\(added == 1 ? "" : "s")")
+    }
+}
+
+/// An honest notice for a failing clipboard sync write, shown only while sync
+/// is on and the last write failed. Not a control: there is nothing to toggle
+/// here, and it never asks for a permission.
+struct SyncProblemNotice: View {
+    let problem: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 15))
+                .foregroundStyle(Color(hex: "#F0B249"))
+                .frame(width: 18)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Sync couldn’t save")
+                    .font(.system(size: 13, weight: .semibold))
+                Text(problem)
+                    .font(.system(size: 11))
+                    .foregroundStyle(SettingsMetrics.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(12)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Sync couldn’t save. \(problem)")
     }
 }
 

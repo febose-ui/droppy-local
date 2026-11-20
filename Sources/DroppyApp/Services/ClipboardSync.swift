@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// "Sync clipboard history": each Mac writes its own text clips to a file in
@@ -5,7 +6,7 @@ import Foundation
 /// write the same file. Files, images and anything the history skipped
 /// (passwords, transient copies) never leave this Mac. Off unless switched on.
 @MainActor
-final class ClipboardSync {
+final class ClipboardSync: ObservableObject {
     static let shared = ClipboardSync()
 
     /// A new key: the old "settings.clipboard.sync" switch did nothing and was
@@ -33,6 +34,11 @@ final class ClipboardSync {
     private var writeTask: Task<Void, Never>?
     private var mergeTask: Task<Void, Never>?
     private var epoch = UUID()
+
+    /// Why this Mac's last sync write failed, nil when it succeeded. A
+    /// persistently failing sync (iCloud Drive off, full disk) must be
+    /// visible in Settings, not vanish into `try?`.
+    @Published private(set) var writeProblem: String?
 
     init(folder: URL = AppRuntime.home
             .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/Droppy Local/Clipboard", isDirectory: true),
@@ -107,12 +113,20 @@ final class ClipboardSync {
         let clips = Self.shareable(items)
         let url = folder.appendingPathComponent("\(machineID).json")
         let storage = storage
-        let task = Task {
+        let task = Task { [weak self] in
             guard !Task.isCancelled else { return }
-            await storage.write(clips, to: url)
+            let ok = await storage.write(clips, to: url)
+            // A cancelled write was superseded on purpose; it is not a failure.
+            guard !Task.isCancelled else { return }
+            self?.recordWriteResult(ok)
         }
         writeTask = task
         return task
+    }
+
+    private func recordWriteResult(_ ok: Bool) {
+        let problem = ok ? nil : "Couldn’t write this Mac’s clips to iCloud Drive. Check that iCloud Drive is turned on in System Settings and has free space. Droppy keeps trying."
+        if writeProblem != problem { writeProblem = problem }
     }
 
     /// One merge at a time. Disabling/re-enabling sync invalidates any read
@@ -186,18 +200,29 @@ final class ClipboardSync {
 /// The same worker handles reads and writes; synchronous file operations never
 /// overlap or run on the UI executor. Cancellation prevents queued operations.
 protocol ClipboardSyncStorage: Sendable {
-    func write(_ clips: [ClipboardSync.SharedClip], to url: URL) async
+    /// Whether the file was written. A failure must reach the caller so a
+    /// persistently failing sync is not invisible.
+    func write(_ clips: [ClipboardSync.SharedClip], to url: URL) async -> Bool
     func read(in folder: URL, excluding own: String, mergedUpTo: [String: Double],
               seenUpTo: [String: [String]]) async -> ([ClipboardSync.SharedClip], [String: Double], [String: [String]])
 }
 
 actor ClipboardSyncFileStorage: ClipboardSyncStorage {
-    func write(_ clips: [ClipboardSync.SharedClip], to url: URL) {
-        guard !Task.isCancelled, let data = try? JSONEncoder().encode(clips) else { return }
-        guard !Task.isCancelled else { return }
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        guard !Task.isCancelled else { return }
-        try? data.write(to: url, options: .atomic)
+    func write(_ clips: [ClipboardSync.SharedClip], to url: URL) -> Bool {
+        guard !Task.isCancelled, let data = try? JSONEncoder().encode(clips) else { return false }
+        guard !Task.isCancelled else { return false }
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        } catch {
+            return false
+        }
+        guard !Task.isCancelled else { return false }
+        do {
+            try data.write(to: url, options: .atomic)
+            return true
+        } catch {
+            return false
+        }
     }
 
     func read(in folder: URL, excluding own: String, mergedUpTo: [String: Double],

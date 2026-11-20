@@ -195,8 +195,12 @@ final class DroppyStore: ObservableObject {
     @discardableResult
     func addNote(text: String, isImportant: Bool = false, dueAt: Date? = nil, dueHasTime: Bool = true,
                  body: String = "", attachments: [NoteAttachment] = []) -> IslandNote {
+        // Only finite orders count: a non-finite sortIndex from an unsaved
+        // source must not poison the next note (it can't be encoded, and it
+        // breaks ordering). Lenient decoding keeps such values off disk.
+        let highest = notes.map(\.sortIndex).filter(\.isFinite).max() ?? -1
         let note = IslandNote(text: text, isImportant: isImportant, dueAt: dueAt, dueHasTime: dueHasTime, body: body,
-                              attachments: attachments, sortIndex: (notes.map(\.sortIndex).max() ?? -1) + 1)
+                              attachments: attachments, sortIndex: highest + 1)
         notes.append(note)
         return note
     }

@@ -82,14 +82,20 @@ actor RevisionSource {
 
     func load(maxAge: TimeInterval = 60) -> Snapshot {
         if let lastLoaded, Date().timeIntervalSince(lastLoaded) < maxAge { return current }
-        lastLoaded = Date()
-        current = read()
+        let (snapshot, ok) = read()
+        // A failed read (a locked or damaged store) must not cache emptiness
+        // for the whole window: keep the last good snapshot and retry on the
+        // next call. Only a successful read starts the cache clock.
+        if ok {
+            current = snapshot
+            lastLoaded = Date()
+        }
         return current
     }
 
-    private func read() -> Snapshot {
+    private func read() -> (Snapshot, Bool) {
         let paths = storagePaths ?? StudyEnhancedStorage.databasePaths()
-        let values = StudyEnhancedStorage.values(matching: "se.notes.%", paths: paths)
+        let (values, ok) = StudyEnhancedStorage.readValues(matching: "se.notes.%", paths: paths)
         var doneByUnit: [String: Int] = [:]
         var units = Set<String>()
         for (key, value) in values {
@@ -118,12 +124,12 @@ actor RevisionSource {
                 cardsDone: doneByUnit[unit] ?? 0
             ))
         }
-        return Snapshot(
+        return (Snapshot(
             topics: topics.sorted { lhs, rhs in
                 lhs.cardsDone != rhs.cardsDone ? lhs.cardsDone > rhs.cardsDone : lhs.title < rhs.title
             },
             lastStudied: values["se.notes.last"]
-        )
+        ), ok)
     }
 
     private static let donePrefix = "se.notes.cardDone."

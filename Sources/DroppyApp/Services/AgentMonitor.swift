@@ -129,7 +129,11 @@ final class AgentMonitor: ObservableObject {
     func apply(_ incoming: [AgentSession], announce: Bool = true) {
         let latest = incoming.filter { enabledTools.contains($0.tool) }
         let finished = hasLoaded ? Self.finished(from: sessions, to: latest) : []
-        let waiting = hasLoaded ? Self.newlyWaiting(from: sessions, to: latest) : []
+        // Every waiting session, not only the ones that just started waiting:
+        // when two start waiting in one poll, the second gets its turn on the
+        // next poll. The announcer's per-agent clock keeps repeats off the pill.
+        let waiting = latest.filter { $0.waitingFor != nil }
+        if !hasLoaded { announcer.markWaiting(waiting, now: Date()) }
         hasLoaded = true
         if latest != sessions { sessions = latest }
         let newSummary = AgentSummary(latest)
@@ -156,13 +160,6 @@ final class AgentMonitor: ObservableObject {
         case nil:
             break
         }
-    }
-
-    /// Sessions that have just started waiting on the person (a T3 thread's
-    /// approval or question); hooked approvals show on the pill themselves.
-    static func newlyWaiting(from old: [AgentSession], to new: [AgentSession]) -> [AgentSession] {
-        let wasWaiting = Set(old.filter { $0.waitingFor != nil }.map(\.id))
-        return new.filter { $0.waitingFor != nil && !wasWaiting.contains($0.id) }
     }
 
     /// Sessions that were working and have now stopped, or gone.
@@ -897,7 +894,10 @@ struct AgentAnnouncer {
     mutating func next(finished: [AgentSession], waiting: [AgentSession], now: Date) -> Announcement? {
         waitedAt = waitedAt.filter { now.timeIntervalSince($0.value) < Self.waitingRepeat }
         if let asking = waiting.first(where: { waitedAt[$0.id] == nil }) {
-            for session in waiting { waitedAt[session.id] = now }
+            // Only the agent actually announced is marked said. Marking every
+            // waiter silenced the rest of a same-poll batch: they were never
+            // "newly waiting" again, so they never got their turn.
+            waitedAt[asking.id] = now
             return .needsYou(asking)
         }
         // How long the run lasted: since it started working (statusSince), not
@@ -907,5 +907,12 @@ struct AgentAnnouncer {
         if let lastDone, now.timeIntervalSince(lastDone) < Self.doneGap { return nil }
         lastDone = now
         return .done(first, others: worth.count - 1)
+    }
+
+    /// Records waiters without announcing them: agents already waiting at
+    /// launch are shown by the page and the pill's approval state, not by a
+    /// burst of announcements on startup.
+    mutating func markWaiting(_ sessions: [AgentSession], now: Date) {
+        for session in sessions { waitedAt[session.id] = now }
     }
 }
