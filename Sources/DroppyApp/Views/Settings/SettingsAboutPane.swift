@@ -112,12 +112,21 @@ struct AboutPane: View {
 enum SettingsTransfer {
     enum Failure: Error { case notSettings }
 
+    /// Every export carries this marker. On a fresh install (or after Hard
+    /// reset) there are no non-default `settings.*` values, so an unmarked
+    /// export would be an empty object that Import rejects as a foreign file.
+    /// The marker is never applied as a preference.
+    static let exportMarkerKey = "settings.export.version"
+    private static let exportMarkerValue = 1
+
     static func currentValues(in defaults: UserDefaults = .droppy) -> [String: Any] {
         defaults.dictionaryRepresentation().filter { $0.key.hasPrefix("settings.") }
     }
 
     static func export(to url: URL, defaults: UserDefaults = .droppy) throws {
-        let data = try JSONSerialization.data(withJSONObject: currentValues(in: defaults), options: [.prettyPrinted, .sortedKeys])
+        var values = currentValues(in: defaults)
+        values[Self.exportMarkerKey] = Self.exportMarkerValue
+        let data = try JSONSerialization.data(withJSONObject: values, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: url, options: .atomic)
     }
 
@@ -129,7 +138,7 @@ enum SettingsTransfer {
         // JSON null is not a UserDefaults property-list value.
         guard !settings.isEmpty,
               PropertyListSerialization.propertyList(settings, isValidFor: .binary) else { throw Failure.notSettings }
-        for (key, value) in settings { defaults.set(value, forKey: key) }
+        for (key, value) in settings where key != Self.exportMarkerKey { defaults.set(value, forKey: key) }
     }
 
     static func reset(in defaults: UserDefaults = .droppy) {
