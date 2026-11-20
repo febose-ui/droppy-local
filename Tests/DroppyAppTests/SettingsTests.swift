@@ -342,6 +342,9 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(QuickAction.parse(nil), QuickAction.defaultTiles)
         XCTAssertEqual(QuickAction.parse("mail,bogus,tray"), [.mail, .clips])
         XCTAssertEqual(QuickAction.parse(""), [])
+        // A hand-edited or older saved string must not give the editor two
+        // tiles with the same identity.
+        XCTAssertEqual(QuickAction.parse("mail,mail,tray,mail"), [.mail, .clips])
         XCTAssertEqual(QuickAction.serialize([.airDrop, .ocr]), "airDrop,ocr")
     }
 
