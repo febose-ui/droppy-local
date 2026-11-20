@@ -111,7 +111,9 @@ public final class ClipboardService: ObservableObject {
     static let maximumItems = 50
     /// Settings row: total stored text + copied-image bytes, in whole MB.
     /// Independent of the entry-count limit and the age retention. 0 = no cap.
-    static let sizeCapKey = "settings.clipboard.sizeCapMB"
+    /// Nonisolated like `copiedImageDetail`: the SettingsKey registry aliases
+    /// it from a nonisolated context.
+    nonisolated static let sizeCapKey = "settings.clipboard.sizeCapMB"
     static let defaultSizeCapMB = 50
     nonisolated public static let copiedImageDetail = "Copied image"
     public static let tags = ["Work", "School", "Personal"]

@@ -37,11 +37,17 @@ actor TimetableSource {
         "tutor": "#AF52DE",
     ]
 
-    func reloadIfNeeded() {
-        if let lastLoaded, Date().timeIntervalSince(lastLoaded) < 20 { return }
+    func reloadIfNeeded(maxAge: TimeInterval = 20) {
+        if let lastLoaded, Date().timeIntervalSince(lastLoaded) < maxAge { return }
+        let (data, ok) = readValue()
+        // A failed read (WebKit holding the database lock) must not wipe a
+        // good timetable for the whole window, nor cache emptiness: keep the
+        // last good reading and retry on the next call. Only a successful
+        // read starts the cache clock.
+        guard ok else { return }
         lastLoaded = Date()
 
-        guard let data = readValue() else {
+        guard let data else {
             available = false
             events = []
             return
@@ -149,11 +155,18 @@ actor TimetableSource {
 
     // MARK: Storage
 
-    private func readValue() -> Data? {
+    /// The value and whether the store could be read. A missing file is a
+    /// real absence (StudyEnhanced not installed); an existing file that
+    /// fails to read is a transient failure and must not be cached as empty.
+    private func readValue() -> (data: Data?, ok: Bool) {
+        var ok = true
         for path in databasePaths() where !path.isEmpty {
-            if let data = query(path: path) { return data }
+            guard FileManager.default.fileExists(atPath: path) else { continue }
+            let (data, success) = query(path: path)
+            if let data { return (data, true) }
+            if !success { ok = false }
         }
-        return nil
+        return (nil, ok)
     }
 
     private func databasePaths() -> [String] {
@@ -161,7 +174,7 @@ actor TimetableSource {
         return StudyEnhancedStorage.databasePaths()
     }
 
-    private func query(path: String) -> Data? {
+    private func query(path: String) -> (Data?, Bool) {
         // WebKit owns the live database; ask the system sqlite3 CLI for the value
         // as hex so NUL bytes in the stored JSON survive the pipe.
         let process = Process()
@@ -178,16 +191,16 @@ actor TimetableSource {
         do {
             try process.run()
         } catch {
-            return nil
+            return (nil, false)
         }
         // Drain the pipe before waiting: the hex blob is larger than the pipe buffer.
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        guard process.terminationStatus == 0 else { return nil }
+        guard process.terminationStatus == 0 else { return (nil, false) }
 
         guard let text = String(data: data, encoding: .utf8)?
             .trimmingCharacters(in: .whitespacesAndNewlines),
-            !text.isEmpty else { return nil }
-        return Data(hexString: text)
+            !text.isEmpty else { return (nil, true) }
+        return (Data(hexString: text), true)
     }
 }

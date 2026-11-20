@@ -383,6 +383,51 @@ final class RegressionTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: path))
     }
 
+    /// A transient read failure (WebKit holding the database lock) must not
+    /// wipe a good timetable for the whole 20s window, nor drop an unreadable
+    /// store's emptiness into the cache: the next reload retries at once.
+    func testTimetableSurvivesATransientReadFailureAndRetries() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("DroppyTests-\(UUID())")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let database = directory.appendingPathComponent("localstorage.sqlite3")
+        func build(_ sql: String) throws {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+            process.arguments = [database.path, sql]
+            try process.run()
+            process.waitUntilExit()
+            XCTAssertEqual(process.terminationStatus, 0)
+        }
+        let schedule = #"[{"date":"2026-11-18","startTime":"09:00","endTime":"10:00","category":"sch-maths","title":"Maths"}]"#
+        let hex = schedule.data(using: .utf16LittleEndian)!.map { String(format: "%02x", $0) }.joined()
+        try build("CREATE TABLE ItemTable (key TEXT, value BLOB); INSERT INTO ItemTable VALUES ('cadence_curated_schedule_v11', X'\(hex)');")
+
+        let source = TimetableSource(storagePaths: [database.path])
+        await source.reloadIfNeeded(maxAge: 0)
+        var available = await source.available
+        XCTAssertTrue(available)
+        var events = await source.events
+        XCTAssertEqual(events.count, 1)
+
+        // The store becomes unreadable; the last good timetable stays.
+        try Data("not a sqlite file".utf8).write(to: database)
+        await source.reloadIfNeeded(maxAge: 0)
+        available = await source.available
+        events = await source.events
+        XCTAssertTrue(available, "a failed read must not fall back to EventKit over a locked file")
+        XCTAssertEqual(events.count, 1, "the last good timetable survives a transient failure")
+
+        // Repaired: the very next reload sees it, not a cached failure.
+        try FileManager.default.removeItem(at: database)
+        try build("CREATE TABLE ItemTable (key TEXT, value BLOB); INSERT INTO ItemTable VALUES ('cadence_curated_schedule_v11', X'5b5d');")
+        await source.reloadIfNeeded(maxAge: 0)
+        available = await source.available
+        events = await source.events
+        XCTAssertTrue(available, "a repaired store must be picked up at once, not after 20 seconds")
+        XCTAssertTrue(events.isEmpty, "the empty schedule is a real reading, not a failure")
+    }
+
     // MARK: Revision
 
     private func makeStudyDatabase(_ rows: [(String, String)]) throws -> URL {
@@ -429,6 +474,45 @@ final class RegressionTests: XCTestCase {
         XCTAssertEqual(maths.title, "Quadratics")
         // Deck positions are not topics.
         XCTAssertFalse(snapshot.topics.contains { $0.title == "3" })
+    }
+
+    /// A transient read failure (a locked or damaged database) must not cache
+    /// an empty snapshot for the whole maxAge window: the next load retries,
+    /// and a repaired store shows up at once. A successful read stays cached.
+    func testRevisionRetriesAfterAFailedReadInsteadOfCachingEmptiness() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("DroppyTests-\(UUID())")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let database = directory.appendingPathComponent("localstorage.sqlite3")
+        // Not a database: sqlite3 exits non-zero, so the read fails.
+        try Data("this is not a sqlite file".utf8).write(to: database)
+
+        let source = RevisionSource(storagePaths: [database.path])
+        let failed = await source.load()
+        XCTAssertTrue(failed.topics.isEmpty)
+
+        // Repair the store; the very next load must see it, not cached emptiness.
+        try FileManager.default.removeItem(at: database)
+        func build(_ sql: String) throws {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+            process.arguments = [database.path, sql]
+            try process.run()
+            process.waitUntilExit()
+            XCTAssertEqual(process.terminationStatus, 0)
+        }
+        let hex = #"{"0_0":true}"#.data(using: .utf16LittleEndian)!.map { String(format: "%02x", $0) }.joined()
+        try build("CREATE TABLE ItemTable (key TEXT, value BLOB); INSERT INTO ItemTable VALUES ('se.notes.cardDone.A Level|9618|01-information-representation', X'\(hex)');")
+
+        let repaired = await source.load()
+        XCTAssertEqual(repaired.topics.count, 1, "a failed read must not cache emptiness for 60 seconds")
+        XCTAssertEqual(repaired.topics.first?.cardsDone, 1)
+
+        // A good read is still cached for the window: a later change waits.
+        let more = #"{"1_0":true}"#.data(using: .utf16LittleEndian)!.map { String(format: "%02x", $0) }.joined()
+        try build("INSERT INTO ItemTable VALUES ('se.notes.cardDone.A Level|9709|01-quadratics', X'\(more)');")
+        let cached = await source.load()
+        XCTAssertEqual(cached.topics.count, 1, "a successful read stays cached for maxAge")
     }
 
     func testRevisionTopicTitlesDropSourceMarkersAndSectionNumbers() {

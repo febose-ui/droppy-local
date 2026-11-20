@@ -307,6 +307,23 @@ final class NotesTests: XCTestCase {
         XCTAssertTrue(note.isCompleted)
     }
 
+    func testAddNoteDoesNotInheritANonFiniteSortIndex() {
+        let store = makeStore()
+        let good = store.addNote(text: "Good")
+        let damaged = store.addNote(text: "Damaged")
+        // Lenient decoding keeps non-finite values off disk, but an unsaved
+        // source can still hand one over. The next note must not inherit it:
+        // a non-finite sortIndex cannot be encoded, and it breaks ordering.
+        store.updateNote(id: damaged.id) { $0.sortIndex = .infinity }
+        let next = store.addNote(text: "Next")
+        XCTAssertTrue(next.sortIndex.isFinite, "the new note's order must be storable")
+        XCTAssertEqual(next.sortIndex, good.sortIndex + 1)
+        store.updateNote(id: damaged.id) { $0.sortIndex = .nan }
+        let afterNaN = store.addNote(text: "After NaN")
+        XCTAssertTrue(afterNaN.sortIndex.isFinite)
+        XCTAssertEqual(afterNaN.sortIndex, next.sortIndex + 1)
+    }
+
     func testImportKeepsNotesAlreadyInTheDatabaseAndAddsNoDuplicates() throws {
         let url = try tempFolder().appendingPathComponent("notes.db")
         let defaults = TestDefaults.make().1

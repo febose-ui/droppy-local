@@ -34,6 +34,21 @@ enum AgentKind: String, Codable, Sendable, CaseIterable {
     init(lenient raw: String?) {
         self = raw.flatMap { AgentKind(rawValue: $0.lowercased()) } ?? .other
     }
+
+    /// The monitor's tool for this hook kind, when the monitor knows it.
+    /// Display names are for sentences and do not all equal the tool's raw
+    /// value ("Cursor" vs "Cursor Agent"), so hand-off filters map through
+    /// this, not through `displayName`.
+    var sessionTool: AgentSession.Tool? {
+        switch self {
+        case .claude: .claude
+        case .codex: .codex
+        case .gemini: .gemini
+        case .cursor: .cursor
+        case .copilot: .copilot
+        case .other: nil
+        }
+    }
 }
 
 /// What an agent is doing, as its hook reports it.

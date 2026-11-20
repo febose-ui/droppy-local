@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import DroppyApp
 
@@ -13,7 +14,7 @@ private final class CountingDefaults: UserDefaults {
 
 /// Reports the same peer watermark on every read, as an idle iCloud folder would.
 private actor UnchangingSyncStorage: ClipboardSyncStorage {
-    func write(_ clips: [ClipboardSync.SharedClip], to url: URL) {}
+    func write(_ clips: [ClipboardSync.SharedClip], to url: URL) -> Bool { true }
     func read(in folder: URL, excluding own: String, mergedUpTo: [String: Double],
               seenUpTo: [String: [String]]) -> ([ClipboardSync.SharedClip], [String: Double], [String: [String]]) {
         ([], ["PEER.json": 1_000], seenUpTo)
@@ -23,7 +24,7 @@ private actor UnchangingSyncStorage: ClipboardSyncStorage {
 private actor SuspendedSyncStorage: ClipboardSyncStorage {
     private var continuation: CheckedContinuation<([ClipboardSync.SharedClip], [String: Double], [String: [String]]), Never>?
     private(set) var reads = 0
-    func write(_ clips: [ClipboardSync.SharedClip], to url: URL) {}
+    func write(_ clips: [ClipboardSync.SharedClip], to url: URL) -> Bool { true }
     func read(in folder: URL, excluding own: String, mergedUpTo: [String: Double],
               seenUpTo: [String: [String]]) async -> ([ClipboardSync.SharedClip], [String: Double], [String: [String]]) {
         reads += 1
@@ -32,6 +33,17 @@ private actor SuspendedSyncStorage: ClipboardSyncStorage {
     func finish() {
         continuation?.resume(returning: ([.init(text: "stale remote", date: Date())], ["OTHER.json": 123], [:]))
         continuation = nil
+    }
+}
+
+/// A storage whose writes fail until told otherwise.
+private actor FlakySyncStorage: ClipboardSyncStorage {
+    private var working = false
+    func startWorking() { working = true }
+    func write(_ clips: [ClipboardSync.SharedClip], to url: URL) -> Bool { working }
+    func read(in folder: URL, excluding own: String, mergedUpTo: [String: Double],
+              seenUpTo: [String: [String]]) -> ([ClipboardSync.SharedClip], [String: Double], [String: [String]]) {
+        ([], mergedUpTo, seenUpTo)
     }
 }
 
@@ -167,5 +179,48 @@ final class ClipboardSyncLifecycleTests: XCTestCase {
         XCTAssertNotNil(UUID(uuidString: sync.machineID))
         XCTAssertFalse(sync.machineID.contains("/"))
         XCTAssertEqual(sync.machineID, sync.machineID)
+    }
+
+    /// A failed sync write must not be silent: the problem stays published
+    /// until a later write succeeds, so Settings can show it.
+    func testAFailedSyncWriteIsVisibleUntilItSucceeds() async throws {
+        let defaults = TestDefaults.make().defaults
+        defaults.set(true, forKey: ClipboardSync.enabledKey)
+        let storage = FlakySyncStorage()
+        let sync = ClipboardSync(folder: .init(fileURLWithPath: "/unused"), defaults: defaults, storage: storage)
+        XCTAssertNil(sync.writeProblem)
+        await sync.writeOwn([.init(type: .all, text: "hello")])?.value
+        XCTAssertNotNil(sync.writeProblem, "a failed write must not be silent")
+        await storage.startWorking()
+        await sync.writeOwn([.init(type: .all, text: "hello again")])?.value
+        XCTAssertNil(sync.writeProblem, "a later success clears the problem")
+    }
+
+    /// The real file storage reports failure too: a parent path that is a
+    /// file, not a directory, cannot hold the sync folder.
+    func testRealStorageWriteFailureIsVisible() async throws {
+        let defaults = TestDefaults.make().defaults
+        defaults.set(true, forKey: ClipboardSync.enabledKey)
+        let blocker = FileManager.default.temporaryDirectory.appendingPathComponent("sync-blocker-\(UUID())")
+        try Data("not a folder".utf8).write(to: blocker)
+        defer { try? FileManager.default.removeItem(at: blocker) }
+        let sync = ClipboardSync(folder: blocker.appendingPathComponent("Clipboard", isDirectory: true), defaults: defaults)
+        await sync.writeOwn([.init(type: .all, text: "hello")])?.value
+        XCTAssertNotNil(sync.writeProblem, "an unwritable sync folder must surface, not vanish in try?")
+    }
+
+    /// The notice renders offscreen with a real problem sentence, the way
+    /// MediaRecoveryRow's render test covers the media denial row.
+    func testSyncProblemNoticeRenders() async throws {
+        let defaults = TestDefaults.make().defaults
+        defaults.set(true, forKey: ClipboardSync.enabledKey)
+        let storage = FlakySyncStorage()
+        let sync = ClipboardSync(folder: .init(fileURLWithPath: "/unused"), defaults: defaults, storage: storage)
+        await sync.writeOwn([.init(type: .all, text: "hello")])?.value
+        let problem = try XCTUnwrap(sync.writeProblem)
+        let renderer = ImageRenderer(content: SyncProblemNotice(problem: problem).padding().frame(width: 400))
+        let image = try XCTUnwrap(renderer.nsImage)
+        XCTAssertEqual(image.size.width, 400)
+        XCTAssertGreaterThan(image.size.height, 30)
     }
 }

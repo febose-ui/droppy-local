@@ -23,6 +23,15 @@
 
 - The clipboard and drop probe scripts now read their documented count/bytes arguments when pointed at an isolated review app, and the drop probe looks up the board under the key the review app actually writes.
 
+### Follow-up pass (evening)
+
+- When two agents ask for your approval at the same moment, both now get their own announcement on the closed notch (the second a few seconds later), instead of only the first. An approval that keeps waiting can remind you again after five minutes; launch stays quiet.
+- Hand to… no longer offers to hand a Cursor or Copilot agent's work back to the same tool; the current agent is correctly left out of the list.
+- A momentary failure reading StudyEnhanced's data (its database is busy) no longer blanks the revision card for a minute or drops your timetable for 20 seconds: the last good reading stays, and the next refresh retries at once instead of showing nothing or falling back to the calendar.
+- Clipboard sync: if writing your clips to iCloud Drive fails (iCloud Drive off, disk full), Settings › Clipboard now shows a "Sync couldn't save" notice with what to check, instead of failing silently. It clears itself once a write succeeds.
+- Hardening: a note with a damaged sort order can no longer pass that damage on to new notes.
+- Build hygiene: the release build is warning-free again (a concurrency annotation on the size-cap settings key the last feature pass left).
+
 ## 2026-11-17
 
 ### Fixes

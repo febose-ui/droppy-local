@@ -57,4 +57,17 @@ final class AgentsAuditTests: XCTestCase {
         XCTAssertEqual(row.state, .running, "a twelve minute test run is not Stuck just because the hook went quiet")
         XCTAssertEqual(row.detail, "running swift test")
     }
+
+    /// Hand-to excludes the row's own tool. A hook-only row resolves its tool
+    /// through AgentKind, so every kind the monitor knows must map — not just
+    /// the ones whose display name happens to equal the tool's raw value
+    /// ("Cursor" vs "Cursor Agent", "Copilot" vs "Copilot CLI").
+    func testHookKindResolvesToTheMonitorToolForHandOff() {
+        XCTAssertEqual(AgentKind.claude.sessionTool, .claude)
+        XCTAssertEqual(AgentKind.codex.sessionTool, .codex)
+        XCTAssertEqual(AgentKind.gemini.sessionTool, .gemini)
+        XCTAssertEqual(AgentKind.cursor.sessionTool, .cursor)
+        XCTAssertEqual(AgentKind.copilot.sessionTool, .copilot)
+        XCTAssertNil(AgentKind.other.sessionTool, "an unknown kind has no monitor tool")
+    }
 }
