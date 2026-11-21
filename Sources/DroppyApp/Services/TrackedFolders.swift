@@ -5,6 +5,10 @@ import Foundation
 @MainActor
 final class TrackedFolders {
     static let shared = TrackedFolders()
+    /// Off by default: settled files also go to the file tray, in addition to
+    /// Clips. Read here and shown as a switch in the Shelf settings pane.
+    static let trayDestinationKey = "settings.general.trackedFoldersToTray"
+
     private var sources: [String: DispatchSourceFileSystemObject] = [:]
     private var known: [String: Set<String>] = [:]
     private var generations: [String: UUID] = [:]
@@ -12,11 +16,17 @@ final class TrackedFolders {
     private var dirty: Set<String> = []
     private let defaults: UserDefaults
     private let onFiles: @MainActor ([URL]) -> Void
+    private let onTrayFiles: @MainActor ([URL]) -> Void
     var watchedPaths: Set<String> { Set(sources.keys) }
 
-    init(defaults: UserDefaults = .droppy, onFiles: @escaping @MainActor ([URL]) -> Void = { ClipboardService.shared.addFiles($0) }) {
+    /// `onFiles` stays the last parameter so existing trailing-closure callers
+    /// keep binding to it; the new tray destination is opt-in and labelled.
+    init(defaults: UserDefaults = .droppy,
+         onTrayFiles: @escaping @MainActor ([URL]) -> Void = { ShelfTrayStore.main.add($0) },
+         onFiles: @escaping @MainActor ([URL]) -> Void = { ClipboardService.shared.addFiles($0) }) {
         self.defaults = defaults
         self.onFiles = onFiles
+        self.onTrayFiles = onTrayFiles
     }
 
     func applySettings() {
@@ -96,7 +106,11 @@ final class TrackedFolders {
         refreshing.remove(path)
         let fresh = names.subtracting(known[path] ?? [])
         known[path] = names
-        if !fresh.isEmpty { onFiles(fresh.sorted().map { URL(fileURLWithPath: path).appendingPathComponent($0) }) }
+        if !fresh.isEmpty {
+            let urls = fresh.sorted().map { URL(fileURLWithPath: path).appendingPathComponent($0) }
+            onFiles(urls)
+            if defaults.bool(forKey: Self.trayDestinationKey) { onTrayFiles(urls) }
+        }
         if dirty.remove(path) != nil { folderChanged(path, generation: generation) }
     }
 }

@@ -30,6 +30,19 @@ struct ShelfPane: View {
                     SToggleRow("Show page dots", key: "shelf.navigation", on: true, help: "Show the dots under the shelf that switch between pages.")
                 }
             }
+            SSection(title: "Files") {
+                SCard {
+                    // "1 day" is ShelfTrayStore's effective default when no value
+                    // is stored; the other three are the explicit retention cases.
+                    // Stored strings are unchanged so old preferences still apply.
+                    SMenuRow(title: "File retention", help: "How long files stay in the tray. Pinned files and kept folders stay until you remove them.",
+                             key: ShelfTrayStore.retentionKey, options: ["1 hour", "1 day", "1 week", "Forever"], selected: "1 day")
+                    SToggleRow("Sync floating tray", key: ShelfTrayStore.traySyncKey,
+                               help: "Share saved file paths, pins and folder groups with the floating tray. Live drags are not mirrored.")
+                    SToggleRow("Tracked files go to tray", key: TrackedFolders.trayDestinationKey,
+                               help: "New settled files from tracked folders also land in the file tray, in addition to Clips.")
+                }
+            }
             SSection(title: "Shortcuts", trailingSpace: 0) {
                 SCard { SButtonRow(title: "Shelf shortcuts", help: shortcutsHelp, button: "Set up", chevron: true) { model.shortcutSheet = .shelf } }
             }

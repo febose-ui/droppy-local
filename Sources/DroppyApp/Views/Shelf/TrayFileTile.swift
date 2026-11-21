@@ -36,18 +36,40 @@ struct TrayFileTile: View {
             }
         }
         .overlay(alignment: .topTrailing) {
-            if hovering {
-                Button { tray.remove(item) } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.white.opacity(0.8))
+            if hovering || item.pinned {
+                HStack(spacing: 4) {
+                    Button { tray.togglePin(id: item.id) } label: {
+                        Image(systemName: item.pinned ? "pin.fill" : "pin")
+                            .font(.system(size: 11))
+                            .foregroundStyle(item.pinned ? DroppyUI.amber : .white.opacity(0.8))
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .help(item.pinned ? "Unpin · keep through retention" : "Pin · keep through retention")
+                    .accessibilityLabel(item.pinned ? "Unpin \(item.name)" : "Pin \(item.name)")
+                    if hovering {
+                        Button { tray.remove(item) } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 13))
+                                .foregroundStyle(.white.opacity(0.8))
+                        }
+                        .buttonStyle(DroppyPressStyle())
+                        .help("Remove from tray")
+                    }
                 }
-                .buttonStyle(DroppyPressStyle())
-                .help("Remove from tray")
             }
         }
         .onHover { hovering = $0 }
         .contextMenu {
+            Button(item.pinned ? "Unpin" : "Pin") { tray.togglePin(id: item.id) }
+            if let folderID = item.folderID,
+               let folder = tray.folders.first(where: { $0.id == folderID }),
+               tray.pinnedFolders.contains(folder.path) {
+                Button("Stop keeping folder") { tray.togglePinnedFolder(folder.path) }
+            } else if let folderID = item.folderID,
+                      let folder = tray.folders.first(where: { $0.id == folderID }) {
+                Button("Keep folder") { tray.togglePinnedFolder(folder.path) }
+            }
+            Divider()
             Button("Quick Look") { FilePreviewWindow.shared.show(item.url) }
             ShareLink(item: item.url) { Label("Share…", systemImage: "square.and.arrow.up") }
             Divider()

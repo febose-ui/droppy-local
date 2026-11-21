@@ -15,19 +15,26 @@ final class ShelfTrayStore: ObservableObject {
         /// Protect originals was on but the private copy could not be made.
         /// `path` stays on the original so the file is shown instead of vanishing.
         var copyFailed = false
+        /// A pinned item outlives retention, together with its private copy.
+        var pinned = false
+        /// Set when the file arrived as part of a dropped folder.
+        var folderID: String?
 
         var url: URL { URL(fileURLWithPath: path) }
         var name: String { url.lastPathComponent }
 
-        init(id: UUID = UUID(), path: String, added: Date = Date(), source: String? = nil, copyFailed: Bool = false) {
+        init(id: UUID = UUID(), path: String, added: Date = Date(), source: String? = nil, copyFailed: Bool = false,
+             pinned: Bool = false, folderID: String? = nil) {
             self.id = id
             self.path = path
             self.added = added
             self.source = source
             self.copyFailed = copyFailed
+            self.pinned = pinned
+            self.folderID = folderID
         }
 
-        private enum CodingKeys: String, CodingKey { case id, path, added, source, copyFailed }
+        private enum CodingKeys: String, CodingKey { case id, path, added, source, copyFailed, pinned, folderID }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -36,11 +43,26 @@ final class ShelfTrayStore: ObservableObject {
             added = try c.decodeIfPresent(Date.self, forKey: .added) ?? Date()
             source = try c.decodeIfPresent(String.self, forKey: .source)
             copyFailed = try c.decodeIfPresent(Bool.self, forKey: .copyFailed) ?? false
+            // Old trays predate these two fields; absence means "not grouped,
+            // not pinned", so an upgrade never empties anyone's tray.
+            pinned = try c.decodeIfPresent(Bool.self, forKey: .pinned) ?? false
+            folderID = try c.decodeIfPresent(String.self, forKey: .folderID)
         }
     }
 
+    /// A named group of files that arrived from one folder.
+    struct Folder: Identifiable, Codable, Equatable {
+        var id: String
+        var name: String
+        var path: String
+    }
 
     @Published private(set) var items: [Item] = []
+    /// Folder groups, newest first. `id` is what items store; `path` only
+    /// drives the pin affordance and is never needed to read old data.
+    @Published private(set) var folders: [Folder] = []
+    /// On-disk folder paths whose contents stay in the tray through prune.
+    @Published private(set) var pinnedFolders: [String] = []
 
     /// Per-slot "clear after drop": a delivered drag empties this slot.
     /// Default off, stored beside this store's own items key. The backing value
@@ -57,7 +79,18 @@ final class ShelfTrayStore: ObservableObject {
     private let defaults: UserDefaults
     private let key: String
     static let retentionKey = "settings.shelf.retention"
+    /// Off by default. Shares saved paths and pins with a second tray store.
+    static let traySyncKey = "settings.shelf.traySync"
+    static let floatingTrayKey = "shelf.floatingTray.v1"
+    static let floatingCopiesFolderName = "FloatingTrayCopies"
+    /// A second store can never grow this one past this many entries.
+    static let syncLimit = 200
 
+    static func pinnedFoldersKey(forStore key: String) -> String { key + ".pinnedFolders" }
+    static func foldersKey(forStore key: String) -> String { key + ".folders" }
+
+    private var pinnedFoldersKey: String { Self.pinnedFoldersKey(forStore: key) }
+    private var foldersKey: String { Self.foldersKey(forStore: key) }
     private var clearAfterDropKey: String { key + ".clearAfterDrop" }
 
     private var startupSweep: Task<Void, Never>?
@@ -65,8 +98,12 @@ final class ShelfTrayStore: ObservableObject {
     private var copyGeneration = UUID()
     private let copyFiles: @Sendable ([URL], URL, Date) async -> [Item]
 
+    /// The main shelf tray, for background producers such as tracked folders.
+    static let main = ShelfTrayStore()
+
     init(defaults: UserDefaults = .droppy, copiesFolder: URL? = nil, key: String = "shelf.tray.v1", copiesFolderName: String = "TrayCopies",
-         copyFiles: @escaping @Sendable ([URL], URL, Date) async -> [Item] = { await ShelfTrayStore.copyFiles($0, to: $1, now: $2) }) {
+         copyFiles: @escaping @Sendable ([URL], URL, Date) async -> [Item] = { await ShelfTrayStore.copyFiles($0, to: $1, now: $2) },
+         syncOnLoad: Bool = true) {
         self.copyFiles = copyFiles
         self.defaults = defaults
         self.key = key
@@ -75,9 +112,18 @@ final class ShelfTrayStore: ObservableObject {
            let saved = try? JSONDecoder().decode([Item].self, from: data) {
             items = saved
         }
+        if let data = defaults.data(forKey: pinnedFoldersKey),
+           let saved = try? JSONDecoder().decode([String].self, from: data) {
+            pinnedFolders = saved
+        }
+        if let data = defaults.data(forKey: foldersKey),
+           let saved = try? JSONDecoder().decode([Folder].self, from: data) {
+            folders = saved
+        }
         clearAfterDropValue = defaults.bool(forKey: clearAfterDropKey)
         prune()
         sweepOrphanedCopies()
+        if syncOnLoad { syncWithFloatingTray() }
     }
 
     /// Keyed like the preferences that list the copies. Launch sweeps anything
@@ -102,22 +148,61 @@ final class ShelfTrayStore: ObservableObject {
         }
     }
 
+    // MARK: - Adding files
+
     func add(_ urls: [URL], now: Date = Date()) {
+        var plain: [URL] = []
+        for url in urls {
+            if Self.isDirectory(url) { addFolder(url, now: now) } else { plain.append(url) }
+        }
+        guard !plain.isEmpty else { return }
+        addFiles(plain, now: now)
+    }
+
+    private func addFiles(_ urls: [URL], now: Date, folderID: String? = nil, pinned: Bool = false) {
         if defaults.bool(forKey: SettingsKey.protectOriginals) {
             let generation = copyGeneration
             Task {
                 guard generation == copyGeneration else { return }
-                await addCopies(of: urls, now: now)
+                await addCopies(of: urls, now: now, folderID: folderID, pinned: pinned)
             }
         } else {
             let removed = removeFailedPlaceholders(for: Set(urls.map(\.path)))
-            insert(urls.map { Item(path: $0.path, added: now) })
+            insert(urls.map { Item(path: $0.path, added: now, pinned: pinned, folderID: folderID) })
             if removed { save() }
         }
     }
 
+    /// A directory drop registers a pinned folder and lists its settled files.
+    /// The directory itself is never a tray item.
+    private func addFolder(_ folder: URL, now: Date) {
+        let info = Self.newFolder(name: folder.lastPathComponent, path: folder.standardizedFileURL.path)
+        folders.removeAll { $0.path == info.path || $0.id == info.id }
+        folders.insert(info, at: 0)
+        saveFolders()
+        if !pinnedFolders.contains(info.path) {
+            pinnedFolders.insert(info.path, at: 0)
+            savePinnedFolders()
+        }
+        let files = Self.settledFiles(in: folder)
+        guard !files.isEmpty else { return }
+        addFiles(files, now: now, folderID: info.id, pinned: true)
+    }
+
+    private static func isDirectory(_ url: URL) -> Bool {
+        (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? url.hasDirectoryPath
+    }
+
+    /// Hidden names and downloads still in progress stay out, with the same
+    /// suffix filter the tracked-folder watcher uses.
+    private static func settledFiles(in folder: URL) -> [URL] {
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
+            .filter { !$0.hasPrefix(".") && TrackedFolders.isSettled($0) }
+        return names.sorted().map { folder.appendingPathComponent($0) }.filter { !isDirectory($0) }
+    }
+
     /// Copied off the main thread: a dropped folder can be large.
-    func addCopies(of urls: [URL], now: Date = Date()) async {
+    func addCopies(of urls: [URL], now: Date = Date(), folderID: String? = nil, pinned: Bool = false) async {
         let generation = copyGeneration
         await startupSweep?.value
         startupSweep = nil
@@ -134,10 +219,14 @@ final class ShelfTrayStore: ObservableObject {
         let removed = removeFailedPlaceholders(for: Set(fresh.map(\.path)))
         let succeeded = Set(copies.map { $0.source ?? $0.path })
         let failed = fresh.filter { !succeeded.contains($0.path) }
-        let placeholders = failed.map { Item(path: $0.path, added: now, copyFailed: true) }
+        let placeholders = failed.map { Item(path: $0.path, added: now, copyFailed: true, pinned: pinned, folderID: folderID) }
+        let tagged = copies.map {
+            Item(id: $0.id, path: $0.path, added: $0.added, source: $0.source,
+                 copyFailed: $0.copyFailed, pinned: pinned, folderID: folderID)
+        }
         let known = knownSources
         copies.filter { known.contains($0.source ?? $0.path) }.forEach(deleteCopy)
-        insert(copies + placeholders)
+        insert(tagged + placeholders)
         if removed { save() }
     }
 
@@ -267,8 +356,143 @@ final class ShelfTrayStore: ObservableObject {
         }
     }
 
+    // MARK: - Pins and folders
+
+    func togglePin(id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        items[index].pinned.toggle()
+        save()
+    }
+
+    func togglePinnedFolder(_ path: String) {
+        let root = URL(fileURLWithPath: path).standardizedFileURL.path
+        if let index = pinnedFolders.firstIndex(of: root) { pinnedFolders.remove(at: index) }
+        else { pinnedFolders.insert(root, at: 0) }
+        savePinnedFolders()
+    }
+
+    func isUnderPinnedFolder(_ path: String) -> Bool {
+        let file = URL(fileURLWithPath: path).standardizedFileURL.path
+        return pinnedFolders.contains { root in
+            let folder = URL(fileURLWithPath: root).standardizedFileURL.path
+            return file.hasPrefix(folder.hasSuffix("/") ? folder : folder + "/")
+        }
+    }
+
+    /// Makes a folder identity from a name. No IO: callers keep the value and
+    /// save it with the tray.
+    static func newFolder(name: String, path: String? = nil) -> Folder {
+        Folder(id: "folder-\(UUID().uuidString)", name: name, path: path ?? name)
+    }
+
+    /// Pure: items in any of `ids`, distinct by path and in store order.
+    static func gather(ids: Set<String>, from items: [Item], into result: inout [Item]) {
+        var seen = Set(result.map(\.path))
+        for item in items where item.folderID.map({ ids.contains($0) }) ?? false {
+            guard seen.insert(item.path).inserted else { continue }
+            result.append(item)
+        }
+    }
+
+    func gather(ids: Set<String>, into result: inout [Item]) {
+        Self.gather(ids: ids, from: items, into: &result)
+    }
+
+    /// Pure: the members of one folder, distinct by path.
+    static func members(inFolder id: String, from items: [Item]) -> [Item] {
+        var result: [Item] = []
+        gather(ids: [id], from: items, into: &result)
+        return result
+    }
+
+    func items(inFolder id: String) -> [Item] { Self.members(inFolder: id, from: items) }
+
+    /// Pure: drops these folder headers and clears `folderID` on their items.
+    /// Source files are not touched.
+    @discardableResult
+    static func removeFolder(_ id: String, folders: inout [Folder], from items: inout [Item]) -> [Item] {
+        let removed = members(inFolder: id, from: items)
+        folders.removeAll { $0.id == id }
+        items.removeAll { $0.folderID == id }
+        return removed
+    }
+
+    func removeFolder(_ id: String) {
+        var currentFolders = folders
+        var currentItems = items
+        let removed = Self.removeFolder(id, folders: &currentFolders, from: &currentItems)
+        removed.forEach(deleteCopy)
+        folders = currentFolders
+        items = currentItems
+        save()
+        saveFolders()
+    }
+
+    // MARK: - Optional floating-tray sync
+
+    /// Bounded union: primary entries keep their order, a duplicate identity
+    /// keeps the pin from either side. `source` (the original behind a private
+    /// copy) is the identity, so a copied and a direct entry of one file stay
+    /// a single entry.
+    static func union(_ primary: [Item], _ secondary: [Item], limit: Int = ShelfTrayStore.syncLimit) -> [Item] {
+        var result: [Item] = []
+        var indexByKey: [String: Int] = [:]
+        for item in primary + secondary {
+            let identity = item.source ?? item.path
+            if let index = indexByKey[identity] {
+                if item.pinned && !result[index].pinned { result[index].pinned = true }
+                continue
+            }
+            indexByKey[identity] = result.count
+            result.append(item)
+        }
+        return Array(result.prefix(max(0, limit)))
+    }
+
+    static func unionPaths(_ primary: [String], _ secondary: [String], limit: Int = ShelfTrayStore.syncLimit) -> [String] {
+        var seen = Set<String>()
+        return (primary + secondary).filter { seen.insert($0).inserted }.prefix(max(0, limit)).map { $0 }
+    }
+
+    static func unionFolders(_ primary: [Folder], _ secondary: [Folder], limit: Int = ShelfTrayStore.syncLimit) -> [Folder] {
+        var ids = Set<String>()
+        var paths = Set<String>()
+        return (primary + secondary)
+            .filter { ids.insert($0.id).inserted && paths.insert($0.path).inserted }
+            .prefix(max(0, limit)).map { $0 }
+    }
+
+    /// Snapshot sync with the second store. Only saved paths, folder groups and
+    /// pins travel — a live drag or a later removal in one store is not seen by
+    /// the other until this runs again. Off unless `traySyncKey` is enabled.
+    func syncWithFloatingTray(limit: Int = ShelfTrayStore.syncLimit) {
+        guard defaults.bool(forKey: Self.traySyncKey) else { return }
+        let floating = ShelfTrayStore(defaults: defaults, key: Self.floatingTrayKey,
+                                      copiesFolderName: Self.floatingCopiesFolderName,
+                                      copyFiles: copyFiles, syncOnLoad: false)
+        let mergedItems = Self.union(items, floating.items, limit: limit)
+        let mergedPins = Self.unionPaths(pinnedFolders, floating.pinnedFolders, limit: limit)
+        let mergedFolders = Self.unionFolders(folders, floating.folders, limit: limit)
+        // Both stores converge on the same snapshot, so a later sync from the
+        // other side sees the same paths and pins.
+        adopt(items: mergedItems, folders: mergedFolders, pinnedFolders: mergedPins)
+        floating.adopt(items: mergedItems, folders: mergedFolders, pinnedFolders: mergedPins)
+    }
+
+    private func adopt(items: [Item], folders: [Folder], pinnedFolders: [String]) {
+        self.items = items
+        self.folders = folders
+        self.pinnedFolders = pinnedFolders
+        save()
+        saveFolders()
+        savePinnedFolders()
+    }
+
     func prune(now: Date = Date()) {
         let kept = items.filter { item in
+            // Pinned files and files inside a pinned folder outlive retention,
+            // and their private copies are left on disk as well.
+            if item.pinned || isUnderPinnedFolder(item.path) { return true }
             guard FileManager.default.fileExists(atPath: item.path) else { return false }
             guard let retention else { return true }
             return now.timeIntervalSince(item.added) < retention
@@ -282,6 +506,18 @@ final class ShelfTrayStore: ObservableObject {
     private func save() {
         if let data = try? JSONEncoder().encode(items) {
             defaults.set(data, forKey: key)
+        }
+    }
+
+    private func saveFolders() {
+        if let data = try? JSONEncoder().encode(folders) {
+            defaults.set(data, forKey: foldersKey)
+        }
+    }
+
+    private func savePinnedFolders() {
+        if let data = try? JSONEncoder().encode(pinnedFolders) {
+            defaults.set(data, forKey: pinnedFoldersKey)
         }
     }
 }
