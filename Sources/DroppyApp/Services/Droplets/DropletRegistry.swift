@@ -149,7 +149,7 @@ final class DropletRegistry {
         ]
     }()
 
-    static func capability(for storeName: String) -> DropletCapability? {
+    nonisolated static func capability(for storeName: String) -> DropletCapability? {
         capabilities.first { $0.storeName == storeName }
     }
 

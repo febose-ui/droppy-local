@@ -199,6 +199,6 @@ private struct LanguageMenu: View {
         }
         .labelsHidden()
         .onAppear { if language.isEmpty { language = "en" } }
-        .onChange(of: language) { L10n.applyOverride($0) }
+        .onChange(of: language) { _, newValue in L10n.applyOverride(newValue) }
     }
 }

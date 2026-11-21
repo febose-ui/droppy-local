@@ -186,10 +186,11 @@ final class SettingsTests: XCTestCase {
     }
 
     func testCatalogMatchesRecordedCounts() {
-        // The recording's 49, less Pomodoro and System Stats (removed with their pages, NotchAgent Pass 1).
-        XCTAssertEqual(DropletCatalog.all.count, 47)
-        XCTAssertEqual(DropletCatalog.all.filter { $0.author == .droppy }.count, 29)
-        XCTAssertEqual(Set(DropletCatalog.all.map(\.name)).count, 47)
+        // The recording's 49, less Pomodoro and System Stats (removed with their pages, NotchAgent Pass 1),
+        // plus Timer, Calculator, Translate and Cleaner (added so every droplet is toggleable, pass 2).
+        XCTAssertEqual(DropletCatalog.all.count, 51)
+        XCTAssertEqual(DropletCatalog.all.filter { $0.author == .droppy }.count, 33)
+        XCTAssertEqual(Set(DropletCatalog.all.map(\.name)).count, 51)
         XCTAssertFalse(DropletCatalog.all.contains { ["Pomodoro", "System Stats"].contains($0.name) })
     }
 

@@ -436,7 +436,7 @@ final class ShelfTrayStore: ObservableObject {
     }
 
     /// Pure: items in any of `ids`, distinct by path and in store order.
-    static func gather(ids: Set<String>, from items: [Item], into result: inout [Item]) {
+    nonisolated static func gather(ids: Set<String>, from items: [Item], into result: inout [Item]) {
         var seen = Set(result.map(\.path))
         for item in items where item.folderID.map({ ids.contains($0) }) ?? false {
             guard seen.insert(item.path).inserted else { continue }
@@ -449,7 +449,7 @@ final class ShelfTrayStore: ObservableObject {
     }
 
     /// Pure: the members of one folder, distinct by path.
-    static func members(inFolder id: String, from items: [Item]) -> [Item] {
+    nonisolated static func members(inFolder id: String, from items: [Item]) -> [Item] {
         var result: [Item] = []
         gather(ids: [id], from: items, into: &result)
         return result
