@@ -1,6 +1,12 @@
-# Droplet Store details — 2026-11-17
+# Droplet Store details — 2026-11-21 parity update
 
-The owner asked to make six store rows real: Audio Control, AI Stats, Thaw,
+The parity program added fifteen real local droplets in **Settings › Droplets**, each toggleable and opening its own sheet. Timer, Weather (Open-Meteo, no key), Calculator, Window Snap, Voice Transcribe, Action Ring, Emoji Picker, Camera Mirror, Breather, Batteries, Teleprompter, Text Capture, Obsidian, Cleaner and Translate (macOS 15+) are all local code; nothing downloads a droplet.
+
+Key boundaries, stated in the UI: Translate on macOS 14 says "Coming later — on-device Translation needs macOS 15"; interactive text-capture marquee says "Coming later"; Obsidian reads/writes only inside the owner-picked vault; Cleaner deletes only after confirmation and never touches system files; Accessibility, Location, Speech, Camera and Screen Recording are requested only when the relevant droplet is turned on. 34 pure tests back the droplet logic.
+
+## Earlier details (2026-11-17)
+
+ The owner asked to make six store rows real: Audio Control, AI Stats, Thaw,
 LocalSend, DockDoor and Stocks & Crypto (NVDA, GOOGL). Each is now a detail
 sheet from its store row (`DropletDetailSheet`). No sidebar pages were added;
 the pinned Settings inventory is unchanged.

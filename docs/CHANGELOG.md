@@ -1,6 +1,29 @@
 # Release notes
 
+## 2026-11-21 — full commercial-parity pass (areas 1–14)
+
+Fourteen areas shipped on their own PRs (#23–#40) and the release is installed. Highlights, by area:
+
+- **Home** is an editable widget board (add/remove/reorder, favourites, migration).
+- **Pulse** (⇧⌥Space, configurable) is a Spotlight-style launcher for apps, files, Settings, Clips, snippets and windows, with a calculator and labelled conversions.
+- **Transform** adds archives, image/video compression, resize/rotate, trim, GIF, PDF tools, metadata stripping and Vision background removal.
+- **Tray** gains pinning, folders, retention, optional sync and tracked-folder feed. **Live activities** gain downloads, device battery, recording and Wi-Fi with a primary-plus-side rail.
+- **Command Center** is a paged tile board; **Capture Studio** adds markup, blur/pixelate and MP4 recording; **Meetings** detects calls and drives the controls that can be driven.
+- **Media** adds an output picker, offline lyrics and an unsynced fallback; **Droplets** adds fifteen local features in a new Settings pane; **Integrations** adds a Finder service, URL scheme and an opt-in local MCP server; **Clipboard** adds rich text, real importers and optional encryption.
+- **Localization** ships a String Catalog with English and Portuguese core strings; **Share links** ships the local zip-and-copy half.
+
+Honest limits: browser playback and Spotify's real queue, keyboard-backlight brightness, on-device translation on macOS 14, full string extraction, lock-screen widgets, PROLED camera, signed updates/notarization, paid droplets, hosted share links, and iPhone/Sync/Beam/notifications are marked "Coming later" with their reasons. GitHub Actions is blocked by billing; every PR was merged on lead-run local checks.
+
+Final verification: debug and release **634 tests, 1 skipped, 0 failures** twice; island-open p95 2.8/5.58 ms; footprint 28 MB. Installed build backed up to `backups/2026-11-21-final/`.
+
 ## 2026-11-21 — commercial parity program
+
+### Program complete
+
+- All fourteen parity areas shipped, one PR each (#23–#40), and the release is installed. What to try: **⇧⌥D** opens the island and its editable Home (Edit); **⇧⌥Space** opens the Pulse launcher once enabled in Settings › Shortcuts; the menu-bar popup is now the Command Center tile board; Settings › Droplets lists fifteen local features; Settings › Integrations holds the opt-in local MCP server.
+- Final verification twice: **634 tests, 1 skipped, 0 failures** in debug and release, zero warnings; bundle + strict signature + `git diff --check`. Installed hash `d52a14fd751e`; the prior build is backed up in `backups/2026-11-21-final/`.
+- Island-open p95 2.61 ms opened / 5.48 ms committed (11-20: 11.66 / 25.68 ms), 28 MB idle footprint, 50 clean snapshots.
+- Things that stay "Coming later" are labelled in the UI with their reason: keyboard-backlight brightness (no public API), browser YouTube Music metadata (no public API), Spotify's true queue (needs an account), macOS 14 translation (needs macOS 15), hosted share links (no server/account), lock-screen widgets (private SkyLight), signed updates (needs a Developer ID), and full locale coverage beyond the shipped core strings.
 
 ### Area 10 — Droplets
 

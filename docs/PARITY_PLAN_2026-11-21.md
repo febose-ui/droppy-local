@@ -17,6 +17,18 @@ Baseline for the ≤10 % regression gate (from `docs/CHANGELOG.md`, 2026-11-20, 
 
 ---
 
+## FINAL STATUS — 2026-11-21 (all areas merged and installed)
+
+All 14 areas merged to `main`, one PR each: #23 widget Home, #24 Pulse launcher, #25 Transform, #26 Tray, #27 Live activities, #28 Command Center, #30 Capture studio, #31 Meetings, #32 Media, #33 Droplets, #34 Integrations, #36 Clipboard, #39 Share (local half), #40 Localization. PR #35 was an unrelated external PR. GitHub Actions is blocked by billing; every merge was on the lead-run local checks.
+
+- Final suites, twice in a row: **634 tests, 1 skipped, 0 failures** in both debug and release, zero warnings.
+- Installed build hash `d52a14fd751e`; backup of the previous release at `backups/2026-11-21-final/`.
+- Final live sweep: 50 snapshots, no errors, no crash reports, 28 MB footprint.
+- Island-open p95 (100 scripted opens): **2.61 ms opened / 5.48 ms committed**, below the 11-20 baseline (11.66 / 25.68 ms) — no regression >10%.
+- Honest "Coming later" / partial items: keyboard-brightness HUD (no public API), YouTube Music in browsers (no public playback metadata), Spotify true queue (needs an account), macOS 14 on-device translation (needs macOS 15), interactive text-capture marquee (whole-display public capture instead), full string-catalog extraction beyond core strings, hosted share links (no server or account), lock-screen widgets (private SkyLight), PROLED camera (no hardware), signed updates/notarization (needs the owner's Developer ID), paid third-party droplets (out of scope).
+
+---
+
 ## Area 1 — Widget home (editable layout)
 
 | Item | Status | Files touched | Final status |
@@ -132,34 +144,57 @@ Baseline for the ≤10 % regression gate (from `docs/CHANGELOG.md`, 2026-11-20, 
 
 | Item | Status | Files touched | Final status |
 | --- | --- | --- | --- |
-| Finder Services ("Send to Droppy Local tray") | MISSING | Info.plist (NSServices), `AppDelegate.swift`, new `Services/Integrations/ServiceProvider.swift` | |
-| Alfred / Shortcuts-friendly URL scheme | MISSING | Info.plist (CFBundleURLTypes), `AppDelegate.swift`, new tests | |
-| Local MCP server (stdio + loopback, opt-in, off by default, notch approval for writes) | MISSING | new `Services/MCP/*`, `Services/Agents/AgentHub.swift`, new tests | |
+| Finder Services ("Send to Droppy Local tray") | MISSING | Info.plist (NSServices), `AppDelegate.swift`, new `Services/Integrations/ServiceProvider.swift` | **DONE** · PR #34 |
+| Alfred / Shortcuts-friendly URL scheme | MISSING | Info.plist (CFBundleURLTypes), `AppDelegate.swift`, new tests | **DONE** · PR #34 |
+| Local MCP server (stdio + loopback, opt-in, off by default, notch approval for writes) | MISSING | new `Services/MCP/*`, `Services/Agents/AgentHub.swift`, new tests | **DONE** · PR #34 (off by default, write approval) |
 
 ## Area 12 — Clipboard
 
 | Item | Status | Files touched | Final status |
 | --- | --- | --- | --- |
-| Rich text (RTF / HTML) capture and paste | MISSING | `Services/ClipboardService.swift`, `Services/ClipboardCaptureReader.swift`, item model | |
-| Real Maccy importer (read-only export/DB, owner-picked file) | MISSING | new `Services/Clipboard/ClipImporters.swift`, `Views/Settings/*` | |
-| Real Raycast importer (read-only export/DB, owner-picked file) | MISSING | new `Services/Clipboard/ClipImporters.swift`, `Views/Settings/*` | |
-| Optional at-rest encryption with a Keychain-held key | MISSING | new `Services/Clipboard/ClipboardEncryption.swift`, Settings, new tests | |
+| Rich text (RTF / HTML) capture and paste | MISSING | `Services/ClipboardService.swift`, `Services/ClipboardCaptureReader.swift`, item model | **DONE** · PR #36 |
+| Real Maccy importer (read-only export/DB, owner-picked file) | MISSING | new `Services/Clipboard/ClipImporters.swift`, `Views/Settings/*` | **DONE** · PR #36 |
+| Real Raycast importer (read-only export/DB, owner-picked file) | MISSING | new `Services/Clipboard/ClipImporters.swift`, `Views/Settings/*` | **DONE** · PR #36 |
+| Optional at-rest encryption with a Keychain-held key | MISSING | new `Services/Clipboard/ClipboardEncryption.swift`, Settings, new tests | **DONE** · PR #36 (off by default) |
 
 ## Area 13 — Localization (as far as honestly possible)
 
 | Item | Status | Files touched | Final status |
 | --- | --- | --- | --- |
-| String Catalog | MISSING | new `Resources/Localizable.xcstrings`, all user-facing views | |
-| English complete | HAVE (inline today) | all views | |
-| Portuguese complete | MISSING | new `Localizable.xcstrings` | |
-| Other languages only if complete and correct | MISSING (none shipped) | `Localizable.xcstrings` | |
+| String Catalog | MISSING | new `Resources/Localizable.xcstrings`, all user-facing views | **PARTIAL** · PR #40 (core strings; full extraction later) |
+| English complete | HAVE (inline today) | all views | **HAVE** · PR #40 |
+| Portuguese complete | MISSING | new `Localizable.xcstrings` | **PARTIAL** · PR #40 (core strings only) |
+| Other languages only if complete and correct | MISSING (none shipped) | `Localizable.xcstrings` | **NONE SHIPPED** · PR #40 (correct by policy) |
 
 ## Area 14 — Cloud share links (local half only)
 
 | Item | Status | Files touched | Final status |
 | --- | --- | --- | --- |
-| Share sheet that zips and copies files; hooks for a future uploader | MISSING | new `Services/Share/ShareLinks.swift`, file actions | |
-| Hosted part labelled "Coming later" with the reason (no server / account) | MISSING | new share UI label | |
+| Share sheet that zips and copies files; hooks for a future uploader | MISSING | new `Services/Share/ShareLinks.swift`, file actions | **DONE** · PR #39 (local half only) |
+| Hosted part labelled "Coming later" with the reason (no server / account) | MISSING | new share UI label | **DONE** · PR #39 |
+
+---
+
+## Final status — all 14 areas merged and installed (2026-11-21)
+
+| Area | PR | Status |
+| --- | --- | --- |
+| 1 Widget home | #23 | DONE |
+| 2 Pulse launcher | #24 | DONE |
+| 3 File Transform | #25 | DONE |
+| 4 Tray upgrades | #26 | DONE |
+| 5 Live activities | #27 | DONE (keyboard-brightness marked Coming later) |
+| 6 Command Center | #28 | DONE |
+| 7 Capture studio | #30 | DONE |
+| 8 Meetings | #31 | DONE |
+| 9 Media | #32 | DONE (browser playback + Spotify queue marked Coming later) |
+| 10 Droplets | #33 | DONE (macOS 15 translation marked Coming later) |
+| 11 Integrations | #34 | DONE (MCP opt-in, off by default) |
+| 12 Clipboard | #36 | DONE |
+| 13 Localization | #40 | PARTIAL — core en/pt strings; full extraction marked Coming later |
+| 14 Cloud share links | #39 | DONE (local half; hosted part marked Coming later) |
+
+Final verification: debug and release `swift test` each **634 tests, 1 skipped, 0 failures**, twice in a row. Bundle + strict signature + `git diff --check` pass. Installed release hash matches build. Island-open p95 (100 opens): **2.8 ms opened / 5.58 ms committed** vs 11-20 baseline 11.66 / 25.68 ms. Installed footprint 28 MB. 50 snapshots render with no errors; no crash reports. Installed at `/Applications/Droppy Local.app`, backups in `/Users/ops/droppy/backups/2026-11-21-final/`.
 
 ---
 

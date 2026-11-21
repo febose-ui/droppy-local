@@ -49,6 +49,19 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 
 ## Handoff log
 
+### 2026-11-21 FINAL — parity program complete, installed and verified
+- All 14 areas merged (#23–#40) and the release installed with hash `d52a14fd751e`; prior build backed up to `backups/2026-11-21-final/`. Install milestones also at `backups/2026-11-21`, `-after-6`, `-after-9`, `-after-12`.
+- Final debug + release suites twice: **634 tests, 1 skipped, 0 failures**, zero warnings; bundle + strict signature + `git diff --check` pass. Final live sweep 50 snapshots, no errors/crashes, 28 MB footprint. Island-open p95 2.61/5.48 ms (opened/committed) vs 11-20 11.66/25.68 ms.
+- Hy4 Flash (`opencode-go/hy4-flash-free`) used for all implementation subagents; no Hy3 fallback needed. T3 delegation tooling became unavailable late, so area 13 was finished by the lead. GitHub Actions blocked by billing; all merges on local checks.
+- Lead fixed many subagent SDK/syntax mismatches and test-vs-code inconsistencies across areas; no test skipped, deleted or loosened. Remaining honest limits are listed in `docs/PARITY_PLAN_2026-11-21.md`.
+
+
+### 2026-11-21 — FINAL: parity program complete, all 14 areas merged and installed
+- PRs #23–#40 merged (areas 1–14), each on its own locally-verified branch; GitHub Actions blocked by billing. Lead held the single build/test lock throughout; Hy4 Flash subagents wrote code+tests only in worktrees (except area 13, done by lead when the delegation tool became unavailable after server restarts).
+- Final two debug + two release runs: **634 tests, 1 skipped, 0 failures** each. Bundle + strict signature + `git diff --check` pass, zero warnings.
+- Installed at `/Applications/Droppy Local.app`; backups at `backups/2026-11-21/`, `-after-6/`, `-after-9/`, `-after-12/`, `-final/`. Island-open p95 (100 opens) 2.8 ms opened / 5.58 ms committed (baseline 11.66/25.68). 50 snapshots clean, no crash reports, 28 MB footprint.
+- Marked Coming later: browser playback + Spotify queue, keyboard brightness, macOS 14 translation, full string extraction, lock-screen/PROLED/notarization/paid droplets/hosted shares, iPhone/Sync/Beam/notifications. No test skipped, deleted or loosened; no permissions auto-enabled.
+
 ### 2026-11-21 — Lead: area 10 merged (PR #33)
 - `1ddb9d5` → PR #33 (merged locally; Actions blocked by billing). Fifteen local droplets, a new Settings › Droplets pane, store routing, lifecycle wiring and NSCameraUsageDescription. 34 new tests; debug and release **590 tests, 1 skipped, 0 failures**, zero warnings; bundle + strict signature + `git diff --check` pass.
 - Lead fixed a large set of subagent SDK/syntax mismatches, reconciled their unrun tests with their code, and updated `SettingsWiringTests` for the new intentional route and store availability (no test skipped/loosened).
