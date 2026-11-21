@@ -55,11 +55,11 @@ Baseline for the ≤10 % regression gate (from `docs/CHANGELOG.md`, 2026-11-20, 
 
 | Item | Status | Files touched | Final status |
 | --- | --- | --- | --- |
-| Pin items so they survive auto-cleanup | PARTIAL (retention logic exists, no pin) | `Views/Shelf/ShelfTrayStore.swift`, `Views/Shelf/TrayFileTile.swift` | |
-| Retention menu in Shelf settings | PARTIAL | `Views/Settings/*`, `ShelfTrayStore.swift`, settings key registry | |
-| New folder / gather into folder; folder drops; pinned folders | PARTIAL (folder drops accepted) | `ShelfTrayStore.swift`, `TrayFileTile.swift` | |
-| Optional island ⇄ floating-tray sync setting | MISSING | new setting key, `ShelfTrayStore.swift`, new tests | |
-| Tracked folders can feed the tray; ignore in-progress downloads | PARTIAL (downloads already ignored) | `Services/TrackedFolders.swift`, `ShelfTrayStore.swift` | |
+| Pin items so they survive auto-cleanup | PARTIAL (retention logic exists, no pin) | `Views/Shelf/ShelfTrayStore.swift`, `Views/Shelf/TrayFileTile.swift` | **DONE** · PR #26 |
+| Retention menu in Shelf settings | PARTIAL | `Views/Settings/*`, `ShelfTrayStore.swift`, settings key registry | **DONE** · PR #26 (1 day / 1 week / Forever) |
+| New folder / gather into folder; folder drops; pinned folders | PARTIAL (folder drops accepted) | `ShelfTrayStore.swift`, `TrayFileTile.swift` | **DONE** · PR #26 |
+| Optional island ⇄ floating-tray sync setting | MISSING | new setting key, `ShelfTrayStore.swift`, new tests | **DONE** · PR #26 (off by default) |
+| Tracked folders can feed the tray; ignore in-progress downloads | PARTIAL (downloads already ignored) | `Services/TrackedFolders.swift`, `ShelfTrayStore.swift` | **DONE** · PR #26 (opt-in) |
 
 ## Area 5 — Live activities
 

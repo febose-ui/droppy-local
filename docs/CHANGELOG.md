@@ -2,6 +2,11 @@
 
 ## 2026-11-21 — commercial parity program
 
+### Area 4 — Tray upgrades
+
+- Tray items can be pinned so retention never clears them (their protected copies stay too), and folders can be created, gathered into and pinned. Dropping a folder registers it as pinned and adds only its settled files.
+- Shelf settings gains a File retention menu (1 day / 1 week / Forever), an optional island⇄floating-tray sync (off by default, paths and pins only — not a live drag bridge), and an optional "tracked files go to tray" switch. In-progress downloads are still ignored.
+
 ### Area 3 — File Transform
 
 - A new **Transform** Quick Action opens a sheet of real file operations: zip/unzip and tar, compress an image or video towards a target size, resize and rotate, trim video, make an animated GIF, combine/split/compress PDFs, strip metadata (with a report of what was removed) and cut a subject out with Vision's foreground mask on macOS 14+.

@@ -49,6 +49,12 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 
 ## Handoff log
 
+### 2026-11-21 — Lead: area 4 merged (PR #26)
+- `ccfaf2f` → PR #26 (merged locally; Actions blocked by billing). Tray pinning/folders/retention/opt-in sync/tracked-folder feed, 8 new tests.
+- Lead fix: the subagent added `onTrayFiles` as a second closure parameter to `TrackedFolders.init`, which made existing trailing closures bind to it instead of `onFiles` and broke 3 pre-existing tests. Reordered so `onFiles` stays last; no test skipped/deleted/loosened.
+- Debug and release **488 tests, 1 skipped, 0 failures** each; bundle + strict signature + `git diff --check` pass.
+- Live check on the installed area-3 build before this merge: 50 snapshots rendered with no errors, installed footprint 28 MB, app running, no new crash reports.
+
 ### 2026-11-21 — Lead: area 3 merged (PR #25); first install
 - `8d63931` → PR #25 (merged locally; Actions blocked by billing). Transform sheet + Quick Action with archives, image/video compression, resize/rotate, trim, GIF, PDFKit combine/split/compress, metadata stripping and Vision cutout, all with unique destinations. 20 new tests.
 - Lead fixes: shadowed `max()` in GifMaker, CFString-vs-String pattern in MetadataStripper, missing `removedFields` argument in PdfTransform, a non-Equatable `Phase` enum comparison in the sheet, and a missing `AVFoundation` import in the tests. No test skipped/deleted/loosened.
