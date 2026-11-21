@@ -114,7 +114,7 @@ struct AgentSessionSheet: View {
                     Text(status)
                         .foregroundStyle(row.state.tint)
                         .contentTransition(.opacity)
-                    Text("\u{00B7}  \(agentShortElapsed(now.timeIntervalSince(row.since), finished: quiet))")
+                    Text(L10n.f("\u{00B7}  %@", agentShortElapsed(now.timeIntervalSince(row.since), finished: quiet)))
                         .foregroundStyle(DroppyUI.textTertiary)
                         .monospacedDigit()
                 }
@@ -132,8 +132,8 @@ struct AgentSessionSheet: View {
             }
             .buttonStyle(DroppyPressStyle())
             .keyboardShortcut(.cancelAction)
-            .accessibilityLabel("Close session")
-            .help("Close")
+            .accessibilityLabel(L10n.s("Close session"))
+            .help(L10n.s("Close"))
         }
     }
 
@@ -148,7 +148,7 @@ struct AgentSessionSheet: View {
     private var stepSection: some View {
         let steps = (session?.steps.isEmpty == false ? session?.steps : nil) ?? row.monitor?.recentSteps ?? []
         return VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
-            heading("Recent steps")
+            heading(L10n.s("Recent steps"))
             if !steps.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     // Newest first, so what it's doing now is at the top; six,
@@ -159,8 +159,8 @@ struct AgentSessionSheet: View {
                 }
             } else {
                 Text(session == nil
-                     ? "Recent steps appear once the session writes activity."
-                     : "Steps appear as the agent works.")
+                     ? L10n.s("Recent steps appear once the session writes activity.")
+                     : L10n.s("Steps appear as the agent works."))
                     .font(DroppyUI.font(11))
                     .foregroundStyle(DroppyUI.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -170,7 +170,7 @@ struct AgentSessionSheet: View {
 
     private func replySection(_ reply: String) -> some View {
         VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
-            heading("Last reply")
+            heading(L10n.s("Last reply"))
             Text(reply)
                 .font(DroppyUI.font(11))
                 .foregroundStyle(DroppyUI.textSecondary)
@@ -187,7 +187,7 @@ struct AgentSessionSheet: View {
 
     private func checkpointSection(_ session: HookSession) -> some View {
         VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
-            heading("Checkpoints")
+            heading(L10n.s("Checkpoints"))
             ForEach(session.checkpoints.reversed()) { checkpoint in
                 VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
                     HStack(spacing: DroppyUI.Space.s) {
@@ -204,11 +204,11 @@ struct AgentSessionSheet: View {
                             .font(DroppyUI.number(9.5, .medium))
                             .foregroundStyle(DroppyUI.textTertiary)
                         if checkpoint.undone {
-                            Text("Undone")
+                            Text(L10n.s("Undone"))
                                 .font(DroppyUI.font(9.5, .semibold))
                                 .foregroundStyle(DroppyUI.textTertiary)
                         } else if confirming != checkpoint.id {
-                            Button("Undo to here") { withAnimation(.snappy(duration: 0.15)) { confirming = checkpoint.id } }
+                            Button(L10n.s("Undo to here")) { withAnimation(.snappy(duration: 0.15)) { confirming = checkpoint.id } }
                                 .buttonStyle(.plain)
                                 .font(DroppyUI.font(11, .semibold))
                                 .foregroundStyle(DroppyUI.amber)
@@ -216,16 +216,16 @@ struct AgentSessionSheet: View {
                     }
                     if confirming == checkpoint.id {
                         HStack(spacing: DroppyUI.Space.s) {
-                            Text("Put the project's files back as they were? What's there now is saved as another checkpoint first.")
+                            Text(L10n.s("Put the project's files back as they were? What's there now is saved as another checkpoint first."))
                                 .font(DroppyUI.font(11))
                                 .foregroundStyle(DroppyUI.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: DroppyUI.Space.xs)
-                            Button("Cancel") { confirming = nil }
+                            Button(L10n.s("Cancel")) { confirming = nil }
                                 .buttonStyle(.plain)
                                 .font(DroppyUI.font(11, .medium))
                                 .foregroundStyle(DroppyUI.textSecondary)
-                            Button("Undo") {
+                            Button(L10n.s("Undo")) {
                                 confirming = nil
                                 onUndo(checkpoint)
                             }
@@ -249,7 +249,7 @@ struct AgentSessionSheet: View {
 
     private var linkSection: some View {
         VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
-            heading("Hand-offs")
+            heading(L10n.s("Hand-offs"))
             ForEach(links) { link in
                 Button { onOpenLink(link) } label: {
                     HStack(spacing: DroppyUI.Space.s) {
@@ -257,7 +257,7 @@ struct AgentSessionSheet: View {
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(DroppyUI.amber)
                             .frame(width: 16)
-                        Text(link.direction == .to ? "Handed to \(link.tool)" : "Handed from \(link.tool)")
+                        Text(link.direction == .to ? L10n.f("Handed to %@", link.tool) : L10n.f("Handed from %@", link.tool))
                             .font(DroppyUI.font(11, .medium))
                             .foregroundStyle(DroppyUI.text.opacity(0.9))
                             .fixedSize()
@@ -281,7 +281,7 @@ struct AgentSessionSheet: View {
         let trimmed = steerText.trimmingCharacters(in: .whitespacesAndNewlines)
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: DroppyUI.Space.s) {
-                TextField("Tell \(name) what to do next\u{2026}", text: $steerText)
+                TextField(L10n.f("Tell %@ what to do next\u{2026}", name), text: $steerText)
                     .textFieldStyle(.plain)
                     .font(DroppyUI.font(11.5))
                     .foregroundStyle(DroppyUI.text)
@@ -296,8 +296,8 @@ struct AgentSessionSheet: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(trimmed.isEmpty)
-                .accessibilityLabel("Send instruction to \(name)")
-                .help("Send instruction to \(name) on its next hook event")
+                .accessibilityLabel(L10n.f("Send instruction to %@", name))
+                .help(L10n.f("Send instruction to %@ on its next hook event", name))
             }
             .padding(.leading, DroppyUI.Space.m)
             .padding(.trailing, 5)
@@ -309,11 +309,11 @@ struct AgentSessionSheet: View {
             }
             if let receipt = steerReceipt, now.timeIntervalSince(receipt.date) < 20 {
                 let statusText: String = switch receipt.status {
-                case .queued: "Queued for next step"
-                case .delivered: "Instruction delivered"
-                case .sentWithDenial: "Sent instead of approval"
+                case .queued: L10n.s("Queued for next step")
+                case .delivered: L10n.s("Instruction delivered")
+                case .sentWithDenial: L10n.s("Sent instead of approval")
                 }
-                Text("\(statusText) \u{00B7} \(receipt.text)")
+                Text(L10n.f("%@ \u{00B7} %@", statusText, receipt.text))
                     .font(DroppyUI.font(10))
                     .foregroundStyle(receipt.status == .delivered ? AgentDisplayState.done.tint : DroppyUI.amber)
                     .lineLimit(1)
@@ -332,13 +332,13 @@ struct AgentSessionSheet: View {
 
     private var actionBar: some View {
         HStack(spacing: DroppyUI.Space.s) {
-            SheetButton(title: "Open terminal", symbol: "terminal", enabled: canOpenTerminal, action: onOpenTerminal)
-                .help(canOpenTerminal ? "Bring its terminal tab to the front" : "It isn't running in a terminal")
-            SheetButton(title: "Jump to", symbol: "arrow.up.forward.app", enabled: canJump, action: onJump)
-                .help("Switch to the app it runs in")
+            SheetButton(title: L10n.s("Open terminal"), symbol: "terminal", enabled: canOpenTerminal, action: onOpenTerminal)
+                .help(canOpenTerminal ? L10n.s("Bring its terminal tab to the front") : L10n.s("It isn't running in a terminal"))
+            SheetButton(title: L10n.s("Jump to"), symbol: "arrow.up.forward.app", enabled: canJump, action: onJump)
+                .help(L10n.s("Switch to the app it runs in"))
             Spacer(minLength: 0)
             if canStop {
-                SheetButton(title: stopArmed ? "Stop it?" : "Stop", symbol: "stop.fill", style: stopArmed ? .destructiveFilled : .destructive) {
+                SheetButton(title: stopArmed ? L10n.s("Stop it?") : L10n.s("Stop"), symbol: "stop.fill", style: stopArmed ? .destructiveFilled : .destructive) {
                     if stopArmed {
                         stopArmed = false
                         onStop()
@@ -346,7 +346,7 @@ struct AgentSessionSheet: View {
                         withAnimation(.snappy(duration: 0.15)) { stopArmed = true }
                     }
                 }
-                .help("Deny what it's waiting on, or interrupt it as Ctrl-C would")
+                .help(L10n.s("Deny what it's waiting on, or interrupt it as Ctrl-C would"))
                 .task(id: stopArmed) {
                     guard stopArmed else { return }
                     try? await Task.sleep(for: .seconds(3))

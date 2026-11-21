@@ -65,10 +65,10 @@ final class ActionRingService: ObservableObject, DropletStartable {
     var isEnabled: Bool { defaults.bool(forKey: DropletKeys.actionRing) }
 
     static let defaultActions: [RingAction] = [
-        RingAction(id: "notes", title: "Notes", symbol: "note.text"),
-        RingAction(id: "clips", title: "Clips", symbol: "doc.on.doc"),
-        RingAction(id: "schedule", title: "Schedule", symbol: "calendar"),
-        RingAction(id: "copy", title: "Copy", symbol: "doc.on.doc.fill"),
+        RingAction(id: "notes", title: L10n.s("Notes"), symbol: "note.text"),
+        RingAction(id: "clips", title: L10n.s("Clips"), symbol: "doc.on.doc"),
+        RingAction(id: "schedule", title: L10n.s("Schedule"), symbol: "calendar"),
+        RingAction(id: "copy", title: L10n.s("Copy"), symbol: "doc.on.doc.fill"),
     ]
 
     func start() {
