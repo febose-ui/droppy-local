@@ -74,6 +74,35 @@ final class BasketFeatureTests: XCTestCase {
         XCTAssertFalse(ShelfTrayStore.deliveryClearsSlot([.link]))
     }
 
+    func testClearAfterDropPreservesPrivateCopiesUntilNextLaunch() async throws {
+        let (root, copies) = try makeFolders()
+        let defaults = TestDefaults.make().defaults
+        let key = "basket.slot0.v1"
+        let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies, key: key)
+        store.clearAfterDrop = true
+        let sources = ["a.txt", "b.txt"].map { root.appendingPathComponent($0) }
+        let contents = Data("fixture".utf8)
+        for source in sources { try contents.write(to: source) }
+        await store.addCopies(of: sources)
+        let deliveredURLs = store.massDragURLs()
+        XCTAssertEqual(deliveredURLs.count, sources.count)
+        for source in sources { try FileManager.default.removeItem(at: source) }
+
+        store.clearAfterDelivery(.copy)
+
+        XCTAssertTrue(store.items.isEmpty)
+        for deliveredURL in deliveredURLs {
+            XCTAssertEqual(try Data(contentsOf: deliveredURL), contents)
+        }
+
+        let reopened = ShelfTrayStore(defaults: defaults, copiesFolder: copies, key: key)
+        await reopened.addCopies(of: []) // Wait for the startup sweep.
+        XCTAssertTrue(reopened.items.isEmpty)
+        for deliveredURL in deliveredURLs {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: deliveredURL.path))
+        }
+    }
+
     // MARK: - Mass drag URL assembly
 
     func testMassDragURLsAreDistinctExistingNonFailedAndStable() throws {

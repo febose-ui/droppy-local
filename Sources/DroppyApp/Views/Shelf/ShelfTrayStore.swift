@@ -295,8 +295,12 @@ final class ShelfTrayStore: ObservableObject {
     }
 
     func clear() {
+        clear(deleteCopies: true)
+    }
+
+    private func clear(deleteCopies: Bool) {
         copyGeneration = UUID()
-        items.forEach(deleteCopy)
+        if deleteCopies { items.forEach(deleteCopy) }
         items.removeAll()
         save()
     }
@@ -311,7 +315,9 @@ final class ShelfTrayStore: ObservableObject {
     /// slot. Cancelled or generic drags leave everything in place.
     func clearAfterDelivery(_ operation: NSDragOperation) {
         guard clearAfterDrop, Self.deliveryClearsSlot(operation) else { return }
-        clear()
+        // The drag hands out file URLs that the destination may read later.
+        // As in removeAfterDrag, the next launch sweeps the unlisted copies.
+        clear(deleteCopies: false)
     }
 
     /// Files a "Drag all" session carries: distinct by path, still on disk,
