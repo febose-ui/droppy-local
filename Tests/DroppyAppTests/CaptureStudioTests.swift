@@ -175,6 +175,154 @@ final class CaptureStudioTests: XCTestCase {
         XCTAssertEqual(CaptureTime.clock(-4), "00:00")
     }
 
+    // MARK: Marquee + window picker (pass 2)
+
+    func testQuartzConversionFlipsSecondaryScreensIntoTopLeftSpace() {
+        // A 1440×900 screen parked left of a 1200pt main display, its top edge
+        // 180pt above the main screen's origin in AppKit space.
+        let frame = CGRect(x: -1440, y: -180, width: 1440, height: 900)
+        let quartz = CaptureGeometry.quartzRect(forScreenFrame: frame, mainScreenHeight: 1200)
+        XCTAssertEqual(quartz, CGRect(x: -1440, y: 480, width: 1440, height: 900))
+        // The screen's AppKit bottom-left corner is its Quartz top-left corner.
+        let corner = CaptureGeometry.quartzPoint(CGPoint(x: -1440, y: frame.maxY),
+                                                 mainScreenHeight: 1200)
+        XCTAssertEqual(corner, CGPoint(x: -1440, y: 480))
+    }
+
+    func testPixelSizeAppliesBackingScaleAndFloorsAtOne() {
+        XCTAssertEqual(CaptureGeometry.pixelSize(forPoints: CGSize(width: 100, height: 50), scale: 2),
+                       CGSize(width: 200, height: 100))
+        XCTAssertEqual(CaptureGeometry.pixelSize(forPoints: CGSize(width: 33.5, height: 10.4), scale: 2),
+                       CGSize(width: 67, height: 21))
+        XCTAssertEqual(CaptureGeometry.pixelSize(forPoints: CGSize(width: 0, height: 0), scale: 0),
+                       CGSize(width: 1, height: 1))
+    }
+
+    func testMarqueeDragConfirmsClippedRectAndClickConfirmsWholeScreen() {
+        let screen = CGRect(x: 0, y: 0, width: 800, height: 600)
+        XCTAssertEqual(
+            MarqueeSelection.confirmed(from: CGPoint(x: 750, y: 100),
+                                       to: CGPoint(x: 100, y: 900), fullScreen: screen),
+            CGRect(x: 100, y: 100, width: 650, height: 500)
+        )
+        // A click (below threshold on both axes) selects everything.
+        XCTAssertEqual(
+            MarqueeSelection.confirmed(from: CGPoint(x: 10, y: 10),
+                                       to: CGPoint(x: 11, y: 12), fullScreen: screen),
+            screen
+        )
+    }
+
+    func testDimmingRectsCoverEverythingButTheSelection() {
+        let bounds = CGRect(x: 0, y: 0, width: 800, height: 600)
+        let selection = CGRect(x: 100, y: 100, width: 200, height: 150)
+        let rects = MarqueeSelection.dimmingRects(around: selection, in: bounds)
+        XCTAssertEqual(rects.count, 4)
+        let dimmed = rects.reduce(0.0) { $0 + $1.width * $1.height }
+        XCTAssertEqual(dimmed + selection.width * selection.height, bounds.width * bounds.height,
+                       accuracy: 0.001)
+        for rect in rects { XCTAssertTrue(rect.intersection(selection).isEmpty) }
+        // No selection: the whole bounds dim.
+        XCTAssertEqual(MarqueeSelection.dimmingRects(around: .zero, in: bounds), [bounds])
+    }
+
+    // MARK: Window picker filter
+
+    private func windowSource(_ id: CGWindowID,
+                              frame: CGRect,
+                              isOnScreen: Bool = true,
+                              layer: Int = 0,
+                              pid: Int32 = 42) -> CaptureWindowSource {
+        CaptureWindowSource(id: id, title: "W\(id)", ownerName: "App", width: Int(frame.width),
+                            height: Int(frame.height), frame: frame, isOnScreen: isOnScreen,
+                            windowLayer: layer, ownerPID: pid)
+    }
+
+    func testPickerDropsOwnWindowsOddLayersAndSlivers() {
+        let good = windowSource(1, frame: CGRect(x: 10, y: 10, width: 800, height: 600))
+        let ours = windowSource(2, frame: CGRect(x: 0, y: 0, width: 400, height: 300), pid: 7)
+        let offscreen = windowSource(3, frame: CGRect(x: 0, y: 0, width: 400, height: 300), isOnScreen: false)
+        let menuLayer = windowSource(4, frame: CGRect(x: 0, y: 0, width: 400, height: 300), layer: 25)
+        let sliver = windowSource(5, frame: CGRect(x: 0, y: 0, width: 20, height: 600))
+        let pickable = WindowPickerFilter.pickable([good, ours, offscreen, menuLayer, sliver],
+                                                   excluding: 7)
+        XCTAssertEqual(pickable.map(\.id), [1])
+    }
+
+    func testPickerTopmostKeepsFrontToBackOrderAndCycles() {
+        let front = windowSource(1, frame: CGRect(x: 0, y: 0, width: 400, height: 400))
+        let behind = windowSource(2, frame: CGRect(x: 0, y: 0, width: 400, height: 400))
+        let windows = [front, behind]
+        XCTAssertEqual(WindowPickerFilter.topmost(at: CGPoint(x: 10, y: 10), in: windows)?.id, 1)
+        XCTAssertNil(WindowPickerFilter.topmost(at: CGPoint(x: 500, y: 500), in: windows))
+        XCTAssertEqual(WindowPickerFilter.next(windows, after: nil)?.id, 1)
+        XCTAssertEqual(WindowPickerFilter.next(windows, after: 2)?.id, 1)
+        XCTAssertNil(WindowPickerFilter.next([], after: nil))
+    }
+
+    // MARK: Recording start gate (pass 2)
+
+    /// The injected seam: the catalogue starts empty and only fills once
+    /// access is granted — exactly the situation that made the old Start
+    /// resolve a display id of nil and never begin.
+    @MainActor
+    func testStartResolvesDisplayOnlyAfterAccessIsGranted() async {
+        var order: [String] = []
+        var catalog = CaptureSourceCatalog()
+        let plan = RecordingStartPlan(
+            requestAccess: {
+                order.append("access")
+                catalog = CaptureSourceCatalog(
+                    displays: [CaptureDisplay(id: 7, width: 2560, height: 1440)]
+                )
+                return true
+            },
+            resolveDisplay: { preferred in
+                order.append("resolve")
+                return CaptureSourceSelection.display(in: catalog, preferring: preferred)
+                    .map { RecordingDisplayTarget(displayID: $0.id, width: $0.width, height: $0.height) }
+            },
+            begin: { target, _ in order.append("begin \(target.displayID)") }
+        )
+        let recorder = ScreenRecorder(startPlan: plan)
+        await recorder.start(preferredDisplayID: nil, range: .full)
+        XCTAssertEqual(order, ["access", "resolve", "begin 7"])
+    }
+
+    @MainActor
+    func testStartDeniedNeverTouchesResolution() async {
+        var resolved = false
+        var began = false
+        let plan = RecordingStartPlan(
+            requestAccess: { false },
+            resolveDisplay: { _ in resolved = true; return nil },
+            begin: { _, _ in began = true }
+        )
+        let recorder = ScreenRecorder(startPlan: plan)
+        await recorder.start(preferredDisplayID: 3, range: .full)
+        XCTAssertFalse(resolved)
+        XCTAssertFalse(began)
+        guard case .denied = recorder.state else {
+            return XCTFail("Expected denied state, got \(recorder.state)")
+        }
+    }
+
+    @MainActor
+    func testStartFailsHonestlyWhenNoDisplaySurvives() async {
+        var began = false
+        let plan = RecordingStartPlan(
+            requestAccess: { true },
+            resolveDisplay: { _ in nil },
+            begin: { _, _ in began = true }
+        )
+        let recorder = ScreenRecorder(startPlan: plan)
+        await recorder.start(preferredDisplayID: 9, range: .full)
+        XCTAssertFalse(began)
+        guard case .failed = recorder.state else {
+            return XCTFail("Expected failed state, got \(recorder.state)")
+        }
+    }
+
     // MARK: Permission copy
 
     func testDeniedPermissionMessageIsSpecificAndHonest() {

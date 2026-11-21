@@ -33,11 +33,11 @@ public struct ScreenshotHUDView: View {
 
             // Text Info
             VStack(alignment: .leading, spacing: 2) {
-                Text("Screenshot")
+                Text(L10n.s("Screenshot"))
                     .font(DroppyUI.font(13, .bold))
                     .foregroundStyle(.white)
 
-                Text(monitor.annotationNotice ?? monitor.latestScreenshot?.extractedText ?? monitor.latestScreenshot?.filename ?? "Screenshot")
+                Text(monitor.annotationNotice ?? monitor.latestScreenshot?.extractedText ?? monitor.latestScreenshot?.filename ?? L10n.s("Screenshot"))
                     .font(DroppyUI.font(9))
                     .foregroundStyle(monitor.annotationNotice == nil ? Color.white.opacity(0.5) : DroppyUI.mint)
                     .lineLimit(1)
@@ -45,14 +45,14 @@ public struct ScreenshotHUDView: View {
 
             Spacer(minLength: 4)
 
-            // Action Buttons: Text, Annotate, Pin, Copy, ✕
+            // Action Buttons: Text, Annotate, Pin, New capture, Copy, ✕
             HStack(spacing: 6) {
                 pillButton(textButtonTitle) {
                     monitor.extractText()
                 }
-                .help("Recognise the text and copy it")
+                .help(L10n.s("Recognise the text and copy it"))
 
-                pillButton("Annotate") {
+                pillButton(L10n.s("Annotate")) {
                     guard let image = monitor.latestScreenshot?.image else { return }
                     MarkupEditorWindowController.shared.show(
                         image: image,
@@ -62,18 +62,43 @@ public struct ScreenshotHUDView: View {
                         monitor.acceptAnnotation(annotated, url: url)
                     }
                 }
-                .help("Draw on the screenshot and save a copy")
+                .help(L10n.s("Draw on the screenshot and save a copy"))
 
-                pillButton("Pin") {
+                pillButton(L10n.s("Pin")) {
                     monitor.pinScreenshot()
                 }
-                .help("Keep it pinned in Clipboard history")
+                .help(L10n.s("Keep it pinned in Clipboard history"))
+
+                // New captures: the area marquee and the window picker.
+                Menu {
+                    Button(L10n.s("Capture area…")) {
+                        Task { await CaptureCoordinator.shared.captureAreaInteractive() }
+                    }
+                    Button(L10n.s("Capture window…")) {
+                        Task { await CaptureCoordinator.shared.captureWindowInteractive() }
+                    }
+                    Divider()
+                    Button(L10n.s("Open Capture Studio")) {
+                        CaptureStudioWindowController.shared.show()
+                    }
+                } label: {
+                    Image(systemName: "camera.viewfinder")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .frame(width: 24, height: 24)
+                        .background(Color.white.opacity(0.1), in: Circle())
+                }
+                .menuIndicator(.hidden)
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help(L10n.s("New capture"))
+                .accessibilityLabel(L10n.s("New capture"))
 
                 // Copy button (prominent white)
                 Button {
                     monitor.copyToPasteboard()
                 } label: {
-                    Text("Copy")
+                    Text(L10n.s("Copy"))
                         .font(DroppyUI.font(10, .bold))
                         .foregroundStyle(.black)
                         .padding(.horizontal, 14)
@@ -113,8 +138,8 @@ public struct ScreenshotHUDView: View {
     }
 
     private var textButtonTitle: String {
-        if monitor.isExtractingText { return "Reading\u{2026}" }
-        return monitor.latestScreenshot?.extractedText == nil ? "Text" : "Copied"
+        if monitor.isExtractingText { return L10n.s("Reading…") }
+        return monitor.latestScreenshot?.extractedText == nil ? L10n.s("Text") : L10n.s("Copied")
     }
 
     private func pillButton(_ title: String, action: @escaping () -> Void) -> some View {
