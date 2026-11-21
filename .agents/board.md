@@ -49,6 +49,10 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 
 ## Handoff log
 
+### 2026-11-21 — Lead: area 10 merged (PR #33)
+- `1ddb9d5` → PR #33 (merged locally; Actions blocked by billing). Fifteen local droplets, a new Settings › Droplets pane, store routing, lifecycle wiring and NSCameraUsageDescription. 34 new tests; debug and release **590 tests, 1 skipped, 0 failures**, zero warnings; bundle + strict signature + `git diff --check` pass.
+- Lead fixed a large set of subagent SDK/syntax mismatches, reconciled their unrun tests with their code, and updated `SettingsWiringTests` for the new intentional route and store availability (no test skipped/loosened).
+
 ### 2026-11-21 — Lead: area 9 merged (PR #32); third install
 - `f1357d9` → PR #32 (merged locally; Actions blocked by billing). Real output picker, bounded 0600 lyrics cache with disk-before-network, unsynced fallback, honest capability labels. 13 new tests.
 - Lead fixes: `LyricsCacheEntry` → `Fetched` conversion and a redundant `let self` in a guard. Warning-free.

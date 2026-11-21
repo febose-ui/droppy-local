@@ -111,22 +111,22 @@ Baseline for the ≤10 % regression gate (from `docs/CHANGELOG.md`, 2026-11-20, 
 
 | Item | Status | Files touched | Final status |
 | --- | --- | --- | --- |
-| Pomodoro / timer with island countdown | PARTIAL (TimerService exists) | new `Services/Droplets/TimerDroplet.swift`, `TimerService` | |
-| Weather (Open-Meteo, no key, location opt-in) | MISSING | new `Services/Droplets/WeatherService.swift` | |
-| Calculator | MISSING | new `Services/Droplets/CalculatorDroplet.swift` | |
-| Window Snap (Accessibility API, edge drag + shortcuts) | MISSING | new `Services/Droplets/WindowSnap.swift` | |
-| Voice Transcribe (on-device Speech) | MISSING | new `Services/Droplets/VoiceTranscribe.swift` | |
-| Action Ring (hold shortcut → radial menu) | MISSING | new `Services/Droplets/ActionRing.swift` | |
-| Emoji Picker | MISSING | new `Views/Droplets/EmojiPicker.swift` | |
-| Quick Translate (on-device Translation framework, else labelled) | MISSING | new `Services/Droplets/TranslateDroplet.swift` | |
-| Camera mirror preview | MISSING | new `Views/Droplets/CameraMirror.swift` | |
-| Breather (break reminders) | MISSING | new `Services/Droplets/Breather.swift` | |
-| Batteries (Mac + Bluetooth devices) | PARTIAL (Mac battery exists) | new `Services/Droplets/BatteriesDroplet.swift` | |
-| Teleprompter | MISSING | new `Views/Droplets/Teleprompter.swift` | |
-| Text Capture for screen regions and PDFs (Vision) | PARTIAL (OCR exists) | new `Services/Droplets/TextCapture.swift` | |
-| Obsidian (open vault notes / quick-append, owner-picked path, read/write only inside it) | MISSING | new `Services/Droplets/ObsidianDroplet.swift` | |
-| Cleaner (caches + Trash size, delete only after confirmation, never system files) | MISSING | new `Services/Droplets/CleanerDroplet.swift` | |
-| Toggleable in the store | PARTIAL | Droplet Store catalog, `DropletItem` availability | |
+| Pomodoro / timer with island countdown | PARTIAL (TimerService exists) | new `Services/Droplets/TimerDroplet.swift`, `TimerService` | **DONE** · PR #33 |
+| Weather (Open-Meteo, no key, location opt-in) | MISSING | new `Services/Droplets/WeatherService.swift` | **DONE** · PR #33 |
+| Calculator | MISSING | new `Services/Droplets/CalculatorDroplet.swift` | **DONE** · PR #33 |
+| Window Snap (Accessibility API, edge drag + shortcuts) | MISSING | new `Services/Droplets/WindowSnap.swift` | **DONE** · PR #33 (permission on enable) |
+| Voice Transcribe (on-device Speech) | MISSING | new `Services/Droplets/VoiceTranscribe.swift` | **DONE** · PR #33 |
+| Action Ring (hold shortcut → radial menu) | MISSING | new `Services/Droplets/ActionRing.swift` | **DONE** · PR #33 |
+| Emoji Picker | MISSING | new `Views/Droplets/EmojiPicker.swift` | **DONE** · PR #33 |
+| Quick Translate (on-device Translation framework, else labelled) | MISSING | new `Services/Droplets/TranslateDroplet.swift` | **LATER on macOS 14** · PR #33 — on-device Translation needs macOS 15 |
+| Camera mirror preview | MISSING | new `Views/Droplets/CameraMirror.swift` | **DONE** · PR #33 |
+| Breather (break reminders) | MISSING | new `Services/Droplets/Breather.swift` | **DONE** · PR #33 |
+| Batteries (Mac + Bluetooth devices) | PARTIAL (Mac battery exists) | new `Services/Droplets/BatteriesDroplet.swift` | **DONE** · PR #33 (public IOKit only) |
+| Teleprompter | MISSING | new `Views/Droplets/Teleprompter.swift` | **DONE** · PR #33 |
+| Text Capture for screen regions and PDFs (Vision) | PARTIAL (OCR exists) | new `Services/Droplets/TextCapture.swift` | **DONE** · PR #33 (interactive marquee labelled later) |
+| Obsidian (open vault notes / quick-append, owner-picked path, read/write only inside it) | MISSING | new `Services/Droplets/ObsidianDroplet.swift` | **DONE** · PR #33 |
+| Cleaner (caches + Trash size, delete only after confirmation, never system files) | MISSING | new `Services/Droplets/CleanerDroplet.swift` | **DONE** · PR #33 |
+| Toggleable in the store | PARTIAL | Droplet Store catalog, `DropletItem` availability | **DONE** · PR #33 (new Settings › Droplets pane) |
 
 ## Area 11 — Integrations
 

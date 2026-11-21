@@ -2,6 +2,11 @@
 
 ## 2026-11-21 — commercial parity program
 
+### Area 10 — Droplets
+
+- Fifteen real local droplets arrive in a new **Settings › Droplets** pane, where each can be switched on, explored and opened. They include a phase timer, Open-Meteo weather, calculator, window snap, on-device transcription, an action ring, emoji picker, camera mirror, breather, battery list, teleprompter, text capture, an Obsidian vault append and a cache cleaner.
+- Permissions are explained and asked only when you turn that droplet on. Obsidian reads and writes only inside the folder you pick; Cleaner never touches system files and asks before deleting. On macOS 14 the translation droplet says "Coming later — on-device Translation needs macOS 15" instead of pretending.
+
 ### Area 9 — Media
 
 - The player's AirPlay button now opens a real output-device picker; the old route to Sound settings is still there. Lyrics are cached on disk with private permissions and read before the network, and plain lyrics show as timed "Unsynced" lines rather than nothing.
