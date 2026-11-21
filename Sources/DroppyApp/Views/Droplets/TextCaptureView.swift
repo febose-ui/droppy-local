@@ -65,7 +65,7 @@ struct TextCaptureView: View {
                 if service.isWorking { ProgressView().controlSize(.small) }
             }
 
-            Text(L10n.s("Recognition uses Apple's on-device Vision framework. Dropping a file needs no permission; a screen capture asks only when you request one. Coming later: drawing a marquee to pick a region — the public capture path here reads the whole display."))
+            Text(L10n.s("Recognition uses Apple's on-device Vision framework. Dropping a file needs no permission; capturing a region or window asks for Screen Recording permission only when you request it."))
                 .font(DroppyUI.font(10))
                 .foregroundStyle(DroppyUI.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
