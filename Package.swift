@@ -9,7 +9,7 @@ let package = Package(
             name: "DroppyApp",
             path: "Sources/DroppyApp",
             exclude: ["Resources/Info.plist"],
-            resources: [.copy("Resources/DropletIcons"), .copy("Resources/Fonts")],
+            resources: [.copy("Resources/DropletIcons"), .copy("Resources/Fonts"), .process("Resources/Localizable.xcstrings")],
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("SwiftUI"),

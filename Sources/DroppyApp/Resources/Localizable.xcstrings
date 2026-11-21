@@ -1,0 +1,141 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Add" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Adicionar" } } }
+    },
+    "Agents" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Agentes" } } }
+    },
+    "Allow" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Permitir" } } }
+    },
+    "Always" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Sempre" } } }
+    },
+    "Basket" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Cesto" } } }
+    },
+    "Cancel" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Cancelar" } } }
+    },
+    "Clear" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Limpar" } } }
+    },
+    "Clips" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Clipes" } } }
+    },
+    "Close" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Fechar" } } }
+    },
+    "Copy" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Copiar" } } }
+    },
+    "Deny" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Negar" } } }
+    },
+    "Done" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Concluído" } } }
+    },
+    "Edit" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Editar" } } }
+    },
+    "General" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Geral" } } }
+    },
+    "Home" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Início" } } }
+    },
+    "Homework" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Trabalhos de casa" } } }
+    },
+    "Integrations" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Integrações" } } }
+    },
+    "Live Activities" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Atividades ao vivo" } } }
+    },
+    "Local Account" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Conta local" } } }
+    },
+    "Notes" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Notas" } } }
+    },
+    "Open" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Abrir" } } }
+    },
+    "Open island" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Abrir ilha" } } }
+    },
+    "Open settings" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Abrir definições" } } }
+    },
+    "Permissions" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Permissões" } } }
+    },
+    "Quit" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Sair" } } }
+    },
+    "Remove" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Remover" } } }
+    },
+    "Save" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Guardar" } } }
+    },
+    "Schedule" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Horário" } } }
+    },
+    "Settings" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Definições" } } }
+    },
+    "Settings…" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Definições…" } } }
+    },
+    "Shortcuts" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Atalhos" } } }
+    },
+    "Shelf" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Prateleira" } } }
+    },
+    "Stop" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Parar" } } }
+    },
+    "Timer" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Temporizador" } } }
+    },
+    "Try again" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Tentar novamente" } } }
+    },
+    "Weather" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Tempo" } } }
+    },
+    "Your island" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "A tua ilha" } } }
+    },
+    "A little space for your day." : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Um pequeno espaço para o teu dia." } } }
+    },
+    "Coming later" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Brevemente" } } }
+    },
+    "Droplets" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Pequenas funções" } } }
+    },
+    "Encrypt history" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Encriptar histórico" } } }
+    },
+    "No call detected" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Nenhuma chamada detetada" } } }
+    },
+    "No output devices found" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Nenhum dispositivo de saída encontrado" } } }
+    },
+    "Nothing running" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Nada em execução" } } }
+    },
+    "Search" : {
+      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Pesquisar" } } }
+    }
+  },
+  "version" : "1"
+}
