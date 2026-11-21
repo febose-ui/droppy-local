@@ -303,14 +303,15 @@ final class CaptureOverlayController {
         }
         isActive = true
 
-        if let keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+        let keyHandler: (NSEvent) -> NSEvent? = { [weak self] event in
             guard let self, Self.isHandledKey(event) else { return event }
             // Whether the event is eaten can't hop to the main actor and back,
             // so keys we act on are consumed unconditionally and the action
             // itself reaches the main actor through onMain.
             onMain { self.handleKey(event) }
             return nil
-        } {
+        }
+        if let keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: keyHandler) {
             monitors.append(keyMonitor)
         }
         deactivateObserver = NotificationCenter.default.addObserver(
