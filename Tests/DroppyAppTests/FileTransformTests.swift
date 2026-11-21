@@ -33,6 +33,11 @@ final class FileTransformTests: XCTestCase {
         )
         XCTAssertEqual(groups.map(\.parent.path), ["/in", "/other"])
         XCTAssertEqual(groups.map(\.names), [["./a.png", "./b.png"], ["./c.png"]])
+        let clash = ArchiveService.sourcesByParent(
+            [URL(fileURLWithPath: "/in/one/a.png"), URL(fileURLWithPath: "/in/two/a.png")]
+        )
+        XCTAssertEqual(clash.map(\.parent.path), ["/in"])
+        XCTAssertEqual(clash.map(\.names), [["./one/a.png", "./two/a.png"]], "same-named files must not overwrite each other")
         let args = ArchiveService.zipArguments(destination: URL(fileURLWithPath: "/out/Archive.zip"), names: groups[0].names)
         XCTAssertEqual(args, ["-r", "-q", "-y", "/out/Archive.zip", "./a.png", "./b.png"])
     }

@@ -56,7 +56,20 @@ enum ArchiveService {
     /// Sources grouped by parent folder, in first-seen order. Archiving runs
     /// from each parent with bare names, so an entry is stored as `a.png`
     /// rather than under the full `Users/…` path it came from.
+    ///
+    /// Two sources with the same name in different folders would collide as
+    /// bare names, so those are stored relative to their shared ancestor.
     static func sourcesByParent(_ sources: [URL]) -> [(parent: URL, names: [String])] {
+        let sources = sources.map(\.standardizedFileURL)
+        guard Set(sources.map(\.lastPathComponent)).count == sources.count else {
+            var ancestor = sources[0].deletingLastPathComponent().pathComponents
+            for source in sources.dropFirst() {
+                let parent = source.deletingLastPathComponent().pathComponents
+                ancestor = Array(zip(ancestor, parent).prefix { $0 == $1 }.map(\.0))
+            }
+            let names = sources.map { "./" + $0.pathComponents.dropFirst(ancestor.count).joined(separator: "/") }
+            return [(URL(fileURLWithPath: NSString.path(withComponents: ancestor), isDirectory: true), names)]
+        }
         var groups: [(parent: URL, names: [String])] = []
         for source in sources {
             let parent = source.deletingLastPathComponent()
