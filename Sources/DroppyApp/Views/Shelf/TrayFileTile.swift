@@ -53,7 +53,7 @@ struct TrayFileTile: View {
                                 .foregroundStyle(.white.opacity(0.8))
                         }
                         .buttonStyle(DroppyPressStyle())
-                        .help("Remove from tray")
+                        .help(L10n.s("Remove from tray"))
                     }
                 }
             }

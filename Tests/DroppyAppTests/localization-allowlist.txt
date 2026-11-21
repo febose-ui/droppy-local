@@ -92,3 +92,7 @@ iPad
 Apple
 Zoom.us
 zoom.us
+
+# Fixture content data — snapshot/demo seeds are content, not UI chrome.
+Quadratics
+Differentiation
