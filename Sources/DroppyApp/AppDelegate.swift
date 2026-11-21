@@ -119,6 +119,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let raw = note.userInfo?["tab"] as? String, let tab = NotchHUDView.Tab(rawValue: raw) else { return }
             Task { @MainActor in self?.activeNotchPanel?.open(at: .page(tab)) }
         }
+        // The Command Center's Pulse tile asks the launcher to open. Pulse is
+        // opt-in, so an off launcher says where to enable it instead of failing
+        // silently. Nothing here enables a feature or requests a permission.
+        NotificationCenter.default.addObserver(forName: .droppyCommandCenterLaunch, object: nil, queue: .main) { _ in
+            Task { @MainActor in
+                guard LauncherCenter.shared.isEnabled else {
+                    LiveActivityCenter.shared.announce("Pulse is off", symbol: "bolt.slash", tint: "#FF9F0A")
+                    return
+                }
+                LauncherCenter.shared.open()
+            }
+        }
         // Debug-only, cross-process open trigger. In a normal or isolated launch
         // this is a no-op; see OpenLatencyProbe for the gate.
         installOpenProbe()

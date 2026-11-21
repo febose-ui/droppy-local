@@ -1,0 +1,204 @@
+import Foundation
+import XCTest
+@testable import DroppyApp
+
+/// Pure checks for the Command Center board. No service is started and no
+/// panel is built here: the layout rules, persistence and honest capability
+/// labels are all value-level seams. The lead does the live tile check.
+@MainActor
+final class CommandCenterTests: XCTestCase {
+    override func tearDown() async throws {
+        TestDefaults.removeAll()
+        try await super.tearDown()
+    }
+
+    // MARK: Defaults and validation
+
+    func testDefaultConfigurationIsValid() {
+        let config = CommandCenterConfiguration.default
+        XCTAssertTrue(config.isValid())
+        XCTAssertEqual(config.layout, .grid)
+        XCTAssertEqual(config.pageOrder, CommandCenterPage.allCases)
+        XCTAssertEqual(Set(config.tiles.map(\.tile)), Set(CommandTileID.allCases))
+        for tile in CommandTileID.allCases {
+            XCTAssertEqual(config.page(for: tile), tile.defaultPage, "\(tile.rawValue) starts on its default page")
+        }
+    }
+
+    func testValidationRejectsDuplicatePagesAndTiles() {
+        var bad = CommandCenterConfiguration.default
+        bad.pageOrder = [.playback, .playback, .system]
+        XCTAssertFalse(bad.isValid(), "a duplicated page is invalid")
+
+        bad = CommandCenterConfiguration.default
+        bad.tiles.append(CommandCenterPlacement(.timers, page: .tools))
+        XCTAssertFalse(bad.isValid(), "a duplicated tile is invalid")
+
+        bad = CommandCenterConfiguration.default
+        bad.pageOrder = []
+        XCTAssertFalse(bad.isValid(), "an empty page order is invalid")
+    }
+
+    // MARK: Pure transformations
+
+    func testMoveAddRemoveArePure() {
+        let base = CommandCenterConfiguration.default
+        XCTAssertEqual(base.page(for: .playback), .playback)
+
+        let moved = base.moving(.playback, to: .tools)
+        XCTAssertEqual(moved.page(for: .playback), .tools)
+        XCTAssertEqual(base.page(for: .playback), .playback, "moving returns a new board")
+
+        let removed = moved.removing(.playback)
+        XCTAssertNil(removed.page(for: .playback))
+        XCTAssertEqual(moved.page(for: .playback), .tools, "removing returns a new board")
+
+        let added = removed.adding(.playback, to: .system)
+        XCTAssertEqual(added.page(for: .playback), .system)
+        XCTAssertNil(removed.page(for: .playback), "adding returns a new board")
+        XCTAssertEqual(added.tiles(on: .system).contains(.playback), true)
+
+        // Adding an existing tile or moving to a hidden page is a no-op.
+        XCTAssertEqual(added.adding(.playback, to: .tools), added)
+        let hidden = CommandCenterConfiguration(
+            layout: .list, pageOrder: [.playback, .system],
+            tiles: base.tiles.filter { $0.page != .tools }
+        )
+        XCTAssertEqual(hidden.adding(.timers, to: .tools), hidden)
+    }
+
+    func testMovingPageOnlySwapsNeighbours() {
+        let base = CommandCenterConfiguration.default
+        XCTAssertEqual(base.movingPage(.system, by: -1).pageOrder, [.system, .playback, .tools])
+        XCTAssertEqual(base.movingPage(.system, by: 1).pageOrder, [.playback, .tools, .system])
+        XCTAssertEqual(base.movingPage(.playback, by: -1), base, "the first page cannot move left")
+        XCTAssertEqual(base.movingPage(.tools, by: 1), base, "the last page cannot move right")
+        XCTAssertEqual(base.movingPage(.system, by: 0), base)
+    }
+
+    func testPageCappingDedupesAndKeepsEveryTile() {
+        var board = CommandCenterConfiguration.default
+        board.pageOrder = [.playback, .system, .playback, .tools, .system]
+        XCTAssertFalse(board.isValid())
+
+        let capped = board.capped()
+        XCTAssertEqual(capped.pageOrder, [.playback, .system, .tools])
+        XCTAssertTrue(capped.isValid())
+        XCTAssertLessThanOrEqual(capped.pageOrder.count, CommandCenterConfiguration.maxPages)
+        XCTAssertEqual(Set(capped.tiles.map(\.tile)), Set(CommandTileID.allCases), "no tile is dropped by capping")
+    }
+
+    func testCappingRehomesTilesFromRemovedPages() {
+        var board = CommandCenterConfiguration.default
+        board.pageOrder = [.playback, .system]
+        XCTAssertFalse(board.isValid(), "tiles still parked on Tools make this invalid")
+
+        let capped = board.capped()
+        XCTAssertTrue(capped.isValid())
+        XCTAssertEqual(capped.page(for: .timers), .playback, "orphaned tiles land on the first page")
+        XCTAssertEqual(capped.page(for: .screenshot), .playback)
+    }
+
+    func testValidationRepairsCorruptedBoards() {
+        var corrupt = CommandCenterConfiguration.default
+        corrupt.tiles = []
+        corrupt.pageOrder = [.tools]
+
+        let repaired = corrupt.validated()
+        XCTAssertTrue(repaired.isValid())
+        XCTAssertEqual(repaired.pageOrder, [.tools])
+        XCTAssertTrue(repaired.tiles.isEmpty, "a deliberately emptied board stays empty")
+
+        let emptyOrder = CommandCenterConfiguration(layout: .focus, pageOrder: [], tiles: [])
+        let restored = emptyOrder.validated()
+        XCTAssertTrue(restored.isValid())
+        XCTAssertEqual(restored.pageOrder, CommandCenterPage.allCases)
+    }
+
+    // MARK: Persistence
+
+    func testPersistenceRoundTripInTestDomain() {
+        let (_, defaults) = TestDefaults.make("CommandCenterTests.roundTrip")
+        var board = CommandCenterConfiguration.default
+        board.layout = .focus
+        board = board.moving(.timers, to: .system)
+        board = board.movingPage(.tools, by: -1)
+        board.save(to: defaults)
+
+        let loaded = CommandCenterConfiguration.load(from: defaults)
+        XCTAssertEqual(loaded, board)
+        XCTAssertEqual(loaded.layout, .focus)
+        XCTAssertEqual(loaded.page(for: .timers), .system)
+        XCTAssertEqual(loaded.pageOrder, board.pageOrder)
+    }
+
+    func testEmptyDomainLoadsDefaultBoard() {
+        let (_, defaults) = TestDefaults.make("CommandCenterTests.empty")
+        XCTAssertEqual(CommandCenterConfiguration.load(from: defaults), .default)
+    }
+
+    func testSavedKeyIsRawAndStable() {
+        XCTAssertEqual(CommandCenterStorageKey.board, "commandCenter.layout.v1")
+        let (_, defaults) = TestDefaults.make("CommandCenterTests.key")
+        CommandCenterConfiguration.default.save(to: defaults)
+        XCTAssertNotNil(defaults.data(forKey: "commandCenter.layout.v1"))
+    }
+
+    // MARK: Honest capability labels
+
+    func testEveryTileHasAnHonestCapability() {
+        XCTAssertEqual(CommandTileID.allCases.count, 8)
+        var seenInteractive = 0
+        for tile in CommandTileID.allCases {
+            let capability = tile.capability
+            XCTAssertFalse(capability.label.isEmpty, "\(tile.rawValue) needs a visible capability label")
+            XCTAssertFalse(tile.name.isEmpty)
+            XCTAssertFalse(tile.symbol.isEmpty)
+            if capability.isInteractive { seenInteractive += 1 }
+        }
+        XCTAssertGreaterThan(seenInteractive, 0, "some tiles must really work")
+    }
+
+    func testUnsupportedTilesAreLabelledNotSwitched() {
+        let timers = CommandTileID.timers.capability
+        XCTAssertEqual(timers.status, .comingLater)
+        XCTAssertFalse(timers.isInteractive)
+        XCTAssertTrue(timers.label.localizedCaseInsensitiveContains("coming later"))
+
+        let brightness = CommandTileID.brightness.capability
+        XCTAssertEqual(brightness.status, .readOnly)
+        XCTAssertFalse(brightness.isInteractive)
+
+        let connectivity = CommandTileID.connectivity.capability
+        XCTAssertEqual(connectivity.status, .partial)
+        XCTAssertFalse(connectivity.isInteractive)
+
+        // Tiles that claim to be live really do offer an interaction.
+        for tile in [CommandTileID.playback, .stayAwake, .output, .screenshot, .launcher] {
+            XCTAssertEqual(tile.capability.status, .live)
+            XCTAssertTrue(tile.capability.isInteractive, "\(tile.rawValue) must be actionable")
+        }
+    }
+
+    func testLayoutAndPageMetadataAreComplete() {
+        XCTAssertEqual(CommandCenterLayout.allCases.count, 3)
+        XCTAssertEqual(Set(CommandCenterLayout.allCases.map(\.id)).count, 3)
+        for layout in CommandCenterLayout.allCases {
+            XCTAssertFalse(layout.name.isEmpty)
+            XCTAssertFalse(layout.symbol.isEmpty)
+            XCTAssertGreaterThanOrEqual(layout.columns, 1)
+        }
+        XCTAssertEqual(CommandCenterLayout.grid.columns, 2)
+        XCTAssertEqual(CommandCenterLayout.list.columns, 1)
+
+        XCTAssertEqual(CommandCenterPage.allCases.map(\.id), ["playback", "system", "tools"])
+        for page in CommandCenterPage.allCases {
+            XCTAssertFalse(page.name.isEmpty)
+            XCTAssertFalse(page.symbol.isEmpty)
+        }
+    }
+
+    func testLaunchNotificationNameIsStable() {
+        XCTAssertEqual(Notification.Name.droppyCommandCenterLaunch.rawValue, "droppy.commandCenter.launch")
+    }
+}

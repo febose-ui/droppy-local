@@ -84,7 +84,7 @@ final class ShelfTrayStore: ObservableObject {
     static let floatingTrayKey = "shelf.floatingTray.v1"
     static let floatingCopiesFolderName = "FloatingTrayCopies"
     /// A second store can never grow this one past this many entries.
-    static let syncLimit = 200
+    nonisolated static let syncLimit = 200
 
     static func pinnedFoldersKey(forStore key: String) -> String { key + ".pinnedFolders" }
     static func foldersKey(forStore key: String) -> String { key + ".folders" }

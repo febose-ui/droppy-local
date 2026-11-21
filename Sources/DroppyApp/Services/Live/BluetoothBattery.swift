@@ -47,7 +47,7 @@ enum BluetoothBatteryReader {
     /// a charge. Entries without a readable level are skipped, not guessed.
     static func read() -> [BluetoothBattery.Device] {
         var iterator: io_iterator_t = 0
-        guard IOServiceGetMatchingServices(kIOMasterPortDefault, IOServiceMatching(service), &iterator) == kIOReturnSuccess else {
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching(service), &iterator) == kIOReturnSuccess else {
             return []
         }
         defer { IOObjectRelease(iterator) }

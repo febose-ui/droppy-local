@@ -29,7 +29,7 @@ final class BugHuntRegressionTests: XCTestCase {
         defaults.set(true, forKey: "settings.general.trackedFolders")
         defaults.set(folder.path, forKey: SettingsKey.trackedFolderList)
         var received: [URL] = []
-        let watcher = TrackedFolders(defaults: defaults) { received += $0 }
+        let watcher = TrackedFolders(defaults: defaults, onFiles: { received += $0 })
         defer { watcher.stop() }
         watcher.applySettings()
         for _ in 0..<200 where watcher.watchedPaths.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
