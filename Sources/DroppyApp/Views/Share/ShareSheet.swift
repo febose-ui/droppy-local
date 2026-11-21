@@ -1,0 +1,248 @@
+import AppKit
+import SwiftUI
+
+/// One row in the share sheet. Holds a cached size so a snapshot never has to
+/// touch the filesystem or report a size it might not have.
+struct ShareItem: Sendable, Equatable, Identifiable {
+    let url: URL
+    let name: String
+    let size: Int64
+    let isDirectory: Bool
+
+    var id: String { url.absoluteString }
+
+    init(url: URL, name: String, size: Int64, isDirectory: Bool) {
+        self.url = url
+        self.name = name
+        self.size = size
+        self.isDirectory = isDirectory
+    }
+
+    init(url: URL) {
+        self.url = url
+        self.name = url.lastPathComponent
+        let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
+        self.isDirectory = values?.isDirectory ?? false
+        self.size = values?.fileSize.map(Int64.init) ?? 0
+    }
+}
+
+/// The local share sheet: list what was selected, make one zip, copy it, and
+/// offer the native share picker. The hosted row is present but honestly
+/// disabled — it explains what a hosted build would need.
+struct ShareSheet: View {
+    let items: [ShareItem]
+    let uploader: any ShareUploading
+    var onClose: (() -> Void)?
+
+    @State private var progress: ShareProgress?
+    @State private var lastArchive: URL?
+    @State private var status: String?
+    @State private var isBusy = false
+
+    @Environment(\.dismiss) private var dismiss
+
+    init(items: [ShareItem], uploader: any ShareUploading = UnconfiguredShareUploader(), onClose: (() -> Void)? = nil) {
+        self.items = items
+        self.uploader = uploader
+        self.onClose = onClose
+    }
+
+    init(urls: [URL], uploader: any ShareUploading = UnconfiguredShareUploader(), onClose: (() -> Void)? = nil) {
+        self.init(items: urls.map(ShareItem.init(url:)), uploader: uploader, onClose: onClose)
+    }
+
+    /// Deterministic content for offscreen snapshots — fake paths, fixed sizes.
+    static func fixtureItems() -> [ShareItem] {
+        [
+            ShareItem(url: URL(fileURLWithPath: "/Users/ops/Pictures/Harbour.jpg"),
+                      name: "Harbour.jpg", size: 2_400_000, isDirectory: false),
+            ShareItem(url: URL(fileURLWithPath: "/Users/ops/Documents/Notes.pdf"),
+                      name: "Notes.pdf", size: 860_000, isDirectory: false),
+            ShareItem(url: URL(fileURLWithPath: "/Users/ops/Projects/Posters"),
+                      name: "Posters", size: 14_500_000, isDirectory: true),
+        ]
+    }
+
+    static func snapshot(items: [ShareItem] = fixtureItems(),
+                         uploader: any ShareUploading = UnconfiguredShareUploader()) -> ShareSheet {
+        ShareSheet(items: items, uploader: uploader)
+    }
+
+    private var totalSize: Int64 { items.reduce(0) { $0 + $1.size } }
+
+    private var sharePayload: [Any] {
+        if let archive = lastArchive { return [archive as NSURL] }
+        return items.map { $0.url as NSURL }
+    }
+
+    private var statusText: String? {
+        if let status { return status }
+        guard let progress else { return nil }
+        switch progress {
+        case .validating: return "Checking files…"
+        case .zipping: return "Making the zip…"
+        case .copying: return "Copying to clipboard…"
+        case .finished(let url): return "Zipped and copied \(url.lastPathComponent)."
+        case .failed(let message): return message
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            header
+            Divider()
+            if items.isEmpty {
+                EmptyState(icon: "square.and.arrow.up", title: "Nothing selected",
+                           subtitle: "Drop a file on the notch to share it.")
+            } else {
+                ScrollView {
+                    VStack(spacing: 8) { ForEach(items, content: row) }
+                }
+                totalRow
+            }
+            actions
+            if let statusText {
+                Text(statusText)
+                    .font(DroppyUI.font(11))
+                    .foregroundStyle(DroppyUI.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(18)
+        .frame(width: 360, alignment: .leading)
+        .notchSurface(corner: DroppyUI.rPanel)
+    }
+
+    private var header: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Share")
+                    .font(DroppyUI.display(DroppyUI.TextSize.title))
+                    .foregroundStyle(DroppyUI.text)
+                Text("One zip, copied, then send it your way.")
+                    .font(DroppyUI.font(11))
+                    .foregroundStyle(DroppyUI.textSecondary)
+            }
+            Spacer()
+            Button { close() } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 15))
+                    .foregroundStyle(DroppyUI.textSecondary)
+            }
+            .buttonStyle(DroppyPressStyle())
+            .accessibilityLabel("Close")
+        }
+    }
+
+    private func row(_ item: ShareItem) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: item.isDirectory ? "folder.fill" : "doc.fill")
+                .font(.system(size: 16))
+                .foregroundStyle(DroppyUI.accent)
+                .frame(width: 22)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.name)
+                    .font(DroppyUI.font(12, .medium))
+                    .foregroundStyle(DroppyUI.text)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text(item.isDirectory ? "Folder" : "File")
+                    .font(DroppyUI.font(DroppyUI.TextSize.caption))
+                    .foregroundStyle(DroppyUI.textTertiary)
+            }
+            Spacer()
+            Text(ShareSize.formatted(item.size))
+                .font(DroppyUI.number(11))
+                .foregroundStyle(DroppyUI.textSecondary)
+        }
+        .padding(10)
+        .notchSurface()
+    }
+
+    private var totalRow: some View {
+        HStack {
+            Text("\(items.count) item\(items.count == 1 ? "" : "s")")
+                .font(DroppyUI.font(11, .medium))
+                .foregroundStyle(DroppyUI.textSecondary)
+            Spacer()
+            Text(ShareSize.formatted(totalSize))
+                .font(DroppyUI.number(12, .semibold))
+                .foregroundStyle(DroppyUI.text)
+        }
+    }
+
+    private var actions: some View {
+        VStack(spacing: 8) {
+            Button { zipAndCopy() } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "doc.zipper")
+                    Text(items.count > 1 ? "Zip \(items.count) items and copy" : "Zip and copy")
+                }
+                .font(DroppyUI.font(12, .semibold))
+                .frame(maxWidth: .infinity)
+                .frame(height: 30)
+            }
+            .buttonStyle(DroppyPressStyle())
+            .notchSurface(tint: DroppyUI.accent)
+            .disabled(items.isEmpty || isBusy)
+
+            NativeShareButton(items: sharePayload, title: "Share…", isEnabled: !items.isEmpty && !isBusy)
+                .frame(height: 30)
+                .notchSurface()
+
+            // The hosted half: a real hook, but unconfigured here. Tapping it
+            // only reports the honest "Coming later" message — never a link.
+            Button { requestHosted() } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack {
+                        Text(HostedShare.label)
+                            .font(DroppyUI.font(12, .medium))
+                            .foregroundStyle(DroppyUI.text)
+                        Spacer()
+                        Image(systemName: "clock.arrow.circlepath")
+                            .font(.system(size: 12))
+                            .foregroundStyle(DroppyUI.textTertiary)
+                    }
+                    Text(HostedShare.reason)
+                        .font(DroppyUI.font(DroppyUI.TextSize.caption))
+                        .foregroundStyle(DroppyUI.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+            }
+            .buttonStyle(DroppyPressStyle())
+            .notchSurface()
+        }
+    }
+
+    @MainActor
+    private func zipAndCopy() {
+        guard !isBusy, !items.isEmpty else { return }
+        isBusy = true
+        Task {
+            let result = await ShareLinks.zipAndCopy(urls: items.map(\.url)) { progress = $0 }
+            switch result {
+            case .success(let url): lastArchive = url
+            case .failure(let message): status = message
+            }
+            isBusy = false
+        }
+    }
+
+    @MainActor
+    private func requestHosted() {
+        let candidate = lastArchive ?? items.first?.url ?? URL(fileURLWithPath: "/")
+        Task {
+            let result = await ShareLinks.requestHostedLink(archive: candidate, uploader: uploader)
+            status = result.message
+        }
+    }
+
+    @MainActor
+    private func close() {
+        onClose?()
+        dismiss()
+    }
+}
