@@ -2,6 +2,11 @@
 
 ## 2026-11-21 — commercial parity program
 
+### Area 9 — Media
+
+- The player's AirPlay button now opens a real output-device picker; the old route to Sound settings is still there. Lyrics are cached on disk with private permissions and read before the network, and plain lyrics show as timed "Unsynced" lines rather than nothing.
+- YouTube Music in a browser and Spotify's true queue are marked "Coming later" with the reason — there is no public way to read another app's playback metadata here, and a real Spotify queue needs an account.
+
 ### Areas 7–8 — Capture studio and Meetings
 
 - Screenshots now have an **Annotate** action with arrow, box, text, highlight, blur and pixelate, and copy/save/pin always writes to a fresh name. Capture Studio adds area/window capture and MP4 recording with a trim; Screen Recording is asked for only when you press Start, and straight-cut trimming is stated plainly. It is reachable from the Command Center screenshot tile.

@@ -101,11 +101,11 @@ Baseline for the ≤10 % regression gate (from `docs/CHANGELOG.md`, 2026-11-20, 
 
 | Item | Status | Files touched | Final status |
 | --- | --- | --- | --- |
-| YouTube Music in browsers via Now Playing info (honest if unavailable) | MISSING | `Services/NowPlayingService.swift` | |
-| AirPlay / output picker in the player | PARTIAL (AirPlay button exists) | `Views/IslandMusicPanel.swift`, `Services/AudioOutput.swift` | |
-| Spotify "Playing Next" if a public route exists, else stay labelled | PARTIAL (playlist successors only) | `NowPlayingService.swift` | |
-| Offline lyrics cache | PARTIAL (LRCLIB online) | `Services/LyricsService.swift` | |
-| Unsynced-lyrics fallback | MISSING | `LyricsService.swift`, player views | |
+| YouTube Music in browsers via Now Playing info (honest if unavailable) | MISSING | `Services/NowPlayingService.swift` | **LATER** · PR #32 — "Coming later: no public API to read browser playback" |
+| AirPlay / output picker in the player | PARTIAL (AirPlay button exists) | `Views/IslandMusicPanel.swift`, `Services/AudioOutput.swift` | **DONE** · PR #32 |
+| Spotify "Playing Next" if a public route exists, else stay labelled | PARTIAL (playlist successors only) | `NowPlayingService.swift` | **LATER** · PR #32 — true queue needs an account; playlist successors stay labelled |
+| Offline lyrics cache | PARTIAL (LRCLIB online) | `Services/LyricsService.swift` | **DONE** · PR #32 (bounded 0600 cache) |
+| Unsynced-lyrics fallback | MISSING | `LyricsService.swift`, player views | **DONE** · PR #32 ("Unsynced" tag) |
 
 ## Area 10 — Droplets (each toggleable in the store, no code downloads)
 

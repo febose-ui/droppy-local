@@ -49,6 +49,12 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 
 ## Handoff log
 
+### 2026-11-21 — Lead: area 9 merged (PR #32); third install
+- `f1357d9` → PR #32 (merged locally; Actions blocked by billing). Real output picker, bounded 0600 lyrics cache with disk-before-network, unsynced fallback, honest capability labels. 13 new tests.
+- Lead fixes: `LyricsCacheEntry` → `Fetched` conversion and a redundant `let self` in a guard. Warning-free.
+- Debug and release **556 tests, 1 skipped, 0 failures** each; bundle + strict signature + `git diff --check` pass.
+- Nine areas merged, so the installed release was backed up to `backups/2026-11-21-after-9/Droppy Local.app` and reinstalled.
+
 ### 2026-11-21 — Lead: areas 7 and 8 merged (PRs #30, #31)
 - `6decc1e` → PR #30 Capture Studio; `04f9ff5` → PR #31 Meetings. Both merged locally, Actions blocked by billing. Lead wired the recording panel into the Command Center screenshot tile and the call card into the connectivity tile + AppDelegate lifecycle. Lead fixes: SCStreamOutputType/SCWindow/CGContext SDK mismatches, CGRect finiteness, window search by owner name, a renamed AppleScript error key and a tuple/Match conversion. Warning-free.
 - Debug and release **528** (area 7) then **543** (area 8) tests, 1 skipped, 0 failures each; bundle + strict signature + `git diff --check` pass.
