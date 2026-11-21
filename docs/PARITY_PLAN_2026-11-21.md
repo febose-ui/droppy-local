@@ -1,0 +1,189 @@
+# Parity plan — 2026-11-21
+
+Goal: close the feature gaps against commercial Droppy (getdroppy.app) with our own code, names and artwork. Every item below is tracked with a current status and the files it touches. Status is re-checked and written to the **Final status** column after each area merges.
+
+Branch: `feat/parity-2026-11-21`. One PR per numbered area to `main`. Lead holds the single build/test/install lock; 5 Hy4 Flash subagents (`opencode-go/hy4-flash-free`) write code + tests only in disjoint worktrees.
+
+Baseline for the ≤10 % regression gate (from `docs/CHANGELOG.md`, 2026-11-20, installed build):
+
+| Metric | 11-20 baseline |
+| --- | ---: |
+| Island open p95 (opened / first-frame committed, 50 opens) | 11.66 ms / 25.68 ms |
+| Isolated idle CPU (30 min) | 0.0029 % |
+| Isolated idle footprint | 19.83 MiB (+0.44 MiB / 20 min) |
+| Debug + release suite | 434 tests, 1 skipped, 0 failures |
+
+`HAVE` = implemented in source today. `PARTIAL` = some of the item exists but it is fixed, incomplete or unvalidated. `MISSING` = not present. `LATER` = honestly marked Coming later with a reason (dead switches are not allowed). Paths are relative to `Sources/DroppyApp/` unless prefixed.
+
+---
+
+## Area 1 — Widget home (editable layout)
+
+| Item | Status | Files touched | Final status |
+| --- | --- | --- | --- |
+| Editable Home layout: add / remove / reorder, up to 4 widgets per page | MISSING (fixed grid today) | `Views/IslandHomeOverview.swift`, new `Models/HomeWidgetLayout.swift`, new `Services/HomeLayoutStore.swift`, `DroppyStore` | |
+| Favorites bar | MISSING | `Views/IslandHomeOverview.swift`, new layout model | |
+| Existing tiles become widgets (Schedule, Homework, Agents, Notes, Clips, Mac stats) | HAVE (tiles exist, fixed) | `Views/IslandHomeOverview.swift` | |
+| Layout persists; migrate old users to the same tiles they had | MISSING | new `HomeLayoutStore.swift`, `DroppyStore` migration, new `HomeLayoutTests.swift` | |
+
+## Area 2 — Launcher (our own name, "Thunderstorm"-style)
+
+| Item | Status | Files touched | Final status |
+| --- | --- | --- | --- |
+| Global Option–Space Spotlight-like panel | MISSING | new `Launcher/LauncherPanel.swift`, `Services/HotKeyCenter.swift` | |
+| Search apps, files (NSMetadataQuery), Settings panes, Clips, snippets, open windows | MISSING | new `Services/Launcher/LauncherSources.swift`, new `WindowList` reuse | |
+| Inline calculator | MISSING | new `Services/Launcher/LauncherEvaluator.swift` | |
+| Unit + currency conversion (currency online only, clearly labelled) | MISSING | new `Services/Launcher/ConversionService.swift` | |
+| Keyboard-first, <50 ms query p95 on fixtures | MISSING | new `Tests/.../LauncherTests.swift` | |
+| Configurable hotkey; conflict with Option–Space explained in Settings | MISSING | `Services/ShortcutCenter.swift`, `Views/Settings/*`, new tests | |
+
+## Area 3 — File Transform
+
+| Item | Status | Files touched | Final status |
+| --- | --- | --- | --- |
+| Zip / unzip: zip + tar natively; 7z / RAR labelled when no tool is bundled | MISSING | new `Services/Transform/ArchiveService.swift` | |
+| Compress image / video to a target size | PARTIAL (conversion exists) | `Services/FileActions.swift`, new `Services/Transform/MediaCompress.swift` | |
+| Resize / rotate | MISSING | new `Services/Transform/ImageTransform.swift` | |
+| Trim video | MISSING | new `Services/Transform/VideoTransform.swift` | |
+| Make GIF | MISSING | new `Services/Transform/GifMaker.swift` | |
+| PDF combine / split / compress (PDFKit) | MISSING | new `Services/Transform/PdfTransform.swift` | |
+| Strip metadata | MISSING | new `Services/Transform/MetadataStripper.swift` | |
+| Remove background (Vision foreground mask, macOS 14+) | MISSING | new `Services/Transform/BackgroundRemover.swift` | |
+| Quick Action tiles + Transform sheet, originals kept by default, progress | PARTIAL | `Views/Basket/QuickActionsBar.swift`, new `Views/Transform/TransformSheet.swift`, new tests | |
+
+## Area 4 — Tray upgrades
+
+| Item | Status | Files touched | Final status |
+| --- | --- | --- | --- |
+| Pin items so they survive auto-cleanup | PARTIAL (retention logic exists, no pin) | `Views/Shelf/ShelfTrayStore.swift`, `Views/Shelf/TrayFileTile.swift` | |
+| Retention menu in Shelf settings | PARTIAL | `Views/Settings/*`, `ShelfTrayStore.swift`, settings key registry | |
+| New folder / gather into folder; folder drops; pinned folders | PARTIAL (folder drops accepted) | `ShelfTrayStore.swift`, `TrayFileTile.swift` | |
+| Optional island ⇄ floating-tray sync setting | MISSING | new setting key, `ShelfTrayStore.swift`, new tests | |
+| Tracked folders can feed the tray; ignore in-progress downloads | PARTIAL (downloads already ignored) | `Services/TrackedFolders.swift`, `ShelfTrayStore.swift` | |
+
+## Area 5 — Live activities
+
+| Item | Status | Files touched | Final status |
+| --- | --- | --- | --- |
+| Download-landed card (file, size, destination) | MISSING | `Services/LiveActivityCenter.swift`, new `Services/DownloadObserver.swift` | |
+| AirPods / Bluetooth battery ring (public IOBluetooth / IOKit only) | PARTIAL (BT audio exists, no battery) | new `Services/BluetoothBattery.swift`, `LiveActivityCenter.swift` | |
+| Keyboard-brightness HUD | LATER — public brightness readout is unavailable; only private APIs work, so it will be marked Coming later with that reason | new `Services/BrightnessReader.swift` (labelled), `LiveActivityCenter.swift` | |
+| Screen-recording indicator card with stop control where public API allows | MISSING | new `Services/RecordingIndicator.swift`, `LiveActivityCenter.swift` | |
+| Wi-Fi network name (Location permission; honest if denied) | MISSING | new `Services/WifiReader.swift`, `LiveActivityCenter.swift`, Settings permission prompt | |
+| Multi-activity layout: primary seat + side pills | PARTIAL | `Views/IslandCompactPill.swift`, `LiveActivityCenter.swift` | |
+
+## Area 6 — Command Center
+
+| Item | Status | Files touched | Final status |
+| --- | --- | --- | --- |
+| Menu-bar popup as a tile board with several layouts and pages | MISSING | `Views/MenuBarPopupView.swift`, new `Views/CommandCenter/*` | |
+| Tiles: playback, Stay Awake, Wi-Fi/BT status, brightness, volume/output, screenshot, launcher, timers | PARTIAL (sound toggle + shortcut today) | `MenuBarPopupView.swift`, new tiles, existing services | |
+
+## Area 7 — Capture studio
+
+| Item | Status | Files touched | Final status |
+| --- | --- | --- | --- |
+| Area / window capture (ScreenCaptureKit) | PARTIAL (screenshot HUD exists) | `Services/ScreenshotMonitorService.swift`, new `Services/Capture/CaptureService.swift` | |
+| Markup: arrow, box, text, highlight | MISSING | new `Views/Capture/MarkupCanvas.swift` | |
+| Blur / pixelate | MISSING | new `Views/Capture/MarkupCanvas.swift` | |
+| Copy / save / pin | PARTIAL | screenshot HUD, `Services/ClipboardService.swift` | |
+| Screen recording to MP4 with trim | MISSING | new `Services/Capture/ScreenRecorder.swift`, `Views/Capture/*` | |
+
+## Area 8 — Meetings
+
+| Item | Status | Files touched | Final status |
+| --- | --- | --- | --- |
+| In-call controls (mute / camera / share / leave) via the app's own shortcuts or AppleScript for Zoom, Teams, browser Meet | MISSING | new `Services/Meetings/CallControls.swift`, `Services/MeetingLinks.swift` | |
+| Detect the active call | MISSING | new `Services/Meetings/CallDetector.swift` | |
+| Label any app or control that cannot be driven | MISSING | new `Views/Meetings/CallCard.swift` | |
+
+## Area 9 — Media
+
+| Item | Status | Files touched | Final status |
+| --- | --- | --- | --- |
+| YouTube Music in browsers via Now Playing info (honest if unavailable) | MISSING | `Services/NowPlayingService.swift` | |
+| AirPlay / output picker in the player | PARTIAL (AirPlay button exists) | `Views/IslandMusicPanel.swift`, `Services/AudioOutput.swift` | |
+| Spotify "Playing Next" if a public route exists, else stay labelled | PARTIAL (playlist successors only) | `NowPlayingService.swift` | |
+| Offline lyrics cache | PARTIAL (LRCLIB online) | `Services/LyricsService.swift` | |
+| Unsynced-lyrics fallback | MISSING | `LyricsService.swift`, player views | |
+
+## Area 10 — Droplets (each toggleable in the store, no code downloads)
+
+| Item | Status | Files touched | Final status |
+| --- | --- | --- | --- |
+| Pomodoro / timer with island countdown | PARTIAL (TimerService exists) | new `Services/Droplets/TimerDroplet.swift`, `TimerService` | |
+| Weather (Open-Meteo, no key, location opt-in) | MISSING | new `Services/Droplets/WeatherService.swift` | |
+| Calculator | MISSING | new `Services/Droplets/CalculatorDroplet.swift` | |
+| Window Snap (Accessibility API, edge drag + shortcuts) | MISSING | new `Services/Droplets/WindowSnap.swift` | |
+| Voice Transcribe (on-device Speech) | MISSING | new `Services/Droplets/VoiceTranscribe.swift` | |
+| Action Ring (hold shortcut → radial menu) | MISSING | new `Services/Droplets/ActionRing.swift` | |
+| Emoji Picker | MISSING | new `Views/Droplets/EmojiPicker.swift` | |
+| Quick Translate (on-device Translation framework, else labelled) | MISSING | new `Services/Droplets/TranslateDroplet.swift` | |
+| Camera mirror preview | MISSING | new `Views/Droplets/CameraMirror.swift` | |
+| Breather (break reminders) | MISSING | new `Services/Droplets/Breather.swift` | |
+| Batteries (Mac + Bluetooth devices) | PARTIAL (Mac battery exists) | new `Services/Droplets/BatteriesDroplet.swift` | |
+| Teleprompter | MISSING | new `Views/Droplets/Teleprompter.swift` | |
+| Text Capture for screen regions and PDFs (Vision) | PARTIAL (OCR exists) | new `Services/Droplets/TextCapture.swift` | |
+| Obsidian (open vault notes / quick-append, owner-picked path, read/write only inside it) | MISSING | new `Services/Droplets/ObsidianDroplet.swift` | |
+| Cleaner (caches + Trash size, delete only after confirmation, never system files) | MISSING | new `Services/Droplets/CleanerDroplet.swift` | |
+| Toggleable in the store | PARTIAL | Droplet Store catalog, `DropletItem` availability | |
+
+## Area 11 — Integrations
+
+| Item | Status | Files touched | Final status |
+| --- | --- | --- | --- |
+| Finder Services ("Send to Droppy Local tray") | MISSING | Info.plist (NSServices), `AppDelegate.swift`, new `Services/Integrations/ServiceProvider.swift` | |
+| Alfred / Shortcuts-friendly URL scheme | MISSING | Info.plist (CFBundleURLTypes), `AppDelegate.swift`, new tests | |
+| Local MCP server (stdio + loopback, opt-in, off by default, notch approval for writes) | MISSING | new `Services/MCP/*`, `Services/Agents/AgentHub.swift`, new tests | |
+
+## Area 12 — Clipboard
+
+| Item | Status | Files touched | Final status |
+| --- | --- | --- | --- |
+| Rich text (RTF / HTML) capture and paste | MISSING | `Services/ClipboardService.swift`, `Services/ClipboardCaptureReader.swift`, item model | |
+| Real Maccy importer (read-only export/DB, owner-picked file) | MISSING | new `Services/Clipboard/ClipImporters.swift`, `Views/Settings/*` | |
+| Real Raycast importer (read-only export/DB, owner-picked file) | MISSING | new `Services/Clipboard/ClipImporters.swift`, `Views/Settings/*` | |
+| Optional at-rest encryption with a Keychain-held key | MISSING | new `Services/Clipboard/ClipboardEncryption.swift`, Settings, new tests | |
+
+## Area 13 — Localization (as far as honestly possible)
+
+| Item | Status | Files touched | Final status |
+| --- | --- | --- | --- |
+| String Catalog | MISSING | new `Resources/Localizable.xcstrings`, all user-facing views | |
+| English complete | HAVE (inline today) | all views | |
+| Portuguese complete | MISSING | new `Localizable.xcstrings` | |
+| Other languages only if complete and correct | MISSING (none shipped) | `Localizable.xcstrings` | |
+
+## Area 14 — Cloud share links (local half only)
+
+| Item | Status | Files touched | Final status |
+| --- | --- | --- | --- |
+| Share sheet that zips and copies files; hooks for a future uploader | MISSING | new `Services/Share/ShareLinks.swift`, file actions | |
+| Hosted part labelled "Coming later" with the reason (no server / account) | MISSING | new share UI label | |
+
+---
+
+## Skipped on purpose — mark "Coming later" with the reason
+
+| Item | Reason |
+| --- | --- |
+| Lock-screen widgets | Requires private SkyLight APIs. |
+| PROLED camera wrapping | No hardware to test against. |
+| Signed auto-updates / notarization | Needs the owner's Developer ID and notarization credentials. |
+| Paid third-party droplets (Sales, Plane, OpenRouter, Pixpaw, CleanMyMac, Devly, Xcode Builds) | Outside scope unless trivial. |
+
+## Out of scope by owner decision (2026-11-21) — do not start, do not add catalog rows
+
+| Item | Reason |
+| --- | --- |
+| iPhone app | Owner decision. |
+| Droppy Sync / Beam | Owner decision. |
+| Notification banners / inline reply from the notch | Owner decision. |
+
+## Permission policy
+
+Accessibility, Screen Recording, Location, Speech and Bluetooth are requested **only** when the owner turns the relevant feature on, with a clear explanation. Nothing auto-enables them. Where a public API cannot do the job, the UI says "Coming later" with the reason instead of showing a dead switch.
+
+## Per-area acceptance gate
+
+Build, unit tests for logic, and a live check on a release build (empty states, huge inputs, rapid toggling, sleep/wake, external display, relaunch mid-action). Then: `swift test` (debug + release), `scripts/bundle.sh`, `codesign --verify --deep --strict`, `git diff --check`. Idle RAM/CPU and island-open p95 must not regress more than 10 % from the 11-20 baseline above. One PR per area to `main`; GitHub Actions is blocked by billing, so merge on local checks. Update `CHANGELOG.md`, `docs/droplet-features.md` and the board after each merge. Install (with a dated backup) after every 3 merged areas and at the end.

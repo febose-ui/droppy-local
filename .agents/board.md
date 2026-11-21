@@ -34,6 +34,7 @@
 
 | Agent | Claimed at | Files | Work |
 | --- | --- | --- | --- |
+| Lead + 5 Hy4 Flash subagents (`opencode-go/hy4-flash-free`) | 2026-11-21 | All areas 1–14; see `docs/PARITY_PLAN_2026-11-21.md` | Commercial-parity program. Subagents write code+tests only in worktrees with disjoint files; lead reviews, builds/tests sequentially, commits, opens one PR per area, installs every 3 areas. Board updated after each merge. |
 
 ## Step 2 feature plan (2026-11-18, written before implementation)
 
