@@ -49,6 +49,12 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 
 ## Handoff log
 
+### 2026-11-21 — Lead: area 6 merged (PR #28); second install
+- `57d66ff` → PR #28 (merged locally; Actions blocked by billing). Menu-bar tile board with layouts/pages and honest tile labels; wired the launcher notification to Pulse in AppDelegate. 14 new tests.
+- Lead fixes: a parameter shadowing the `CommandCenterPage` type, deprecated `kIOMasterPortDefault` (area 5), and two trailing-closure warnings from the area 4 reorder. Builds are warning-free again.
+- Debug and release **512 tests, 1 skipped, 0 failures** each, zero warnings; bundle + strict signature + `git diff --check` pass.
+- Six areas merged, so the installed release was backed up to `backups/2026-11-21-after-6/Droppy Local.app` (a new folder; the earlier backup stays) and reinstalled.
+
 ### 2026-11-21 — Lead: area 5 merged (PR #27)
 - `be2db84` → PR #27 (merged locally; Actions blocked by billing). Opt-in download/Bluetooth/recording/Wi-Fi activities, primary + side-pill rail, 10 new tests, `NSLocationWhenInUseUsageDescription` added.
 - Lead fixes: missing `SystemConfiguration.CaptiveNetwork` import, iOS-only `authorizedWhenInUse` and changed `CNCopySupportedInterfaces` return type in the Wi-Fi reader; and a regression where the new priority queue stopped a second same-poll approval from becoming `current` — `current` is now the just-posted activity while the rail keeps its priority order. No test skipped/deleted/loosened.

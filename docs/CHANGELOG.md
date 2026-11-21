@@ -2,6 +2,11 @@
 
 ## 2026-11-21 — commercial parity program
 
+### Area 6 — Command Center
+
+- The menu-bar popup is now a tile board with three layouts and three pages. Tiles control playback and Stay Awake, show the real sound output and screenshot state, read display brightness, and open Pulse. Bluetooth status, adjusting brightness and timers say plainly why they cannot do more in this build rather than showing switches that do nothing.
+- The Pulse tile opens the launcher when it is on, and otherwise points to Settings › Shortcuts.
+
 ### Area 5 — Live activities
 
 - The closed notch can now show a landed download (file, size, destination), paired-device battery levels from public IOKit, a screen-recording indicator, and the Wi-Fi network name — each an opt-in switch in Settings › Live Activities. Wi-Fi asks for Location only when you turn it on, and says "Location access needed" if access is denied. Recording detection uses public signals and never offers to stop another app's capture.

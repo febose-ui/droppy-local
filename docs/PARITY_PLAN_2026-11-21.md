@@ -76,8 +76,8 @@ Baseline for the ≤10 % regression gate (from `docs/CHANGELOG.md`, 2026-11-20, 
 
 | Item | Status | Files touched | Final status |
 | --- | --- | --- | --- |
-| Menu-bar popup as a tile board with several layouts and pages | MISSING | `Views/MenuBarPopupView.swift`, new `Views/CommandCenter/*` | |
-| Tiles: playback, Stay Awake, Wi-Fi/BT status, brightness, volume/output, screenshot, launcher, timers | PARTIAL (sound toggle + shortcut today) | `MenuBarPopupView.swift`, new tiles, existing services | |
+| Menu-bar popup as a tile board with several layouts and pages | MISSING | `Views/MenuBarPopupView.swift`, new `Views/CommandCenter/*` | **DONE** · PR #28 (list/grid/focus × playback/system/tools) |
+| Tiles: playback, Stay Awake, Wi-Fi/BT status, brightness, volume/output, screenshot, launcher, timers | PARTIAL (sound toggle + shortcut today) | `MenuBarPopupView.swift`, new tiles, existing services | **DONE** · PR #28 (BT/brightness/timers honestly labelled) |
 
 ## Area 7 — Capture studio
 
