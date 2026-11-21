@@ -365,9 +365,11 @@ final class BasketController {
 
 struct BasketView: View {
     @ObservedObject var model: BasketModel
+    @ObservedObject private var l10n = L10n.shared
 
     var body: some View {
         BasketContent(model: model, store: model.store)
+            .id(l10n.revision)
     }
 }
 

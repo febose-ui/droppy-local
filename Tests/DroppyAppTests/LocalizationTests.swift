@@ -1,10 +1,12 @@
 import Foundation
 import XCTest
 
-/// The String Catalog is a shipped resource. These tests open the file from
-/// the source tree (the test bundle does not re-bundle app resources) and check
-/// that every key we claim to translate really has a human Portuguese value,
-/// matching placeholders and the unchanged product name.
+/// The String Catalog is a shipped resource, resolved at runtime by `L10n`
+/// (SwiftPM `.process` leaves it as raw JSON, so `String(localized:)` cannot
+/// reach it). These tests open the file from the source tree and check that
+/// every key has a human European-Portuguese (pt-PT) value, that placeholders
+/// and the product name survive, and that no view hard-codes a user-facing
+/// string literal outside the allow-list.
 final class LocalizationTests: XCTestCase {
     private struct Catalog: Decodable {
         let sourceLanguage: String
@@ -25,13 +27,23 @@ final class LocalizationTests: XCTestCase {
         let value: String
     }
 
+    private static let repoRoot = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent()   // DroppyAppTests
+        .deletingLastPathComponent()   // Tests
+    private static let catalogURL = repoRoot
+        .appendingPathComponent("Sources/DroppyApp/Resources/Localizable.xcstrings")
+    private static let sourcesURL = repoRoot.appendingPathComponent("Sources/DroppyApp")
+
     private func loadCatalog() throws -> Catalog {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()   // DroppyAppTests
-            .deletingLastPathComponent()   // Tests
-            .deletingLastPathComponent()   // repo root
-            .appendingPathComponent("Sources/DroppyApp/Resources/Localizable.xcstrings")
-        return try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: url))
+        try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: Self.catalogURL))
+    }
+
+    /// Proper nouns and non-words that may stay as literals — one per line.
+    private func allowList() throws -> Set<String> {
+        let url = Self.repoRoot.appendingPathComponent("Tests/DroppyAppTests/localization-allowlist.txt")
+        let text = try String(contentsOf: url, encoding: .utf8)
+        return Set(text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !$0.hasPrefix("#") })
     }
 
     func testCatalogHasEnglishSourceAndCurrentVersion() throws {
@@ -41,32 +53,106 @@ final class LocalizationTests: XCTestCase {
         XCTAssertGreaterThan(catalog.strings.count, 40)
     }
 
-    func testEveryKeyHasATranslatedPortugueseValue() throws {
+    func testEveryEnglishKeyHasAEuropeanPortugueseValue() throws {
         let catalog = try loadCatalog()
         for (key, entry) in catalog.strings {
-            guard let pt = entry.localizations["pt"] else {
-                return XCTFail("Missing Portuguese for key: \(key)")
+            guard let pt = entry.localizations["pt-PT"] else {
+                XCTFail("Missing pt-PT for key: \(key)")
+                continue
             }
             XCTAssertEqual(pt.stringUnit.state, "translated", "key: \(key)")
-            XCTAssertFalse(pt.stringUnit.value.isEmpty, "empty pt value for key: \(key)")
+            XCTAssertFalse(pt.stringUnit.value.isEmpty, "empty pt-PT value for key: \(key)")
+        }
+    }
+
+    /// The locale is European Portuguese, never generic or Brazilian.
+    func testCatalogUsesPtPTNotGenericPt() throws {
+        let catalog = try loadCatalog()
+        for (key, entry) in catalog.strings {
+            XCTAssertNil(entry.localizations["pt"], "key uses pt, not pt-PT: \(key)")
+            XCTAssertNil(entry.localizations["pt-BR"], "key uses pt-BR, not pt-PT: \(key)")
         }
     }
 
     func testPortugueseKeepsInterpolationPlaceholders() throws {
         let catalog = try loadCatalog()
+        let token = try NSRegularExpression(pattern: "%[0-9]*\\$?[@dfu]", options: [])
         for (key, entry) in catalog.strings {
-            let pt = entry.localizations["pt"]?.stringUnit.value ?? ""
-            let enPlaceholders = key.components(separatedBy: "%").dropFirst().compactMap { $0.first }
-            let ptPlaceholders = pt.components(separatedBy: "%").dropFirst().compactMap { $0.first }
-            XCTAssertEqual(enPlaceholders, ptPlaceholders, "placeholder mismatch for key: \(key)")
+            guard let pt = entry.localizations["pt-PT"] else { continue }
+            let enTokens = token.matches(in: key, range: NSRange(key.startIndex..., in: key))
+                .compactMap { Range($0.range, in: key).map { String(key[$0]) } }.sorted()
+            let ptValue = pt.stringUnit.value
+            let ptTokens = token.matches(in: ptValue, range: NSRange(ptValue.startIndex..., in: ptValue))
+                .compactMap { Range($0.range, in: ptValue).map { String(ptValue[$0]) } }.sorted()
+            XCTAssertEqual(enTokens, ptTokens, "placeholder mismatch for key: \(key)")
         }
     }
 
-    func testProductNameIsUnchanged() throws {
+    /// Proper nouns survive translation; "Droppy" appears in every pt-PT value
+    /// whose English key names the product.
+    func testProductNameSurvivesTranslation() throws {
         let catalog = try loadCatalog()
         for (key, entry) in catalog.strings where key.contains("Droppy") {
-            XCTAssertEqual(entry.localizations["pt"]?.stringUnit.value, key,
-                           "the product name must not be translated: \(key)")
+            guard let pt = entry.localizations["pt-PT"] else { continue }
+            XCTAssertTrue(pt.stringUnit.value.contains("Droppy"), "product name dropped in: \(key)")
         }
+    }
+
+    /// `L10n` resolves the shipped catalog: pt-PT value under override, English
+    /// fallback on the key, never blank.
+    func testResolverServesCatalogAndFallsBack() throws {
+        let catalog = try loadCatalog()
+        let someKey = try XCTUnwrap(catalog.strings.first(where: { $0.value.localizations["pt-PT"] != nil }).key)
+        let ptValue = catalog.strings[someKey]!.localizations["pt-PT"]!.stringUnit.value
+        L10n.applyOverride("pt-PT")
+        XCTAssertEqual(L10n.s(someKey), ptValue)
+        XCTAssertEqual(L10n.s("a key that is not in the catalog"), "a key that is not in the catalog")
+        L10n.applyOverride("en")
+        XCTAssertEqual(L10n.s(someKey), someKey)
+        L10n.applyOverride(nil)
+    }
+
+    /// Language codes normalize to the shipped "pt-PT".
+    func testLocaleNormalization() {
+        XCTAssertEqual(L10n.normalize("pt"), "pt-PT")
+        XCTAssertEqual(L10n.normalize("pt_PT"), "pt-PT")
+        XCTAssertEqual(L10n.normalize("en"), "en")
+        XCTAssertNil(L10n.normalize(nil))
+        XCTAssertNil(L10n.normalize(""))
+    }
+
+    /// A view must not hard-code a user-facing string literal. Matches literals
+    /// passed as the first argument of a visible control, or to `title:`,
+    /// `help:`, `subtitle:`, `prompt:`, `messageText`, notification
+    /// `title`/`body`, and the common display modifiers. Allow-listed proper
+    /// nouns and letter-free symbols (like "⌘" or "%") are exempt; the
+    /// deliberate bypass is `Text(verbatim:)` / `L10n.s`.
+    func testNoHardCodedUserFacingLiteralsInViews() throws {
+        let allowed = try allowList()
+        let patterns = [
+            #"\b(Text|Label|Button|Toggle|Menu|Picker|CapsText|CapsLabel|SSection|SRow|SCheck|SMenu|SMenuRow|SLinkRow|SButtonRow|SToast|TextField|SecureField|ProgressView|IslandNavItem|MenuItem|SStat|SPageHeader|SBadgeRow|SNote)\s*\(\s*"([^"\\]+)""#,
+            #"(title|help|subtitle|prompt|messageText|informativeText|placeholder|header):\s*"([^"\\]+)""#,
+            #"\.(navigationTitle|accessibilityLabel|help|badge|accessibilityHint|accessibilityValue)\s*\(\s*"([^"\\]+)"#,
+        ]
+        let regexes = try patterns.map { try NSRegularExpression(pattern: $0) }
+        var violations: [String] = []
+        let enumerator = FileManager.default.enumerator(at: Self.sourcesURL, includingPropertiesForKeys: nil)!
+        for case let file as URL in enumerator where file.pathExtension == "swift" {
+            // L10n is the resolver itself; snapshot fixtures are never seen by users.
+            if file.lastPathComponent == "L10n.swift" { continue }
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for regex in regexes {
+                for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+                    guard let range = Range(match.range(at: 2), in: text) else { continue }
+                    let literal = String(text[range])
+                    if allowed.contains(literal) { continue }
+                    if !literal.contains(where: { $0.isLetter }) { continue }
+                    violations.append("\(file.lastPathComponent): \"\(literal)\"")
+                }
+            }
+        }
+        XCTAssertTrue(violations.isEmpty,
+            "hard-coded user-facing literals (route through L10n or add to localization-allowlist.txt):\n"
+            + violations.sorted().joined(separator: "\n"))
     }
 }

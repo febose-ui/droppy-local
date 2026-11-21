@@ -67,6 +67,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ownsSharedState = true
 
         NSApp.setActivationPolicy(.accessory)
+        // Re-assert the stored language override (writes AppleLanguages in our
+        // defaults domain) before any view draws.
+        L10n.applyOverride(UserDefaults.droppy.string(forKey: SettingsKey.language))
         let startupBegan = ProcessInfo.processInfo.systemUptime
         let menuBegan = startupBegan
         setupMainMenu()

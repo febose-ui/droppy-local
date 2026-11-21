@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct SettingsRootView: View {
+    /// Re-render trigger when the app language changes.
+    @ObservedObject private var l10n = L10n.shared
     @ObservedObject var model: SettingsModel
     @ObservedObject var store: DroppyStore
     let version: String
@@ -60,10 +62,11 @@ struct SettingsRootView: View {
                     }
                 }
         }
-        .searchable(text: $model.search, placement: .sidebar, prompt: "Search settings")
+        .searchable(text: $model.search, placement: .sidebar, prompt: L10n.s("Search settings"))
         .sheet(item: $model.shortcutSheet) { ShortcutsSheet(group: $0) }
         .environmentObject(model)
         .preferredColorScheme(.dark)
+        .id(l10n.revision)
     }
 
     private var title: String {

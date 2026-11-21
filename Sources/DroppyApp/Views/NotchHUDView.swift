@@ -3,6 +3,9 @@ import SwiftUI
 /// A notch-first island: a pill that hugs the camera housing and a small panel
 /// that opens just beneath it. Agents, schedule, notes, music and clips — no app window.
 struct NotchHUDView: View {
+    /// Re-render trigger when the app language changes.
+    @ObservedObject private var l10n = L10n.shared
+
     /// Declaration order is pager order. Agents leads, ahead of the shelf.
     enum Tab: String, CaseIterable, Identifiable {
         case agents
@@ -119,6 +122,7 @@ struct NotchHUDView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .id(l10n.revision)
         .onPreferenceChange(NotchContentHeightKey.self) { height in
             guard height > 0 else { return }
             onContentHeight?(height)

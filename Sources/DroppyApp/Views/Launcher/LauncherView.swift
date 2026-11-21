@@ -5,6 +5,7 @@ import SwiftUI
 /// reachable without the pointer; every row has a real activation behind it.
 struct LauncherView: View {
     @ObservedObject var center: LauncherCenter
+    @ObservedObject private var l10n = L10n.shared
     @FocusState private var isSearching: Bool
 
     var body: some View {
@@ -18,6 +19,7 @@ struct LauncherView: View {
             results
             footer
         }
+        .id(l10n.revision)
         .frame(width: 640, height: 460)
         .background(Color(hex: "#0B0B0E"))
         .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))

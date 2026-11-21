@@ -208,6 +208,8 @@ enum SettingsKey {
     static let trackedFolderList = "settings.general.trackedFolderList"
     static let clipboardMenuBar = "settings.clipboard.locationMenuBar"
     static let clipboardShelfMenu = "settings.clipboard.locationShelf"
+    /// In-app language override: "en", "pt-PT", or unset for system.
+    static let language = "settings.language"
 
     /// The `settings.*` key a row stores under. Rows take either the full key or
     /// the short name, so a key is never prefixed twice.

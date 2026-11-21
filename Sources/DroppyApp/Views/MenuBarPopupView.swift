@@ -14,6 +14,7 @@ struct MenuBarPopupView: View {
     @ObservedObject var displays: DisplaySummary
     @ObservedObject private var shortcuts = ShortcutCenter.shared
     @ObservedObject private var stats = SystemStatsService.shared
+    @ObservedObject private var l10n = L10n.shared
     let onShowNotch: () -> Void
     let onQuit: () -> Void
     var onOpenSettings: () -> Void = {}
@@ -28,6 +29,7 @@ struct MenuBarPopupView: View {
         }
         .buttonStyle(DroppyPressStyle())
         .foregroundStyle(DroppyUI.text)
+        .id(l10n.revision)
         .padding(14)
         .frame(width: 360)
         .background {

@@ -1,141 +1,456 @@
 {
-  "sourceLanguage" : "en",
-  "strings" : {
-    "Add" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Adicionar" } } }
+  "sourceLanguage": "en",
+  "strings": {
+    "A little space for your day.": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um pequeno espaço para o teu dia."
+          }
+        }
+      }
     },
-    "Agents" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Agentes" } } }
+    "Add": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar"
+          }
+        }
+      }
     },
-    "Allow" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Permitir" } } }
+    "Agents": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agentes"
+          }
+        }
+      }
     },
-    "Always" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Sempre" } } }
+    "Allow": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir"
+          }
+        }
+      }
     },
-    "Basket" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Cesto" } } }
+    "Always": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sempre"
+          }
+        }
+      }
     },
-    "Cancel" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Cancelar" } } }
+    "Basket": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cesto"
+          }
+        }
+      }
     },
-    "Clear" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Limpar" } } }
+    "Cancel": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar"
+          }
+        }
+      }
     },
-    "Clips" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Clipes" } } }
+    "Clear": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpar"
+          }
+        }
+      }
     },
-    "Close" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Fechar" } } }
+    "Clips": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clipes"
+          }
+        }
+      }
     },
-    "Copy" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Copiar" } } }
+    "Close": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar"
+          }
+        }
+      }
     },
-    "Deny" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Negar" } } }
+    "Coming later": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brevemente"
+          }
+        }
+      }
     },
-    "Done" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Concluído" } } }
+    "Copy": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar"
+          }
+        }
+      }
     },
-    "Edit" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Editar" } } }
+    "Deny": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Negar"
+          }
+        }
+      }
     },
-    "General" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Geral" } } }
+    "Done": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Concluído"
+          }
+        }
+      }
     },
-    "Home" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Início" } } }
+    "Droplets": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pequenas funções"
+          }
+        }
+      }
     },
-    "Homework" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Trabalhos de casa" } } }
+    "Edit": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar"
+          }
+        }
+      }
     },
-    "Integrations" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Integrações" } } }
+    "Encrypt history": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encriptar histórico"
+          }
+        }
+      }
     },
-    "Live Activities" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Atividades ao vivo" } } }
+    "General": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geral"
+          }
+        }
+      }
     },
-    "Local Account" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Conta local" } } }
+    "Home": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Início"
+          }
+        }
+      }
     },
-    "Notes" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Notas" } } }
+    "Homework": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabalhos de casa"
+          }
+        }
+      }
     },
-    "Open" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Abrir" } } }
+    "Integrations": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Integrações"
+          }
+        }
+      }
     },
-    "Open island" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Abrir ilha" } } }
+    "Live Activities": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atividades ao vivo"
+          }
+        }
+      }
     },
-    "Open settings" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Abrir definições" } } }
+    "Local Account": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conta local"
+          }
+        }
+      }
     },
-    "Permissions" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Permissões" } } }
+    "No call detected": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma chamada detetada"
+          }
+        }
+      }
     },
-    "Quit" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Sair" } } }
+    "No output devices found": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum dispositivo de saída encontrado"
+          }
+        }
+      }
     },
-    "Remove" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Remover" } } }
+    "Notes": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notas"
+          }
+        }
+      }
     },
-    "Save" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Guardar" } } }
+    "Nothing running": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada em execução"
+          }
+        }
+      }
     },
-    "Schedule" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Horário" } } }
+    "Open": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir"
+          }
+        }
+      }
     },
-    "Settings" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Definições" } } }
+    "Open island": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir ilha"
+          }
+        }
+      }
     },
-    "Settings…" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Definições…" } } }
+    "Open settings": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir definições"
+          }
+        }
+      }
     },
-    "Shortcuts" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Atalhos" } } }
+    "Permissions": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permissões"
+          }
+        }
+      }
     },
-    "Shelf" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Prateleira" } } }
+    "Quit": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sair"
+          }
+        }
+      }
     },
-    "Stop" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Parar" } } }
+    "Remove": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover"
+          }
+        }
+      }
     },
-    "Timer" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Temporizador" } } }
+    "Save": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar"
+          }
+        }
+      }
     },
-    "Try again" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Tentar novamente" } } }
+    "Schedule": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horário"
+          }
+        }
+      }
     },
-    "Weather" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Tempo" } } }
+    "Search": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pesquisar"
+          }
+        }
+      }
     },
-    "Your island" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "A tua ilha" } } }
+    "Settings": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Definições"
+          }
+        }
+      }
     },
-    "A little space for your day." : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Um pequeno espaço para o teu dia." } } }
+    "Settings…": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Definições…"
+          }
+        }
+      }
     },
-    "Coming later" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Brevemente" } } }
+    "Shelf": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prateleira"
+          }
+        }
+      }
     },
-    "Droplets" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Pequenas funções" } } }
+    "Shortcuts": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atalhos"
+          }
+        }
+      }
     },
-    "Encrypt history" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Encriptar histórico" } } }
+    "Stop": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parar"
+          }
+        }
+      }
     },
-    "No call detected" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Nenhuma chamada detetada" } } }
+    "Timer": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporizador"
+          }
+        }
+      }
     },
-    "No output devices found" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Nenhum dispositivo de saída encontrado" } } }
+    "Try again": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tentar novamente"
+          }
+        }
+      }
     },
-    "Nothing running" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Nada em execução" } } }
+    "Weather": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tempo"
+          }
+        }
+      }
     },
-    "Search" : {
-      "localizations" : { "pt" : { "stringUnit" : { "state" : "translated", "value" : "Pesquisar" } } }
+    "Your island": {
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tua ilha"
+          }
+        }
+      }
     }
   },
-  "version" : "1"
+  "version": "1"
 }

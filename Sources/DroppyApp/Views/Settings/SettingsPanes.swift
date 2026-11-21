@@ -27,6 +27,13 @@ struct GeneralPane: View {
                     }
                 }
             }
+            SSection(title: L10n.s("Language")) {
+                SCard {
+                    SRow(title: L10n.s("App language"), help: L10n.s("Applies to the island, Settings and menus. Uses your system language by default.")) {
+                        LanguageMenu()
+                    }
+                }
+            }
             SSection(title: "Appearance and access") {
                 SCard {
                     SLinkRow(title: "Appearance", subtitle: "Accent colour, surface and menu icon.", route: .appearance, iconRoute: .appearance)
@@ -179,5 +186,19 @@ struct PermissionsPane: View {
                 }
             }
         }
+    }
+}
+
+/// Language picker: persists `settings.language` and applies the override live.
+private struct LanguageMenu: View {
+    @AppStorage(SettingsKey.language, store: .droppy) private var language = "en"
+
+    var body: some View {
+        Picker("", selection: $language) {
+            ForEach(L10n.pickerLocales, id: \.code) { Text($0.label).tag($0.code) }
+        }
+        .labelsHidden()
+        .onAppear { if language.isEmpty { language = "en" } }
+        .onChange(of: language) { L10n.applyOverride($0) }
     }
 }
