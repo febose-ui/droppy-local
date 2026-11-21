@@ -127,6 +127,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showIntroIfNeeded()
         basket = BasketController()
         LiveActivityCenter.shared.start()
+        // Pulse is opt-in: start() only registers its global key when the owner
+        // has turned it on in Settings. It never prompts for Accessibility.
+        LauncherCenter.shared.start()
         applySettings()
         settingsObserver = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: nil, queue: .main
@@ -266,6 +269,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         AwakeService.shared.setActive(false)
         ShortcutCenter.shared.stop()
+        LauncherCenter.shared.stop()
         if Self.clearsClipboardOnQuit(
             ownsSharedState: ownsSharedState,
             clearOnQuit: SettingsKey.bool(SettingsKey.clearOnQuit, default: false)

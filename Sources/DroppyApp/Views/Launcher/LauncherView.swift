@@ -1,0 +1,212 @@
+import AppKit
+import SwiftUI
+
+/// The keyboard-first Pulse surface. Results are compact, grouped, and always
+/// reachable without the pointer; every row has a real activation behind it.
+struct LauncherView: View {
+    @ObservedObject var center: LauncherCenter
+    @FocusState private var isSearching: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            if let evaluation = center.evaluation {
+                Divider().background(DroppyUI.stroke)
+                answerRow(evaluation)
+            }
+            Divider().background(DroppyUI.stroke)
+            results
+            footer
+        }
+        .frame(width: 640, height: 460)
+        .background(Color(hex: "#0B0B0E"))
+        .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous)
+                .strokeBorder(DroppyUI.stroke, lineWidth: 1)
+        }
+        .onAppear { isSearching = true }
+        .onExitCommand { center.close() }
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(DroppyUI.textSecondary)
+            TextField("Search Pulse — apps, files, settings, clips…", text: Binding(
+                get: { center.query },
+                set: { center.setQuery($0) }
+            ))
+            .textFieldStyle(.plain)
+            .font(DroppyUI.font(15))
+            .foregroundStyle(DroppyUI.text)
+            .focused($isSearching)
+            .onSubmit { submit() }
+            .onKeyPress(.upArrow) { center.moveSelection(-1); return .handled }
+            .onKeyPress(.downArrow) { center.moveSelection(1); return .handled }
+            .onKeyPress(.return) { submit(); return .handled }
+            .onKeyPress(.escape) { center.close(); return .handled }
+            Text("esc")
+                .font(DroppyUI.font(9.5, .semibold))
+                .foregroundStyle(DroppyUI.textTertiary)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(DroppyUI.card, in: Capsule(style: .continuous))
+        }
+        .padding(.horizontal, 18)
+        .frame(height: 58)
+    }
+
+    private func submit() {
+        if center.evaluation != nil && center.flatItems.isEmpty {
+            center.copyEvaluation()
+        } else {
+            center.activateSelected()
+        }
+    }
+
+    private func answerRow(_ evaluation: LauncherEvaluation) -> some View {
+        let display = LauncherEvaluator.display(evaluation)
+        return Button { center.copyEvaluation() } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "equal.circle.fill")
+                    .font(.system(size: 18))
+                    .foregroundStyle(DroppyUI.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(display.title)
+                        .font(DroppyUI.display(15, .semibold))
+                        .foregroundStyle(DroppyUI.text)
+                        .lineLimit(1)
+                    if let detail = display.detail {
+                        Text(detail)
+                            .font(DroppyUI.font(9.5))
+                            .foregroundStyle(DroppyUI.textSecondary)
+                    }
+                }
+                Spacer(minLength: 0)
+                Text("↵ copy")
+                    .font(DroppyUI.font(9.5))
+                    .foregroundStyle(DroppyUI.textTertiary)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+            .notchSurface(corner: DroppyUI.rSmall)
+        }
+        .buttonStyle(DroppyPressStyle())
+    }
+
+    private var results: some View {
+        ScrollView(.vertical) {
+            LazyVStack(alignment: .leading, spacing: 4) {
+                if center.sections.isEmpty {
+                    emptyState
+                } else {
+                    ForEach(center.sections) { section in
+                        sectionHeader(section.group)
+                        ForEach(section.items) { item in
+                            resultRow(item)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+        }
+    }
+
+    private func sectionHeader(_ group: LauncherGroup) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: group.symbol)
+                .font(.system(size: 9))
+            Text(group.title.uppercased())
+                .font(DroppyUI.font(9.5, .semibold))
+            Spacer()
+        }
+        .foregroundStyle(DroppyUI.textTertiary)
+        .padding(.horizontal, 8)
+        .padding(.top, 8)
+        .padding(.bottom, 2)
+    }
+
+    private func resultRow(_ item: LauncherItem) -> some View {
+        let selected = item.id == center.selectedID
+        return Button { center.activate(item) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: item.symbol)
+                    .font(.system(size: 14))
+                    .foregroundStyle(selected ? DroppyUI.accent : DroppyUI.textSecondary)
+                    .frame(width: 24)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.title)
+                        .font(DroppyUI.font(12.5, .medium))
+                        .foregroundStyle(DroppyUI.text)
+                        .lineLimit(1)
+                    if let subtitle = item.subtitle, !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(DroppyUI.font(9.5))
+                            .foregroundStyle(DroppyUI.textTertiary)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+                if selected {
+                    Image(systemName: "return")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(DroppyUI.textTertiary)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .contentShape(Rectangle())
+            .notchSurface(highlighted: selected, corner: DroppyUI.rSmall)
+        }
+        .buttonStyle(DroppyPressStyle())
+        .onHover { hovering in if hovering { center.select(item) } }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 8) {
+            Image(systemName: center.query.isEmpty ? "bolt.horizontal.circle" : "magnifyingglass")
+                .font(.system(size: 26))
+                .foregroundStyle(DroppyUI.textTertiary)
+            Text(center.query.isEmpty ? "Type to search with Pulse" : "No matches for “\(center.query)”")
+                .font(DroppyUI.font(12))
+                .foregroundStyle(DroppyUI.textSecondary)
+            if center.query.isEmpty {
+                Text("Try an app, a file, a setting, or maths like 12 * (3 + 4).")
+                    .font(DroppyUI.font(9.5))
+                    .foregroundStyle(DroppyUI.textTertiary)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 70)
+    }
+
+    private var footer: some View {
+        HStack(spacing: 14) {
+            hint("↑↓", "navigate")
+            hint("↩", "open")
+            hint("esc", "close")
+            Spacer()
+            Text("Pulse")
+                .font(DroppyUI.font(9.5, .semibold))
+                .foregroundStyle(DroppyUI.textTertiary)
+        }
+        .padding(.horizontal, 18)
+        .frame(height: 34)
+        .background(DroppyUI.cardSunken)
+    }
+
+    private func hint(_ key: String, _ label: String) -> some View {
+        HStack(spacing: 4) {
+            Text(key)
+                .font(DroppyUI.font(9.5, .semibold))
+                .foregroundStyle(DroppyUI.textSecondary)
+            Text(label)
+                .font(DroppyUI.font(9.5))
+                .foregroundStyle(DroppyUI.textTertiary)
+        }
+    }
+}

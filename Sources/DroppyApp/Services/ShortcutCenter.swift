@@ -244,7 +244,7 @@ struct ShortcutsSheet: View {
                             }
                         }
                         Spacer()
-                        ShortcutField(action: action)
+                        ShortcutField(target: .action(action))
                     }
                 }
             }
@@ -261,17 +261,32 @@ struct ShortcutsSheet: View {
     }
 }
 
-private struct ShortcutField: View {
-    let action: ShortcutAction
+/// One recorder for both the built-in shortcuts and Pulse's own hotkey. The
+/// mechanics are identical; only the target differs.
+enum ShortcutRecorderTarget {
+    case action(ShortcutAction)
+    case launcher
+}
+
+struct ShortcutField: View {
+    let target: ShortcutRecorderTarget
     @ObservedObject private var center = ShortcutCenter.shared
+    @ObservedObject private var launcher = LauncherCenter.shared
     @State private var isRecording = false
     @State private var monitor: Any?
 
+    private var combo: KeyCombo? {
+        switch target {
+        case .action(let action): return center.combos[action]
+        case .launcher: return launcher.hotkey
+        }
+    }
+
     var body: some View {
         Button(action: toggleRecording) {
-            Text(isRecording ? "Press keys…" : center.combos[action]?.display ?? "Record")
+            Text(isRecording ? "Press keys…" : combo?.display ?? "Record")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(isRecording || center.combos[action] == nil ? .secondary : .primary)
+                .foregroundStyle(isRecording || combo == nil ? .secondary : .primary)
                 .frame(minWidth: 110)
                 .frame(height: 24)
                 .background(.white.opacity(isRecording ? 0.16 : 0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -282,22 +297,31 @@ private struct ShortcutField: View {
     }
 
     private func toggleRecording() {
-        if isRecording { stop() } else { start() }
+        isRecording ? stop() : start()
     }
 
     private func start() {
-        center.suspend()
+        switch target {
+        case .action: center.suspend()
+        case .launcher: launcher.suspendHotkey()
+        }
         isRecording = true
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             switch Int(event.keyCode) {
             case kVK_Escape:
                 stop()
             case kVK_Delete, kVK_ForwardDelete:
-                center.set(nil, for: action)
+                switch target {
+                case .action(let action): center.set(nil, for: action)
+                case .launcher: launcher.setHotkey(KeyCombo(keyCode: kVK_Space, modifiers: optionKey))
+                }
                 stop()
             default:
-                guard let combo = KeyCombo(event: event) else { return nil }
-                center.set(combo, for: action)
+                guard let captured = KeyCombo(event: event) else { return nil }
+                switch target {
+                case .action(let action): center.set(captured, for: action)
+                case .launcher: launcher.setHotkey(captured)
+                }
                 stop()
             }
             return nil
@@ -309,6 +333,9 @@ private struct ShortcutField: View {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         isRecording = false
-        center.resume()
+        switch target {
+        case .action: center.resume()
+        case .launcher: launcher.resumeHotkey()
+        }
     }
 }

@@ -1,0 +1,334 @@
+import AppKit
+import CoreServices
+import Foundation
+
+// MARK: - Pure ranking
+
+/// Deterministic, side-effect-free scoring. Nothing here touches the desktop,
+/// so it can be measured and asserted in a test with a fixed fixture list.
+enum LauncherRanking {
+    /// Case- and diacritic-insensitive comparison key.
+    static func normalize(_ text: String) -> String {
+        let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        return folded.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    }
+
+    /// A query folded once per search, not once per candidate. Folding is the
+    /// expensive part of scoring and a launcher must stay inside its budget.
+    struct NormalizedQuery {
+        let text: String
+        let words: [String]
+        init(_ raw: String) {
+            text = LauncherRanking.normalize(raw)
+            words = text.split(separator: " ").map(String.init)
+        }
+    }
+
+    /// Higher is better; 0 means "not a match". Prefixes and word starts beat
+    /// loose substrings, which beat initials and subsequence guesses.
+    static func score(query: String, title: String, subtitle: String?, keywords: String?) -> Int {
+        score(query: NormalizedQuery(query),
+              normalizedTitle: normalize(title),
+              normalizedSubtitle: normalize(subtitle ?? ""),
+              normalizedKeywords: normalize(keywords ?? ""))
+    }
+
+    /// Hot path: the candidate's folded fields were computed at construction.
+    static func score(query: NormalizedQuery, candidate: LauncherCandidate) -> Int {
+        score(query: query,
+              normalizedTitle: candidate.normalizedTitle,
+              normalizedSubtitle: candidate.normalizedSubtitle,
+              normalizedKeywords: candidate.normalizedKeywords)
+    }
+
+    private static func score(query: NormalizedQuery, normalizedTitle t: String,
+                              normalizedSubtitle s: String, normalizedKeywords k: String) -> Int {
+        let q = query.text
+        guard !q.isEmpty else { return 0 }
+
+        if t == q { return 130 }
+        if t.hasPrefix(q) { return 110 - min(max(t.count - q.count, 0), 20) }
+        if t.split(separator: " ").contains(where: { $0.hasPrefix(q) }) { return 92 }
+        if s.split(separator: " ").contains(where: { $0.hasPrefix(q) }) { return 74 }
+        if t.contains(q) { return 60 }
+        if k.split(separator: " ").contains(where: { $0.hasPrefix(q) }) { return 44 }
+        if k.contains(q) { return 34 }
+        if s.contains(q) { return 24 }
+        // A multi-word query should still find results that match any of its
+        // words ("app set" → App tiles and the Settings group), ranking those
+        // matching every word above the partial ones.
+        let words = query.words
+        if words.count > 1 {
+            let matched = words.filter { word in
+                t.contains(word) || s.contains(word) || k.contains(word)
+            }.count
+            if matched > 0 { return 12 + matched * 6 }
+        }
+        if initials(t).hasPrefix(q), q.count > 1 { return 16 }
+        if isSubsequence(q, in: t), q.count > 1 { return 8 }
+        return 0
+    }
+
+    /// Scores, filters, orders and caps candidates in one pure step.
+    static func ranked(
+        _ candidates: [LauncherCandidate],
+        query: String,
+        cap: Int = LauncherLimits.maxResults
+    ) -> [LauncherItem] {
+        let folded = NormalizedQuery(query)
+        let scored: [LauncherItem] = candidates.compactMap { candidate in
+            let value = score(query: folded, candidate: candidate)
+            return value > 0 ? LauncherItem(candidate, score: value) : nil
+        }
+        let ordered = scored.sorted {
+            if $0.score != $1.score { return $0.score > $1.score }
+            if $0.sortKey != $1.sortKey { return $0.sortKey < $1.sortKey }
+            return $0.id < $1.id
+        }
+        return Array(ordered.prefix(max(0, min(cap, LauncherLimits.rankingPool))))
+    }
+
+    private static func initials(_ text: String) -> String {
+        text.split(separator: " ").compactMap(\.first).map(String.init).joined()
+    }
+
+    private static func isSubsequence(_ needle: String, in haystack: String) -> Bool {
+        var index = haystack.startIndex
+        for character in needle {
+            guard let found = haystack[index...].firstIndex(of: character) else { return false }
+            index = haystack.index(after: found)
+        }
+        return true
+    }
+}
+
+// MARK: - Providers
+
+enum LauncherSources {
+    /// Apps are discovered once and mapped to candidates purely, so ranking can
+    /// be tested against records without launching anything.
+    static func appCandidates(_ records: [LauncherAppRecord]) -> [LauncherCandidate] {
+        records.map { app in
+            LauncherCandidate(
+                id: "app.\(app.path)",
+                title: app.name,
+                subtitle: app.bundleID,
+                keywords: "app application launch open \(app.bundleID ?? "")",
+                symbol: "app.dashed",
+                group: .apps,
+                kind: .app,
+                payload: .app(path: app.path)
+            )
+        }
+    }
+
+    static func discoverApps() -> [LauncherAppRecord] {
+        var result: [LauncherAppRecord] = []
+        for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
+            guard let url = app.bundleURL else { continue }
+            result.append(LauncherAppRecord(
+                name: app.localizedName ?? url.deletingPathExtension().lastPathComponent,
+                path: url.path,
+                bundleID: app.bundleIdentifier
+            ))
+        }
+        let fileManager = FileManager.default
+        let folders = ["/Applications", NSHomeDirectory() + "/Applications"]
+        for folder in folders {
+            guard let urls = try? fileManager.contentsOfDirectory(
+                at: URL(fileURLWithPath: folder), includingPropertiesForKeys: nil
+            ) else { continue }
+            for url in urls where url.pathExtension == "app" {
+                let bundle = Bundle(url: url)
+                let name = bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String
+                    ?? url.deletingPathExtension().lastPathComponent
+                result.append(LauncherAppRecord(name: name, path: url.path, bundleID: bundle?.bundleIdentifier))
+            }
+        }
+        var seen = Set<String>()
+        return result.filter { seen.insert($0.path).inserted }
+    }
+
+    /// Settings rows come from the routes that already exist; no new pane is
+    /// invented and no row is drawn without an action behind it.
+    static func settingsCandidates(routes: [SettingsRoute]) -> [LauncherCandidate] {
+        routes.map { route in
+            LauncherCandidate(
+                id: "settings.\(route.rawValue)",
+                title: route.title,
+                subtitle: "Settings",
+                keywords: "settings preferences \(route.keywords)",
+                symbol: route.symbol,
+                group: .settings,
+                kind: .settingsPane,
+                payload: .settingsPane(route: route.rawValue)
+            )
+        }
+    }
+
+    static func clipCandidates(_ clips: [ClipboardRecord]) -> [LauncherCandidate] {
+        clips.map { clip in
+            LauncherCandidate(
+                id: "clip.\(clip.id)",
+                title: clip.title,
+                subtitle: clip.subtitle,
+                keywords: "clipboard copy paste clip",
+                symbol: "clipboard",
+                group: .clips,
+                kind: .clip,
+                payload: .clip(id: clip.id)
+            )
+        }
+    }
+
+    static func snippetCandidates(_ snippets: [LauncherSnippet]) -> [LauncherCandidate] {
+        snippets.map { snippet in
+            LauncherCandidate(
+                id: "snippet.\(snippet.id)",
+                title: snippet.title,
+                subtitle: snippet.text,
+                keywords: "snippet saved text fragment",
+                symbol: "text.alignleft",
+                group: .snippets,
+                kind: .snippet,
+                payload: .snippet(id: snippet.id)
+            )
+        }
+    }
+
+    static func windowCandidates(_ entries: [WindowEntry]) -> [LauncherCandidate] {
+        entries.map { entry in
+            LauncherCandidate(
+                id: "window.\(entry.number)",
+                title: entry.title,
+                subtitle: entry.owner,
+                keywords: "window open switch \(entry.owner)",
+                symbol: "rectangle.on.rectangle",
+                group: .windows,
+                kind: .window,
+                payload: .window(owner: entry.owner)
+            )
+        }
+    }
+
+    static func fileCandidates(_ hits: [LauncherFileHit]) -> [LauncherCandidate] {
+        hits.map { hit in
+            LauncherCandidate(
+                id: "file.\(hit.path)",
+                title: hit.name,
+                subtitle: hit.path,
+                keywords: "file document \(hit.path)",
+                symbol: "doc",
+                group: .files,
+                kind: .file,
+                payload: .file(path: hit.path)
+            )
+        }
+    }
+
+    /// Groups ranked rows without changing their relative order. Each source
+    /// gets a fair slice before the overall cap, so one noisy source (a big
+    /// Applications folder) can't crowd out settings or clips.
+    static func grouped(_ items: [LauncherItem], limit: Int = LauncherLimits.maxResults) -> [LauncherSection] {
+        var remaining = max(0, limit)
+        return LauncherGroup.displayOrder.compactMap { group in
+            guard remaining > 0 else { return nil }
+            let rows = Array(items.filter { $0.group == group }.prefix(min(LauncherLimits.maxResultsPerGroup, remaining)))
+            guard !rows.isEmpty else { return nil }
+            remaining -= rows.count
+            return LauncherSection(group: group, items: rows)
+        }
+    }
+}
+
+/// Plain clip data for the pure provider. The live store is read at search
+/// time and converted into these records on the main actor.
+struct ClipboardRecord: Hashable, Sendable {
+    let id: String
+    let title: String
+    let subtitle: String?
+}
+
+// MARK: - Spotlight-style file search
+
+/// `NSMetadataQuery` needs a run loop, so the query itself stays on main and
+/// every result is published through `onMain`. A fixed timeout stops a slow
+/// index from ever holding the panel open, and a token keeps a late timer from
+/// answering a newer query.
+@MainActor
+final class LauncherFileSearch {
+    private var query: NSMetadataQuery?
+    private var pending: (([LauncherFileHit]) -> Void)?
+    private var token = UUID()
+
+    func search(_ text: String) async -> [LauncherFileHit] {
+        await withCheckedContinuation { continuation in
+            start(text) { hits in continuation.resume(returning: hits) }
+        }
+    }
+
+    func cancel() { finish([]) }
+
+    private func start(_ text: String, completion: @escaping ([LauncherFileHit]) -> Void) {
+        finish([])
+        let term = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { completion([]); return }
+        pending = completion
+        let token = UUID()
+        self.token = token
+
+        let predicate = NSPredicate(format: "kMDItemFSName CONTAINS[cd] %@", term)
+        let query = NSMetadataQuery()
+        query.predicate = predicate
+        query.sortDescriptors = [NSSortDescriptor(key: kMDItemFSName as String, ascending: true)]
+        self.query = query
+
+        NotificationCenter.default.addObserver(
+            forName: .NSMetadataQueryDidFinishGathering, object: query, queue: .main
+        ) { [weak self] _ in
+            onMain { self?.collect(token: token) }
+        }
+        NotificationCenter.default.addObserver(
+            forName: .NSMetadataQueryDidUpdate, object: query, queue: .main
+        ) { [weak self] _ in
+            onMain { self?.collect(token: token) }
+        }
+        query.start()
+
+        // A timeout is a result too: an unfinished index yields whatever it
+        // has gathered, never an invented hit.
+        let limit = LauncherLimits.fileSearchTimeout
+        DispatchQueue.main.asyncAfter(deadline: .now() + limit) { [weak self] in
+            onMain { self?.collect(token: token) }
+        }
+    }
+
+    private func collect(token: UUID) {
+        guard token == self.token, let query, let pending else { return }
+        query.disableUpdates()
+        var hits: [LauncherFileHit] = []
+        for index in 0..<min(query.resultCount, LauncherLimits.fileResults) {
+            guard let item = query.result(at: index) as? NSMetadataItem else { continue }
+            guard let path = item.value(forAttribute: kMDItemPath as String) as? String else { continue }
+            hits.append(LauncherFileHit(name: (path as NSString).lastPathComponent, path: path))
+        }
+        self.pending = nil
+        self.query = nil
+        query.stop()
+        NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidFinishGathering, object: query)
+        NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidUpdate, object: query)
+        onMain { pending(hits) }
+    }
+
+    private func finish(_ hits: [LauncherFileHit]) {
+        if let query {
+            query.stop()
+            NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidFinishGathering, object: query)
+            NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidUpdate, object: query)
+        }
+        query = nil
+        let callback = pending
+        pending = nil
+        if let callback { onMain { callback(hits) } }
+    }
+}

@@ -65,6 +65,7 @@ struct LockScreenPane: View {
 
 struct ShortcutsPane: View {
     @EnvironmentObject private var model: SettingsModel
+    @ObservedObject private var launcher = LauncherCenter.shared
 
     var body: some View {
         SPage {
@@ -74,6 +75,26 @@ struct ShortcutsPane: View {
                     SCard { SLinkRow(title: "Shelf", subtitle: "Open the shelf at a chosen widget.", iconRoute: .shelf) { model.shortcutSheet = .shelf } }
                     SCard { SLinkRow(title: "Basket", subtitle: "Call the basket mid-drag and move between baskets.", iconRoute: .basket) { model.shortcutSheet = .basket } }
                     SCard { SLinkRow(title: "Clipboard", subtitle: "Open your history and act on what’s selected.", iconRoute: .clipboard) { model.shortcutSheet = .clipboard } }
+                }
+            }
+            SSection(title: "Pulse launcher", subtitle: "A keyboard-first search across apps, files and settings.") {
+                SCard {
+                    SRow(title: "Enable Pulse", subtitle: "Stays off until you turn it on.", symbol: "bolt.horizontal.circle") {
+                        Toggle("", isOn: Binding(
+                            get: { launcher.isEnabled },
+                            set: { launcher.setEnabled($0) }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                    }
+                    SRow(title: "Open Pulse", subtitle: "Global shortcut; needs Pulse enabled.", symbol: "command") {
+                        ShortcutField(target: .launcher)
+                    }
+                    if let failure = launcher.registrationFailure {
+                        SRow(title: "Shortcut unavailable", subtitle: failure, symbol: "exclamationmark.triangle")
+                            { EmptyView() }
+                    }
                 }
             }
         }
