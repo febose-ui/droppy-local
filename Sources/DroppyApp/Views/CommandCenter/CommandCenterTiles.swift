@@ -251,6 +251,18 @@ struct ScreenshotCommandTile: View {
                         .font(DroppyUI.font(9))
                 }
                 Spacer(minLength: 2)
+                Button {
+                    // Screen Recording is requested only when this opens and
+                    // the owner presses Start inside the capture studio.
+                    CaptureStudioWindowController.shared.show()
+                } label: {
+                    Image(systemName: "record.circle")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(DroppyUI.textSecondary)
+                }
+                .buttonStyle(DroppyPressStyle())
+                .help("Open Capture Studio")
+                .accessibilityLabel("Open Capture Studio")
                 if let url = revealURL {
                     Button {
                         NSWorkspace.shared.activateFileViewerSelecting([url])

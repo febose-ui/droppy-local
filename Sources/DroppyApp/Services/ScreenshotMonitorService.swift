@@ -28,6 +28,8 @@ public final class ScreenshotMonitorService: ObservableObject {
     @Published public private(set) var latestScreenshot: ScreenshotItem?
     @Published public var isHUDVisible: Bool = false
     @Published public private(set) var isExtractingText: Bool = false
+    /// Short note shown in the HUD after an annotated image is saved.
+    @Published public private(set) var annotationNotice: String?
 
     private var source: DispatchSourceFileSystemObject?
     private var desktopFolderURL: URL?
@@ -59,6 +61,7 @@ public final class ScreenshotMonitorService: ObservableObject {
         // completion must not write into this one's HUD or the clipboard.
         extractionGeneration &+= 1
         isExtractingText = false
+        annotationNotice = nil
         latestScreenshot = ScreenshotItem(filename: filename, url: url, timestamp: Date(), image: image)
         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
             isHUDVisible = true
@@ -112,6 +115,27 @@ public final class ScreenshotMonitorService: ObservableObject {
             isPinned: true
         ))
         dismiss()
+    }
+
+    /// Saves an annotated image to a brand-new path. The naming helper never
+    /// returns a path that exists, so the original screenshot and earlier
+    /// annotated copies are never overwritten.
+    @discardableResult
+    public func saveAnnotatedCopy(_ image: NSImage) -> URL? {
+        CaptureService.shared.saveImage(image, suggestedName: latestScreenshot?.filename ?? "Screenshot")
+    }
+
+    /// Replaces the HUD card with the annotated image and its fresh URL.
+    public func acceptAnnotation(_ image: NSImage, url: URL?) {
+        annotationNotice = url.map { "Saved \($0.lastPathComponent)" } ?? "Saved a copy"
+        latestScreenshot = ScreenshotItem(
+            filename: url?.lastPathComponent ?? latestScreenshot?.filename ?? "Screenshot.png",
+            url: url ?? latestScreenshot?.url,
+            timestamp: Date(),
+            image: image
+        )
+        if !isHUDVisible { isHUDVisible = true }
+        scheduleDismiss()
     }
 
     /// Applies a recognition result only to the screenshot it came from. When

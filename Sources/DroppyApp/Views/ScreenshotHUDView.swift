@@ -37,20 +37,32 @@ public struct ScreenshotHUDView: View {
                     .font(DroppyUI.font(13, .bold))
                     .foregroundStyle(.white)
 
-                Text(monitor.latestScreenshot?.extractedText ?? monitor.latestScreenshot?.filename ?? "Screenshot")
+                Text(monitor.annotationNotice ?? monitor.latestScreenshot?.extractedText ?? monitor.latestScreenshot?.filename ?? "Screenshot")
                     .font(DroppyUI.font(9))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(monitor.annotationNotice == nil ? Color.white.opacity(0.5) : DroppyUI.mint)
                     .lineLimit(1)
             }
 
             Spacer(minLength: 4)
 
-            // Action Buttons: Text, Pin, Copy, ✕
+            // Action Buttons: Text, Annotate, Pin, Copy, ✕
             HStack(spacing: 6) {
                 pillButton(textButtonTitle) {
                     monitor.extractText()
                 }
                 .help("Recognise the text and copy it")
+
+                pillButton("Annotate") {
+                    guard let image = monitor.latestScreenshot?.image else { return }
+                    MarkupEditorWindowController.shared.show(
+                        image: image,
+                        suggestedName: monitor.latestScreenshot?.filename ?? "Screenshot"
+                    ) { annotated in
+                        let url = monitor.saveAnnotatedCopy(annotated)
+                        monitor.acceptAnnotation(annotated, url: url)
+                    }
+                }
+                .help("Draw on the screenshot and save a copy")
 
                 pillButton("Pin") {
                     monitor.pinScreenshot()
