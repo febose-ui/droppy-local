@@ -25,7 +25,7 @@ struct AboutPane: View {
                             }
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(AppIdentity.displayName).font(.system(size: 13, weight: .semibold))
-                                Text("Version \(version)").font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                                Text(L10n.f("Version %@", version)).font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
                             }
                             Spacer()
                         }
@@ -35,50 +35,50 @@ struct AboutPane: View {
                     value("App updates", "Manual", help: "Install a new local build to update this app.")
                 }
             }
-            SSection(title: "Privacy") {
+            SSection(title: L10n.s("Privacy")) {
                 SCard {
                     value("Tracking", "Off", help: "This build has no analytics or install counter.")
                     value("Clipboard sync", "Optional iCloud Drive", help: "Off by default. When enabled, text history is saved to your iCloud Drive.")
                     value("Lyrics", "Optional LRCLIB lookup", help: "When enabled, song title, artist and duration are sent to lrclib.net.")
                 }
             }
-            SSection(title: "Troubleshooting", trailingSpace: 10) {
+            SSection(title: L10n.s("Troubleshooting"), trailingSpace: 10) {
                 SCard {
-                    SRow(title: "Transfer settings", help: "Move these settings to another Mac.", height: 40) {
+                    SRow(title: L10n.s("Transfer settings"), help: L10n.s("Move these settings to another Mac."), height: 40) {
                         HStack(spacing: 8) {
-                            SSetUp(label: "Export…", chevron: false, action: exportSettings)
-                            SSetUp(label: "Import…", chevron: false, action: importSettings)
+                            SSetUp(label: L10n.s("Export…"), chevron: false, action: exportSettings)
+                            SSetUp(label: L10n.s("Import…"), chevron: false, action: importSettings)
                         }
                     }
-                    SButtonRow(title: "Reset panel size", help: "Return the island to its default size.", button: "Reset") {
+                    SButtonRow(title: L10n.s("Reset panel size"), help: L10n.s("Return the island to its default size."), button: L10n.s("Reset")) {
                         UserDefaults.droppy.removeObject(forKey: "settings.shelf.size")
-                        model.show("Panel size reset")
+                        model.show(L10n.s("Panel size reset"))
                     }
-                    SButtonRow(title: "Hard reset", help: "Put every setting in this window back to its default.", button: "Reset…") { confirmReset = true }
+                    SButtonRow(title: L10n.s("Hard reset"), help: L10n.s("Put every setting in this window back to its default."), button: L10n.s("Reset…")) { confirmReset = true }
                 }
             }
             SCard {
-                SButtonRow(title: "Introduction", help: "Play the opening of the island again.", button: "Replay", action: onReplayIntro)
+                SButtonRow(title: L10n.s("Introduction"), help: L10n.s("Play the opening of the island again."), button: L10n.s("Replay"), action: onReplayIntro)
             }
             .padding(.bottom, 12)
-            Text("A personal build of Droppy.")
+            Text(L10n.s("A personal build of Droppy."))
                 .font(.system(size: 11))
                 .foregroundStyle(SettingsMetrics.secondary)
                 .padding(.leading, 10)
         }
-        .confirmationDialog("Reset every setting in this window?", isPresented: $confirmReset) {
-            Button("Reset", role: .destructive) {
+        .confirmationDialog(L10n.s("Reset every setting in this window?"), isPresented: $confirmReset) {
+            Button(L10n.s("Reset"), role: .destructive) {
                 SettingsTransfer.reset()
-                model.show("Settings reset")
+                model.show(L10n.s("Settings reset"))
             }
         } message: {
-            Text("Your notes, homework and clipboard history are not affected.")
+            Text(L10n.s("Your notes, homework and clipboard history are not affected."))
         }
     }
 
     private func value(_ title: String, _ detail: String, help: String) -> some View {
-        SRow(title: title, help: help) {
-            Text(detail).font(.system(size: 13)).foregroundStyle(SettingsMetrics.secondary)
+        SRow(title: L10n.s(title), help: L10n.s(help)) {
+            Text(L10n.s(detail)).font(.system(size: 13)).foregroundStyle(SettingsMetrics.secondary)
         }
     }
 
@@ -89,9 +89,9 @@ struct AboutPane: View {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try SettingsTransfer.export(to: url)
-            model.show("Settings exported")
+            model.show(L10n.s("Settings exported"))
         } catch {
-            model.show("Couldn’t export settings")
+            model.show(L10n.s("Couldn’t export settings"))
         }
     }
 
@@ -101,9 +101,9 @@ struct AboutPane: View {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try SettingsTransfer.importSettings(from: url)
-            model.show("Settings imported")
+            model.show(L10n.s("Settings imported"))
         } catch {
-            model.show("That file isn’t a Droppy settings export")
+            model.show(L10n.s("That file isn’t a Droppy settings export"))
         }
     }
 }

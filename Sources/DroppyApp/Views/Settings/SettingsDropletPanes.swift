@@ -9,8 +9,8 @@ struct AudioControlPane: View {
 
     var body: some View {
         SPage {
-            SHero(route: .audioControl, subtitle: "System output and app volumes", help: "Switch where sound plays. Per-app sliders are not in this build.")
-            SSection(title: "System output") {
+            SHero(route: .audioControl, subtitle: L10n.s("System output and app volumes"), help: L10n.s("Switch where sound plays. Per-app sliders are not in this build."))
+            SSection(title: L10n.s("System output")) {
                 SCard {
                     AudioControlDetail()
                 }
@@ -26,33 +26,33 @@ struct ConverterPane: View {
 
     var body: some View {
         SPage {
-            SHero(route: .converter, subtitle: "Convert files on your Mac")
-            SSection(title: "Format") {
+            SHero(route: .converter, subtitle: L10n.s("Convert files on your Mac"))
+            SSection(title: L10n.s("Format")) {
                 SCard {
-                    SMenuRow(title: "Images become", help: "Video becomes MP4 and audio becomes M4A.", key: SettingsKey.convertFormat, options: FileConverter.ImageFormat.allCases.map(\.rawValue), selected: FileConverter.ImageFormat.png.rawValue)
+                    SMenuRow(title: L10n.s("Images become"), help: L10n.s("Video becomes MP4 and audio becomes M4A."), key: SettingsKey.convertFormat, options: FileConverter.ImageFormat.allCases.map(\.rawValue), selected: FileConverter.ImageFormat.png.rawValue)
                     if format == FileConverter.ImageFormat.jpeg.rawValue || format == FileConverter.ImageFormat.heic.rawValue {
-                        SSliderRow("Quality", key: SettingsKey.convertQuality, range: 0.1...1, initial: 0.85, snap: 0.05, help: "Lower makes smaller files.") { value in
+                        SSliderRow(L10n.s("Quality"), key: SettingsKey.convertQuality, range: 0.1...1, initial: 0.85, snap: 0.05, help: L10n.s("Lower makes smaller files.")) { value in
                             "\(Int((value * 100).rounded()))%"
                         }
                     }
                 }
             }
-            SSection(title: "Convert", trailingSpace: 0) {
+            SSection(title: L10n.s("Convert"), trailingSpace: 0) {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(.white.opacity(isTargeted ? 0.6 : 0.22), style: StrokeStyle(lineWidth: 1.5, dash: [7, 5]))
                     .frame(height: 120)
                     .overlay {
                         VStack(spacing: 6) {
                             Image(systemName: "arrow.left.arrow.right").font(.system(size: 20))
-                            Text("Drop files here").font(.system(size: 13, weight: .semibold))
-                            Text("The originals are left alone.").font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                            Text(L10n.s("Drop files here")).font(.system(size: 13, weight: .semibold))
+                            Text(L10n.s("The originals are left alone.")).font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
                         }
                     }
                     .onDrop(of: [.fileURL], isTargeted: $isTargeted) { providers in
                         providers.loadFileURLs(convert)
                     }
                     .padding(.bottom, 12)
-                SLooseButton(title: "Choose files…", action: choose)
+                SLooseButton(title: L10n.s("Choose files…"), action: choose)
             }
         }
     }
@@ -62,7 +62,9 @@ struct ConverterPane: View {
             let settings = FileConverter.Settings.current
             var finished = 0
             for url in urls where (try? await FileConverter.convert(url, settings: settings)) != nil { finished += 1 }
-            model.show(finished == urls.count ? "Converted \(finished) file\(finished == 1 ? "" : "s")" : "Converted \(finished) of \(urls.count)")
+            model.show(finished == urls.count
+                       ? (finished == 1 ? L10n.s("Converted 1 file") : L10n.f("Converted %lld files", finished))
+                       : L10n.f("Converted %lld of %lld", finished, urls.count))
         }
     }
 
@@ -70,7 +72,7 @@ struct ConverterPane: View {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseFiles = true
-        panel.prompt = "Convert"
+        panel.prompt = L10n.s("Convert")
         panel.begin { response in
             if response == .OK { convert(panel.urls) }
         }

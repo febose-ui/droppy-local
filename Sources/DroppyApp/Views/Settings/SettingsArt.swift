@@ -211,9 +211,9 @@ struct MockPlayer: View {
             HStack(spacing: 14 * scale) {
                 SampleArtwork(size: 46 * scale)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Sample Track")
+                    Text(L10n.s("Sample Track"))
                         .font(.system(size: 14 * scale, weight: .semibold))
-                    Text("Sample Artist")
+                    Text(L10n.s("Sample Artist"))
                         .font(.system(size: 13 * scale))
                         .foregroundStyle(.white.opacity(0.65))
                 }

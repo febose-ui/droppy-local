@@ -10,20 +10,20 @@ struct IntegrationsPane: View {
     var body: some View {
         SPage {
             header
-            SSection(title: "Local MCP server", subtitle: "Your Mac, your approval") {
+            SSection(title: L10n.s("Local MCP server"), subtitle: L10n.s("Your Mac, your approval")) {
                 SCard {
-                    SToggleRow("Enable local MCP server", key: IntegrationSettings.mcpEnabledKey, on: false,
-                               subtitle: "Off by default. Start the server only when you need it.",
-                               help: "A small JSON-RPC server for local tools. It never connects to the internet.",
+                    SToggleRow(L10n.s("Enable local MCP server"), key: IntegrationSettings.mcpEnabledKey, on: false,
+                               subtitle: L10n.s("Off by default. Start the server only when you need it."),
+                               help: L10n.s("A small JSON-RPC server for local tools. It never connects to the internet."),
                                symbol: "network")
                     if enabled && server.isRunning {
-                        SRow(title: "Address", subtitle: "Loopback only") {
-                            Text(server.port.map { "127.0.0.1:\($0)" } ?? "Not listening")
+                        SRow(title: L10n.s("Address"), subtitle: L10n.s("Loopback only")) {
+                            Text(server.port.map { "127.0.0.1:\($0)" } ?? L10n.s("Not listening"))
                                 .font(.system(size: 11, design: .monospaced))
                                 .foregroundStyle(SettingsMetrics.secondary)
                                 .textSelection(.enabled)
                         }
-                        SRow(title: "Session token", subtitle: "New on every launch · never saved") {
+                        SRow(title: L10n.s("Session token"), subtitle: L10n.s("New on every launch · never saved")) {
                             HStack(spacing: 8) {
                                 Text(server.token ?? "—")
                                     .font(.system(size: 10, design: .monospaced))
@@ -41,8 +41,8 @@ struct IntegrationsPane: View {
                                         .font(.system(size: 11))
                                 }
                                 .buttonStyle(.plain)
-                                .help("Copy session token")
-                                .accessibilityLabel("Copy session token")
+                                .help(L10n.s("Copy session token"))
+                                .accessibilityLabel(L10n.s("Copy session token"))
                             }
                         }
                     }
@@ -54,18 +54,18 @@ struct IntegrationsPane: View {
                     .padding(.horizontal, 10)
             }
 
-            SSection(title: "Other integrations", subtitle: "Always available, no account needed") {
+            SSection(title: L10n.s("Other integrations"), subtitle: L10n.s("Always available, no account needed")) {
                 SCard {
-                    SRow(title: "URL scheme", subtitle: "droppy-local://open, /add or /copy",
-                         help: "Open the island or Settings, open a page, add local files to the tray, or copy text.",
+                    SRow(title: L10n.s("URL scheme"), subtitle: L10n.s("droppy-local://open, /add or /copy"),
+                         help: L10n.s("Open the island or Settings, open a page, add local files to the tray, or copy text."),
                          symbol: "link")
                         { EmptyView() }
-                    SRow(title: "Finder Service", subtitle: IntegrationServiceConfiguration.serviceMenuItem,
-                         help: "Right-click files in Finder and choose Quick Actions. Files go to the Droppy Local tray.",
+                    SRow(title: L10n.s("Finder Service"), subtitle: L10n.s(IntegrationServiceConfiguration.serviceMenuItem),
+                         help: L10n.s("Right-click files in Finder and choose Quick Actions. Files go to the Droppy Local tray."),
                          symbol: "folder.badge.gearshape")
                         { EmptyView() }
                 }
-                Text("Nothing here signs in to a service or sends data off this Mac.")
+                Text(L10n.s("Nothing here signs in to a service or sends data off this Mac."))
                     .font(.system(size: 11))
                     .foregroundStyle(SettingsMetrics.secondary)
                     .padding(.horizontal, 10)
@@ -86,10 +86,10 @@ struct IntegrationsPane: View {
                 .foregroundStyle(DroppyUI.accent)
                 .frame(width: 64, height: 64)
                 .background(SettingsMetrics.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            Text("Integrations")
+            Text(L10n.s("Integrations"))
                 .font(.system(size: 24, weight: .bold))
                 .padding(.top, 13)
-            Text("Local ways into your notch")
+            Text(L10n.s("Local ways into your notch"))
                 .font(.system(size: 13))
                 .foregroundStyle(SettingsMetrics.secondary)
                 .padding(.top, 5)
