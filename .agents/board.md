@@ -49,6 +49,12 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 
 ## Handoff log
 
+### 2026-11-21 — Lead: parity program, area 1 merged (PR #23)
+- Baselines on main: 434 tests / 1 skipped / 0 failures; debug build clean; 57% free RAM, 158 GiB free disk. Hy4 Flash (`opencode-go/hy4-flash-free`) confirmed available; 5 worktree-isolated subagents write code+tests only, lead holds the build/test/install lock. No other session editing this repo.
+- STEP 0 shipped first on main: `docs/PARITY_PLAN_2026-11-21.md` with HAVE/PARTIAL/MISSING and files per item, board claim, and linked extra frameworks (AVFoundation, CoreLocation, ScreenCaptureKit, SystemConfiguration, Speech, CryptoKit, Security) for the coming areas.
+- Area 1 `a2c1ec1` → PR #23 (merged locally, Actions blocked by billing): editable Home pages (≤4 widgets), favourites, drag/button reorder, one-time legacy migration. 11 new pure tests; debug and release **445 tests, 1 skipped, 0 failures** each; bundle + strict signature + `git diff --check` pass. Not installed yet (install after three merged areas).
+- Areas 2 (Pulse launcher), 3 (File Transform), 4 (Tray), 5 (Live activities) and 6 (Command Center) completed by subagents, awaiting lead integration. Lead wiring still needed: Command Center's launcher notification → Pulse; `NSLocationWhenInUseUsageDescription` for Wi‑Fi; possible CoreImage/CoreVideo links for Transform. No permissions auto-enabled.
+
 ### 2026-11-18 (later) — Lead: Steps 2 and 3 shipped
 - **F1** `feat/basket-clear-after-drop` → PR #14 (merged): "Drag all" chip on the Basket header carries every distinct existing file in one drag (`TrayDragSource.additionalURLs`); per-slot `basket.slotN.v1.clearAfterDrop` (default off) clears the slot when a drag the app started actually delivers (copy/move through `NSDraggingSession`'s operation; cancel/generic/link keep everything); `TrayDragSource.onDragEnded` is optional so no existing caller changes. Verified 398/1/0 debug+release.
 - **F2** `feat/clips-size-cap` → PR #15 (merged): `settings.clipboard.sizeCapMB` (default 50, 0 = off) bounds stored text bytes + the service's own cached image bytes; oldest-first eviction at capture and on the existing 60 s display pass, pinned exempt, a clip never evicts itself, evicted images deleted; Settings row + `SettingsKey` registry entry. Verified 401/1/0 debug+release.

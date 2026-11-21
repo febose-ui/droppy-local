@@ -21,10 +21,10 @@ Baseline for the ≤10 % regression gate (from `docs/CHANGELOG.md`, 2026-11-20, 
 
 | Item | Status | Files touched | Final status |
 | --- | --- | --- | --- |
-| Editable Home layout: add / remove / reorder, up to 4 widgets per page | MISSING (fixed grid today) | `Views/IslandHomeOverview.swift`, new `Models/HomeWidgetLayout.swift`, new `Services/HomeLayoutStore.swift`, `DroppyStore` | |
-| Favorites bar | MISSING | `Views/IslandHomeOverview.swift`, new layout model | |
-| Existing tiles become widgets (Schedule, Homework, Agents, Notes, Clips, Mac stats) | HAVE (tiles exist, fixed) | `Views/IslandHomeOverview.swift` | |
-| Layout persists; migrate old users to the same tiles they had | MISSING | new `HomeLayoutStore.swift`, `DroppyStore` migration, new `HomeLayoutTests.swift` | |
+| Editable Home layout: add / remove / reorder, up to 4 widgets per page | MISSING (fixed grid today) | `Views/IslandHomeOverview.swift`, new `Models/HomeWidgetLayout.swift`, new `Services/HomeLayoutStore.swift`, `DroppyStore` | **DONE** · PR #23 (`a2c1ec1`) |
+| Favorites bar | MISSING | `Views/IslandHomeOverview.swift`, new layout model | **DONE** · PR #23 |
+| Existing tiles become widgets (Schedule, Homework, Agents, Notes, Clips, Mac stats) | HAVE (tiles exist, fixed) | `Views/IslandHomeOverview.swift` | **DONE** · PR #23 |
+| Layout persists; migrate old users to the same tiles they had | MISSING | new `HomeLayoutStore.swift`, `DroppyStore` migration, new `HomeLayoutTests.swift` | **DONE** · PR #23 (one-time marker; no `DroppyStore` edit needed) |
 
 ## Area 2 — Launcher (our own name, "Thunderstorm"-style)
 

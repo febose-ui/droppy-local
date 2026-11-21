@@ -1,5 +1,13 @@
 # Release notes
 
+## 2026-11-21 — commercial parity program
+
+### Area 1 — editable widget Home
+
+- Home is now an editable board instead of a fixed six-tile grid. Each page holds up to four widgets; you can add, remove and reorder them (buttons or drag) and star any of them into a favourites bar. A page control appears when you have more than one page. Changes save as you make them.
+- Existing installs migrate once to the same six tiles in the same order, so nothing you rely on moves on upgrade. A damaged saved layout falls back to that default.
+- **Try it:** open the island (⌃⌥⌘D) → Home → **Edit**, then use the ✕ / ★ / arrows on a tile, or drag a tile onto another slot; the unplaced tiles appear along the bottom. **Done** exits.
+
 ## 2026-11-20
 
 ### Fixes
