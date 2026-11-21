@@ -12,7 +12,7 @@ struct CalculatorDropletView: View {
     ]
 
     var body: some View {
-        DropletHostView(title: "Calculator", symbol: "equal.circle.fill", subtitle: "Safe, no code evaluation") {
+        DropletHostView(title: L10n.s("Calculator"), symbol: "equal.circle.fill", subtitle: L10n.s("Safe, no code evaluation")) {
             VStack(spacing: 8) {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(service.expression.isEmpty ? " " : service.expression)

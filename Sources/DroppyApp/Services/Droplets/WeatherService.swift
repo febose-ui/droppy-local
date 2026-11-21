@@ -53,21 +53,21 @@ enum WeatherParser {
     /// "Unknown conditions" — never a made-up forecast.
     static func describe(code: Int) -> String {
         switch code {
-        case 0: "Clear sky"
-        case 1: "Mostly clear"
-        case 2: "Partly cloudy"
-        case 3: "Overcast"
-        case 45, 48: "Fog"
-        case 51, 53, 55: "Drizzle"
-        case 56, 57: "Freezing drizzle"
-        case 61, 63, 65: "Rain"
-        case 66, 67: "Freezing rain"
-        case 71, 73, 75, 77: "Snow"
-        case 80, 81, 82: "Rain showers"
-        case 85, 86: "Snow showers"
-        case 95: "Thunderstorm"
-        case 96, 99: "Thunderstorm with hail"
-        default: "Unknown conditions"
+        case 0: L10n.s("Clear sky")
+        case 1: L10n.s("Mostly clear")
+        case 2: L10n.s("Partly cloudy")
+        case 3: L10n.s("Overcast")
+        case 45, 48: L10n.s("Fog")
+        case 51, 53, 55: L10n.s("Drizzle")
+        case 56, 57: L10n.s("Freezing drizzle")
+        case 61, 63, 65: L10n.s("Rain")
+        case 66, 67: L10n.s("Freezing rain")
+        case 71, 73, 75, 77: L10n.s("Snow")
+        case 80, 81, 82: L10n.s("Rain showers")
+        case 85, 86: L10n.s("Snow showers")
+        case 95: L10n.s("Thunderstorm")
+        case 96, 99: L10n.s("Thunderstorm with hail")
+        default: L10n.s("Unknown conditions")
         }
     }
 }
@@ -121,10 +121,10 @@ final class WeatherLocationProvider: NSObject, CLLocationManagerDelegate {
 
     var statusText: String {
         switch manager.authorizationStatus {
-        case .authorizedAlways, .authorizedWhenInUse: "Location allowed"
-        case .notDetermined: "Location not asked yet"
-        case .denied, .restricted: "Location denied"
-        @unknown default: "Location unavailable"
+        case .authorizedAlways, .authorizedWhenInUse: L10n.s("Location allowed")
+        case .notDetermined: L10n.s("Location not asked yet")
+        case .denied, .restricted: L10n.s("Location denied")
+        @unknown default: L10n.s("Location unavailable")
         }
     }
 
@@ -136,9 +136,9 @@ final class WeatherLocationProvider: NSObject, CLLocationManagerDelegate {
         case .authorizedAlways, .authorizedWhenInUse:
             manager.requestLocation()
         case .denied, .restricted:
-            onError?("Location is off for Droppy. Turn it on in System Settings to see a local forecast.")
+            onError?(L10n.s("Location is off for Droppy. Turn it on in System Settings to see a local forecast."))
         @unknown default:
-            onError?("This Mac can't share a location with Weather.")
+            onError?(L10n.s("This Mac can't share a location with Weather."))
         }
     }
 
@@ -148,14 +148,14 @@ final class WeatherLocationProvider: NSObject, CLLocationManagerDelegate {
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        onMain { self.onError?("Couldn't get your location: \(error.localizedDescription)") }
+        onMain { self.onError?(L10n.f("Couldn't get your location: %@", error.localizedDescription)) }
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         onMain {
             switch manager.authorizationStatus {
             case .authorizedAlways, .authorizedWhenInUse: manager.requestLocation()
-            case .denied, .restricted: self.onError?("Location is off for Droppy, so Weather can't pick your area.")
+            case .denied, .restricted: self.onError?(L10n.s("Location is off for Droppy, so Weather can't pick your area."))
             default: break
             }
         }
@@ -264,7 +264,7 @@ final class WeatherService: ObservableObject, DropletStartable {
             guard !Task.isCancelled else { return }
             isLoading = false
             guard status == 200, let data, let result = WeatherParser.parse(data) else {
-                statusText = "Couldn't load the forecast right now. Check your connection and try again."
+                statusText = L10n.s("Couldn't load the forecast right now. Check your connection and try again.")
                 return
             }
             cache.store(result, for: key, now: Date())

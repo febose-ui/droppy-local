@@ -19,6 +19,8 @@ struct IslandCompactPill: View {
     @ObservedObject private var stats = SystemStatsService.shared
     @ObservedObject private var live = LiveActivityCenter.shared
     @ObservedObject private var agents = AgentMonitor.shared
+    /// Live Timer droplet countdown, fed by `TimerDropletService.onTick`.
+    @ObservedObject private var timerPill = TimerPillMirror.shared
     /// The distinct apps doing the work, in the order they last changed.
     private var workingTools: [AgentSession.Tool] {
         var seen = Set<AgentSession.Tool>()
@@ -62,6 +64,7 @@ struct IslandCompactPill: View {
             let leftID = approval != nil ? "approval\(approval!.id)"
                 : activity != nil ? "live\(activity!.id)"
                 : working != nil ? "agents"
+                : timerPill.isRunning ? "timer"
                 : player.isPlaying ? "music"
                 : stats.isChargingHUDActive ? "charging"
                 : pinned != nil ? "note"
@@ -70,6 +73,7 @@ struct IslandCompactPill: View {
             let rightID = announcing ? "approvalKeys"
                 : activity != nil ? "live\(activity!.id)"
                 : agentsLead && player.isPlaying ? "music"
+                : working != nil && timerPill.isRunning ? "timer"
                 : "cal"
 
             HStack(spacing: 0) {
@@ -156,6 +160,24 @@ struct IslandCompactPill: View {
                         .fixedSize()
                         .accessibilityLabel("Switch to an agent's app")
                         .help("Switch to an agent's app")
+                    } else if timerPill.isRunning {
+                        // Live Timer countdown; a tap pauses or resumes it.
+                        Button { TimerDropletService.shared.toggle() } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "timer")
+                                    .font(.system(size: 8, weight: .bold))
+                                    .foregroundStyle(DroppyUI.amber)
+                                Text(timerPill.text)
+                                    .font(DroppyUI.number(9.5, .semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.white.opacity(0.86))
+                                    .lineLimit(1)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(DroppyPressStyle())
+                        .accessibilityLabel(L10n.f("Timer %@", timerPill.text))
+                        .help(L10n.f("%@ · %@", timerPill.phaseLabel, timerPill.text))
                     } else if player.isPlaying {
                         ArtworkTile(cornerRadius: 4.5)
                             .frame(width: 14, height: 14)
@@ -236,6 +258,24 @@ struct IslandCompactPill: View {
                         WaveformBadge(player: player, height: 9, width: 11)
                         ArtworkTile(cornerRadius: 4.5)
                             .frame(width: 14, height: 14)
+                    } else if working != nil && timerPill.isRunning {
+                        // Agents own the left wing; the countdown still shows.
+                        Button { TimerDropletService.shared.toggle() } label: {
+                            HStack(spacing: 4) {
+                                Text(timerPill.text)
+                                    .font(DroppyUI.number(9.5, .semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.white.opacity(0.86))
+                                    .lineLimit(1)
+                                Image(systemName: "timer")
+                                    .font(.system(size: 8, weight: .bold))
+                                    .foregroundStyle(DroppyUI.amber)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(DroppyPressStyle())
+                        .accessibilityLabel(L10n.f("Timer %@", timerPill.text))
+                        .help(L10n.f("%@ · %@", timerPill.phaseLabel, timerPill.text))
                     } else {
                         TimelineView(.periodic(from: .now, by: 60)) { context in
                             HStack(spacing: 6) {

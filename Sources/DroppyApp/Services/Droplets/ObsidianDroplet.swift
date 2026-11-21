@@ -13,12 +13,12 @@ enum VaultPathError: Error, Equatable, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .emptyPath: "Enter a note name."
-        case .absolutePath: "Use a path inside the vault, not an absolute path."
-        case .traversal: "Paths that step above the vault are not allowed."
-        case .outsideVault: "That path is outside the vault."
-        case .notAFile: "That note does not exist in the vault."
-        case .notConnected: "Pick a vault folder first."
+        case .emptyPath: L10n.s("Enter a note name.")
+        case .absolutePath: L10n.s("Use a path inside the vault, not an absolute path.")
+        case .traversal: L10n.s("Paths that step above the vault are not allowed.")
+        case .outsideVault: L10n.s("That path is outside the vault.")
+        case .notAFile: L10n.s("That note does not exist in the vault.")
+        case .notConnected: L10n.s("Pick a vault folder first.")
         }
     }
 }
@@ -84,6 +84,9 @@ final class ObsidianDroplet: ObservableObject {
     @Published private(set) var vaultName: String?
     @Published private(set) var notes: [VaultNote] = []
     @Published var message: String?
+    /// Whether the current `message` reports a success — kept as a flag so the
+    /// view does not prefix-match a localized string to pick the mint tint.
+    @Published var messageIsSuccess = false
     @Published var selectedNote: String?
     @Published var draft = ""
 
@@ -115,7 +118,7 @@ final class ObsidianDroplet: ObservableObject {
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = false
-        panel.message = "Choose the vault folder. Droppy only reads and appends markdown notes inside it."
+        panel.message = L10n.s("Choose the vault folder. Droppy only reads and appends markdown notes inside it.")
         panel.begin { [weak self] reply in
             guard reply == .OK, let url = panel.url else { return }
             onMain {
@@ -140,7 +143,8 @@ final class ObsidianDroplet: ObservableObject {
         vaultURL = resolved
         vaultName = resolved.lastPathComponent
         refreshNotes()
-        message = "Vault opened: \(resolved.lastPathComponent)."
+        message = L10n.f("Vault opened: %@.", resolved.lastPathComponent)
+        messageIsSuccess = true
     }
 
     func disconnect(defaults: UserDefaults = .droppy) {
@@ -151,7 +155,8 @@ final class ObsidianDroplet: ObservableObject {
         selectedNote = nil
         defaults.removeObject(forKey: Self.bookmarkKey)
         defaults.set(false, forKey: Self.enabledKey)
-        message = "Vault disconnected."
+        message = L10n.s("Vault disconnected.")
+        messageIsSuccess = false
     }
 
     private func restoreVault() {
@@ -159,7 +164,8 @@ final class ObsidianDroplet: ObservableObject {
               let url = Self.url(fromBookmark: data) else { return }
         let resolved = url.resolvingSymlinksInPath().standardizedFileURL
         guard FileManager.default.fileExists(atPath: resolved.path) else {
-            message = "The saved vault folder is gone. Pick it again."
+            message = L10n.s("The saved vault folder is gone. Pick it again.")
+            messageIsSuccess = false
             return
         }
         if url.startAccessingSecurityScopedResource() { isAccessing = true }
@@ -211,7 +217,8 @@ final class ObsidianDroplet: ObservableObject {
         let separator = existing.isEmpty || existing.hasSuffix("\n") ? "" : "\n"
         let updated = existing + separator + addition + "\n"
         try updated.write(to: target, atomically: true, encoding: .utf8)
-        message = "Appended to \(target.lastPathComponent)."
+        message = L10n.f("Appended to %@.", target.lastPathComponent)
+        messageIsSuccess = true
     }
 
     private func trimmedPath(_ url: URL) -> String {

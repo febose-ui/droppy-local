@@ -60,10 +60,10 @@ final class CameraMirrorService: NSObject, ObservableObject, DropletStartable {
     private func refreshStatus() {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: statusText = ""
-        case .notDetermined: statusText = "Turn on Camera when you enable this droplet."
-        case .denied: statusText = "Camera is off for Droppy. Turn it on in System Settings."
-        case .restricted: statusText = "Camera is restricted on this Mac."
-        @unknown default: statusText = "No camera is available."
+        case .notDetermined: statusText = L10n.s("Turn on Camera when you enable this droplet.")
+        case .denied: statusText = L10n.s("Camera is off for Droppy. Turn it on in System Settings.")
+        case .restricted: statusText = L10n.s("Camera is restricted on this Mac.")
+        @unknown default: statusText = L10n.s("No camera is available.")
         }
     }
 
@@ -102,7 +102,7 @@ final class CameraMirrorService: NSObject, ObservableObject, DropletStartable {
               let device = AVCaptureDevice(uniqueID: chosen.uniqueID),
               let input = try? AVCaptureDeviceInput(device: device),
               session.canAddInput(input) else {
-            statusText = "No usable camera was found on this Mac."
+            statusText = L10n.s("No usable camera was found on this Mac.")
             return
         }
         session.beginConfiguration()

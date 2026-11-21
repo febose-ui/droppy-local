@@ -71,9 +71,21 @@ final class ActionRingService: ObservableObject, DropletStartable {
         RingAction(id: "copy", title: "Copy", symbol: "doc.on.doc.fill"),
     ]
 
-    func start() { load() }
-    func stop() { isVisible = false }
-    func settingsChanged() { load() }
+    func start() {
+        load()
+        ActionRingTrigger.shared.refresh()
+    }
+
+    func stop() {
+        isVisible = false
+        ActionRingTrigger.shared.stop()
+    }
+
+    func settingsChanged() {
+        load()
+        if !isEnabled { isVisible = false }
+        ActionRingTrigger.shared.refresh()
+    }
 
     func show() {
         guard isEnabled else { return }

@@ -10,13 +10,13 @@ struct TeleprompterView: View {
         VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Teleprompter").font(DroppyUI.display(15)).foregroundStyle(DroppyUI.text)
-                    Text(service.loadedFileName ?? "Paste a script or open a text file")
+                    Text(L10n.s("Teleprompter")).font(DroppyUI.display(15)).foregroundStyle(DroppyUI.text)
+                    Text(service.loadedFileName ?? L10n.s("Paste a script or open a text file"))
                         .font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                Button("Open file") { service.openTextFile() }
+                Button(L10n.s("Open file")) { service.openTextFile() }
                     .font(DroppyUI.font(11, .semibold))
                     .foregroundStyle(DroppyUI.text)
                     .padding(.horizontal, 10).frame(height: 26)
@@ -31,7 +31,7 @@ struct TeleprompterView: View {
             HStack(spacing: DroppyUI.Space.s) {
                 Button { service.toggle() } label: {
                     Label(
-                        service.isPlaying ? "Pause" : "Play",
+                        service.isPlaying ? L10n.s("Pause") : L10n.s("Play"),
                         systemImage: service.isPlaying ? "pause.fill" : "play.fill"
                     )
                     .font(DroppyUI.font(11, .semibold))
@@ -42,7 +42,7 @@ struct TeleprompterView: View {
                 .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
 
                 Button { service.reset() } label: {
-                    Label("Reset", systemImage: "backward.end.fill")
+                    Label(L10n.s("Reset"), systemImage: "backward.end.fill")
                         .font(DroppyUI.font(11, .semibold))
                         .frame(maxWidth: .infinity)
                 }
@@ -66,9 +66,9 @@ struct TeleprompterView: View {
     private var speedRow: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("Speed").font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
+                Text(L10n.s("Speed")).font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
                 Spacer()
-                Text("\(service.wordsPerMinute) words/min")
+                Text(L10n.f("%lld words/min", service.wordsPerMinute))
                     .font(DroppyUI.number(11)).foregroundStyle(DroppyUI.text)
             }
             Slider(
@@ -92,7 +92,7 @@ struct TeleprompterView: View {
         GeometryReader { proxy in
             VStack(alignment: .leading, spacing: 0) {
                 if service.text.isEmpty {
-                    Text("Paste or open a script below, then press Play.")
+                    Text(L10n.s("Paste or open a script below, then press Play."))
                         .font(DroppyUI.font(12))
                         .foregroundStyle(DroppyUI.textTertiary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
@@ -114,7 +114,7 @@ struct TeleprompterView: View {
 
     private var composeRow: some View {
         HStack(alignment: .bottom, spacing: DroppyUI.Space.s) {
-            TextField("", text: $draft, prompt: Text("Paste a script here").foregroundStyle(.white.opacity(0.35)), axis: .vertical)
+            TextField("", text: $draft, prompt: Text(L10n.s("Paste a script here")).foregroundStyle(.white.opacity(0.35)), axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(DroppyUI.font(11.5))
                 .foregroundStyle(DroppyUI.text)
@@ -122,7 +122,7 @@ struct TeleprompterView: View {
                 .padding(9)
                 .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
 
-            Button("Load") {
+            Button(L10n.s("Load")) {
                 service.load(text: draft)
                 draft = ""
             }

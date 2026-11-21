@@ -9,12 +9,12 @@ enum SnapRegion: String, CaseIterable, Hashable, Sendable {
 
     var label: String {
         switch self {
-        case .left: "Left half"
-        case .right: "Right half"
-        case .topLeft: "Top left"
-        case .topRight: "Top right"
-        case .bottomLeft: "Bottom left"
-        case .bottomRight: "Bottom right"
+        case .left: L10n.s("Left half")
+        case .right: L10n.s("Right half")
+        case .topLeft: L10n.s("Top left")
+        case .topRight: L10n.s("Top right")
+        case .bottomLeft: L10n.s("Bottom left")
+        case .bottomRight: L10n.s("Bottom right")
         }
     }
 }
@@ -110,12 +110,20 @@ final class WindowSnapDropletService: ObservableObject, DropletStartable {
     var isEnabled: Bool { defaults.bool(forKey: DropletKeys.windowSnap) }
     static var isTrusted: Bool { AXIsProcessTrusted() }
 
-    func start() { refreshStatus() }
-    func stop() {}
-    func settingsChanged() { refreshStatus() }
+    func start() {
+        refreshStatus()
+        WindowSnapTrigger.shared.refresh()
+    }
+
+    func stop() { WindowSnapTrigger.shared.stop() }
+
+    func settingsChanged() {
+        refreshStatus()
+        WindowSnapTrigger.shared.refresh()
+    }
 
     private func refreshStatus() {
-        statusText = Self.isTrusted ? "" : "Window Snap needs Accessibility, which is asked for when you turn it on."
+        statusText = Self.isTrusted ? "" : L10n.s("Window Snap needs Accessibility, which is asked for when you turn it on.")
     }
 
     /// Call only from the owner's enable action.
