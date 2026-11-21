@@ -299,8 +299,8 @@ enum LauncherEvaluator {
     static func evaluateArithmetic(_ expression: String) -> LauncherEvaluation {
         switch arithmetic(expression) {
         case .success(let value): return .arithmetic(value)
-        case .failure(.divisionByZero): return .error("Can’t divide by zero.")
-        case .failure(.invalid): return .error("Check the expression.")
+        case .failure(.divisionByZero): return .error(L10n.s("Can’t divide by zero."))
+        case .failure(.invalid): return .error(L10n.s("Check the expression."))
         }
     }
 
@@ -341,7 +341,7 @@ enum LauncherEvaluator {
             return .conversion(value: conversion.value, from: from, to: to, result: result)
         }
         guard LauncherUnitTable.isCurrency(from), LauncherUnitTable.isCurrency(to) else {
-            return .error("I don’t know that unit.")
+            return .error(L10n.s("I don’t know that unit."))
         }
         let source = from.uppercased()
         let target = to.uppercased()
@@ -362,8 +362,10 @@ enum LauncherEvaluator {
     }
 
     /// Honest offline copy — no number is shown when no rate was fetched.
-    static let currencyUnavailableMessage = "Live rates need an internet connection — no exchange rate shown offline."
-    static let currencyLabel = "live rate, online only"
+    static var currencyUnavailableMessage: String {
+        L10n.s("Live rates need an internet connection — no exchange rate shown offline.")
+    }
+    static var currencyLabel: String { L10n.s("live rate, online only") }
 
     /// Public, keyless endpoint. `from` / `to` are validated three-letter codes
     /// before this is ever called.
@@ -390,21 +392,25 @@ enum LauncherEvaluator {
     static func display(_ evaluation: LauncherEvaluation) -> (title: String, detail: String?) {
         switch evaluation {
         case .arithmetic(let value):
-            return (format(value), "Calculator")
+            return (format(value), L10n.s("Calculator"))
         case .conversion(let value, let from, let to, let result):
-            return ("\(format(value)) \(from) = \(format(result)) \(to)", "Unit conversion")
+            return ("\(format(value)) \(from) = \(format(result)) \(to)", L10n.s("Unit conversion"))
         case .currency(let value, let from, let to, let result):
             return ("\(format(value)) \(from) = \(format(result)) \(to)", currencyLabel)
         case .error(let message):
-            return (message, "Pulse")
+            return (message, L10n.s("Pulse"))
         }
     }
 
-    private static func format(_ value: Double) -> String {
-        if value.truncatingRemainder(dividingBy: 1) == 0 {
+    static func format(_ value: Double) -> String {
+        guard value.isFinite, value.truncatingRemainder(dividingBy: 1) != 0 else {
             return String(format: "%.0f", value)
         }
-        let formatted = String(format: "%.4f", value)
-        return formatted.replacingOccurrences(of: "0+$", with: "", options: .regularExpression)
+        // Four decimals, or four significant digits for values below 1, so
+        // "1 mg in kg" reads 0.000001 rather than rounding away to "0".
+        let magnitude = abs(value)
+        let leadingZeros = magnitude < 1 ? Int((-log10(magnitude)).rounded(.up)) - 1 : 0
+        let formatted = String(format: "%.\(min(4 + leadingZeros, 15))f", value)
+        return formatted.replacingOccurrences(of: "\\.?0+$", with: "", options: .regularExpression)
     }
 }

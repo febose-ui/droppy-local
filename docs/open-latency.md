@@ -18,7 +18,7 @@ scripts and this note.
     `droppy.probeOpenIsland` (`.deliverImmediately`). Its C callback hops to the
     main actor with `onMain` and re-posts a local `Notification.Name.droppyProbeOpenIsland`.
     The local observer `probeOpenIsland()` records an `open-trigger` event and
-    calls `performShortcut(.toggleIsland)` — the **same callback ⇧⌘D uses**.
+    calls `performShortcut(.toggleIsland)` — the **same callback ⌃⌥⌘D uses**.
   - The local hop means the handler runs on the same thread (main) as a real
     Carbon hotkey, so the measured path matches hotkey delivery, not a different
     entry point.

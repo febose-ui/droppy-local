@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import CoreServices
 import Foundation
 import SwiftUI
 
@@ -17,15 +18,40 @@ enum LauncherKeys {
 final class LauncherCenter: ObservableObject {
     static let shared = LauncherCenter()
 
+    /// ⇧⌥ Space — the current default. The previous default ate a real
+    /// text-entry behaviour, so it had to move; see `legacyDefaultHotkey`.
+    static let defaultHotkey = KeyCombo(keyCode: kVK_Space, modifiers: shiftKey | optionKey)
+    /// ⌥ Space, the pre-pass-2 default. Bare Option-Space is how macOS types
+    /// a non-breaking space in every app, so a global hotkey on it blocked
+    /// NBSP entry system-wide while Pulse was on.
+    static let legacyDefaultHotkey = KeyCombo(keyCode: kVK_Space, modifiers: optionKey)
+
     @Published private(set) var isEnabled = false
-    @Published private(set) var hotkey = KeyCombo(keyCode: kVK_Space, modifiers: optionKey)
-    /// A plain-English reason when macOS refuses the chosen shortcut.
+    @Published private(set) var hotkey = defaultHotkey
+    /// A plain-English reason when the chosen shortcut is refused or known
+    /// to collide. Nil while the key is cleanly ours.
     @Published private(set) var registrationFailure: String?
+    /// Carbon's latest answer to our registration attempt; `.inactive`
+    /// while Pulse is off, the recorder is open, or an isolated review runs.
+    @Published private(set) var hotkeyRegistration: HotKeyRegistration = .inactive
     @Published private(set) var isOpen = false
     @Published var query = ""
     @Published private(set) var sections: [LauncherSection] = []
     @Published private(set) var evaluation: LauncherEvaluation?
     @Published private(set) var selectedID: String?
+    /// Bumped every time results publish — local first, then again when the
+    /// file index merges — so tests await it instead of guessing whether an
+    /// empty result set has arrived yet.
+    @Published private(set) var resultsVersion = 0
+
+    /// The type-ahead dwell before a keystroke starts a search; tests zero
+    /// it to time the pipeline without the deliberate debounce.
+    var searchDwell: UInt64 = 80_000_000
+    /// Live providers, injectable in tests. Clips arrive as raw items and
+    /// are adapted by `LauncherSources.clipRecords`; windows come from the
+    /// CGWindowList seam.
+    var clipItems: () -> [ClipboardItem] = { ClipboardService.shared.items }
+    var windowEntries: () -> [WindowEntry] = { WindowList.onScreen() }
 
     private let hotKeys = LauncherHotKeyCenter()
     private let defaults: UserDefaults
@@ -51,6 +77,7 @@ final class LauncherCenter: ObservableObject {
 
     func stop() {
         hotKeys.unregisterAll()
+        hotkeyRegistration = .inactive
         fileSearch.cancel()
         searchTask?.cancel()
         searchTask = nil
@@ -59,9 +86,21 @@ final class LauncherCenter: ObservableObject {
 
     private func loadPreferences() {
         isEnabled = defaults.bool(forKey: LauncherKeys.enabled)
-        if let stored = defaults.string(forKey: LauncherKeys.hotkey), let combo = KeyCombo(stored: stored) {
-            hotkey = combo
-        }
+        hotkey = Self.resolvedHotkey(from: defaults)
+    }
+
+    /// Reads the stored combo, upgrading the old ⌥ Space default to ⇧⌥
+    /// Space. A stored copy of the old default migrates even if someone
+    /// re-recorded it on purpose — the two are indistinguishable, and
+    /// keeping it would keep the NBSP collision. Anything else the owner
+    /// recorded is left alone, as is a missing or unreadable value.
+    static func resolvedHotkey(from defaults: UserDefaults) -> KeyCombo {
+        guard let stored = defaults.string(forKey: LauncherKeys.hotkey),
+              let combo = KeyCombo(stored: stored) else { return defaultHotkey }
+        guard combo == legacyDefaultHotkey else { return combo }
+        // Persist the upgrade so it only migrates once.
+        defaults.set(defaultHotkey.stored, forKey: LauncherKeys.hotkey)
+        return defaultHotkey
     }
 
     /// Pulse is never auto-enabled: the toggle in Settings is the only path.
@@ -82,6 +121,7 @@ final class LauncherCenter: ObservableObject {
     func suspendHotkey() {
         isRecordingHotkey = true
         hotKeys.unregisterAll()
+        hotkeyRegistration = .inactive
     }
 
     func resumeHotkey() {
@@ -91,23 +131,41 @@ final class LauncherCenter: ObservableObject {
 
     private func registerHotkey() {
         registrationFailure = nil
-        guard isEnabled, !isRecordingHotkey, !AppRuntime.isIsolated else { return }
+        // Before the guard: turning Pulse off must give the shortcut back.
         hotKeys.unregisterAll()
+        guard isEnabled, !isRecordingHotkey, !AppRuntime.isIsolated else {
+            hotkeyRegistration = .inactive
+            return
+        }
         let combo = hotkey
-        let ok = hotKeys.register(keyCode: combo.keyCode, modifiers: combo.modifiers) { [weak self] in
+        let status = hotKeys.registerDetailed(keyCode: combo.keyCode, modifiers: combo.modifiers) { [weak self] in
             onMain { self?.toggle() }
         }
-        if !ok { registrationFailure = Self.conflictNote(for: combo) }
+        hotkeyRegistration = status
+        if status != .registered { registrationFailure = Self.conflictNote(for: combo) }
     }
 
-    /// Testable copy. It names the shortcut and states plainly that Pulse will
-    /// not steal a key another app or macOS already owns.
+    /// macOS behaviours `combo` collides with even though Carbon would let
+    /// us register it — surfaced proactively, before any refusal. ⌥ Space's
+    /// non-breaking-space note is the headline case.
+    static func advisories(for combo: KeyCombo) -> [HotKeyAdvisory] {
+        HotKeyAdvisor.advisories(for: combo)
+    }
+
+    /// Advisories for the currently stored combo; a settings row can show
+    /// these whether or not registration has been refused.
+    var hotkeyAdvisories: [HotKeyAdvisory] { Self.advisories(for: hotkey) }
+
+    /// Testable refusal copy: names the known rival when the combo collides
+    /// with a macOS behaviour, states plainly that Pulse won't take a key
+    /// someone else owns otherwise.
     static func conflictNote(for combo: KeyCombo) -> String {
-        "\(combo.display) is already in use by another app or macOS. Pick a different shortcut below — Pulse won’t take over a key someone else owns."
+        HotKeyAdvisor.refusalNote(for: combo)
     }
 
+    /// The note the current default would produce if refused.
     static var defaultConflictNote: String {
-        conflictNote(for: KeyCombo(keyCode: kVK_Space, modifiers: optionKey))
+        conflictNote(for: defaultHotkey)
     }
 
     // MARK: Panel
@@ -150,30 +208,41 @@ final class LauncherCenter: ObservableObject {
         }
         searchTask = Task { @MainActor in
             // A short dwell keeps a fast typist from launching a query per key.
-            try? await Task.sleep(nanoseconds: 80_000_000)
+            try? await Task.sleep(nanoseconds: searchDwell)
             guard !Task.isCancelled, generation == searchGeneration else { return }
             await runSearch(trimmed, generation: generation)
         }
     }
 
+    /// Local sources publish first; a slow Spotlight index must never hold
+    /// apps, settings or Clips hostage. File hits merge on arrival, and the
+    /// answer row lands whenever the evaluator finishes — neither waits on
+    /// the other.
     private func runSearch(_ text: String, generation: Int) async {
         var candidates = localCandidates(for: text)
+        publish(candidates, query: text)
+
+        if LauncherEvaluator.looksEvaluable(text) {
+            let resolved = await LauncherEvaluator.evaluate(query: text)
+            guard generation == searchGeneration else { return }
+            evaluation = resolved
+        } else {
+            evaluation = nil
+        }
+
         let hits = await fileSearch.search(text)
         guard generation == searchGeneration else { return }
         candidates += LauncherSources.fileCandidates(hits)
+        publish(candidates, query: text)
+    }
 
+    private func publish(_ candidates: [LauncherCandidate], query text: String) {
         let ranked = LauncherRanking.ranked(candidates, query: text, cap: LauncherLimits.rankingPool)
         sections = LauncherSources.grouped(ranked)
-        let flat = sections.flatMap(\.items)
-        selectedID = flat.first?.id
-
-        guard LauncherEvaluator.looksEvaluable(text) else {
-            evaluation = nil
-            return
-        }
-        let result = await LauncherEvaluator.evaluate(query: text)
-        guard generation == searchGeneration else { return }
-        evaluation = result
+        let rows = sections.flatMap(\.items)
+        // A merge must not steal a selection the pointer or ↑↓ already moved.
+        selectedID = rows.contains(where: { $0.id == selectedID }) ? selectedID : rows.first?.id
+        resultsVersion += 1
     }
 
     private func localCandidates(for text: String) -> [LauncherCandidate] {
@@ -181,16 +250,8 @@ final class LauncherCenter: ObservableObject {
         candidates += LauncherSources.appCandidates(appCache)
         candidates += LauncherSources.settingsCandidates(routes: SettingsRoute.allCases)
         candidates += LauncherSources.snippetCandidates(LauncherSnippets.load(from: defaults))
-
-        let clips = ClipboardService.shared.items.prefix(60).map {
-            ClipboardRecord(
-                id: $0.id.uuidString,
-                title: $0.previewText,
-                subtitle: "\($0.typeLabel) · \($0.timeFormatted)"
-            )
-        }
-        candidates += LauncherSources.clipCandidates(clips)
-        candidates += LauncherSources.windowCandidates(WindowList.onScreen())
+        candidates += LauncherSources.clipCandidates(LauncherSources.clipRecords(clipItems()))
+        candidates += LauncherSources.windowCandidates(windowEntries())
         return candidates
     }
 
