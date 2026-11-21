@@ -355,7 +355,9 @@ final class ShelfTrayStore: ObservableObject {
         let inUse = Set(items.filter { $0.source != nil }.map { $0.url.deletingLastPathComponent().lastPathComponent })
         startupSweep = Task.detached(priority: .background) {
             let existing = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-            for entry in existing where !inUse.contains(entry.lastPathComponent) {
+            for name in existing.map(\.lastPathComponent) where !inUse.contains(name) {
+                // Listed URLs can resolve symlinks (/var → /private/var), which fails the ownership check.
+                let entry = folder.appendingPathComponent(name, isDirectory: true)
                 guard Self.ownedCopyDirectory(for: entry.appendingPathComponent("unused"), in: folder) != nil else { continue }
                 try? FileManager.default.removeItem(at: entry)
             }
