@@ -39,7 +39,24 @@ enum MeetingLinks {
 
     /// The only place a meeting is opened, reached by an explicit click.
     static func join(_ url: URL) {
+        open(url)
+    }
+
+    /// Same click-only action with an injectable opener, so tests can prove a
+    /// link is never opened by detection or classification.
+    static func open(_ url: URL, opener: (URL) -> Void = { NSWorkspace.shared.open($0) }) {
         guard isMeeting(url) else { return }
-        NSWorkspace.shared.open(url)
+        opener(url)
+    }
+
+    /// Pure classification: which provider a recognised link belongs to and
+    /// which controls this build can offer for it. Never opens the URL.
+    static func classify(_ url: URL) -> MeetingClassification? {
+        guard let name = provider(for: url), let provider = CallProvider(name: name) else { return nil }
+        return MeetingClassification(
+            provider: provider,
+            providerName: name,
+            capabilities: CallControlMap.capabilities(for: provider)
+        )
     }
 }

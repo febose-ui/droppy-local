@@ -137,6 +137,17 @@ struct ConnectivityCommandTile: View {
                     Text("Bluetooth needs a private API")
                         .font(DroppyUI.font(9))
                         .foregroundStyle(DroppyUI.textTertiary)
+                    Spacer(minLength: 2)
+                    Button {
+                        CallPanelController.shared.show()
+                    } label: {
+                        Image(systemName: "video")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(DroppyUI.textSecondary)
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .help("Open Meetings")
+                    .accessibilityLabel("Open Meetings")
                 }
             }
         }
