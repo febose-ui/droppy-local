@@ -88,6 +88,50 @@ struct ClipboardPane: View {
                     model.show("Cleared everything except pinned clips")
                 }
             }
+            SSection(title: "Importers", subtitle: "Read a file you choose. Nothing is written back to the other app.") {
+                SCard {
+                    SButtonRow(title: "Maccy", help: "Choose a Maccy history export (JSON).", button: "Choose file…") { importMaccy() }
+                    SButtonRow(title: "Raycast", help: "Choose a Raycast clipboard export, or its local database for a read-only query.", button: "Choose file…") { importRaycast() }
+                }
+            }
+            SSection(title: "Encryption") {
+                SCard {
+                    SRow(title: "Encrypt history", help: Self.encryptionHelp) {
+                        Toggle("", isOn: Binding(
+                            get: { clipboard.isEncryptionEnabled },
+                            set: { enabled in
+                                if let problem = clipboard.setEncryptionEnabled(enabled) {
+                                    model.show(problem)
+                                } else {
+                                    model.show(enabled ? "History is now encrypted" : "History is now stored unencrypted")
+                                }
+                            }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                    }
+                    if clipboard.historyUnavailable {
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.system(size: 15))
+                                .foregroundStyle(Color(hex: "#F0B249"))
+                                .frame(width: 18)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("History can’t be decrypted")
+                                    .font(.system(size: 13, weight: .semibold))
+                                Text("The saved clips were left untouched. Without the Keychain key they cannot be recovered, so nothing is shown rather than a made-up value.")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(SettingsMetrics.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .padding(12)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel("History can’t be decrypted. The saved clips were left untouched.")
+                    }
+                }
+            }
             SSection(title: "Privacy") {
                 SCard {
                     SToggleRow("Skip passwords", key: "clipboard.skipPasswords", on: true, help: "Never save items a password manager marks as private.")
@@ -115,6 +159,53 @@ struct ClipboardPane: View {
         }
         let added = clipboard.importTexts(texts)
         model.show(added == 0 ? "Everything there is already saved" : "Imported \(added) clip\(added == 1 ? "" : "s")")
+    }
+
+    private static let encryptionHelp = """
+    Off until you switch it on. A random key is kept in this Mac’s Keychain (local.febose.droppy.clipboard). Turning this on encrypts the saved history once; turning it off writes it back as plain text. If the key is lost the history cannot be recovered — Droppy says so instead of showing invented clips.
+    """
+
+    /// Both importers begin with a file the owner picks. No automatic scan.
+    @MainActor
+    private func chooseImportFile(message: String, allowOther: Bool = false) -> URL? {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json, .plainText, .text]
+        panel.allowsOtherFileTypes = allowOther
+        panel.allowsMultipleSelection = false
+        panel.message = message
+        guard panel.runModal() == .OK else { return nil }
+        return panel.url
+    }
+
+    @MainActor
+    private func importMaccy() {
+        guard let url = chooseImportFile(message: "Choose a Maccy history export") else { return }
+        let loader = OffMainValueLoader<[String]> {
+            ClipImporters.parseMaccy((try? Data(contentsOf: url)) ?? Data())
+        }
+        finishImport(loader: loader, source: .maccy, fileName: url.lastPathComponent)
+    }
+
+    @MainActor
+    private func importRaycast() {
+        guard let url = chooseImportFile(message: "Choose a Raycast clipboard export or database", allowOther: true) else { return }
+        let isDatabase = ["sqlite", "sqlite3", "db"].contains(url.pathExtension.lowercased())
+        let loader = OffMainValueLoader<[String]> {
+            if isDatabase { return ClipImporters.raycastDatabaseTexts(database: url) }
+            return ClipImporters.parseRaycastExport((try? Data(contentsOf: url)) ?? Data())
+        }
+        finishImport(loader: loader, source: .raycast, fileName: url.lastPathComponent)
+    }
+
+    @MainActor
+    private func finishImport(loader: OffMainValueLoader<[String]>, source: ClipImporters.Source, fileName: String) {
+        let ticket = loader.loadFresh()
+        Task { @MainActor in
+            guard let texts = await loader.resolved(ticket) else { return }
+            let clips = ClipImporters.items(from: texts, source: source)
+            let added = clipboard.importClips(clips)
+            model.show(added == 0 ? "No new clips in \(fileName)" : "Imported \(added) clip\(added == 1 ? "" : "s") from \(source.label)")
+        }
     }
 }
 
