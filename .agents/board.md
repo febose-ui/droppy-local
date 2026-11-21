@@ -35,6 +35,7 @@
 | Agent | Claimed at | Files | Work |
 | --- | --- | --- | --- |
 | Lead + 5 Hy4 Flash subagents (`opencode-go/hy4-flash-free`) | 2026-11-21 | All areas 1–14; see `docs/PARITY_PLAN_2026-11-21.md` | Commercial-parity program. Subagents write code+tests only in worktrees with disjoint files; lead reviews, builds/tests sequentially, commits, opens one PR per area, installs every 3 areas. Board updated after each merge. |
+| Devin (lead, T3 thread) + 5 Hy4 Flash delegates | 2026-11-21 22:58 | `docs/quality/**`, `docs/PARITY_PLAN_2026-11-21.md`, `Resources/Localizable.xcstrings`, `Services/Droplets/TextCapture.swift` + capture views, i18n extraction across `Views/**`/`Services/**` (delegates own disjoint lists), `scripts/`, `/Applications/Droppy Local.app` | Post-parity pass: verify 14 areas, finish localization pt-PT + marquee, perf regression check, re-ship release. Delegates write in worktrees; lead merges, runs all builds/tests, installs. |
 
 ## Step 2 feature plan (2026-11-18, written before implementation)
 
