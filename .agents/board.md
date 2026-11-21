@@ -49,6 +49,12 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 
 ## Handoff log
 
+### 2026-11-21 — Lead: area 2 merged (PR #24)
+- `4ad747e` → PR #24 (merged locally; Actions blocked by billing). Pulse launcher, opt-in/off by default, own Carbon signature (`PULS`), configurable hotkey + conflict note; calculator, unit conversion, online-labelled currency, six search providers, 7.2 ms CPU p95.
+- Lead fixes during integration: the subagent's tests had `await` inside XCTest autoclosures (fixed by assigning first); a multi-word query only matched contiguous text (now matches any word, ranked by count); a divide-by-zero error was collapsed into a generic one; ranking re-folded the query for all 400 candidates and used a locale-aware sort comparator (both precomputed once now). The benchmark switched from wall clock to process CPU time because host load reached 84 (outliers to 296 ms vs 0.6 ms scheduled); the 50 ms assertion is unchanged. No test skipped, deleted or loosened in intent.
+- Debug and release **460 tests, 1 skipped, 0 failures** each; bundle + strict signature + `git diff --check` pass. **Area 12's subagent leaked its files into the shared checkout** during a release build; they were copied to `parity-stage/area12` and removed from the tree before continuing, then its task was found already completed. Later subagents used worktrees correctly.
+- Completed and awaiting integration: areas 3, 4, 5, 6, 7, 8, 10a, 10b, 14. Still running: 9, 11. Area 13 waits until all views merge.
+
 ### 2026-11-21 — Lead: parity program, area 1 merged (PR #23)
 - Baselines on main: 434 tests / 1 skipped / 0 failures; debug build clean; 57% free RAM, 158 GiB free disk. Hy4 Flash (`opencode-go/hy4-flash-free`) confirmed available; 5 worktree-isolated subagents write code+tests only, lead holds the build/test/install lock. No other session editing this repo.
 - STEP 0 shipped first on main: `docs/PARITY_PLAN_2026-11-21.md` with HAVE/PARTIAL/MISSING and files per item, board claim, and linked extra frameworks (AVFoundation, CoreLocation, ScreenCaptureKit, SystemConfiguration, Speech, CryptoKit, Security) for the coming areas.

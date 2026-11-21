@@ -30,12 +30,12 @@ Baseline for the ≤10 % regression gate (from `docs/CHANGELOG.md`, 2026-11-20, 
 
 | Item | Status | Files touched | Final status |
 | --- | --- | --- | --- |
-| Global Option–Space Spotlight-like panel | MISSING | new `Launcher/LauncherPanel.swift`, `Services/HotKeyCenter.swift` | |
-| Search apps, files (NSMetadataQuery), Settings panes, Clips, snippets, open windows | MISSING | new `Services/Launcher/LauncherSources.swift`, new `WindowList` reuse | |
-| Inline calculator | MISSING | new `Services/Launcher/LauncherEvaluator.swift` | |
-| Unit + currency conversion (currency online only, clearly labelled) | MISSING | new `Services/Launcher/ConversionService.swift` | |
-| Keyboard-first, <50 ms query p95 on fixtures | MISSING | new `Tests/.../LauncherTests.swift` | |
-| Configurable hotkey; conflict with Option–Space explained in Settings | MISSING | `Services/ShortcutCenter.swift`, `Views/Settings/*`, new tests | |
+| Global Option–Space Spotlight-like panel | MISSING | new `Launcher/LauncherPanel.swift`, `Services/HotKeyCenter.swift` | **DONE** · PR #24 (own Carbon signature) |
+| Search apps, files (NSMetadataQuery), Settings panes, Clips, snippets, open windows | MISSING | new `Services/Launcher/LauncherSources.swift`, new `WindowList` reuse | **DONE** · PR #24 |
+| Inline calculator | MISSING | new `Services/Launcher/LauncherEvaluator.swift` | **DONE** · PR #24 |
+| Unit + currency conversion (currency online only, clearly labelled) | MISSING | new `Services/Launcher/ConversionService.swift` | **DONE** · PR #24 (`LauncherEvaluator`) |
+| Keyboard-first, <50 ms query p95 on fixtures | MISSING | new `Tests/.../LauncherTests.swift` | **DONE** · PR #24 (7.2 ms CPU p95) |
+| Configurable hotkey; conflict with Option–Space explained in Settings | MISSING | `Services/ShortcutCenter.swift`, `Views/Settings/*`, new tests | **DONE** · PR #24 |
 
 ## Area 3 — File Transform
 

@@ -2,6 +2,12 @@
 
 ## 2026-11-21 — commercial parity program
 
+### Area 2 — Pulse launcher
+
+- Pulse is a new opt-in, Spotlight-style panel. **⇧⌥Space** (configurable in Settings › Shortcuts) opens it; type to find apps, files, Settings panes, Clips, snippets and open windows, use ↑↓ then Return, and Escape to close. Nothing is registered until you switch Pulse on — no Accessibility permission is needed, and a hotkey conflict is explained in Settings rather than stolen.
+- The search box also works as a calculator ("2(3+4)") and converts units ("10 km to mi"). Currency conversion uses a live keyless rate only when online, is labelled as such, and says so plainly when offline instead of inventing a number.
+- Fixture benchmark: 400 candidates, 60 queries, 7.2 ms CPU p95 against a 50 ms budget.
+
 ### Area 1 — editable widget Home
 
 - Home is now an editable board instead of a fixed six-tile grid. Each page holds up to four widgets; you can add, remove and reorder them (buttons or drag) and star any of them into a favourites bar. A page control appears when you have more than one page. Changes save as you make them.
