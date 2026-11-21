@@ -9,7 +9,9 @@ import UniformTypeIdentifiers
 enum MediaCompress {
     /// Highest first: the first quality that fits is the best one.
     static func qualitySteps() -> [Double] {
-        stride(from: 0.9, through: 0.1, by: -0.1).map { ($0 * 10).rounded() / 10 }
+        // Exact tenths — a floating `stride` accumulates error and can drop
+        // the 0.1 floor.
+        (1...9).reversed().map { Double($0) / 10 }
     }
 
     /// Picks the highest quality whose encoded size fits `targetBytes`.

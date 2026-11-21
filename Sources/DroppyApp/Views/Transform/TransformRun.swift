@@ -81,23 +81,31 @@ private final class ProgressGate: @unchecked Sendable {
 
     func enqueue(_ work: @escaping @MainActor () -> Void) {
         let task = Task { @MainActor in work() }
+        append(task)
+    }
+
+    private func append(_ task: Task<Void, Never>) {
         lock.lock()
         pending.append(task)
         lock.unlock()
     }
 
+    private func nextTask() -> Task<Void, Never>? {
+        lock.lock()
+        defer { lock.unlock() }
+        return pending.first
+    }
+
+    private func removeFirstPending() {
+        lock.lock()
+        if !pending.isEmpty { pending.removeFirst() }
+        lock.unlock()
+    }
+
     func flush() async {
-        while true {
-            lock.lock()
-            guard let task = pending.first else {
-                lock.unlock()
-                return
-            }
-            lock.unlock()
+        while let task = nextTask() {
             await task.value
-            lock.lock()
-            pending.removeFirst()
-            lock.unlock()
+            removeFirstPending()
         }
     }
 }

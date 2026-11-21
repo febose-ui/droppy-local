@@ -78,10 +78,10 @@ final class TransformLiveRunTests: XCTestCase {
         XCTAssertTrue(CGImageDestinationFinalize(destination), "could not write fixture \(url.lastPathComponent)")
     }
 
-    private func imageSize(at url: URL) throws -> (width: Int, height: Int) {
+    private func imageSize(at url: URL) throws -> CGSize {
         let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil))
         let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
-        return (image.width, image.height)
+        return CGSize(width: image.width, height: image.height)
     }
 
     /// Samples one pixel of an image file through a 1×1 context.
@@ -312,11 +312,11 @@ final class TransformLiveRunTests: XCTestCase {
 
         options.resizeMode = .fill
         let fill = try await TransformRunner.run(.resizeImage, on: [source], options: options).outputs[0]
-        XCTAssertEqual(try imageSize(at: fill), (100, 100))
+        XCTAssertEqual(try imageSize(at: fill), CGSize(width: 100, height: 100))
 
         options.resizeMode = .exact
         let exact = try await TransformRunner.run(.resizeImage, on: [source], options: options).outputs[0]
-        XCTAssertEqual(try imageSize(at: exact), (100, 100))
+        XCTAssertEqual(try imageSize(at: exact), CGSize(width: 100, height: 100))
         // Three runs, three fresh names — nothing overwritten.
         XCTAssertEqual([fit, fill, exact].count, Set([fit, fill, exact]).count)
     }
@@ -333,7 +333,7 @@ final class TransformLiveRunTests: XCTestCase {
         var options = TransformRunner.Options()
         options.rotationDegrees = 90
         let output = try await TransformRunner.run(.rotateImage, on: [source], options: options).outputs[0]
-        XCTAssertEqual(try imageSize(at: output), (20, 40))
+        XCTAssertEqual(try imageSize(at: output), CGSize(width: 20, height: 40))
 
         let rotated = try loadImage(output)
         let left = try pixel(in: rotated, x: 2, y: 20)
@@ -363,7 +363,7 @@ final class TransformLiveRunTests: XCTestCase {
         let output = try await TransformRunner.run(.resizeImage, on: [source], options: options).outputs[0]
         // Portrait 20×40 fit into 20×20 → 10×20, not the 20×10 a sideways
         // decode would produce.
-        XCTAssertEqual(try imageSize(at: output), (10, 20))
+        XCTAssertEqual(try imageSize(at: output), CGSize(width: 10, height: 20))
     }
 
     // MARK: Video
@@ -430,7 +430,7 @@ final class TransformLiveRunTests: XCTestCase {
         XCTAssertGreaterThan(try fileSize(output), 0)
 
         let source = try XCTUnwrap(CGImageSourceCreateWithURL(output as CFURL, nil))
-        XCTAssertEqual(CGImageSourceGetType(source).map { $0.takeUnretainedValue() as String }, UTType.gif.identifier)
+        XCTAssertEqual(CGImageSourceGetType(source).map { $0 as String }, UTType.gif.identifier)
         XCTAssertEqual(CGImageSourceGetCount(source), 3)
         for index in 0..<3 {
             let properties = try XCTUnwrap(
@@ -553,10 +553,18 @@ final class TransformLiveRunTests: XCTestCase {
         let stripped = try XCTUnwrap(
             CGImageSourceCopyPropertiesAtIndex(sourceAfter, 0, nil) as? [String: Any]
         )
+        // ImageIO re-synthesizes a minimal {Exif} (pixel dimensions, colour
+        // space) on PNG write — camera and location data must be gone, so a
+        // surviving group may only hold those normalized fields.
+        let normalizedOnly: Set<String> = ["PixelXDimension", "PixelYDimension", "ColorSpace",
+                                           "DPIWidth", "DPIHeight"]
         for key in MetadataStripper.imageMetadataKeys {
-            XCTAssertNil(stripped[key], "\(key) survived the strip")
+            guard let group = stripped[key] else { continue }
+            let keys = (group as? [String: Any]).map { Set($0.keys) } ?? []
+            XCTAssertTrue(keys.isSubset(of: normalizedOnly),
+                          "\(key) survived the strip with real fields: \(keys)")
         }
-        XCTAssertEqual(try imageSize(at: output), (100, 80))
+        XCTAssertEqual(try imageSize(at: output), CGSize(width: 100, height: 80))
         XCTAssertTrue(FileManager.default.fileExists(atPath: source.path), "original was touched")
     }
 
@@ -599,7 +607,7 @@ final class TransformLiveRunTests: XCTestCase {
             let result = try await TransformRunner.run(.removeBackground, on: [source])
             let output = result.outputs[0]
             let cutout = try loadImage(output)
-            XCTAssertEqual((cutout.width, cutout.height), (200, 150))
+            XCTAssertEqual(CGSize(width: cutout.width, height: cutout.height), CGSize(width: 200, height: 150))
             let corner = try pixel(in: cutout, x: 2, y: 2)
             XCTAssertLessThan(Int(corner.3), 64, "corner should be masked out")
         } catch let error as TransformError {
