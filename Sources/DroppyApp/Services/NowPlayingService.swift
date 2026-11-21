@@ -35,6 +35,10 @@ final class NowPlayingService: ObservableObject {
     /// saying why when the player doesn't share them.
     @Published private(set) var upNext: [QueuedTrack] = []
     @Published private(set) var upNextNote: String?
+    /// Why a true upcoming queue is unavailable, when it is. The short label
+    /// above is kept verbatim; this carries the honest explanation (e.g. that
+    /// Spotify's real queue needs the account-free Web API this build omits).
+    @Published private(set) var queueDetail: String?
     @Published private(set) var upNextArtwork: [Int: NSImage] = [:]
     private var queueRevision = 0
 
@@ -217,11 +221,23 @@ final class NowPlayingService: ObservableObject {
         queueRevision += 1
         let revision = queueRevision
         guard let app = source else { setQueue([], note: "Nothing playing"); return }
-        guard app == "Music" else { setQueue([], note: "\(app) doesn't share what's next"); return }
+        guard app == "Music" else {
+            setQueue([], note: "\(app) doesn't share what's next",
+                     detail: MediaSourceSupport.queueDetail(forSource: app))
+            return
+        }
         execute(Self.queueScript(limit: 4), reportsErrors: false) { [weak self] output in
             guard let self, self.queueRevision == revision else { return }
-            guard let output else { self.setQueue([], note: "Music isn't sharing what's next"); return }
-            if output == "shuffle" { self.setQueue([], note: "Shuffle is on, so the order isn't known"); return }
+            guard let output else {
+                self.setQueue([], note: "Music isn't sharing what's next",
+                              detail: MediaSourceSupport.genericQueueDetail)
+                return
+            }
+            if output == "shuffle" {
+                self.setQueue([], note: "Shuffle is on, so the order isn't known",
+                              detail: MediaSourceSupport.shuffleDetail)
+                return
+            }
             let tracks = Self.parseQueue(output)
             self.setQueue(tracks, note: tracks.isEmpty ? "Nothing queued after this" : nil)
             self.loadQueueArtwork(tracks, revision: revision)
@@ -240,13 +256,14 @@ final class NowPlayingService: ObservableObject {
         }
     }
 
-    private func setQueue(_ tracks: [QueuedTrack], note: String?) {
+    private func setQueue(_ tracks: [QueuedTrack], note: String?, detail: String? = nil) {
         if upNext != tracks {
             let stable = Self.unchangedPositions(previous: upNext, next: tracks)
             upNext = tracks
             upNextArtwork = upNextArtwork.filter { stable.contains($0.key) }
         }
         if upNextNote != note { upNextNote = note }
+        if queueDetail != detail { queueDetail = detail }
     }
 
     /// Positions whose track is the same as before. Artwork is keyed by

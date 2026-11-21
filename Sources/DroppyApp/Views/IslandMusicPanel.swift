@@ -10,130 +10,160 @@ struct IslandMusicPanel: View {
     var open: (NotchHUDView.Tab) -> Void = { _ in }
     @ObservedObject private var player = NowPlayingService.shared
     @ObservedObject private var lyrics = LyricsService.shared
+    /// The system output picker is an overlay inside the island, not a sheet
+    /// that would cover the menu bar. The AirPlay button opens it.
+    @State private var showsOutputPicker = false
 
     var body: some View {
-        IslandPageTemplate(
-            icon: "house.fill",
-            iconTint: Color(hex: 0xEC4899),
-            title: store == nil ? "Now Playing" : Self.greeting(),
-            subtitle: store == nil
-                ? (player.source != nil ? (player.isPlaying ? "Playing in \(player.source!)" : "Paused \u{00B7} \(player.source!)") : "Apple Music & Spotify")
-                : Date().formatted(.dateTime.weekday(.wide).month(.abbreviated).day()),
-            trailingHeader: {
-                WaveformBadge(player: player, height: 12, width: 16)
-            },
-            hero: {
-                VStack(spacing: 8) {
-                    HStack(spacing: 10) {
-                        ArtworkTile(cornerRadius: 10)
-                            .frame(width: 48, height: 48)
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(.white.opacity(0.15), lineWidth: 0.5)
-                            }
-                            .shadow(color: (player.artworkTint ?? .black).opacity(0.5), radius: 8, y: 3)
+        ZStack {
+            IslandPageTemplate(
+                icon: "house.fill",
+                iconTint: Color(hex: 0xEC4899),
+                title: store == nil ? "Now Playing" : Self.greeting(),
+                subtitle: store == nil
+                    ? (player.source != nil ? (player.isPlaying ? "Playing in \(player.source!)" : "Paused \u{00B7} \(player.source!)") : "Apple Music & Spotify")
+                    : Date().formatted(.dateTime.weekday(.wide).month(.abbreviated).day()),
+                trailingHeader: {
+                    WaveformBadge(player: player, height: 12, width: 16)
+                },
+                hero: {
+                    VStack(spacing: 8) {
+                        HStack(spacing: 10) {
+                            ArtworkTile(cornerRadius: 10)
+                                .frame(width: 48, height: 48)
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .strokeBorder(.white.opacity(0.15), lineWidth: 0.5)
+                                }
+                                .shadow(color: (player.artworkTint ?? .black).opacity(0.5), radius: 8, y: 3)
 
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(player.trackName)
-                                .font(DroppyUI.font(12, .semibold))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                            Text(player.artistName)
-                                .font(DroppyUI.font(9.5))
-                                .foregroundStyle(.white.opacity(0.55))
-                                .lineLimit(1)
-                            // The lyric being sung, else where it's playing.
-                            if let line = lyrics.line(at: player.elapsed) {
-                                Text(line)
-                                    .font(DroppyUI.font(9.5, .medium))
-                                    .foregroundStyle(Color(hex: 0xEC4899).opacity(0.9))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(player.trackName)
+                                    .font(DroppyUI.font(12, .semibold))
+                                    .foregroundStyle(.white)
                                     .lineLimit(1)
+                                Text(player.artistName)
+                                    .font(DroppyUI.font(9.5))
+                                    .foregroundStyle(.white.opacity(0.55))
+                                    .lineLimit(1)
+                                // The lyric being sung, else where it's playing.
+                                if let line = lyrics.line(at: player.elapsed) {
+                                    HStack(spacing: 4) {
+                                        Text(line)
+                                            .font(DroppyUI.font(9.5, .medium))
+                                            .foregroundStyle(Color(hex: 0xEC4899).opacity(0.9))
+                                            .lineLimit(1)
+                                        if lyrics.isApproximate {
+                                            // Plain lyrics have no timestamps; say so
+                                            // rather than passing an estimate off as synced.
+                                            Text(LyricsService.unsyncedLabel)
+                                                .font(DroppyUI.font(8))
+                                                .foregroundStyle(.white.opacity(0.4))
+                                                .fixedSize()
+                                        }
+                                    }
                                     .id(line)
                                     .transition(.opacity)
                                     .animation(.easeInOut(duration: 0.25), value: line)
-                            } else if let source = player.source {
-                                Text(player.isPlaying ? source : "Paused \u{00B7} \(source)")
-                                    .font(DroppyUI.font(9.5, .medium))
-                                    .foregroundStyle(DroppyUI.textTertiary)
-                                    .lineLimit(1)
-                            }
-                        }
-
-                        Spacer(minLength: 4)
-
-                        HStack(spacing: 10) {
-                            compactIcon("backward.fill", size: 10, label: "Previous track") { player.previous() }
-                            Button { player.playPause() } label: {
-                                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 26, height: 26)
-                                    .background(.white.opacity(0.18), in: Circle())
-                                    .overlay { Circle().strokeBorder(.white.opacity(0.15), lineWidth: 0.5) }
-                            }
-                            .buttonStyle(DroppyPressStyle())
-                            .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
-                            compactIcon("forward.fill", size: 10, label: "Next track") { player.next() }
-                            compactIcon("airplayaudio", size: 11, label: "Choose audio output") {
-                                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension")!)
-                            }
-                            .help("Playing on \(AudioOutput.currentDeviceName() ?? "this Mac") \u{00B7} choose output in Sound settings")
-                        }
-                    }
-
-                    // With nothing open, the scrubber and volume give way to
-                    // what's left of the day.
-                    if store == nil || player.source != nil {
-                        // Track duration timeline scrubber
-                        HStack(spacing: 6) {
-                            Text(islandClock(player.elapsed))
-                            GeometryReader { proxy in
-                                ZStack(alignment: .leading) {
-                                    Capsule().fill(.white.opacity(0.14))
-                                    Capsule()
-                                        .fill(LinearGradient(colors: [Color(hex: 0xEC4899), .white], startPoint: .leading, endPoint: .trailing))
-                                        .frame(width: max(3, proxy.size.width * player.progress))
+                                } else if let source = player.source {
+                                    Text(player.isPlaying ? source : "Paused \u{00B7} \(source)")
+                                        .font(DroppyUI.font(9.5, .medium))
+                                        .foregroundStyle(DroppyUI.textTertiary)
+                                        .lineLimit(1)
                                 }
-                                .contentShape(Rectangle())
-                                .gesture(
-                                    DragGesture(minimumDistance: 0).onEnded { value in
-                                        player.seek(toFraction: value.location.x / max(1, proxy.size.width))
-                                    }
-                                )
                             }
-                            .frame(height: 4)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel("Playback position")
-                            .accessibilityValue("\(Int(player.progress * 100)) percent")
-                            .accessibilityAdjustableAction { direction in
-                                let delta = direction == .increment ? 0.05 : -0.05
-                                player.seek(toFraction: player.progress + delta)
-                            }
-                            Text("-" + islandClock(max(0, player.duration - player.elapsed)))
-                        }
-                        .font(.system(size: 8, weight: .medium, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.45))
 
-                        // Graduated Volume Ruler
-                        IslandVolumeSlider(player: player, tint: .white.opacity(0.85))
-                    } else {
-                        HomeAgenda()
+                            Spacer(minLength: 4)
+
+                            HStack(spacing: 10) {
+                                compactIcon("backward.fill", size: 10, label: "Previous track") { player.previous() }
+                                Button { player.playPause() } label: {
+                                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 26, height: 26)
+                                        .background(.white.opacity(0.18), in: Circle())
+                                        .overlay { Circle().strokeBorder(.white.opacity(0.15), lineWidth: 0.5) }
+                                }
+                                .buttonStyle(DroppyPressStyle())
+                                .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
+                                compactIcon("forward.fill", size: 10, label: "Next track") { player.next() }
+                                compactIcon("airplayaudio", size: 11, label: "Choose audio output") {
+                                    showsOutputPicker = true
+                                }
+                                .help("Playing on \(AudioOutput.currentDeviceName() ?? "this Mac") \u{00B7} pick an output here")
+                            }
+                        }
+
+                        // With nothing open, the scrubber and volume give way to
+                        // what's left of the day.
+                        if store == nil || player.source != nil {
+                            // Track duration timeline scrubber
+                            HStack(spacing: 6) {
+                                Text(islandClock(player.elapsed))
+                                GeometryReader { proxy in
+                                    ZStack(alignment: .leading) {
+                                        Capsule().fill(.white.opacity(0.14))
+                                        Capsule()
+                                            .fill(LinearGradient(colors: [Color(hex: 0xEC4899), .white], startPoint: .leading, endPoint: .trailing))
+                                            .frame(width: max(3, proxy.size.width * player.progress))
+                                    }
+                                    .contentShape(Rectangle())
+                                    .gesture(
+                                        DragGesture(minimumDistance: 0).onEnded { value in
+                                            player.seek(toFraction: value.location.x / max(1, proxy.size.width))
+                                        }
+                                    )
+                                }
+                                .frame(height: 4)
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel("Playback position")
+                                .accessibilityValue("\(Int(player.progress * 100)) percent")
+                                .accessibilityAdjustableAction { direction in
+                                    let delta = direction == .increment ? 0.05 : -0.05
+                                    player.seek(toFraction: player.progress + delta)
+                                }
+                                Text("-" + islandClock(max(0, player.duration - player.elapsed)))
+                            }
+                            .font(.system(size: 8, weight: .medium, design: .monospaced))
+                            .foregroundStyle(.white.opacity(0.45))
+
+                            // Graduated Volume Ruler
+                            IslandVolumeSlider(player: player, tint: .white.opacity(0.85))
+                        } else {
+                            HomeAgenda()
+                        }
                     }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            },
-            secondary: {
-                VStack(spacing: DroppyUI.Space.s) {
-                    if player.errorMessage != nil { MediaRecoveryRow(player: player) }
-                    if let store {
-                        HomeOverviewGrid(store: store, open: open)
-                    } else {
-                        Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                },
+                secondary: {
+                    VStack(spacing: DroppyUI.Space.s) {
+                        if player.errorMessage != nil { MediaRecoveryRow(player: player) }
+                        if let store {
+                            HomeOverviewGrid(store: store, open: open)
+                        } else {
+                            // The short Playing Next label stays as it was; this
+                            // line says why a true queue is not available here.
+                            if let detail = player.queueDetail {
+                                Text(detail)
+                                    .font(DroppyUI.font(9))
+                                    .foregroundStyle(DroppyUI.textTertiary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer(minLength: 0)
+                        }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            )
+
+            if showsOutputPicker {
+                OutputPickerSheet(onClose: {
+                    withAnimation(.snappy(duration: 0.2)) { showsOutputPicker = false }
+                })
+                .transition(.opacity.combined(with: .scale(scale: 0.98)))
             }
-        )
+        }
     }
 
     /// "Good morning" until noon, "Good afternoon" until six, then "Good evening".
