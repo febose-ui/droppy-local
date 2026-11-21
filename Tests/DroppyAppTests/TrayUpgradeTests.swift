@@ -217,6 +217,44 @@ final class TrayUpgradeTests: XCTestCase {
         XCTAssertEqual(ShelfTrayStore.unionPaths(["/a", "/b"], ["/b", "/c"]), ["/a", "/b", "/c"])
     }
 
+    private func seedFloatingTray(_ defaults: UserDefaults, with url: URL) throws {
+        defaults.set(true, forKey: ShelfTrayStore.traySyncKey)
+        let data = try JSONEncoder().encode([ShelfTrayStore.Item(path: url.path, pinned: true)])
+        defaults.set(data, forKey: ShelfTrayStore.floatingTrayKey)
+    }
+
+    func testSyncedRemovalAndUnpinSurviveTheNextLaunch() throws {
+        let root = try tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (_, defaults) = TestDefaults.make()
+        let kept = try file("kept.txt", in: root)
+        try seedFloatingTray(defaults, with: try file("gone.txt", in: root))
+
+        let tray = store(defaults, root: root)
+        tray.add([kept])
+        let synced = try XCTUnwrap(tray.items.first { $0.name == "gone.txt" })
+        tray.remove(synced)
+
+        let reopened = store(defaults, root: root)
+        XCTAssertEqual(reopened.items.map(\.name), ["kept.txt"], "the union must not restore a removed file")
+
+        try seedFloatingTray(defaults, with: kept)
+        let pinned = store(defaults, root: root)
+        let item = try XCTUnwrap(pinned.items.first)
+        XCTAssertTrue(item.pinned)
+        pinned.togglePin(id: item.id)
+        XCTAssertEqual(store(defaults, root: root).items.map(\.pinned), [false])
+    }
+
+    func testBasketSlotsDoNotJoinTheFloatingTraySync() throws {
+        let root = try tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (_, defaults) = TestDefaults.make()
+        try seedFloatingTray(defaults, with: try file("tray.txt", in: root))
+
+        XCTAssertTrue(store(defaults, root: root, key: "basket.slot0.v1").items.isEmpty)
+    }
+
     // MARK: - Tracked folder destinations
 
     func testDownloadSuffixFilterIsPreserved() {
