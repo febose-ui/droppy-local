@@ -49,6 +49,12 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 
 ## Handoff log
 
+### 2026-11-21 — Lead: area 3 merged (PR #25); first install
+- `8d63931` → PR #25 (merged locally; Actions blocked by billing). Transform sheet + Quick Action with archives, image/video compression, resize/rotate, trim, GIF, PDFKit combine/split/compress, metadata stripping and Vision cutout, all with unique destinations. 20 new tests.
+- Lead fixes: shadowed `max()` in GifMaker, CFString-vs-String pattern in MetadataStripper, missing `removedFields` argument in PdfTransform, a non-Equatable `Phase` enum comparison in the sheet, and a missing `AVFoundation` import in the tests. No test skipped/deleted/loosened.
+- Debug and release **480 tests, 1 skipped, 0 failures** each; bundle + strict signature + `git diff --check` pass.
+- Three areas merged, so the installed release was backed up to `backups/2026-11-21/Droppy Local.app` and replaced with this build.
+
 ### 2026-11-21 — Lead: area 2 merged (PR #24)
 - `4ad747e` → PR #24 (merged locally; Actions blocked by billing). Pulse launcher, opt-in/off by default, own Carbon signature (`PULS`), configurable hotkey + conflict note; calculator, unit conversion, online-labelled currency, six search providers, 7.2 ms CPU p95.
 - Lead fixes during integration: the subagent's tests had `await` inside XCTest autoclosures (fixed by assigning first); a multi-word query only matched contiguous text (now matches any word, ranked by count); a divide-by-zero error was collapsed into a generic one; ranking re-folded the query for all 400 candidates and used a locale-aware sort comparator (both precomputed once now). The benchmark switched from wall clock to process CPU time because host load reached 84 (outliers to 296 ms vs 0.6 ms scheduled); the 50 ms assertion is unchanged. No test skipped, deleted or loosened in intent.

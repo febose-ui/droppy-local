@@ -2,6 +2,11 @@
 
 ## 2026-11-21 — commercial parity program
 
+### Area 3 — File Transform
+
+- A new **Transform** Quick Action opens a sheet of real file operations: zip/unzip and tar, compress an image or video towards a target size, resize and rotate, trim video, make an animated GIF, combine/split/compress PDFs, strip metadata (with a report of what was removed) and cut a subject out with Vision's foreground mask on macOS 14+.
+- 7z and RAR are labelled "Coming later — install a 7z/RAR tool" when no extractor is present. Outputs always get fresh names and extractions go into new folders, so originals are never overwritten. Progress is shown throughout.
+
 ### Area 2 — Pulse launcher
 
 - Pulse is a new opt-in, Spotlight-style panel. **⇧⌥Space** (configurable in Settings › Shortcuts) opens it; type to find apps, files, Settings panes, Clips, snippets and open windows, use ↑↓ then Return, and Escape to close. Nothing is registered until you switch Pulse on — no Accessibility permission is needed, and a hotkey conflict is explained in Settings rather than stolen.

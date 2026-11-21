@@ -41,15 +41,15 @@ Baseline for the ≤10 % regression gate (from `docs/CHANGELOG.md`, 2026-11-20, 
 
 | Item | Status | Files touched | Final status |
 | --- | --- | --- | --- |
-| Zip / unzip: zip + tar natively; 7z / RAR labelled when no tool is bundled | MISSING | new `Services/Transform/ArchiveService.swift` | |
-| Compress image / video to a target size | PARTIAL (conversion exists) | `Services/FileActions.swift`, new `Services/Transform/MediaCompress.swift` | |
-| Resize / rotate | MISSING | new `Services/Transform/ImageTransform.swift` | |
-| Trim video | MISSING | new `Services/Transform/VideoTransform.swift` | |
-| Make GIF | MISSING | new `Services/Transform/GifMaker.swift` | |
-| PDF combine / split / compress (PDFKit) | MISSING | new `Services/Transform/PdfTransform.swift` | |
-| Strip metadata | MISSING | new `Services/Transform/MetadataStripper.swift` | |
-| Remove background (Vision foreground mask, macOS 14+) | MISSING | new `Services/Transform/BackgroundRemover.swift` | |
-| Quick Action tiles + Transform sheet, originals kept by default, progress | PARTIAL | `Views/Basket/QuickActionsBar.swift`, new `Views/Transform/TransformSheet.swift`, new tests | |
+| Zip / unzip: zip + tar natively; 7z / RAR labelled when no tool is bundled | MISSING | new `Services/Transform/ArchiveService.swift` | **DONE** · PR #25 (7z/RAR labelled) |
+| Compress image / video to a target size | PARTIAL (conversion exists) | `Services/FileActions.swift`, new `Services/Transform/MediaCompress.swift` | **DONE** · PR #25 |
+| Resize / rotate | MISSING | new `Services/Transform/ImageTransform.swift` | **DONE** · PR #25 |
+| Trim video | MISSING | new `Services/Transform/VideoTransform.swift` | **DONE** · PR #25 |
+| Make GIF | MISSING | new `Services/Transform/GifMaker.swift` | **DONE** · PR #25 |
+| PDF combine / split / compress (PDFKit) | MISSING | new `Services/Transform/PdfTransform.swift` | **DONE** · PR #25 |
+| Strip metadata | MISSING | new `Services/Transform/MetadataStripper.swift` | **DONE** · PR #25 |
+| Remove background (Vision foreground mask, macOS 14+) | MISSING | new `Services/Transform/BackgroundRemover.swift` | **DONE** · PR #25 |
+| Quick Action tiles + Transform sheet, originals kept by default, progress | PARTIAL | `Views/Basket/QuickActionsBar.swift`, new `Views/Transform/TransformSheet.swift`, new tests | **DONE** · PR #25 |
 
 ## Area 4 — Tray upgrades
 
