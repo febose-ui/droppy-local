@@ -56,8 +56,9 @@ enum MetadataStripper {
     }
 
     @discardableResult
-    static func stripImage(_ url: URL, folder: URL?) async throws -> TransformResult {
+    static func stripImage(_ url: URL, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
         try await Task.detached(priority: .userInitiated) {
+            progress?(.started)
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
                   let raw = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any] else {
@@ -74,17 +75,19 @@ enum MetadataStripper {
             ) else { throw TransformError.exportFailed }
             CGImageDestinationAddImage(destination, image, kept as CFDictionary)
             guard CGImageDestinationFinalize(destination) else { throw TransformError.exportFailed }
+            progress?(.finished)
             return TransformResult.single(
                 output,
-                note: removed.isEmpty ? "No metadata found" : "Removed \(removed.joined(separator: ", "))",
+                note: removed.isEmpty ? L10n.s("No metadata found") : L10n.f("Removed %@", removed.joined(separator: ", ")),
                 removedFields: removed
             )
         }.value
     }
 
     @discardableResult
-    static func stripPDF(_ url: URL, folder: URL?) async throws -> TransformResult {
+    static func stripPDF(_ url: URL, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
         try await Task.detached(priority: .userInitiated) {
+            progress?(.started)
             guard let document = PDFDocument(url: url) else { throw TransformError.unreadable }
             var attributes = document.documentAttributes ?? [:]
             let present = Set(attributes.keys.compactMap { $0 as? String })
@@ -95,9 +98,10 @@ enum MetadataStripper {
             document.documentAttributes = attributes
             let output = uniqueOutput(for: url, ext: "pdf", suffix: "clean", folder: folder)
             guard document.write(to: output) else { throw TransformError.exportFailed }
+            progress?(.finished)
             return TransformResult.single(
                 output,
-                note: removed.isEmpty ? "No metadata found" : "Removed \(removed.joined(separator: ", "))",
+                note: removed.isEmpty ? L10n.s("No metadata found") : L10n.f("Removed %@", removed.joined(separator: ", ")),
                 removedFields: removed
             )
         }.value

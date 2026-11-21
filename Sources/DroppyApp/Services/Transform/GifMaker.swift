@@ -28,19 +28,24 @@ enum GifMaker {
     }
 
     @discardableResult
-    static func makeGIF(from urls: [URL], frameDuration: Double, folder: URL?) async throws -> TransformResult {
+    static func makeGIF(from urls: [URL], frameDuration: Double, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
         try await Task.detached(priority: .userInitiated) {
             let delay = frameDelay(secondsPerFrame: frameDuration)
             let options: [CFString: Any] = [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
                 kCGImageSourceThumbnailMaxPixelSize: Int(maxDimension)
             ]
 
+            let total = min(urls.count, maxFrames)
             var images: [CGImage] = []
-            for url in urls.prefix(maxFrames) {
-                guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-                      let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { continue }
-                images.append(image)
+            progress?(.of(0, total))
+            for (index, url) in urls.prefix(maxFrames).enumerated() {
+                if let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                   let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) {
+                    images.append(image)
+                }
+                progress?(.of(index + 1, total))
             }
             guard !images.isEmpty else { throw TransformError.unreadable }
 
@@ -67,7 +72,8 @@ enum GifMaker {
                 CGImageDestinationAddImage(destination, image, frameProperties)
             }
             guard CGImageDestinationFinalize(destination) else { throw TransformError.exportFailed }
-            return TransformResult.single(output, note: "\(images.count) frames · \(delay)cs")
+            progress?(.finished)
+            return TransformResult.single(output, note: L10n.f("%lld frames · %lldcs", images.count, delay))
         }.value
     }
 }

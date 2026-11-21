@@ -12,11 +12,11 @@ enum TransformError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unsupportedFormat: "That file type isn’t supported for this transform."
-        case .unreadable: "The file couldn’t be read."
-        case .exportFailed: "The transform couldn’t be completed."
-        case .invalidRange: "That page range isn’t valid."
-        case .commandFailed(let detail): "The tool failed: \(detail)"
+        case .unsupportedFormat: L10n.s("That file type isn’t supported for this transform.")
+        case .unreadable: L10n.s("The file couldn’t be read.")
+        case .exportFailed: L10n.s("The transform couldn’t be completed.")
+        case .invalidRange: L10n.s("That page range isn’t valid.")
+        case .commandFailed(let detail): L10n.f("The tool failed: %@", detail)
         case .notAvailable(let reason): reason
         }
     }
@@ -35,22 +35,22 @@ enum TransformKind: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .zip: "Zip"
-        case .unzip: "Unzip"
-        case .tarArchive: "Make tar"
-        case .untar: "Unpack tar"
-        case .extract7zRAR: "Extract 7z / RAR"
-        case .compressImage: "Shrink image"
-        case .compressVideo: "Shrink video"
-        case .resizeImage: "Resize image"
-        case .rotateImage: "Rotate image"
-        case .trimVideo: "Trim video"
-        case .makeGIF: "Make GIF"
-        case .combinePDF: "Merge PDFs"
-        case .splitPDF: "Split PDF"
-        case .compressPDF: "Shrink PDF"
-        case .stripMetadata: "Remove metadata"
-        case .removeBackground: "Remove background"
+        case .zip: L10n.s("Zip")
+        case .unzip: L10n.s("Unzip")
+        case .tarArchive: L10n.s("Make tar")
+        case .untar: L10n.s("Unpack tar")
+        case .extract7zRAR: L10n.s("Extract 7z / RAR")
+        case .compressImage: L10n.s("Shrink image")
+        case .compressVideo: L10n.s("Shrink video")
+        case .resizeImage: L10n.s("Resize image")
+        case .rotateImage: L10n.s("Rotate image")
+        case .trimVideo: L10n.s("Trim video")
+        case .makeGIF: L10n.s("Make GIF")
+        case .combinePDF: L10n.s("Merge PDFs")
+        case .splitPDF: L10n.s("Split PDF")
+        case .compressPDF: L10n.s("Shrink PDF")
+        case .stripMetadata: L10n.s("Remove metadata")
+        case .removeBackground: L10n.s("Remove background")
         }
     }
 
@@ -73,6 +73,7 @@ enum TransformKind: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// The grid section, as a catalog key — the sheet resolves it for display.
     var section: String {
         switch self {
         case .zip, .unzip, .tarArchive, .untar, .extract7zRAR: "Archive"
@@ -85,22 +86,22 @@ enum TransformKind: String, CaseIterable, Identifiable, Sendable {
 
     var detail: String {
         switch self {
-        case .zip: "Bundle the files into one zip."
-        case .unzip: "Unpack a zip into a new folder."
-        case .tarArchive: "Bundle the files into a tar."
-        case .untar: "Unpack a tar into a new folder."
-        case .extract7zRAR: "Unpack 7z or RAR archives."
-        case .compressImage: "Lower JPEG quality until it fits a size."
-        case .compressVideo: "Re-export a video at a lower bitrate."
-        case .resizeImage: "Fit, fill or set exact pixel size."
-        case .rotateImage: "Turn an image 90, 180 or 270 degrees."
-        case .trimVideo: "Keep only a chosen slice of a video."
-        case .makeGIF: "Build an animated GIF from stills."
-        case .combinePDF: "Join several PDFs into one."
-        case .splitPDF: "Pull page ranges into separate PDFs."
-        case .compressPDF: "Re-encode page images to save space."
-        case .stripMetadata: "Drop EXIF, TIFF and document metadata."
-        case .removeBackground: "Cut out the subject to a transparent PNG."
+        case .zip: L10n.s("Bundle the files into one zip.")
+        case .unzip: L10n.s("Unpack a zip into a new folder.")
+        case .tarArchive: L10n.s("Bundle the files into a tar.")
+        case .untar: L10n.s("Unpack a tar into a new folder.")
+        case .extract7zRAR: L10n.s("Unpack 7z or RAR archives.")
+        case .compressImage: L10n.s("Lower JPEG quality until it fits a size.")
+        case .compressVideo: L10n.s("Re-export a video at a lower bitrate.")
+        case .resizeImage: L10n.s("Fit, fill or set exact pixel size.")
+        case .rotateImage: L10n.s("Turn an image 90, 180 or 270 degrees.")
+        case .trimVideo: L10n.s("Keep only a chosen slice of a video.")
+        case .makeGIF: L10n.s("Build an animated GIF from stills.")
+        case .combinePDF: L10n.s("Join several PDFs into one.")
+        case .splitPDF: L10n.s("Pull page ranges into separate PDFs.")
+        case .compressPDF: L10n.s("Re-encode page images to save space.")
+        case .stripMetadata: L10n.s("Drop EXIF, TIFF and document metadata.")
+        case .removeBackground: L10n.s("Cut out the subject to a transparent PNG.")
         }
     }
 

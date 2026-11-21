@@ -31,7 +31,7 @@ enum VideoTransform {
     }
 
     @discardableResult
-    static func trim(_ url: URL, from start: Double, to end: Double, folder: URL?) async throws -> TransformResult {
+    static func trim(_ url: URL, from start: Double, to end: Double, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
         let asset = AVURLAsset(url: url)
         let duration = try? await asset.load(.duration).seconds
         let range = clampedRange(start: start, end: end, duration: duration)
@@ -46,11 +46,11 @@ enum VideoTransform {
         session.outputURL = output
         session.outputFileType = .mp4
         session.timeRange = timeRange
-        await session.export()
+        await session.exportReportingProgress(progress)
         guard session.status == .completed else { throw TransformError.exportFailed }
         return TransformResult.single(
             output,
-            note: String(format: "%.1fs–%.1fs", range.start, range.end)
+            note: L10n.f("%.1f s–%.1f s", range.start, range.end)
         )
     }
 }
