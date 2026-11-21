@@ -1,0 +1,138 @@
+import SwiftUI
+
+/// A local script that scrolls at a chosen words-per-minute rate. The script
+/// is pasted or opened from a plain text file; nothing leaves the Mac.
+struct TeleprompterView: View {
+    @ObservedObject private var service = TeleprompterDroplet.shared
+    @State private var draft = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Teleprompter").font(DroppyUI.display(15)).foregroundStyle(DroppyUI.text)
+                    Text(service.loadedFileName ?? "Paste a script or open a text file")
+                        .font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                Button("Open file") { service.openTextFile() }
+                    .font(DroppyUI.font(11, .semibold))
+                    .foregroundStyle(DroppyUI.text)
+                    .padding(.horizontal, 10).frame(height: 26)
+                    .background(DroppyUI.card, in: Capsule(style: .continuous))
+                    .buttonStyle(DroppyPressStyle())
+            }
+
+            speedRow
+
+            scriptStage
+
+            HStack(spacing: DroppyUI.Space.s) {
+                Button { service.toggle() } label: {
+                    Label(
+                        service.isPlaying ? "Pause" : "Play",
+                        systemImage: service.isPlaying ? "pause.fill" : "play.fill"
+                    )
+                    .font(DroppyUI.font(11, .semibold))
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(DroppyPressStyle())
+                .frame(height: 30)
+                .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+
+                Button { service.reset() } label: {
+                    Label("Reset", systemImage: "backward.end.fill")
+                        .font(DroppyUI.font(11, .semibold))
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(DroppyPressStyle())
+                .frame(height: 30)
+                .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+            }
+            .foregroundStyle(DroppyUI.text)
+
+            if let message = service.message {
+                Text(message).font(DroppyUI.font(10)).foregroundStyle(DroppyUI.amber)
+            }
+
+            composeRow
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onAppear { service.settingsChanged() }
+    }
+
+    private var speedRow: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Speed").font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
+                Spacer()
+                Text("\(service.wordsPerMinute) words/min")
+                    .font(DroppyUI.number(11)).foregroundStyle(DroppyUI.text)
+            }
+            Slider(
+                value: Binding(
+                    get: { Double(service.wordsPerMinute) },
+                    set: { value in
+                        service.wordsPerMinute = TeleprompterMath.clampedWPM(value)
+                        service.persistSpeed()
+                    }
+                ),
+                in: Double(TeleprompterMath.minimumWPM)...Double(TeleprompterMath.maximumWPM),
+                step: 10
+            )
+            .tint(DroppyUI.accent)
+        }
+        .padding(10)
+        .notchSurface()
+    }
+
+    private var scriptStage: some View {
+        GeometryReader { proxy in
+            VStack(alignment: .leading, spacing: 0) {
+                if service.text.isEmpty {
+                    Text("Paste or open a script below, then press Play.")
+                        .font(DroppyUI.font(12))
+                        .foregroundStyle(DroppyUI.textTertiary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                } else {
+                    Text(service.text)
+                        .font(DroppyUI.font(20))
+                        .foregroundStyle(DroppyUI.text)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .offset(y: -CGFloat(service.offset) + 12)
+                }
+            }
+            .frame(width: proxy.size.width, alignment: .topLeading)
+        }
+        .frame(height: 180)
+        .clipped()
+        .padding(10)
+        .notchSurface()
+    }
+
+    private var composeRow: some View {
+        HStack(alignment: .bottom, spacing: DroppyUI.Space.s) {
+            TextField("", text: $draft, prompt: Text("Paste a script here").foregroundStyle(.white.opacity(0.35)), axis: .vertical)
+                .textFieldStyle(.plain)
+                .font(DroppyUI.font(11.5))
+                .foregroundStyle(DroppyUI.text)
+                .lineLimit(2...4)
+                .padding(9)
+                .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+
+            Button("Load") {
+                service.load(text: draft)
+                draft = ""
+            }
+            .font(DroppyUI.font(11, .semibold))
+            .foregroundStyle(DroppyUI.text)
+            .frame(height: 34)
+            .padding(.horizontal, 10)
+            .background(DroppyUI.card, in: Capsule(style: .continuous))
+            .buttonStyle(DroppyPressStyle())
+            .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+    }
+}

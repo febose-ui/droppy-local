@@ -53,6 +53,13 @@ struct DropletItem: Identifiable {
         case "Converter", "OCR": return .pane(.converter)
         case "Lyrics": return .toggle(key: LyricsService.enabledKey, note: "Lines come from lrclib.net, which is sent the song and artist")
         default:
+            if DropletRegistry.capabilities.contains(where: { $0.storeName == name }),
+               DropletRegistry.capabilities.first(where: { $0.storeName == name })?.isAvailableOnThisMac == true {
+                return .pane(.dropletsParity)
+            }
+            if DropletsParityB.registryContribution.contains(where: { $0.storeName == name }) {
+                return .pane(.dropletsParity)
+            }
             if let detail = DropletDetail.forStoreName(name) { return .detail(detail) }
             return .unavailable
         }

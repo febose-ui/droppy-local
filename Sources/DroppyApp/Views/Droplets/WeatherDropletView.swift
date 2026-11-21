@@ -1,0 +1,39 @@
+import SwiftUI
+
+struct WeatherDropletView: View {
+    @ObservedObject var service: WeatherService
+
+    var body: some View {
+        DropletHostView(title: "Weather", symbol: "cloud.sun.fill",
+                        subtitle: "Forecast from Open-Meteo") {
+            if let reading = service.reading {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(reading.temperatureText)
+                        .font(DroppyUI.number(30, .semibold))
+                        .foregroundStyle(DroppyUI.text)
+                    Text(reading.description)
+                        .font(DroppyUI.font(12, .semibold))
+                        .foregroundStyle(DroppyUI.textSecondary)
+                    Spacer(minLength: 0)
+                }
+                if !service.statusText.isEmpty {
+                    Text(service.statusText)
+                        .font(DroppyUI.font(10))
+                        .foregroundStyle(DroppyUI.textTertiary)
+                }
+            } else {
+                HStack(spacing: 8) {
+                    if service.isLoading {
+                        ProgressView().controlSize(.small)
+                    }
+                    Text(service.statusText.isEmpty
+                         ? "Turn Weather on to allow location and load your forecast."
+                         : service.statusText)
+                        .font(DroppyUI.font(11))
+                        .foregroundStyle(DroppyUI.textSecondary)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+    }
+}

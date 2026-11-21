@@ -1,0 +1,49 @@
+import SwiftUI
+
+/// A single, flat card that every part-A droplet is drawn inside. Keeps the
+/// island's one-surface look: no nested cards, no second tab bar.
+struct DropletHostView<Content: View>: View {
+    let title: String
+    let symbol: String
+    var subtitle: String?
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(DroppyUI.accent)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(DroppyUI.font(12.5, .semibold))
+                        .foregroundStyle(DroppyUI.text)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(DroppyUI.font(10))
+                            .foregroundStyle(DroppyUI.textSecondary)
+                            .lineLimit(2)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            content
+        }
+        .padding(12)
+        .notchSurface()
+    }
+}
+
+/// Row used inside droplet views for a value and its short explanation.
+struct DropletFactRow: View {
+    let label: String
+    let value: String
+
+    var body: some View {
+        HStack {
+            Text(label).font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
+            Spacer(minLength: 8)
+            Text(value).font(DroppyUI.font(11, .semibold)).foregroundStyle(DroppyUI.text)
+        }
+    }
+}

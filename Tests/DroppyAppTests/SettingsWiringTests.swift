@@ -85,7 +85,7 @@ final class SettingsWiringTests: XCTestCase {
             .general, .account, .store,
             .shelf, .basket, .clipboard, .lockScreen,
             .shortcuts, .liveActivities, .about,
-            .audioControl, .converter,
+            .audioControl, .converter, .dropletsParity,
         ])
         XCTAssertEqual(Set(sidebar).count, sidebar.count, "a page appears in the sidebar once")
 
@@ -128,7 +128,7 @@ final class SettingsWiringTests: XCTestCase {
         }
         XCTAssertEqual(availability("Agents"), .page(.agents))
         XCTAssertEqual(availability("Converter"), .pane(.converter))
-        XCTAssertEqual(availability("Weather"), .unavailable)
+        XCTAssertEqual(availability("Weather"), .pane(.dropletsParity))
         if case .toggle(let key, _)? = availability("Lyrics") {
             XCTAssertEqual(key, LyricsService.enabledKey)
         } else {

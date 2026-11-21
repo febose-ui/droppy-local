@@ -141,6 +141,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         LiveActivityCenter.shared.start()
         // Meetings only watches public window titles; it requests no permission.
         CallMonitor.shared.start()
+        // All parity droplets are local; their enable keys decide what starts.
+        DropletRegistry.shared.startAll()
+        DropletsParityB.startAll()
         // Pulse is opt-in: start() only registers its global key when the owner
         // has turned it on in Settings. It never prompts for Accessibility.
         LauncherCenter.shared.start()
@@ -285,6 +288,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ShortcutCenter.shared.stop()
         LauncherCenter.shared.stop()
         CallMonitor.shared.stop()
+        DropletRegistry.shared.stopAll()
+        DropletsParityB.stopAll()
         if Self.clearsClipboardOnQuit(
             ownsSharedState: ownsSharedState,
             clearOnQuit: SettingsKey.bool(SettingsKey.clearOnQuit, default: false)

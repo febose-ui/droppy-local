@@ -1,0 +1,157 @@
+import AppKit
+import Foundation
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Pure speed maths for the teleprompter. A reader gets about `wordsPerLine`
+/// words on a line, so each word advances the text by one line height divided
+/// by that count; multiplying by words per second gives points per second.
+nonisolated enum TeleprompterMath {
+    static let minimumWPM = 30
+    static let maximumWPM = 600
+    static let defaultWPM = 180
+    static let defaultWordsPerLine = 12
+    static let defaultLineHeight: Double = 30
+
+    static func clampedWPM(_ value: Double) -> Int {
+        let rounded = value.rounded()
+        guard rounded.isFinite else { return defaultWPM }
+        return Int(min(Double(maximumWPM), max(Double(minimumWPM), rounded)))
+    }
+
+    static func wordsPerSecond(_ wordsPerMinute: Int) -> Double {
+        Double(max(0, wordsPerMinute)) / 60.0
+    }
+
+    static func pointsPerSecond(
+        wordsPerMinute: Int,
+        wordsPerLine: Int = defaultWordsPerLine,
+        lineHeight: Double = defaultLineHeight
+    ) -> Double {
+        let perLine = Double(max(1, wordsPerLine))
+        return wordsPerSecond(wordsPerMinute) / perLine * max(0, lineHeight)
+    }
+
+    /// How far the script has scrolled after `seconds` at a steady rate.
+    static func offset(
+        after seconds: TimeInterval,
+        wordsPerMinute: Int,
+        wordsPerLine: Int = defaultWordsPerLine,
+        lineHeight: Double = defaultLineHeight
+    ) -> Double {
+        max(0, pointsPerSecond(
+            wordsPerMinute: wordsPerMinute,
+            wordsPerLine: wordsPerLine,
+            lineHeight: lineHeight
+        ) * max(0, seconds))
+    }
+}
+
+@MainActor
+final class TeleprompterDroplet: ObservableObject {
+    static let shared = TeleprompterDroplet()
+    nonisolated static let enabledKey = "settings.droplet.teleprompter"
+    nonisolated static let wpmKey = "settings.droplet.teleprompter.wpm"
+
+    @Published var text: String = ""
+    @Published var wordsPerMinute: Int = TeleprompterMath.defaultWPM
+    @Published var wordsPerLine: Int = TeleprompterMath.defaultWordsPerLine
+    @Published var lineHeight: Double = TeleprompterMath.defaultLineHeight
+    @Published private(set) var isPlaying = false
+    @Published private(set) var offset: Double = 0
+    @Published private(set) var loadedFileName: String?
+    @Published private(set) var message: String?
+
+    private var timer: Timer?
+    private var lastTick: Date?
+
+    static var isEnabled: Bool { SettingsKey.bool(enabledKey, default: false) }
+
+    func start() { settingsChanged() }
+
+    func stop() { pause() }
+
+    func settingsChanged() {
+        let saved = SettingsKey.double(Self.wpmKey, default: Double(TeleprompterMath.defaultWPM))
+        wordsPerMinute = TeleprompterMath.clampedWPM(saved)
+    }
+
+    func persistSpeed() {
+        UserDefaults.droppy.set(Double(wordsPerMinute), forKey: Self.wpmKey)
+    }
+
+    /// Owner pasted text into the page.
+    func load(text: String) {
+        self.text = text
+        loadedFileName = nil
+        reset()
+        message = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? "Paste a script or open a text file to begin."
+            : nil
+    }
+
+    /// Owner picked a plain text file; nothing is read without the dialog.
+    func openTextFile() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.plainText]
+        panel.message = "Choose a plain text script. It is read locally, nothing is uploaded."
+        panel.begin { [weak self] reply in
+            guard reply == .OK, let url = panel.url else { return }
+            let contents = try? String(contentsOf: url, encoding: .utf8)
+            onMain {
+                guard let self else { return }
+                if let contents {
+                    self.text = contents
+                    self.loadedFileName = url.lastPathComponent
+                    self.reset()
+                    self.message = nil
+                } else {
+                    self.message = "That file could not be read as plain text."
+                }
+            }
+        }
+    }
+
+    func play() {
+        guard !text.isEmpty else {
+            message = "Add a script first."
+            return
+        }
+        guard !isPlaying else { return }
+        isPlaying = true
+        lastTick = Date()
+        let ticker = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+            onMain { self?.advance(from: Date()) }
+        }
+        RunLoop.main.add(ticker, forMode: .common)
+        timer = ticker
+    }
+
+    func pause() {
+        isPlaying = false
+        timer?.invalidate()
+        timer = nil
+        lastTick = nil
+    }
+
+    func toggle() { isPlaying ? pause() : play() }
+
+    func reset() {
+        pause()
+        offset = 0
+    }
+
+    private func advance(from now: Date) {
+        guard isPlaying, let lastTick else { return }
+        let delta = max(0, now.timeIntervalSince(lastTick))
+        self.lastTick = now
+        offset += TeleprompterMath.pointsPerSecond(
+            wordsPerMinute: wordsPerMinute,
+            wordsPerLine: wordsPerLine,
+            lineHeight: lineHeight
+        ) * delta
+    }
+}

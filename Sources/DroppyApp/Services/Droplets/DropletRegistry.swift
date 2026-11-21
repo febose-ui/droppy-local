@@ -1,0 +1,207 @@
+import Foundation
+
+// MARK: - Settings keys
+//
+// Raw constants owned by the droplet files. The lead reads these through
+// `UserDefaults.droppy` (or `SettingsKey.bool`); nothing here edits
+// SettingsModel.swift. Each droplet is off until its key is set to true.
+
+enum DropletKeys {
+    static let timer = "settings.droplet.timer"
+    static let weather = "settings.droplet.weather"
+    static let calculator = "settings.droplet.calculator"
+    static let windowSnap = "settings.droplet.windowSnap"
+    static let voiceTranscribe = "settings.droplet.voiceTranscribe"
+    static let actionRing = "settings.droplet.actionRing"
+    static let emojiPicker = "settings.droplet.emojiPicker"
+    static let translate = "settings.droplet.translate"
+    static let cameraMirror = "settings.droplet.cameraMirror"
+    static let breather = "settings.droplet.breather"
+
+    // Values for a droplet, not the on/off switch itself.
+    static let ringActions = "settings.droplet.ring.actions"
+    static let breatherInterval = "settings.droplet.breather.interval"
+    static let timerFocusMinutes = "settings.droplet.timer.focusMinutes"
+    static let timerShortMinutes = "settings.droplet.timer.shortMinutes"
+    static let timerLongMinutes = "settings.droplet.timer.longMinutes"
+}
+
+// MARK: - Permissions
+
+/// A permission a droplet may need. The app never auto-enables a droplet: the
+/// lead shows `explanation` when the owner turns it on and calls the droplet's
+/// request method from that same action. Nothing is requested at launch.
+enum DropletPermission: String, Hashable, Sendable {
+    case accessibility
+    case speech
+    case location
+    case camera
+    case bluetooth
+
+    var title: String {
+        switch self {
+        case .accessibility: "Accessibility"
+        case .speech: "Speech Recognition"
+        case .location: "Location"
+        case .camera: "Camera"
+        case .bluetooth: "Bluetooth"
+        }
+    }
+
+    /// Plain language for the consent prompt. The lead should show this text
+    /// before asking, so a switch never enables something silently.
+    var explanation: String {
+        switch self {
+        case .accessibility:
+            "Window Snap needs Accessibility to move and resize your frontmost windows. Droppy only looks at window position and title to do this; it never records your input. This is asked for only when you turn Window Snap on."
+        case .speech:
+            "Voice Transcribe uses Apple's on-device speech recognizer, so audio stays on this Mac and is not sent to Apple. Permission is asked for only when you turn Voice Transcribe on."
+        case .location:
+            "Weather uses your approximate location to ask Open-Meteo for a local forecast. Location is asked for only when you turn Weather on, is not stored, and is never sent anywhere except Open-Meteo as coordinates."
+        case .camera:
+            "Camera Mirror needs the built-in camera to show your reflection. The preview stays on this Mac: it is never recorded, saved, or sent anywhere. Permission is asked for only when you turn Camera on."
+        case .bluetooth:
+            "This droplet reads the charge level of nearby Bluetooth devices. Permission is asked for only when you turn it on."
+        }
+    }
+}
+
+// MARK: - Capability descriptor
+
+/// What the store needs to know about one droplet. `storeName` matches
+/// `DropletItem.name` so the lead can look a capability up by row.
+struct DropletCapability: Identifiable, Sendable {
+    let storeName: String
+    let settingsKey: String
+    let title: String
+    let symbol: String
+    let summary: String
+    let permissionRequirement: DropletPermission?
+    let isAvailableOnThisMac: Bool
+
+    var id: String { storeName }
+}
+
+/// A small, uniform lifecycle. The lead owns AppDelegate and wires start/stop
+/// and preference changes; a service never enables itself in `start()`.
+@MainActor
+protocol DropletStartable: AnyObject {
+    var isEnabled: Bool { get }
+    func start()
+    func stop()
+    func settingsChanged()
+}
+
+/// Shared registry of the part-A droplets. The lead calls `startAll()` at
+/// launch, `settingsChanged(_:)` when a store row toggles, and `stopAll()` on
+/// quit. Services register themselves lazily so a review/test run that never
+/// opens the island pays nothing.
+@MainActor
+final class DropletRegistry {
+    static let shared = DropletRegistry()
+    private init() {}
+
+    nonisolated static let capabilities: [DropletCapability] = {
+        let translationReady = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 15
+        return [
+            DropletCapability(storeName: "Timer", settingsKey: DropletKeys.timer,
+                              title: "Timer", symbol: "timer",
+                              summary: "A Pomodoro countdown with focus and break phases.",
+                              permissionRequirement: nil, isAvailableOnThisMac: true),
+            DropletCapability(storeName: "Weather", settingsKey: DropletKeys.weather,
+                              title: "Weather", symbol: "cloud.sun.fill",
+                              summary: "The current forecast from Open-Meteo, no account.",
+                              permissionRequirement: .location, isAvailableOnThisMac: true),
+            DropletCapability(storeName: "Calculator", settingsKey: DropletKeys.calculator,
+                              title: "Calculator", symbol: "equal.circle.fill",
+                              summary: "A safe calculator that never evaluates arbitrary code.",
+                              permissionRequirement: nil, isAvailableOnThisMac: true),
+            DropletCapability(storeName: "Window Snap", settingsKey: DropletKeys.windowSnap,
+                              title: "Window Snap", symbol: "rectangle.split.2x2.fill",
+                              summary: "Snap the frontmost window into halves and quarters.",
+                              permissionRequirement: .accessibility, isAvailableOnThisMac: true),
+            DropletCapability(storeName: "Voice Transcribe", settingsKey: DropletKeys.voiceTranscribe,
+                              title: "Voice Transcribe", symbol: "waveform",
+                              summary: "On-device dictation through Apple's Speech framework.",
+                              permissionRequirement: .speech, isAvailableOnThisMac: true),
+            DropletCapability(storeName: "Ring", settingsKey: DropletKeys.actionRing,
+                              title: "Ring", symbol: "circle.circle.fill",
+                              summary: "A radial menu of your own actions on one shortcut.",
+                              permissionRequirement: nil, isAvailableOnThisMac: true),
+            DropletCapability(storeName: "Emoji Picker", settingsKey: DropletKeys.emojiPicker,
+                              title: "Emoji Picker", symbol: "face.smiling.fill",
+                              summary: "Search local emoji and copy one with the keyboard.",
+                              permissionRequirement: nil, isAvailableOnThisMac: true),
+            DropletCapability(storeName: "Translate", settingsKey: DropletKeys.translate,
+                              title: "Translate", symbol: "character.bubble.fill",
+                              summary: translationReady
+                                ? "On-device translation between common languages."
+                                : "Coming later — on-device Translation needs macOS 15.",
+                              permissionRequirement: nil, isAvailableOnThisMac: translationReady),
+            DropletCapability(storeName: "Camera", settingsKey: DropletKeys.cameraMirror,
+                              title: "Camera", symbol: "video.fill",
+                              summary: "A live mirror from the built-in camera.",
+                              permissionRequirement: .camera, isAvailableOnThisMac: true),
+            DropletCapability(storeName: "Breather", settingsKey: DropletKeys.breather,
+                              title: "Breather", symbol: "leaf.fill",
+                              summary: "Gentle reminders to rest your eyes and stretch.",
+                              permissionRequirement: nil, isAvailableOnThisMac: true),
+        ]
+    }()
+
+    static func capability(for storeName: String) -> DropletCapability? {
+        capabilities.first { $0.storeName == storeName }
+    }
+
+    private var services: [String: any DropletStartable] = [:]
+
+    private func registerAllIfNeeded() {
+        guard services.isEmpty else { return }
+        services[DropletKeys.timer] = TimerDropletService.shared
+        services[DropletKeys.weather] = WeatherService.shared
+        services[DropletKeys.calculator] = CalculatorDropletService.shared
+        services[DropletKeys.windowSnap] = WindowSnapDropletService.shared
+        services[DropletKeys.voiceTranscribe] = VoiceTranscribeService.shared
+        services[DropletKeys.actionRing] = ActionRingService.shared
+        services[DropletKeys.emojiPicker] = EmojiPickerService.shared
+        services[DropletKeys.translate] = TranslateService.shared
+        services[DropletKeys.cameraMirror] = CameraMirrorService.shared
+        services[DropletKeys.breather] = BreatherService.shared
+    }
+
+    /// The service behind a settings key, for a view or a store row.
+    func service(for settingsKey: String) -> (any DropletStartable)? {
+        registerAllIfNeeded()
+        return services[settingsKey]
+    }
+
+    func startAll() {
+        registerAllIfNeeded()
+        services.values.forEach { $0.start() }
+    }
+
+    func stopAll() {
+        registerAllIfNeeded()
+        services.values.forEach { $0.stop() }
+    }
+
+    func settingsChangedAll() {
+        registerAllIfNeeded()
+        services.values.forEach { $0.settingsChanged() }
+    }
+
+    func settingsChanged(_ settingsKey: String) {
+        registerAllIfNeeded()
+        services[settingsKey]?.settingsChanged()
+    }
+
+    func start(_ settingsKey: String) {
+        registerAllIfNeeded()
+        services[settingsKey]?.start()
+    }
+
+    func stop(_ settingsKey: String) {
+        registerAllIfNeeded()
+        services[settingsKey]?.stop()
+    }
+}

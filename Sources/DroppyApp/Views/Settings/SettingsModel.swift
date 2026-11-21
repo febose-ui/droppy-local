@@ -4,7 +4,7 @@ import SwiftUI
 /// are sub-pages of General; the sidebar keeps General highlighted for them.
 enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
     case general, store, shelf, basket, clipboard, lockScreen, shortcuts, liveActivities, about
-    case audioControl, converter
+    case audioControl, converter, dropletsParity
     case appearance, permissions, account
 
     var id: String { rawValue }
@@ -23,6 +23,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
         case .about: "About"
         case .audioControl: "Audio Control"
         case .converter: "Converter"
+        case .dropletsParity: "Droplets"
         case .appearance: "Appearance"
         case .permissions: "Permissions"
         }
@@ -42,6 +43,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
         case .about: "info"
         case .audioControl: "slider.vertical.3"
         case .converter: "arrow.left.arrow.right"
+        case .dropletsParity: "circle.grid.3x3.fill"
         case .appearance: "paintbrush.pointed.fill"
         case .permissions: "checkmark.shield.fill"
         }
@@ -60,6 +62,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
         case .liveActivities: [Color(hex: "#C026D3"), Color(hex: "#7C3AED")]
         case .about: [Color(hex: "#4ADE80"), Color(hex: "#16A34A")]
         case .audioControl: [Color(hex: "#FB923C"), Color(hex: "#C2410C")]
+        case .dropletsParity: [Color(hex: "#38BDF8"), Color(hex: "#0369A1")]
         case .converter: [Color(hex: "#34D399"), Color(hex: "#0F766E")]
         case .appearance: [Color(hex: "#F472B6"), Color(hex: "#DB2777")]
         case .permissions: [Color(hex: "#4ADE80"), Color(hex: "#16A34A")]
@@ -80,6 +83,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
         case .account: "profile local account name delete sync icloud"
         case .general: "launch login visibility menu bar dock icon appearance permissions notch right-click reveal haptic mission control screenshots hide apps file handling auto-remove protect originals quick actions automation text images smart export tracked folders"
         case .store: "droplets install community plugins local handbook repository"
+        case .dropletsParity: "droplets timer weather calculator window snap voice transcribe ring emoji translate camera breather batteries teleprompter text capture obsidian cleaner"
         case .shelf: "size widgets custom favorites behavior auto-collapse collapse delay auto-expand animation speed gestures navigation retention sync basket keyboard shortcuts"
         case .basket: "instant appear shake sensitivity auto-hide sync shelf multi-basket keyboard shortcuts"
         case .clipboard: "locations appearance layout type filters titles source animation tags favorite auto-focus history limit entries pinned duplicates import privacy passwords excluded"
@@ -99,7 +103,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
         [.shelf, .basket, .clipboard, .lockScreen],
         [.shortcuts, .liveActivities, .about],
     ]
-    static let dropletRows: [SettingsRoute] = [.audioControl, .converter]
+    static let dropletRows: [SettingsRoute] = [.audioControl, .converter, .dropletsParity]
 }
 
 @MainActor

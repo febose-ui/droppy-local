@@ -1,0 +1,113 @@
+import SwiftUI
+
+/// Sizes of this app's own folders, with deletion only after an explicit
+/// confirmation that names every item. No system path is ever a candidate.
+struct CleanerDropletView: View {
+    @ObservedObject private var service = CleanerDroplet.shared
+
+    private var confirmation: Binding<Bool> {
+        Binding(
+            get: { !service.pendingDeletion.isEmpty },
+            set: { if !$0 { service.cancelDelete() } }
+        )
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Cleaner").font(DroppyUI.display(15)).foregroundStyle(DroppyUI.text)
+                    Text("This app's own caches and copies")
+                        .font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
+                }
+                Spacer(minLength: 8)
+                Button { service.scan() } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(width: 26, height: 26)
+                        .background(DroppyUI.card, in: Circle())
+                }
+                .buttonStyle(DroppyPressStyle())
+                .accessibilityLabel("Rescan folder sizes")
+            }
+
+            if service.isScanning && service.targets.isEmpty {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text("Measuring folders…").font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
+                }
+                .frame(maxWidth: .infinity, minHeight: 120)
+            } else {
+                VStack(spacing: DroppyUI.Space.s) {
+                    ForEach(service.targets) { target in
+                        CleanerRow(target: target) {
+                            service.requestDelete([target])
+                        }
+                    }
+                }
+            }
+
+            HStack {
+                Text(service.message ?? "Sizes are measured off the main thread.")
+                    .font(DroppyUI.font(10))
+                    .foregroundStyle(DroppyUI.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 6)
+                if !service.targets.isEmpty {
+                    Button { service.requestDelete(service.targets) } label: {
+                        Text("Remove all").font(DroppyUI.font(11, .semibold))
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .foregroundStyle(DroppyUI.test)
+                }
+            }
+
+            Text("Only folders this app created are listed. System files and other apps' data are never touched.")
+                .font(DroppyUI.font(10))
+                .foregroundStyle(DroppyUI.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onAppear { service.scan() }
+        .alert("Remove these items?", isPresented: confirmation) {
+            Button("Remove", role: .destructive) { service.confirmDelete() }
+            Button("Cancel", role: .cancel) { service.cancelDelete() }
+        } message: {
+            Text(service.pendingDeletion.map { "\($0.label) — \($0.formattedSize)" }.joined(separator: "\n"))
+        }
+    }
+}
+
+private struct CleanerRow: View {
+    let target: CleanerTarget
+    let onRemove: () -> Void
+
+    var body: some View {
+        HStack(spacing: DroppyUI.Space.m) {
+            Image(systemName: "internaldrive")
+                .font(.system(size: 15))
+                .foregroundStyle(DroppyUI.textSecondary)
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(target.label).font(DroppyUI.font(11.5, .semibold)).foregroundStyle(DroppyUI.text)
+                Text(target.warning).font(DroppyUI.font(10)).foregroundStyle(DroppyUI.textTertiary).lineLimit(1)
+            }
+            Spacer(minLength: 6)
+            Text(target.formattedSize)
+                .font(DroppyUI.number(11))
+                .foregroundStyle(DroppyUI.textSecondary)
+            Button(action: onRemove) {
+                Image(systemName: "trash")
+                    .font(.system(size: 11))
+                    .foregroundStyle(DroppyUI.test)
+                    .frame(width: 24, height: 24)
+                    .background(DroppyUI.card, in: Circle())
+            }
+            .buttonStyle(DroppyPressStyle())
+            .accessibilityLabel("Remove \(target.label)")
+        }
+        .padding(10)
+        .notchSurface()
+    }
+}

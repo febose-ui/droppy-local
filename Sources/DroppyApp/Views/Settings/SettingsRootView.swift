@@ -132,6 +132,7 @@ struct SettingsRootView: View {
         case .about: AboutPane(version: version, appIcon: DropletArtwork.appIcon, onReplayIntro: onReplayIntro)
         case .audioControl: AudioControlPane()
         case .converter: ConverterPane()
+        case .dropletsParity: ParityDropletsPane()
         case .appearance: AppearancePane(store: store)
         case .permissions: PermissionsPane()
         }
