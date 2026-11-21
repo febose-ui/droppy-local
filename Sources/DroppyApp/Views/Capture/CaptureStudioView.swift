@@ -2,8 +2,9 @@ import AppKit
 import CoreGraphics
 import SwiftUI
 
-/// The recording panel. Permission is requested by the Start button only; the
-/// panel can be shown at any time without touching Screen Recording.
+/// The recording panel. Permission is requested by the Start button and the
+/// capture buttons only; the panel can be shown at any time without touching
+/// Screen Recording.
 public struct CaptureStudioView: View {
     @ObservedObject private var recorder = ScreenRecorder.shared
     @ObservedObject private var capture = CaptureService.shared
@@ -17,7 +18,7 @@ public struct CaptureStudioView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("Capture Studio")
+                Text(L10n.s("Capture Studio"))
                     .font(DroppyUI.display(17, .semibold))
                     .foregroundStyle(DroppyUI.text)
                 Text(ScreenRecorder.capabilityNote)
@@ -36,18 +37,44 @@ public struct CaptureStudioView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("Source")
+                Text(L10n.s("Still capture"))
+                    .font(DroppyUI.font(10, .semibold))
+                    .foregroundStyle(DroppyUI.textSecondary)
+
+                HStack(spacing: 8) {
+                    Button(L10n.s("Capture area")) {
+                        Task { await CaptureCoordinator.shared.captureAreaInteractive() }
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .help(L10n.s("Drag a rectangle over the screen, or click for the whole screen"))
+
+                    Button(L10n.s("Capture window")) {
+                        Task { await CaptureCoordinator.shared.captureWindowInteractive() }
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .help(L10n.s("Click a window to capture it, or pick with the arrow keys"))
+                }
+                Text(L10n.s("Release captures; esc cancels. The shot opens in the editor, where Save writes a new PNG on the Desktop."))
+                    .font(DroppyUI.font(9.5))
+                    .foregroundStyle(DroppyUI.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(12)
+            .notchSurface()
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L10n.s("Screen recording"))
                     .font(DroppyUI.font(10, .semibold))
                     .foregroundStyle(DroppyUI.textSecondary)
 
                 if capture.catalog.displays.isEmpty {
-                    Text("Displays appear after the first Start — macOS asks for permission then.")
+                    Text(L10n.s("Displays appear after the first Start — macOS asks for permission then."))
                         .font(DroppyUI.font(10.5))
                         .foregroundStyle(DroppyUI.textTertiary)
                 } else {
-                    Picker("Display", selection: $selectedDisplayID) {
+                    Picker(L10n.s("Display"), selection: $selectedDisplayID) {
                         ForEach(capture.catalog.displays) { display in
-                            Text(display.localizedName ?? "Display \(display.id)").tag(Optional(display.id))
+                            Text(display.localizedName ?? L10n.f("Display %@", String(display.id))).tag(Optional(display.id))
                         }
                     }
                     .pickerStyle(.menu)
@@ -57,12 +84,12 @@ public struct CaptureStudioView: View {
                 }
 
                 HStack(spacing: 8) {
-                    TextField("Trim from (s)", text: $startText)
+                    TextField(L10n.s("Trim from (s)"), text: $startText)
                         .textFieldStyle(.roundedBorder)
-                    TextField("Trim to (s)", text: $endText)
+                    TextField(L10n.s("Trim to (s)"), text: $endText)
                         .textFieldStyle(.roundedBorder)
                 }
-                Text("Leave either blank to keep the whole clip.")
+                Text(L10n.s("Leave either blank to keep the whole clip."))
                     .font(DroppyUI.font(9.5))
                     .foregroundStyle(DroppyUI.textTertiary)
             }
@@ -75,25 +102,24 @@ public struct CaptureStudioView: View {
                     .foregroundStyle(DroppyUI.text)
                 Spacer()
                 if isRecording {
-                    Button("Stop") {
+                    Button(L10n.s("Stop")) {
                         Task { await recorder.stop() }
                     }
                     .buttonStyle(DroppyPressStyle())
                     .foregroundStyle(DroppyUI.test)
                 } else {
-                    Button("Start recording") {
+                    Button(L10n.s("Start recording")) {
                         Task {
-                            let id = selectedDisplayID
-                                ?? CaptureSourceSelection.display(in: capture.catalog,
-                                                                  preferring: CGMainDisplayID())?.id
-                            guard let id else { return }
+                            // The display id is resolved inside the gate — the
+                            // catalogue is empty until permission is granted in
+                            // start(), so resolving here once left Start dead.
                             let range: RecordingRange
                             if let start = Double(startText), let end = Double(endText), end > start {
                                 range = .trimmed(start: start, end: end)
                             } else {
                                 range = .full
                             }
-                            await recorder.start(displayID: id, range: range)
+                            await recorder.start(preferredDisplayID: selectedDisplayID, range: range)
                         }
                     }
                     .buttonStyle(DroppyPressStyle())
@@ -114,8 +140,8 @@ public struct CaptureStudioView: View {
     private var statusText: String? {
         switch recorder.state {
         case .denied(let message), .failed(let message): return message
-        case .done(let url): return "Saved \(url.lastPathComponent)"
-        case .requesting: return "Waiting for macOS permission…"
+        case .done(let url): return L10n.f("Saved %@", url.lastPathComponent)
+        case .requesting: return L10n.s("Waiting for macOS permission…")
         default: return capture.statusMessage
         }
     }
@@ -141,7 +167,7 @@ public final class CaptureStudioWindowController: NSObject {
             backing: .buffered,
             defer: false
         )
-        window.title = "Capture Studio"
+        window.title = L10n.s("Capture Studio")
         window.contentViewController = hosting
         window.isReleasedWhenClosed = false
         window.center()

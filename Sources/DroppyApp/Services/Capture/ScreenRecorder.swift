@@ -54,6 +54,60 @@ public enum RecordingState {
     case failed(String)
 }
 
+/// The resolved recording source as a value type, so the gate's resolution
+/// step can be unit-tested without an `SCDisplay`.
+public struct RecordingDisplayTarget: Equatable, Sendable {
+    public let displayID: CGDirectDisplayID
+    public let width: Int
+    public let height: Int
+
+    public init(displayID: CGDirectDisplayID, width: Int, height: Int) {
+        self.displayID = displayID
+        self.width = width
+        self.height = height
+    }
+}
+
+/// The injectable Start sequence: permission → resolve → launch. Ordering
+/// matters — the source catalogue stays empty until Screen Recording is
+/// granted and shareable content loads, so the display is resolved only
+/// *after* `requestAccess` returns true. The old UI resolved the id first,
+/// from an empty catalogue, and the guard meant Start could never begin.
+/// Tests substitute spies for each step to prove the order.
+@MainActor
+public struct RecordingStartPlan {
+    public var requestAccess: @MainActor () async -> Bool
+    public var resolveDisplay: @MainActor (_ preferred: CGDirectDisplayID?) -> RecordingDisplayTarget?
+    public var begin: @MainActor (_ target: RecordingDisplayTarget, _ range: RecordingRange) async -> Void
+
+    public init(requestAccess: @escaping @MainActor () async -> Bool,
+                resolveDisplay: @escaping @MainActor (_ preferred: CGDirectDisplayID?) -> RecordingDisplayTarget?,
+                begin: @escaping @MainActor (_ target: RecordingDisplayTarget, _ range: RecordingRange) async -> Void) {
+        self.requestAccess = requestAccess
+        self.resolveDisplay = resolveDisplay
+        self.begin = begin
+    }
+
+    /// The production sequence. `launch` is bound to the recorder's own
+    /// stream start so a fresh instance (or a test) can substitute a spy.
+    public static func live(
+        launch: @escaping @MainActor (RecordingDisplayTarget, RecordingRange) async -> Void
+    ) -> RecordingStartPlan {
+        RecordingStartPlan(
+            requestAccess: { await CaptureService.shared.requestPermissionAndLoadSources() },
+            resolveDisplay: { preferred in
+                guard let display = CaptureSourceSelection.display(
+                    in: CaptureService.shared.catalog,
+                    preferring: preferred ?? CGMainDisplayID()
+                ) else { return nil }
+                return RecordingDisplayTarget(displayID: display.id,
+                                              width: display.width, height: display.height)
+            },
+            begin: launch
+        )
+    }
+}
+
 // MARK: - Stream output
 
 /// ScreenCaptureKit delivers buffers on its own queue. Forward them to the
@@ -88,7 +142,21 @@ public final class ScreenRecorder: ObservableObject {
     /// Stated plainly in the panel: no hidden background capture, and trimming
     /// is a cut rather than a cross-fade. A denied permission stops the action
     /// instead of pretending a recording exists.
-    nonisolated public static let capabilityNote = "Screen Recording is requested only when you press Start. Nothing is captured until then. Trimming cuts the clip to the chosen seconds; there is no cross-fade or audio editing in this build."
+    nonisolated public static var capabilityNote: String {
+        L10n.s("Screen Recording is requested only when you press Start. Nothing is captured until then. Trimming cuts the clip to the chosen seconds; there is no cross-fade or audio editing in this build.")
+    }
+
+    nonisolated private static var missingDisplayMessage: String {
+        L10n.s("That display is no longer available.")
+    }
+
+    /// The one seam the Start button walks. Lives on the instance so tests can
+    /// inject a scripted permission/catalogue/stream without ScreenCaptureKit.
+    /// Lazy because the live plan's `begin` step is bound back to this
+    /// recorder; `init(startPlan:)` replaces the whole thing for tests.
+    private lazy var startPlan: RecordingStartPlan = .live { [weak self] target, range in
+        await self?.launchDisplay(target, range: range)
+    }
 
     private var stream: SCStream?
     private var output: RecorderStreamOutput?
@@ -102,44 +170,65 @@ public final class ScreenRecorder: ObservableObject {
 
     private init() {}
 
+    /// Test seam: a recorder driven by a scripted gate instead of the live one.
+    init(startPlan: RecordingStartPlan) {
+        self.startPlan = startPlan
+    }
+
     // MARK: Start
 
-    public func start(displayID: CGDirectDisplayID, range: RecordingRange = .full) async {
-        guard await CaptureService.shared.requestPermissionAndLoadSources() else {
+    /// Records a display. `preferredDisplayID` is only a preference — it is
+    /// resolved inside the plan *after* permission loads the source catalogue,
+    /// because before that the catalogue is empty and any early resolution
+    /// produced the old dead Start button.
+    public func start(preferredDisplayID: CGDirectDisplayID?, range: RecordingRange = .full) async {
+        state = .requesting
+        guard await startPlan.requestAccess() else {
             state = .denied(CaptureMessages.denied)
             return
         }
-        guard let native = CaptureService.shared.nativeContent,
-              let display = native.displays.first(where: { $0.displayID == displayID }) else {
-            state = .failed("That display is no longer available.")
+        guard let target = startPlan.resolveDisplay(preferredDisplayID) else {
+            state = .failed(Self.missingDisplayMessage)
             return
         }
-        let filter = SCContentFilter(display: display, excludingWindows: [])
-        await startStream(filter: filter, width: display.width, height: display.height, range: range)
+        await startPlan.begin(target, range)
     }
 
     public func start(windowID: CGWindowID, range: RecordingRange = .full) async {
-        guard await CaptureService.shared.requestPermissionAndLoadSources() else {
+        state = .requesting
+        guard await startPlan.requestAccess() else {
             state = .denied(CaptureMessages.denied)
             return
         }
         guard let native = CaptureService.shared.nativeContent,
               let window = native.windows.first(where: { $0.windowID == windowID }) else {
-            state = .failed("That window is no longer available.")
+            state = .failed(L10n.s("That window is no longer available."))
             return
         }
         let filter = SCContentFilter(desktopIndependentWindow: window)
         await startStream(filter: filter, width: Int(window.frame.width), height: Int(window.frame.height), range: range)
     }
 
+    /// The live plan's final step: turn the resolved value-type target back
+    /// into the `SCDisplay` the stream filter needs.
+    private func launchDisplay(_ target: RecordingDisplayTarget, range: RecordingRange) async {
+        guard let native = CaptureService.shared.nativeContent,
+              let display = native.displays.first(where: { $0.displayID == target.displayID }) else {
+            state = .failed(Self.missingDisplayMessage)
+            return
+        }
+        let filter = SCContentFilter(display: display, excludingWindows: [])
+        await startStream(filter: filter, width: display.width, height: display.height, range: range)
+    }
+
     private func startStream(filter: SCContentFilter, width: Int, height: Int, range: RecordingRange) async {
         guard width > 0, height > 0 else {
-            state = .failed("The selected source has no usable size.")
+            state = .failed(L10n.s("The selected source has no usable size."))
             return
         }
         let url = RecordingNaming.outputURL()
         guard let writer = try? AVAssetWriter(url: url, fileType: .mp4) else {
-            state = .failed("Couldn't prepare a recording file.")
+            state = .failed(L10n.s("Couldn't prepare a recording file."))
             return
         }
         let compression: [String: Any] = [AVVideoAverageBitRateKey: 8_000_000]
@@ -152,7 +241,7 @@ public final class ScreenRecorder: ObservableObject {
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         input.expectsMediaDataInRealTime = true
         guard writer.canAdd(input) else {
-            state = .failed("The video encoder isn't available.")
+            state = .failed(L10n.s("The video encoder isn't available."))
             return
         }
         writer.add(input)
@@ -171,7 +260,7 @@ public final class ScreenRecorder: ObservableObject {
                                        sampleHandlerQueue: DispatchQueue(label: "droppy.capture.video"))
             try await stream.startCapture()
         } catch {
-            state = .failed("Couldn't start recording: \(error.localizedDescription)")
+            state = .failed(L10n.f("Couldn't start recording: %@", error.localizedDescription))
             return
         }
 
@@ -192,7 +281,7 @@ public final class ScreenRecorder: ObservableObject {
         guard case .recording = state, let writer, let input = videoInput,
               input.isReadyForMoreMediaData else { return }
         if writer.status == .failed {
-            state = .failed(writer.error?.localizedDescription ?? "The encoder stopped.")
+            state = .failed(writer.error?.localizedDescription ?? L10n.s("The encoder stopped."))
             return
         }
         if writer.status == .unknown {
@@ -219,7 +308,7 @@ public final class ScreenRecorder: ObservableObject {
         await finishWriter()
 
         guard let liveURL, FileManager.default.fileExists(atPath: liveURL.path) else {
-            state = .failed("No frames were captured. Try again.")
+            state = .failed(L10n.s("No frames were captured. Try again."))
             return
         }
         let final: URL
@@ -228,12 +317,12 @@ public final class ScreenRecorder: ObservableObject {
             final = liveURL
         case .trimmed(let start, let end):
             guard let clamped = CaptureTime.clampedRange(start: start, end: end, duration: duration) else {
-                state = .failed("That trim range falls outside this recording.")
+                state = .failed(L10n.s("That trim range falls outside this recording."))
                 return
             }
             let trimmed = RecordingNaming.outputURL(baseName: "Droppy Recording (trimmed)")
             guard await trim(source: liveURL, to: clamped, destination: trimmed) else {
-                state = .failed("Couldn't trim the recording.")
+                state = .failed(L10n.s("Couldn't trim the recording."))
                 return
             }
             final = trimmed

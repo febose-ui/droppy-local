@@ -43,15 +43,22 @@ public struct MarkupEditorView: View {
             }
 
             HStack {
-                Text("Drag on the image to \(tool == .text ? "place a label" : "draw").")
+                Text(tool == .text
+                     ? L10n.s("Drag on the image to place a label.")
+                     : L10n.s("Drag on the image to draw."))
                     .font(DroppyUI.font(10))
                     .foregroundStyle(DroppyUI.textSecondary)
                 Spacer(minLength: 8)
-                Button("Cancel") { onCancel() }
+                Button(L10n.s("Cancel")) { onCancel() }
                     .buttonStyle(DroppyPressStyle())
-                Button("Save") {
-                    guard let rendered else { return }
-                    onSave(rendered)
+                Button(L10n.s("Copy")) {
+                    AppRuntime.clipboard.clearContents()
+                    AppRuntime.clipboard.writeObjects([rendered ?? baseImage])
+                }
+                .buttonStyle(DroppyPressStyle())
+                .help(L10n.s("Copy the image with your annotations"))
+                Button(L10n.s("Save")) {
+                    onSave(rendered ?? baseImage)
                 }
                 .buttonStyle(DroppyPressStyle())
                 .keyboardShortcut(.defaultAction)
@@ -59,6 +66,7 @@ public struct MarkupEditorView: View {
         }
         .padding(16)
         .background(DroppyUI.window)
+        .onAppear { if rendered == nil { reRender() } }
     }
 
     // MARK: Canvas
@@ -146,17 +154,17 @@ public struct MarkupEditorView: View {
             }
 
             if tool == .text {
-                TextField("Label", text: $label)
+                TextField(L10n.s("Label"), text: $label)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 110)
             }
 
             Spacer(minLength: 4)
 
-            Button("Undo") { undo() }
+            Button(L10n.s("Undo")) { undo() }
                 .buttonStyle(DroppyPressStyle())
                 .disabled(strokes.isEmpty)
-            Button("Clear") { clear() }
+            Button(L10n.s("Clear")) { clear() }
                 .buttonStyle(DroppyPressStyle())
                 .disabled(strokes.isEmpty)
         }
@@ -191,7 +199,7 @@ public final class MarkupEditorWindowController: NSObject {
             backing: .buffered,
             defer: false
         )
-        window.title = "Annotate · \(suggestedName)"
+        window.title = L10n.f("Annotate · %@", suggestedName)
         window.contentViewController = hosting
         window.minSize = NSSize(width: 480, height: 380)
         window.isReleasedWhenClosed = false
