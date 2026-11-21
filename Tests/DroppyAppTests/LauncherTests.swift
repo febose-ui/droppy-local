@@ -1,4 +1,5 @@
 import Carbon.HIToolbox
+import CoreGraphics
 import Darwin
 import Foundation
 import XCTest
@@ -124,6 +125,17 @@ final class LauncherTests: XCTestCase {
         XCTAssertEqual(LauncherEvaluator.evaluateArithmetic("1..2").errorMessage, "Check the expression.")
     }
 
+    func testSmallAndNearWholeResultsKeepTheirDigits() {
+        // PR 37: the old formatter rounded sub-1 values to "0" and left
+        // "2.0000" on near-whole results.
+        XCTAssertEqual(LauncherEvaluator.format(0.000001), "0.000001")
+        XCTAssertEqual(LauncherEvaluator.format(-0.00002345678), "-0.00002346")
+        XCTAssertEqual(LauncherEvaluator.format(2.00004), "2")
+        XCTAssertEqual(LauncherEvaluator.format(1.5), "1.5")
+        XCTAssertEqual(LauncherEvaluator.format(0.125), "0.125")
+        XCTAssertEqual(LauncherEvaluator.format(42), "42")
+    }
+
     func testOrdinarySearchWordsAreNotEvaluated() async {
         let notes = await evaluation("notes app")
         let hello = await evaluation("hello world")
@@ -196,7 +208,7 @@ final class LauncherTests: XCTestCase {
         let fresh = TestDefaults.make("PulseOff")
         let center = LauncherCenter(defaults: fresh.defaults)
         XCTAssertFalse(center.isEnabled)
-        XCTAssertEqual(center.hotkey, KeyCombo(keyCode: kVK_Space, modifiers: optionKey))
+        XCTAssertEqual(center.hotkey, LauncherCenter.defaultHotkey)
 
         let enabled = TestDefaults.make("PulseOn")
         enabled.defaults.set(true, forKey: LauncherKeys.enabled)
@@ -208,16 +220,301 @@ final class LauncherTests: XCTestCase {
     }
 
     func testConflictCopyIsPlainEnglishAndNamesTheShortcut() {
-        let combo = KeyCombo(keyCode: kVK_Space, modifiers: optionKey)
+        // A combo with no known rival gets the generic owner-keeps-it note.
+        let combo = KeyCombo(keyCode: kVK_ANSI_P, modifiers: cmdKey | optionKey | controlKey | shiftKey)
         let note = LauncherCenter.conflictNote(for: combo)
-        XCTAssertTrue(note.contains("⌥ Space"))
+        XCTAssertTrue(note.contains("⌃ ⌥ ⇧ ⌘ P"))
         XCTAssertTrue(note.contains("another app or macOS"))
-        XCTAssertTrue(note.contains("won’t take over"))
-        XCTAssertEqual(LauncherCenter.defaultConflictNote, note)
+        XCTAssertTrue(note.contains("stays with its owner"))
+        // The default is ⇧⌥ Space — free of rivals, so its note is generic.
+        XCTAssertEqual(LauncherCenter.defaultConflictNote,
+                       LauncherCenter.conflictNote(for: LauncherCenter.defaultHotkey))
+    }
+
+    // MARK: - Default hotkey and migration
+
+    func testDefaultHotkeyIsShiftOptionSpace() {
+        // ⇧⌥ Space: the old bare ⌥ Space default ate the system
+        // non-breaking-space text entry in every app.
+        XCTAssertEqual(LauncherCenter.defaultHotkey,
+                       KeyCombo(keyCode: kVK_Space, modifiers: shiftKey | optionKey))
+        XCTAssertEqual(LauncherCenter.legacyDefaultHotkey,
+                       KeyCombo(keyCode: kVK_Space, modifiers: optionKey))
+        let center = LauncherCenter(defaults: TestDefaults.make("PulseFreshDefault").defaults)
+        XCTAssertEqual(center.hotkey, .init(keyCode: kVK_Space, modifiers: shiftKey | optionKey))
+    }
+
+    func testStoredOldDefaultMigratesToShiftOptionSpace() {
+        let domain = TestDefaults.make("PulseMigrate")
+        domain.defaults.set(LauncherCenter.legacyDefaultHotkey.stored, forKey: LauncherKeys.hotkey)
+        let center = LauncherCenter(defaults: domain.defaults)
+        XCTAssertEqual(center.hotkey, LauncherCenter.defaultHotkey)
+        // The upgrade is persisted, so the next launch does not re-migrate.
+        XCTAssertEqual(domain.defaults.string(forKey: LauncherKeys.hotkey),
+                       LauncherCenter.defaultHotkey.stored)
+    }
+
+    func testUserChosenHotkeySurvivesMigration() {
+        let domain = TestDefaults.make("PulseCustomKey")
+        let custom = KeyCombo(keyCode: kVK_ANSI_P, modifiers: optionKey | cmdKey)
+        domain.defaults.set(custom.stored, forKey: LauncherKeys.hotkey)
+        let center = LauncherCenter(defaults: domain.defaults)
+        XCTAssertEqual(center.hotkey, custom)
+        XCTAssertEqual(domain.defaults.string(forKey: LauncherKeys.hotkey), custom.stored)
+    }
+
+    func testNewDefaultRegistersAdvisoryFreeWhileOldOneIsFlagged() {
+        // The whole point of the move: the new default collides with nothing
+        // the advisor knows about.
+        XCTAssertTrue(LauncherCenter.advisories(for: LauncherCenter.defaultHotkey).isEmpty)
+        XCTAssertFalse(LauncherCenter.advisories(for: LauncherCenter.legacyDefaultHotkey).isEmpty)
+    }
+
+    // MARK: - Real registration through Carbon
+
+    func testEnabledCenterRegistersAndReportsTheRealHotkey() {
+        let exotic = KeyCombo(keyCode: kVK_F18, modifiers: cmdKey | optionKey | shiftKey | controlKey)
+        let center = LauncherCenter(defaults: TestDefaults.make("PulseReg").defaults)
+        center.setHotkey(exotic)
+        center.setEnabled(true)
+        defer { center.stop() }
+        XCTAssertEqual(center.hotkeyRegistration, .registered)
+        XCTAssertNil(center.registrationFailure)
+
+        center.setEnabled(false)
+        XCTAssertEqual(center.hotkeyRegistration, .inactive)
+        // Disabling must really unregister: another center takes the combo
+        // immediately if the key was handed back (the earlier implementation
+        // left it registered until the next successful registration).
+        let probe = HotKeyCenter()
+        defer { probe.unregisterAll() }
+        XCTAssertEqual(
+            probe.registerDetailed(keyCode: exotic.keyCode, modifiers: exotic.modifiers) {},
+            .registered,
+            "the combo must be free again once Pulse is switched off"
+        )
+    }
+
+    func testSuspendAndResumeFlipRegistrationState() {
+        let center = LauncherCenter(defaults: TestDefaults.make("PulseSuspend").defaults)
+        center.setHotkey(KeyCombo(keyCode: kVK_F17, modifiers: cmdKey | optionKey | shiftKey | controlKey))
+        center.setEnabled(true)
+        defer { center.stop() }
+        center.suspendHotkey()
+        XCTAssertEqual(center.hotkeyRegistration, .inactive)
+        center.resumeHotkey()
+        XCTAssertEqual(center.hotkeyRegistration, .registered)
+    }
+
+    // MARK: - Real source providers
+
+    func testDiscoverAppsReturnsRealApplications() {
+        let apps = LauncherSources.discoverApps()
+        XCTAssertFalse(apps.isEmpty, "a Mac with /Applications must discover apps")
+        XCTAssertEqual(apps.count, Set(apps.map(\.path)).count, "records dedupe by path")
+        XCTAssertTrue(apps.allSatisfy { !$0.name.isEmpty && $0.path.hasSuffix(".app") })
+        let target = apps[0]
+        let hits = LauncherRanking.ranked(LauncherSources.appCandidates(apps), query: target.name)
+        XCTAssertTrue(hits.contains { $0.payload == .app(path: target.path) })
+    }
+
+    func testSettingsCandidatesCoverEveryRealPane() {
+        let candidates = LauncherSources.settingsCandidates(routes: SettingsRoute.allCases)
+        XCTAssertEqual(candidates.count, SettingsRoute.allCases.count)
+        for candidate in candidates {
+            guard case .settingsPane(let raw) = candidate.payload else {
+                XCTFail("settings candidate without a route payload")
+                continue
+            }
+            XCTAssertNotNil(SettingsRoute(rawValue: raw), "candidate \(candidate.id) names a real route")
+        }
+        // The real index answers real searches. Queries go through the raw
+        // English keywords so the assertions hold under any active locale.
+        XCTAssertEqual(
+            LauncherRanking.ranked(candidates, query: "battery").first?.payload,
+            .settingsPane(route: SettingsRoute.liveActivities.rawValue)
+        )
+        XCTAssertEqual(
+            LauncherRanking.ranked(candidates, query: "history limit").first?.payload,
+            .settingsPane(route: SettingsRoute.clipboard.rawValue)
+        )
+    }
+
+    func testClipProviderReadsASeededClipboardService() {
+        let domain = TestDefaults.make("PulseClips")
+        let service = ClipboardService(
+            startMonitoring: false,
+            defaults: domain.defaults,
+            pasteboard: TestDefaults.pasteboard()
+        )
+        service.recordCapture(ClipboardItem(type: .all, text: "quartz-seeded-phrase-42"))
+        let records = LauncherSources.clipRecords(service.items)
+        XCTAssertEqual(records.count, 1)
+        XCTAssertEqual(records[0].title, "quartz-seeded-phrase-42")
+        XCTAssertEqual(records[0].id, service.items[0].id.uuidString)
+        let hits = LauncherRanking.ranked(LauncherSources.clipCandidates(records), query: "quartz")
+        XCTAssertEqual(hits.first?.payload, .clip(id: records[0].id))
+    }
+
+    func testWindowListSeamParsesRealShapedRows() {
+        let raw: [[String: Any]] = [
+            [kCGWindowLayer as String: 0, kCGWindowName as String: "Release notes — Droppy",
+             kCGWindowOwnerName as String: "Safari", kCGWindowNumber as String: 4321],
+            [kCGWindowLayer as String: 25, kCGWindowName as String: "utility layer",
+             kCGWindowOwnerName as String: "Dock", kCGWindowNumber as String: 7],
+            [kCGWindowLayer as String: 0, kCGWindowName as String: "",
+             kCGWindowOwnerName as String: "Empty", kCGWindowNumber as String: 9],
+            [kCGWindowLayer as String: 0, kCGWindowOwnerName as String: "NoTitle",
+             kCGWindowNumber as String: 10],
+        ]
+        let entries = WindowList.entries(from: raw)
+        XCTAssertEqual(entries.count, 1)
+        XCTAssertEqual(entries[0].owner, "Safari")
+        let hits = LauncherRanking.ranked(LauncherSources.windowCandidates(entries), query: "release")
+        XCTAssertEqual(hits.first?.payload, .window(owner: "Safari"))
+        // The live CGWindowList call must at least answer; a headless host
+        // may simply have no layer-0 windows.
+        _ = WindowList.onScreen()
+    }
+
+    // MARK: - Files: real index and real folders
+
+    func testFileSearchScopedToTempDirFindsRealFiles() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PulseFiles-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for name in ["quartz report alpha.txt", "quartz report beta.txt", "unrelated.md"] {
+            try "fixture".write(to: folder.appendingPathComponent(name), atomically: true, encoding: .utf8)
+        }
+        try FileManager.default.createDirectory(
+            at: folder.appendingPathComponent("deep", isDirectory: true), withIntermediateDirectories: true)
+        try "fixture".write(to: folder.appendingPathComponent("deep/quartz report nested.txt"),
+                            atomically: true, encoding: .utf8)
+
+        // Temp folders are never Spotlight-indexed; the scoped search must
+        // still return the real files through the filesystem walk.
+        let search = LauncherFileSearch()
+        let hits = await search.search("quartz report", scopes: [folder])
+        let names = hits.map(\.name).sorted()
+        XCTAssertTrue(names.contains("quartz report alpha.txt"))
+        XCTAssertTrue(names.contains("quartz report beta.txt"))
+        XCTAssertTrue(names.contains("quartz report nested.txt"))
+        XCTAssertFalse(names.contains("unrelated.md"))
+        XCTAssertTrue(hits.allSatisfy { $0.path.hasPrefix(folder.path) })
+
+        // The walk itself is case- and diacritic-insensitive like the index.
+        let walked = LauncherFileSearch.scanHits(in: [folder], matching: "QUARTZ")
+        XCTAssertEqual(walked.count, 3)
+    }
+
+    func testFileSearchAnswersTheRealIndexWithinItsTimeout() async {
+        let search = LauncherFileSearch()
+        let start = ContinuousClock.now
+        let hits = await search.search("the")
+        let elapsed = ContinuousClock.now - start
+        // Bounded by the documented timeout plus scheduling slack; the index
+        // answers whatever it has, never a hang.
+        XCTAssertLessThan(elapsed, .seconds(2))
+        XCTAssertLessThanOrEqual(hits.count, LauncherLimits.fileResults)
+        XCTAssertTrue(hits.allSatisfy { $0.path.hasPrefix("/") })
+    }
+
+    // MARK: - End-to-end pipeline
+
+    /// Awaits the first results publish after a keystroke — local sources,
+    /// not the file merge — and reports the wall time it took.
+    @discardableResult
+    private func waitForResults(
+        _ center: LauncherCenter, query: String, timeout: Duration = .seconds(3)
+    ) async -> Duration {
+        let before = center.resultsVersion
+        let start = ContinuousClock.now
+        center.setQuery(query)
+        while center.resultsVersion == before, ContinuousClock.now - start < timeout {
+            try? await Task.sleep(nanoseconds: 1_000_000)
+        }
+        return ContinuousClock.now - start
+    }
+
+    private func seededCenter(_ label: String, snippets: Int = 40) -> LauncherCenter {
+        let domain = TestDefaults.make(label)
+        LauncherSnippets.save(
+            (0..<snippets).map { LauncherSnippet(title: "deploy note \($0)", text: "step \($0)") },
+            to: domain.defaults
+        )
+        let center = LauncherCenter(defaults: domain.defaults)
+        // Keep the live providers real but quiet: a named empty clip seam and
+        // the genuine window list.
+        center.clipItems = { [] }
+        center.refreshApps()
+        return center
+    }
+
+    func testEndToEndPipelineP95WithoutDwell() async {
+        let center = seededCenter("PulseE2E")
+        defer { center.stop() }
+        center.searchDwell = 0
+        let queries = ["deploy", "settings", "clip", "zzzz", "2+2"]
+        var wall: [Double] = []
+        var cpu: [Double] = []
+        for iteration in 0..<40 {
+            let cpuStart = launcherCPUMilliseconds()
+            let elapsed = await waitForResults(center, query: queries[iteration % queries.count])
+            cpu.append(launcherCPUMilliseconds() - cpuStart)
+            wall.append(elapsed.millisecondsD)
+        }
+        wall.sort(); cpu.sort()
+        let wallP95 = wall[Int((Double(wall.count) * 0.95).rounded(.up)) - 1]
+        let cpuP95 = cpu[Int((Double(cpu.count) * 0.95).rounded(.up)) - 1]
+        print("Pulse e2e p95, keystroke→first results, dwell bypassed (40 runs): "
+              + "wall \(String(format: "%.2f", wallP95)) ms, cpu \(String(format: "%.2f", cpuP95)) ms")
+        XCTAssertLessThan(cpuP95, 50, "local pipeline must stay inside one frame's CPU budget")
+        XCTAssertLessThan(wallP95, 250, "first results publish before the file index answers")
+    }
+
+    func testEndToEndKeystrokeToResultsIncludesDwell() async {
+        let center = seededCenter("PulseE2EDwell", snippets: 12)
+        defer { center.stop() }
+        // Default 80 ms type-ahead dwell stays — this is the honest
+        // user-visible keystroke→first-results number.
+        var wall: [Double] = []
+        for query in ["deploy", "settings", "clip", "zzzz", "deploy note 3",
+                      "battery", "2+2", "deploy", "window", "snippet"] {
+            wall.append(await waitForResults(center, query: query).millisecondsD)
+        }
+        wall.sort()
+        let p95 = wall[Int((Double(wall.count) * 0.95).rounded(.up)) - 1]
+        print("Pulse e2e p95, keystroke→first results, incl. 80 ms dwell (\(wall.count) runs): "
+              + "\(String(format: "%.2f", p95)) ms")
+        XCTAssertGreaterThan(p95, 50, "the deliberate dwell must actually be counted")
+        XCTAssertLessThan(p95, 400, "keystroke→first results ≈ dwell + a few ms, nothing more")
+    }
+
+    func testSeededSnippetSurfacesThroughTheCenter() async {
+        let domain = TestDefaults.make("PulsePipe")
+        LauncherSnippets.save(
+            [LauncherSnippet(title: "deploy checklist", text: "one two three")],
+            to: domain.defaults
+        )
+        let center = LauncherCenter(defaults: domain.defaults)
+        defer { center.stop() }
+        center.clipItems = { [] }
+        center.windowEntries = { [] }
+        center.searchDwell = 0
+        await waitForResults(center, query: "deploy checklist")
+        XCTAssertTrue(center.flatItems.contains { $0.title == "deploy checklist" && $0.group == .snippets })
     }
 }
 
 // MARK: - Test conveniences
+
+private extension Duration {
+    /// Milliseconds as a plain Double for the printed percentiles.
+    var millisecondsD: Double {
+        Double(components.seconds) * 1_000 + Double(components.attoseconds) / 1e15
+    }
+}
 
 private extension LauncherEvaluation {
     var arithmeticValue: Double? {

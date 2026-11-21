@@ -15,12 +15,12 @@ enum LauncherGroup: String, CaseIterable, Sendable {
 
     var title: String {
         switch self {
-        case .apps: "Applications"
-        case .settings: "Settings"
-        case .files: "Files"
-        case .clips: "Clips"
-        case .snippets: "Snippets"
-        case .windows: "Open windows"
+        case .apps: L10n.s("Applications")
+        case .settings: L10n.s("Settings")
+        case .files: L10n.s("Files")
+        case .clips: L10n.s("Clips")
+        case .snippets: L10n.s("Snippets")
+        case .windows: L10n.s("Open windows")
         }
     }
 
