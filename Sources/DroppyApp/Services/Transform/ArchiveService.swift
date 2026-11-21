@@ -65,7 +65,7 @@ enum ArchiveService {
             var ancestor = sources[0].deletingLastPathComponent().pathComponents
             for source in sources.dropFirst() {
                 let parent = source.deletingLastPathComponent().pathComponents
-                ancestor = Array(zip(ancestor, parent).prefix { $0 == $1 }.map(\.0))
+                ancestor = Array(Swift.zip(ancestor, parent).prefix { $0 == $1 }.map(\.0))
             }
             let names = sources.map { "./" + $0.pathComponents.dropFirst(ancestor.count).joined(separator: "/") }
             return [(URL(fileURLWithPath: NSString.path(withComponents: ancestor), isDirectory: true), names)]
