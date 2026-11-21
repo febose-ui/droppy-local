@@ -40,6 +40,7 @@ struct DropletItem: Identifiable {
         case page(NotchHUDView.Tab)
         case pane(SettingsRoute)
         case toggle(key: String, note: String)
+        case comingLater(reason: String)
         case detail(DropletDetail)
         case unavailable
     }
@@ -52,16 +53,47 @@ struct DropletItem: Identifiable {
         case "Notes": return .page(.notes)
         case "Converter", "OCR": return .pane(.converter)
         case "Lyrics": return .toggle(key: LyricsService.enabledKey, note: "Lines come from lrclib.net, which is sent the song and artist")
+        case "Kaset YouTube Music": return .comingLater(reason: MediaSourceSupport.youTubeMusicNote)
         default:
-            if DropletRegistry.capabilities.contains(where: { $0.storeName == name }),
-               DropletRegistry.capabilities.first(where: { $0.storeName == name })?.isAvailableOnThisMac == true {
-                return .pane(.dropletsParity)
+            if let capability = DropletRegistry.capability(for: name) {
+                guard capability.isAvailableOnThisMac else { return .comingLater(reason: capability.summary) }
+                // A droplet needing no consent can be switched right here;
+                // one that asks a permission keeps the pane's explain-then-ask flow.
+                return capability.permissionRequirement == nil
+                    ? .toggle(key: capability.settingsKey, note: capability.summary)
+                    : .pane(.dropletsParity)
             }
-            if DropletsParityB.registryContribution.contains(where: { $0.storeName == name }) {
+            if let contribution = DropletsParityB.registryContribution.first(where: { $0.storeName == name }) {
+                guard contribution.isAvailableOnThisMac else { return .comingLater(reason: contribution.summary) }
+                if contribution.permissionRequirement == nil, let key = contribution.settingsKey {
+                    return .toggle(key: key, note: contribution.summary)
+                }
                 return .pane(.dropletsParity)
             }
             if let detail = DropletDetail.forStoreName(name) { return .detail(detail) }
             return .unavailable
+        }
+    }
+}
+
+/// Writes a store-row toggle: the droplet's enable key first, then its own
+/// service so the switch takes effect without a restart. `notify` is
+/// injectable so a test never touches the live registries.
+enum DropletStoreInstall {
+    @MainActor
+    static func set(_ on: Bool, for key: String, in defaults: UserDefaults = .droppy,
+                    notify: @MainActor (String) -> Void = liveNotify) {
+        defaults.set(on, forKey: key)
+        notify(key)
+    }
+
+    @MainActor
+    static func liveNotify(key: String) {
+        if key == LyricsService.enabledKey {
+            LyricsService.shared.settingsChanged()
+        } else {
+            DropletRegistry.shared.settingsChanged(key)
+            DropletsParityB.settingsChanged()
         }
     }
 }
@@ -118,6 +150,10 @@ enum DropletCatalog {
         .init(name: "Sales", blurb: "Today’s takings at the top of the screen", symbol: "chart.bar.xaxis", colors: c("#FFFFFF", "#E5E5EA"), author: .community("D"), kind: .widget, installs: 104),
         .init(name: "Devly", blurb: "Developer utilities close at hand", symbol: "gearshape.fill", colors: c("#4F8DF7", "#2563EB"), author: .community("A"), kind: .widget, installs: 79),
         .init(name: "Breather", blurb: "Reminders to rest your eyes and stretch", symbol: "leaf.fill", colors: dark, author: .community("A"), kind: .widget, installs: 78),
+        .init(name: "Timer", blurb: "Focus and break countdowns", symbol: "timer", colors: dark, author: .droppy, kind: .utility, installs: 64),
+        .init(name: "Calculator", blurb: "A safe calculator that never runs code", symbol: "equal.circle.fill", colors: dark, author: .droppy, kind: .utility, installs: 52),
+        .init(name: "Translate", blurb: "On-device translation", symbol: "character.bubble.fill", colors: dark, author: .droppy, kind: .utility, installs: 47),
+        .init(name: "Cleaner", blurb: "See what Droppy caches and clear it", symbol: "trash", colors: dark, author: .droppy, kind: .utility, installs: 41),
         .init(name: "Pixpaw", blurb: "A tiny desktop pet that chats", symbol: "pawprint.fill", colors: dark, author: .community("J"), kind: .utility, installs: 71),
         .init(name: "Stocks & Crypto", blurb: "Market prices from around the world", symbol: "chart.line.uptrend.xyaxis", colors: dark, author: .community("A"), kind: .widget, installs: 31),
     ]
@@ -234,17 +270,37 @@ private struct StoreScrollKey: PreferenceKey {
 
 private struct DropletRow: View {
     let item: DropletItem
-    var onDetail: (DropletDetail) -> Void = { _ in }
+    var onDetail: (DropletDetail) -> Void
     @EnvironmentObject private var model: SettingsModel
     @State private var hovering = false
-    @AppStorage(LyricsService.enabledKey, store: .droppy) private var lyricsOn = false
+    /// The on/off state for a `.toggle` row, seeded from its settings key.
+    @State private var toggledOn = false
+
+    init(item: DropletItem, onDetail: @escaping (DropletDetail) -> Void = { _ in }) {
+        self.item = item
+        self.onDetail = onDetail
+        var on = false
+        if case .toggle(let key, _) = item.availability {
+            on = UserDefaults.droppy.bool(forKey: key)
+        }
+        _toggledOn = State(initialValue: on)
+    }
+
+    /// "Coming later" rows are shown, not offered; they render like
+    /// `.unavailable` but carry the real reason instead of "Not in this build".
+    private var notOfferedReason: String? {
+        switch item.availability {
+        case .unavailable: L10n.s("Not in this build")
+        case .comingLater(let reason): reason
+        default: nil
+        }
+    }
 
     private var isInstalled: Bool {
         switch item.availability {
         case .page, .pane: true
-        case .toggle: lyricsOn
-        case .detail: false
-        case .unavailable: false
+        case .toggle: toggledOn
+        case .detail, .comingLater, .unavailable: false
         }
     }
 
@@ -255,10 +311,10 @@ private struct DropletRow: View {
 
     private var actionLabel: String {
         switch item.availability {
-        case .page, .pane: "Open"
-        case .toggle: isInstalled ? "Remove" : "Install"
-        case .detail: "Details"
-        case .unavailable: "Not in this build"
+        case .page, .pane: L10n.s("Open")
+        case .toggle: isInstalled ? L10n.s("Remove") : L10n.s("Install")
+        case .detail: L10n.s("Details")
+        case .comingLater, .unavailable: ""
         }
     }
 
@@ -268,13 +324,15 @@ private struct DropletRow: View {
             model.openIsland(tab)
         case .pane(let route):
             model.go(route)
-        case .toggle(_, let note):
-            lyricsOn.toggle()
-            LyricsService.shared.settingsChanged()
-            model.show(lyricsOn ? "\(item.name) installed. \(note)." : "\(item.name) removed")
+        case .toggle(let key, let note):
+            toggledOn.toggle()
+            DropletStoreInstall.set(toggledOn, for: key)
+            model.show(toggledOn
+                       ? L10n.f("%@ installed. %@.", item.name, note)
+                       : L10n.f("%@ removed", item.name))
         case .detail(let detail):
             onDetail(detail)
-        case .unavailable:
+        case .comingLater, .unavailable:
             break
         }
     }
@@ -307,10 +365,13 @@ private struct DropletRow: View {
                     .foregroundStyle(SettingsMetrics.secondary)
                     .frame(width: 14)
                 HStack(spacing: 4) {
-                    if item.availability == .unavailable {
-                        Text("Not in this build")
+                    if let reason = notOfferedReason {
+                        Text(reason)
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(SettingsMetrics.tertiary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.trailing)
+                            .frame(maxWidth: 220, alignment: .trailing)
                     } else {
                         Image(systemName: isInstalled ? "checkmark.circle.fill" : isDetail ? "info.circle" : "arrow.down.circle.fill")
                             .font(.system(size: 11))
@@ -323,9 +384,9 @@ private struct DropletRow: View {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 8, weight: .bold))
                     .foregroundStyle(SettingsMetrics.tertiary)
-                    .opacity(item.availability == .unavailable ? 0 : 1)
+                    .opacity(notOfferedReason != nil ? 0 : 1)
             }
-            .opacity(item.availability == .unavailable ? 0.55 : 1)
+            .opacity(notOfferedReason != nil ? 0.55 : 1)
             .padding(.leading, 8)
             .padding(.trailing, 8)
             .frame(height: 48)
@@ -333,8 +394,8 @@ private struct DropletRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(item.availability == .unavailable)
-        .onHover { hovering = $0 && item.availability != .unavailable }
+        .disabled(notOfferedReason != nil)
+        .onHover { hovering = $0 && notOfferedReason == nil }
     }
 
     @ViewBuilder

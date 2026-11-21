@@ -213,6 +213,9 @@ final class BasketController {
         ownStores = (0..<BasketSlots.maximum).map {
             ShelfTrayStore(key: "basket.slot\($0).v1", copiesFolderName: "BasketCopies\($0)")
         }
+        for store in ownStores {
+            store.onPersistedChange = { [weak self] in self?.publishFloatingTray() }
+        }
         panels = ownStores.enumerated().map { [unowned self] index, _ in
             let model = BasketModel(store: self.store(forSlot: index))
             let panel = BasketPanel(model: model)
@@ -231,6 +234,14 @@ final class BasketController {
 
     private func store(forSlot slot: Int) -> ShelfTrayStore {
         ownStores[slot]
+    }
+
+    /// With "Sync floating tray" on, every basket save republishes the
+    /// floating keys as the union of all four slots, then the island tray
+    /// unions it in. Off, the keys are left untouched and nothing happens.
+    private func publishFloatingTray() {
+        guard ShelfTrayStore.publishFloatingTray(from: ownStores, in: .droppy) else { return }
+        ShelfTrayStore.main.syncWithFloatingTray()
     }
 
     func applySettings() {
@@ -377,6 +388,8 @@ private struct BasketContent: View {
     @ObservedObject var model: BasketModel
     @ObservedObject var store: ShelfTrayStore
     @State private var isDropTargeted = false
+    /// The folder header currently under the pointer during a file drop.
+    @State private var folderDropTarget: String?
 
     private let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
     private let well = RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -511,12 +524,67 @@ private struct BasketContent: View {
 
     private var files: some View {
         ScrollView(showsIndicators: false) {
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(72), spacing: 6), count: 3), spacing: 6) {
-                ForEach(store.items) { TrayFileTile(item: $0, tray: store) }
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(sections) { section in
+                    if let folder = section.folder {
+                        folderHeader(folder, members: section.items.count)
+                    }
+                    LazyVGrid(columns: columns, spacing: 6) {
+                        ForEach(section.items) { TrayFileTile(item: $0, tray: store) }
+                    }
+                }
             }
             .padding(.vertical, 6)
+            .padding(.horizontal, 4)
         }
         .clipShape(well)
+    }
+
+    private let columns = Array(repeating: GridItem(.fixed(72), spacing: 6), count: 3)
+
+    private var sections: [TrayFolderGrouping.Section] {
+        TrayFolderGrouping.sections(folders: store.folders, items: store.items)
+    }
+
+    /// A folder's group header: name, member count, keep/remove in the menu,
+    /// and a drop target that files land inside the group.
+    private func folderHeader(_ folder: ShelfTrayStore.Folder, members: Int) -> some View {
+        let pinned = store.pinnedFolders.contains(folder.path)
+        return HStack(spacing: 5) {
+            Image(systemName: "folder.fill").font(.system(size: 10))
+            Text(folder.name)
+                .font(.system(size: 10, weight: .semibold))
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Text(String(members))
+                .font(.system(size: 9))
+                .foregroundStyle(.white.opacity(0.45))
+            Spacer()
+            if pinned {
+                Image(systemName: "pin.fill")
+                    .font(.system(size: 8))
+                    .foregroundStyle(DroppyUI.amber)
+            }
+        }
+        .foregroundStyle(.white.opacity(0.75))
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .background(.white.opacity(folderDropTarget == folder.id ? 0.14 : 0.04),
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .contentShape(Rectangle())
+        .contextMenu {
+            Button(pinned ? L10n.s("Stop keeping folder") : L10n.s("Keep folder")) { store.togglePinnedFolder(folder.path) }
+            Button(L10n.s("Remove folder"), role: .destructive) { store.removeFolder(folder.id) }
+        }
+        .onDrop(of: [.fileURL], isTargeted: folderDropBinding(for: folder.id)) { store.accept($0, intoFolder: folder.id) }
+        .help(Text(L10n.s("Drop a file here to add it to the folder")))
+    }
+
+    private func folderDropBinding(for id: String) -> Binding<Bool> {
+        Binding(
+            get: { folderDropTarget == id },
+            set: { folderDropTarget = $0 ? id : nil }
+        )
     }
 }
 

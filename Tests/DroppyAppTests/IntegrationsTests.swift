@@ -248,6 +248,42 @@ final class IntegrationsTests: XCTestCase {
         XCTAssertTrue(store.status().isEmpty)
     }
 
+    // MARK: - MCP stdio activation
+
+    /// The launch gate is pure: the arg or the env var opts in, nothing else.
+    func testStdioActivationGateReadsTheFlagAndTheVariable() {
+        XCTAssertTrue(MCPServer.stdioRequested(arguments: ["Droppy", "--mcp-stdio"], environment: [:]))
+        XCTAssertTrue(MCPServer.stdioRequested(arguments: ["Droppy", "--other", "--mcp-stdio"], environment: [:]))
+        XCTAssertTrue(MCPServer.stdioRequested(arguments: ["Droppy"], environment: ["DROPPY_MCP_STDIO": "1"]))
+        XCTAssertFalse(MCPServer.stdioRequested(arguments: ["Droppy"], environment: ["DROPPY_MCP_STDIO": "0"]))
+        XCTAssertFalse(MCPServer.stdioRequested(arguments: ["Droppy"], environment: ["DROPPY_MCP_STDIO": "true"]))
+        XCTAssertFalse(MCPServer.stdioRequested(arguments: ["Droppy"], environment: [:]))
+        XCTAssertFalse(MCPServer.stdioRequested(arguments: ["Droppy", "--other"], environment: [:]))
+    }
+
+    /// An explicit stdio session runs even while the Settings switch is off —
+    /// the launch flag is itself the opt-in — and leaves no preference behind.
+    func testStdioSessionIsAnExplicitOptInThatStartsTheServer() throws {
+        let defaults = TestDefaults.make().defaults
+        let server = MCPServer(provider: FakeToolProvider(), defaults: defaults)
+        defer { server.stop() }
+
+        XCTAssertFalse(server.isEnabled, "the Settings switch stays off")
+        XCTAssertFalse(server.start(), "start() still respects the Settings switch")
+        XCTAssertFalse(server.startStdio(), "stdio needs a running engine")
+
+        let input = Pipe()
+        let output = Pipe()
+        XCTAssertTrue(server.startStdioSession(input: input.fileHandleForReading,
+                                               output: output.fileHandleForWriting))
+        XCTAssertTrue(server.isRunning)
+        XCTAssertNotNil(server.port, "stdio joins the same loopback engine")
+        XCTAssertNotNil(server.token)
+        XCTAssertFalse(server.isEnabled, "the opt-in is per-launch, never persisted")
+        server.stop()
+        try? input.fileHandleForWriting.close()
+    }
+
     // MARK: - Helpers
 
     private func requestData(method: String, token: String?, id: Int = 1,

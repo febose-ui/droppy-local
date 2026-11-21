@@ -119,7 +119,8 @@ struct ParityDropletsPane: View {
     private func setEnabled(_ row: Row, _ value: Bool) {
         guard let key = row.key else { return }
         UserDefaults.droppy.set(value, forKey: key)
-        DropletRegistry.shared.settingsChanged(row.storeName)
+        // Services register by their settings key, not the store row name.
+        DropletRegistry.shared.settingsChanged(key)
         DropletsParityB.settingsChanged()
     }
 

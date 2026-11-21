@@ -63,9 +63,34 @@ struct LockScreenPane: View {
 
 // MARK: - Shortcuts
 
+/// The toolbar's All / Assigned / Unassigned choice, kept under
+/// `settings.shortcuts.filter`. A shortcut counts as assigned once it has a
+/// recorded key combo — its own default or one the owner set. Pure so the
+/// filter rule is testable without a view.
+enum ShortcutListFilter {
+    static let key = "settings.shortcuts.filter"
+
+    static func matches(_ filter: String, assigned: Bool) -> Bool {
+        switch filter {
+        case "Assigned": assigned
+        case "Unassigned": !assigned
+        default: true
+        }
+    }
+}
+
 struct ShortcutsPane: View {
     @EnvironmentObject private var model: SettingsModel
     @ObservedObject private var launcher = LauncherCenter.shared
+    @ObservedObject private var center = ShortcutCenter.shared
+    /// The same key the toolbar menu writes, so the list and the menu agree.
+    @AppStorage(ShortcutListFilter.key, store: .droppy) private var filter = "All"
+
+    private var filteredActions: [ShortcutAction] {
+        ShortcutAction.allCases.filter {
+            ShortcutListFilter.matches(filter, assigned: center.combos[$0] != nil)
+        }
+    }
 
     var body: some View {
         SPage {
@@ -75,6 +100,19 @@ struct ShortcutsPane: View {
                     SCard { SLinkRow(title: "Shelf", subtitle: "Open the shelf at a chosen widget.", iconRoute: .shelf) { model.shortcutSheet = .shelf } }
                     SCard { SLinkRow(title: "Basket", subtitle: "Call the basket mid-drag and move between baskets.", iconRoute: .basket) { model.shortcutSheet = .basket } }
                     SCard { SLinkRow(title: "Clipboard", subtitle: "Open your history and act on what’s selected.", iconRoute: .clipboard) { model.shortcutSheet = .clipboard } }
+                }
+            }
+            SSection(title: L10n.s("All shortcuts"), subtitle: L10n.s("Filtered by the toolbar menu: All, Assigned or Unassigned.")) {
+                SCard {
+                    if filteredActions.isEmpty {
+                        SRow(title: L10n.s("Nothing here"), subtitle: L10n.s("No shortcut matches this filter.")) { EmptyView() }
+                    } else {
+                        ForEach(filteredActions) { action in
+                            SRow(title: action.title, subtitle: action.group.title) {
+                                ShortcutField(target: .action(action))
+                            }
+                        }
+                    }
                 }
             }
             SSection(title: "Pulse launcher", subtitle: "A keyboard-first search across apps, files and settings.") {

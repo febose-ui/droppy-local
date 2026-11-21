@@ -16,8 +16,8 @@ final class MCPServer: ObservableObject {
     @Published private(set) var port: UInt16?
     @Published private(set) var statusMessage: String?
 
-    /// The lead sets this to show a notch approval card. Nil means every write
-    /// is denied; nothing changes on disk without an explicit `true`.
+    /// The lead sets this to show the floating approval panel. Nil means every
+    /// write is denied; nothing changes on disk without an explicit `true`.
     var onWriteApproval: MCPWriteApproval?
     var approvalTimeout: TimeInterval = 30
 
@@ -47,6 +47,11 @@ final class MCPServer: ObservableObject {
             statusMessage = "The local MCP server is switched off."
             return false
         }
+        return run()
+    }
+
+    @discardableResult
+    private func run() -> Bool {
         guard !isRunning else { return true }
 
         let token = Self.makeToken()
@@ -79,6 +84,23 @@ final class MCPServer: ObservableObject {
         token = nil
         port = nil
         isRunning = false
+    }
+
+    /// The launch-time opt-in for a client driving the app over pipes:
+    /// `--mcp-stdio` in argv or `DROPPY_MCP_STDIO=1` in the environment. Pure
+    /// so the gate is testable; AppDelegate checks it once, at launch only.
+    nonisolated static func stdioRequested(arguments: [String], environment: [String: String]) -> Bool {
+        arguments.contains("--mcp-stdio") || environment["DROPPY_MCP_STDIO"] == "1"
+    }
+
+    /// An explicit stdio launch is its own opt-in: the server runs for this
+    /// session even while the Settings switch is off — nothing is written to
+    /// preferences — and stdin/stdout join the same engine the loopback
+    /// listener uses. Returns false when the engine could not start.
+    @discardableResult
+    func startStdioSession(input: FileHandle = .standardInput, output: FileHandle = .standardOutput) -> Bool {
+        guard run() else { return false }
+        return startStdio(input: input, output: output)
     }
 
     /// Attaches an extra stdio transport to the same engine. Used only by a

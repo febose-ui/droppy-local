@@ -146,4 +146,18 @@ final class ShareLinksTests: XCTestCase {
         domain.defaults.set("", forKey: ShareSettingsKey.outputFolder)
         XCTAssertNil(ShareSettings.read(from: domain.defaults).outputFolder)
     }
+
+    // MARK: - Presentation wiring
+
+    /// The tray tile and Clips file-row "Share with Droppy…" actions hand their
+    /// URLs to the panel; the panel records the exact selection it presented.
+    @MainActor
+    func testSharePanelPresentsWhatTheCallSitesHandIt() {
+        let controller = SharePanelController()
+        let urls = [URL(fileURLWithPath: "/tmp/a.txt"), URL(fileURLWithPath: "/tmp/b.txt")]
+        controller.show(urls: urls)
+        XCTAssertEqual(controller.lastPresented.map(\.url), urls)
+        XCTAssertEqual(controller.lastPresented.map(\.name), ["a.txt", "b.txt"])
+        controller.dismiss()
+    }
 }
