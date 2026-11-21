@@ -21,6 +21,10 @@ final class LiveActivitiesTests: XCTestCase {
     }
 
     func testDownloadNameFilteringIgnoresPartsAndTildes() {
+        XCTAssertEqual(DownloadFilter.sizeCheck(previous: 10, current: 10, checks: 1), .landed)
+        XCTAssertEqual(DownloadFilter.sizeCheck(previous: 10, current: 20, checks: 1), .wait,
+                       "a file still being written is re-checked, not dropped")
+        XCTAssertEqual(DownloadFilter.sizeCheck(previous: 10, current: 20, checks: DownloadFilter.maxChecks), .giveUp)
         XCTAssertTrue(DownloadFilter.isSettled("notes.pdf"))
         XCTAssertFalse(DownloadFilter.isSettled("notes.pdf.download"))
         XCTAssertFalse(DownloadFilter.isSettled("notes.pdf.crdownload"))

@@ -490,10 +490,12 @@ final class ShelfTrayStore: ObservableObject {
 
     func prune(now: Date = Date()) {
         let kept = items.filter { item in
+            // A file that is gone leaves even when pinned: a pin outlives
+            // retention, not the file itself.
+            guard FileManager.default.fileExists(atPath: item.path) else { return false }
             // Pinned files and files inside a pinned folder outlive retention,
             // and their private copies are left on disk as well.
             if item.pinned || isUnderPinnedFolder(item.path) { return true }
-            guard FileManager.default.fileExists(atPath: item.path) else { return false }
             guard let retention else { return true }
             return now.timeIntervalSince(item.added) < retention
         }

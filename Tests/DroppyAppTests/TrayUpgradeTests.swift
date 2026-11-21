@@ -106,6 +106,24 @@ final class TrayUpgradeTests: XCTestCase {
 
     // MARK: - Folders
 
+    func testPinnedItemLeavesOnceItsFileIsGone() throws {
+        let (_, defaults) = TestDefaults.make()
+        let root = try tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let gone = try file("gone.txt", in: root)
+        let kept = try file("kept.txt", in: root)
+        defaults.set(try JSONEncoder().encode([
+            ShelfTrayStore.Item(path: gone.path, pinned: true),
+            ShelfTrayStore.Item(path: kept.path, pinned: true),
+        ]), forKey: "shelf.tray.v1")
+        let tray = store(defaults, root: root)
+        XCTAssertEqual(tray.items.count, 2)
+
+        try FileManager.default.removeItem(at: gone)
+        tray.prune()
+        XCTAssertEqual(tray.items.map(\.path), [kept.path], "a pin outlives retention, not the file")
+    }
+
     func testFolderGroupingGathersDistinctPaths() throws {
         let root = try tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
