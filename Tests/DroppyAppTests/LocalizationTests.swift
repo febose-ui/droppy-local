@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+@testable import DroppyApp
 
 /// The String Catalog is a shipped resource, resolved at runtime by `L10n`
 /// (SwiftPM `.process` leaves it as raw JSON, so `String(localized:)` cannot
@@ -30,6 +31,7 @@ final class LocalizationTests: XCTestCase {
     private static let repoRoot = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent()   // DroppyAppTests
         .deletingLastPathComponent()   // Tests
+        .deletingLastPathComponent()   // repo root
     private static let catalogURL = repoRoot
         .appendingPathComponent("Sources/DroppyApp/Resources/Localizable.xcstrings")
     private static let sourcesURL = repoRoot.appendingPathComponent("Sources/DroppyApp")
@@ -102,7 +104,7 @@ final class LocalizationTests: XCTestCase {
     /// fallback on the key, never blank.
     func testResolverServesCatalogAndFallsBack() throws {
         let catalog = try loadCatalog()
-        let someKey = try XCTUnwrap(catalog.strings.first(where: { $0.value.localizations["pt-PT"] != nil }).key)
+        let someKey = try XCTUnwrap(catalog.strings.first(where: { $0.value.localizations["pt-PT"] != nil })?.key)
         let ptValue = catalog.strings[someKey]!.localizations["pt-PT"]!.stringUnit.value
         L10n.applyOverride("pt-PT")
         XCTAssertEqual(L10n.s(someKey), ptValue)

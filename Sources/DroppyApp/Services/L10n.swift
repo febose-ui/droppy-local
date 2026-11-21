@@ -100,15 +100,26 @@ final class L10n: ObservableObject {
     }
 
     /// Find the shipped catalog: inside the nested SwiftPM resource bundle in
-    /// the .app, or as a sibling of a bare `.build/*/DroppyApp` binary.
+    /// the .app, as a sibling of a bare `.build/*/DroppyApp` binary, beside the
+    /// xctest bundle in test runs, via `DROPPY_L10N_CATALOG`, or at the repo
+    /// path relative to this source file (last resort for tests/dev).
     static func catalogURL() -> URL? {
         let main = Bundle.main
+        let moduleBundle = Bundle(for: L10n.self)
         let candidates = [
+            ProcessInfo.processInfo.environment["DROPPY_L10N_CATALOG"].map(URL.init(fileURLWithPath:)),
             main.url(forResource: "Localizable", withExtension: "xcstrings"),
             main.resourceURL?.appendingPathComponent("DroppyApp_DroppyApp.bundle/Localizable.xcstrings"),
             main.bundleURL.appendingPathComponent("Contents/Resources/DroppyApp_DroppyApp.bundle/Localizable.xcstrings"),
             main.bundleURL.appendingPathComponent("DroppyApp_DroppyApp.bundle/Localizable.xcstrings"),
-            Bundle(for: L10n.self).resourceURL?.appendingPathComponent("DroppyApp_DroppyApp.bundle/Localizable.xcstrings"),
+            moduleBundle.resourceURL?.appendingPathComponent("DroppyApp_DroppyApp.bundle/Localizable.xcstrings"),
+            moduleBundle.bundleURL.deletingLastPathComponent().appendingPathComponent("DroppyApp_DroppyApp.bundle/Localizable.xcstrings"),
+            URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent()   // Services
+                .deletingLastPathComponent()   // DroppyApp
+                .deletingLastPathComponent()   // Sources
+                .deletingLastPathComponent()   // repo root
+                .appendingPathComponent("Sources/DroppyApp/Resources/Localizable.xcstrings"),
         ]
         return candidates.compactMap { $0 }.first(where: { FileManager.default.fileExists(atPath: $0.path) })
     }
