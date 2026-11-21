@@ -9,8 +9,8 @@ struct BatteriesDropletView: View {
         VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Batteries").font(DroppyUI.display(15)).foregroundStyle(DroppyUI.text)
-                    Text("This Mac and paired accessories")
+                    Text(L10n.s("Batteries")).font(DroppyUI.display(15)).foregroundStyle(DroppyUI.text)
+                    Text(L10n.s("This Mac and paired accessories"))
                         .font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
                 }
                 Spacer(minLength: 8)
@@ -21,15 +21,15 @@ struct BatteriesDropletView: View {
                         .background(DroppyUI.card, in: Circle())
                 }
                 .buttonStyle(DroppyPressStyle())
-                .accessibilityLabel("Refresh battery levels")
+                .accessibilityLabel(L10n.s("Refresh battery levels"))
                 .disabled(!BatteriesDroplet.isEnabled)
             }
 
             if service.devices.isEmpty {
                 EmptyState(
                     icon: "battery.0",
-                    title: "No battery reported",
-                    subtitle: "This Mac has no internal battery, and no paired accessory reported a charge level."
+                    title: L10n.s("No battery reported"),
+                    subtitle: L10n.s("This Mac has no internal battery, and no paired accessory reported a charge level.")
                 )
             } else {
                 VStack(spacing: DroppyUI.Space.s) {
@@ -39,7 +39,7 @@ struct BatteriesDropletView: View {
                 }
             }
 
-            Text("Read from the system's public power readings. Nothing is paired, renamed or charged here.")
+            Text(L10n.s("Read from the system's public power readings. Nothing is paired, renamed or charged here."))
                 .font(DroppyUI.font(10))
                 .foregroundStyle(DroppyUI.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)

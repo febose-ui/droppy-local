@@ -23,11 +23,11 @@ enum SkinTone: String, CaseIterable, Hashable, Sendable {
 
     var label: String {
         switch self {
-        case .light: "Light"
-        case .mediumLight: "Medium light"
-        case .medium: "Medium"
-        case .mediumDark: "Medium dark"
-        case .dark: "Dark"
+        case .light: L10n.s("Light")
+        case .mediumLight: L10n.s("Medium light")
+        case .medium: L10n.s("Medium")
+        case .mediumDark: L10n.s("Medium dark")
+        case .dark: L10n.s("Dark")
         }
     }
 }

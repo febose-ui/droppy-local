@@ -2,9 +2,11 @@ import SwiftUI
 
 struct ActionRingView: View {
     @ObservedObject var service: ActionRingService
+    private var holdChord: String { ActionRingTrigger.holdChord.display }
 
     var body: some View {
-        DropletHostView(title: "Ring", symbol: "circle.circle.fill", subtitle: "Your actions on one shortcut") {
+        DropletHostView(title: L10n.s("Ring"), symbol: "circle.circle.fill",
+                        subtitle: L10n.f("Your actions — hold %@ to open", holdChord)) {
             GeometryReader { proxy in
                 let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
                 let radius = max(40, min(proxy.size.width, proxy.size.height) / 2 - 34)
@@ -17,7 +19,7 @@ struct ActionRingView: View {
                         .stroke(DroppyUI.stroke, lineWidth: 1)
                         .frame(width: radius * 2, height: radius * 2)
 
-                    Text("Ring")
+                    Text(L10n.s("Ring"))
                         .font(DroppyUI.font(10, .semibold))
                         .foregroundStyle(DroppyUI.textTertiary)
 
@@ -28,7 +30,7 @@ struct ActionRingView: View {
                                 VStack(spacing: 3) {
                                     Image(systemName: action.symbol)
                                         .font(.system(size: 14, weight: .semibold))
-                                    Text(action.title)
+                                    Text(L10n.s(action.title))
                                         .font(DroppyUI.font(9))
                                 }
                                 .frame(width: 52, height: 46)
@@ -38,7 +40,7 @@ struct ActionRingView: View {
                             }
                             .buttonStyle(DroppyPressStyle())
                             .position(point)
-                            .accessibilityLabel(action.title)
+                            .accessibilityLabel(L10n.s(action.title))
                         }
                     }
                 }

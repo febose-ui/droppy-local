@@ -1,10 +1,12 @@
 import Foundation
+#if canImport(Translation)
+import Translation
+#endif
 
-/// Pure language-pair rules and the honest availability label. The live model
-/// call is injected by the lead (`TranslateService.translator`) so this droplet
-/// compiles against the macOS 14 SDK without importing the macOS 15-only
-/// Translation framework. That seam is exactly where a `TranslationSession`
-/// goes on macOS 15; on older systems the UI shows the reason instead of a
+/// Pure language-pair rules and the honest availability label. The live
+/// translation runs through a presented `TranslationSession` on macOS 15+
+/// (`TranslateService.translate(with:)`); below macOS 15 the droplet still
+/// validates pairs and shows the honest "Coming later" reason instead of a
 /// dead switch.
 enum TranslateDroplet {
     static let supportedLanguages: [String] = [
@@ -13,18 +15,18 @@ enum TranslateDroplet {
 
     static func displayName(for code: String) -> String {
         switch code.lowercased() {
-        case "en": "English"
-        case "fr": "French"
-        case "es": "Spanish"
-        case "de": "German"
-        case "it": "Italian"
-        case "pt": "Portuguese"
-        case "ja": "Japanese"
-        case "ko": "Korean"
-        case "zh": "Chinese"
-        case "ar": "Arabic"
-        case "hi": "Hindi"
-        case "ru": "Russian"
+        case "en": L10n.s("English")
+        case "fr": L10n.s("French")
+        case "es": L10n.s("Spanish")
+        case "de": L10n.s("German")
+        case "it": L10n.s("Italian")
+        case "pt": L10n.s("Portuguese")
+        case "ja": L10n.s("Japanese")
+        case "ko": L10n.s("Korean")
+        case "zh": L10n.s("Chinese")
+        case "ar": L10n.s("Arabic")
+        case "hi": L10n.s("Hindi")
+        case "ru": L10n.s("Russian")
         default: code.uppercased()
         }
     }
@@ -41,8 +43,8 @@ enum TranslateDroplet {
 
     static func availabilityLabel(majorVersion: Int) -> String {
         supportsOnDeviceTranslation(majorVersion: majorVersion)
-            ? "On-device Translation is ready on macOS 15."
-            : "Coming later — on-device Translation needs macOS 15."
+            ? L10n.s("On-device Translation is ready on macOS 15.")
+            : L10n.s("Coming later — on-device Translation needs macOS 15.")
     }
 
     static var currentMajorVersion: Int {
@@ -60,9 +62,9 @@ final class TranslateService: ObservableObject, DropletStartable {
     @Published private(set) var outputText = ""
     @Published private(set) var statusText = ""
 
-    /// The lead wires an on-device translator here, gated with
-    /// `#available(macOS 15, *)` and Apple's Translation framework. Until then,
-    /// the droplet still validates pairs and explains why it can't translate.
+    /// Test seam: a stubbed translator instead of a `TranslationSession`.
+    /// Production on macOS 15+ uses `translate(with:)`; this stays for tests
+    /// and as the pre-15 fallback path, which never claims it can output.
     var translator: ((String, String, String) async throws -> String)?
 
     let defaults: UserDefaults
@@ -86,7 +88,7 @@ final class TranslateService: ObservableObject, DropletStartable {
         let text = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { outputText = ""; return }
         guard TranslateDroplet.isValidPair(from: sourceLanguage, to: targetLanguage) else {
-            statusText = "Pick two different supported languages."
+            statusText = L10n.s("Pick two different supported languages.")
             return
         }
         guard isAvailableHere, let translator else {
@@ -99,8 +101,42 @@ final class TranslateService: ObservableObject, DropletStartable {
             let translated = try await translator(sourceLanguage, targetLanguage, text)
             outputText = translated
         } catch {
-            statusText = "Translation didn't finish. Try again."
+            statusText = L10n.s("Translation didn't finish. Try again.")
             outputText = ""
         }
     }
+
+#if canImport(Translation)
+    /// The real path on macOS 15+: a `TranslationSession` handed over from the
+    /// view's `.translationTask`, so the system presents its translation UI
+    /// and downloads a supported language pair when needed. `outputText` only
+    /// ever carries text the session actually produced — an unsupported pair
+    /// or a failed session is a status line, never silent.
+    @available(macOS 15, *)
+    func translate(with session: TranslationSession) async {
+        guard isEnabled else { return }
+        let text = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { outputText = ""; return }
+        guard TranslateDroplet.isValidPair(from: sourceLanguage, to: targetLanguage) else {
+            statusText = L10n.s("Pick two different supported languages.")
+            return
+        }
+        let status = await LanguageAvailability().status(
+            from: Locale.Language(identifier: sourceLanguage),
+            to: Locale.Language(identifier: targetLanguage))
+        guard status != .unsupported else {
+            outputText = ""
+            statusText = L10n.s("On-device Translation doesn't cover that language pair.")
+            return
+        }
+        statusText = ""
+        do {
+            let response = try await session.translate(text)
+            outputText = response.targetText
+        } catch {
+            outputText = ""
+            statusText = L10n.s("Translation didn't finish. Try again.")
+        }
+    }
+#endif
 }

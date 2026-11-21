@@ -7,9 +7,9 @@ enum TimerPhase: String, CaseIterable, Hashable, Sendable {
 
     var label: String {
         switch self {
-        case .focus: "Focus"
-        case .shortBreak: "Short break"
-        case .longBreak: "Long break"
+        case .focus: L10n.s("Focus")
+        case .shortBreak: L10n.s("Short break")
+        case .longBreak: L10n.s("Long break")
         }
     }
 }

@@ -86,7 +86,7 @@ final class TeleprompterDroplet: ObservableObject {
         loadedFileName = nil
         reset()
         message = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? "Paste a script or open a text file to begin."
+            ? L10n.s("Paste a script or open a text file to begin.")
             : nil
     }
 
@@ -97,7 +97,7 @@ final class TeleprompterDroplet: ObservableObject {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.plainText]
-        panel.message = "Choose a plain text script. It is read locally, nothing is uploaded."
+        panel.message = L10n.s("Choose a plain text script. It is read locally, nothing is uploaded.")
         panel.begin { [weak self] reply in
             guard reply == .OK, let url = panel.url else { return }
             let contents = try? String(contentsOf: url, encoding: .utf8)
@@ -109,7 +109,7 @@ final class TeleprompterDroplet: ObservableObject {
                     self.reset()
                     self.message = nil
                 } else {
-                    self.message = "That file could not be read as plain text."
+                    self.message = L10n.s("That file could not be read as plain text.")
                 }
             }
         }
@@ -117,7 +117,7 @@ final class TeleprompterDroplet: ObservableObject {
 
     func play() {
         guard !text.isEmpty else {
-            message = "Add a script first."
+            message = L10n.s("Add a script first.")
             return
         }
         guard !isPlaying else { return }

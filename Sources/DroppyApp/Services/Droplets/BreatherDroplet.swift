@@ -18,11 +18,11 @@ enum BreatherSchedule {
     }
 
     static func statusText(intervalMinutes: Int, focusActive: Bool, nextDate: Date?, now: Date) -> String {
-        if focusActive { return "Paused while a Focus is on." }
-        guard let nextDate else { return "Breather is off." }
+        if focusActive { return L10n.s("Paused while a Focus is on.") }
+        guard let nextDate else { return L10n.s("Breather is off.") }
         let minutes = max(0, Int((nextDate.timeIntervalSince(now) / 60).rounded(.up)))
-        if minutes <= 0 { return "Time for a break." }
-        return "Next break in \(minutes) min · every \(clampedInterval(intervalMinutes)) min."
+        if minutes <= 0 { return L10n.s("Time for a break.") }
+        return L10n.f("Next break in %lld min · every %lld min.", minutes, clampedInterval(intervalMinutes))
     }
 }
 
@@ -31,7 +31,7 @@ final class BreatherService: ObservableObject, DropletStartable {
     static let shared = BreatherService()
 
     @Published private(set) var nextReminder: Date?
-    @Published private(set) var statusText = "Breather is off."
+    @Published private(set) var statusText = L10n.s("Breather is off.")
 
     /// The lead mirrors a fired reminder on the closed notch / Live Activity.
     var onReminder: (() -> Void)?
@@ -58,7 +58,7 @@ final class BreatherService: ObservableObject, DropletStartable {
         invalidate()
         guard isEnabled else {
             nextReminder = nil
-            statusText = "Breather is off."
+            statusText = L10n.s("Breather is off.")
             return
         }
         schedule()

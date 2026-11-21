@@ -1,20 +1,26 @@
 import Foundation
 import SwiftUI
 
-/// The only folders this droplet may ever remove. Both roots are this app's
-/// own folders; nothing outside them is addressable, so system files and other
-/// apps' data cannot be named as a target.
+/// The only folders this droplet may ever remove. The first two roots are
+/// this app's own folders; the third is exactly `~/.Trash`, whose children
+/// may be emptied but which itself is never removed. Nothing else is
+/// addressable, so system files and other apps' data cannot be a target.
 nonisolated enum CleanerAllowList {
     enum Root: String, Sendable, Hashable, Equatable {
         case applicationSupport
         case caches
+        case trash
     }
 
     /// Relative to `Application Support/<bundle id>/` and `Caches/<bundle id>/`.
     static let applicationSupportPaths: [String] = ["ClipImages", "TrayCopies"]
     static let cachePaths: [String] = ["DroppyCache"]
+    /// Exactly `~/.Trash`, relative to the home directory. The leading dot is
+    /// why its rule runs before the generic dot-file refusal below.
+    static let trashPaths: [String] = [".Trash"]
 
     static func isAllowed(relativePath: String, root: Root) -> Bool {
+        if root == .trash { return relativePath == ".Trash" }
         guard !relativePath.isEmpty,
               !relativePath.contains("/"),
               !relativePath.contains("\\"),
@@ -24,6 +30,7 @@ nonisolated enum CleanerAllowList {
         switch root {
         case .applicationSupport: return applicationSupportPaths.contains(relativePath)
         case .caches: return cachePaths.contains(relativePath)
+        case .trash: return false
         }
     }
 
@@ -90,19 +97,21 @@ final class CleanerDroplet: ObservableObject {
     func settingsChanged() {}
 
     /// Sizes are computed off the main thread. The roots are injectable so
-    /// tests use temporary folders; production uses this app's own folders.
-    func scan(applicationSupport: URL? = nil, caches: URL? = nil) {
+    /// tests use temporary folders; production uses this app's own folders
+    /// plus `~/.Trash`.
+    func scan(applicationSupport: URL? = nil, caches: URL? = nil, home: URL? = nil) {
         let support = applicationSupport ?? AppRuntime.applicationSupport
             .appendingPathComponent(Bundle.main.bundleIdentifier ?? "DroppyApp", isDirectory: true)
         let cacheRoot = caches ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appendingPathComponent(Bundle.main.bundleIdentifier ?? "DroppyApp", isDirectory: true)
+        let homePath = (home ?? AppRuntime.home).path
         scanTask?.cancel()
         isScanning = true
         let supportPath = support.path
         let cachePath = cacheRoot.path
         scanTask = Task { @MainActor in
             let found = await Task.detached(priority: .utility) {
-                Self.collect(supportPath: supportPath, cachePath: cachePath)
+                Self.collect(supportPath: supportPath, cachePath: cachePath, homePath: homePath)
             }.value
             guard !Task.isCancelled else { return }
             self.targets = found
@@ -117,7 +126,7 @@ final class CleanerDroplet: ObservableObject {
         pendingDeletion = valid
         message = valid.count == targets.count
             ? nil
-            : "Some items were refused because they are not in this app's folders."
+            : L10n.s("Some items were refused because they are outside the allowed folders.")
     }
 
     func cancelDelete() {
@@ -127,15 +136,28 @@ final class CleanerDroplet: ObservableObject {
     func confirmDelete() {
         guard !pendingDeletion.isEmpty else { return }
         var removed: [String] = []
+        var keptInTrash = 0
         for target in pendingDeletion {
             guard let url = Self.validatedURL(for: target) else { continue }
-            try? FileManager.default.removeItem(at: url)
-            removed.append(target.label)
+            if target.root == .trash {
+                // Trash empties child-by-child; locked or in-use items stay.
+                let outcome = Self.emptyTrash(at: url)
+                keptInTrash += outcome.kept
+                if outcome.removed > 0 { removed.append(target.label) }
+            } else {
+                try? FileManager.default.removeItem(at: url)
+                removed.append(target.label)
+            }
         }
         pendingDeletion = []
-        message = removed.isEmpty
-            ? "Nothing was removed."
-            : "Removed \(removed.joined(separator: ", "))."
+        if removed.isEmpty && keptInTrash == 0 {
+            message = L10n.s("Nothing was removed.")
+        } else if keptInTrash > 0 {
+            let base = removed.isEmpty ? "" : L10n.f("Removed %@. ", removed.joined(separator: ", "))
+            message = base + L10n.f("%lld locked or in-use Trash items stayed.", keptInTrash)
+        } else {
+            message = L10n.f("Removed %@.", removed.joined(separator: ", "))
+        }
         scan()
     }
 
@@ -146,7 +168,8 @@ final class CleanerDroplet: ObservableObject {
     nonisolated static func validatedURL(
         for target: CleanerTarget,
         applicationSupport: URL? = nil,
-        caches: URL? = nil
+        caches: URL? = nil,
+        home: URL? = nil
     ) -> URL? {
         let base: URL
         switch target.root {
@@ -156,6 +179,8 @@ final class CleanerDroplet: ObservableObject {
         case .caches:
             base = caches ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent(Bundle.main.bundleIdentifier ?? "DroppyApp", isDirectory: true)
+        case .trash:
+            base = home ?? AppRuntime.home
         }
         guard let url = CleanerAllowList.resolvedURL(
             relativePath: target.relativePath,
@@ -167,14 +192,18 @@ final class CleanerDroplet: ObservableObject {
 
     /// Builds the target list from paths only. Pure enough to verify with temp
     /// folders; symlinks are skipped so a redirect can never be measured or
-    /// deleted.
-    nonisolated static func collect(supportPath: String, cachePath: String) -> [CleanerTarget] {
+    /// deleted. `homePath` adds the `~/.Trash` row — pass nil to leave it out.
+    nonisolated static func collect(supportPath: String, cachePath: String, homePath: String? = nil) -> [CleanerTarget] {
         var result: [CleanerTarget] = []
-        let definitions: [(CleanerAllowList.Root, String, String, String, String)] = [
-            (.applicationSupport, "ClipImages", "Saved clipboard images", "Removes images saved with copies.", supportPath),
-            (.applicationSupport, "TrayCopies", "Protected file copies", "Removes copies kept for protected originals.", supportPath),
-            (.caches, "DroppyCache", "Temporary cache", "Removes this app's generated cache.", cachePath),
+        var definitions: [(CleanerAllowList.Root, String, String, String, String)] = [
+            (.applicationSupport, "ClipImages", L10n.s("Saved clipboard images"), L10n.s("Removes images saved with copies."), supportPath),
+            (.applicationSupport, "TrayCopies", L10n.s("Protected file copies"), L10n.s("Removes copies kept for protected originals."), supportPath),
+            (.caches, "DroppyCache", L10n.s("Temporary cache"), L10n.s("Removes this app's generated cache."), cachePath),
         ]
+        if let homePath {
+            definitions.append((.trash, ".Trash", L10n.s("Trash"),
+                                L10n.s("Empties the Trash. Items inside are deleted permanently."), homePath))
+        }
         for (root, relative, label, warning, basePath) in definitions {
             guard let url = CleanerAllowList.resolvedURL(
                 relativePath: relative,
@@ -193,6 +222,25 @@ final class CleanerDroplet: ObservableObject {
             ))
         }
         return result
+    }
+
+    /// Removes the children of `~/.Trash` only — the folder itself is never
+    /// deleted. Bounded like `directorySize`; locked or in-use items are
+    /// counted as kept rather than forced or silently skipped.
+    nonisolated static func emptyTrash(at url: URL, limit: Int = 50_000) -> (removed: Int, kept: Int) {
+        let manager = FileManager.default
+        guard let children = try? manager.contentsOfDirectory(atPath: url.path) else { return (0, 0) }
+        var removed = 0
+        var kept = 0
+        for child in children.prefix(limit) {
+            do {
+                try manager.removeItem(at: url.appendingPathComponent(child))
+                removed += 1
+            } catch {
+                kept += 1
+            }
+        }
+        return (removed, kept)
     }
 
     /// Recursive byte count with a hard cap on visited files. Symlinks are
