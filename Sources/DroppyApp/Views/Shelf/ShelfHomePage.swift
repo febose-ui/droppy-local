@@ -80,8 +80,8 @@ struct ShelfHomePage: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .buttonStyle(DroppyPressStyle())
-            .accessibilityLabel("Open volume and output")
-            .help("Volume and output")
+            .accessibilityLabel(L10n.s("Open volume and output"))
+            .help(L10n.s("Volume and output"))
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(player.trackName)
@@ -118,8 +118,8 @@ struct ShelfHomePage: View {
             }
             .frame(height: 5)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Playback position")
-            .accessibilityValue("\(Int(player.progress * 100)) percent")
+            .accessibilityLabel(L10n.s("Playback position"))
+            .accessibilityValue(L10n.f("%lld percent", Int(player.progress * 100)))
             .accessibilityAdjustableAction { direction in
                 player.seek(toFraction: IslandAccessibility.seekFraction(
                     current: player.progress, forward: direction == .increment))
@@ -145,10 +145,10 @@ struct ShelfHomePage: View {
     private var controlRow: some View {
         ZStack {
             HStack(spacing: 18) {
-                control("backward.fill", size: 17, label: "Previous track") { player.previous() }
-                control(player.isPlaying ? "pause.fill" : "play.fill", size: 23, label: player.isPlaying ? "Pause" : "Play") { player.playPause() }
+                control("backward.fill", size: 17, label: L10n.s("Previous track")) { player.previous() }
+                control(player.isPlaying ? "pause.fill" : "play.fill", size: 23, label: player.isPlaying ? L10n.s("Pause") : L10n.s("Play")) { player.playPause() }
                     .contentTransition(.symbolEffect(.replace))
-                control("forward.fill", size: 17, label: "Next track") { player.next() }
+                control("forward.fill", size: 17, label: L10n.s("Next track")) { player.next() }
             }
             HStack {
                 queueButton
@@ -177,8 +177,8 @@ struct ShelfHomePage: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(DroppyPressStyle())
-        .accessibilityLabel(queue.isOpen ? "Hide Playing Next" : "Show Playing Next")
-        .help("Playing Next")
+        .accessibilityLabel(queue.isOpen ? L10n.s("Hide Playing Next") : L10n.s("Show Playing Next"))
+        .help(L10n.s("Playing Next"))
     }
 
     private var outputMenu: some View {
@@ -191,7 +191,7 @@ struct ShelfHomePage: View {
                 }
             }
             Divider()
-            Button("Volume…", action: onOpenMusic)
+            Button(L10n.s("Volume…"), action: onOpenMusic)
         } label: {
             Image(systemName: output?.symbol ?? "laptopcomputer")
                 .font(.system(size: 14, weight: .medium))
@@ -202,8 +202,8 @@ struct ShelfHomePage: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .accessibilityLabel(output.map { "Sound output: \($0.name)" } ?? "Sound output")
-        .help(output.map { "Playing on \($0.name)" } ?? "Sound output")
+        .accessibilityLabel(output.map { L10n.f("Sound output: %@", $0.name) } ?? L10n.s("Sound output"))
+        .help(output.map { L10n.f("Playing on %@", $0.name) } ?? L10n.s("Sound output"))
         .task {
             let (list, current) = await AudioOutput.snapshotOffMain()
             outputs = list
@@ -257,12 +257,12 @@ struct PlayingNextList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if player.upNext.isEmpty {
-                Text(player.upNextNote ?? "Looking for what's next…")
+                Text(player.upNextNote ?? L10n.s("Looking for what's next…"))
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.5))
                     .frame(maxWidth: .infinity, minHeight: 36, alignment: .center)
             } else {
-                Text("Playing Next")
+                Text(L10n.s("Playing Next"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.55))
                     .frame(height: 16)
@@ -317,7 +317,7 @@ struct PlayingNextList: View {
         .buttonStyle(.plain)
         .modifier(HoverRowStyle(base: 0))
         .padding(.horizontal, -6)
-        .help("Play \(track.name)")
+        .help(L10n.f("Play %@", track.name))
     }
 }
 
@@ -356,20 +356,20 @@ struct HomeDayStrip: View {
         let slots = calendar.nowAndNext(on: now, now: now)
         let next = slots.current ?? slots.next
         return HomeBlock(
-            label: next.map { $0.start <= now ? "Now" : "Next" } ?? "Today",
+            label: next.map { $0.start <= now ? L10n.s("Now") : L10n.s("Next") } ?? L10n.s("Today"),
             tint: next == nil ? nil : Color(hex: 0x3B82F6),
-            value: next?.title ?? "No more lessons",
-            detail: next.map { "\(islandShortTime($0.start)) – \(islandShortTime($0.end))" } ?? "See your day"
+            value: next?.title ?? L10n.s("No more lessons"),
+            detail: next.map { L10n.f("%@ – %@", islandShortTime($0.start), islandShortTime($0.end)) } ?? L10n.s("See your day")
         ) { onOpen(.today) }
     }
 
     private var homework: some View {
         let pending = store.pendingHomework(store.allHomework(calendar.homework))
         return HomeBlock(
-            label: "Homework",
+            label: L10n.s("Homework"),
             tint: pending.isEmpty ? nil : DroppyUI.amber,
-            value: pending.isEmpty ? "All done" : "\(pending.count) to do",
-            detail: pending.first?.homeworkDisplayTitle ?? "Nothing due"
+            value: pending.isEmpty ? L10n.s("All done") : L10n.f("%lld to do", pending.count),
+            detail: pending.first?.homeworkDisplayTitle ?? L10n.s("Nothing due")
         ) { onOpen(.homework) }
     }
 }
@@ -383,12 +383,12 @@ struct HomeAgentsBlock: View {
     var body: some View {
         let working = monitor.sessions.filter(\.isWorking)
         if let waiting = hub.pending.first {
-            HomeBlock(label: "Agents", tint: DroppyUI.amber, value: "Approve \(waiting.request.tool)",
-                      detail: "\(waiting.request.agentType.shortName) is waiting", action: action)
+            HomeBlock(label: L10n.s("Agents"), tint: DroppyUI.amber, value: L10n.f("Approve %@", waiting.request.tool),
+                      detail: L10n.f("%@ is waiting", waiting.request.agentType.shortName), action: action)
         } else {
-            HomeBlock(label: "Agents", tint: working.isEmpty ? nil : AgentDisplayState.running.tint,
-                      value: working.isEmpty ? "None running" : "\(working.count) running",
-                      detail: working.first?.task ?? "Claude Code, Codex, T3", action: action)
+            HomeBlock(label: L10n.s("Agents"), tint: working.isEmpty ? nil : AgentDisplayState.running.tint,
+                      value: working.isEmpty ? L10n.s("None running") : L10n.f("%lld running", working.count),
+                      detail: working.first?.task ?? L10n.s("Claude Code, Codex, T3"), action: action)
         }
     }
 }
@@ -401,9 +401,9 @@ struct HomeNotesBlock: View {
     var body: some View {
         let pending = NoteDue.ordered(store.notes).pending
         let overdue = pending.contains { NoteDue.isOverdue($0) }
-        HomeBlock(label: "Notes", tint: overdue ? DroppyUI.test : (pending.isEmpty ? DroppyUI.mint : DroppyUI.amber),
-                  value: pending.isEmpty ? "All done" : "\(pending.count) to do",
-                  detail: pending.first?.text.components(separatedBy: .newlines).first ?? "Add one in Notes",
+        HomeBlock(label: L10n.s("Notes"), tint: overdue ? DroppyUI.test : (pending.isEmpty ? DroppyUI.mint : DroppyUI.amber),
+                  value: pending.isEmpty ? L10n.s("All done") : L10n.f("%lld to do", pending.count),
+                  detail: pending.first?.text.components(separatedBy: .newlines).first ?? L10n.s("Add one in Notes"),
                   action: action)
     }
 }
@@ -415,11 +415,11 @@ struct HomeClipsBlock: View {
 
     var body: some View {
         let latest = clipboard.items.first
-        HomeBlock(label: "Clips", tint: DroppyUI.accent,
-                  value: clipboard.items.isEmpty ? "None yet"
-                      : "\(clipboard.items.count) \(clipboard.items.count == 1 ? "clip" : "clips")",
+        HomeBlock(label: L10n.s("Clips"), tint: DroppyUI.accent,
+                  value: clipboard.items.isEmpty ? L10n.s("None yet")
+                      : L10n.f("%lld %@", clipboard.items.count, clipboard.items.count == 1 ? L10n.s("clip") : L10n.s("clips")),
                   detail: latest.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: .newlines).first ?? "" }
-                      ?? "Copy something",
+                      ?? L10n.s("Copy something"),
                   action: action)
     }
 }
@@ -429,11 +429,11 @@ struct HomeMacBlock: View {
     @ObservedObject private var stats = SystemStatsService.shared
 
     var body: some View {
-        let cpu = "CPU \(Int((stats.cpuUsageFraction * 100).rounded()))%"
+        let cpu = L10n.f("CPU %lld%%", Int((stats.cpuUsageFraction * 100).rounded()))
         let memory = String(format: "%.1f GB", Double(stats.memory.usedBytes) / 1_073_741_824)
-        HomeBlock(label: "Mac", tint: stats.battery.hasBattery && stats.battery.level <= 20 ? DroppyUI.test : nil,
-                  value: stats.battery.hasBattery ? "\(stats.battery.level)% \(stats.battery.isCharging ? "· charging" : "")" : cpu,
-                  detail: stats.battery.hasBattery ? "\(cpu) · \(memory)" : memory)
+        HomeBlock(label: L10n.s("Mac"), tint: stats.battery.hasBattery && stats.battery.level <= 20 ? DroppyUI.test : nil,
+                  value: stats.battery.hasBattery ? (stats.battery.isCharging ? L10n.f("%lld%% · charging", stats.battery.level) : L10n.f("%lld%%", stats.battery.level)) : cpu,
+                  detail: stats.battery.hasBattery ? L10n.f("%@ · %@", cpu, memory) : memory)
     }
 }
 
@@ -449,8 +449,8 @@ struct HomeBlock: View {
             Button(action: action) { content }
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(label), \(value), \(detail)")
-                .accessibilityHint("Opens \(label)")
+                .accessibilityLabel(L10n.f("%@, %@, %@", label, value, detail))
+                .accessibilityHint(L10n.f("Opens %@", label))
         } else {
             content
         }

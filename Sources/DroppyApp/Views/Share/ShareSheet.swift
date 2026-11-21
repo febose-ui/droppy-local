@@ -80,10 +80,10 @@ struct ShareSheet: View {
         if let status { return status }
         guard let progress else { return nil }
         switch progress {
-        case .validating: return "Checking files…"
-        case .zipping: return "Making the zip…"
-        case .copying: return "Copying to clipboard…"
-        case .finished(let url): return "Zipped and copied \(url.lastPathComponent)."
+        case .validating: return L10n.s("Checking files…")
+        case .zipping: return L10n.s("Making the zip…")
+        case .copying: return L10n.s("Copying to clipboard…")
+        case .finished(let url): return L10n.f("Zipped and copied %@.", url.lastPathComponent)
         case .failed(let message): return message
         }
     }
@@ -93,8 +93,8 @@ struct ShareSheet: View {
             header
             Divider()
             if items.isEmpty {
-                EmptyState(icon: "square.and.arrow.up", title: "Nothing selected",
-                           subtitle: "Drop a file on the notch to share it.")
+                EmptyState(icon: "square.and.arrow.up", title: L10n.s("Nothing selected"),
+                           subtitle: L10n.s("Drop a file on the notch to share it."))
             } else {
                 ScrollView {
                     VStack(spacing: 8) { ForEach(items, content: row) }
@@ -117,10 +117,10 @@ struct ShareSheet: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Share")
+                Text(L10n.s("Share"))
                     .font(DroppyUI.display(DroppyUI.TextSize.title))
                     .foregroundStyle(DroppyUI.text)
-                Text("One zip, copied, then send it your way.")
+                Text(L10n.s("One zip, copied, then send it your way."))
                     .font(DroppyUI.font(11))
                     .foregroundStyle(DroppyUI.textSecondary)
             }
@@ -131,7 +131,7 @@ struct ShareSheet: View {
                     .foregroundStyle(DroppyUI.textSecondary)
             }
             .buttonStyle(DroppyPressStyle())
-            .accessibilityLabel("Close")
+            .accessibilityLabel(L10n.s("Close"))
         }
     }
 
@@ -147,7 +147,7 @@ struct ShareSheet: View {
                     .foregroundStyle(DroppyUI.text)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Text(item.isDirectory ? "Folder" : "File")
+                Text(item.isDirectory ? L10n.s("Folder") : L10n.s("File"))
                     .font(DroppyUI.font(DroppyUI.TextSize.caption))
                     .foregroundStyle(DroppyUI.textTertiary)
             }
@@ -162,7 +162,7 @@ struct ShareSheet: View {
 
     private var totalRow: some View {
         HStack {
-            Text("\(items.count) item\(items.count == 1 ? "" : "s")")
+            Text(L10n.f(items.count == 1 ? "%lld item" : "%lld items", items.count))
                 .font(DroppyUI.font(11, .medium))
                 .foregroundStyle(DroppyUI.textSecondary)
             Spacer()
@@ -177,7 +177,7 @@ struct ShareSheet: View {
             Button { zipAndCopy() } label: {
                 HStack(spacing: 7) {
                     Image(systemName: "doc.zipper")
-                    Text(items.count > 1 ? "Zip \(items.count) items and copy" : "Zip and copy")
+                    Text(items.count > 1 ? L10n.f("Zip %lld items and copy", items.count) : L10n.s("Zip and copy"))
                 }
                 .font(DroppyUI.font(12, .semibold))
                 .frame(maxWidth: .infinity)
@@ -187,7 +187,7 @@ struct ShareSheet: View {
             .notchSurface(tint: DroppyUI.accent)
             .disabled(items.isEmpty || isBusy)
 
-            NativeShareButton(items: sharePayload, title: "Share…", isEnabled: !items.isEmpty && !isBusy)
+            NativeShareButton(items: sharePayload, title: L10n.s("Share…"), isEnabled: !items.isEmpty && !isBusy)
                 .frame(height: 30)
                 .notchSurface()
 

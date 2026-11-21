@@ -201,7 +201,7 @@ struct ShelfPanel: View {
         .clipShape(outline)
         .contextMenu {
             if SettingsKey.bool(SettingsKey.clipboardShelfMenu, default: false) {
-                Button("Clipboard", action: onClipboard)
+                Button(L10n.s("Clipboard"), action: onClipboard)
             }
         }
         .overlay { outline.stroke(.white.opacity(isDropTargeted ? 0.4 : 0.1), lineWidth: 1) }

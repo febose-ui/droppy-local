@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-let speedHelp = "How quickly this opens and closes."
-let shortcutsHelp = "Choose the key combinations for this."
+var speedHelp: String { L10n.s("How quickly this opens and closes.") }
+var shortcutsHelp: String { L10n.s("Choose the key combinations for this.") }
 
 // MARK: - General
 
@@ -16,13 +16,13 @@ struct GeneralPane: View {
 
     var body: some View {
         SPage {
-            SSection(title: "Startup") {
+            SSection(title: L10n.s("Startup")) {
                 SCard {
-                    SRow(title: "Launch at login", help: "Start Droppy when you log in.") { SSwitch(isOn: $store.launchAtLogin) }
-                    SRow(title: "Visibility") {
+                    SRow(title: L10n.s("Launch at login"), help: L10n.s("Start Droppy when you log in.")) { SSwitch(isOn: $store.launchAtLogin) }
+                    SRow(title: L10n.s("Visibility")) {
                         HStack(spacing: 18) {
-                            SCheck("Menu bar icon", key: SettingsKey.menuBarIcon, on: true)
-                            SCheck("Dock icon", key: SettingsKey.dockIcon)
+                            SCheck(L10n.s("Menu bar icon"), key: SettingsKey.menuBarIcon, on: true)
+                            SCheck(L10n.s("Dock icon"), key: SettingsKey.dockIcon)
                         }
                     }
                 }
@@ -34,58 +34,58 @@ struct GeneralPane: View {
                     }
                 }
             }
-            SSection(title: "Appearance and access") {
+            SSection(title: L10n.s("Appearance and access")) {
                 SCard {
-                    SLinkRow(title: "Appearance", subtitle: "Accent colour, surface and menu icon.", route: .appearance, iconRoute: .appearance)
-                    SLinkRow(title: "Permissions", subtitle: "See and change what Droppy can access.", route: .permissions, iconRoute: .permissions)
+                    SLinkRow(title: L10n.s("Appearance"), subtitle: L10n.s("Accent colour, surface and menu icon."), route: .appearance, iconRoute: .appearance)
+                    SLinkRow(title: L10n.s("Permissions"), subtitle: L10n.s("See and change what Droppy can access."), route: .permissions, iconRoute: .permissions)
                 }
             }
-            SSection(title: "Notch") {
+            SSection(title: L10n.s("Notch")) {
                 SCard {
-                    SThumbRow("Right-click Notch", key: SettingsKey.rightClickNotch, selected: "Open settings", help: "What a right-click on the closed notch does.", choices: [
+                    SThumbRow(L10n.s("Right-click Notch"), key: SettingsKey.rightClickNotch, selected: "Open settings", help: L10n.s("What a right-click on the closed notch does."), choices: [
                         SThumbChoice(id: "Open settings", notch: AnyView(thumbNotch("gearshape.fill"))),
                         SThumbChoice(id: "Hide", notch: AnyView(thumbNotch("eye.fill"))),
                     ])
-                    SToggleRow("Right-click to reveal", key: SettingsKey.rightClickReveal, on: true, help: "Bring a hidden notch back with a right-click.")
-                    SToggleRow("Hold to reveal", key: SettingsKey.holdToReveal, help: "Press and hold to open the notch.")
-                    SToggleRow("Haptic feedback", key: SettingsKey.hapticFeedback, on: true, help: "A light trackpad tap when the notch opens.")
-                    SToggleRow("Hide in Mission Control", key: SettingsKey.hideInMissionControl, help: "Keep the notch out of Mission Control.")
-                    SToggleRow("Hide from screenshots", key: SettingsKey.hideFromScreenshots, help: "Leave the notch out of screenshots and recordings.")
+                    SToggleRow(L10n.s("Right-click to reveal"), key: SettingsKey.rightClickReveal, on: true, help: L10n.s("Bring a hidden notch back with a right-click."))
+                    SToggleRow(L10n.s("Hold to reveal"), key: SettingsKey.holdToReveal, help: L10n.s("Press and hold to open the notch."))
+                    SToggleRow(L10n.s("Haptic feedback"), key: SettingsKey.hapticFeedback, on: true, help: L10n.s("A light trackpad tap when the notch opens."))
+                    SToggleRow(L10n.s("Hide in Mission Control"), key: SettingsKey.hideInMissionControl, help: L10n.s("Keep the notch out of Mission Control."))
+                    SToggleRow(L10n.s("Hide from screenshots"), key: SettingsKey.hideFromScreenshots, help: L10n.s("Leave the notch out of screenshots and recordings."))
                 }
             }
-            SSection(title: "Hide in apps", subtitle: "The notch steps aside and clicks pass through while these apps are frontmost.") {
+            SSection(title: L10n.s("Hide in apps"), subtitle: L10n.s("The notch steps aside and clicks pass through while these apps are frontmost.")) {
                 SAppList(key: SettingsKey.hideInApps)
             }
-            SSection(title: "Files", subtitle: "What happens to files you drag into a basket or the shelf.") {
+            SSection(title: L10n.s("Files"), subtitle: L10n.s("What happens to files you drag into a basket or the shelf.")) {
                 SCard {
-                    SToggleRow("Auto-remove", key: SettingsKey.autoRemove, help: "Take files off a basket once they are dragged out.")
-                    SToggleRow("Protect originals", key: SettingsKey.protectOriginals, help: "Keep a private copy in a basket, so moving or changing the original does not affect it.")
+                    SToggleRow(L10n.s("Auto-remove"), key: SettingsKey.autoRemove, help: L10n.s("Take files off a basket once they are dragged out."))
+                    SToggleRow(L10n.s("Protect originals"), key: SettingsKey.protectOriginals, help: L10n.s("Keep a private copy in a basket, so moving or changing the original does not affect it."))
                 }
             }
-            SSection(title: "Quick Actions") {
+            SSection(title: L10n.s("Quick Actions")) {
                 SCard {
-                    SToggleRow("Show Quick Actions", key: "general.quickActions", on: true, help: "Show action tiles when dragging files.")
-                    SBlockRow(title: "Quick Action tiles") {
+                    SToggleRow(L10n.s("Show Quick Actions"), key: "general.quickActions", on: true, help: L10n.s("Show action tiles when dragging files."))
+                    SBlockRow(title: L10n.s("Quick Action tiles")) {
                         CloudBanner(width: SettingsMetrics.innerWidth, height: 120, seed: 5) { QuickTilesEditor() }
                         HStack(spacing: 6) {
                             Image(systemName: "hand.tap.fill").font(.system(size: 11))
-                            Text("Tap a tile to change or remove it, or + to add one. They appear while you drag files.")
+                            Text(L10n.s("Tap a tile to change or remove it, or + to add one. They appear while you drag files."))
                         }
                         .font(.system(size: 11))
                         .foregroundStyle(SettingsMetrics.secondary)
                     }
                 }
             }
-            SSection(title: "Automation", trailingSpace: 0) {
+            SSection(title: L10n.s("Automation"), trailingSpace: 0) {
                 SCard {
-                    SToggleRow("Copy text from images", key: "general.autoOCR", help: "When Droppy reads text from an image, copy it to the clipboard straight away.")
-                    SToggleRow("Smart Export", key: SettingsKey.smartExport, help: "Save converted files to a folder you choose.")
+                    SToggleRow(L10n.s("Copy text from images"), key: "general.autoOCR", help: L10n.s("When Droppy reads text from an image, copy it to the clipboard straight away."))
+                    SToggleRow(L10n.s("Smart Export"), key: SettingsKey.smartExport, help: L10n.s("Save converted files to a folder you choose."))
                     if smartExport {
-                        SRow(title: "Export folder", help: "Converted files go here.") {
+                        SRow(title: L10n.s("Export folder"), help: L10n.s("Converted files go here.")) {
                             SSetUp(label: exportFolderName, chevron: false, action: chooseExportFolder)
                         }
                     }
-                    SToggleRow("Tracked folders", key: "general.trackedFolders", help: "Add new files from chosen folders to Clips.")
+                    SToggleRow(L10n.s("Tracked folders"), key: "general.trackedFolders", help: L10n.s("Add new files from chosen folders to Clips."))
                 }
                 if trackedFolders { SFolderList(key: SettingsKey.trackedFolderList).padding(.top, 10) }
             }
@@ -93,14 +93,14 @@ struct GeneralPane: View {
     }
 
     private var exportFolderName: String {
-        exportFolder.isEmpty ? "Choose…" : FileManager.default.displayName(atPath: exportFolder)
+        exportFolder.isEmpty ? L10n.s("Choose…") : FileManager.default.displayName(atPath: exportFolder)
     }
 
     private func chooseExportFolder() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.prompt = "Choose"
+        panel.prompt = L10n.s("Choose")
         panel.begin { response in
             if response == .OK, let url = panel.url { exportFolder = url.path }
         }
@@ -124,7 +124,7 @@ struct AppearancePane: View {
 
     var body: some View {
         SPage {
-            SSection(title: "Accent colour") {
+            SSection(title: L10n.s("Accent colour")) {
                 SCard {
                     VStack(spacing: 0) {
                         SRowSeparator()
@@ -149,18 +149,18 @@ struct AppearancePane: View {
                     }
                 }
             }
-            SSection(title: "Island") {
+            SSection(title: L10n.s("Island")) {
                 SCard {
-                    SRow(title: "Surface") {
+                    SRow(title: L10n.s("Surface")) {
                         Picker("", selection: $store.finish) {
-                            ForEach(IslandFinish.allCases) { Text($0.name).tag($0) }
+                            ForEach(IslandFinish.allCases) { Text(L10n.s($0.name)).tag($0) }
                         }
                         .labelsHidden()
                         .fixedSize()
                     }
-                    SRow(title: "Menu icon") {
+                    SRow(title: L10n.s("Menu icon")) {
                         Picker("", selection: $store.menuIcon) {
-                            ForEach(IslandMenuIcon.allCases) { Text($0.name).tag($0) }
+                            ForEach(IslandMenuIcon.allCases) { Text(L10n.s($0.name)).tag($0) }
                         }
                         .labelsHidden()
                         .fixedSize()
@@ -179,10 +179,10 @@ struct PermissionsPane: View {
 
     var body: some View {
         SPage {
-            SSection(title: "System access", trailingSpace: 0) {
+            SSection(title: L10n.s("System access"), trailingSpace: 0) {
                 SCard {
-                    SButtonRow(title: "Calendars", help: "Used when no school timetable is available.", button: "Open") { open("Privacy_Calendars") }
-                    SButtonRow(title: "Automation", help: "Lets Droppy control Music and Spotify.", button: "Open") { open("Privacy_Automation") }
+                    SButtonRow(title: L10n.s("Calendars"), help: L10n.s("Used when no school timetable is available."), button: L10n.s("Open")) { open("Privacy_Calendars") }
+                    SButtonRow(title: L10n.s("Automation"), help: L10n.s("Lets Droppy control Music and Spotify."), button: L10n.s("Open")) { open("Privacy_Automation") }
                 }
             }
         }
