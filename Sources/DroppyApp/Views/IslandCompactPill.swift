@@ -54,7 +54,8 @@ struct IslandCompactPill: View {
             let available = max(38, (proxy.size.width - geometry.compactFrame.width) / 2)
             let wing = hugWing.map { min(available, $0) } ?? available
             let pinned = store.pinnedNote
-            let activity = live.isShown(on: geometry.screen) ? live.current : nil
+            let rail = live.railActivities(on: geometry.screen)
+            let activity = rail.first
             let working = showAgents ? agents.summary : nil
             let approval = hub.pending.first
             let agentsLead = approval == nil && activity == nil && working != nil
@@ -105,24 +106,11 @@ struct IslandCompactPill: View {
                             ? "\(hub.pending.count) approvals needed, open Agents"
                             : "\(approval.request.agentType.shortName) needs approval, open Agents")
                         .help("\(approval.request.agentType.shortName) needs you \u{00B7} open Agents")
-                    } else if let activity {
-                        HStack(spacing: 5) {
-                            if let tool = activity.tool {
-                                AgentToolTile(tool: tool, size: 15)
-                            } else {
-                                Image(systemName: activity.symbol)
-                                    .font(.system(size: 9, weight: .bold))
-                                    .foregroundStyle(Color(hex: activity.tint))
-                            }
-                            Text(activity.title)
-                                .font(DroppyUI.font(9, .semibold))
-                                .foregroundStyle(.white.opacity(0.9))
-                                .lineLimit(1)
-                                // An agent's short title ("Codex done") stays whole;
-                                // anything longer truncates rather than running
-                                // under the notch.
-                                .fixedSize(horizontal: activity.tool != nil, vertical: false)
-                        }
+                    } else if !rail.isEmpty {
+                        // Primary seat plus up to three compact side pills. The
+                        // rail sizes itself so HugWidth still measures this wing
+                        // at its natural width within the closed pill's budget.
+                        LiveActivityRail(activities: rail)
                     } else if let working {
                         // Orbs, how many are working and what the latest is on.
                         // A Menu flattens its label to text, so the orbs sit in a
@@ -405,7 +393,17 @@ struct LiveActivityDetail: View {
     let activity: LiveActivityCenter.Activity
 
     var body: some View {
-        if let level = activity.level {
+        if let action = activity.action {
+            HStack(spacing: 5) {
+                if let detail = activity.detail {
+                    Text(detail)
+                        .font(DroppyUI.font(9, .medium))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .lineLimit(1)
+                }
+                LiveActivityActionButton(action: action)
+            }
+        } else if let level = activity.level {
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.2))

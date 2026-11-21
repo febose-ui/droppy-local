@@ -30,6 +30,8 @@
     <string>Droppy Local turns what you say in Ask into text, on this Mac only.</string>
     <key>NSCalendarsFullAccessUsageDescription</key>
     <string>Droppy Local shows today's events beside the notch.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Droppy Local uses your location only to show the Wi-Fi network name, and only if you turn that activity on.</string>
     <key>LSUIElement</key>
     <true/>
     <key>UTExportedTypeDeclarations</key>

@@ -19,11 +19,25 @@ final class LiveActivityCenter: ObservableObject {
         var ejectVolume: URL?
         /// An agent's app ("Claude Code"): the pill shows its icon, not `symbol`.
         var tool: String?
+        /// Drives the primary seat of the compact rail.
+        var kind: ActivityKind = .generic
+        /// Only actions with a real public mechanism are ever set.
+        var action: ActivityAction?
     }
 
+    /// The primary seat. Kept as `current` so every existing sink and the
+    /// single-activity fallback continue to work unchanged.
     @Published private(set) var current: Activity?
+    /// Ordered by priority; at most `Self.railCapacity` cards. `current` is
+    /// always its first element.
+    @Published private(set) var queue: [Activity] = []
 
-    private var hideWorkItem: DispatchWorkItem?
+    /// Tests inject a throwaway domain here; production uses `UserDefaults.droppy`.
+    var defaults: UserDefaults = .droppy
+
+    static let railCapacity = 4
+
+    private var hideWorkItems: [UUID: DispatchWorkItem] = [:]
     private var pathMonitor: NWPathMonitor?
     private var lastPath: PathSummary?
     private var capsTicker: BackgroundTicker?
@@ -36,6 +50,18 @@ final class LiveActivityCenter: ObservableObject {
     private var micRunning = false
     private var isStarted = false
 
+    // New opt-in readers. Each one is started only while its key is on and is
+    // torn down in `update*` when the key is switched off.
+    private var downloadObserver: DownloadObserver?
+    private var bluetoothTicker: BackgroundTicker?
+    private var lastBluetoothLevels: [String: Int] = [:]
+    private var recordingTicker: BackgroundTicker?
+    private var lastRecorders: Set<String> = []
+    private var wifiTicker: BackgroundTicker?
+    private var lastWifiName: String?
+    private var lastDeniedPost: Date?
+    private var wifiKeyWasOn = false
+
     private struct PathSummary: Equatable {
         var online: Bool
         var wifi: Bool
@@ -45,11 +71,18 @@ final class LiveActivityCenter: ObservableObject {
     func start() {
         guard !AppRuntime.isIsolated, !isStarted else { return }
         isStarted = true
+        // Remember the launch value so a key already on never triggers a
+        // permission prompt; only a user switching it on later does.
+        wifiKeyWasOn = LiveActivitySettings.enabled(LiveActivityKeys.wifiName, defaults: defaults)
         watchNetwork()
         watchCapsLock()
         watchDrives()
         watchAudio()
         watchBrightness()
+        updateDownloadWatcher()
+        updateBluetoothWatcher()
+        updateRecordingWatcher()
+        updateWifiWatcher()
     }
 
     // MARK: Brightness
@@ -84,27 +117,56 @@ final class LiveActivityCenter: ObservableObject {
     }
 
     /// `key` is the Live Activities pane's switch for this kind of activity.
-    func post(_ key: String, symbol: String, tint: String, title: String, detail: String? = nil, level: Double? = nil, ejectVolume: URL? = nil, tool: String? = nil, duration: TimeInterval = 2.4) {
-        guard SettingsKey.bool("settings.live.\(key)", default: true), !hiddenByFullscreen else { return }
-        show(Activity(symbol: symbol, tint: tint, title: title, detail: detail, level: level, ejectVolume: ejectVolume, tool: tool), for: duration)
+    func post(_ key: String, symbol: String, tint: String, title: String, detail: String? = nil, level: Double? = nil, ejectVolume: URL? = nil, tool: String? = nil, kind: ActivityKind = .generic, action: ActivityAction? = nil, duration: TimeInterval = 2.4) {
+        guard LiveActivitySettings.enabled(key, defaults: defaults), !hiddenByFullscreen else { return }
+        show(Activity(symbol: symbol, tint: tint, title: title, detail: detail, level: level,
+                      ejectVolume: ejectVolume, tool: tool, kind: kind, action: action), for: duration)
     }
 
     private func show(_ activity: Activity, for duration: TimeInterval) {
+        queue = LiveActivityQueue.inserting(activity, into: queue, capacity: Self.railCapacity)
+        // `current` is the just-posted activity for announcement sinks: two
+        // approvals raised in one poll must both become current so the second
+        // is not silenced. The rail keeps its own priority order separately.
         current = activity
-        hideWorkItem?.cancel()
+        hideWorkItems[activity.id]?.cancel()
         let item = DispatchWorkItem { [weak self] in
-            onMain { self?.current = nil }
+            onMain { self?.expire(activity) }
         }
-        hideWorkItem = item
+        hideWorkItems[activity.id] = item
         DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
     }
 
+    private func expire(_ activity: Activity) {
+        guard hideWorkItems[activity.id] != nil else { return }
+        hideWorkItems[activity.id] = nil
+        queue.removeAll { $0.id == activity.id }
+        current = queue.first
+    }
+
     func eject(_ volume: URL) {
-        hideWorkItem?.cancel()
-        current = nil
+        for activity in queue where activity.ejectVolume == volume || activity.action == .eject(volume) {
+            hideWorkItems[activity.id]?.cancel()
+            hideWorkItems[activity.id] = nil
+        }
+        queue.removeAll { $0.ejectVolume == volume || $0.action == .eject(volume) }
+        current = queue.first
         Task.detached(priority: .userInitiated) {
             try? NSWorkspace.shared.unmountAndEjectDevice(at: volume)
         }
+    }
+
+    /// Public stop for a screen stream this app started. No Stop control is
+    /// drawn unless `ScreenRecordingDetector.canStop` says one exists, and
+    /// Droppy never starts a display stream today.
+    func stopScreenRecording() {
+        ScreenRecordingReader.stopOwnStreamIfAny()
+        for activity in queue where activity.action == .stopScreenRecording {
+            hideWorkItems[activity.id]?.cancel()
+            hideWorkItems[activity.id] = nil
+        }
+        queue.removeAll { $0.action == .stopScreenRecording }
+        current = queue.first
     }
 
     /// Which island shows the short overlays, from "Show compact HUDs on".
@@ -112,10 +174,16 @@ final class LiveActivityCenter: ObservableObject {
     /// touching the "Show on" preference.
     var previewShowsEverywhere = false
 
+    /// The rail for one island, highest priority first and capped to four.
+    func railActivities(on screen: NSScreen) -> [Activity] {
+        guard isShown(on: screen) else { return [] }
+        return queue
+    }
+
     func isShown(on screen: NSScreen) -> Bool {
         guard current != nil else { return false }
         if previewShowsEverywhere { return true }
-        switch UserDefaults.droppy.string(forKey: "settings.live.hudDisplay") ?? "Under pointer" {
+        switch defaults.string(forKey: "settings.live.hudDisplay") ?? "Under pointer" {
         case "Main display": return screen == NSScreen.screens.first
         case "All displays": return true
         default:
@@ -126,13 +194,134 @@ final class LiveActivityCenter: ObservableObject {
 
     /// A normal-layer window covering the whole display is a fullscreen app.
     private var hiddenByFullscreen: Bool {
-        guard (UserDefaults.droppy.string(forKey: "settings.live.fullscreen") ?? "Hide all") == "Hide all",
+        guard (defaults.string(forKey: "settings.live.fullscreen") ?? "Hide all") == "Hide all",
               let screen = NSScreen.main else { return false }
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         return windows.contains { window in
             guard (window[kCGWindowLayer as String] as? Int) == 0,
                   let bounds = window[kCGWindowBounds as String] as? [String: CGFloat] else { return false }
             return bounds["Width"] == screen.frame.width && bounds["Height"] == screen.frame.height
+        }
+    }
+
+    // MARK: Opt-in readers
+
+    private func updateDownloadWatcher() {
+        let wanted = LiveActivitySettings.enabled(LiveActivityKeys.downloads, defaults: defaults)
+        if wanted, downloadObserver == nil {
+            let observer = DownloadObserver { [weak self] name, size, destination in
+                onMain {
+                    self?.post(LiveActivityKeys.downloads, symbol: "arrow.down.circle.fill", tint: "#34D399",
+                               title: name, detail: "\(size) \u{00B7} \(destination)",
+                               kind: .download, duration: 4)
+                }
+            }
+            observer.start()
+            downloadObserver = observer
+        } else if !wanted, let observer = downloadObserver {
+            observer.stop()
+            downloadObserver = nil
+        }
+    }
+
+    private func updateBluetoothWatcher() {
+        let wanted = LiveActivitySettings.enabled(LiveActivityKeys.bluetoothBattery, defaults: defaults)
+        if wanted, bluetoothTicker == nil {
+            bluetoothTicker = BackgroundTicker(label: "droppy.live.bluetooth", interval: 60) { [weak self] in
+                let devices = BluetoothBatteryReader.read()
+                onMain { self?.bluetoothLevelsChanged(devices) }
+            }
+        } else if !wanted, let ticker = bluetoothTicker {
+            ticker.cancel()
+            bluetoothTicker = nil
+            lastBluetoothLevels.removeAll()
+        }
+    }
+
+    private func bluetoothLevelsChanged(_ devices: [BluetoothBattery.Device]) {
+        var paired: Set<String> = []
+        for device in devices {
+            paired.insert(device.name)
+            guard lastBluetoothLevels[device.name] != device.level else { continue }
+            lastBluetoothLevels[device.name] = device.level
+            post(LiveActivityKeys.bluetoothBattery,
+                 symbol: device.level <= 20 ? "battery.25" : "battery.100.bolt",
+                 tint: device.level <= 20 ? "#FF453A" : "#34D399",
+                 title: device.name, detail: "\(device.level)%", level: Double(device.level) / 100,
+                 duration: 3)
+        }
+        lastBluetoothLevels = lastBluetoothLevels.filter { paired.contains($0.key) }
+    }
+
+    private func updateRecordingWatcher() {
+        let wanted = LiveActivitySettings.enabled(LiveActivityKeys.screenRecording, defaults: defaults)
+        if wanted, recordingTicker == nil {
+            recordingTicker = BackgroundTicker(label: "droppy.live.recording", interval: 5) { [weak self] in
+                let recorders = ScreenRecordingReader.currentRecorders()
+                onMain { self?.recordingChanged(recorders) }
+            }
+        } else if !wanted, let ticker = recordingTicker {
+            ticker.cancel()
+            recordingTicker = nil
+            lastRecorders.removeAll()
+        }
+    }
+
+    private func recordingChanged(_ recorders: [ScreenRecordingDetector.Recorder]) {
+        let owners = Set(recorders.map(\.owner))
+        guard owners != lastRecorders else { return }
+        lastRecorders = owners
+        guard let first = recorders.first else { return }
+        let stoppable = recorders.allSatisfy { ScreenRecordingDetector.canStop($0) }
+        post(LiveActivityKeys.screenRecording, symbol: "rectangle.on.rectangle.angled", tint: "#FF453A",
+             title: "Screen recording · \(first.owner)",
+             detail: ScreenRecordingDetector.detail(for: recorders),
+             kind: .screenRecording, action: stoppable ? .stopScreenRecording : nil, duration: 5)
+    }
+
+    private func updateWifiWatcher() {
+        let wanted = LiveActivitySettings.enabled(LiveActivityKeys.wifiName, defaults: defaults)
+        if wanted && !wifiKeyWasOn {
+            // Only a user turning the switch on gets a Location prompt.
+            WifiReader.shared.userDidEnable()
+        }
+        wifiKeyWasOn = wanted
+        if wanted, wifiTicker == nil {
+            readWifiName()
+            wifiTicker = BackgroundTicker(label: "droppy.live.wifi", interval: 60) { [weak self] in
+                onMain { self?.readWifiName() }
+            }
+        } else if !wanted, let ticker = wifiTicker {
+            ticker.cancel()
+            wifiTicker = nil
+            lastWifiName = nil
+            lastDeniedPost = nil
+        }
+    }
+
+    private func readWifiName() {
+        WifiReader.shared.read { [weak self] result in
+            onMain { self?.wifiRead(result) }
+        }
+    }
+
+    private func wifiRead(_ result: WifiReadResult) {
+        switch result {
+        case .name(let ssid):
+            guard ssid != lastWifiName else { return }
+            lastWifiName = ssid
+            post(LiveActivityKeys.wifiName, symbol: "wifi", tint: "#5E9BFF", title: "Wi-Fi network",
+                 detail: WifiNameCopy.detail(for: result), duration: 3)
+        case .denied:
+            // One honest card instead of one every minute.
+            if let last = lastDeniedPost, Date().timeIntervalSince(last) < 600 { return }
+            lastDeniedPost = Date()
+            post(LiveActivityKeys.wifiName, symbol: "location.slash", tint: "#FF9F0A",
+                 title: "Wi-Fi name", detail: WifiNameCopy.detail(for: result),
+                 action: WifiNameCopy.needsSettingsAction(result) ? .openSettings : nil,
+                 duration: 5)
+        case .unavailable:
+            break
         }
     }
 
@@ -188,7 +377,14 @@ final class LiveActivityCenter: ObservableObject {
         defaultsObserver = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in self?.updateCapsTicker() }
+            Task { @MainActor in
+                guard let self else { return }
+                self.updateCapsTicker()
+                self.updateDownloadWatcher()
+                self.updateBluetoothWatcher()
+                self.updateRecordingWatcher()
+                self.updateWifiWatcher()
+            }
         }
     }
 
@@ -235,7 +431,8 @@ final class LiveActivityCenter: ObservableObject {
         let values = try? url.resourceValues(forKeys: [.volumeIsEjectableKey, .volumeIsRemovableKey, .volumeLocalizedNameKey, .volumeIsInternalKey])
         guard values?.volumeIsEjectable == true || values?.volumeIsRemovable == true || values?.volumeIsInternal == false else { return }
         let duration = Double((UserDefaults.droppy.string(forKey: "settings.live.driveDuration") ?? "6s").dropLast()) ?? 6
-        post("drives", symbol: "externaldrive.fill", tint: "#FFB020", title: values?.volumeLocalizedName ?? url.lastPathComponent, ejectVolume: url, duration: duration)
+        post("drives", symbol: "externaldrive.fill", tint: "#FFB020", title: values?.volumeLocalizedName ?? url.lastPathComponent,
+             ejectVolume: url, action: .eject(url), duration: duration)
     }
 
     // MARK: Audio

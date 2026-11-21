@@ -5,6 +5,10 @@ import UniformTypeIdentifiers
 // MARK: - Live Activities
 
 struct LiveActivitiesPane: View {
+    /// Mirrors the Wi-Fi-name switch so turning it on can request Location
+    /// permission. This is the only place a prompt is triggered: never launch.
+    @AppStorage(LiveActivityKeys.full(LiveActivityKeys.wifiName), store: .droppy) private var wifiNamesOn = false
+
     var body: some View {
         SPinnedPage(caption: "Live Activities") {
             CloudBanner(width: SettingsMetrics.contentWidth, height: 190, seed: 14) { LiveMock() }
@@ -23,11 +27,20 @@ struct LiveActivitiesPane: View {
                     live("Wi-Fi", "When Wi-Fi turns on or off", "wifi")
                     live("External drives", "Connected, with an Eject button", "drives")
                     SMenuRow(title: "Drive card duration", help: "How long the drive card stays up.", key: "live.driveDuration", options: ["3s", "6s", "10s"], selected: "6s")
-                    // The old "Allow…" button had no action and read no network
-                    // name. Keep the row, but say plainly that it isn't available.
-                    SRow(title: "Wi-Fi network names",
-                         subtitle: WiFiNameStatus.text(for: .noReaderInThisBuild),
-                         help: ComingLater.wifiNetworkNames.detail) {
+                    // New readers are opt-in. Wi-Fi is the only one that needs a
+                    // permission, and it is requested from the switch's onChange.
+                    live("Downloaded file", "When a download finishes", LiveActivityKeys.downloads, on: false)
+                    live("Bluetooth battery", "AirPods and headset charge", LiveActivityKeys.bluetoothBattery, on: false)
+                    live("Screen recording", "When a recording app is on screen", LiveActivityKeys.screenRecording, on: false,
+                         help: "Public window ownership is a hint, not proof. Droppy can't stop another app's recording; the card says so.")
+                    live("Wi-Fi network name", "Shows the network you're on", LiveActivityKeys.wifiName, on: false,
+                         help: "Needs Location access. Droppy asks only when you turn this on, never at launch; if access is denied the card offers a Settings action.")
+                    .onChange(of: wifiNamesOn) { _, on in
+                        if on { Task { @MainActor in WifiReader.shared.userDidEnable() } }
+                    }
+                    SRow(title: "Keyboard brightness",
+                         subtitle: KeyboardBrightnessReader.unsupportedText,
+                         help: "There is no public API to read the keyboard backlight on macOS, so no switch is offered.") {
                         EmptyView()
                     }
                 }
@@ -79,8 +92,8 @@ struct LiveActivitiesPane: View {
         }
     }
 
-    private func live(_ title: String, _ subtitle: String, _ key: String, on: Bool = true) -> some View {
-        SToggleRow(title, key: "live.\(key)", on: on, subtitle: subtitle)
+    private func live(_ title: String, _ subtitle: String, _ key: String, on: Bool = true, help: String? = nil) -> some View {
+        SToggleRow(title, key: "live.\(key)", on: on, subtitle: subtitle, help: help)
     }
 
     private func externalNotch(width: CGFloat) -> some View {
