@@ -95,7 +95,7 @@ struct IslandDayList: View {
             Image(systemName: "calendar")
                 .font(.system(size: 24, weight: .light))
                 .foregroundStyle(DroppyUI.textTertiary)
-            Text("No schedule for \(day.formatted(.dateTime.weekday(.wide)))")
+            Text(L10n.f("No schedule for %@", day.formatted(.dateTime.weekday(.wide))))
                 .font(DroppyUI.font(11, .semibold))
                 .foregroundStyle(.white)
             Spacer(minLength: 0)
@@ -119,8 +119,8 @@ struct IslandDayList: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
                 Image(systemName: "note.text").font(.system(size: 9, weight: .bold))
-                Text("NOTES DUE").font(.system(size: 9, weight: .bold)).tracking(0.6)
-                if notes.count > 3 { Text("+\(notes.count - 3) more").font(.system(size: 9, weight: .semibold)).opacity(0.7) }
+                Text(L10n.s("NOTES DUE")).font(.system(size: 9, weight: .bold)).tracking(0.6)
+                if notes.count > 3 { Text(L10n.f("+%lld more", notes.count - 3)).font(.system(size: 9, weight: .semibold)).opacity(0.7) }
             }
             .foregroundStyle(DroppyUI.amber)
             ForEach(notes.prefix(3)) { note in
@@ -132,7 +132,7 @@ struct IslandDayList: View {
                     }
                     .buttonStyle(DroppyPressStyle())
                     .accessibilityLabel(IslandAccessibility.doneToggle(isDone: false, subject: note.text))
-                    .help("Mark as done")
+                    .help(L10n.s("Mark as done"))
                     Text(note.text)
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(.white.opacity(0.9))
@@ -159,11 +159,11 @@ struct IslandDayList: View {
         if slots.current != nil || slots.next != nil {
             HStack(spacing: 10) {
                 if let current = slots.current {
-                    slot("Now", current, detail: "ends in \(islandTimeLeft(current.end.timeIntervalSince(now)))",
+                    slot(L10n.s("Now"), current, detail: L10n.f("ends in %@", islandTimeLeft(current.end.timeIntervalSince(now))),
                          progress: progress(current), emphasised: true)
                 }
                 if let next = slots.next {
-                    slot("Next", next, detail: "\(islandShortTime(next.start)) \u{00B7} in \(islandTimeLeft(next.start.timeIntervalSince(now)))",
+                    slot(L10n.s("Next"), next, detail: L10n.f("%@ \u{00B7} in %@", islandShortTime(next.start), islandTimeLeft(next.start.timeIntervalSince(now))),
                          progress: nil, emphasised: slots.current == nil)
                 }
             }
@@ -186,7 +186,7 @@ struct IslandDayList: View {
                     Text(label.uppercased())
                         .font(.system(size: 9, weight: .bold))
                         .tracking(0.6)
-                        .foregroundStyle(label == "Now" ? Color(hex: 0x3B82F6) : DroppyUI.textTertiary)
+                        .foregroundStyle(label == L10n.s("Now") ? Color(hex: 0x3B82F6) : DroppyUI.textTertiary)
                     if let room = event.location, !room.isEmpty {
                         Text(room)
                             .font(.system(size: 9.5))
@@ -228,7 +228,7 @@ struct IslandDayList: View {
 
     private func chips(_ groups: [(category: ScheduleCategory, entries: [CalendarEntry])], active: ScheduleCategory?) -> some View {
         HStack(spacing: 2) {
-            chip("All", count: groups.reduce(0) { $0 + $1.entries.count }, tint: .white, value: nil, active: active)
+            chip(L10n.s("All"), count: groups.reduce(0) { $0 + $1.entries.count }, tint: .white, value: nil, active: active)
             ForEach(groups, id: \.category) { group in
                 chip(group.category.title, count: group.entries.count, tint: tint(group.category), value: group.category, active: active)
             }
@@ -333,8 +333,8 @@ struct IslandDayList: View {
                     }
                     .buttonStyle(DroppyPressStyle())
                     .accessibilityLabel(IslandAccessibility.doneToggle(isDone: isDone, subject: event.homeworkDisplayTitle))
-                    .accessibilityValue(isDone ? "Done" : "To do")
-                    .help(isDone ? "Mark as not done" : "Mark complete")
+                    .accessibilityValue(isDone ? L10n.s("Done") : L10n.s("To do"))
+                    .help(isDone ? L10n.s("Mark as not done") : L10n.s("Mark complete"))
                 } else {
                     Circle()
                         .fill(Color(hex: event.colorHex ?? "#3B82F6"))
@@ -360,14 +360,14 @@ struct IslandDayList: View {
             Spacer(minLength: 6)
 
             if isNext {
-                Text(event.start <= now ? "Now" : "Next")
+                Text(event.start <= now ? L10n.s("Now") : L10n.s("Next"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Color(hex: 0x3B82F6))
             }
 
             if let link = event.link, let provider = MeetingLinks.provider(for: link) {
                 Button { MeetingLinks.join(link) } label: {
-                    Text("Join")
+                    Text(L10n.s("Join"))
                         .font(.system(size: 9.5, weight: .semibold))
                         .foregroundStyle(DroppyUI.mint)
                         .padding(.horizontal, 7)
@@ -375,11 +375,11 @@ struct IslandDayList: View {
                         .background(DroppyUI.mint.opacity(0.16), in: Capsule())
                 }
                 .buttonStyle(DroppyPressStyle())
-                .accessibilityLabel("Join \(provider) meeting: \(event.title)")
-                .help("Join \(provider) meeting")
+                .accessibilityLabel(L10n.f("Join %@ meeting: %@", provider, event.title))
+                .help(L10n.f("Join %@ meeting", provider))
             }
 
-            Text(isLate ? "Overdue \u{00B7} \(islandShortTime(event.start))" : timeLabel(event, isDeadline: isDeadline))
+            Text(isLate ? L10n.f("Overdue \u{00B7} %@", islandShortTime(event.start)) : timeLabel(event, isDeadline: isDeadline))
                 .font(.system(size: 12, weight: isLate ? .semibold : .regular))
                 .monospacedDigit()
                 .foregroundStyle(isLate ? DroppyUI.test : .white.opacity(0.55))
@@ -396,9 +396,9 @@ struct IslandDayList: View {
     }
 
     private func timeLabel(_ event: CalendarEntry, isDeadline: Bool) -> String {
-        if event.isAllDay { return "All day" }
+        if event.isAllDay { return L10n.s("All day") }
         return isDeadline
-            ? "Due \(islandShortTime(event.start))"
-            : "\(islandShortTime(event.start)) – \(islandShortTime(event.end))"
+            ? L10n.f("Due %@", islandShortTime(event.start))
+            : L10n.f("%@ – %@", islandShortTime(event.start), islandShortTime(event.end))
     }
 }
