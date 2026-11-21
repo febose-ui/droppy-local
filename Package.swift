@@ -20,6 +20,13 @@ let package = Package(
                 .linkedFramework("QuickLookThumbnailing"),
                 .linkedFramework("IOKit"),
                 .linkedFramework("ServiceManagement"),
+                .linkedFramework("AVFoundation"),
+                .linkedFramework("CoreLocation"),
+                .linkedFramework("ScreenCaptureKit"),
+                .linkedFramework("SystemConfiguration"),
+                .linkedFramework("Speech"),
+                .linkedFramework("CryptoKit"),
+                .linkedFramework("Security"),
                 .unsafeFlags([
                     "-Xlinker", "-sectcreate",
                     "-Xlinker", "__TEXT",
