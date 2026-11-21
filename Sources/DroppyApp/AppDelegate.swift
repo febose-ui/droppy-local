@@ -144,6 +144,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // All parity droplets are local; their enable keys decide what starts.
         DropletRegistry.shared.startAll()
         DropletsParityB.startAll()
+        // Finder's "Send to Droppy Local tray" service and the opt-in local
+        // MCP server. The server is off by default and every write asks here.
+        NSRegisterServicesProvider(DroppyServiceProvider(), DroppyServiceProvider.portName)
+        MCPServer.shared.onWriteApproval = { completion in
+            onMain {
+                MCPApprovalController.shared.ask(
+                    "A connected tool wants to change your tray, clipboard or timers.",
+                    completion: completion
+                )
+            }
+        }
+        MCPServer.shared.startIfEnabled()
         // Pulse is opt-in: start() only registers its global key when the owner
         // has turned it on in Settings. It never prompts for Accessibility.
         LauncherCenter.shared.start()
@@ -290,6 +302,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         CallMonitor.shared.stop()
         DropletRegistry.shared.stopAll()
         DropletsParityB.stopAll()
+        MCPServer.shared.stop()
         if Self.clearsClipboardOnQuit(
             ownsSharedState: ownsSharedState,
             clearOnQuit: SettingsKey.bool(SettingsKey.clearOnQuit, default: false)
@@ -442,6 +455,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         probeSequence += 1
         // The same callback the ⇧⌘D hotkey uses; no shortcut key is pressed.
         performShortcut(.toggleIsland)
+    }
+
+    /// `droppy-local:` URLs from Shortcuts, Alfred or the command line. The
+    /// router validates every command; nothing here opens arbitrary files or
+    /// runs arbitrary code.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            switch DroppyURLRouter.parse(url) {
+            case .success(let command):
+                onMain { DroppyURLActionHandler.shared.handle(command) }
+            case .failure:
+                break
+            }
+        }
     }
 
     private func performShortcut(_ action: ShortcutAction) {

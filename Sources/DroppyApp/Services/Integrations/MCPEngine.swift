@@ -1,0 +1,138 @@
+import Foundation
+
+/// A one-shot bridge between the notch's approval card and an async write.
+/// The first answer wins; an unanswered card resolves `false` at the timeout.
+private final class OneShotApproval: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Bool, Never>?
+    private var resolved: Bool?
+
+    func wait() async -> Bool {
+        let value = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            lock.lock()
+            if let resolved {
+                lock.unlock()
+                continuation.resume(returning: resolved)
+                return
+            }
+            self.continuation = continuation
+            lock.unlock()
+        }
+        return value
+    }
+
+    func resolve(_ approved: Bool) {
+        lock.lock()
+        guard resolved == nil else { lock.unlock(); return }
+        resolved = approved
+        // A callback may answer before wait() installs its continuation.
+        // Remember the answer either way so an early "yes" is not lost.
+        let pending = continuation
+        continuation = nil
+        lock.unlock()
+        pending?.resume(returning: approved)
+    }
+
+    /// Starts the deadline after `wait` has installed its continuation. Keeping
+    /// it here avoids capturing an actor in a nonisolated continuation body.
+    func startTimeout(_ timeout: TimeInterval) {
+        Task { [weak self] in
+            let nanos = UInt64(max(0, timeout) * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: nanos)
+            self?.resolve(false)
+        }
+    }
+}
+
+/// Transport-independent request handling. An actor so both the socket reader
+/// and the stdio reader can call it from any thread without actor hops in the
+/// transport layer. All tool work happens on the main actor inside `perform`.
+actor MCPEngine {
+    private let token: String
+    private let provider: any MCPToolProviding
+    private var onWriteApproval: MCPWriteApproval?
+    private var approvalTimeout: TimeInterval = 30
+
+    init(token: String, provider: any MCPToolProviding,
+         approvalTimeout: TimeInterval = 30, onWriteApproval: MCPWriteApproval? = nil) {
+        self.token = token
+        self.provider = provider
+        self.approvalTimeout = approvalTimeout
+        self.onWriteApproval = onWriteApproval
+    }
+
+    func configureApproval(timeout: TimeInterval = 30, _ callback: MCPWriteApproval?) {
+        approvalTimeout = timeout
+        onWriteApproval = callback
+    }
+
+    func handle(_ data: Data) async -> Data {
+        var requestID: Int?
+        do {
+            let request = try MCPProtocol.decodeRequest(data)
+            requestID = request.id
+            guard MCPProtocol.constantTimeEqual(request.token, token) else {
+                return MCPProtocol.encodeError(id: request.id, code: -32_001, message: "Unauthorized token.")
+            }
+
+            switch request.method {
+            case "initialize":
+                return MCPProtocol.encodeResult(id: request.id, result: [
+                    "protocolVersion": "2024-11-05",
+                    "serverInfo": ["name": "droppy-local", "version": "1.0.0"],
+                    "capabilities": ["tools": ["listChanged": false]],
+                ])
+
+            case "tools/list":
+                return MCPProtocol.encodeResult(id: request.id, result: MCPToolRegistry.listPayload.payload)
+
+            case "tools/call":
+                let call = try MCPProtocol.parseToolCall(request.params)
+                guard let tool = MCPToolRegistry.tool(named: call.name) else {
+                    return MCPProtocol.encodeResult(id: request.id,
+                                                    result: MCPToolResult.failure("Unknown tool: \(call.name)").payload)
+                }
+                if !tool.readOnly {
+                    let approved = await requestApproval()
+                    guard approved else {
+                        return MCPProtocol.encodeResult(
+                            id: request.id,
+                            result: MCPToolResult.failure("Write approval was denied or timed out.").payload)
+                    }
+                }
+                let result = try await provider.perform(name: call.name, arguments: call.arguments)
+                return MCPProtocol.encodeResult(id: request.id, result: result.payload)
+
+            default:
+                return MCPProtocol.encodeError(id: request.id, code: -32_601, message: "Unknown method.")
+            }
+        } catch let error as MCPProtocolError {
+            return MCPProtocol.encodeError(id: requestID, code: -32_600, message: Self.message(for: error))
+        } catch {
+            return MCPProtocol.encodeError(id: requestID, code: -32_600, message: "Invalid request.")
+        }
+    }
+
+    private func requestApproval() async -> Bool {
+        guard let onWriteApproval else { return false }
+        let gate = OneShotApproval()
+        await MainActor.run {
+            onWriteApproval { approved in gate.resolve(approved) }
+        }
+        gate.startTimeout(approvalTimeout)
+        return await gate.wait()
+    }
+
+    private static func message(for error: MCPProtocolError) -> String {
+        switch error {
+        case .tooLarge: "Request is too large."
+        case .malformedJSON, .notObject: "Request is not a JSON object."
+        case .invalidVersion: "Unsupported jsonrpc version."
+        case .invalidID: "Request id must be an integer."
+        case .invalidMethod: "Unknown method."
+        case .missingToken: "A token is required."
+        case .unexpectedTopLevelKey(let key): "Unexpected field: \(key)."
+        case .invalidParams(let detail): "Invalid params: \(detail)."
+        }
+    }
+}

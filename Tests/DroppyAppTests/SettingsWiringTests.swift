@@ -85,7 +85,7 @@ final class SettingsWiringTests: XCTestCase {
             .general, .account, .store,
             .shelf, .basket, .clipboard, .lockScreen,
             .shortcuts, .liveActivities, .about,
-            .audioControl, .converter, .dropletsParity,
+            .audioControl, .converter, .dropletsParity, .integrations,
         ])
         XCTAssertEqual(Set(sidebar).count, sidebar.count, "a page appears in the sidebar once")
 

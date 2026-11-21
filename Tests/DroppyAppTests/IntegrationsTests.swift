@@ -1,0 +1,281 @@
+import AppKit
+import Foundation
+import XCTest
+@testable import DroppyApp
+
+@MainActor
+final class IntegrationsTests: XCTestCase {
+    override func tearDown() async throws {
+        TestDefaults.removeAll()
+        try await super.tearDown()
+    }
+
+    // MARK: - URL scheme
+
+    func testURLRoutingParsesEverySupportedCommand() {
+        XCTAssertEqual(DroppyURLRouter.parse("droppy-local://open/island"), .success(.openIsland))
+        XCTAssertEqual(DroppyURLRouter.parse("droppy-local://open/settings"), .success(.openSettings))
+        XCTAssertEqual(DroppyURLRouter.parse("droppy-local://open/page?tab=agents"), .success(.openPage(tab: "agents")))
+        XCTAssertEqual(DroppyURLRouter.parse("droppy-local://copy/text?text=hello%20world"), .success(.copyText("hello world")))
+
+        let fileA = URL(fileURLWithPath: "/tmp/a.txt")
+        let fileB = URL(fileURLWithPath: "/tmp/b.txt")
+        let url = "droppy-local://add/tray?url=\(fileA.absoluteString)&url=\(fileB.absoluteString)"
+        XCTAssertEqual(DroppyURLRouter.parse(url), .success(.addToTray(files: [fileA, fileB])))
+    }
+
+    func testURLRoutingRejectsInvalidCommands() {
+        let cases: [(String, DroppyURLRouteError)] = [
+            ("https://open/island", .unsupportedScheme),
+            ("droppy-local://stranger/island", .unknownHost),
+            ("droppy-local://open/unknown", .unknownPath),
+            ("droppy-local://user@open/island", .unexpectedUserInfo),
+            ("droppy-local://open:1234/island", .unexpectedPort),
+            ("droppy-local://open/island#x", .unexpectedFragment),
+            ("droppy-local://open/page?tab=not-a-tab", .invalidTab),
+            ("droppy-local://open/page?tab=agents&extra=1", .unexpectedQueryKey("extra")),
+            ("droppy-local://open/page", .missingValue("tab")),
+            ("droppy-local://add/tray?url=https://example.com/a.txt", .invalidFileURL),
+            ("droppy-local://copy/text?text=", .emptyText),
+            ("droppy-local://copy/text?text=a&text=b", .duplicateValue("text")),
+            ("droppy-local://open/island?x=1", .unexpectedQueryKey("x")),
+        ]
+        for (input, expected) in cases {
+            switch DroppyURLRouter.parse(input) {
+            case .failure(let error):
+                XCTAssertEqual(error, expected, "for \(input)")
+            case .success(let command):
+                XCTFail("\(input) unexpectedly routed to \(command)")
+            }
+        }
+    }
+
+    func testURLRoutingRejectsOversizedTextAndTooManyFiles() {
+        let long = String(repeating: "x", count: 4_001)
+        XCTAssertEqual(DroppyURLRouter.parse("droppy-local://copy/text?text=\(long)"), .failure(.textTooLong))
+
+        let files = (0..<17).map { "url=file%3A%2F%2F%2Ftmp%2F\($0).txt" }.joined(separator: "&")
+        XCTAssertEqual(DroppyURLRouter.parse("droppy-local://add/tray?\(files)"), .failure(.tooManyFiles))
+    }
+
+    // MARK: - Finder Service / Info.plist
+
+    func testServiceConfigurationConstantsMatchThePropertyList() throws {
+        let source = URL(fileURLWithPath: #filePath)
+        let root = source.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let plist = root.appendingPathComponent("Sources/DroppyApp/Resources/Info.plist")
+        guard FileManager.default.fileExists(atPath: plist.path) else {
+            throw XCTSkip("Info.plist is not at the source-tree path in this checkout.")
+        }
+        let info = try XCTUnwrap(NSDictionary(contentsOf: plist) as? [String: Any])
+        let types = try XCTUnwrap(info["CFBundleURLTypes"] as? [[String: Any]])
+        XCTAssertTrue(types.contains { ($0["CFBundleURLSchemes"] as? [String])?.contains(DroppyURLRouter.scheme) == true })
+        let services = try XCTUnwrap(info["NSServices"] as? [[String: Any]])
+        XCTAssertTrue(services.contains { service in
+            service["NSMessage"] as? String == DroppyServiceProvider.message
+                && service["NSPortName"] as? String == DroppyServiceProvider.portName
+                && (service["NSSendFileTypes"] as? [String])?.contains(IntegrationServiceConfiguration.fileURLType) == true
+                && ((service["NSMenuItem"] as? [String: Any])?["default"] as? String) == IntegrationServiceConfiguration.serviceMenuItem
+        })
+    }
+
+    func testServiceExtractsOnlyRealFileURLs() throws {
+        let board = TestDefaults.pasteboard()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("drop.txt")
+        try Data("fixture".utf8).write(to: file)
+
+        board.clearContents()
+        board.writeObjects([file as NSURL])
+        XCTAssertEqual(DroppyServiceProvider.fileURLs(from: board).map(\.path), [file.path])
+
+        board.clearContents()
+        board.setString("not a file", forType: .string)
+        XCTAssertTrue(DroppyServiceProvider.fileURLs(from: board).isEmpty)
+    }
+
+    // MARK: - MCP protocol
+
+    func testRequestParsingAcceptsValidRequests() throws {
+        let request = try MCPProtocol.decodeRequest(requestData(method: "tools/list", token: "token", id: 7))
+        XCTAssertEqual(request.id, 7)
+        XCTAssertEqual(request.method, "tools/list")
+        XCTAssertEqual(request.token, "token")
+        XCTAssertTrue(request.params.isEmpty)
+
+        let call = try MCPProtocol.parseToolCall(["name": "tray.add", "arguments": ["paths": ["/tmp/a"]]])
+        XCTAssertEqual(call.name, "tray.add")
+        XCTAssertEqual(call.arguments["paths"] as? [String], ["/tmp/a"])
+    }
+
+    func testRequestParsingRejectsMalformedInput() {
+        let tooLarge = Data(repeating: 0x20, count: MCPProtocol.maxRequestBytes + 1)
+        XCTAssertThrowsError(try MCPProtocol.decodeRequest(tooLarge)) {
+            XCTAssertEqual($0 as? MCPProtocolError, .tooLarge)
+        }
+        XCTAssertThrowsError(try MCPProtocol.decodeRequest(Data("not json".utf8))) {
+            XCTAssertEqual($0 as? MCPProtocolError, .malformedJSON)
+        }
+        XCTAssertThrowsError(try MCPProtocol.decodeRequest(requestData(method: "tools/list", token: "t", version: "1.0"))) {
+            XCTAssertEqual($0 as? MCPProtocolError, .invalidVersion)
+        }
+        XCTAssertThrowsError(try MCPProtocol.decodeRequest(requestData(method: "tools/delete", token: "t"))) {
+            XCTAssertEqual($0 as? MCPProtocolError, .invalidMethod)
+        }
+        XCTAssertThrowsError(try MCPProtocol.decodeRequest(requestData(method: "tools/list", token: nil))) {
+            XCTAssertEqual($0 as? MCPProtocolError, .missingToken)
+        }
+        XCTAssertThrowsError(try MCPProtocol.decodeRequest(requestData(method: "tools/list", token: "t", extra: true))) {
+            XCTAssertEqual($0 as? MCPProtocolError, .unexpectedTopLevelKey("extra"))
+        }
+        XCTAssertThrowsError(try MCPProtocol.parseToolCall(["name": ""])) {
+            XCTAssertEqual($0 as? MCPProtocolError, .invalidParams("name must be a non-empty string"))
+        }
+        XCTAssertThrowsError(try MCPProtocol.parseToolCall(["name": "x", "arguments": "bad"])) {
+            XCTAssertEqual($0 as? MCPProtocolError, .invalidParams("arguments must be an object"))
+        }
+    }
+
+    func testArgumentValidationRejectsUnsafeValues() {
+        XCTAssertThrowsError(try MCPArguments.paths("paths", in: ["paths": ["relative/path"]]))
+        XCTAssertThrowsError(try MCPArguments.paths("paths", in: ["paths": ["/tmp/a\0"]]))
+        XCTAssertThrowsError(try MCPArguments.seconds(in: ["seconds": 0]))
+        XCTAssertThrowsError(try MCPArguments.seconds(in: ["seconds": 86_401]))
+        XCTAssertThrowsError(try MCPArguments.string("id", in: [:]))
+        XCTAssertEqual(try MCPArguments.seconds(in: ["seconds": 90]), 90)
+    }
+
+    func testConstantTimeTokenComparison() {
+        XCTAssertTrue(MCPProtocol.constantTimeEqual("secret", "secret"))
+        XCTAssertFalse(MCPProtocol.constantTimeEqual("secret", "secreT"))
+        XCTAssertFalse(MCPProtocol.constantTimeEqual("secret", "secret-extra"))
+        XCTAssertFalse(MCPProtocol.constantTimeEqual("", "x"))
+    }
+
+    func testToolRegistrySeparatesReadsFromWrites() {
+        XCTAssertEqual(Set(MCPToolRegistry.all.map(\.name)).count, MCPToolRegistry.all.count)
+        let writeTools = Set(MCPToolRegistry.all.filter { !$0.readOnly }.map(\.name))
+        XCTAssertEqual(writeTools, ["tray.add", "clipboard.copy", "timer.start", "timer.stop"])
+        let listed = MCPToolRegistry.listPayload.payload["structuredContent"] as? [String: Any]
+        XCTAssertEqual((listed?["tools"] as? [[String: Any]])?.count, MCPToolRegistry.all.count)
+    }
+
+    // MARK: - Approval gating (pure; no sockets)
+
+    func testReadToolsWorkWithoutAnyApprovalCallback() async {
+        let provider = FakeToolProvider()
+        let engine = MCPEngine(token: "secret", provider: provider)
+        let reply = result(of: await engine.handle(requestData(method: "tools/call", token: "secret",
+                                                               params: ["name": "timer.status"])))
+        XCTAssertEqual(reply["isError"] as? Bool, false)
+        XCTAssertEqual(provider.calls, ["timer.status"])
+    }
+
+    func testDeniedApprovalPreventsTheWrite() async {
+        let provider = FakeToolProvider()
+        let engine = MCPEngine(token: "secret", provider: provider, onWriteApproval: { answer in answer(false) })
+        let reply = result(of: await engine.handle(requestData(method: "tools/call", token: "secret",
+                                                               params: ["name": "tray.add", "arguments": ["paths": ["/tmp/a"]]])))
+        XCTAssertEqual(reply["isError"] as? Bool, true)
+        XCTAssertTrue(provider.calls.isEmpty)
+    }
+
+    func testTimedOutApprovalPreventsTheWrite() async {
+        let provider = FakeToolProvider()
+        let engine = MCPEngine(token: "secret", provider: provider, approvalTimeout: 0.05,
+                               onWriteApproval: { _ in })
+        let reply = result(of: await engine.handle(requestData(method: "tools/call", token: "secret",
+                                                               params: ["name": "clipboard.copy", "arguments": ["id": UUID().uuidString]])))
+        XCTAssertEqual(reply["isError"] as? Bool, true)
+        XCTAssertTrue(provider.calls.isEmpty)
+    }
+
+    func testApprovedWriteRuns() async {
+        let provider = FakeToolProvider()
+        let engine = MCPEngine(token: "secret", provider: provider, onWriteApproval: { answer in answer(true) })
+        let reply = result(of: await engine.handle(requestData(method: "tools/call", token: "secret",
+                                                               params: ["name": "timer.start", "arguments": ["seconds": 60]])))
+        XCTAssertEqual(reply["isError"] as? Bool, false)
+        XCTAssertEqual(provider.calls, ["timer.start"])
+    }
+
+    func testWrongTokenIsRejectedBeforeAnyToolRuns() async {
+        let provider = FakeToolProvider()
+        let engine = MCPEngine(token: "secret", provider: provider, onWriteApproval: { answer in answer(true) })
+        let object = response(of: await engine.handle(requestData(method: "tools/call", token: "wrong",
+                                                                  params: ["name": "timer.start", "arguments": ["seconds": 60]])))
+        XCTAssertEqual((object["error"] as? [String: Any])?["code"] as? Int, -32_001)
+        XCTAssertTrue(provider.calls.isEmpty)
+    }
+
+    func testInitializeReportsLocalServerOnly() async {
+        let engine = MCPEngine(token: "secret", provider: FakeToolProvider())
+        let object = response(of: await engine.handle(requestData(method: "initialize", token: "secret")))
+        let result = object["result"] as? [String: Any]
+        XCTAssertEqual(result?["protocolVersion"] as? String, "2024-11-05")
+        XCTAssertEqual((result?["serverInfo"] as? [String: Any])?["name"] as? String, "droppy-local")
+    }
+
+    // MARK: - Disabled by default and timers
+
+    func testMCPServerIsDisabledByDefault() {
+        let defaults = TestDefaults.make().defaults
+        XCTAssertFalse(IntegrationSettings.isMCPEnabled(defaults: defaults))
+        let server = MCPServer(defaults: defaults)
+        XCTAssertFalse(server.isEnabled)
+        XCTAssertFalse(server.isRunning)
+        XCTAssertFalse(server.start())
+        XCTAssertNil(server.token)
+        XCTAssertNil(server.port)
+        XCTAssertFalse(server.isRunning)
+    }
+
+    func testTimerStoreCountsDownAndRejectsExpiry() {
+        var now = Date(timeIntervalSince1970: 1_000_000)
+        let store = IntegrationTimerStore { now }
+        let id = store.start(seconds: 60, label: "Focus")
+        XCTAssertEqual(store.status().first?.label, "Focus")
+        XCTAssertEqual(store.status().first?.remaining ?? -1, 60, accuracy: 0.001)
+        now = now.addingTimeInterval(30)
+        XCTAssertEqual(store.status().first?.remaining ?? -1, 30, accuracy: 0.001)
+        XCTAssertTrue(store.stop(id: id))
+        XCTAssertTrue(store.status().isEmpty)
+
+        _ = store.start(seconds: 1, label: "Short")
+        now = now.addingTimeInterval(2)
+        XCTAssertTrue(store.status().isEmpty)
+    }
+
+    // MARK: - Helpers
+
+    private func requestData(method: String, token: String?, id: Int = 1,
+                             params: [String: Any]? = nil, version: String = "2.0",
+                             extra: Bool = false) -> Data {
+        var body: [String: Any] = ["jsonrpc": version, "id": id, "method": method]
+        if let token { body["token"] = token }
+        if let params { body["params"] = params }
+        if extra { body["extra"] = "unexpected" }
+        // swiftlint:disable:next force_try
+        return try! JSONSerialization.data(withJSONObject: body)
+    }
+
+    private func response(of data: Data) -> [String: Any] {
+        (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+    }
+
+    private func result(of data: Data) -> [String: Any] {
+        response(of: data)["result"] as? [String: Any] ?? [:]
+    }
+}
+
+@MainActor
+private final class FakeToolProvider: MCPToolProviding {
+    private(set) var calls: [String] = []
+
+    func perform(name: String, arguments: [String: Any]) throws -> MCPToolResult {
+        calls.append(name)
+        return MCPToolResult.text("ok \(name)")
+    }
+}

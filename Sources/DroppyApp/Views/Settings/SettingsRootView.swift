@@ -133,6 +133,7 @@ struct SettingsRootView: View {
         case .audioControl: AudioControlPane()
         case .converter: ConverterPane()
         case .dropletsParity: ParityDropletsPane()
+        case .integrations: IntegrationsPane()
         case .appearance: AppearancePane(store: store)
         case .permissions: PermissionsPane()
         }
