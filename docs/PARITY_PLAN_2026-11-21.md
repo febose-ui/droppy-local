@@ -83,19 +83,19 @@ Baseline for the ≤10 % regression gate (from `docs/CHANGELOG.md`, 2026-11-20, 
 
 | Item | Status | Files touched | Final status |
 | --- | --- | --- | --- |
-| Area / window capture (ScreenCaptureKit) | PARTIAL (screenshot HUD exists) | `Services/ScreenshotMonitorService.swift`, new `Services/Capture/CaptureService.swift` | |
-| Markup: arrow, box, text, highlight | MISSING | new `Views/Capture/MarkupCanvas.swift` | |
-| Blur / pixelate | MISSING | new `Views/Capture/MarkupCanvas.swift` | |
-| Copy / save / pin | PARTIAL | screenshot HUD, `Services/ClipboardService.swift` | |
-| Screen recording to MP4 with trim | MISSING | new `Services/Capture/ScreenRecorder.swift`, `Views/Capture/*` | |
+| Area / window capture (ScreenCaptureKit) | PARTIAL (screenshot HUD exists) | `Services/ScreenshotMonitorService.swift`, new `Services/Capture/CaptureService.swift` | **DONE** · PR #30 |
+| Markup: arrow, box, text, highlight | MISSING | new `Views/Capture/MarkupCanvas.swift` | **DONE** · PR #30 |
+| Blur / pixelate | MISSING | new `Views/Capture/MarkupCanvas.swift` | **DONE** · PR #30 |
+| Copy / save / pin | PARTIAL | screenshot HUD, `Services/ClipboardService.swift` | **DONE** · PR #30 |
+| Screen recording to MP4 with trim | MISSING | new `Services/Capture/ScreenRecorder.swift`, `Views/Capture/*` | **DONE** · PR #30 (permission on Start only) |
 
 ## Area 8 — Meetings
 
 | Item | Status | Files touched | Final status |
 | --- | --- | --- | --- |
-| In-call controls (mute / camera / share / leave) via the app's own shortcuts or AppleScript for Zoom, Teams, browser Meet | MISSING | new `Services/Meetings/CallControls.swift`, `Services/MeetingLinks.swift` | |
-| Detect the active call | MISSING | new `Services/Meetings/CallDetector.swift` | |
-| Label any app or control that cannot be driven | MISSING | new `Views/Meetings/CallCard.swift` | |
+| In-call controls (mute / camera / share / leave) via the app's own shortcuts or AppleScript for Zoom, Teams, browser Meet | MISSING | new `Services/Meetings/CallControls.swift`, `Services/MeetingLinks.swift` | **DONE** · PR #31 |
+| Detect the active call | MISSING | new `Services/Meetings/CallDetector.swift` | **DONE** · PR #31 |
+| Label any app or control that cannot be driven | MISSING | new `Views/Meetings/CallCard.swift` | **DONE** · PR #31 |
 
 ## Area 9 — Media
 

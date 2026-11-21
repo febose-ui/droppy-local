@@ -49,6 +49,10 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 
 ## Handoff log
 
+### 2026-11-21 — Lead: areas 7 and 8 merged (PRs #30, #31)
+- `6decc1e` → PR #30 Capture Studio; `04f9ff5` → PR #31 Meetings. Both merged locally, Actions blocked by billing. Lead wired the recording panel into the Command Center screenshot tile and the call card into the connectivity tile + AppDelegate lifecycle. Lead fixes: SCStreamOutputType/SCWindow/CGContext SDK mismatches, CGRect finiteness, window search by owner name, a renamed AppleScript error key and a tuple/Match conversion. Warning-free.
+- Debug and release **528** (area 7) then **543** (area 8) tests, 1 skipped, 0 failures each; bundle + strict signature + `git diff --check` pass.
+
 ### 2026-11-21 — Lead: area 6 merged (PR #28); second install
 - `57d66ff` → PR #28 (merged locally; Actions blocked by billing). Menu-bar tile board with layouts/pages and honest tile labels; wired the launcher notification to Pulse in AppDelegate. 14 new tests.
 - Lead fixes: a parameter shadowing the `CommandCenterPage` type, deprecated `kIOMasterPortDefault` (area 5), and two trailing-closure warnings from the area 4 reorder. Builds are warning-free again.

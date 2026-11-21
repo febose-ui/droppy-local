@@ -2,6 +2,11 @@
 
 ## 2026-11-21 — commercial parity program
 
+### Areas 7–8 — Capture studio and Meetings
+
+- Screenshots now have an **Annotate** action with arrow, box, text, highlight, blur and pixelate, and copy/save/pin always writes to a fresh name. Capture Studio adds area/window capture and MP4 recording with a trim; Screen Recording is asked for only when you press Start, and straight-cut trimming is stated plainly. It is reachable from the Command Center screenshot tile.
+- Meetings detects an active Zoom, Teams or browser Meet call from public window titles and shows the controls that can genuinely be driven; Webex and anything else say why they cannot be controlled. Call controls are opt-in and every action is an explicit click. The card opens from Command Center's connectivity tile.
+
 ### Area 6 — Command Center
 
 - The menu-bar popup is now a tile board with three layouts and three pages. Tiles control playback and Stay Awake, show the real sound output and screenshot state, read display brightness, and open Pulse. Bluetooth status, adjusting brightness and timers say plainly why they cannot do more in this build rather than showing switches that do nothing.
