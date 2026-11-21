@@ -42,6 +42,14 @@
             <key>UTTypeConformsTo</key>
             <array><string>public.data</string></array>
         </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>local.febose.droppy.homewidget</string>
+            <key>UTTypeDescription</key>
+            <string>Droppy Home widget (reordering within the Home overview)</string>
+            <key>UTTypeConformsTo</key>
+            <array><string>public.data</string></array>
+        </dict>
     </array>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright © 2026 febose. A personal build, not affiliated with getdroppy.app.</string>

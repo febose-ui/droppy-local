@@ -1,26 +1,314 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
-/// Home's overview of Droppy: one tile per part of the app (Schedule,
-/// Homework, Agents, Notes, Clips) and one for the Mac. Each page tile opens
-/// its page. Tiles that watch busy services (agents, clips, system stats) are
-/// their own views, so a poll redraws one tile, not the grid.
+/// Where each widget's tile routes when tapped. The Mac tile is informational
+/// and has no page. Kept here so the model stays plain data.
+private extension HomeWidget {
+    var page: NotchHUDView.Tab? {
+        switch self {
+        case .schedule: .today
+        case .homework: .homework
+        case .agents: .agents
+        case .notes: .notes
+        case .clips: .clipboard
+        case .mac: nil
+        }
+    }
+}
+
+/// Home's overview: the owner's saved pages of up to four tiles, a favourites
+/// strip and (when there is more than one page) a floating page control. The
+/// Edit bar adds, removes, stars and reorders tiles, saving on every change.
+/// Tiles that watch busy services (agents, clips, system stats) stay their own
+/// views with their own polls, so a redraw is still scoped to one tile.
 struct HomeOverviewGrid: View {
     @ObservedObject var store: DroppyStore
     let open: (NotchHUDView.Tab) -> Void
 
+    private static let widgetDragType = UTType(exportedAs: "local.febose.droppy.homewidget")
+
+    private let layoutStore = HomeLayoutStore()
+    @State private var layout = HomeWidgetLayout.default
+    @State private var currentPage = 0
+    @State private var editing = false
+    @State private var dragging: HomeWidget?
+
     var body: some View {
+        VStack(spacing: DroppyUI.Space.s) {
+            pageGrid
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            bottomBar
+                .frame(height: 24)
+        }
+        .onAppear(perform: load)
+    }
+
+    // MARK: - Pages
+
+    private var clampedPage: Int { min(max(0, currentPage), max(0, layout.pages.count - 1)) }
+
+    private var currentWidgets: [HomeWidget] {
+        guard !layout.pages.isEmpty else { return [] }
+        return layout.pages[clampedPage]
+    }
+
+    private var pageGrid: some View {
         Grid(horizontalSpacing: DroppyUI.Space.s + 2, verticalSpacing: DroppyUI.Space.s + 2) {
-            GridRow {
-                HomeScheduleTile { open(.today) }
-                HomeHomeworkTile(store: store) { open(.homework) }
-                HomeAgentsTile { open(.agents) }
+            GridRow { cell(at: 0); cell(at: 1) }
+            GridRow { cell(at: 2); cell(at: 3) }
+        }
+    }
+
+    @ViewBuilder
+    private func cell(at index: Int) -> some View {
+        if index < currentWidgets.count {
+            tileCell(currentWidgets[index], page: clampedPage, index: index)
+        } else if editing {
+            emptyCell(page: clampedPage, index: index)
+        } else {
+            Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    /// A dashed slot in edit mode: a drop target for a tile from another slot.
+    private func emptyCell(page: Int, index: Int) -> some View {
+        Color.clear
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay {
+                RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                    .strokeBorder(DroppyUI.stroke, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    .overlay {
+                        Image(systemName: "plus")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(DroppyUI.textTertiary)
+                    }
             }
-            GridRow {
-                HomeNotesTile(store: store) { open(.notes) }
-                HomeClipsTile { open(.clipboard) }
-                HomeMacTile()
+            .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
+            .onDrop(of: [Self.widgetDragType],
+                    delegate: HomeWidgetDrop(targetPage: page, targetIndex: index,
+                                             dragging: $dragging, layout: $layout,
+                                             persist: persist))
+            .opacity(dragging == nil ? 1 : 0.7)
+    }
+
+    // MARK: - Tiles
+
+    @ViewBuilder
+    private func tile(for widget: HomeWidget) -> some View {
+        switch widget {
+        case .schedule: HomeScheduleTile { open(.today) }
+        case .homework: HomeHomeworkTile(store: store) { open(.homework) }
+        case .agents: HomeAgentsTile { open(.agents) }
+        case .notes: HomeNotesTile(store: store) { open(.notes) }
+        case .clips: HomeClipsTile { open(.clipboard) }
+        case .mac: HomeMacTile()
+        }
+    }
+
+    @ViewBuilder
+    private func tileCell(_ widget: HomeWidget, page: Int, index: Int) -> some View {
+        let tileView = tile(for: widget).id(widget.rawValue)
+        if editing {
+            ZStack(alignment: .topLeading) {
+                tileView.allowsHitTesting(false)
+                editControls(for: widget)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
+            .onDrag { dragProvider(for: widget) }
+            .onDrop(of: [Self.widgetDragType],
+                    delegate: HomeWidgetDrop(targetPage: page, targetIndex: index,
+                                             dragging: $dragging, layout: $layout,
+                                             persist: persist))
+            .opacity(dragging == widget ? 0.5 : 1)
+        } else {
+            tileView
+        }
+    }
+
+    private func editControls(for widget: HomeWidget) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                editControl(systemName: "xmark", label: "Remove \(widget.label)", tint: DroppyUI.test) {
+                    apply(layout.removing(widget))
+                }
+                Spacer(minLength: 0)
+                editControl(systemName: layout.favorites.contains(widget) ? "star.fill" : "star",
+                            label: layout.favorites.contains(widget) ? "Unfavourite \(widget.label)" : "Favourite \(widget.label)",
+                            tint: DroppyUI.amber) { apply(layout.togglingFavorite(widget)) }
+            }
+            Spacer(minLength: 0)
+            HStack {
+                editControl(systemName: "chevron.left", label: "Move \(widget.label) left") {
+                    move(widget, by: -1)
+                }
+                Spacer(minLength: 0)
+                editControl(systemName: "chevron.right", label: "Move \(widget.label) right") {
+                    move(widget, by: 1)
+                }
             }
         }
+        .padding(DroppyUI.Space.xs)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func editControl(systemName: String, label: String, tint: Color = DroppyUI.text,
+                             action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(tint)
+                .frame(width: 20, height: 20)
+                .background(Color.black.opacity(0.55), in: Circle())
+        }
+        .buttonStyle(DroppyPressStyle())
+        .help(label)
+        .accessibilityLabel(label)
+    }
+
+    // MARK: - Bottom bar: favourites / palette, page dots, Edit or Done
+
+    private var bottomBar: some View {
+        HStack(spacing: DroppyUI.Space.s) {
+            if editing { paletteStrip } else { favoritesStrip }
+            Spacer(minLength: 0)
+            if layout.pages.count > 1 { pageControl }
+            editToggle
+        }
+    }
+
+    private var favoritesStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: DroppyUI.Space.xs) {
+                ForEach(layout.favorites, id: \.self) { widget in
+                    Button { if let page = widget.page { open(page) } } label: {
+                        Image(systemName: widget.symbol)
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(widget.tint)
+                            .frame(width: 18, height: 18)
+                            .background(widget.tint.opacity(0.14), in: Circle())
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .help(widget.label)
+                    .accessibilityLabel(widget.label)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var paletteStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: DroppyUI.Space.xs) {
+                ForEach(HomeWidget.allCases.filter { !layout.placed.contains($0) }, id: \.self) { widget in
+                    Button { apply(layout.adding(widget, toPage: clampedPage)) } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: widget.symbol)
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(widget.tint)
+                            Text(widget.label)
+                                .font(DroppyUI.font(9.5))
+                                .foregroundStyle(DroppyUI.textSecondary)
+                        }
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(DroppyUI.card, in: Capsule())
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .help("Add \(widget.label)")
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var pageControl: some View {
+        HStack(spacing: 4) {
+            ForEach(layout.pages.indices, id: \.self) { page in
+                Button { withAnimation(.easeOut(duration: 0.15)) { currentPage = page } } label: {
+                    Circle()
+                        .fill(page == clampedPage ? DroppyUI.accent : DroppyUI.textTertiary)
+                        .frame(width: 5, height: 5)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Home page \(page + 1)")
+            }
+        }
+    }
+
+    private var editToggle: some View {
+        Button { withAnimation(.easeOut(duration: 0.15)) { editing.toggle() } } label: {
+            CapsText(editing ? "Done" : "Edit",
+                     tint: editing ? DroppyUI.accent : DroppyUI.textSecondary, size: 9.5)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(DroppyUI.card, in: Capsule())
+        }
+        .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel(editing ? "Done editing" : "Edit widgets")
+    }
+
+    // MARK: - Mutations
+
+    private func load() {
+        let loaded = layoutStore.load()
+        layout = loaded
+        currentPage = min(max(0, currentPage), max(0, loaded.pages.count - 1))
+    }
+
+    /// Every edit persists at once; there is no separate Save step.
+    private func apply(_ newLayout: HomeWidgetLayout?) {
+        guard let newLayout else { return }
+        layout = newLayout
+        layoutStore.save(newLayout)
+    }
+
+    private func persist() { layoutStore.save(layout) }
+
+    private func move(_ widget: HomeWidget, by delta: Int) {
+        guard let from = layout.position(of: widget) else { return }
+        let destination = from.index + delta
+        guard destination >= 0, destination < layout.pages[from.page].count else { return }
+        apply(layout.moving(fromPage: from.page, fromIndex: from.index,
+                            toPage: from.page, toIndex: destination))
+    }
+
+    private func dragProvider(for widget: HomeWidget) -> NSItemProvider {
+        dragging = widget
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(forTypeIdentifier: Self.widgetDragType.identifier,
+                                            visibility: .ownProcess) { done in
+            done(Data(widget.rawValue.utf8), nil)
+            return nil
+        }
+        return provider
+    }
+}
+
+/// Drag a tile onto another slot. The layout binding is live, so repeated
+/// `dropEntered` calls during one drag always reorder the current arrangement.
+struct HomeWidgetDrop: DropDelegate {
+    let targetPage: Int
+    let targetIndex: Int
+    @Binding var dragging: HomeWidget?
+    @Binding var layout: HomeWidgetLayout
+    let persist: () -> Void
+
+    func validateDrop(info: DropInfo) -> Bool { dragging != nil }
+
+    func dropEntered(info: DropInfo) {
+        guard let dragging, let from = layout.position(of: dragging) else { return }
+        guard from.page != targetPage || from.index != targetIndex else { return }
+        guard let moved = layout.moving(fromPage: from.page, fromIndex: from.index,
+                                        toPage: targetPage, toIndex: targetIndex) else { return }
+        layout = moved
+        persist()
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+    func performDrop(info: DropInfo) -> Bool {
+        dragging = nil
+        return true
     }
 }
 
