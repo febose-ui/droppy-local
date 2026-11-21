@@ -28,7 +28,7 @@ enum ArchiveService {
     static let zipExecutable = "/usr/bin/zip"
     static let unzipExecutable = "/usr/bin/unzip"
     static let tarExecutable = "/usr/bin/tar"
-    static let comingLaterLabel = "Coming later — install a 7z/RAR tool"
+    static var comingLaterLabel: String { L10n.s("Coming later — install a 7z/RAR tool") }
 
     /// First executable of `names` found in the standard tool locations or on
     /// PATH, including its full path so it can be run directly.
@@ -53,10 +53,42 @@ enum ArchiveService {
 
     // MARK: Pure argument builders
 
-    /// Arguments for `zip -r -q -y <dest> <sources...>`; symlinks are stored,
-    /// not followed, and the destination is always a fresh path.
-    static func zipArguments(destination: URL, sources: [URL]) -> [String] {
-        ["-r", "-q", "-y", destination.path] + sources.map(\.path)
+    /// Sources grouped by parent folder, in first-seen order. Archiving runs
+    /// from each parent with bare names, so an entry is stored as `a.png`
+    /// rather than under the full `Users/…` path it came from.
+    ///
+    /// Two sources with the same name in different folders would collide as
+    /// bare names, so those are stored relative to their shared ancestor.
+    static func sourcesByParent(_ sources: [URL]) -> [(parent: URL, names: [String])] {
+        let sources = sources.map(\.standardizedFileURL)
+        guard Set(sources.map(\.lastPathComponent)).count == sources.count else {
+            var ancestor = sources[0].deletingLastPathComponent().pathComponents
+            for source in sources.dropFirst() {
+                let parent = source.deletingLastPathComponent().pathComponents
+                ancestor = Array(Swift.zip(ancestor, parent).prefix { $0 == $1 }.map(\.0))
+            }
+            let names = sources.map { "./" + $0.pathComponents.dropFirst(ancestor.count).joined(separator: "/") }
+            return [(URL(fileURLWithPath: NSString.path(withComponents: ancestor), isDirectory: true), names)]
+        }
+        var groups: [(parent: URL, names: [String])] = []
+        for source in sources {
+            let parent = source.deletingLastPathComponent()
+            // "./" keeps a name that starts with "-" from reading as an option.
+            let name = "./" + source.lastPathComponent
+            if let index = groups.firstIndex(where: { $0.parent.path == parent.path }) {
+                groups[index].names.append(name)
+            } else {
+                groups.append((parent, [name]))
+            }
+        }
+        return groups
+    }
+
+    /// Arguments for `zip -r -q -y <dest> <names...>`, run from the names'
+    /// folder; symlinks are stored, not followed, and the destination is
+    /// always a fresh path.
+    static func zipArguments(destination: URL, names: [String]) -> [String] {
+        ["-r", "-q", "-y", destination.path] + names
     }
 
     /// `-n` never overwrites an existing file, so a reused folder is safe.
@@ -65,7 +97,9 @@ enum ArchiveService {
     }
 
     static func tarCreateArguments(destination: URL, sources: [URL]) -> [String] {
-        ["-cf", destination.path] + sources.map(\.path)
+        ["-cf", destination.path] + sourcesByParent(sources).flatMap { group in
+            ["-C", group.parent.path] + group.names
+        }
     }
 
     static func tarExtractArguments(archive: URL, destination: URL) -> [String] {
@@ -104,7 +138,7 @@ enum ArchiveService {
 
     // MARK: Execution
 
-    static func run(executable: String, arguments: [String]) async throws {
+    static func run(executable: String, arguments: [String], currentDirectory: URL? = nil) async throws {
         try await Task.detached(priority: .userInitiated) {
             guard FileManager.default.isExecutableFile(atPath: executable) else {
                 throw TransformError.notAvailable(comingLaterLabel)
@@ -112,59 +146,78 @@ enum ArchiveService {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: executable)
             process.arguments = arguments
+            process.currentDirectoryURL = currentDirectory
             let errorPipe = Pipe()
+            process.standardOutput = FileHandle.nullDevice
             process.standardError = errorPipe
             try process.run()
+            // Drained before waiting: a tool that fills the pipe would
+            // otherwise block on its write and never exit.
+            let data = errorPipe.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()
             guard process.terminationStatus == 0 else {
-                let data = errorPipe.fileHandleForReading.readDataToEndOfFile()
                 let text = String(data: data, encoding: .utf8)?
-                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? "Unknown error"
-                throw TransformError.commandFailed(text.isEmpty ? "Unknown error" : text)
+                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                throw TransformError.commandFailed(text.isEmpty ? L10n.s("Unknown error") : text)
             }
         }.value
     }
 
     @discardableResult
-    static func zip(_ urls: [URL], folder: URL?) async throws -> TransformResult {
+    static func zip(_ urls: [URL], folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
         guard let first = urls.first else { throw TransformError.unreadable }
         let parent = folder ?? first.deletingLastPathComponent()
         let output = uniqueFile(named: "Archive", extension: "zip", in: parent)
-        try await run(executable: zipExecutable, arguments: zipArguments(destination: output, sources: urls))
+        // zip appends to an existing archive, so each folder gets its own run.
+        var completed = 0
+        progress?(.of(completed, urls.count))
+        for group in sourcesByParent(urls) {
+            try await run(executable: zipExecutable,
+                          arguments: zipArguments(destination: output, names: group.names),
+                          currentDirectory: group.parent)
+            completed += group.names.count
+            progress?(.of(completed, urls.count))
+        }
         return .single(output)
     }
 
     @discardableResult
-    static func tar(_ urls: [URL], folder: URL?) async throws -> TransformResult {
+    static func tar(_ urls: [URL], folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
         guard let first = urls.first else { throw TransformError.unreadable }
         let parent = folder ?? first.deletingLastPathComponent()
         let output = uniqueFile(named: "Archive", extension: "tar", in: parent)
+        progress?(.started)
         try await run(executable: tarExecutable, arguments: tarCreateArguments(destination: output, sources: urls))
+        progress?(.finished)
         return .single(output)
     }
 
     /// Unpacks a zip into a fresh folder. Returns the folder so the result can
     /// be revealed in Finder.
     @discardableResult
-    static func unzip(_ archive: URL, into folder: URL?) async throws -> TransformResult {
+    static func unzip(_ archive: URL, into folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
         let destination = extractDestination(for: archive, in: folder)
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        progress?(.started)
         try await run(executable: unzipExecutable, arguments: unzipArguments(archive: archive, destination: destination))
+        progress?(.finished)
         return .single(destination)
     }
 
     /// Extracts a tar into a fresh folder.
     @discardableResult
-    static func untar(_ archive: URL, into folder: URL?) async throws -> TransformResult {
+    static func untar(_ archive: URL, into folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
         let destination = extractDestination(for: archive, in: folder)
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        progress?(.started)
         try await run(executable: tarExecutable, arguments: tarExtractArguments(archive: archive, destination: destination))
+        progress?(.finished)
         return .single(destination)
     }
 
     /// Uses whichever optional extractor is installed, into a fresh folder.
     @discardableResult
-    static func extract7zRAR(_ archive: URL, into folder: URL?) async throws -> TransformResult {
+    static func extract7zRAR(_ archive: URL, into folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
         guard let executable = findExecutable(anyOf: ["7z", "7za", "7zz", "unar", "unrar"]) else {
             throw TransformError.notAvailable(comingLaterLabel)
         }
@@ -179,7 +232,9 @@ enum ArchiveService {
         } else {
             arguments = ["x", "-y", archive.path, destination.path]
         }
+        progress?(.started)
         try await run(executable: executable, arguments: arguments)
+        progress?(.finished)
         return .single(destination)
     }
 }

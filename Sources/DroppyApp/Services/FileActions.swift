@@ -13,16 +13,16 @@ enum QuickAction: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .clips: "Add to Clips"
-        case .airDrop: "AirDrop"
-        case .convert: "Convert"
-        case .mail: "Mail"
-        case .messages: "Messages"
-        case .copy: "Copy"
-        case .ocr: "Copy Text (OCR)"
-        case .reveal: "Show in Finder"
-        case .trash: "Move to Trash"
-        case .transform: "Transform…"
+        case .clips: L10n.s("Add to Clips")
+        case .airDrop: L10n.s("AirDrop")
+        case .convert: L10n.s("Convert")
+        case .mail: L10n.s("Mail")
+        case .messages: L10n.s("Messages")
+        case .copy: L10n.s("Copy")
+        case .ocr: L10n.s("Copy Text (OCR)")
+        case .reveal: L10n.s("Show in Finder")
+        case .trash: L10n.s("Move to Trash")
+        case .transform: L10n.s("Transform…")
         }
     }
 
@@ -87,7 +87,9 @@ enum FileActions {
             if (try? await FileConverter.convert(url, settings: settings)) != nil { finished += 1 }
         }
         LiveActivityCenter.shared.announce(
-            finished == 0 ? "Couldn’t convert that" : "Converted \(finished) file\(finished == 1 ? "" : "s")",
+            finished == 0 ? L10n.s("Couldn’t convert that")
+                : finished == 1 ? L10n.s("Converted 1 file")
+                : L10n.f("Converted %lld files", finished),
             symbol: finished == 0 ? "exclamationmark.triangle.fill" : "arrow.triangle.2.circlepath",
             tint: finished == 0 ? "#FF9F0A" : "#34D399"
         )
@@ -99,17 +101,17 @@ enum FileActions {
             if let text = await TextRecognizer.text(in: url), !text.isEmpty { pieces.append(text) }
         }
         guard !pieces.isEmpty else {
-            LiveActivityCenter.shared.announce("No text found", symbol: "text.viewfinder", tint: "#FF9F0A")
+            LiveActivityCenter.shared.announce(L10n.s("No text found"), symbol: "text.viewfinder", tint: "#FF9F0A")
             return
         }
         let text = pieces.joined(separator: "\n\n")
         if SettingsKey.bool("settings.general.autoOCR", default: false) {
             AppRuntime.clipboard.clearContents()
             AppRuntime.clipboard.setString(text, forType: .string)
-            LiveActivityCenter.shared.announce("Text copied", symbol: "text.viewfinder", tint: "#34D399")
+            LiveActivityCenter.shared.announce(L10n.s("Text copied"), symbol: "text.viewfinder", tint: "#34D399")
         } else {
-            ClipboardService.shared.addItem(ClipboardItem(type: .all, text: text, detail: "Text from image"))
-            LiveActivityCenter.shared.announce("Text saved to Clips", symbol: "text.viewfinder", tint: "#34D399")
+            ClipboardService.shared.addItem(ClipboardItem(type: .all, text: text, detail: L10n.s("Text from image")))
+            LiveActivityCenter.shared.announce(L10n.s("Text saved to Clips"), symbol: "text.viewfinder", tint: "#34D399")
         }
     }
 }

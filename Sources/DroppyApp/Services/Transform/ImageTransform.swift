@@ -8,6 +8,14 @@ import UniformTypeIdentifiers
 enum ImageTransform {
     enum ResizeMode: String, CaseIterable, Sendable {
         case fit, fill, exact
+
+        var title: String {
+            switch self {
+            case .fit: L10n.s("Fit")
+            case .fill: L10n.s("Fill")
+            case .exact: L10n.s("Exact")
+            }
+        }
     }
 
     // MARK: Pure geometry
@@ -43,9 +51,28 @@ enum ImageTransform {
 
     // MARK: Real work
 
+    /// The first image with its EXIF orientation applied to the pixels. A
+    /// plain decode ignores the tag, and none of the outputs carry it, so a
+    /// portrait phone photo would come out sideways.
+    static func uprightImage(from source: CGImageSource) -> CGImage? {
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
+              let orientation = properties[kCGImagePropertyOrientation as String] as? Int, orientation != 1,
+              let width = properties[kCGImagePropertyPixelWidth as String] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight as String] as? Int else {
+            return CGImageSourceCreateImageAtIndex(source, 0, nil)
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(width, height)
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+            ?? CGImageSourceCreateImageAtIndex(source, 0, nil)
+    }
+
     private static func load(_ url: URL) throws -> CGImage {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+              let image = uprightImage(from: source) else {
             throw TransformError.unreadable
         }
         return image
@@ -81,8 +108,9 @@ enum ImageTransform {
     }
 
     @discardableResult
-    static func resize(_ url: URL, to target: CGSize, mode: ResizeMode, folder: URL?) async throws -> TransformResult {
+    static func resize(_ url: URL, to target: CGSize, mode: ResizeMode, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
         try await Task.detached(priority: .userInitiated) {
+            progress?(.started)
             let image = try load(url)
             let original = CGSize(width: image.width, height: image.height)
             let outputSize: CGSize
@@ -109,13 +137,15 @@ enum ImageTransform {
             ctx.draw(image, in: drawRect)
             guard let rendered = ctx.makeImage() else { throw TransformError.exportFailed }
             let output = try writePNG(rendered, from: url, folder: folder, suffix: "resized")
-            return TransformResult.single(output, note: "\(Int(outputSize.width))×\(Int(outputSize.height)) · \(mode.rawValue)")
+            progress?(.finished)
+            return TransformResult.single(output, note: L10n.f("%lld×%lld · %@", Int(outputSize.width), Int(outputSize.height), mode.title))
         }.value
     }
 
     @discardableResult
-    static func rotate(_ url: URL, degrees: Int, folder: URL?) async throws -> TransformResult {
+    static func rotate(_ url: URL, degrees: Int, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
         try await Task.detached(priority: .userInitiated) {
+            progress?(.started)
             let image = try load(url)
             let angle = normalizedDegrees(degrees)
             let original = CGSize(width: image.width, height: image.height)
@@ -135,7 +165,8 @@ enum ImageTransform {
             }
             guard let rendered = ctx.makeImage() else { throw TransformError.exportFailed }
             let output = try writePNG(rendered, from: url, folder: folder, suffix: "rotated \(angle)°")
-            return TransformResult.single(output, note: "Rotated \(angle)°")
+            progress?(.finished)
+            return TransformResult.single(output, note: L10n.f("Rotated %lld°", angle))
         }.value
     }
 }

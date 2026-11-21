@@ -10,7 +10,7 @@ import Vision
 /// mask (macOS 14+) and writes a transparent PNG. The output path is always
 /// fresh, so the source is never touched.
 enum BackgroundRemover {
-    static let unsupportedLabel = "Coming later — background removal needs macOS 14 or later"
+    static var unsupportedLabel: String { L10n.s("Coming later — background removal needs macOS 14 or later") }
 
     /// Pure label used to dim the option on an unsupported system.
     static func availabilityLabel(supported: Bool) -> String? {
@@ -18,10 +18,11 @@ enum BackgroundRemover {
     }
 
     @discardableResult
-    static func remove(_ url: URL, folder: URL?) async throws -> TransformResult {
+    static func remove(_ url: URL, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
         guard #available(macOS 14, *) else { throw TransformError.notAvailable(unsupportedLabel) }
         return try await Task.detached(priority: .userInitiated) {
             guard #available(macOS 14, *) else { throw TransformError.notAvailable(unsupportedLabel) }
+            progress?(.started)
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
                 throw TransformError.unreadable
@@ -55,7 +56,8 @@ enum BackgroundRemover {
             ) else { throw TransformError.exportFailed }
             CGImageDestinationAddImage(destination, cutout, nil)
             guard CGImageDestinationFinalize(destination) else { throw TransformError.exportFailed }
-            return TransformResult.single(output, note: "Transparent PNG · original untouched")
+            progress?(.finished)
+            return TransformResult.single(output, note: L10n.s("Transparent PNG · original untouched"))
         }.value
     }
 }

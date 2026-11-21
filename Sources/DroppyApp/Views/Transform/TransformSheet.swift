@@ -8,30 +8,24 @@ struct TransformSheet: View {
     let urls: [URL]
     var onClose: (() -> Void)?
 
-    private enum Phase {
-        case idle, running
-        case done(TransformResult)
-        case failed(String)
-
-        var isIdle: Bool {
-            if case .idle = self { return true }
-            return false
-        }
-    }
+    @StateObject private var run: TransformRun
+    @State private var selection: TransformKind?
+    @State private var usesCustomFolder = false
+    @State private var destination: URL?
 
     private static let sections = ["Archive", "Image", "Video", "PDF", "Clean up"]
 
-    @State private var selection: TransformKind?
-    @State private var options = TransformRunner.Options()
-    @State private var phase: Phase = .idle
-    @State private var usesCustomFolder = false
-    @State private var destination: URL?
+    init(urls: [URL], onClose: (() -> Void)? = nil) {
+        self.urls = urls
+        self.onClose = onClose
+        _run = StateObject(wrappedValue: TransformRun(urls: urls))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
             Divider()
-            switch phase {
+            switch run.phase {
             case .idle:
                 if let selection { detail(selection) } else { grid }
             case .running:
@@ -52,19 +46,19 @@ struct TransformSheet: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Transform")
+                Text(L10n.s("Transform"))
                     .font(DroppyUI.display(16, .semibold))
                     .foregroundStyle(DroppyUI.text)
-                Text(urls.count == 1 ? urls[0].lastPathComponent : "\(urls.count) files selected")
+                Text(urls.count == 1 ? urls[0].lastPathComponent : L10n.f("%lld files selected", urls.count))
                     .font(DroppyUI.font(10.5))
                     .foregroundStyle(DroppyUI.textSecondary)
                     .lineLimit(1)
             }
             Spacer()
-            if !phase.isIdle {
-                Button("Back") { phase = .idle }.buttonStyle(DroppyPressStyle())
+            if !run.phase.isIdle {
+                Button(L10n.s("Back")) { run.reset() }.buttonStyle(DroppyPressStyle())
             }
-            Button("Close") { onClose?() }.buttonStyle(DroppyPressStyle())
+            Button(L10n.s("Close")) { onClose?() }.buttonStyle(DroppyPressStyle())
         }
     }
 
@@ -75,7 +69,7 @@ struct TransformSheet: View {
                     let kinds = TransformKind.allCases.filter { $0.section == section }
                     if !kinds.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(section.uppercased())
+                            Text(L10n.s(section).uppercased())
                                 .font(DroppyUI.font(9.5, .semibold))
                                 .foregroundStyle(DroppyUI.textTertiary)
                             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
@@ -90,7 +84,7 @@ struct TransformSheet: View {
 
     private func tile(_ kind: TransformKind) -> some View {
         let applicable = TransformRunner.isApplicable(kind, to: urls)
-        let reason = kind.unavailableReason ?? (applicable ? nil : "Not available for these files")
+        let reason = kind.unavailableReason ?? (applicable ? nil : L10n.s("Not available for these files"))
         return Button {
             if reason == nil { selection = kind }
         } label: {
@@ -128,24 +122,24 @@ struct TransformSheet: View {
                 .font(DroppyUI.font(11))
                 .foregroundStyle(DroppyUI.text)
 
-            Toggle("Choose a destination folder", isOn: $usesCustomFolder)
+            Toggle(L10n.s("Choose a destination folder"), isOn: $usesCustomFolder)
                 .font(DroppyUI.font(11))
                 .toggleStyle(DroppySwitchStyle())
             if usesCustomFolder {
                 HStack {
-                    Text(destination?.lastPathComponent ?? "Same folder as the original")
+                    Text(destination?.lastPathComponent ?? L10n.s("Same folder as the original"))
                         .font(DroppyUI.font(10.5))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                     Spacer()
-                    Button("Choose…") { chooseFolder() }.buttonStyle(DroppyPressStyle())
+                    Button(L10n.s("Choose…")) { chooseFolder() }.buttonStyle(DroppyPressStyle())
                 }
             }
 
             HStack {
-                Button("Back") { selection = nil }.buttonStyle(DroppyPressStyle())
+                Button(L10n.s("Back")) { selection = nil }.buttonStyle(DroppyPressStyle())
                 Spacer()
-                Button("Run \(kind.title)") { run(kind) }
+                Button(L10n.f("Run %@", kind.title)) { run.start(kind, folder: usesCustomFolder ? destination : nil) }
                     .buttonStyle(DroppyButtonStyle(kind: .primary, compact: true))
             }
         }
@@ -156,32 +150,44 @@ struct TransformSheet: View {
     private func controls(for kind: TransformKind) -> some View {
         switch kind {
         case .compressImage, .compressVideo:
-            Stepper("Target size: \(options.targetBytes / 1_000_000) MB", value: $options.targetBytes,
-                    in: 100_000...100_000_000, step: 100_000)
+            Stepper(value: $run.options.targetBytes, in: 100_000...100_000_000, step: 100_000) {
+                Text(L10n.f("Target size: %lld MB", run.options.targetBytes / 1_000_000))
+            }
         case .resizeImage:
-            Picker("Mode", selection: $options.resizeMode) {
+            Picker(selection: $run.options.resizeMode) {
                 ForEach(ImageTransform.ResizeMode.allCases, id: \.self) {
-                    Text($0.rawValue.capitalized).tag($0)
+                    Text($0.title).tag($0)
                 }
+            } label: {
+                Text(L10n.s("Mode"))
             }
             .pickerStyle(.segmented)
-            Stepper("Width: \(options.resizeWidth) px", value: $options.resizeWidth, in: 1...4096, step: 64)
-            Stepper("Height: \(options.resizeHeight) px", value: $options.resizeHeight, in: 1...4096, step: 64)
+            Stepper(value: $run.options.resizeWidth, in: 1...4096, step: 64) {
+                Text(L10n.f("Width: %lld px", run.options.resizeWidth))
+            }
+            Stepper(value: $run.options.resizeHeight, in: 1...4096, step: 64) {
+                Text(L10n.f("Height: %lld px", run.options.resizeHeight))
+            }
         case .rotateImage:
-            Picker("Angle", selection: $options.rotationDegrees) {
+            Picker(selection: $run.options.rotationDegrees) {
                 ForEach([90, 180, 270], id: \.self) { Text("\($0)°").tag($0) }
+            } label: {
+                Text(L10n.s("Angle"))
             }
             .pickerStyle(.segmented)
         case .trimVideo:
-            Stepper("Start: \(options.trimStart, specifier: "%.1f") s", value: $options.trimStart,
-                    in: 0...86_400, step: 0.5)
-            Stepper("End: \(options.trimEnd, specifier: "%.1f") s", value: $options.trimEnd,
-                    in: 0...86_400, step: 0.5)
+            Stepper(value: $run.options.trimStart, in: 0...86_400, step: 0.5) {
+                Text(L10n.f("Start: %.1f s", run.options.trimStart))
+            }
+            Stepper(value: $run.options.trimEnd, in: 0...86_400, step: 0.5) {
+                Text(L10n.f("End: %.1f s", run.options.trimEnd))
+            }
         case .makeGIF:
-            Stepper("Frame: \(options.gifFrameDuration, specifier: "%.2f") s", value: $options.gifFrameDuration,
-                    in: 0.02...2.0, step: 0.02)
+            Stepper(value: $run.options.gifFrameDuration, in: 0.02...2.0, step: 0.02) {
+                Text(L10n.f("Frame: %.2f s", run.options.gifFrameDuration))
+            }
         case .splitPDF:
-            TextField("Pages, e.g. 1-3, 5", text: $options.pageRanges)
+            TextField(L10n.s("Pages, e.g. 1-3, 5"), text: $run.options.pageRanges)
                 .textFieldStyle(.roundedBorder)
         default:
             EmptyView()
@@ -190,10 +196,16 @@ struct TransformSheet: View {
 
     private var running: some View {
         VStack(spacing: 12) {
-            ProgressView()
-                .progressViewStyle(.circular)
-                .controlSize(.large)
-            Text("Working on your files…")
+            if let fraction = run.progress?.fraction {
+                ProgressView(value: fraction)
+                    .progressViewStyle(.linear)
+                    .frame(width: 220)
+            } else {
+                ProgressView()
+                    .progressViewStyle(.circular)
+                    .controlSize(.large)
+            }
+            Text(L10n.s("Working on your files…"))
                 .font(DroppyUI.font(11))
                 .foregroundStyle(DroppyUI.textSecondary)
         }
@@ -204,7 +216,7 @@ struct TransformSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 7) {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(DroppyUI.mint)
-                Text("Done").font(DroppyUI.display(15, .semibold))
+                Text(L10n.s("Done")).font(DroppyUI.display(15, .semibold))
             }
             .foregroundStyle(DroppyUI.text)
             if let note = result.note {
@@ -228,7 +240,7 @@ struct TransformSheet: View {
                 .buttonStyle(DroppyPressStyle())
             }
             Spacer(minLength: 0)
-            Button("Done") { onClose?() }
+            Button(L10n.s("Done")) { onClose?() }
                 .buttonStyle(DroppyButtonStyle(kind: .primary, compact: true))
                 .frame(maxWidth: .infinity)
         }
@@ -244,7 +256,7 @@ struct TransformSheet: View {
                 .font(DroppyUI.font(11))
                 .foregroundStyle(DroppyUI.textSecondary)
                 .multilineTextAlignment(.center)
-            Button("Try again") { phase = .idle }.buttonStyle(DroppyPressStyle())
+            Button(L10n.s("Try again")) { run.reset() }.buttonStyle(DroppyPressStyle())
         }
         .frame(maxWidth: .infinity, minHeight: 240)
     }
@@ -252,7 +264,7 @@ struct TransformSheet: View {
     private var keepOriginals: some View {
         HStack(spacing: 6) {
             Image(systemName: "lock.shield").foregroundStyle(DroppyUI.mint)
-            Text("Keep originals — every result gets a new name. Your input files are never changed.")
+            Text(L10n.s("Keep originals — every result gets a new name. Your input files are never changed."))
                 .font(DroppyUI.font(10))
                 .foregroundStyle(DroppyUI.textSecondary)
         }
@@ -263,26 +275,7 @@ struct TransformSheet: View {
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
-        panel.prompt = "Choose"
+        panel.prompt = L10n.s("Choose")
         if panel.runModal() == .OK { destination = panel.url }
-    }
-
-    private func run(_ kind: TransformKind) {
-        var resolved = options
-        resolved.folder = usesCustomFolder ? destination : nil
-        phase = .running
-        Task {
-            do {
-                let result = try await TransformRunner.run(kind, on: urls, options: resolved)
-                onMain {
-                    phase = .done(result)
-                    LiveActivityCenter.shared.announce(
-                        "Transform finished", symbol: "wand.and.stars", tint: "#34D399"
-                    )
-                }
-            } catch {
-                onMain { phase = .failed(error.localizedDescription) }
-            }
-        }
     }
 }
