@@ -93,7 +93,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
         case .clipboard: "locations appearance layout type filters titles source animation tags favorite auto-focus history limit entries pinned duplicates import privacy passwords excluded"
         case .lockScreen: "high alert artwork now playing edge sliders volume brightness screensaver awake widget backgrounds timer status"
         case .shortcuts: "shelf basket clipboard keyboard shortcuts"
-        case .liveActivities: "volume brightness battery file tray caps lock recording airpods headphones internet vpn wi-fi drives agents external displays physical notch fullscreen media"
+        case .liveActivities: "volume brightness battery file tray caps lock recording airpods headphones internet vpn wi-fi drives agents external displays physical notch fullscreen media meetings call controls"
         case .about: "version update channel privacy tracking data troubleshooting export import reset changelog introduction"
         case .audioControl: "volumes paused apps system sounds curve reset"
         case .converter: "files convert"

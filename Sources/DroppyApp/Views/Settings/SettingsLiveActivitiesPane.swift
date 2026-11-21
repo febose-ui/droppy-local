@@ -46,6 +46,12 @@ struct LiveActivitiesPane: View {
                 }
             }
             .padding(.top, 30)
+            SSection(title: L10n.s("Meetings"), subtitle: L10n.s("Shown while a call is open.")) {
+                SCard {
+                    SToggleRow(L10n.s("Meeting controls"), key: CallSettings.controlsEnabledKey, on: false,
+                               help: L10n.s("Show mute, camera, share and leave on the call card. Each click sends the meeting app's own shortcut; Accessibility is only asked for then."))
+                }
+            }
             SSection(title: "Agents") {
                 SCard {
                     SToggleRow("Show agent menu bar item", key: AgentMenuBarItem.enabledKey, on: true)

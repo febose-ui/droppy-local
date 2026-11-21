@@ -423,6 +423,7 @@ struct IslandClipboardView: View {
                 Button("Quick Look") { FilePreviewWindow.shared.show(URL(fileURLWithPath: item.text)) }
             }
             ShareLink(items: item.fileURLs) { Label("Share…", systemImage: "square.and.arrow.up") }
+            Button(L10n.s("Share with Droppy…")) { SharePanelController.shared.show(urls: item.fileURLs) }
             if NearbyShare.canShare(item.fileURLs) {
                 Button("Nearby share") { _ = NearbyShare.share(item.fileURLs) }
             }

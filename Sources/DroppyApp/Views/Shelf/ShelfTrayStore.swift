@@ -78,6 +78,9 @@ final class ShelfTrayStore: ObservableObject {
 
     private let defaults: UserDefaults
     private let key: String
+    /// The island tray's own list. Every other store — a Basket slot or the
+    /// transient floating view — must not sync or mirror into it.
+    nonisolated static let mainTrayKey = "shelf.tray.v1"
     static let retentionKey = "settings.shelf.retention"
     /// Off by default. Shares saved paths and pins with a second tray store.
     static let traySyncKey = "settings.shelf.traySync"
@@ -85,6 +88,16 @@ final class ShelfTrayStore: ObservableObject {
     static let floatingCopiesFolderName = "FloatingTrayCopies"
     /// A second store can never grow this one past this many entries.
     nonisolated static let syncLimit = 200
+
+    /// Called after any persisted mutation: items, folders or pins. The
+    /// Basket uses it to republish the floating tray; the floating view
+    /// itself never sets it, so publishing cannot recurse.
+    var onPersistedChange: (() -> Void)?
+
+    /// Only the island tray mirrors its own mutations into the floating list,
+    /// so a removal or unpin there is not resurrected by the next union.
+    /// Basket slots publish through `publishFloatingTray` instead.
+    private var mirrorsToFloatingTray = false
 
     static func pinnedFoldersKey(forStore key: String) -> String { key + ".pinnedFolders" }
     static func foldersKey(forStore key: String) -> String { key + ".folders" }
@@ -101,7 +114,7 @@ final class ShelfTrayStore: ObservableObject {
     /// The main shelf tray, for background producers such as tracked folders.
     static let main = ShelfTrayStore()
 
-    init(defaults: UserDefaults = .droppy, copiesFolder: URL? = nil, key: String = "shelf.tray.v1", copiesFolderName: String = "TrayCopies",
+    init(defaults: UserDefaults = .droppy, copiesFolder: URL? = nil, key: String = ShelfTrayStore.mainTrayKey, copiesFolderName: String = "TrayCopies",
          copyFiles: @escaping @Sendable ([URL], URL, Date) async -> [Item] = { await ShelfTrayStore.copyFiles($0, to: $1, now: $2) },
          syncOnLoad: Bool = true) {
         self.copyFiles = copyFiles
@@ -124,6 +137,7 @@ final class ShelfTrayStore: ObservableObject {
         prune()
         sweepOrphanedCopies()
         if syncOnLoad { syncWithFloatingTray() }
+        mirrorsToFloatingTray = syncOnLoad && key == Self.mainTrayKey
     }
 
     /// Keyed like the preferences that list the copies. Launch sweeps anything
@@ -157,6 +171,18 @@ final class ShelfTrayStore: ObservableObject {
         }
         guard !plain.isEmpty else { return }
         addFiles(plain, now: now)
+    }
+
+    /// Files dropped onto a folder's header join that group. A directory
+    /// still becomes its own folder — nesting inside another is not what a
+    /// drop means. A group removed between drop and load gets loose files.
+    func add(_ urls: [URL], intoFolder folderID: String, now: Date = Date()) {
+        var plain: [URL] = []
+        for url in urls {
+            if Self.isDirectory(url) { addFolder(url, now: now) } else { plain.append(url) }
+        }
+        guard !plain.isEmpty else { return }
+        addFiles(plain, now: now, folderID: folders.contains { $0.id == folderID } ? folderID : nil)
     }
 
     private func addFiles(_ urls: [URL], now: Date, folderID: String? = nil, pinned: Bool = false) {
@@ -259,6 +285,18 @@ final class ShelfTrayStore: ObservableObject {
         }
     }
 
+    /// The same drop aimed at a folder group: its files land inside it.
+    @discardableResult
+    func accept(_ providers: [NSItemProvider], intoFolder folderID: String) -> Bool {
+        let files = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !files.isEmpty else { return false }
+        ValidationRecorder.event("drop-accepted", fields: ["store": key, "providers": String(files.count), "folder": folderID])
+        return files.loadFileURLs { [weak self] urls in
+            for _ in urls { ValidationRecorder.event("drop-loaded") }
+            self?.add(urls, intoFolder: folderID)
+        }
+    }
+
     /// Failed placeholders are not real entries; they leave a source retryable.
     private var knownSources: Set<String> {
         Set(items.filter { !$0.copyFailed }.map { $0.source ?? $0.path })
@@ -295,8 +333,14 @@ final class ShelfTrayStore: ObservableObject {
     }
 
     func clear() {
+        clear(deleteCopies: true)
+    }
+
+    /// `deleteCopies: false` keeps private copies on disk for the receiving
+    /// app to read; the next launch's orphan sweep reclaims them.
+    private func clear(deleteCopies: Bool) {
         copyGeneration = UUID()
-        items.forEach(deleteCopy)
+        if deleteCopies { items.forEach(deleteCopy) }
         items.removeAll()
         save()
     }
@@ -308,10 +352,12 @@ final class ShelfTrayStore: ObservableObject {
     }
 
     /// With clear-after-drop on, a copy/move the app dragged out empties this
-    /// slot. Cancelled or generic drags leave everything in place.
+    /// slot. Cancelled or generic drags leave everything in place. The private
+    /// copies stay on disk: the destination may not have read them yet, and
+    /// the next launch's orphan sweep deletes them instead.
     func clearAfterDelivery(_ operation: NSDragOperation) {
         guard clearAfterDrop, Self.deliveryClearsSlot(operation) else { return }
-        clear()
+        clear(deleteCopies: false)
     }
 
     /// Files a "Drag all" session carries: distinct by path, still on disk,
@@ -348,8 +394,12 @@ final class ShelfTrayStore: ObservableObject {
         let folder = copiesFolder
         let inUse = Set(items.filter { $0.source != nil }.map { $0.url.deletingLastPathComponent().lastPathComponent })
         startupSweep = Task.detached(priority: .background) {
-            let existing = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-            for entry in existing where !inUse.contains(entry.lastPathComponent) {
+            // Names, not URLs: contentsOfDirectory may hand back entries that
+            // resolve through symlinks, so each sweep target is rebuilt under
+            // the configured folder before `ownedCopyDirectory` checks it.
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+            for name in names where !inUse.contains(name) {
+                let entry = folder.appendingPathComponent(name, isDirectory: true)
                 guard Self.ownedCopyDirectory(for: entry.appendingPathComponent("unused"), in: folder) != nil else { continue }
                 try? FileManager.default.removeItem(at: entry)
             }
@@ -464,9 +514,10 @@ final class ShelfTrayStore: ObservableObject {
 
     /// Snapshot sync with the second store. Only saved paths, folder groups and
     /// pins travel — a live drag or a later removal in one store is not seen by
-    /// the other until this runs again. Off unless `traySyncKey` is enabled.
+    /// the other until this runs again. Off unless `traySyncKey` is enabled,
+    /// and only the island tray itself participates: a Basket slot never joins.
     func syncWithFloatingTray(limit: Int = ShelfTrayStore.syncLimit) {
-        guard defaults.bool(forKey: Self.traySyncKey) else { return }
+        guard key == Self.mainTrayKey, defaults.bool(forKey: Self.traySyncKey) else { return }
         let floating = ShelfTrayStore(defaults: defaults, key: Self.floatingTrayKey,
                                       copiesFolderName: Self.floatingCopiesFolderName,
                                       copyFiles: copyFiles, syncOnLoad: false)
@@ -490,10 +541,11 @@ final class ShelfTrayStore: ObservableObject {
 
     func prune(now: Date = Date()) {
         let kept = items.filter { item in
+            // A pin outlives retention, not a missing file.
+            guard FileManager.default.fileExists(atPath: item.path) else { return false }
             // Pinned files and files inside a pinned folder outlive retention,
             // and their private copies are left on disk as well.
             if item.pinned || isUnderPinnedFolder(item.path) { return true }
-            guard FileManager.default.fileExists(atPath: item.path) else { return false }
             guard let retention else { return true }
             return now.timeIntervalSince(item.added) < retention
         }
@@ -504,20 +556,73 @@ final class ShelfTrayStore: ObservableObject {
     }
 
     private func save() {
-        if let data = try? JSONEncoder().encode(items) {
-            defaults.set(data, forKey: key)
-        }
+        persist(items, forKey: key, floatingKey: Self.floatingTrayKey)
     }
 
     private func saveFolders() {
-        if let data = try? JSONEncoder().encode(folders) {
-            defaults.set(data, forKey: foldersKey)
-        }
+        persist(folders, forKey: foldersKey, floatingKey: Self.foldersKey(forStore: Self.floatingTrayKey))
     }
 
     private func savePinnedFolders() {
-        if let data = try? JSONEncoder().encode(pinnedFolders) {
-            defaults.set(data, forKey: pinnedFoldersKey)
+        persist(pinnedFolders, forKey: pinnedFoldersKey, floatingKey: Self.pinnedFoldersKey(forStore: Self.floatingTrayKey))
+    }
+
+    /// The mirroring island tray writes each mutation into the floating list
+    /// as well, so a removal or unpin survives the next union instead of being
+    /// resurrected from a stale copy.
+    private func persist(_ value: some Encodable, forKey ownKey: String, floatingKey: String) {
+        guard let data = try? JSONEncoder().encode(value) else { return }
+        defaults.set(data, forKey: ownKey)
+        if mirrorsToFloatingTray, defaults.bool(forKey: Self.traySyncKey) {
+            defaults.set(data, forKey: floatingKey)
         }
+        onPersistedChange?()
+    }
+
+    /// Rewrites the shared floating-tray keys as the union of the given
+    /// stores — the Basket publishes what its slots hold so the island tray
+    /// can union it in. Returns false (and writes nothing) while the
+    /// "Sync floating tray" switch is off.
+    @discardableResult
+    static func publishFloatingTray(from stores: [ShelfTrayStore], in defaults: UserDefaults) -> Bool {
+        guard defaults.bool(forKey: traySyncKey) else { return false }
+        var items: [Item] = []
+        var folders: [Folder] = []
+        var pins: [String] = []
+        for store in stores {
+            items = union(items, store.items)
+            folders = unionFolders(folders, store.folders)
+            pins = unionPaths(pins, store.pinnedFolders)
+        }
+        if let data = try? JSONEncoder().encode(items) { defaults.set(data, forKey: floatingTrayKey) }
+        if let data = try? JSONEncoder().encode(folders) { defaults.set(data, forKey: foldersKey(forStore: floatingTrayKey)) }
+        if let data = try? JSONEncoder().encode(pins) { defaults.set(data, forKey: pinnedFoldersKey(forStore: floatingTrayKey)) }
+        return true
+    }
+}
+
+/// The tray surface's folder layout: a section per folder with its members,
+/// then the loose files. Pure so the view and its tests share the grouping.
+enum TrayFolderGrouping {
+    struct Section: Identifiable, Equatable {
+        /// `nil` marks the loose-files section, which always renders last.
+        let folder: ShelfTrayStore.Folder?
+        let items: [ShelfTrayStore.Item]
+        var id: String { folder?.id ?? "loose" }
+    }
+
+    static func sections(folders: [ShelfTrayStore.Folder], items: [ShelfTrayStore.Item]) -> [Section] {
+        var result: [Section] = []
+        for folder in folders {
+            let members = ShelfTrayStore.members(inFolder: folder.id, from: items)
+            // An emptied group leaves no header to drop onto; the folder row
+            // itself stays in `folders` until it is removed or gains members.
+            guard !members.isEmpty else { continue }
+            result.append(Section(folder: folder, items: members))
+        }
+        let grouped = Set(folders.map(\.id))
+        let loose = items.filter { $0.folderID.map { !grouped.contains($0) } ?? true }
+        if !loose.isEmpty { result.append(Section(folder: nil, items: loose)) }
+        return result
     }
 }

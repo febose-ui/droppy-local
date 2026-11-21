@@ -47,9 +47,7 @@ struct IntegrationsPane: View {
                         }
                     }
                 }
-                Text("The server binds only to 127.0.0.1 and accepts a request only with this token. "
-                     + "Every tool that changes something — adding tray files, copying a clip or starting a timer — "
-                     + "waits for your approval in the notch. Reads need no approval. The token stays in memory and is never logged.")
+                Text(L10n.s("The server binds only to 127.0.0.1 and accepts a request only with this token. Every tool that changes something — adding tray files, copying a clip or starting a timer — waits for your approval in a small floating panel on screen. Reads need no approval. The token stays in memory and is never logged."))
                     .font(.system(size: 11))
                     .foregroundStyle(SettingsMetrics.secondary)
                     .fixedSize(horizontal: false, vertical: true)

@@ -136,13 +136,14 @@ final class SettingsWiringTests: XCTestCase {
         }
     }
 
-    /// The three features left open by the previous session have no reader in
+    /// The two features left open by the previous session have no reader in
     /// this build. They must be labelled "Coming later", never shown as working.
-    func testComingLaterCoversOnlyTheThreeUnbuiltFeatures() {
+    /// Wi-Fi network names are implemented (WifiReader + LiveActivityCenter),
+    /// so the feature left the Coming-later list.
+    func testComingLaterCoversOnlyTheTwoUnbuiltFeatures() {
         XCTAssertEqual(ComingLater.routesWithInertControls, [.lockScreen, .audioControl])
         XCTAssertNotNil(ComingLater.notice(for: .lockScreen))
         XCTAssertNotNil(ComingLater.notice(for: .audioControl))
-        XCTAssertFalse(ComingLater.wifiNetworkNames.detail.isEmpty)
         // Every other page is still treated as a real, working feature.
         for page in SettingsRoute.allCases where !ComingLater.routesWithInertControls.contains(page) {
             XCTAssertNil(ComingLater.notice(for: page), "\(page) should not be marked Coming later")
@@ -152,7 +153,7 @@ final class SettingsWiringTests: XCTestCase {
     /// The note must explain what's missing and say it isn't in this build, so
     /// the owner is never left thinking a switch does something it doesn't.
     func testComingLaterCopyNamesTheMissingAPIAndSaysItIsNotInThisBuild() {
-        let notices = [ComingLater.lockScreen, ComingLater.audioControl, ComingLater.wifiNetworkNames]
+        let notices = [ComingLater.lockScreen, ComingLater.audioControl]
         for notice in notices {
             XCTAssertEqual(notice.title, "Coming later")
             XCTAssertTrue(notice.detail.localizedCaseInsensitiveContains("build"), "\(notice.title)")
@@ -160,8 +161,82 @@ final class SettingsWiringTests: XCTestCase {
         }
         XCTAssertTrue(ComingLater.lockScreen.detail.contains("SkyLight"))
         XCTAssertTrue(ComingLater.audioControl.detail.localizedCaseInsensitiveContains("process taps"))
-        XCTAssertTrue(ComingLater.wifiNetworkNames.detail.localizedCaseInsensitiveContains("Location"))
-        // The Wi-Fi on/off alert is real and is not taken away by this note.
-        XCTAssertTrue(ComingLater.wifiNetworkNames.detail.contains("still works"))
+    }
+
+    /// The toolbar filter's All / Assigned / Unassigned choice reads a real
+    /// shared key and actually filters the shortcuts list.
+    func testShortcutListFilterDrivesTheSameKeyTheToolbarWrites() {
+        XCTAssertEqual(ShortcutListFilter.key, "settings.shortcuts.filter")
+        XCTAssertTrue(ShortcutListFilter.matches("All", assigned: true))
+        XCTAssertTrue(ShortcutListFilter.matches("All", assigned: false))
+        XCTAssertTrue(ShortcutListFilter.matches("Assigned", assigned: true))
+        XCTAssertFalse(ShortcutListFilter.matches("Assigned", assigned: false))
+        XCTAssertFalse(ShortcutListFilter.matches("Unassigned", assigned: true))
+        XCTAssertTrue(ShortcutListFilter.matches("Unassigned", assigned: false))
+        // Anything unknown fails open to the full list, never a blank pane.
+        XCTAssertTrue(ShortcutListFilter.matches("garbage", assigned: false))
+    }
+
+    /// The Meetings switch in Live Activities is the exact key
+    /// CallControlExecutor consults before sending a keystroke.
+    func testMeetingsControlsToggleIsTheGateTheExecutorReads() {
+        XCTAssertEqual(CallSettings.controlsEnabledKey, "settings.meetings.controls")
+        XCTAssertEqual(SettingsKey.storageKey(CallSettings.controlsEnabledKey), CallSettings.controlsEnabledKey)
+        XCTAssertFalse(CallSettings.controlsEnabled(defaults), "off by default")
+        CallSettings.setControlsEnabled(true, defaults)
+        XCTAssertTrue(CallSettings.controlsEnabled(defaults))
+    }
+
+    /// Every permission-free parity droplet is a store toggle that writes its
+    /// own settings key; droplets that need consent keep the pane's
+    /// explain-then-ask flow.
+    func testStoreRowsToggleEveryPermissionFreeDroplet() {
+        func availability(_ name: String) -> DropletItem.Availability? {
+            DropletCatalog.all.first { $0.name == name }?.availability
+        }
+        for name in ["Timer", "Calculator", "Cleaner", "Batteries", "Teleprompter", "Obsidian", "Ring", "Emoji Picker", "Breather"] {
+            guard case .toggle(let key, _)? = availability(name) else {
+                XCTFail("\(name) should install by toggling its own settings key")
+                continue
+            }
+            XCTAssertTrue(key.hasPrefix("settings.droplet.") || key == LyricsService.enabledKey,
+                          "\(name) must write a real enable key, got \(key)")
+        }
+        // Translate toggles where the OS offers it, and is an honest
+        // Coming-later row on macOS 14.
+        switch availability("Translate") {
+        case .toggle(let key, _): XCTAssertEqual(key, DropletKeys.translate)
+        case .comingLater(let reason):
+            XCTAssertTrue(reason.contains("macOS 15"), reason)
+        default: XCTFail("Translate must be a toggle or a Coming-later row")
+        }
+        // Droplets that ask a permission keep the consent pane.
+        for name in ["Weather", "Window Snap", "Voice Transcribe", "Camera", "Element Capture"] {
+            XCTAssertEqual(availability(name), .pane(.dropletsParity), name)
+        }
+    }
+
+    /// The Kaset YouTube Music row says why it cannot work instead of the bare
+    /// "Not in this build".
+    func testYouTubeMusicRowCarriesTheRealReason() {
+        let item = DropletCatalog.all.first { $0.name == "Kaset YouTube Music" }
+        guard case .comingLater(let reason)? = item?.availability else {
+            XCTFail("Kaset YouTube Music should be a Coming-later row")
+            return
+        }
+        XCTAssertEqual(reason, MediaSourceSupport.youTubeMusicNote)
+        XCTAssertTrue(reason.hasPrefix("Coming later"))
+    }
+
+    /// A store toggle writes the key and notifies exactly that key — the same
+    /// wiring the parity pane's consent path uses.
+    func testStoreInstallWritesTheKeyAndNotifiesIt() {
+        var notified: [String] = []
+        DropletStoreInstall.set(true, for: DropletKeys.timer, in: defaults) { notified.append($0) }
+        XCTAssertTrue(defaults.bool(forKey: DropletKeys.timer))
+        XCTAssertEqual(notified, [DropletKeys.timer])
+        DropletStoreInstall.set(false, for: DropletKeys.timer, in: defaults) { notified.append($0) }
+        XCTAssertFalse(defaults.bool(forKey: DropletKeys.timer))
+        XCTAssertEqual(notified, [DropletKeys.timer, DropletKeys.timer])
     }
 }

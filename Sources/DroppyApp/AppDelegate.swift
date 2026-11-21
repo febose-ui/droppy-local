@@ -159,6 +159,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         MCPServer.shared.startIfEnabled()
+        // A client driving the app over pipes opts in once, at launch:
+        // `--mcp-stdio` or `DROPPY_MCP_STDIO=1`. The flag itself is the opt-in,
+        // so this starts even while the Settings switch is off.
+        if MCPServer.stdioRequested(arguments: CommandLine.arguments,
+                                    environment: ProcessInfo.processInfo.environment) {
+            MCPServer.shared.startStdioSession()
+        }
         // Pulse is opt-in: start() only registers its global key when the owner
         // has turned it on in Settings. It never prompts for Accessibility.
         LauncherCenter.shared.start()

@@ -21,11 +21,6 @@ enum ComingLater {
         detail: "Per-app volume sliders need Core Audio process taps that this build doesn't create. Only the system output can be changed today; these controls don't set any app's volume yet."
     )
 
-    static let wifiNetworkNames = Notice(
-        title: "Coming later",
-        detail: "Reading the current network's name needs Location access and a reader this build doesn't have yet. The Wi-Fi on/off alert above still works; only the network name is missing."
-    )
-
     /// The pages whose on-screen controls are inert until the feature ships.
     static let routesWithInertControls: Set<SettingsRoute> = [.lockScreen, .audioControl]
 
