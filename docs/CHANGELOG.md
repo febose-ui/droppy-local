@@ -2,6 +2,12 @@
 
 ## 2026-11-21 — commercial parity program
 
+### Area 5 — Live activities
+
+- The closed notch can now show a landed download (file, size, destination), paired-device battery levels from public IOKit, a screen-recording indicator, and the Wi-Fi network name — each an opt-in switch in Settings › Live Activities. Wi-Fi asks for Location only when you turn it on, and says "Location access needed" if access is denied. Recording detection uses public signals and never offers to stop another app's capture.
+- Keyboard-backlight brightness is marked "Coming later" because macOS does not expose it through a public API — there is no dead switch.
+- Several activities now share the notch: one primary card plus up to three compact side pills.
+
 ### Area 4 — Tray upgrades
 
 - Tray items can be pinned so retention never clears them (their protected copies stay too), and folders can be created, gathered into and pinned. Dropping a folder registers it as pinned and adds only its settled files.

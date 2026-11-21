@@ -65,12 +65,12 @@ Baseline for the ≤10 % regression gate (from `docs/CHANGELOG.md`, 2026-11-20, 
 
 | Item | Status | Files touched | Final status |
 | --- | --- | --- | --- |
-| Download-landed card (file, size, destination) | MISSING | `Services/LiveActivityCenter.swift`, new `Services/DownloadObserver.swift` | |
-| AirPods / Bluetooth battery ring (public IOBluetooth / IOKit only) | PARTIAL (BT audio exists, no battery) | new `Services/BluetoothBattery.swift`, `LiveActivityCenter.swift` | |
-| Keyboard-brightness HUD | LATER — public brightness readout is unavailable; only private APIs work, so it will be marked Coming later with that reason | new `Services/BrightnessReader.swift` (labelled), `LiveActivityCenter.swift` | |
-| Screen-recording indicator card with stop control where public API allows | MISSING | new `Services/RecordingIndicator.swift`, `LiveActivityCenter.swift` | |
-| Wi-Fi network name (Location permission; honest if denied) | MISSING | new `Services/WifiReader.swift`, `LiveActivityCenter.swift`, Settings permission prompt | |
-| Multi-activity layout: primary seat + side pills | PARTIAL | `Views/IslandCompactPill.swift`, `LiveActivityCenter.swift` | |
+| Download-landed card (file, size, destination) | MISSING | `Services/LiveActivityCenter.swift`, new `Services/DownloadObserver.swift` | **DONE** · PR #27 |
+| AirPods / Bluetooth battery ring (public IOBluetooth / IOKit only) | PARTIAL (BT audio exists, no battery) | new `Services/BluetoothBattery.swift`, `LiveActivityCenter.swift` | **DONE** · PR #27 (public IOKit only) |
+| Keyboard-brightness HUD | LATER — public brightness readout is unavailable; only private APIs work, so it will be marked Coming later with that reason | new `Services/BrightnessReader.swift` (labelled), `LiveActivityCenter.swift` | **LATER** · PR #27 — "Coming later: macOS does not expose keyboard backlight brightness publicly" |
+| Screen-recording indicator card with stop control where public API allows | MISSING | new `Services/RecordingIndicator.swift`, `LiveActivityCenter.swift` | **DONE** · PR #27 (public detection; no cross-app stop claimed) |
+| Wi-Fi network name (Location permission; honest if denied) | MISSING | new `Services/WifiReader.swift`, `LiveActivityCenter.swift`, Settings permission prompt | **DONE** · PR #27 (Location usage key added) |
+| Multi-activity layout: primary seat + side pills | PARTIAL | `Views/IslandCompactPill.swift`, `LiveActivityCenter.swift` | **DONE** · PR #27 |
 
 ## Area 6 — Command Center
 

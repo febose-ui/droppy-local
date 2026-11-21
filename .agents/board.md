@@ -49,6 +49,11 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 
 ## Handoff log
 
+### 2026-11-21 — Lead: area 5 merged (PR #27)
+- `be2db84` → PR #27 (merged locally; Actions blocked by billing). Opt-in download/Bluetooth/recording/Wi-Fi activities, primary + side-pill rail, 10 new tests, `NSLocationWhenInUseUsageDescription` added.
+- Lead fixes: missing `SystemConfiguration.CaptiveNetwork` import, iOS-only `authorizedWhenInUse` and changed `CNCopySupportedInterfaces` return type in the Wi-Fi reader; and a regression where the new priority queue stopped a second same-poll approval from becoming `current` — `current` is now the just-posted activity while the rail keeps its priority order. No test skipped/deleted/loosened.
+- Debug and release **498 tests, 1 skipped, 0 failures** each; bundle + strict signature + `git diff --check` pass.
+
 ### 2026-11-21 — Lead: area 4 merged (PR #26)
 - `ccfaf2f` → PR #26 (merged locally; Actions blocked by billing). Tray pinning/folders/retention/opt-in sync/tracked-folder feed, 8 new tests.
 - Lead fix: the subagent added `onTrayFiles` as a second closure parameter to `TrackedFolders.init`, which made existing trailing closures bind to it instead of `onFiles` and broke 3 pre-existing tests. Reordered so `onFiles` stays last; no test skipped/deleted/loosened.
