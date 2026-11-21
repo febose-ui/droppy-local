@@ -20,7 +20,7 @@ Final verification: debug and release **634 tests, 1 skipped, 0 failures** twice
 
 ### Program complete
 
-- All fourteen parity areas shipped, one PR each (#23–#40), and the release is installed. What to try: **⇧⌥D** opens the island and its editable Home (Edit); **⇧⌥Space** opens the Pulse launcher once enabled in Settings › Shortcuts; the menu-bar popup is now the Command Center tile board; Settings › Droplets lists fifteen local features; Settings › Integrations holds the opt-in local MCP server.
+- All fourteen parity areas shipped, one PR each (#23–#40), and the release is installed. What to try: **⌃⌥⌘D** opens the island and its editable Home (Edit); **⇧⌥Space** opens the Pulse launcher once enabled in Settings › Shortcuts; the menu-bar popup is now the Command Center tile board; Settings › Droplets lists fifteen local features; Settings › Integrations holds the opt-in local MCP server.
 - Final verification twice: **634 tests, 1 skipped, 0 failures** in debug and release, zero warnings; bundle + strict signature + `git diff --check`. Installed hash `d52a14fd751e`; the prior build is backed up in `backups/2026-11-21-final/`.
 - Island-open p95 2.61 ms opened / 5.48 ms committed (11-20: 11.66 / 25.68 ms), 28 MB idle footprint, 50 clean snapshots.
 - Things that stay "Coming later" are labelled in the UI with their reason: keyboard-backlight brightness (no public API), browser YouTube Music metadata (no public API), Spotify's true queue (needs an account), macOS 14 translation (needs macOS 15), hosted share links (no server/account), lock-screen widgets (private SkyLight), signed updates (needs a Developer ID), and full locale coverage beyond the shipped core strings.
@@ -155,7 +155,7 @@ See `docs/bug-hunt-2026-11-20.md` for repro steps, PR links and measurements.
 
 ### Diagnostics
 
-- A debug-only, opt-in trigger can time island opens along the same path the ⇧⌘D shortcut uses. In a scripted 50-open run the median open was 0.22 ms and the 95th percentile 0.41 ms (first open 97.6 ms); this measures main-thread response, not a visible frame.
+- A debug-only, opt-in trigger can time island opens along the same path the ⌃⌥⌘D shortcut uses. In a scripted 50-open run the median open was 0.22 ms and the 95th percentile 0.41 ms (first open 97.6 ms); this measures main-thread response, not a visible frame.
 - The opt-in stall sampler caught one startup stall (~0.96 s, one-off dyld/SwiftUI warm-up) and one compositing stall (~0.24 s); a short scripted probe window added no new stalls (647 main-loop turns before and after).
 
 ### Known limits
