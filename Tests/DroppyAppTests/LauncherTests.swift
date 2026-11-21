@@ -401,7 +401,8 @@ final class LauncherTests: XCTestCase {
         XCTAssertTrue(names.contains("quartz report beta.txt"))
         XCTAssertTrue(names.contains("quartz report nested.txt"))
         XCTAssertFalse(names.contains("unrelated.md"))
-        XCTAssertTrue(hits.allSatisfy { $0.path.hasPrefix(folder.path) })
+        let scopePath = folder.resolvingSymlinksInPath().path
+        XCTAssertTrue(hits.allSatisfy { $0.path.hasPrefix(scopePath) })
 
         // The walk itself is case- and diacritic-insensitive like the index.
         let walked = LauncherFileSearch.scanHits(in: [folder], matching: "QUARTZ")

@@ -325,7 +325,10 @@ final class LauncherFileSearch {
                       values.isRegularFile == true else { continue }
                 let name = url.lastPathComponent
                 guard LauncherRanking.normalize(name).contains(needle) else { continue }
-                hits.append(LauncherFileHit(name: name, path: url.path))
+                // Spotlight reports resolved paths (/private/var for a /var
+                // scope); the walk must spell hits the same way or the merge
+                // above dedups nothing and shows both.
+                hits.append(LauncherFileHit(name: name, path: url.resolvingSymlinksInPath().path))
                 guard hits.count < LauncherLimits.fileResults else { return hits }
             }
         }

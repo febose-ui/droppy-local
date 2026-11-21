@@ -32,7 +32,7 @@ final class LauncherHotKeyCenter {
     @discardableResult
     func registerDetailed(keyCode: Int, modifiers: Int, action: @escaping () -> Void) -> HotKeyRegistration {
         guard (0...127).contains(keyCode), let code = UInt32(exactly: keyCode),
-              let flags = UInt32(exactly: modifiers) else { return .failed(paramErr) }
+              let flags = UInt32(exactly: modifiers) else { return .failed(OSStatus(paramErr)) }
         installHandlerIfNeeded()
         let id = nextID
         var ref: EventHotKeyRef?
@@ -45,7 +45,7 @@ final class LauncherHotKeyCenter {
             &ref
         )
         guard status == noErr, let ref else {
-            return .of(status == noErr ? paramErr : status)
+            return .of(status == noErr ? OSStatus(paramErr) : status)
         }
         nextID += 1
         hotKeys.append(ref)

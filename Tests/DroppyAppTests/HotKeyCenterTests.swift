@@ -89,10 +89,10 @@ final class HotKeyCenterTests: XCTestCase {
 
     func testStatusMappingKeepsRealOSStatus() {
         XCTAssertEqual(HotKeyRegistration.of(noErr), .registered)
-        XCTAssertEqual(HotKeyRegistration.of(eventHotKeyExistsErr), .alreadyTaken)
-        XCTAssertEqual(HotKeyRegistration.of(eventHotKeyInvalidErr), .alreadyTaken)
+        XCTAssertEqual(HotKeyRegistration.of(OSStatus(eventHotKeyExistsErr)), .alreadyTaken)
+        XCTAssertEqual(HotKeyRegistration.of(OSStatus(eventHotKeyInvalidErr)), .alreadyTaken)
         XCTAssertEqual(HotKeyRegistration.of(-1), .failed(-1))
-        XCTAssertEqual(HotKeyRegistration.of(paramErr), .failed(paramErr))
+        XCTAssertEqual(HotKeyRegistration.of(OSStatus(paramErr)), .failed(OSStatus(paramErr)))
     }
 
     // MARK: - Proactive advisories
