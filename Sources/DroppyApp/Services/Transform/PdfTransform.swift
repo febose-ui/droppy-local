@@ -1,0 +1,132 @@
+import AppKit
+import Foundation
+import ImageIO
+import PDFKit
+import UniformTypeIdentifiers
+
+/// PDFKit-based merge, split and image re-encoding. Page-range parsing is
+/// pure so the sheet can validate input before running anything.
+enum PdfTransform {
+    /// Parses a 1-based, comma-separated page selection ("1-3,5,7-") into
+    /// 0-based page indices. Out-of-range and malformed parts are ignored.
+    static func parsePageRanges(_ string: String, pageCount: Int) -> IndexSet {
+        var result = IndexSet()
+        guard pageCount > 0 else { return result }
+        for component in string.split(separator: ",") {
+            let trimmed = component.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty else { continue }
+            let parts = trimmed.split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false)
+                .map { String($0).trimmingCharacters(in: .whitespaces) }
+            if parts.count == 1, let page = Int(parts[0]) {
+                insert(page, into: &result, pageCount: pageCount)
+            } else if parts.count == 2, let first = Int(parts[0]) {
+                let last = parts[1].isEmpty ? pageCount : Int(parts[1])
+                guard let last else { continue }
+                let low = min(first, last)
+                let high = max(first, last)
+                for page in low...high { insert(page, into: &result, pageCount: pageCount) }
+            }
+        }
+        return result
+    }
+
+    private static func insert(_ page: Int, into set: inout IndexSet, pageCount: Int) {
+        let index = page - 1
+        if index >= 0, index < pageCount { set.insert(index) }
+    }
+
+    private static func outputURL(named base: String, in parent: URL) -> URL {
+        var candidate = parent.appendingPathComponent(base).appendingPathExtension("pdf")
+        var number = 2
+        while FileManager.default.fileExists(atPath: candidate.path) {
+            candidate = parent.appendingPathComponent("\(base) \(number)").appendingPathExtension("pdf")
+            number += 1
+        }
+        return candidate
+    }
+
+    // MARK: Real work
+
+    @discardableResult
+    static func combine(_ urls: [URL], folder: URL?) async throws -> TransformResult {
+        try await Task.detached(priority: .userInitiated) {
+            let merged = PDFDocument()
+            for url in urls {
+                guard let document = PDFDocument(url: url) else { continue }
+                for index in 0..<document.pageCount {
+                    if let page = document.page(at: index) { merged.insert(page, at: merged.pageCount) }
+                }
+            }
+            guard merged.pageCount > 0 else { throw TransformError.unreadable }
+            let parent = folder ?? urls[0].deletingLastPathComponent()
+            let output = outputURL(named: "Merged", in: parent)
+            guard merged.write(to: output) else { throw TransformError.exportFailed }
+            return TransformResult.single(output, note: "\(merged.pageCount) pages")
+        }.value
+    }
+
+    @discardableResult
+    static func split(_ url: URL, ranges: String, folder: URL?) async throws -> TransformResult {
+        try await Task.detached(priority: .userInitiated) {
+            guard let document = PDFDocument(url: url) else { throw TransformError.unreadable }
+            let selection = parsePageRanges(ranges, pageCount: document.pageCount)
+            guard !selection.isEmpty else { throw TransformError.invalidRange }
+            let base = url.deletingPathExtension().lastPathComponent
+            let parent = folder ?? url.deletingLastPathComponent()
+            var outputs: [URL] = []
+            for index in selection {
+                guard let page = document.page(at: index) else { continue }
+                let single = PDFDocument()
+                single.insert(page, at: 0)
+                let output = outputURL(named: "\(base)-page\(index + 1)", in: parent)
+                guard single.write(to: output) else { continue }
+                outputs.append(output)
+            }
+            guard !outputs.isEmpty else { throw TransformError.exportFailed }
+            return TransformResult(outputs: outputs, note: "\(outputs.count) pages", removedFields: [])
+        }.value
+    }
+
+    private static func jpegData(_ image: CGImage, quality: CGFloat) -> Data? {
+        let buffer = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+            buffer, UTType.jpeg.identifier as CFString, 1, nil
+        ) else { return nil }
+        CGImageDestinationAddImage(
+            destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary
+        )
+        return CGImageDestinationFinalize(destination) ? buffer as Data : nil
+    }
+
+    /// Rasterises each page to a JPEG-backed page, which is the feasible way
+    /// to re-encode embedded images with the public PDFKit API. Text is not
+    /// preserved — the sheet says so in its note.
+    @discardableResult
+    static func compress(_ url: URL, quality: CGFloat = 0.7, folder: URL?) async throws -> TransformResult {
+        try await Task.detached(priority: .userInitiated) {
+            guard let document = PDFDocument(url: url) else { throw TransformError.unreadable }
+            let compact = PDFDocument()
+            let scale: CGFloat = 2
+            for index in 0..<document.pageCount {
+                guard let page = document.page(at: index) else { continue }
+                let bounds = page.bounds(for: .mediaBox)
+                let size = NSSize(
+                    width: max(1, bounds.width * scale),
+                    height: max(1, bounds.height * scale)
+                )
+                let thumbnail = page.thumbnail(of: size, for: .mediaBox)
+                guard let cg = thumbnail.cgImage(forProposedRect: nil, context: nil, hints: nil),
+                      let jpeg = jpegData(cg, quality: quality),
+                      let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
+                      let encoded = CGImageSourceCreateImageAtIndex(source, 0, nil),
+                      let newPage = PDFPage(image: NSImage(cgImage: encoded, size: size)) else { continue }
+                compact.insert(newPage, at: compact.pageCount)
+            }
+            guard compact.pageCount > 0 else { throw TransformError.exportFailed }
+            let parent = folder ?? url.deletingLastPathComponent()
+            let output = outputURL(named: "\(url.deletingPathExtension().lastPathComponent)-small", in: parent)
+            guard compact.write(to: output) else { throw TransformError.exportFailed }
+            return TransformResult.single(output, note: "Images re-encoded · text becomes an image")
+        }.value
+    }
+}

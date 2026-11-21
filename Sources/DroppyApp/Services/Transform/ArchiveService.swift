@@ -1,0 +1,185 @@
+import Foundation
+
+/// Detection and labelling for optional archive tools. 7z and RAR are not
+/// shipped with macOS, so those transforms are dimmed with a clear reason
+/// instead of being a dead switch.
+struct ArchiveTools: Sendable {
+    var hasSevenZip: Bool
+    var hasRAR: Bool
+
+    var comingLaterReason: String? {
+        ArchiveService.toolReason(hasSevenZip: hasSevenZip, hasRAR: hasRAR)
+    }
+
+    /// Looks in the usual Homebrew/system locations and on PATH. Cheap enough
+    /// to call from the sheet; no process is launched for a directory check.
+    static func detect() -> ArchiveTools {
+        ArchiveTools(
+            hasSevenZip: ArchiveService.findExecutable(anyOf: ["7z", "7za", "7zz"]) != nil,
+            hasRAR: ArchiveService.findExecutable(anyOf: ["unrar", "unar"]) != nil
+        )
+    }
+}
+
+/// Zip, unzip and tar through the system tools, always off the main actor.
+/// Outputs get fresh names and extractions go into a brand-new folder, so an
+/// input is never overwritten.
+enum ArchiveService {
+    static let zipExecutable = "/usr/bin/zip"
+    static let unzipExecutable = "/usr/bin/unzip"
+    static let tarExecutable = "/usr/bin/tar"
+    static let comingLaterLabel = "Coming later — install a 7z/RAR tool"
+
+    /// First executable of `names` found in the standard tool locations or on
+    /// PATH, including its full path so it can be run directly.
+    static func findExecutable(anyOf names: [String]) -> String? {
+        let fileManager = FileManager.default
+        let standard = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/opt/local/bin"]
+        let directories = standard + (ProcessInfo.processInfo.environment["PATH"]?
+            .split(separator: ":").map(String.init) ?? [])
+        for directory in directories {
+            for name in names {
+                let candidate = "\(directory)/\(name)"
+                if fileManager.isExecutableFile(atPath: candidate) { return candidate }
+            }
+        }
+        return nil
+    }
+
+    /// Pure: the label shown when no optional extractor is installed.
+    static func toolReason(hasSevenZip: Bool, hasRAR: Bool) -> String? {
+        (hasSevenZip || hasRAR) ? nil : comingLaterLabel
+    }
+
+    // MARK: Pure argument builders
+
+    /// Arguments for `zip -r -q -y <dest> <sources...>`; symlinks are stored,
+    /// not followed, and the destination is always a fresh path.
+    static func zipArguments(destination: URL, sources: [URL]) -> [String] {
+        ["-r", "-q", "-y", destination.path] + sources.map(\.path)
+    }
+
+    /// `-n` never overwrites an existing file, so a reused folder is safe.
+    static func unzipArguments(archive: URL, destination: URL) -> [String] {
+        ["-n", "-q", archive.path, "-d", destination.path]
+    }
+
+    static func tarCreateArguments(destination: URL, sources: [URL]) -> [String] {
+        ["-cf", destination.path] + sources.map(\.path)
+    }
+
+    static func tarExtractArguments(archive: URL, destination: URL) -> [String] {
+        ["-xf", archive.path, "-C", destination.path]
+    }
+
+    /// The folder an archive is unpacked into. The name comes from the
+    /// archive's last path component (without its extension), made unique.
+    static func extractDestination(for archive: URL, in folder: URL?) -> URL {
+        let parent = folder ?? archive.deletingLastPathComponent()
+        let base = archive.deletingPathExtension().lastPathComponent
+        return uniqueDirectory(named: base, in: parent)
+    }
+
+    /// A directory name that does not exist yet, numbered on collision.
+    static func uniqueDirectory(named base: String, in folder: URL) -> URL {
+        var candidate = folder.appendingPathComponent(base, isDirectory: true)
+        var number = 2
+        while FileManager.default.fileExists(atPath: candidate.path) {
+            candidate = folder.appendingPathComponent("\(base) \(number)", isDirectory: true)
+            number += 1
+        }
+        return candidate
+    }
+
+    /// A file path that does not exist yet, numbered on collision.
+    static func uniqueFile(named base: String, extension ext: String, in folder: URL) -> URL {
+        var candidate = folder.appendingPathComponent(base).appendingPathExtension(ext)
+        var number = 2
+        while FileManager.default.fileExists(atPath: candidate.path) {
+            candidate = folder.appendingPathComponent("\(base) \(number)").appendingPathExtension(ext)
+            number += 1
+        }
+        return candidate
+    }
+
+    // MARK: Execution
+
+    static func run(executable: String, arguments: [String]) async throws {
+        try await Task.detached(priority: .userInitiated) {
+            guard FileManager.default.isExecutableFile(atPath: executable) else {
+                throw TransformError.notAvailable(comingLaterLabel)
+            }
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: executable)
+            process.arguments = arguments
+            let errorPipe = Pipe()
+            process.standardError = errorPipe
+            try process.run()
+            process.waitUntilExit()
+            guard process.terminationStatus == 0 else {
+                let data = errorPipe.fileHandleForReading.readDataToEndOfFile()
+                let text = String(data: data, encoding: .utf8)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? "Unknown error"
+                throw TransformError.commandFailed(text.isEmpty ? "Unknown error" : text)
+            }
+        }.value
+    }
+
+    @discardableResult
+    static func zip(_ urls: [URL], folder: URL?) async throws -> TransformResult {
+        guard let first = urls.first else { throw TransformError.unreadable }
+        let parent = folder ?? first.deletingLastPathComponent()
+        let output = uniqueFile(named: "Archive", extension: "zip", in: parent)
+        try await run(executable: zipExecutable, arguments: zipArguments(destination: output, sources: urls))
+        return .single(output)
+    }
+
+    @discardableResult
+    static func tar(_ urls: [URL], folder: URL?) async throws -> TransformResult {
+        guard let first = urls.first else { throw TransformError.unreadable }
+        let parent = folder ?? first.deletingLastPathComponent()
+        let output = uniqueFile(named: "Archive", extension: "tar", in: parent)
+        try await run(executable: tarExecutable, arguments: tarCreateArguments(destination: output, sources: urls))
+        return .single(output)
+    }
+
+    /// Unpacks a zip into a fresh folder. Returns the folder so the result can
+    /// be revealed in Finder.
+    @discardableResult
+    static func unzip(_ archive: URL, into folder: URL?) async throws -> TransformResult {
+        let destination = extractDestination(for: archive, in: folder)
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        try await run(executable: unzipExecutable, arguments: unzipArguments(archive: archive, destination: destination))
+        return .single(destination)
+    }
+
+    /// Extracts a tar into a fresh folder.
+    @discardableResult
+    static func untar(_ archive: URL, into folder: URL?) async throws -> TransformResult {
+        let destination = extractDestination(for: archive, in: folder)
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        try await run(executable: tarExecutable, arguments: tarExtractArguments(archive: archive, destination: destination))
+        return .single(destination)
+    }
+
+    /// Uses whichever optional extractor is installed, into a fresh folder.
+    @discardableResult
+    static func extract7zRAR(_ archive: URL, into folder: URL?) async throws -> TransformResult {
+        guard let executable = findExecutable(anyOf: ["7z", "7za", "7zz", "unar", "unrar"]) else {
+            throw TransformError.notAvailable(comingLaterLabel)
+        }
+        let destination = extractDestination(for: archive, in: folder)
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        let name = (executable as NSString).lastPathComponent
+        let arguments: [String]
+        if name.hasPrefix("7z") {
+            arguments = ["x", "-y", "-o\(destination.path)", archive.path]
+        } else if name == "unar" {
+            arguments = ["-f", "-d", destination.path, archive.path]
+        } else {
+            arguments = ["x", "-y", archive.path, destination.path]
+        }
+        try await run(executable: executable, arguments: arguments)
+        return .single(destination)
+    }
+}

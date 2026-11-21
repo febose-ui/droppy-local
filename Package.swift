@@ -21,6 +21,8 @@ let package = Package(
                 .linkedFramework("IOKit"),
                 .linkedFramework("ServiceManagement"),
                 .linkedFramework("AVFoundation"),
+                .linkedFramework("CoreImage"),
+                .linkedFramework("CoreVideo"),
                 .linkedFramework("CoreLocation"),
                 .linkedFramework("ScreenCaptureKit"),
                 .linkedFramework("SystemConfiguration"),

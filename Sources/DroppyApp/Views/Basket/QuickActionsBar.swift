@@ -36,7 +36,9 @@ private struct QuickActionTile: View {
     var body: some View {
         Image(systemName: action.symbol)
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(.white)
+            // The transform tile opens a sheet rather than acting in place, so
+            // it carries the accent tint to set it apart from the other tiles.
+            .foregroundStyle(action == .transform ? DroppyUI.accent : .white)
             .frame(width: 42, height: 32)
             .background(.white.opacity(isTargeted ? 0.28 : 0), in: Capsule())
             .scaleEffect(isTargeted ? 1.08 : 1)

@@ -7,7 +7,7 @@ import Vision
 /// What a Quick Action tile does with the files dropped on it.
 enum QuickAction: String, CaseIterable, Identifiable {
     /// Raw value "tray" kept so tiles saved before the Tray was removed still load.
-    case clips = "tray", airDrop, convert, mail, messages, copy, ocr, reveal, trash
+    case clips = "tray", airDrop, convert, mail, messages, copy, ocr, reveal, trash, transform
 
     var id: String { rawValue }
 
@@ -22,6 +22,7 @@ enum QuickAction: String, CaseIterable, Identifiable {
         case .ocr: "Copy Text (OCR)"
         case .reveal: "Show in Finder"
         case .trash: "Move to Trash"
+        case .transform: "Transform…"
         }
     }
 
@@ -36,6 +37,7 @@ enum QuickAction: String, CaseIterable, Identifiable {
         case .ocr: "text.viewfinder"
         case .reveal: "folder.fill"
         case .trash: "trash.fill"
+        case .transform: "wand.and.stars"
         }
     }
 
@@ -74,6 +76,7 @@ enum FileActions {
         case .trash: NSWorkspace.shared.recycle(urls)
         case .convert: Task { await convert(urls) }
         case .ocr: Task { await copyText(from: urls) }
+        case .transform: TransformWindowController.shared.show(urls)
         }
     }
 
