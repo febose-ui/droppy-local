@@ -53,10 +53,29 @@ enum ArchiveService {
 
     // MARK: Pure argument builders
 
-    /// Arguments for `zip -r -q -y <dest> <sources...>`; symlinks are stored,
-    /// not followed, and the destination is always a fresh path.
-    static func zipArguments(destination: URL, sources: [URL]) -> [String] {
-        ["-r", "-q", "-y", destination.path] + sources.map(\.path)
+    /// Sources grouped by parent folder, in first-seen order. Archiving runs
+    /// from each parent with bare names, so an entry is stored as `a.png`
+    /// rather than under the full `Users/…` path it came from.
+    static func sourcesByParent(_ sources: [URL]) -> [(parent: URL, names: [String])] {
+        var groups: [(parent: URL, names: [String])] = []
+        for source in sources {
+            let parent = source.deletingLastPathComponent()
+            // "./" keeps a name that starts with "-" from reading as an option.
+            let name = "./" + source.lastPathComponent
+            if let index = groups.firstIndex(where: { $0.parent.path == parent.path }) {
+                groups[index].names.append(name)
+            } else {
+                groups.append((parent, [name]))
+            }
+        }
+        return groups
+    }
+
+    /// Arguments for `zip -r -q -y <dest> <names...>`, run from the names'
+    /// folder; symlinks are stored, not followed, and the destination is
+    /// always a fresh path.
+    static func zipArguments(destination: URL, names: [String]) -> [String] {
+        ["-r", "-q", "-y", destination.path] + names
     }
 
     /// `-n` never overwrites an existing file, so a reused folder is safe.
@@ -65,7 +84,9 @@ enum ArchiveService {
     }
 
     static func tarCreateArguments(destination: URL, sources: [URL]) -> [String] {
-        ["-cf", destination.path] + sources.map(\.path)
+        ["-cf", destination.path] + sourcesByParent(sources).flatMap { group in
+            ["-C", group.parent.path] + group.names
+        }
     }
 
     static func tarExtractArguments(archive: URL, destination: URL) -> [String] {
@@ -104,7 +125,7 @@ enum ArchiveService {
 
     // MARK: Execution
 
-    static func run(executable: String, arguments: [String]) async throws {
+    static func run(executable: String, arguments: [String], currentDirectory: URL? = nil) async throws {
         try await Task.detached(priority: .userInitiated) {
             guard FileManager.default.isExecutableFile(atPath: executable) else {
                 throw TransformError.notAvailable(comingLaterLabel)
@@ -112,12 +133,16 @@ enum ArchiveService {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: executable)
             process.arguments = arguments
+            process.currentDirectoryURL = currentDirectory
             let errorPipe = Pipe()
+            process.standardOutput = FileHandle.nullDevice
             process.standardError = errorPipe
             try process.run()
+            // Drained before waiting: a tool that fills the pipe would
+            // otherwise block on its write and never exit.
+            let data = errorPipe.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()
             guard process.terminationStatus == 0 else {
-                let data = errorPipe.fileHandleForReading.readDataToEndOfFile()
                 let text = String(data: data, encoding: .utf8)?
                     .trimmingCharacters(in: .whitespacesAndNewlines) ?? "Unknown error"
                 throw TransformError.commandFailed(text.isEmpty ? "Unknown error" : text)
@@ -130,7 +155,12 @@ enum ArchiveService {
         guard let first = urls.first else { throw TransformError.unreadable }
         let parent = folder ?? first.deletingLastPathComponent()
         let output = uniqueFile(named: "Archive", extension: "zip", in: parent)
-        try await run(executable: zipExecutable, arguments: zipArguments(destination: output, sources: urls))
+        // zip appends to an existing archive, so each folder gets its own run.
+        for group in sourcesByParent(urls) {
+            try await run(executable: zipExecutable,
+                          arguments: zipArguments(destination: output, names: group.names),
+                          currentDirectory: group.parent)
+        }
         return .single(output)
     }
 

@@ -260,6 +260,9 @@ final class LauncherFileSearch {
     private var query: NSMetadataQuery?
     private var pending: (([LauncherFileHit]) -> Void)?
     private var token = UUID()
+    /// Block observers are removed by their tokens; `removeObserver(self, …)`
+    /// does nothing for them, so they used to pile up with every search.
+    private var observers: [NSObjectProtocol] = []
 
     func search(_ text: String) async -> [LauncherFileHit] {
         await withCheckedContinuation { continuation in
@@ -283,15 +286,10 @@ final class LauncherFileSearch {
         query.sortDescriptors = [NSSortDescriptor(key: kMDItemFSName as String, ascending: true)]
         self.query = query
 
-        NotificationCenter.default.addObserver(
-            forName: .NSMetadataQueryDidFinishGathering, object: query, queue: .main
-        ) { [weak self] _ in
-            onMain { self?.collect(token: token) }
-        }
-        NotificationCenter.default.addObserver(
-            forName: .NSMetadataQueryDidUpdate, object: query, queue: .main
-        ) { [weak self] _ in
-            onMain { self?.collect(token: token) }
+        observers = [Notification.Name.NSMetadataQueryDidFinishGathering, .NSMetadataQueryDidUpdate].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: query, queue: .main) { [weak self] _ in
+                onMain { self?.collect(token: token) }
+            }
         }
         query.start()
 
@@ -315,17 +313,18 @@ final class LauncherFileSearch {
         self.pending = nil
         self.query = nil
         query.stop()
-        NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidFinishGathering, object: query)
-        NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidUpdate, object: query)
+        removeObservers()
         onMain { pending(hits) }
     }
 
+    private func removeObservers() {
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers.removeAll()
+    }
+
     private func finish(_ hits: [LauncherFileHit]) {
-        if let query {
-            query.stop()
-            NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidFinishGathering, object: query)
-            NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidUpdate, object: query)
-        }
+        query?.stop()
+        removeObservers()
         query = nil
         let callback = pending
         pending = nil

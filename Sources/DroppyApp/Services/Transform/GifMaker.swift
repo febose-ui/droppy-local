@@ -33,6 +33,7 @@ enum GifMaker {
             let delay = frameDelay(secondsPerFrame: frameDuration)
             let options: [CFString: Any] = [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
                 kCGImageSourceThumbnailMaxPixelSize: Int(maxDimension)
             ]
 

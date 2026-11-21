@@ -43,9 +43,28 @@ enum ImageTransform {
 
     // MARK: Real work
 
+    /// The first image with its EXIF orientation applied to the pixels. A
+    /// plain decode ignores the tag, and none of the outputs carry it, so a
+    /// portrait phone photo would come out sideways.
+    static func uprightImage(from source: CGImageSource) -> CGImage? {
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
+              let orientation = properties[kCGImagePropertyOrientation as String] as? Int, orientation != 1,
+              let width = properties[kCGImagePropertyPixelWidth as String] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight as String] as? Int else {
+            return CGImageSourceCreateImageAtIndex(source, 0, nil)
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(width, height)
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+            ?? CGImageSourceCreateImageAtIndex(source, 0, nil)
+    }
+
     private static func load(_ url: URL) throws -> CGImage {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+              let image = uprightImage(from: source) else {
             throw TransformError.unreadable
         }
         return image

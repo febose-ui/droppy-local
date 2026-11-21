@@ -22,8 +22,10 @@ enum PdfTransform {
             } else if parts.count == 2, let first = Int(parts[0]) {
                 let last = parts[1].isEmpty ? pageCount : Int(parts[1])
                 guard let last else { continue }
-                let low = min(first, last)
-                let high = max(first, last)
+                // Clamped first: "1-999999999" must not loop a billion times.
+                let low = max(1, min(first, last))
+                let high = min(pageCount, max(first, last))
+                guard low <= high else { continue }
                 for page in low...high { insert(page, into: &result, pageCount: pageCount) }
             }
         }

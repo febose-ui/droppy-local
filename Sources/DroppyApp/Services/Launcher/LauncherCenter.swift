@@ -91,8 +91,9 @@ final class LauncherCenter: ObservableObject {
 
     private func registerHotkey() {
         registrationFailure = nil
-        guard isEnabled, !isRecordingHotkey, !AppRuntime.isIsolated else { return }
+        // Before the guard: turning Pulse off must give the shortcut back.
         hotKeys.unregisterAll()
+        guard isEnabled, !isRecordingHotkey, !AppRuntime.isIsolated else { return }
         let combo = hotkey
         let ok = hotKeys.register(keyCode: combo.keyCode, modifiers: combo.modifiers) { [weak self] in
             onMain { self?.toggle() }

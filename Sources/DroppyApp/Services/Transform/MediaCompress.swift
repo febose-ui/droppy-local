@@ -59,7 +59,7 @@ enum MediaCompress {
     static func compressImage(_ url: URL, to targetBytes: Int, folder: URL?) async throws -> TransformResult {
         try await Task.detached(priority: .userInitiated) {
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-                  let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+                  let image = ImageTransform.uprightImage(from: source) else {
                 throw TransformError.unreadable
             }
             let quality = bestQuality(targetBytes: targetBytes) { candidate in

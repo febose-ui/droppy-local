@@ -182,6 +182,15 @@ final class LauncherTests: XCTestCase {
         XCTAssertEqual(LauncherEvaluator.display(result!).detail, LauncherEvaluator.currencyLabel)
     }
 
+    func testSmallAndNearWholeResultsKeepTheirDigits() {
+        XCTAssertEqual(LauncherEvaluator.format(0.000001), "0.000001")
+        XCTAssertEqual(LauncherEvaluator.format(-0.00002345678), "-0.00002346")
+        XCTAssertEqual(LauncherEvaluator.format(2.00004), "2")
+        XCTAssertEqual(LauncherEvaluator.format(1.5), "1.5")
+        XCTAssertEqual(LauncherEvaluator.format(0.125), "0.125")
+        XCTAssertEqual(LauncherEvaluator.format(42), "42")
+    }
+
     // MARK: - Snippets and hotkey copy
 
     func testSnippetRoundTripThroughRawKey() {
