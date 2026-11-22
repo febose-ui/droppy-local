@@ -108,8 +108,19 @@ struct HomeWidgetLayout: Codable, Equatable {
         return copy
     }
 
-    /// Take a widget off every page and out of favourites. Returns nil when it
-    /// was not there, so callers can skip a pointless save.
+    /// Drop pages emptied by a removal or a move; keep at least one so the
+    /// layout still renders (and stays `isValid`) when every widget is gone.
+    var compacted: HomeWidgetLayout {
+        var copy = self
+        copy.pages = copy.pages.filter { !$0.isEmpty }
+        if copy.pages.isEmpty { copy.pages = [[]] }
+        return copy
+    }
+
+    /// Take a widget off every page and out of favourites. Pages emptied by
+    /// the removal are dropped — a dead blank page would keep its dot in the
+    /// page control. Returns nil when the widget was not there, so callers can
+    /// skip a pointless save.
     func removing(_ widget: HomeWidget) -> HomeWidgetLayout? {
         var copy = self
         var found = false
@@ -122,7 +133,7 @@ struct HomeWidgetLayout: Codable, Equatable {
             copy.favorites.removeAll { $0 == widget }
             found = true
         }
-        return found ? copy : nil
+        return found ? copy.compacted : nil
     }
 
     /// Move a tile. `toIndex` is the destination index in the *destination*
@@ -138,7 +149,7 @@ struct HomeWidgetLayout: Codable, Equatable {
         guard copy.pages[toPage].count < Self.maximumWidgetsPerPage else { return nil }
         let destination = max(0, min(toIndex, copy.pages[toPage].count))
         copy.pages[toPage].insert(widget, at: destination)
-        return copy
+        return copy.compacted
     }
 
     /// Star or unstar a placed widget. An unplaced widget cannot be a favourite.

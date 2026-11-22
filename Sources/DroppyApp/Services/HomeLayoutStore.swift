@@ -23,9 +23,14 @@ struct HomeLayoutStore {
                 save(.default)
             }
         }
+        // A pre-fix blob can hold emptied pages ([[a], [], [b]], or all-empty
+        // when every tile was removed); drop them but keep the tiles that are
+        // still placed. Truly page-less data is corrupt and falls back.
         guard let data = defaults.data(forKey: Self.layoutKey),
-              let layout = try? JSONDecoder().decode(HomeWidgetLayout.self, from: data),
-              layout.isValid else { return .default }
+              let decoded = try? JSONDecoder().decode(HomeWidgetLayout.self, from: data),
+              !decoded.pages.isEmpty else { return .default }
+        let layout = decoded.compacted
+        guard layout.isValid else { return .default }
         return layout
     }
 
