@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 struct LockScreenPane: View {
     var body: some View {
-        SPinnedPage(caption: "Now Playing") {
+        SPinnedPage(caption: L10n.s("Now Playing")) {
             Color(hex: "#1414E8")
                 .frame(width: SettingsMetrics.contentWidth, height: 190)
                 .overlay {
@@ -23,34 +23,34 @@ struct LockScreenPane: View {
             Group {
                 VStack(spacing: 10) {
                     SCard {
-                        SToggleRow("High Alert", key: "lock.highAlert", on: true)
-                        SToggleRow("Fullscreen animated artwork", key: "lock.artwork", on: true)
+                        SToggleRow(L10n.s("High Alert"), key: "lock.highAlert", on: true)
+                        SToggleRow(L10n.s("Fullscreen animated artwork"), key: "lock.artwork", on: true)
                     }
-                    SCard { SLinkRow(title: "Now Playing", subtitle: "The media card on the lock screen and its position.") }
+                    SCard { SLinkRow(title: L10n.s("Now Playing"), subtitle: L10n.s("The media card on the lock screen and its position.")) }
                 }
                 .padding(.bottom, 29)
-                SSection(title: "Edge sliders") {
+                SSection(title: L10n.s("Edge sliders")) {
                     SCard {
-                        SToggleRow("Volume slider", key: "lock.volume", on: true, help: "Slide along the edge to change volume.", symbol: "speaker.wave.2.fill")
-                        SToggleRow("Brightness slider", key: "lock.brightness", on: true, help: "Slide along the edge to change brightness.", symbol: "sun.max.fill")
+                        SToggleRow(L10n.s("Volume slider"), key: "lock.volume", on: true, help: L10n.s("Slide along the edge to change volume."), symbol: "speaker.wave.2.fill")
+                        SToggleRow(L10n.s("Brightness slider"), key: "lock.brightness", on: true, help: L10n.s("Slide along the edge to change brightness."), symbol: "sun.max.fill")
                     }
                 }
-                SSection(title: "Behavior") {
+                SSection(title: L10n.s("Behavior")) {
                     SCard {
-                        SToggleRow("Keep visible during screensaver", key: "lock.screensaver", help: "Stay on screen while the screensaver runs.")
-                        SSliderRow("Keep screen awake", key: "lock.awake", range: 0...60, initial: 0, snap: 5) { value in
-                            value == 0 ? "Off" : "\(Int(value))m"
+                        SToggleRow(L10n.s("Keep visible during screensaver"), key: "lock.screensaver", help: L10n.s("Stay on screen while the screensaver runs."))
+                        SSliderRow(L10n.s("Keep screen awake"), key: "lock.awake", range: 0...60, initial: 0, snap: 5) { value in
+                            value == 0 ? L10n.s("Off") : "\(Int(value))m"
                         }
                     }
                 }
-                SSection(title: "Widget backgrounds") {
+                SSection(title: L10n.s("Widget backgrounds")) {
                     SCard {
-                        SToggleRow("Darker timer background", key: "lock.darkTimer", symbol: "circle.lefthalf.filled")
-                        SToggleRow("Darker high alert background", key: "lock.darkAlert", symbol: "circle.lefthalf.filled")
+                        SToggleRow(L10n.s("Darker timer background"), key: "lock.darkTimer", symbol: "circle.lefthalf.filled")
+                        SToggleRow(L10n.s("Darker high alert background"), key: "lock.darkAlert", symbol: "circle.lefthalf.filled")
                     }
                 }
-                SSection(title: "Small widgets", trailingSpace: 0) {
-                    SCard { SToggleRow("Status widgets row", key: "lock.statusRow", help: "Battery and connection icons in one row.", symbol: "square.grid.2x2.fill") }
+                SSection(title: L10n.s("Small widgets"), trailingSpace: 0) {
+                    SCard { SToggleRow(L10n.s("Status widgets row"), key: "lock.statusRow", help: L10n.s("Battery and connection icons in one row."), symbol: "square.grid.2x2.fill") }
                 }
             }
             // No reader exists for any lock.* key; the rows are kept for later
@@ -94,12 +94,12 @@ struct ShortcutsPane: View {
 
     var body: some View {
         SPage {
-            SHero(route: .shortcuts, subtitle: "All of Droppy’s key combinations, together.")
-            SSection(title: "Shortcuts", trailingSpace: 0) {
+            SHero(route: .shortcuts, subtitle: L10n.s("All of Droppy’s key combinations, together."))
+            SSection(title: L10n.s("Shortcuts"), trailingSpace: 0) {
                 VStack(spacing: 10) {
-                    SCard { SLinkRow(title: "Shelf", subtitle: "Open the shelf at a chosen widget.", iconRoute: .shelf) { model.shortcutSheet = .shelf } }
-                    SCard { SLinkRow(title: "Basket", subtitle: "Call the basket mid-drag and move between baskets.", iconRoute: .basket) { model.shortcutSheet = .basket } }
-                    SCard { SLinkRow(title: "Clipboard", subtitle: "Open your history and act on what’s selected.", iconRoute: .clipboard) { model.shortcutSheet = .clipboard } }
+                    SCard { SLinkRow(title: L10n.s("Shelf"), subtitle: L10n.s("Open the shelf at a chosen widget."), iconRoute: .shelf) { model.shortcutSheet = .shelf } }
+                    SCard { SLinkRow(title: L10n.s("Basket"), subtitle: L10n.s("Call the basket mid-drag and move between baskets."), iconRoute: .basket) { model.shortcutSheet = .basket } }
+                    SCard { SLinkRow(title: L10n.s("Clipboard"), subtitle: L10n.s("Open your history and act on what’s selected."), iconRoute: .clipboard) { model.shortcutSheet = .clipboard } }
                 }
             }
             SSection(title: L10n.s("All shortcuts"), subtitle: L10n.s("Filtered by the toolbar menu: All, Assigned or Unassigned.")) {
@@ -115,9 +115,9 @@ struct ShortcutsPane: View {
                     }
                 }
             }
-            SSection(title: "Pulse launcher", subtitle: "A keyboard-first search across apps, files and settings.") {
+            SSection(title: L10n.s("Pulse launcher"), subtitle: L10n.s("A keyboard-first search across apps, files and settings.")) {
                 SCard {
-                    SRow(title: "Enable Pulse", subtitle: "Stays off until you turn it on.", symbol: "bolt.horizontal.circle") {
+                    SRow(title: L10n.s("Enable Pulse"), subtitle: L10n.s("Stays off until you turn it on."), symbol: "bolt.horizontal.circle") {
                         Toggle("", isOn: Binding(
                             get: { launcher.isEnabled },
                             set: { launcher.setEnabled($0) }
@@ -126,11 +126,11 @@ struct ShortcutsPane: View {
                         .toggleStyle(.switch)
                         .controlSize(.mini)
                     }
-                    SRow(title: "Open Pulse", subtitle: "Global shortcut; needs Pulse enabled.", symbol: "command") {
+                    SRow(title: L10n.s("Open Pulse"), subtitle: L10n.s("Global shortcut; needs Pulse enabled."), symbol: "command") {
                         ShortcutField(target: .launcher)
                     }
                     if let failure = launcher.registrationFailure {
-                        SRow(title: "Shortcut unavailable", subtitle: failure, symbol: "exclamationmark.triangle")
+                        SRow(title: L10n.s("Shortcut unavailable"), subtitle: failure, symbol: "exclamationmark.triangle")
                             { EmptyView() }
                     }
                 }

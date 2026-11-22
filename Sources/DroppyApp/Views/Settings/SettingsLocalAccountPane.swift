@@ -9,35 +9,35 @@ struct LocalAccountPane: View {
 
     var body: some View {
         SPage {
-            SHero(route: .account, subtitle: "Your identity on this Mac")
-            SSection(title: "Local account") {
+            SHero(route: .account, subtitle: L10n.s("Your identity on this Mac"))
+            SSection(title: L10n.s("Local account")) {
                 SCard {
-                    SRow(title: "Name", help: "Stored only in Droppy Local.") {
-                        TextField("Your name", text: $name)
+                    SRow(title: L10n.s("Name"), help: L10n.s("Stored only in Droppy Local.")) {
+                        TextField(L10n.s("Your name"), text: $name)
                             .textFieldStyle(.roundedBorder).frame(width: 220)
                     }
-                    SButtonRow(title: account.profile == nil ? "Create local account" : "Save changes",
-                               help: "No email, password or online account is required.", button: "Save") {
-                        do { try account.save(name: name); model.show("Local account saved") }
+                    SButtonRow(title: account.profile == nil ? L10n.s("Create local account") : L10n.s("Save changes"),
+                               help: L10n.s("No email, password or online account is required."), button: L10n.s("Save")) {
+                        do { try account.save(name: name); model.show(L10n.s("Local account saved")) }
                         catch { model.show(error.localizedDescription) }
                     }
                 }
             }
-            SSection(title: "Sync") {
+            SSection(title: L10n.s("Sync")) {
                 SCard {
-                    SToggleRow("Sync clipboard history", key: ClipboardSync.enabledKey, on: false,
-                               help: "Text only, through your Mac’s iCloud Drive account.")
-                    SButtonRow(title: "Clipboard sync settings", help: "Review what is shared and manage history.", button: "Open") {
+                    SToggleRow(L10n.s("Sync clipboard history"), key: ClipboardSync.enabledKey, on: false,
+                               help: L10n.s("Text only, through your Mac’s iCloud Drive account."))
+                    SButtonRow(title: L10n.s("Clipboard sync settings"), help: L10n.s("Review what is shared and manage history."), button: L10n.s("Open")) {
                         model.go(.clipboard)
                     }
                 }
-                Text("Sync uses the Apple Account configured in macOS. This local account does not sign in to Droppy or sync your profile.")
+                Text(L10n.s("Sync uses the Apple Account configured in macOS. This local account does not sign in to Droppy or sync your profile."))
                     .font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
             }
             if account.profile != nil {
-                SSection(title: "Delete account") {
+                SSection(title: L10n.s("Delete account")) {
                     SCard {
-                        SButtonRow(title: "Delete local account", help: "Remove your saved name and local account ID.", button: "Delete…") {
+                        SButtonRow(title: L10n.s("Delete local account"), help: L10n.s("Remove your saved name and local account ID."), button: L10n.s("Delete…")) {
                             confirmDelete = true
                         }
                     }
@@ -45,12 +45,12 @@ struct LocalAccountPane: View {
             }
         }
         .onAppear { name = account.profile?.name ?? "" }
-        .confirmationDialog("Delete this local account?", isPresented: $confirmDelete) {
-            Button("Delete local account", role: .destructive) {
-                account.delete(); name = ""; model.show("Local account deleted")
+        .confirmationDialog(L10n.s("Delete this local account?"), isPresented: $confirmDelete) {
+            Button(L10n.s("Delete local account"), role: .destructive) {
+                account.delete(); name = ""; model.show(L10n.s("Local account deleted"))
             }
         } message: {
-            Text("This removes your name and account ID from this Mac. Notes, files, clipboard history and iCloud data remain. Clipboard sync keeps its current setting.")
+            Text(L10n.s("This removes your name and account ID from this Mac. Notes, files, clipboard history and iCloud data remain. Clipboard sync keeps its current setting."))
         }
     }
 }

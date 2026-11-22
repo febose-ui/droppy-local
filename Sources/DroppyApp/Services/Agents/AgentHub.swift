@@ -233,7 +233,7 @@ final class AgentHub: ObservableObject {
     private func publishAway(_ summary: AwaySummary) {
         awaySummary = summary
         LiveActivityCenter.shared.post("agents-away", symbol: "moon.zzz.fill", tint: "#9DB6FF",
-                                       title: "While you were gone", detail: summary.headline, duration: 6)
+                                       title: L10n.s("While you were gone"), detail: summary.headline, duration: 6)
     }
 
     // MARK: Incoming
@@ -275,12 +275,12 @@ final class AgentHub: ObservableObject {
         touch(request.agentId, kind: request.agentType, repo: request.repoPath, pid: request.pid)
         let shown = SecretRedactor.redact(request.command)
         if let rule = rules.first(where: { $0.matches(repo: request.repoPath, tool: request.tool, command: request.command) }) {
-            appendStep(.autoAllowed, "Allowed by rule \u{00B7} \(SecretRedactor.redact(rule.label))", to: request.agentId)
+            appendStep(.autoAllowed, L10n.f("Allowed by rule · %@", SecretRedactor.redact(rule.label)), to: request.agentId)
             let allow = ApprovalDecision(requestId: request.requestId, decision: .allow)
             guard let checkpointer else { connection?.reply(.approvalDecision(allow)); return }
             // Allowed by a rule is still approved: checkpoint first, then answer.
             Task { @MainActor [weak self] in
-                let checkpoint = await checkpointer(request.repoPath, "Before: \(shown)")
+                let checkpoint = await checkpointer(request.repoPath, L10n.f("Before: %@", shown))
                 if let checkpoint { self?.attach(checkpoint, to: request.agentId) }
                 connection?.reply(.approvalDecision(allow))
             }
@@ -288,20 +288,20 @@ final class AgentHub: ObservableObject {
         }
         // A steer waiting for this agent answers the request: deny with the instruction.
         if let steer = takeSteer(for: request.agentId) {
-            appendStep(.askedToRun, "Asked to run \(shown)", to: request.agentId)
+            appendStep(.askedToRun, L10n.f("Asked to run %@", shown), to: request.agentId)
             connection?.reply(.approvalDecision(ApprovalDecision(requestId: request.requestId, decision: .deny, message: steer.text)))
             receipts[request.agentId] = SteerReceipt(text: steer.text, status: .sentWithDenial, date: now())
             return
         }
-        appendStep(.askedToRun, "Asked to run \(shown)", to: request.agentId)
-        update(request.agentId) { $0.state = .waitingApproval; $0.activity = "Waiting for approval" }
+        appendStep(.askedToRun, L10n.f("Asked to run %@", shown), to: request.agentId)
+        update(request.agentId) { $0.state = .waitingApproval; $0.activity = L10n.s("Waiting for approval") }
         let id = connection?.id ?? UUID()
         if let connection { connections[id] = connection }
         pending.append(PendingApproval(request: request, receivedAt: now(), connectionID: id))
         // The snapshot is taken while the card waits, so Allow isn't slowed down.
         if let checkpointer {
             Task { @MainActor [weak self] in
-                let checkpoint = await checkpointer(request.repoPath, "Before: \(shown)")
+                let checkpoint = await checkpointer(request.repoPath, L10n.f("Before: %@", shown))
                 self?.checkpointArrived(checkpoint, request: request)
             }
         }
@@ -343,7 +343,7 @@ final class AgentHub: ObservableObject {
 
     private func attach(_ checkpoint: AgentCheckpoint, to agent: String) {
         update(agent) { $0.checkpoints.append(checkpoint) }
-        appendStep(.other, "Checkpoint saved \u{00B7} \(checkpoint.label)", to: agent)
+        appendStep(.other, L10n.f("Checkpoint saved · %@", checkpoint.label), to: agent)
     }
 
     /// Undo to checkpoint: the working tree goes back to how it was before
@@ -353,15 +353,15 @@ final class AgentHub: ObservableObject {
             let safety = await Task.detached(priority: .userInitiated) { restore(checkpoint) }.value
             guard let self else { return }
             guard let safety else {
-                self.confirmation = HubConfirmation(text: "Couldn't undo \u{00B7} the files were left as they are", date: self.now())
+                self.confirmation = HubConfirmation(text: L10n.s("Couldn't undo · the files were left as they are"), date: self.now())
                 return
             }
             self.update(agent) { session in
                 if let index = session.checkpoints.firstIndex(where: { $0.id == checkpoint.id }) { session.checkpoints[index].undone = true }
                 session.checkpoints.append(safety)
             }
-            self.appendStep(.other, "You undid to the checkpoint \u{00B7} \(checkpoint.label)", to: agent)
-            self.confirmation = HubConfirmation(text: "Undone \u{00B7} files are back to \(checkpoint.label.lowercased())", date: self.now())
+            self.appendStep(.other, L10n.f("You undid to the checkpoint · %@", checkpoint.label), to: agent)
+            self.confirmation = HubConfirmation(text: L10n.f("Undone · files are back to %@", checkpoint.label.lowercased()), date: self.now())
         }
     }
 
@@ -397,23 +397,23 @@ final class AgentHub: ObservableObject {
         var reply = ApprovalDecision(requestId: requestID, decision: kind == .alwaysAllow ? .allow : kind, message: nil)
         switch kind {
         case .allow:
-            appendStep(.allowed, "You allowed it", to: request.agentId)
-            confirmation = HubConfirmation(text: "Approved \u{00B7} \(request.agentType.shortName) resumed", date: now())
+            appendStep(.allowed, L10n.s("You allowed it"), to: request.agentId)
+            confirmation = HubConfirmation(text: L10n.f("Approved · %@ resumed", request.agentType.shortName), date: now())
         case .alwaysAllow:
             if let rule = item.proposedRule, !rules.contains(rule) {
                 rules.append(rule)
                 store.save(rules)
             }
-            appendStep(.alwaysAllowed, "You always allowed \(SecretRedactor.redact(item.proposedRule?.label ?? request.tool))", to: request.agentId)
-            confirmation = HubConfirmation(text: "Always allowed \u{00B7} \(request.agentType.shortName) resumed", date: now())
+            appendStep(.alwaysAllowed, L10n.f("You always allowed %@", SecretRedactor.redact(item.proposedRule?.label ?? request.tool)), to: request.agentId)
+            confirmation = HubConfirmation(text: L10n.f("Always allowed · %@ resumed", request.agentType.shortName), date: now())
         case .deny:
             reply.message = steer ?? "The user denied this in Droppy."
             if let steer {
-                appendStep(.steered, "You: \(SecretRedactor.redact(steer))", to: request.agentId)
+                appendStep(.steered, L10n.f("You: %@", SecretRedactor.redact(steer)), to: request.agentId)
                 receipts[request.agentId] = SteerReceipt(text: steer, status: .sentWithDenial, date: now())
-                confirmation = HubConfirmation(text: "Instruction sent \u{00B7} \(request.agentType.shortName) is running again", date: now())
+                confirmation = HubConfirmation(text: L10n.f("Instruction sent · %@ is running again", request.agentType.shortName), date: now())
             } else {
-                appendStep(.denied, "You denied it", to: request.agentId)
+                appendStep(.denied, L10n.s("You denied it"), to: request.agentId)
             }
         case .ask:
             break
@@ -437,7 +437,7 @@ final class AgentHub: ObservableObject {
     func approveAll() {
         let count = pending.count
         for item in pending { decide(item.id, .allow) }
-        if count > 1 { confirmation = HubConfirmation(text: "Approved \(count) \u{00B7} agents resumed", date: now()) }
+        if count > 1 { confirmation = HubConfirmation(text: L10n.f("Approved %lld · agents resumed", count), date: now()) }
     }
 
     // MARK: Overlaps
@@ -461,7 +461,7 @@ final class AgentHub: ObservableObject {
         let name = URL(fileURLWithPath: overlap.file).lastPathComponent
         steer(agent, text: "Another agent is editing \(name) (\(overlap.file)) at the same time. Stop changing that file and work on something else until the user says to continue.")
         dismissOverlap(overlap.file)
-        confirmation = HubConfirmation(text: "Hold sent \u{00B7} \(sessions[agent]?.kind.shortName ?? "Agent") will leave \(name) alone", date: now())
+        confirmation = HubConfirmation(text: L10n.f("Hold sent · %@ will leave %@ alone", sessions[agent]?.kind.shortName ?? L10n.s("Agent"), name), date: now())
     }
 
     /// Every agent on the file that can be steered.
@@ -478,7 +478,7 @@ final class AgentHub: ObservableObject {
             steer(agent, text: "The user is taking over \(name) (\(overlap.file)). Stop changing that file and work on something else until the user says to continue.")
         }
         dismissOverlap(overlap.file)
-        confirmation = HubConfirmation(text: "Claimed \(name) \u{00B7} \(agents.count == 1 ? "1 agent" : "\(agents.count) agents") will leave it alone", date: now())
+        confirmation = HubConfirmation(text: L10n.f("Claimed %@ · %@ will leave it alone", name, agents.count == 1 ? L10n.s("1 agent") : L10n.f("%lld agents", agents.count)), date: now())
     }
 
     // MARK: Stop everything
@@ -506,7 +506,7 @@ final class AgentHub: ObservableObject {
             if let pid = session.processID, pid > 1 {
                 processes.append(pid)
             } else if session.nativeSessionID.map({ !hookedNative.contains($0) }) ?? true {
-                unreachable.append("\(session.tool.rawValue) in \(session.project)")
+                unreachable.append(L10n.f("%@ in %@", session.tool.rawValue, session.project))
             }
         }
         return StopPlan(approvals: pending.count, steers: steers, processes: Array(Set(processes)).sorted(), unreachable: unreachable)
@@ -520,8 +520,9 @@ final class AgentHub: ObservableObject {
         for id in Set(plan.steers) { steer(id, text: message) }
         let interrupted = plan.processes.filter(signal).count
         let stopped = plan.approvals + Set(plan.steers).count + interrupted
-        var text = "Stopped \(stopped) \u{00B7} everything Droppy is tracking"
-        if !plan.unreachable.isEmpty { text += " \u{00B7} \(plan.unreachable.count) can't be reached" }
+        let text = plan.unreachable.isEmpty
+            ? L10n.f("Stopped %lld · everything Droppy is tracking", stopped)
+            : L10n.f("Stopped %lld · everything Droppy is tracking · %lld can't be reached", stopped, plan.unreachable.count)
         confirmation = HubConfirmation(text: text, date: now())
         return stopped
     }
@@ -546,7 +547,7 @@ final class AgentHub: ObservableObject {
         if !stopped, let pid, pid > 1, pid != getpid() {
             stopped = signal(pid)
         }
-        confirmation = HubConfirmation(text: stopped ? "Stopped" : "Couldn't reach it to stop", date: now())
+        confirmation = HubConfirmation(text: stopped ? L10n.s("Stopped") : L10n.s("Couldn't reach it to stop"), date: now())
         return stopped
     }
 
@@ -594,7 +595,7 @@ final class AgentHub: ObservableObject {
         if receipts[agentID]?.status == .queued, queue.isEmpty {
             receipts[agentID]?.status = .delivered
         }
-        appendStep(.steered, "You: \(SecretRedactor.redact(first.text))", to: agentID)
+        appendStep(.steered, L10n.f("You: %@", SecretRedactor.redact(first.text)), to: agentID)
         return first
     }
 
@@ -617,7 +618,7 @@ final class AgentHub: ObservableObject {
         }
         switch telemetry.event {
         case "UserPromptSubmit":
-            if let prompt = telemetry.prompt { appendStep(.prompt, "You asked: \(SecretRedactor.redact(prompt))", to: id) }
+            if let prompt = telemetry.prompt { appendStep(.prompt, L10n.f("You asked: %@", SecretRedactor.redact(prompt)), to: id) }
         case "PostToolUse", "PostToolUseFailure":
             let failed = telemetry.failed == true || (telemetry.exitCode ?? 0) != 0 || telemetry.event == "PostToolUseFailure"
             if AlwaysAllowRule.isShell(tool), let command {
@@ -629,18 +630,18 @@ final class AgentHub: ObservableObject {
                         session.filesSinceCommit.removeAll()
                         if let hash { session.commitHashes.append(HookSession.CommitRef(hash: hash, date: now())) }
                     }
-                    appendStep(.committed, files > 0 ? "Committed \u{00B7} \(files) file\(files == 1 ? "" : "s")" : "Committed", to: id)
+                    appendStep(.committed, files > 0 ? L10n.f(files == 1 ? "Committed · %lld file" : "Committed · %lld files", files) : L10n.s("Committed"), to: id)
                 } else {
-                    appendStep(failed ? .failed : .ran, failed ? "Failed: \(command)" : "Ran \(command)", to: id, exitCode: telemetry.exitCode)
+                    appendStep(failed ? .failed : .ran, L10n.f(failed ? "Failed: %@" : "Ran %@", command), to: id, exitCode: telemetry.exitCode)
                 }
             } else if ["Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch"].contains(tool) {
-                appendStep(.edit, "Edited \(names.isEmpty ? "files" : names.joined(separator: ", "))", to: id)
+                appendStep(.edit, L10n.f("Edited %@", names.isEmpty ? L10n.s("files") : names.joined(separator: ", ")), to: id)
                 update(id) { $0.filesSinceCommit.formUnion(files) }
                 noteEdits(files, by: id)
             } else if tool == "Read" {
-                appendStep(.read, "Read \(names.first ?? "a file")", to: id)
+                appendStep(.read, L10n.f("Read %@", names.first ?? L10n.s("a file")), to: id)
             } else if !tool.isEmpty {
-                appendStep(failed ? .failed : .other, command ?? "Used \(tool)", to: id)
+                appendStep(failed ? .failed : .other, command ?? L10n.f("Used %@", tool), to: id)
             }
         default:
             break
@@ -654,13 +655,13 @@ final class AgentHub: ObservableObject {
     static func activity(tool: String, command: String?, files: [String]) -> String? {
         switch tool {
         case "Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch":
-            return files.first.map { "editing \($0)" } ?? "editing files"
-        case "Read": return files.first.map { "reading \($0)" } ?? "reading"
-        case "Grep", "Glob": return "searching"
+            return files.first.map { L10n.f("editing %@", $0) } ?? L10n.s("editing files")
+        case "Read": return files.first.map { L10n.f("reading %@", $0) } ?? L10n.s("reading")
+        case "Grep", "Glob": return L10n.s("searching")
         case "": return nil
         default:
-            if isShell(tool), let command { return "running \(command.prefix(60))" }
-            return "using \(tool)"
+            if isShell(tool), let command { return L10n.f("running %@", String(command.prefix(60))) }
+            return L10n.f("using %@", tool)
         }
     }
 
