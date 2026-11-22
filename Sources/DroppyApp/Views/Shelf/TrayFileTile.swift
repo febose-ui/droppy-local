@@ -130,9 +130,16 @@ struct TrayDragSource: NSViewRepresentable {
             mouseDown = event
         }
         override func mouseUp(with event: NSEvent) {
-            let clicked = mouseDown != nil && bounds.contains(convert(event.locationInWindow, from: nil))
+            let clicked = mouseDown != nil && Self.isClick(in: bounds, at: convert(event.locationInWindow, from: nil))
             mouseDown = nil
             if clicked { onClick?() }
+        }
+
+        /// `bounds.contains` skips the rect's right column and top row (the
+        /// max-X and max-Y edges), so a release landing exactly there silently
+        /// did nothing. The shared `pointerHolds` is inclusive on every edge.
+        static func isClick(in bounds: NSRect, at point: NSPoint) -> Bool {
+            NotchPanel.pointerHolds(point, frame: bounds, margin: 0)
         }
         override func keyDown(with event: NSEvent) {
             if event.keyCode == 36, let onClick { onClick() }
