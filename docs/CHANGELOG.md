@@ -1,5 +1,15 @@
 # Release notes
 
+## 2026-11-22 — pass 5: integrated pass 3 + pass 4 (one reviewable PR)
+
+Passes 3 and 4 merged onto pass-2 `main` (`656ecc2`) as `pass5/integration-2026-11-22`: all of pass 3's 16 fixes + browser playback and all of pass 4's Basket delivery, MCP serial writes, inclusive pointer tests, CSV parser and Settings work, in one tree — plus two new integration-hunt fixes.
+
+- **Integration conflicts resolved**: Settings export keeps the `Data`-wrapper fix AND immediate language re-apply; Settings search matches raw English and localized titles/keywords, case- and diacritic-folded; catalog auto-merge validated — 1526 keys, complete pt-PT.
+- **Dead "Sync floating tray" removed**: the toggle shuffled data between `shelf.tray.v1` and `shelf.floatingTray.v1`, both invisible since the Tray page's removal — every real delivery goes to `BasketDelivery`. Row, sync machinery, keys and strings removed; legacy copy folders stay cleanable.
+- **Basket screen pick fixed**: `NSMouseInRect` excluded a display's min-Y edge, so a pointer at a screen's bottom edge opened the basket on the main display. Display picking now uses the inclusive `pointerHolds` like every other pointer test.
+
+Verification: **784 tests, 1 skipped, 0 failures** in debug and release, zero warnings; island-open p95 0.58/3.29 ms; isolated idle 0.0026 % / ~3.1 wk·s⁻¹ / 23.7 MiB; URL delivery, MCP transport/auth and CSV import smoke-verified from a scratch bundle (installed app untouched). Supersedes PRs #43–#51.
+
 ## 2026-11-22 — pass 3: regression hunt + browser playback (PRs #43–#49)
 
 A fresh-eyes re-review of the pass-2 merge (five lanes, one per area) found and fixed 16 real defects, each with a regression test. One "Coming later" item turned out buildable and shipped; the rest were re-proven blocked with fresh evidence.
