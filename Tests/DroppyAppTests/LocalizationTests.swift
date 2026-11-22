@@ -123,6 +123,58 @@ final class LocalizationTests: XCTestCase {
         XCTAssertNil(L10n.normalize(""))
     }
 
+    /// `L10n.s` deliberately bypasses the literal scanner, so a new key can be
+    /// added to a view without ever reaching the catalog. In pt-PT that renders
+    /// the English key verbatim — catch it here instead.
+    func testEveryL10nLiteralHasACatalogEntry() throws {
+        let catalog = try loadCatalog()
+        let pattern = try NSRegularExpression(pattern: #"L10n\.(?:s|text|f)\(\s*"((?:[^"\\]|\\.)*)""#, options: [])
+        var missing: [String] = []
+        let enumerator = FileManager.default.enumerator(at: Self.sourcesURL, includingPropertiesForKeys: nil)!
+        for case let file as URL in enumerator where file.pathExtension == "swift" {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for match in pattern.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+                guard let range = Range(match.range(at: 1), in: text) else { continue }
+                // Swift's \u{00B7} is the same key as a literal · in the catalog.
+                var key = String(text[range])
+                key = key.replacingOccurrences(of: "\\u{", with: "§")
+                while let start = key.range(of: "§"),
+                      let end = key.range(of: "}", range: start.upperBound..<key.endIndex),
+                      let scalar = UInt32(key[key.index(after: start.lowerBound)..<end.lowerBound], radix: 16),
+                      let scalarValue = Unicode.Scalar(scalar) {
+                    key.replaceSubrange(start.lowerBound..<end.upperBound, with: String(Character(scalarValue)))
+                }
+                guard !key.isEmpty else { continue } // the opening quote of a multiline literal
+                if catalog.strings[key] == nil { missing.append("\(file.lastPathComponent): \(key)") }
+            }
+        }
+        XCTAssertTrue(missing.isEmpty, "L10n keys absent from the catalog:\n" + missing.sorted().joined(separator: "\n"))
+    }
+
+    /// The system-language choice resolves pt-BR to the shipped pt-PT catalog,
+    /// and an explicit app choice still wins over both language lists.
+    func testSystemLanguageFallsBackToPortugueseCatalog() {
+        XCTAssertEqual(L10n.resolveLocale(override: nil, stored: nil, preferred: ["pt-BR", "en"]), "pt-PT")
+        XCTAssertEqual(L10n.resolveLocale(override: nil, stored: ["en", "pt-PT"], preferred: ["pt-PT"]), "en")
+        XCTAssertEqual(L10n.resolveLocale(override: "en", stored: ["pt-PT"], preferred: ["pt-PT"]), "en")
+        XCTAssertEqual(L10n.resolveLocale(override: nil, stored: nil, preferred: []), "en")
+    }
+
+    @MainActor
+    func testSettingsTitlesAndSearchFollowTheChosenLanguage() throws {
+        let catalog = try loadCatalog()
+        let general = try XCTUnwrap(catalog.strings["General"]?.localizations["pt-PT"]?.stringUnit.value)
+        let shelf = try XCTUnwrap(catalog.strings["Shelf"]?.localizations["pt-PT"]?.stringUnit.value)
+        L10n.applyOverride("pt-PT")
+        defer { L10n.applyOverride(nil) }
+        XCTAssertEqual(SettingsRoute.general.localizedTitle, general)
+        XCTAssertEqual(SettingsRoute.shelf.localizedTitle, shelf)
+        let model = SettingsModel()
+        model.search = general.lowercased()
+        XCTAssertTrue(model.matches(.general))
+        XCTAssertFalse(model.matches(.basket))
+    }
+
     /// A view must not hard-code a user-facing string literal. Matches literals
     /// passed as the first argument of a visible control, or to `title:`,
     /// `help:`, `subtitle:`, `prompt:`, `messageText`, notification

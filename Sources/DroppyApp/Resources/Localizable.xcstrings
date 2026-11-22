@@ -3052,6 +3052,23 @@
         }
       }
     },
+    "App language": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App language"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idioma da aplicação"
+          }
+        }
+      }
+    },
     "App unavailable": {
       "extractionState": "manual",
       "localizations": {
@@ -3183,6 +3200,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aplicações"
+          }
+        }
+      }
+    },
+    "Applies to the island, Settings and menus. Uses your system language by default.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies to the island, Settings and menus. Uses your system language by default."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aplica-se à ilha, às Definições e aos menus. Por predefinição, utiliza o idioma do sistema."
           }
         }
       }
@@ -11018,6 +11052,23 @@
         }
       }
     },
+    "Language": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idioma"
+          }
+        }
+      }
+    },
     "Lap data deleted.": {
       "extractionState": "manual",
       "localizations": {
@@ -16099,6 +16150,23 @@
         }
       }
     },
+    "Português (Europeu)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Português (Europeu)"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Português (Europeu)"
+          }
+        }
+      }
+    },
     "Power assertion active": {
       "extractionState": "manual",
       "localizations": {
@@ -18448,6 +18516,23 @@
         }
       }
     },
+    "Search settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search settings"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pesquisar definições"
+          }
+        }
+      }
+    },
     "See and change what Droppy can access.": {
       "extractionState": "manual",
       "localizations": {
@@ -20768,6 +20853,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "A sincronização usa a Apple Account configurada no macOS. Esta conta local não inicia sessão no Droppy nem sincroniza o perfil."
+          }
+        }
+      }
+    },
+    "System": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sistema"
           }
         }
       }

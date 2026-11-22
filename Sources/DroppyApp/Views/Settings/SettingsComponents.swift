@@ -68,7 +68,7 @@ struct SHero: View {
     var body: some View {
         VStack(spacing: 0) {
             SettingsTile(route: route, size: 64)
-            Text(route.title)
+            Text(route.localizedTitle)
                 .font(.system(size: 24, weight: .bold))
                 .padding(.top, 13)
             HStack(spacing: 5) {

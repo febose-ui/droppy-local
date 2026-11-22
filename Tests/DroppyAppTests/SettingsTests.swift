@@ -161,6 +161,19 @@ final class SettingsTests: XCTestCase {
         XCTAssertFalse(model.canGoForward, "Going somewhere new clears forward history")
     }
 
+    /// The store's filter used to be pane-local @State, so returning from
+    /// another page silently reset it while the query and sort survived.
+    func testStoreFilterSurvivesLeavingAndReturningToTheStore() {
+        let model = SettingsModel()
+        model.go(.store)
+        model.storeFilter = .community
+        model.storeQuery = "weather"
+        model.go(.about)
+        model.go(.store)
+        XCTAssertEqual(model.storeFilter, .community)
+        XCTAssertEqual(model.storeQuery, "weather")
+    }
+
     func testSubpagesKeepGeneralLit() {
         XCTAssertEqual(SettingsRoute.appearance.sidebarRow, .general)
         XCTAssertEqual(SettingsRoute.permissions.sidebarRow, .general)
@@ -213,6 +226,38 @@ final class SettingsTests: XCTestCase {
         try SettingsTransfer.importSettings(from: url, defaults: target)
         XCTAssertEqual(target.object(forKey: "settings.a") as? Bool, true)
         XCTAssertNil(target.object(forKey: "islandNotes.v1"))
+    }
+
+    /// Real installs store Data preferences (Home layout, launcher snippets,
+    /// the Obsidian bookmark). JSON cannot encode Data, so a plain export used
+    /// to fail for every install that had opened Home. The bytes must survive.
+    func testTransferRoundTripsDataPreferences() throws {
+        let source = freshDefaults("data-source")
+        let layout = Data([0x7B, 0x22, 0x70, 0x61, 0x67, 0x65, 0x73, 0x22, 0x7D])
+        source.set(layout, forKey: "settings.home.widgetLayout.v1")
+        source.set("plain", forKey: "settings.a")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try SettingsTransfer.export(to: url, defaults: source)
+
+        let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let wrapped = try XCTUnwrap(payload["settings.home.widgetLayout.v1"] as? [String: Any])
+        XCTAssertNotNil(wrapped[SettingsTransfer.dataWrapperKey] as? String)
+        let target = freshDefaults("data-target")
+        try SettingsTransfer.importSettings(from: url, defaults: target)
+        XCTAssertEqual(target.data(forKey: "settings.home.widgetLayout.v1"), layout)
+        XCTAssertEqual(target.string(forKey: "settings.a"), "plain")
+        XCTAssertNil(target.object(forKey: SettingsTransfer.exportMarkerKey))
+    }
+
+    func testImportRejectsACorruptDataWrapperWithoutChangingAnything() throws {
+        let defaults = freshDefaults("bad-wrapper")
+        defaults.set("keep", forKey: "settings.a")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data(#"{"settings.export.version":1,"settings.blob":{"\#(SettingsTransfer.dataWrapperKey)":"not base64"}}"#.utf8).write(to: url)
+        XCTAssertThrowsError(try SettingsTransfer.importSettings(from: url, defaults: defaults))
+        XCTAssertEqual(defaults.string(forKey: "settings.a"), "keep")
     }
 
     func testImportRejectsForeignFiles() throws {
@@ -954,11 +999,22 @@ final class SettingsTests: XCTestCase {
 
     /// Every control we kept for parity is classified once, with an honest
     /// reason and a pointer to the reader (or the absence of one).
-    func testDeadControlAuditIsCompleteAndLabelled() {
+    func testDeadControlAuditIsCompleteAndLabelled() throws {
         XCTAssertEqual(Set(SettingsControlAudit.controls.map(\.id)).count, SettingsControlAudit.controls.count)
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Sources/DroppyApp")
+        let names = Set((try FileManager.default.subpathsOfDirectory(atPath: root.path)).map { ($0 as NSString).lastPathComponent })
         for control in SettingsControlAudit.controls {
             XCTAssertFalse(control.reason.isEmpty, "\(control.id) needs a one-line reason")
             XCTAssertFalse(control.evidence.isEmpty, "\(control.id) needs a reader/absence citation")
+            // An evidence line that names a renamed file is worse than none:
+            // it sends the next reader looking for a reader that isn't there.
+            let pattern = try NSRegularExpression(pattern: #"([A-Za-z0-9_]+\.swift)"#)
+            for match in pattern.matches(in: control.evidence, range: NSRange(control.evidence.startIndex..., in: control.evidence)) {
+                guard let range = Range(match.range(at: 1), in: control.evidence) else { continue }
+                XCTAssertTrue(names.contains(String(control.evidence[range])),
+                              "\(control.id) cites a file that is not in the tree: \(control.evidence[range])")
+            }
         }
         // The two pages still coming later each carry a "Coming later" notice
         // that names the missing API and says it isn't in the build.
