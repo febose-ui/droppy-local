@@ -107,7 +107,7 @@ struct IslandNotesView: View {
         IslandPageTemplate(
             icon: "note.text",
             iconTint: Color(hex: 0xFBBF24),
-            title: "Notes",
+            title: L10n.s("Notes"),
             subtitle: "",
             card: { notesCard }
         )
@@ -155,12 +155,12 @@ struct IslandNotesView: View {
         .background {
             ZStack {
                 // ⌘Z outside a text field; inside one, the field's own undo wins.
-                Button("Undo", action: undo)
+                Button(L10n.s("Undo"), action: undo)
                     .keyboardShortcut("z", modifiers: .command)
                     .disabled(store.noteRemovals.isEmpty || editing?.isText == true)
-                Button("New note") { focusComposer() }
+                Button(L10n.s("New note")) { focusComposer() }
                     .keyboardShortcut("n", modifiers: .command)
-                Button("Search notes") {
+                Button(L10n.s("Search notes")) {
                     searchShown = true
                     if let open = expandedID, !collapse(open) { return }
                     DispatchQueue.main.async { editing = .search }
@@ -175,8 +175,8 @@ struct IslandNotesView: View {
     private var dropHint: some View {
         VStack(spacing: 6) {
             Image(systemName: "square.and.arrow.down.on.square").font(.system(size: 22, weight: .light))
-            Text("Drop to make a note").font(.system(size: 13, weight: .semibold))
-            Text("Text, a link or files: they're kept with the note").font(.system(size: 11)).opacity(0.6)
+            Text(L10n.s("Drop to make a note")).font(.system(size: 13, weight: .semibold))
+            Text(L10n.s("Text, a link or files: they're kept with the note")).font(.system(size: 11)).opacity(0.6)
         }
         .foregroundStyle(DroppyUI.amber)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -194,19 +194,19 @@ struct IslandNotesView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.55))
                 .accessibilityHidden(true)
-            Text(store.noteRemovals.last?.label ?? "Deleted")
+            Text(store.noteRemovals.last?.label ?? L10n.s("Deleted"))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.white.opacity(0.85))
             Text("\u{00B7}").foregroundStyle(.white.opacity(0.3))
             Button(action: undo) {
                 HStack(spacing: 5) {
-                    Text("Undo").font(.system(size: 12, weight: .semibold))
+                    Text(L10n.s("Undo")).font(.system(size: 12, weight: .semibold))
                     Text("\u{2318}Z").font(.system(size: 10.5, weight: .medium).monospaced()).opacity(0.6)
                 }
                 .foregroundStyle(DroppyUI.amber)
             }
             .buttonStyle(DroppyPressStyle())
-            .help("Bring it back (\u{2318}Z)")
+            .help(L10n.s("Bring it back (\u{2318}Z)"))
         }
         .lineLimit(1)
         .fixedSize()
@@ -237,14 +237,16 @@ struct IslandNotesView: View {
                         let ordered = ordered
                         VStack(alignment: .leading, spacing: 12) {
                             if ordered.pending.isEmpty, ordered.done.isEmpty {
-                                Text(tagFilter.map { "No notes tagged #\($0)" + (query.isEmpty ? "" : " match") } ?? "No notes match \u{201C}\(query)\u{201D}")
+                                Text(tagFilter.map { tag in
+                                    query.isEmpty ? L10n.f("No notes tagged #%@", tag) : L10n.f("No notes tagged #%@ match", tag)
+                                } ?? L10n.f("No notes match \u{201C}%@\u{201D}", query))
                                     .font(.system(size: 12))
                                     .foregroundStyle(.white.opacity(0.45))
                                     .frame(maxWidth: .infinity)
                                     .padding(.top, 24)
                             }
-                            section("To do", ordered.pending)
-                            section("Done", ordered.done, trailing: { clearDoneButton })
+                            section(L10n.s("To do"), ordered.pending)
+                            section(L10n.s("Done"), ordered.done, trailing: { clearDoneButton })
                         }
                         .padding(.bottom, 6)
                         .background {
@@ -381,7 +383,7 @@ struct IslandNotesView: View {
                 .font(.system(size: 15))
                 .foregroundStyle(editing == .draft ? Color(hex: 0xFBBF24) : .white.opacity(0.3))
 
-            TextField("", text: $draft, prompt: Text("Add a note or to-do\u{2026}").foregroundStyle(.white.opacity(0.35)))
+            TextField("", text: $draft, prompt: Text(L10n.s("Add a note or to-do\u{2026}")).foregroundStyle(.white.opacity(0.35)))
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .foregroundStyle(.white)
@@ -419,8 +421,8 @@ struct IslandNotesView: View {
                 }
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityLabel(IslandAccessibility.suggestedDue(label: NoteDue.label(due: match.dueAt, hasTime: match.hasTime)))
-                .accessibilityHint("Keeps the phrase as text instead of a due date")
-                .help("Due \(NoteDue.label(due: match.dueAt, hasTime: match.hasTime)) from \u{201C}\(match.phrase)\u{201D}. Backspace or click to keep it as text.")
+                .accessibilityHint(L10n.s("Keeps the phrase as text instead of a due date"))
+                .help(L10n.f("Due %@ from \u{201C}%@\u{201D}. Backspace or click to keep it as text.", NoteDue.label(due: match.dueAt, hasTime: match.hasTime), match.phrase))
                 .transition(.scale.combined(with: .opacity))
             }
 
@@ -434,7 +436,7 @@ struct IslandNotesView: View {
             .buttonStyle(DroppyPressStyle())
             .accessibilityLabel(IslandAccessibility.starToggle(isStarred: important, subject: ""))
             .accessibilityAddTraits(important ? .isSelected : [])
-            .help(important ? "Starred: shows in the island" : "Star to show it in the island")
+            .help(important ? L10n.s("Starred: shows in the island") : L10n.s("Star to show it in the island"))
 
             if !trimmedDraft.isEmpty {
                 Button(action: addNote) {
@@ -445,8 +447,8 @@ struct IslandNotesView: View {
                         .background(Color(hex: 0xFBBF24), in: Circle())
                 }
                 .buttonStyle(DroppyPressStyle())
-                .accessibilityLabel("Add note")
-                .help("Add (Return)")
+                .accessibilityLabel(L10n.s("Add note"))
+                .help(L10n.s("Add (Return)"))
                 .transition(.scale.combined(with: .opacity))
             }
         }
@@ -467,7 +469,7 @@ struct IslandNotesView: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.white.opacity(editing == .search ? 0.7 : 0.35))
-            TextField("", text: $query, prompt: Text("Search notes").foregroundStyle(.white.opacity(0.3)))
+            TextField("", text: $query, prompt: Text(L10n.s("Search notes")).foregroundStyle(.white.opacity(0.3)))
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
                 .foregroundStyle(.white)
@@ -489,8 +491,8 @@ struct IslandNotesView: View {
                     .background(TagChip.tint.opacity(0.15), in: Capsule())
                 }
                 .buttonStyle(DroppyPressStyle())
-                .accessibilityLabel("Remove #\(tagFilter) filter")
-                .help("Show every note")
+                .accessibilityLabel(L10n.f("Remove #%@ filter", tagFilter))
+                .help(L10n.s("Show every note"))
             }
             if !query.isEmpty {
                 Text("\(ordered.pending.count + ordered.done.count)")
@@ -500,7 +502,7 @@ struct IslandNotesView: View {
                     Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(.white.opacity(0.35))
                 }
                 .buttonStyle(DroppyPressStyle())
-                .accessibilityLabel("Clear search")
+                .accessibilityLabel(L10n.s("Clear search"))
             }
         }
         .padding(.horizontal, 10)
@@ -514,12 +516,12 @@ struct IslandNotesView: View {
                 .font(.system(size: 22, weight: .light))
                 .foregroundStyle(Color(hex: 0xFBBF24).opacity(0.8))
                 .accessibilityHidden(true)
-            Text("Nothing here yet")
+            Text(L10n.s("Nothing here yet"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.9))
             VStack(spacing: 5) {
-                Text("Type above and press Return. Add a time in plain words, like \u{201C}call mum tomorrow 5pm\u{201D}, \u{201C}fri\u{201D} or \u{201C}in 2h\u{201D}, and it becomes the due date.")
-                Text("Drop text, a link or a file here to keep it in a note. Star one to keep it on the closed notch.")
+                Text(L10n.s("Type above and press Return. Add a time in plain words, like \u{201C}call mum tomorrow 5pm\u{201D}, \u{201C}fri\u{201D} or \u{201C}in 2h\u{201D}, and it becomes the due date."))
+                Text(L10n.s("Drop text, a link or a file here to keep it in a note. Star one to keep it on the closed notch."))
             }
             .font(.system(size: 11.5))
             .foregroundStyle(.white.opacity(0.5))
@@ -534,13 +536,13 @@ struct IslandNotesView: View {
         Button {
             mutate { store.clearCompletedNotes() }
         } label: {
-            Text("Clear")
+            Text(L10n.s("Clear"))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.white.opacity(0.5))
         }
         .buttonStyle(DroppyPressStyle())
-        .accessibilityLabel("Clear completed notes")
-        .help("Remove finished notes")
+        .accessibilityLabel(L10n.s("Clear completed notes"))
+        .help(L10n.s("Remove finished notes"))
     }
 
     // MARK: Actions
@@ -610,12 +612,12 @@ struct IslandNotesView: View {
         switch NoteHandoffs.start(note, tool: tool, folder: folder) {
         case .success(let handoff):
             store.updateNote(id: note.id) { $0.handoff = handoff }
-            LiveActivityCenter.shared.announce("Handed to \(tool.rawValue)", symbol: "paperplane.fill", tint: "#FBBF24")
+            LiveActivityCenter.shared.announce(L10n.f("Handed to %@", tool.rawValue), symbol: "paperplane.fill", tint: "#FBBF24")
         case .failure(let error):
             let message = switch error {
-            case .notInstalled: "\(tool.rawValue) isn't installed"
-            case .folderMissing: "That folder is gone"
-            case .couldNotWrite, .terminalFailed: "Couldn't open Terminal"
+            case .notInstalled: L10n.f("%@ isn't installed", tool.rawValue)
+            case .folderMissing: L10n.s("That folder is gone")
+            case .couldNotWrite, .terminalFailed: L10n.s("Couldn't open Terminal")
             }
             LiveActivityCenter.shared.announce(message, symbol: "exclamationmark.triangle.fill", tint: "#FF6B6B")
         }
@@ -802,8 +804,8 @@ struct NoteRow: View {
             .buttonStyle(DroppyPressStyle())
             .accessibilityLabel(IslandAccessibility.doneToggle(isDone: note.isCompleted,
                                                               subject: NoteText.displayTitle(note.text)))
-            .accessibilityValue(note.isCompleted ? "Done" : "To do")
-            .help(note.isCompleted ? "Mark as not done" : "Mark as done")
+            .accessibilityValue(note.isCompleted ? L10n.s("Done") : L10n.s("To do"))
+            .help(note.isCompleted ? L10n.s("Mark as not done") : L10n.s("Mark as done"))
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(NoteText.displayTitle(note.text))
@@ -817,9 +819,9 @@ struct NoteRow: View {
             .contentShape(Rectangle())
             .onTapGesture { act(.beginEdit) }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Open note: \(NoteText.displayTitle(note.text))")
-            .accessibilityHint("Opens this note for editing")
-            .accessibilityAction(named: "Edit note") { act(.beginEdit) }
+            .accessibilityLabel(L10n.f("Open note: %@", NoteText.displayTitle(note.text)))
+            .accessibilityHint(L10n.s("Opens this note for editing"))
+            .accessibilityAction(named: L10n.s("Edit note")) { act(.beginEdit) }
 
             if note.isImportant || showsControls {
                 Button { act(.toggleStar) } label: {
@@ -833,7 +835,7 @@ struct NoteRow: View {
                 .accessibilityLabel(IslandAccessibility.starToggle(isStarred: note.isImportant,
                                                                   subject: NoteText.displayTitle(note.text)))
                 .accessibilityAddTraits(note.isImportant ? .isSelected : [])
-                .help(note.isImportant ? "Unstar (S)" : "Star (S)")
+                .help(note.isImportant ? L10n.s("Unstar (S)") : L10n.s("Star (S)"))
             }
 
             menu.opacity(showsControls ? 1 : 0)
@@ -856,7 +858,7 @@ struct NoteRow: View {
     /// "Done 2h ago" on a finished note.
     private var doneAgo: String? {
         guard note.isCompleted, let done = note.completedAt else { return nil }
-        return "Done " + NoteDue.ago(done)
+        return L10n.f("Done %@", NoteDue.ago(done))
     }
 
     private var facts: some View {
@@ -886,7 +888,7 @@ struct NoteRow: View {
                 Text("+\(note.attachments.count - 2)").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
             }
             if isShown {
-                Label("On the closed notch", systemImage: "pin.fill")
+                Label(L10n.s("On the closed notch"), systemImage: "pin.fill")
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(Color(hex: 0xFBBF24).opacity(0.85))
                     .labelStyle(.titleAndIcon)
@@ -921,10 +923,10 @@ struct NoteRow: View {
             }
             .buttonStyle(DroppyPressStyle())
             .accessibilityLabel(IslandAccessibility.openHandoff(tool: tool, status: NoteHandoffs.label(status, tool: tool)))
-            .help("Open \(tool)")
+            .help(L10n.f("Open %@", tool))
             if status == .finished {
                 Button { act(.toggleDone) } label: {
-                    Text("Mark done")
+                    Text(L10n.s("Mark done"))
                         .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, 7)
@@ -940,27 +942,27 @@ struct NoteRow: View {
 
     private var menu: some View {
         Menu {
-            Button("Open") { act(.beginEdit) }
+            Button(L10n.s("Open")) { act(.beginEdit) }
             if !note.isCompleted {
-                Menu("Due") {
-                    Button("This evening") { act(.setDue(Self.evening(), hasTime: true)) }
-                    Button("Tomorrow") { act(.setDue(Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Date())), hasTime: false)) }
-                    Button("Next week") { act(.setDue(NoteDateParser.parse("next week")?.dueAt, hasTime: false)) }
+                Menu(L10n.s("Due")) {
+                    Button(L10n.s("This evening")) { act(.setDue(Self.evening(), hasTime: true)) }
+                    Button(L10n.s("Tomorrow")) { act(.setDue(Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Date())), hasTime: false)) }
+                    Button(L10n.s("Next week")) { act(.setDue(NoteDateParser.parse("next week")?.dueAt, hasTime: false)) }
                     if note.dueAt != nil {
                         Divider()
-                        Button("Remove due date") { act(.setDue(nil, hasTime: true)) }
+                        Button(L10n.s("Remove due date")) { act(.setDue(nil, hasTime: true)) }
                     }
                 }
                 if note.dueAt != nil {
-                    Menu("Snooze") {
+                    Menu(L10n.s("Snooze")) {
                         ForEach(NoteSnooze.allCases) { option in Button(option.title) { act(.snooze(option)) } }
                     }
                 }
             }
-            if canShowInIsland, !isShown { Button("Show on the closed notch") { act(.showInIsland) } }
-            if !note.isCompleted { Button(note.handoff == nil ? "Hand to an agent\u{2026}" : "Hand to an agent again\u{2026}") { act(.handOff) } }
+            if canShowInIsland, !isShown { Button(L10n.s("Show on the closed notch")) { act(.showInIsland) } }
+            if !note.isCompleted { Button(note.handoff == nil ? L10n.s("Hand to an agent\u{2026}") : L10n.s("Hand to an agent again\u{2026}")) { act(.handOff) } }
             Divider()
-            Button("Delete", role: .destructive) { act(.delete) }
+            Button(L10n.s("Delete"), role: .destructive) { act(.delete) }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 11, weight: .bold))
@@ -970,8 +972,8 @@ struct NoteRow: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .accessibilityLabel("More options for note: \(NoteText.displayTitle(note.text))")
-        .help("More")
+        .accessibilityLabel(L10n.f("More options for note: %@", NoteText.displayTitle(note.text)))
+        .help(L10n.s("More"))
     }
 }
 
@@ -1045,14 +1047,14 @@ struct HandoffChooser: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Hand to an agent").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                Text(L10n.s("Hand to an agent")).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
                 Spacer()
                 Button(action: onCancel) {
                     Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.5))
                 }
                 .buttonStyle(DroppyPressStyle())
                 .keyboardShortcut(.cancelAction)
-                .accessibilityLabel("Close")
+                .accessibilityLabel(L10n.s("Close"))
             }
             Text(note.text)
                 .font(.system(size: 12))
@@ -1079,7 +1081,7 @@ struct HandoffChooser: View {
                     .buttonStyle(DroppyPressStyle())
                     .disabled(!available)
                     .accessibilityAddTraits(tool == candidate ? .isSelected : [])
-                    .help(available ? candidate.rawValue : "\(candidate.rawValue) isn't installed")
+                    .help(available ? candidate.rawValue : L10n.f("%@ isn't installed", candidate.rawValue))
                 }
             }
 
@@ -1088,11 +1090,11 @@ struct HandoffChooser: View {
                     Button(path.replacingOccurrences(of: AppRuntime.home.path, with: "~")) { folder = path }
                 }
                 if !recentFolders.isEmpty { Divider() }
-                Button("Choose\u{2026}", action: chooseFolder)
+                Button(L10n.s("Choose\u{2026}"), action: chooseFolder)
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "folder").font(.system(size: 11))
-                    Text(folder.map { $0.replacingOccurrences(of: AppRuntime.home.path, with: "~") } ?? "Choose a project folder")
+                    Text(folder.map { $0.replacingOccurrences(of: AppRuntime.home.path, with: "~") } ?? L10n.s("Choose a project folder"))
                         .font(.system(size: 12))
                         .lineLimit(1)
                         .truncationMode(.head)
@@ -1107,21 +1109,21 @@ struct HandoffChooser: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
 
-            Text("Starts \(tool.rawValue) in Terminal in that folder, with the note (body, checklist and links) as the task. The note follows the session.")
+            Text(L10n.f("Starts %@ in Terminal in that folder, with the note (body, checklist and links) as the task. The note follows the session.", tool.rawValue))
                 .font(.system(size: 10.5))
                 .foregroundStyle(.white.opacity(0.4))
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack {
                 Spacer()
-                Button("Cancel", action: onCancel)
+                Button(L10n.s("Cancel"), action: onCancel)
                     .buttonStyle(DroppyPressStyle())
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.6))
                 Button {
                     if let folder { onStart(tool, URL(fileURLWithPath: folder)) }
                 } label: {
-                    Text("Start").font(.system(size: 12, weight: .semibold)).foregroundStyle(AgentInk.onBright)
+                    Text(L10n.s("Start")).font(.system(size: 12, weight: .semibold)).foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, 14).frame(height: 28)
                         .background(DroppyUI.amber.opacity(folder == nil || !installed.contains(tool) ? 0.35 : 1), in: Capsule())
                 }
@@ -1148,7 +1150,7 @@ struct HandoffChooser: View {
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
-        panel.prompt = "Use folder"
+        panel.prompt = L10n.s("Use folder")
         panel.directoryURL = folder.map { URL(fileURLWithPath: $0) } ?? AppRuntime.home
         island.isEditingText = true
         NSApp.activate()
@@ -1177,6 +1179,6 @@ struct TagChip: View {
         }
         .buttonStyle(DroppyPressStyle())
         .accessibilityAddTraits(active ? .isSelected : [])
-        .help(active ? "Show every note" : "Only notes tagged #\(tag)")
+        .help(active ? L10n.s("Show every note") : L10n.f("Only notes tagged #%@", tag))
     }
 }

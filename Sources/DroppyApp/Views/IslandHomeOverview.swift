@@ -128,21 +128,21 @@ struct HomeOverviewGrid: View {
     private func editControls(for widget: HomeWidget) -> some View {
         VStack(spacing: 0) {
             HStack {
-                editControl(systemName: "xmark", label: "Remove \(widget.label)", tint: DroppyUI.test) {
+                editControl(systemName: "xmark", label: L10n.f("Remove %@", widget.label), tint: DroppyUI.test) {
                     apply(layout.removing(widget))
                 }
                 Spacer(minLength: 0)
                 editControl(systemName: layout.favorites.contains(widget) ? "star.fill" : "star",
-                            label: layout.favorites.contains(widget) ? "Unfavourite \(widget.label)" : "Favourite \(widget.label)",
+                            label: layout.favorites.contains(widget) ? L10n.f("Unfavourite %@", widget.label) : L10n.f("Favourite %@", widget.label),
                             tint: DroppyUI.amber) { apply(layout.togglingFavorite(widget)) }
             }
             Spacer(minLength: 0)
             HStack {
-                editControl(systemName: "chevron.left", label: "Move \(widget.label) left") {
+                editControl(systemName: "chevron.left", label: L10n.f("Move %@ left", widget.label)) {
                     move(widget, by: -1)
                 }
                 Spacer(minLength: 0)
-                editControl(systemName: "chevron.right", label: "Move \(widget.label) right") {
+                editControl(systemName: "chevron.right", label: L10n.f("Move %@ right", widget.label)) {
                     move(widget, by: 1)
                 }
             }
@@ -214,7 +214,7 @@ struct HomeOverviewGrid: View {
                         .background(DroppyUI.card, in: Capsule())
                     }
                     .buttonStyle(DroppyPressStyle())
-                    .help("Add \(widget.label)")
+                    .help(L10n.f("Add %@", widget.label))
                 }
             }
         }
@@ -230,21 +230,21 @@ struct HomeOverviewGrid: View {
                         .frame(width: 5, height: 5)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Home page \(page + 1)")
+                .accessibilityLabel(L10n.f("Home page %lld", page + 1))
             }
         }
     }
 
     private var editToggle: some View {
         Button { withAnimation(.easeOut(duration: 0.15)) { editing.toggle() } } label: {
-            CapsText(editing ? "Done" : "Edit",
+            CapsText(editing ? L10n.s("Done") : L10n.s("Edit"),
                      tint: editing ? DroppyUI.accent : DroppyUI.textSecondary, size: 9.5)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 3)
                 .background(DroppyUI.card, in: Capsule())
         }
         .buttonStyle(DroppyPressStyle())
-        .accessibilityLabel(editing ? "Done editing" : "Edit widgets")
+        .accessibilityLabel(editing ? L10n.s("Done editing") : L10n.s("Edit widgets"))
     }
 
     // MARK: - Mutations
@@ -330,7 +330,7 @@ struct HomeTile: View {
                 .buttonStyle(DroppyPressStyle())
                 .onHover { hovering = $0 }
                 .animation(.easeOut(duration: 0.15), value: hovering)
-                .help("Open \(label)")
+                .help(L10n.f("Open %@", label))
         } else {
             content
         }
@@ -396,13 +396,13 @@ private struct HomeScheduleTile: View {
             let slots = calendar.nowAndNext(on: now, now: now)
             if let next = slots.current ?? slots.next {
                 let current = slots.current != nil
-                HomeTile(icon: "calendar", label: current ? "Now" : "Next",
+                HomeTile(icon: "calendar", label: current ? L10n.s("Now") : L10n.s("Next"),
                          tint: Color(hex: next.colorHex ?? "#3B82F6"), value: next.title,
-                         detail: current ? "ends in \(islandTimeLeft(next.end.timeIntervalSince(now)))"
-                                         : "\(islandShortTime(next.start)) \u{00B7} in \(islandTimeLeft(next.start.timeIntervalSince(now)))",
+                         detail: current ? L10n.f("ends in %@", islandTimeLeft(next.end.timeIntervalSince(now)))
+                                         : L10n.f("%@ \u{00B7} in %@", islandShortTime(next.start), islandTimeLeft(next.start.timeIntervalSince(now))),
                          action: action)
             } else {
-                HomeTile(icon: "calendar", label: "Schedule", value: "Done for today",
+                HomeTile(icon: "calendar", label: L10n.s("Schedule"), value: L10n.s("Done for today"),
                          detail: now.formatted(.dateTime.weekday(.wide)), action: action)
             }
         }
@@ -419,10 +419,10 @@ private struct HomeHomeworkTile: View {
         let pending = store.pendingHomework(store.allHomework(calendar.homework)).sorted { $0.start < $1.start }
         // Counted the way the Homework page groups them, so the two agree.
         let overdue = HomeworkBoard.groups(pending, now: Date()).first { $0.bucket == .overdue }?.items.count ?? 0
-        HomeTile(icon: "checklist", label: "Homework",
+        HomeTile(icon: "checklist", label: L10n.s("Homework"),
                  tint: overdue > 0 ? DroppyUI.test : (pending.isEmpty ? DroppyUI.mint : DroppyUI.amber),
-                 value: pending.isEmpty ? "All done" : "\(pending.count) to do",
-                 detail: overdue > 0 ? "\(overdue) overdue" : (pending.first?.homeworkDisplayTitle ?? "Nothing due"),
+                 value: pending.isEmpty ? L10n.s("All done") : L10n.f("%lld to do", pending.count),
+                 detail: overdue > 0 ? L10n.f("%lld overdue", overdue) : (pending.first?.homeworkDisplayTitle ?? L10n.s("Nothing due")),
                  detailTint: overdue > 0 ? DroppyUI.test : DroppyUI.textSecondary,
                  action: action)
     }
@@ -437,17 +437,17 @@ private struct HomeAgentsTile: View {
     var body: some View {
         let working = monitor.sessions.filter(\.isWorking)
         if let waiting = hub.pending.first {
-            HomeTile(icon: "sparkles", label: "Agents", tint: DroppyUI.amber,
-                     value: hub.pending.count > 1 ? "\(hub.pending.count) need you" : "\(waiting.request.agentType.shortName) needs you",
-                     detail: "Wants to run \(waiting.request.tool)", detailTint: DroppyUI.amber, action: action)
+            HomeTile(icon: "sparkles", label: L10n.s("Agents"), tint: DroppyUI.amber,
+                     value: hub.pending.count > 1 ? L10n.f("%lld need you", hub.pending.count) : L10n.f("%@ needs you", waiting.request.agentType.shortName),
+                     detail: L10n.f("Wants to run %@", waiting.request.tool), detailTint: DroppyUI.amber, action: action)
         } else if let first = working.first {
-            HomeTile(icon: "sparkles", label: "Agents", tint: AgentDisplayState.running.tint,
-                     value: "\(working.count) running",
+            HomeTile(icon: "sparkles", label: L10n.s("Agents"), tint: AgentDisplayState.running.tint,
+                     value: L10n.f("%lld running", working.count),
                      // T3 scratch threads have no project; the task says enough.
-                     detail: first.project == "No project" ? first.task : "\(first.project) \u{00B7} \(first.task)", action: action)
+                     detail: first.project == "No project" ? first.task : L10n.f("%@ \u{00B7} %@", first.project, first.task), action: action)
         } else {
-            HomeTile(icon: "sparkles", label: "Agents", value: "None running",
-                     detail: "Start one from Agents", action: action)
+            HomeTile(icon: "sparkles", label: L10n.s("Agents"), value: L10n.s("None running"),
+                     detail: L10n.s("Start one from Agents"), action: action)
         }
     }
 }
@@ -460,10 +460,10 @@ private struct HomeNotesTile: View {
     var body: some View {
         let pending = NoteDue.ordered(store.notes).pending
         let overdue = pending.contains { NoteDue.isOverdue($0) }
-        HomeTile(icon: "note.text", label: "Notes",
+        HomeTile(icon: "note.text", label: L10n.s("Notes"),
                  tint: overdue ? DroppyUI.test : (pending.isEmpty ? DroppyUI.mint : DroppyUI.amber),
-                 value: pending.isEmpty ? (store.notes.isEmpty ? "No notes" : "All done") : "\(pending.count) to do",
-                 detail: pending.first?.text.components(separatedBy: .newlines).first ?? "Add one from Notes",
+                 value: pending.isEmpty ? (store.notes.isEmpty ? L10n.s("No notes") : L10n.s("All done")) : L10n.f("%lld to do", pending.count),
+                 detail: pending.first?.text.components(separatedBy: .newlines).first ?? L10n.s("Add one from Notes"),
                  detailTint: overdue ? DroppyUI.test : DroppyUI.textSecondary,
                  action: action)
     }
@@ -482,10 +482,10 @@ private struct HomeClipsTile: View {
 
     var body: some View {
         let latest = clipboard.items.first
-        HomeTile(icon: "doc.on.clipboard", label: "Clips", tint: DroppyUI.accent,
-                 value: clipboard.items.isEmpty ? "Nothing yet" : "\(clipboard.items.count) \(clipboard.items.count == 1 ? "clip" : "clips")",
+        HomeTile(icon: "doc.on.clipboard", label: L10n.s("Clips"), tint: DroppyUI.accent,
+                 value: clipboard.items.isEmpty ? L10n.s("Nothing yet") : (clipboard.items.count == 1 ? L10n.f("%lld clip", clipboard.items.count) : L10n.f("%lld clips", clipboard.items.count)),
                  detail: latest.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: .newlines).first ?? "" }
-                    ?? (clipboard.isPaused ? "History paused" : "Copy something"),
+                    ?? (clipboard.isPaused ? L10n.s("History paused") : L10n.s("Copy something")),
                  action: action)
     }
 }
@@ -495,17 +495,17 @@ private struct HomeMacTile: View {
     @ObservedObject private var stats = SystemStatsService.shared
 
     var body: some View {
-        let cpu = "CPU \(Int((stats.cpuUsageFraction * 100).rounded()))%"
+        let cpu = L10n.f("CPU %lld%%", Int((stats.cpuUsageFraction * 100).rounded()))
         // Used memory only: "9.6 / 16 GB" didn't fit beside the CPU.
         let memory = String(format: "%.1f GB", Double(stats.memory.usedBytes) / 1_073_741_824)
         if stats.battery.hasBattery {
-            HomeTile(icon: stats.battery.symbolName, label: "Mac",
+            HomeTile(icon: stats.battery.symbolName, label: L10n.s("Mac"),
                      tint: stats.battery.isCharging ? DroppyUI.mint : (stats.battery.level <= 20 ? DroppyUI.test : DroppyUI.textSecondary),
-                     value: "\(stats.battery.level)%\(stats.battery.isCharging ? " \u{00B7} charging" : "")",
-                     detail: stats.battery.level <= 20 && !stats.battery.isCharging ? "Low \u{00B7} plug in soon" : "\(cpu) \u{00B7} \(memory)",
+                     value: stats.battery.isCharging ? L10n.f("%lld%% \u{00B7} charging", stats.battery.level) : L10n.f("%lld%%", stats.battery.level),
+                     detail: stats.battery.level <= 20 && !stats.battery.isCharging ? L10n.s("Low \u{00B7} plug in soon") : L10n.f("%@ \u{00B7} %@", cpu, memory),
                      detailTint: stats.battery.level <= 20 && !stats.battery.isCharging ? DroppyUI.test : DroppyUI.textSecondary)
         } else {
-            HomeTile(icon: "cpu", label: "Mac", value: cpu, detail: memory)
+            HomeTile(icon: "cpu", label: L10n.s("Mac"), value: cpu, detail: memory)
         }
     }
 }
@@ -520,10 +520,10 @@ struct HomeAgenda: View {
             let now = context.date
             let left = Self.remaining(calendar.events(on: now), now: now)
             VStack(alignment: .leading, spacing: DroppyUI.Space.xs) {
-                CapsText("Later today", tint: DroppyUI.textTertiary, size: 9.5)
+                CapsText(L10n.s("Later today"), tint: DroppyUI.textTertiary, size: 9.5)
                     .padding(.bottom, 2)
                 if left.isEmpty {
-                    Text("Nothing else on today")
+                    Text(L10n.s("Nothing else on today"))
                         .font(DroppyUI.font(11))
                         .foregroundStyle(DroppyUI.textSecondary)
                 } else {
@@ -537,10 +537,10 @@ struct HomeAgenda: View {
                                 .foregroundStyle(DroppyUI.text.opacity(entry.start <= now ? 1 : 0.85))
                                 .lineLimit(1)
                             if entry.start <= now {
-                                CapsText("Now", tint: DroppyUI.rest, size: 9.5)
+                                CapsText(L10n.s("Now"), tint: DroppyUI.rest, size: 9.5)
                             }
                             Spacer(minLength: DroppyUI.Space.s)
-                            Text("\(islandShortTime(entry.start)) \u{2013} \(islandShortTime(entry.end))")
+                            Text(L10n.f("%@ \u{2013} %@", islandShortTime(entry.start), islandShortTime(entry.end)))
                                 .font(DroppyUI.number(11, .medium))
                                 .foregroundStyle(DroppyUI.textSecondary)
                         }

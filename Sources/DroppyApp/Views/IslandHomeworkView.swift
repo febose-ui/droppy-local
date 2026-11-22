@@ -28,12 +28,12 @@ struct IslandHomeworkView: View {
             IslandPageTemplate(
                 icon: "checklist",
                 iconTint: DroppyUI.amber,
-                title: "Homework",
+                title: L10n.s("Homework"),
                 subtitle: subtitle(pending: pending.count, overdue: overdue, done: done.count),
                 trailingHeader: {
                     HStack(spacing: 6) {
-                        if overdue > 0 { TagPill(text: "\(overdue) overdue", tint: DroppyUI.test) }
-                        TagPill(text: "\(week) this week", tint: DroppyUI.amber)
+                        if overdue > 0 { TagPill(text: L10n.f("%lld overdue", overdue), tint: DroppyUI.test) }
+                        TagPill(text: L10n.f("%lld this week", week), tint: DroppyUI.amber)
                         // Hidden when there is nothing for tonight, so the
                         // header stays uncluttered; kept while the filter is on
                         // so it can always be tapped off again.
@@ -55,9 +55,9 @@ struct IslandHomeworkView: View {
     }
 
     private func subtitle(pending: Int, overdue: Int, done: Int) -> String {
-        var parts = ["\(pending) to do"]
-        if overdue > 0 { parts.append("\(overdue) overdue") }
-        parts.append("\(done) done")
+        var parts = [L10n.f("%lld to do", pending)]
+        if overdue > 0 { parts.append(L10n.f("%lld overdue", overdue)) }
+        parts.append(L10n.f("%lld done", done))
         return parts.joined(separator: " \u{00B7} ")
     }
 
@@ -70,7 +70,7 @@ struct IslandHomeworkView: View {
             withAnimation(.easeOut(duration: 0.16)) { showTonight.toggle() }
             island.lastInteraction = Date()
         } label: {
-            Text("Tonight \(count)")
+            Text(L10n.f("Tonight %lld", count))
                 .font(DroppyUI.font(9.5, .semibold))
                 .foregroundStyle(DroppyUI.amber)
                 .padding(.horizontal, 7)
@@ -81,9 +81,9 @@ struct IslandHomeworkView: View {
                 }
         }
         .buttonStyle(DroppyPressStyle())
-        .accessibilityLabel("Tonight, \(count) items")
-        .accessibilityValue(showTonight ? "Filter on, showing only tonight" : "Filter off, showing all homework")
-        .help(showTonight ? "Show all homework" : "Show only work due tonight")
+        .accessibilityLabel(L10n.f("Tonight, %lld items", count))
+        .accessibilityValue(showTonight ? L10n.s("Filter on, showing only tonight") : L10n.s("Filter off, showing all homework"))
+        .help(showTonight ? L10n.s("Show all homework") : L10n.s("Show only work due tonight"))
     }
 
     // MARK: Quick add
@@ -96,7 +96,7 @@ struct IslandHomeworkView: View {
                 .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(DroppyUI.textTertiary)
                 .accessibilityHidden(true)
-            TextField("Add a task \u{2014} \u{201C}Essay plan fri #Geography\u{201D}", text: $draft)
+            TextField(L10n.s("Add a task \u{2014} \u{201C}Essay plan fri #Geography\u{201D}"), text: $draft)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
                 .focused($composing)
@@ -110,7 +110,7 @@ struct IslandHomeworkView: View {
                     .fixedSize()
             }
             Button(action: add) {
-                Text("Add")
+                Text(L10n.s("Add"))
                     .font(DroppyUI.font(9, .bold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 9)
@@ -143,10 +143,10 @@ struct IslandHomeworkView: View {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 24))
                     .foregroundStyle(DroppyUI.mint)
-                Text("All caught up")
+                Text(L10n.s("All caught up"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
-                Text("Nothing due in the next 10 days. Add a task above.")
+                Text(L10n.s("Nothing due in the next 10 days. Add a task above."))
                     .font(.system(size: 11))
                     .foregroundStyle(DroppyUI.textSecondary)
             }
@@ -155,7 +155,7 @@ struct IslandHomeworkView: View {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
                     if pending.isEmpty {
-                        Text("Everything is done \u{2014} nice.")
+                        Text(L10n.s("Everything is done \u{2014} nice."))
                             .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle(DroppyUI.mint)
                             .padding(.vertical, 6)
@@ -172,15 +172,15 @@ struct IslandHomeworkView: View {
                             HStack(spacing: 4) {
                                 Image(systemName: showDone ? "chevron.down" : "chevron.right")
                                     .font(.system(size: 8, weight: .bold))
-                                sectionLabel("Done", count: done.count, tint: DroppyUI.textTertiary)
+                                sectionLabel(L10n.s("Done"), count: done.count, tint: DroppyUI.textTertiary)
                                 Spacer(minLength: 0)
                             }
                             .foregroundStyle(DroppyUI.textTertiary)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(DroppyPressStyle())
-                        .accessibilityLabel("Done, \(done.count) items")
-                        .accessibilityValue(showDone ? "Expanded" : "Collapsed")
+                        .accessibilityLabel(L10n.f("Done, %lld items", done.count))
+                        .accessibilityValue(showDone ? L10n.s("Expanded") : L10n.s("Collapsed"))
                         .padding(.top, 8)
                         if showDone {
                             ForEach(done.sorted { $0.start > $1.start }) { row($0, now: now, overdue: false) }
@@ -213,12 +213,12 @@ struct IslandHomeworkView: View {
         guard item.isAssessment,
               let revising = RevisionSubject.matching(item.homeworkParts.subject ?? item.title)
         else { return subject }
-        return "\(subject) \u{00B7} revise \(revising.name)"
+        return L10n.f("%@ \u{00B7} revise %@", subject, revising.name)
     }
 
     private func row(_ item: CalendarEntry, now: Date, overdue: Bool) -> some View {
         let isDone = store.isDone(item)
-        let subject = item.homeworkParts.subject ?? (HomeworkBoard.isLocal(item) ? "My task" : "General")
+        let subject = item.homeworkParts.subject ?? (HomeworkBoard.isLocal(item) ? L10n.s("My task") : L10n.s("General"))
         let color = Color(hex: HomeworkBoard.colorHex(forSubject: subject))
         let isLocal = HomeworkBoard.isLocal(item)
         // Overdue keeps its red treatment; work due in the next 24 hours gets
@@ -242,8 +242,8 @@ struct IslandHomeworkView: View {
             }
             .buttonStyle(DroppyPressStyle())
             .accessibilityLabel(IslandAccessibility.doneToggle(isDone: isDone, subject: item.homeworkDisplayTitle))
-            .accessibilityValue(isDone ? "Done" : "To do")
-            .help(isDone ? "Mark as not done" : "Mark done")
+            .accessibilityValue(isDone ? L10n.s("Done") : L10n.s("To do"))
+            .help(isDone ? L10n.s("Mark as not done") : L10n.s("Mark done"))
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.homeworkDisplayTitle)
@@ -253,7 +253,7 @@ struct IslandHomeworkView: View {
                     .lineLimit(1)
                 HStack(spacing: 5) {
                     if item.isAssessment {
-                        Text("TEST")
+                        Text(L10n.s("TEST"))
                             .font(.system(size: 8.5, weight: .bold))
                             .tracking(0.5)
                             .foregroundStyle(DroppyUI.test)
@@ -276,8 +276,8 @@ struct IslandHomeworkView: View {
                         .foregroundStyle(DroppyUI.textTertiary)
                 }
                 .buttonStyle(DroppyPressStyle())
-                .accessibilityLabel("Delete task: \(item.homeworkDisplayTitle)")
-                .help("Delete task")
+                .accessibilityLabel(L10n.f("Delete task: %@", item.homeworkDisplayTitle))
+                .help(L10n.s("Delete task"))
             }
 
             Text(islandDueLabel(item.start, now: now))
@@ -308,8 +308,8 @@ struct IslandHomeworkView: View {
         .contentShape(Rectangle())
         .onHover { hovered = $0 ? item.id : (hovered == item.id ? nil : hovered) }
         .contextMenu {
-            Button(isDone ? "Mark as not done" : "Mark done") { store.toggleHomeworkDone(item) }
-            if isLocal { Button("Delete task", role: .destructive) { store.removeLocalTask(item) } }
+            Button(isDone ? L10n.s("Mark as not done") : L10n.s("Mark done")) { store.toggleHomeworkDone(item) }
+            if isLocal { Button(L10n.s("Delete task"), role: .destructive) { store.removeLocalTask(item) } }
         }
     }
 }
