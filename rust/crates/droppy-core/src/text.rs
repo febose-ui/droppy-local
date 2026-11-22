@@ -137,3 +137,18 @@ pub fn short_title(title: &str) -> String {
     let t = t.trim();
     t.chars().take(60).collect()
 }
+
+/// "continue", "ok go", "do that then": a nudge, not a description of the work.
+pub fn is_follow_up(prompt: &str) -> bool {
+    prompt.split_whitespace().count() <= 4 && prompt.chars().count() < 28
+}
+
+/// ISO-8601 with optional fractional seconds and offset — the timestamp
+/// shape every agent transcript uses.
+pub fn iso_date(raw: &str) -> Option<f64> {
+    // ISO8601DateFormatter's internet-date-time shape is RFC 3339: Z or
+    // ±hh:mm, optional fractional seconds.
+    time::OffsetDateTime::parse(raw, &time::format_description::well_known::Rfc3339)
+        .ok()
+        .map(|t| t.unix_timestamp() as f64)
+}

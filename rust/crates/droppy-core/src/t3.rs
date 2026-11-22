@@ -2,7 +2,10 @@
 //! A thread counts while its latest run is unfinished, and for 15 minutes after.
 
 use crate::model::{AgentSession, ReplayKind, ReplayStep, Tool};
-use crate::text::{clean_prompt, clean_reply, command_words, redact, short_title, tool_words};
+use crate::text::{
+    clean_prompt, clean_reply, command_words, is_follow_up, iso_date, redact, short_title,
+    tool_words,
+};
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 
@@ -227,11 +230,6 @@ fn project_name(root: &str) -> String {
         .unwrap_or_else(|| root.to_string())
 }
 
-/// "continue", "ok go", "do that then": a nudge, not a description of the work.
-fn is_follow_up(prompt: &str) -> bool {
-    prompt.split_whitespace().count() <= 4 && prompt.chars().count() < 28
-}
-
 fn t3_title(title: Option<&str>, prompt: Option<&str>) -> Option<String> {
     let placeholders = ["new thread", "untitled", "new chat"];
     if let Some(t) = title.and_then(clean_prompt) {
@@ -293,14 +291,6 @@ fn waiting_text(kind: &str) -> String {
     } else {
         "has a question for you".to_string()
     }
-}
-
-fn iso_date(raw: &str) -> Option<f64> {
-    let format = time::format_description::parse_borrowed::<2>(
-        "[year]-[month]-[day]T[hour]:[minute]:[second][optional [.[subsecond digits:1+]]][offset_hour sign:mandatory][optional [:][offset_minute]]").ok()?;
-    time::OffsetDateTime::parse(raw, &format)
-        .ok()
-        .map(|t| t.unix_timestamp() as f64)
 }
 
 /// A T3 turn item: what a run is doing right now, normalised across providers.

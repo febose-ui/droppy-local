@@ -149,3 +149,24 @@ Batch 4 — `basket.rs` + `url_router.rs` (Phase 1 remainder):
 - `BasketModel` is a 12-line ObservableObject shell — nothing to port until
   the panel stage.
 Coverage: 41 tests green (+11), `cargo fmt` + `clippy -D warnings` clean.
+
+Batch 5 — `agents.rs` + `tails.rs` (Phase 2):
+- `AgentVisibility` keys + enabled-set (unset = on), `AgentNames.short`,
+  `AgentStatsSummary` (leverage never invented), `GrokAgentReader.decode`
+  (one row per bot, waiting > working > latest), `AgentLauncher`
+  candidate paths + the 16-hop ppid walk.
+- `tails.rs` — the last unread engine pieces: `read_claude_tail` and
+  `read_codex_tail` verbatim (newest-first walk, 6-step cap, nudge
+  fallback, `mcp__x__y` → "Used y"), `tail_lines` 2 MB + partial-first-
+  line drop, `project_name`/`claude_folder_name`/`codex_native_id`/
+  `codex_header`, `codex_arguments` dict-or-JSON-string, and
+  `ProcessScanner` — tool match (comm/package path, no language servers),
+  relaunched-self-child dedupe, child-activity strings, 4% CPU-share
+  busy edge with a kept status_since.
+- Fixed a real latent bug: the shared `iso_date` format never parsed
+  (`parse_borrowed` failed), so every ISO timestamp read returned None —
+  caught by the codex fixture. Now RFC 3339, which is exactly the
+  ISO8601DateFormatter internet-date-time shape.
+Coverage: 58 tests green (+17), fmt + clippy -D warnings clean.
+Wiring note: readers plug into `sessions()` when the filesystem layer
+lands — the pure decode/digest/scanner halves are what this batch ports.

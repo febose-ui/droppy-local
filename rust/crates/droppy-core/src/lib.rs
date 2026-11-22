@@ -6,6 +6,7 @@
 //! no longer pays a spawn + JSON parse per store. The parallel shape from
 //! pass 17 stays — reads run on a thread scope; mapping order is unchanged.
 
+pub mod agents;
 pub mod basket;
 pub mod devin;
 pub mod home_layout;
@@ -18,6 +19,7 @@ pub mod sqlite;
 pub mod stores;
 pub mod sys;
 pub mod t3;
+pub mod tails;
 pub mod text;
 pub mod tray;
 pub mod url_router;
