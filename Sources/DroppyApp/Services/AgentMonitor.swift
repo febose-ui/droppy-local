@@ -263,8 +263,14 @@ actor AgentActivityReader {
     private let home: URL
     private let isAlive: @Sendable (Int32) -> Bool
     private var cache: [URL: (modified: Date, digest: Digest)] = [:]
-    private var t3Cache: (modified: Date, walModified: Date?, runs: [T3Run])?
-    private var storeCache: [AgentSession.Tool: (stamp: Date, rows: [[String: Any]], readAt: Date)] = [:]
+    /// Provider reads run in parallel; their caches still need one owner.
+    /// Boxed in a class so `nonisolated` readers can share it under its lock.
+    private final class StoreCaches: @unchecked Sendable {
+        let lock = NSLock()
+        var stores: [AgentSession.Tool: (stamp: Date, rows: [[String: Any]], readAt: Date)] = [:]
+        var t3: (modified: Date, walModified: Date?, runs: [T3Run])?
+    }
+    private let caches = StoreCaches()
 
     init(
         home: URL = AppRuntime.home,
@@ -289,9 +295,24 @@ actor AgentActivityReader {
         if !AppRuntime.isIsolated, home == AppRuntime.home, !tools.isDisjoint(with: [.gemini, .cursor, .copilot]) {
             observed = processScanner.sessions(from: ProcessAgentScanner.liveProcesses(), now: now, tools: tools)
         }
-        let stores = Self.storeProviders.keys.filter(tools.contains).flatMap { storeSessions($0, now: now) }
+        // Every store read is its own sqlite3 subprocess; reading them one
+        // after another stacks their wall time on a poll that runs every few
+        // seconds while agents are visible. Read them in parallel — the
+        // subprocess is the slow part, not the row-to-session mapping.
+        let storeTools = Self.storeProviders.keys.filter(tools.contains)
+        let wantT3 = tools.contains(.t3)
+        var storeResults = [[AgentSession]](repeating: [], count: storeTools.count + (wantT3 ? 1 : 0))
+        DispatchQueue.concurrentPerform(iterations: storeResults.count) { index in
+            if index < storeTools.count {
+                storeResults[index] = storeSessions(storeTools[index], now: now)
+            } else {
+                storeResults[index] = t3Sessions(now: now)
+            }
+        }
+        let t3 = wantT3 ? storeResults.removeLast() : []
+        let stores = storeResults.flatMap { $0 }
         let hidden = LapPrivacy.hiddenFolders()
-        return Self.uniqueSessions(observed + stores + (tools.contains(.claude) ? claudeSessions() : []) + (tools.contains(.codex) ? codexSessions(now: now) : []) + (tools.contains(.t3) ? t3Sessions(now: now) : []) + grok).filter { session in session.repoPath.map { !LapPrivacy.isHidden($0, hidden: hidden) } ?? true }.sorted {
+        return Self.uniqueSessions(observed + stores + (tools.contains(.claude) ? claudeSessions() : []) + (tools.contains(.codex) ? codexSessions(now: now) : []) + t3 + grok).filter { session in session.repoPath.map { !LapPrivacy.isHidden($0, hidden: hidden) } ?? true }.sorted {
             if $0.isWorking != $1.isWorking { return $0.isWorking }
             if $0.statusSince != $1.statusSince { return $0.statusSince > $1.statusSince }
             return $0.id < $1.id
@@ -333,18 +354,24 @@ actor AgentActivityReader {
 
     /// Re-read only when the store's file (or its WAL) changes, or after a
     /// minute so "done" can expire.
-    private func storeSessions(_ tool: AgentSession.Tool, now: Date) -> [AgentSession] {
+    private nonisolated func storeSessions(_ tool: AgentSession.Tool, now: Date) -> [AgentSession] {
         guard let provider = Self.storeProviders[tool] else { return [] }
         let database = provider.database(home)
         guard let stamp = SQLiteJSON.stamp(database) else { return [] }
         let horizon = Self.storeProviders.values.reduce(Self.codexQuietLimit) { max($0, $1.staleAfter) }
         let since = now.addingTimeInterval(-horizon)
         let rows: [[String: Any]]
-        if let cached = storeCache[tool], cached.stamp == stamp, now.timeIntervalSince(cached.readAt) < 60 {
+        caches.lock.lock()
+        let cached = caches.stores[tool]
+        caches.lock.unlock()
+        if let cached, cached.stamp == stamp, now.timeIntervalSince(cached.readAt) < 60 {
             rows = cached.rows
         } else {
+            // Slow part outside the lock, so parallel providers don't queue.
             rows = SQLiteJSON.rows(database, provider.query(since))
-            storeCache[tool] = (stamp, rows, now)
+            caches.lock.lock()
+            caches.stores[tool] = (stamp, rows, now)
+            caches.lock.unlock()
         }
         return provider.sessions(rows, now, Self.codexQuietLimit, home, isAlive, Self.processStarted)
     }
@@ -673,7 +700,7 @@ actor AgentActivityReader {
 
     /// T3 keeps its threads and runs in one SQLite file. A thread counts while
     /// its latest run is unfinished, and for a while after it ends.
-    private func t3Sessions(now: Date) -> [AgentSession] {
+    private nonisolated func t3Sessions(now: Date) -> [AgentSession] {
         let database = home.appendingPathComponent(".t3/userdata/statev2.sqlite")
         guard let modified = (try? database.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else {
             return []
@@ -681,11 +708,16 @@ actor AgentActivityReader {
         let wal = URL(fileURLWithPath: database.path + "-wal")
         let walModified = (try? wal.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
         let runs: [T3Run]
-        if let cached = t3Cache, cached.modified == modified, cached.walModified == walModified {
+        caches.lock.lock()
+        let cached = caches.t3
+        caches.lock.unlock()
+        if let cached, cached.modified == modified, cached.walModified == walModified {
             runs = cached.runs
         } else {
             runs = Self.readT3(database, since: now.addingTimeInterval(-86400))
-            t3Cache = (modified, walModified, runs)
+            caches.lock.lock()
+            caches.t3 = (modified, walModified, runs)
+            caches.lock.unlock()
         }
 
         var seen = Set<String>()

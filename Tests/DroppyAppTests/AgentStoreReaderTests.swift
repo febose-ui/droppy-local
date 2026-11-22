@@ -294,4 +294,32 @@ final class AgentStoreReaderTests: XCTestCase {
         defaults.set(true, forKey: SettingsKey.hapticFeedback)
         XCTAssertTrue(DroppyHaptics.shouldPerform(in: defaults))
     }
+
+    func testStoreAndT3ReadsMergeFromOneHome() async throws {
+        // Provider reads run in parallel; a home with both stores must still
+        // yield both sessions, not one side of the race.
+        let fixture = try devinFixture("""
+        INSERT INTO sessions (id, working_directory, backend_type, model, agent_mode, created_at, last_activity_at, title, hidden)
+          VALUES ('a1b2c3', '/tmp/proj', 'cli', 'swe', 'auto', 1, 9999999999, 'Fix login', 0);
+        """)
+        try lock("a1b2c3", pid: getpid(), home: fixture.home)
+        let t3dir = fixture.home.appendingPathComponent(".t3/userdata", isDirectory: true)
+        try FileManager.default.createDirectory(at: t3dir, withIntermediateDirectories: true)
+        let now = ISO8601DateFormatter()
+        now.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        try sqlite(t3dir.appendingPathComponent("statev2.sqlite"), """
+        CREATE TABLE orchestration_v2_projection_messages (run_id TEXT, role TEXT, created_at TEXT, payload_json TEXT);
+        CREATE TABLE orchestration_v2_projection_provider_threads (thread_id TEXT, provider TEXT, updated_at TEXT, payload_json TEXT);
+        CREATE TABLE projection_projects (project_id TEXT, title TEXT, workspace_root TEXT);
+        CREATE TABLE orchestration_v2_projection_threads (thread_id TEXT, project_id TEXT, title TEXT, created_at TEXT, deleted_at TEXT);
+        CREATE TABLE orchestration_v2_projection_runs (run_id TEXT, thread_id TEXT, status TEXT, provider TEXT, requested_at TEXT, completed_at TEXT);
+        CREATE TABLE orchestration_v2_projection_turn_items (thread_id TEXT, run_id TEXT, ordinal INTEGER, type TEXT, status TEXT, updated_at TEXT, payload_json TEXT);
+        CREATE TABLE orchestration_v2_projection_runtime_requests (thread_id TEXT, kind TEXT, status TEXT, created_at TEXT);
+        INSERT INTO orchestration_v2_projection_threads VALUES ('t9', NULL, 'Ship it', '\(now.string(from: Date()))', NULL);
+        INSERT INTO orchestration_v2_projection_runs VALUES ('r9', 't9', 'running', 'codex', '\(now.string(from: Date()))', NULL);
+        """)
+        let ids = await AgentActivityReader(home: fixture.home, isAlive: { _ in true }).sessions(now: Date()).map(\.id)
+        XCTAssertTrue(ids.contains("devin-a1b2c3"), "Devin session survives the parallel merge")
+        XCTAssertTrue(ids.contains("t3-t9"), "T3 session survives the parallel merge")
+    }
 }
