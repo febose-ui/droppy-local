@@ -9,9 +9,9 @@
 use objc2::rc::Retained;
 use objc2::MainThreadMarker;
 use objc2_app_kit::{
-    NSApplication, NSApplicationActivationPolicy, NSBackingStoreType, NSColor,
-    NSPanel, NSScreen, NSStatusBar, NSStatusItem, NSVariableStatusItemLength,
-    NSWindowCollectionBehavior, NSWindowStyleMask,
+    NSApplication, NSApplicationActivationPolicy, NSBackingStoreType, NSColor, NSPanel, NSScreen,
+    NSStatusBar, NSStatusItem, NSVariableStatusItemLength, NSWindowCollectionBehavior,
+    NSWindowStyleMask,
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
@@ -61,7 +61,9 @@ fn make_panel(mtm: MainThreadMarker) -> Retained<NSPanel> {
 }
 
 fn position_pill(panel: &NSPanel) {
-    let Some(screen) = NSScreen::mainScreen(MainThreadMarker::new().unwrap()) else { return };
+    let Some(screen) = NSScreen::mainScreen(MainThreadMarker::new().unwrap()) else {
+        return;
+    };
     let frame = screen.frame();
     let x = frame.origin.x + (frame.size.width - PILL_W) / 2.0;
     let y = frame.origin.y + frame.size.height - PILL_H;

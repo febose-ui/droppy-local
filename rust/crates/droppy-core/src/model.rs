@@ -22,8 +22,16 @@ pub enum Tool {
 
 impl Tool {
     pub const ALL: [Tool; 10] = [
-        Tool::Claude, Tool::Codex, Tool::T3, Tool::Grok, Tool::Gemini,
-        Tool::Cursor, Tool::Copilot, Tool::Opencode, Tool::Antigravity, Tool::Devin,
+        Tool::Claude,
+        Tool::Codex,
+        Tool::T3,
+        Tool::Grok,
+        Tool::Gemini,
+        Tool::Cursor,
+        Tool::Copilot,
+        Tool::Opencode,
+        Tool::Antigravity,
+        Tool::Devin,
     ];
 
     pub fn name(self) -> &'static str {
@@ -43,7 +51,15 @@ impl Tool {
 
     /// Seen from outside only: no hook, so no approve or steer.
     pub fn is_observe_only(self) -> bool {
-        matches!(self, Tool::Gemini | Tool::Cursor | Tool::Copilot | Tool::Opencode | Tool::Antigravity | Tool::Devin)
+        matches!(
+            self,
+            Tool::Gemini
+                | Tool::Cursor
+                | Tool::Copilot
+                | Tool::Opencode
+                | Tool::Antigravity
+                | Tool::Devin
+        )
     }
 
     pub fn id_prefix(self) -> &'static str {
@@ -63,7 +79,9 @@ impl Tool {
 }
 
 impl fmt::Display for Tool {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { f.write_str(self.name()) }
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -93,7 +111,10 @@ pub struct AgentSession {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub repo_path: Option<String>,
     /// The agent doing the work when another app hosts it.
-    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "ser_tool_opt")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "ser_tool_opt"
+    )]
     pub via: Option<Tool>,
     /// Its host is waiting on you: "needs your approval", "has a question".
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -118,18 +139,40 @@ pub struct ReplayStep {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ReplayKind {
-    Prompt, Read, Edit, Ran, Failed, AskedToRun, Allowed, AlwaysAllowed,
-    AutoAllowed, Denied, Steered, Committed, Other,
+    Prompt,
+    Read,
+    Edit,
+    Ran,
+    Failed,
+    AskedToRun,
+    Allowed,
+    AlwaysAllowed,
+    AutoAllowed,
+    Denied,
+    Steered,
+    Committed,
+    Other,
 }
 
 impl ReplayKind {
     /// Steps where a person stepped in.
     pub fn is_step_in(self) -> bool {
-        matches!(self, ReplayKind::Allowed | ReplayKind::AlwaysAllowed | ReplayKind::Denied | ReplayKind::Steered)
+        matches!(
+            self,
+            ReplayKind::Allowed
+                | ReplayKind::AlwaysAllowed
+                | ReplayKind::Denied
+                | ReplayKind::Steered
+        )
     }
 }
 
-fn ser_tool<S: serde::Serializer>(t: &Tool, s: S) -> Result<S::Ok, S::Error> { s.serialize_str(t.name()) }
+fn ser_tool<S: serde::Serializer>(t: &Tool, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_str(t.name())
+}
 fn ser_tool_opt<S: serde::Serializer>(t: &Option<Tool>, s: S) -> Result<S::Ok, S::Error> {
-    match t { Some(t) => s.serialize_str(t.name()), None => s.serialize_none() }
+    match t {
+        Some(t) => s.serialize_str(t.name()),
+        None => s.serialize_none(),
+    }
 }

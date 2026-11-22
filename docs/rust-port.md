@@ -127,3 +127,25 @@ orb breathing cadence — each ported constant gets a unit check.
 
 - The installed app stays Swift until a surface passes its parity check;
   `rust/` is additive — nothing in `Sources/` is replaced or removed.
+
+Batch 4 — `basket.rs` + `url_router.rs` (Phase 1 remainder):
+- `BasketSlots`: `maximum` 4, `basket.slotN.v1`/`BasketCopiesN` keys,
+  `choose` — first visible empty, then smallest hidden-parked, then free,
+  then last visible; multi off → slot 0.
+- `BasketDelivery` pure core: `deliver` (shake-slot pick + `source ?? path`
+  cross-slot dedupe, failed placeholders never block), `delivery_slot`
+  (joins smallest parked), `all_items` re-sorted by `added` desc,
+  `parkedPaths` on identity.
+- `TrackedFolders` pure core: `is_settled` (`~` prefix + `.crdownload`/
+  `.download`/`.part`, case-insensitive), `listing` (hidden names out),
+  `fresh_files` sorted diff. The DispatchSource watch loop, generation
+  guards and dirty re-check are AppKit-side async — deferred like the
+  tray's copy task.
+- `DroppyURLRouter`: strict parse with the full error enum. Hand-rolled
+  query parser preserves `URLComponents` semantics — `?k` (nil value) vs
+  `?k=` (empty) route differently, `+` stays literal, dup keys keep order.
+  8192-char URL cap, 4000-char text cap, 16-file tray cap, userinfo/port/
+  fragment rejected, scheme/host/unknown-path split verbatim.
+- `BasketModel` is a 12-line ObservableObject shell — nothing to port until
+  the panel stage.
+Coverage: 41 tests green (+11), `cargo fmt` + `clippy -D warnings` clean.

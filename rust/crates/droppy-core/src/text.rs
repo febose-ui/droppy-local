@@ -6,7 +6,8 @@ use std::sync::LazyLock;
 
 const MASK: &str = "••••";
 
-static SECRET_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| vec![
+static SECRET_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+    vec![
     // NAME_KEY=value, NAME_TOKEN: value, NAME_SECRET="value", NAME_PASSWORD=value
     r#"(?i)\b([A-Z0-9_]*(?:_KEY|_TOKEN|_SECRET|_PASSWORD|_PASSWD|_PWD|APIKEY|API_KEY))(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s"']+)"#.to_string(),
     // Well-known token shapes.
@@ -20,16 +21,20 @@ static SECRET_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| vec![
     r"\bAIza[0-9A-Za-z_\-]{30,}".to_string(),
     r"(?i)\bBearer\s+[A-Za-z0-9._\-]{16,}".to_string(),
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----".to_string(),
-].into_iter().map(|p| Regex::new(&p).unwrap()).collect());
+].into_iter().map(|p| Regex::new(&p).unwrap()).collect()
+});
 
 // Paired tags need a backreference, which `regex` doesn't support — same
 // pattern, same semantics, via fancy-regex.
-static TAG_RE: LazyLock<fancy_regex::Regex> = LazyLock::new(|| fancy_regex::Regex::new(r"<([A-Za-z_][\w-]*)[^>]*>[\s\S]*?</\1>").unwrap());
-static ATTACH_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[(Attached image|Image)[^\]]*\]").unwrap());
+static TAG_RE: LazyLock<fancy_regex::Regex> =
+    LazyLock::new(|| fancy_regex::Regex::new(r"<([A-Za-z_][\w-]*)[^>]*>[\s\S]*?</\1>").unwrap());
+static ATTACH_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\[(Attached image|Image)[^\]]*\]").unwrap());
 static WS_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").unwrap());
 static FENCE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"```[\s\S]*?```").unwrap());
 static MD_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[`*_#>]").unwrap());
-static SHELL_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(/bin/)?(ba|z)?sh\s+-l?c\s+").unwrap());
+static SHELL_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(/bin/)?(ba|z)?sh\s+-l?c\s+").unwrap());
 
 /// Every stored and exported string goes through this.
 pub fn redact(text: &str) -> String {
@@ -56,10 +61,17 @@ pub fn clean_prompt(raw: &str) -> Option<String> {
 pub fn clean_reply(raw: &str, limit: usize) -> Option<String> {
     let no_fences = FENCE_RE.replace_all(raw, " ");
     let stripped = clean_prompt(&no_fences).unwrap_or_default();
-    let trimmed = WS_RE.replace_all(&MD_RE.replace_all(&stripped, ""), " ").trim().to_string();
-    if trimmed.is_empty() { return None }
+    let trimmed = WS_RE
+        .replace_all(&MD_RE.replace_all(&stripped, ""), " ")
+        .trim()
+        .to_string();
+    if trimmed.is_empty() {
+        return None;
+    }
     let redacted = redact(&trimmed);
-    if redacted.chars().count() <= limit { return Some(redacted) }
+    if redacted.chars().count() <= limit {
+        return Some(redacted);
+    }
     let cut: String = redacted.chars().take(limit - 1).collect();
     Some(format!("{}…", cut.trim_end()))
 }
@@ -69,12 +81,19 @@ pub fn command_words(raw: &str) -> Option<String> {
     let text = SHELL_RE.replace(raw.trim(), "");
     let text = text.trim_matches(|c| c == '"' || c == '\'' || c == ' ');
     // The first command of a chain, without leading `cd x &&` or env assignments.
-    let first = text.split(|c| "|;&\n".contains(c)).map(str::trim)
-        .find(|s| !s.is_empty() && !s.starts_with("cd ")).unwrap_or("");
-    let mut tokens = first.split(' ').filter(|t| !t.contains('=') || t.starts_with('-'));
+    let first = text
+        .split(|c| "|;&\n".contains(c))
+        .map(str::trim)
+        .find(|s| !s.is_empty() && !s.starts_with("cd "))
+        .unwrap_or("");
+    let mut tokens = first
+        .split(' ')
+        .filter(|t| !t.contains('=') || t.starts_with('-'));
     let head = tokens.next()?;
     let name = head.rsplit('/').next().unwrap_or(head);
-    if name.is_empty() { return None }
+    if name.is_empty() {
+        return None;
+    }
     let mut words = vec![name.to_string()];
     if let Some(next) = tokens.next() {
         if next.chars().count() <= 16 && SUBWORD_RE.is_match(next) {
@@ -90,14 +109,18 @@ static TOOL_WORD_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[`*_#>]").u
 /// Claude's tool titles through T3: "Read /x/y/notch.png" → "Reading notch.png".
 pub fn tool_words(title: &str) -> Option<String> {
     let trimmed = title.trim();
-    if trimmed.is_empty() { return None }
+    if trimmed.is_empty() {
+        return None;
+    }
     let mut parts = trimmed.splitn(2, ' ');
     let verb = parts.next()?;
     let rest = parts.next();
     let name = rest.map(|r| r.rsplit('/').next().unwrap_or(r).to_string());
     let out = match verb {
         "Read" => Some(format!("Reading {}", name.as_deref().unwrap_or("a file"))),
-        "Edit" | "Write" | "MultiEdit" => Some(format!("Editing {}", name.as_deref().unwrap_or("a file"))),
+        "Edit" | "Write" | "MultiEdit" => {
+            Some(format!("Editing {}", name.as_deref().unwrap_or("a file")))
+        }
         "Grep" | "Glob" => Some("Searching the code".to_string()),
         "WebFetch" | "WebSearch" => Some("Searching the web".to_string()),
         "Task" | "Agent" => Some("Running a subagent".to_string()),

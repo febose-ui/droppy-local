@@ -21,7 +21,11 @@ pub fn try_rows(database: &Path, query: &str) -> Option<Vec<Map<String, Value>>>
         return Some(rows);
     }
     let uri = format!("file:{}?immutable=1", database.to_string_lossy());
-    run(Path::new(&uri), query, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI)
+    run(
+        Path::new(&uri),
+        query,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI,
+    )
 }
 
 fn run(database: &Path, query: &str, flags: OpenFlags) -> Option<Vec<Map<String, Value>>> {
@@ -38,8 +42,12 @@ fn run(database: &Path, query: &str, flags: OpenFlags) -> Option<Vec<Map<String,
                 rusqlite::types::ValueRef::Null => Value::Null,
                 rusqlite::types::ValueRef::Integer(n) => Value::from(n),
                 rusqlite::types::ValueRef::Real(f) => Value::from(f),
-                rusqlite::types::ValueRef::Text(t) => Value::from(String::from_utf8_lossy(t).into_owned()),
-                rusqlite::types::ValueRef::Blob(b) => Value::from(String::from_utf8_lossy(b).into_owned()),
+                rusqlite::types::ValueRef::Text(t) => {
+                    Value::from(String::from_utf8_lossy(t).into_owned())
+                }
+                rusqlite::types::ValueRef::Blob(b) => {
+                    Value::from(String::from_utf8_lossy(b).into_owned())
+                }
             };
             object.insert(name.clone(), value);
         }

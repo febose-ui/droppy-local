@@ -8,8 +8,12 @@ use crate::text::clean_prompt;
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 
-pub fn database(home: &Path) -> PathBuf { home.join(".local/share/devin/cli/sessions.db") }
-pub fn locks_directory(home: &Path) -> PathBuf { home.join(".local/share/devin/cli/session_locks") }
+pub fn database(home: &Path) -> PathBuf {
+    home.join(".local/share/devin/cli/sessions.db")
+}
+pub fn locks_directory(home: &Path) -> PathBuf {
+    home.join(".local/share/devin/cli/session_locks")
+}
 
 /// Sessions touched since `since`, plus any with a live row — a command can
 /// run longer than the activity horizon without new rows.
@@ -27,60 +31,98 @@ pub fn query(since: f64) -> String {
     )
 }
 
-pub fn sessions(rows: &[Map<String, Value>], now: f64, done_for: f64, home: &Path) -> Vec<AgentSession> {
-    rows.iter().filter_map(|row| {
-        let id = row.get("id")?.as_str()?;
-        let updated = number(row.get("updated"))?;
-        let lock = lock(id, home)?;
-        if !sys::is_alive(lock.0) { return None }
-        // Locks outlive their processes, and macOS recycles pid numbers. A
-        // process that started well after the lock was written is a different
-        // program wearing the dead owner's number — not the session.
-        if let Some(started) = sys::proc_started(lock.0) {
-            if started - lock.1 > 60.0 { return None }
-        }
-        let live_key = row.get("live").and_then(Value::as_str);
-        let is_working = live_key.is_some();
-        if !is_working && now - updated >= done_for { return None }
-        let directory = row.get("directory").and_then(Value::as_str).filter(|d| !d.is_empty());
-        let project = directory.and_then(|d| Path::new(d).file_name()).map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "Devin".to_string());
-        let task = row.get("title").and_then(Value::as_str).and_then(clean_prompt)
-            .unwrap_or_else(|| format!("Working in {project}"));
-        let created = number(row.get("created")).unwrap_or(updated);
-        let live_since = row.get("live_since").and_then(Value::as_str).and_then(iso_date);
-        Some(AgentSession {
-            id: format!("devin-{id}"),
-            tool: Tool::Devin,
-            project,
-            task,
-            activity: if is_working { Some(activity(live_key)) } else { None },
-            is_working,
-            started_at: created,
-            status_since: if is_working { live_since.unwrap_or(updated) } else { updated },
-            native_session_id: Some(id.to_string()),
-            process_id: Some(lock.0),
-            repo_path: directory.map(str::to_string),
-            last_activity_at: Some(updated),
-            ..Default::default()
+pub fn sessions(
+    rows: &[Map<String, Value>],
+    now: f64,
+    done_for: f64,
+    home: &Path,
+) -> Vec<AgentSession> {
+    rows.iter()
+        .filter_map(|row| {
+            let id = row.get("id")?.as_str()?;
+            let updated = number(row.get("updated"))?;
+            let lock = lock(id, home)?;
+            if !sys::is_alive(lock.0) {
+                return None;
+            }
+            // Locks outlive their processes, and macOS recycles pid numbers. A
+            // process that started well after the lock was written is a different
+            // program wearing the dead owner's number — not the session.
+            if let Some(started) = sys::proc_started(lock.0) {
+                if started - lock.1 > 60.0 {
+                    return None;
+                }
+            }
+            let live_key = row.get("live").and_then(Value::as_str);
+            let is_working = live_key.is_some();
+            if !is_working && now - updated >= done_for {
+                return None;
+            }
+            let directory = row
+                .get("directory")
+                .and_then(Value::as_str)
+                .filter(|d| !d.is_empty());
+            let project = directory
+                .and_then(|d| Path::new(d).file_name())
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "Devin".to_string());
+            let task = row
+                .get("title")
+                .and_then(Value::as_str)
+                .and_then(clean_prompt)
+                .unwrap_or_else(|| format!("Working in {project}"));
+            let created = number(row.get("created")).unwrap_or(updated);
+            let live_since = row
+                .get("live_since")
+                .and_then(Value::as_str)
+                .and_then(iso_date);
+            Some(AgentSession {
+                id: format!("devin-{id}"),
+                tool: Tool::Devin,
+                project,
+                task,
+                activity: if is_working {
+                    Some(activity(live_key))
+                } else {
+                    None
+                },
+                is_working,
+                started_at: created,
+                status_since: if is_working {
+                    live_since.unwrap_or(updated)
+                } else {
+                    updated
+                },
+                native_session_id: Some(id.to_string()),
+                process_id: Some(lock.0),
+                repo_path: directory.map(str::to_string),
+                last_activity_at: Some(updated),
+                ..Default::default()
+            })
         })
-    }).collect()
+        .collect()
 }
 
 /// The lock's pid and last-write time. Session ids are CLI-assigned codenames;
 /// stay on the filename so a hostile id can't escape the locks directory.
 fn lock(id: &str, home: &Path) -> Option<(i32, f64)> {
-    if id.is_empty() || id.contains('/') || id.contains("..") { return None }
+    if id.is_empty() || id.contains('/') || id.contains("..") {
+        return None;
+    }
     let path = locks_directory(home).join(format!("{id}.lock"));
     let pid: i32 = std::fs::read_to_string(&path).ok()?.trim().parse().ok()?;
-    if pid <= 0 { return None }
+    if pid <= 0 {
+        return None;
+    }
     let modified = sys::modified(&path).unwrap_or(0.0);
     Some((pid, modified))
 }
 
 /// "tool:exec:0#b1f7b4" → "Running a command"; "text:…" → "Writing a reply".
 fn activity(live_key: Option<&str>) -> String {
-    let Some(key) = live_key else { return "Working".to_string() };
+    let Some(key) = live_key else {
+        return "Working".to_string();
+    };
     let mut parts = key.split(':');
     match parts.next() {
         Some("tool") => match parts.next().unwrap_or("") {
@@ -105,9 +147,15 @@ fn activity(live_key: Option<&str>) -> String {
 fn iso_date(raw: &str) -> Option<f64> {
     let format = time::format_description::parse_borrowed::<2>(
         "[year]-[month]-[day]T[hour]:[minute]:[second][optional [.[subsecond digits:1+]]][offset_hour sign:mandatory]:[offset_minute]").ok()?;
-    time::OffsetDateTime::parse(raw, &format).ok().map(|t| t.unix_timestamp() as f64)
+    time::OffsetDateTime::parse(raw, &format)
+        .ok()
+        .map(|t| t.unix_timestamp() as f64)
 }
 
 fn number(value: Option<&Value>) -> Option<f64> {
-    match value? { Value::Number(n) => n.as_f64(), Value::String(s) => s.parse().ok(), _ => None }
+    match value? {
+        Value::Number(n) => n.as_f64(),
+        Value::String(s) => s.parse().ok(),
+        _ => None,
+    }
 }

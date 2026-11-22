@@ -27,7 +27,11 @@ fn devin_fixture(home: &Path, rows: &str) {
 }
 
 fn lock(home: &Path, id: &str, pid: i32) {
-    std::fs::write(devin::locks_directory(home).join(format!("{id}.lock")), pid.to_string()).unwrap();
+    std::fs::write(
+        devin::locks_directory(home).join(format!("{id}.lock")),
+        pid.to_string(),
+    )
+    .unwrap();
 }
 
 fn t3_fixture(home: &Path, rows: &str) {
@@ -44,10 +48,20 @@ fn t3_fixture(home: &Path, rows: &str) {
         {rows}"));
 }
 
-fn all_tools() -> HashSet<Tool> { Tool::ALL.into_iter().collect() }
-fn now() -> f64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs_f64() }
+fn all_tools() -> HashSet<Tool> {
+    Tool::ALL.into_iter().collect()
+}
+fn now() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs_f64()
+}
 fn iso_now() -> String {
-    let f = time::format_description::parse_borrowed::<2>("[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3]Z").unwrap();
+    let f = time::format_description::parse_borrowed::<2>(
+        "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3]Z",
+    )
+    .unwrap();
     time::OffsetDateTime::now_utc().format(&f).unwrap()
 }
 
@@ -64,9 +78,18 @@ fn store_and_t3_reads_merge_from_one_home() {
     t3_fixture(home.path(), &format!(
         "INSERT INTO orchestration_v2_projection_threads VALUES ('t9', NULL, 'Ship it', '{stamp}', NULL);
         INSERT INTO orchestration_v2_projection_runs VALUES ('r9', 't9', 'running', 'codex', '{stamp}', NULL);"));
-    let ids: Vec<String> = sessions(home.path(), &all_tools(), now(), &[]).into_iter().map(|s| s.id).collect();
-    assert!(ids.contains(&"devin-a1b2c3".to_string()), "Devin survives the merge: {ids:?}");
-    assert!(ids.contains(&"t3-t9".to_string()), "T3 survives the merge: {ids:?}");
+    let ids: Vec<String> = sessions(home.path(), &all_tools(), now(), &[])
+        .into_iter()
+        .map(|s| s.id)
+        .collect();
+    assert!(
+        ids.contains(&"devin-a1b2c3".to_string()),
+        "Devin survives the merge: {ids:?}"
+    );
+    assert!(
+        ids.contains(&"t3-t9".to_string()),
+        "T3 survives the merge: {ids:?}"
+    );
 }
 
 /// A lock whose pid started well after the lock was written is a recycled
@@ -84,8 +107,10 @@ fn recycled_pid_is_not_the_session() {
     let old = filetime::FileTime::from_unix_time(1_700_000_000, 0);
     filetime::set_file_mtime(&lock_path, old).unwrap();
     let rows = sqlite::rows(&devin::database(home.path()), &devin::query(0.0));
-    assert!(devin::sessions(&rows, now(), t3::QUIET_LIMIT, home.path()).is_empty(),
-        "a recycled pid must not resurrect a dead session");
+    assert!(
+        devin::sessions(&rows, now(), t3::QUIET_LIMIT, home.path()).is_empty(),
+        "a recycled pid must not resurrect a dead session"
+    );
 }
 
 /// Without live rows a locked-but-quiet session shows idle, not working.
