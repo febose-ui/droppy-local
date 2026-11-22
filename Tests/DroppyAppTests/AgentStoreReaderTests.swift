@@ -283,4 +283,15 @@ final class AgentStoreReaderTests: XCTestCase {
                           "LIMIT 60 must sit inside the runs subquery, before the join")
         XCTAssertTrue(query.contains("t.deleted_at IS NULL"), "deleted threads still filtered out")
     }
+
+    func testDropHapticFollowsTheHapticsSetting() {
+        let domain = "haptics-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: domain)!
+        defer { defaults.removePersistentDomain(forName: domain) }
+        XCTAssertTrue(DroppyHaptics.shouldPerform(in: defaults), "on by default")
+        defaults.set(false, forKey: SettingsKey.hapticFeedback)
+        XCTAssertFalse(DroppyHaptics.shouldPerform(in: defaults), "off silences the tick")
+        defaults.set(true, forKey: SettingsKey.hapticFeedback)
+        XCTAssertTrue(DroppyHaptics.shouldPerform(in: defaults))
+    }
 }

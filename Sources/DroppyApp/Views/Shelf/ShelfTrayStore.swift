@@ -262,6 +262,7 @@ final class ShelfTrayStore: ObservableObject {
         return files.loadFileURLs { [weak self] urls in
             for _ in urls { ValidationRecorder.event("drop-loaded") }
             self?.add(urls)
+            if !urls.isEmpty { DroppyHaptics.drop() }
         }
     }
 
@@ -274,6 +275,7 @@ final class ShelfTrayStore: ObservableObject {
         return files.loadFileURLs { [weak self] urls in
             for _ in urls { ValidationRecorder.event("drop-loaded") }
             self?.add(urls, intoFolder: folderID)
+            if !urls.isEmpty { DroppyHaptics.drop() }
         }
     }
 

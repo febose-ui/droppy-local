@@ -289,6 +289,7 @@ public final class ClipboardService: ObservableObject {
         return files.loadFileURLs { [weak self] urls in
             for _ in urls { ValidationRecorder.event("drop-loaded") }
             self?.addFiles(urls)
+            if !urls.isEmpty { DroppyHaptics.drop() }
         }
     }
 
