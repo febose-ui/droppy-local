@@ -114,6 +114,23 @@ final class LocalizationTests: XCTestCase {
         L10n.applyOverride(nil)
     }
 
+    /// The tray tile's pin/preview help and accessibility strings reached users
+    /// as raw literals: the literal scanner's direct-call patterns miss a
+    /// ternary or an interpolation, so pt-PT was silently absent on that pane.
+    func testTrayTileAccessibilityStringsAreLocalized() throws {
+        let catalog = try loadCatalog()
+        let keys = ["Unpin · keep through retention", "Pin · keep through retention",
+                    "Unpin %@", "Pin %@", "Preview %@", "Copy %lld files",
+                    "Press Space for Quick Look. Drag to copy this file."]
+        for key in keys {
+            XCTAssertNotNil(catalog.strings[key], "missing catalog key: \(key)")
+        }
+        L10n.applyOverride("pt-PT")
+        XCTAssertEqual(L10n.f("Copy %lld files", 3), "Copiar 3 ficheiros")
+        XCTAssertEqual(L10n.f("Pin %@", "notes.txt"), "Fixar notes.txt")
+        L10n.applyOverride(nil)
+    }
+
     /// Language codes normalize to the shipped "pt-PT".
     func testLocaleNormalization() {
         XCTAssertEqual(L10n.normalize("pt"), "pt-PT")

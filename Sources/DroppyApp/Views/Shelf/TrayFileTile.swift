@@ -44,8 +44,8 @@ struct TrayFileTile: View {
                             .foregroundStyle(item.pinned ? DroppyUI.amber : .white.opacity(0.8))
                     }
                     .buttonStyle(DroppyPressStyle())
-                    .help(item.pinned ? "Unpin · keep through retention" : "Pin · keep through retention")
-                    .accessibilityLabel(item.pinned ? "Unpin \(item.name)" : "Pin \(item.name)")
+                    .help(item.pinned ? L10n.s("Unpin · keep through retention") : L10n.s("Pin · keep through retention"))
+                    .accessibilityLabel(item.pinned ? L10n.f("Unpin %@", item.name) : L10n.f("Pin %@", item.name))
                     if hovering {
                         Button { tray.remove(item) } label: {
                             Image(systemName: "xmark.circle.fill")
@@ -104,8 +104,10 @@ struct TrayDragSource: NSViewRepresentable {
         view.additionalURLs = additionalURLs
         view.onClick = onClick
         view.setAccessibilityRole(.button)
-        view.setAccessibilityLabel(additionalURLs.isEmpty ? "Preview " + url.lastPathComponent : "Copy \(additionalURLs.count + 1) files")
-        view.setAccessibilityHelp("Press Space for Quick Look. Drag to copy this file.")
+        view.setAccessibilityLabel(additionalURLs.isEmpty
+                                   ? L10n.f("Preview %@", url.lastPathComponent)
+                                   : L10n.f("Copy %lld files", additionalURLs.count + 1))
+        view.setAccessibilityHelp(L10n.s("Press Space for Quick Look. Drag to copy this file."))
         view.onDelivered = onDelivered
         view.onDragEnded = onDragEnded
     }

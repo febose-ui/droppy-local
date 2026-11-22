@@ -116,8 +116,16 @@ public struct MarkupEditorView: View {
     }
 
     private func reRender() {
-        guard let cg = baseImage.cgImage(forProposedRect: nil, context: nil, hints: nil),
-              let result = MarkupRenderer.rendered(cg, strokes: strokes) else { return }
+        guard let cg = baseImage.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
+        // Strokes come from the fitted view in the base image's point space;
+        // the renderer works in CGImage pixels. Retina captures have a 2×
+        // CGImage, so scale before drawing or every annotation lands at half
+        // size and half position. File-backed screenshots are 1× and pass
+        // through unchanged.
+        let pixelStrokes = MarkupCanvasLayout.pixelStrokes(
+            strokes, from: baseImage.size,
+            to: CGSize(width: cg.width, height: cg.height))
+        guard let result = MarkupRenderer.rendered(cg, strokes: pixelStrokes) else { return }
         rendered = NSImage(cgImage: result, size: baseImage.size)
     }
 
