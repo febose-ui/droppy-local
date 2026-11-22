@@ -18,7 +18,8 @@ final class MediaParityTests: XCTestCase {
 
     func testCapabilityStringsAreExactAndExplainThemselves() {
         XCTAssertEqual(MediaSourceSupport.youTubeMusicNote,
-                       "Coming later \u{2014} no public API to read browser playback")
+                       "Coming later \u{2014} this droplet isn't in this build. Browser playback is best effort: a music tab's title in Safari or Brave when you turn it on.")
+        XCTAssertFalse(MediaSourceSupport.youTubeMusicNote.contains("no public API"))
         XCTAssertTrue(MediaSourceSupport.spotifyQueueDetail.contains("Web API"))
         XCTAssertTrue(MediaSourceSupport.spotifyQueueDetail.contains("account"))
         XCTAssertTrue(MediaSourceSupport.spotifyQueueDetail.contains("playlist"))

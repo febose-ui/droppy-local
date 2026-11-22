@@ -6,10 +6,11 @@ import Foundation
 /// claim more than the app actually does.
 ///
 /// No private framework is used. MediaRemote (the only way a native app can
-/// read another app's Now Playing, including a browser playing YouTube Music)
-/// is private, and Spotify's real upcoming queue needs its public Web API with
-/// a user account. Both are out of scope here; we say so rather than faking a
-/// track or a queue.
+/// read another app's actual Now Playing state, including Media Key playback
+/// in a browser) is private, and Spotify's real upcoming queue needs its
+/// public Web API with a user account. Browser tab titles are read instead as
+/// an explicit best-effort source; we say so rather than faking a track or a
+/// queue.
 enum MediaSourceSupport {
     struct Capability: Equatable, Sendable {
         let source: String
@@ -17,8 +18,12 @@ enum MediaSourceSupport {
         let detail: String
     }
 
-    /// Shown for playback that lives in a browser (YouTube Music). Exact text.
-    static var youTubeMusicNote: String { L10n.s("Coming later \u{2014} no public API to read browser playback") }
+    /// Shown on the Kaset YouTube Music droplet, which is not in this build.
+    /// Browser playback itself is now a real, opt-in best-effort source (see
+    /// `BrowserNowPlaying`), so the reason is no longer "no public API".
+    static var youTubeMusicNote: String {
+        L10n.s("Coming later \u{2014} this droplet isn't in this build. Browser playback is best effort: a music tab's title in Safari or Brave when you turn it on.")
+    }
     /// Shown for Spotify's Playing Next. Exact text.
     static var spotifyQueueDetail: String { L10n.s("A real Spotify queue needs Spotify's public Web API, which requires an account. This local build is account-free, so Playing Next shows the current playlist's following tracks instead.") }
     /// Fallback for any other player whose queue we cannot read.
