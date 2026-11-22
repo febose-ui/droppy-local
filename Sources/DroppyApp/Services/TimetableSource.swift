@@ -105,16 +105,23 @@ actor TimetableSource {
         return events.filter { ($0.end > start || $0.start >= start) && $0.start < end }
     }
 
-    func upcomingHomework(days: Int = 10) -> [CalendarEntry] {
+    /// Homework due in the next `days` days — and overdue by up to `daysBack`.
+    /// The Homework page and the Schedule pill are built to show overdue work
+    /// (the red "N overdue" treatment and the Tonight bucket); a deadline that
+    /// slipped past yesterday must not silently drop out of the feed or the
+    /// student never sees it again. Thirty days back keeps a missed deadline
+    /// nagging without dragging a whole term of unticked history along.
+    func upcomingHomework(days: Int = 10, daysBack: Int = 30) -> [CalendarEntry] {
         reloadIfNeeded()
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
-        guard let end = calendar.date(byAdding: .day, value: days, to: today) else { return [] }
+        guard let end = calendar.date(byAdding: .day, value: days, to: today),
+              let since = calendar.date(byAdding: .day, value: -daysBack, to: today) else { return [] }
         return events
             .filter {
                 $0.category == "canvas-homework"
                     && !Self.isSupportSession($0.title)
-                    && $0.start >= today
+                    && $0.start >= since
                     && $0.start < end
             }
             .sorted { $0.start < $1.start }
@@ -193,9 +200,15 @@ actor TimetableSource {
         } catch {
             return (nil, false)
         }
-        // Drain the pipe before waiting: the hex blob is larger than the pipe buffer.
+        // Drain the pipe before waiting: the hex blob is larger than the pipe
+        // buffer. And never wait on a stuck reader: .timeout covers a busy
+        // lock, but a wedged sqlite3 would hang this actor (and every
+        // CalendarService load queued behind it) forever.
+        let stop = DispatchWorkItem { if process.isRunning { process.terminate() } }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 4, execute: stop)
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
+        stop.cancel()
         guard process.terminationStatus == 0 else { return (nil, false) }
 
         guard let text = String(data: data, encoding: .utf8)?

@@ -131,6 +131,30 @@ final class BugHuntRound4Tests: XCTestCase {
         XCTAssertEqual(service.loadedRange?.start, onScreen?.start, "the loaded range is still the one on screen")
     }
 
+    // MARK: Overdue homework
+
+    /// `upcomingHomework` used to drop anything whose start was before today,
+    /// so a Canvas deadline missed on Monday was gone from the feed by
+    /// Tuesday — and `overdueCount`/`tonight`, which exist to surface overdue
+    /// work, could never see it. A look-back keeps the miss visible.
+    func testOverdueCanvasHomeworkStaysInTheFeed() async throws {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        let today = Calendar.current.startOfDay(for: Date())
+        let day = { (offset: Int) in formatter.string(from: Calendar.current.date(byAdding: .day, value: offset, to: today)!) }
+        let database = try makeTimetable([
+            item(id: "missed", date: day(-1), start: "23:59", end: "23:59", category: "canvas-homework", title: "Missed essay"),
+            item(id: "old", date: day(-45), start: "09:00", end: "09:00", category: "canvas-homework", title: "Term-old task"),
+            item(id: "soon", date: day(2), start: "09:00", end: "09:00", category: "canvas-homework", title: "Due soon"),
+            item(id: "support", date: day(-1), start: "15:00", end: "16:00", category: "canvas-homework", title: "Mathematics support lesson"),
+        ])
+        let source = TimetableSource(storagePaths: [database.path])
+        let upcoming = await source.upcomingHomework()
+        XCTAssertEqual(upcoming.map(\.id), ["missed", "soon"],
+                       "overdue stays until done (or a month old), support lessons stay lessons, ancient history drops")
+    }
+
     // MARK: Agents board
 
     func testStuckDetailQuotesTheHeartbeatThatMadeItStuck() {
