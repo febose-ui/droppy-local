@@ -52,8 +52,8 @@ struct DropletItem: Identifiable {
         case "Apple Music Integration", "Spotify Integration": return .page(.home)
         case "Notes": return .page(.notes)
         case "Converter", "OCR": return .pane(.converter)
-        case "Lyrics": return .toggle(key: LyricsService.enabledKey, note: "Lines come from lrclib.net, which is sent the song and artist")
-        case "Kaset YouTube Music": return .comingLater(reason: MediaSourceSupport.youTubeMusicNote)
+        case "Lyrics": return .toggle(key: LyricsService.enabledKey, note: L10n.s("Lines come from lrclib.net, which is sent the song and artist"))
+        case "Kaset YouTube Music": return .comingLater(reason: L10n.s(MediaSourceSupport.youTubeMusicNote))
         default:
             if let capability = DropletRegistry.capability(for: name) {
                 guard capability.isAvailableOnThisMac else { return .comingLater(reason: capability.summary) }
@@ -233,8 +233,8 @@ struct DropletStorePane: View {
     private var hero: some View {
         VStack(spacing: 0) {
             SettingsTile(route: .store, size: 64)
-            Text("Droplet Store").font(.system(size: 24, weight: .bold)).padding(.top, 13)
-            Text("Pick the extras you want. Skip the rest.")
+            Text(L10n.s("Droplet Store")).font(.system(size: 24, weight: .bold)).padding(.top, 13)
+            Text(L10n.s("Pick the extras you want. Skip the rest."))
                 .font(.system(size: 13))
                 .foregroundStyle(SettingsMetrics.secondary)
                 .padding(.top, 5)
@@ -244,7 +244,7 @@ struct DropletStorePane: View {
                         filter = item
                     } label: {
                         HStack(spacing: 6) {
-                            Text(item.rawValue).font(.system(size: 13, weight: .medium))
+                            Text(L10n.s(item.rawValue)).font(.system(size: 13, weight: .medium))
                             Text("\(count(item))").font(.system(size: 13, weight: .medium))
                                 .foregroundStyle(.white.opacity(0.8))
                         }
@@ -345,7 +345,7 @@ private struct DropletRow: View {
                     HStack(spacing: 7) {
                         Text(item.name).font(.system(size: 13, weight: .semibold))
                         if item.isNew {
-                            Text("New")
+                            Text(L10n.s("New"))
                                 .font(.system(size: 9, weight: .semibold))
                                 .foregroundStyle(SettingsMetrics.secondary)
                                 .padding(.horizontal, 6)
