@@ -244,3 +244,26 @@ Batch 9 — Phase 4b: `homework.rs`, `notesdb.rs`, `notecapture.rs`:
 - `NoteText.extractChecklist`/`checklistItem`, `tidied_on_close` (title
   promotion, checklist move, empty filter), `keeps_island_open`.
 Coverage: 120 tests green (+22), fmt + clippy -D warnings clean.
+
+Batch 10 — Phase 4c: `school.rs` (school-data readers, in-process):
+- `StudyEnhancedStorage`: read-only `rusqlite` (no `sqlite3` subprocess),
+  1s busy timeout, `SELECT hex(key)||':'||hex(value) FROM ItemTable WHERE
+  key LIKE ?1` + single-key `read_key`; UTF-16LE detection (NUL in first
+  bytes) with UTF-8 fallback; strict hex decode (even length, hex only).
+- `TimetableSource`: key `cadence_curated_schedule_v11`, strict
+  `yyyy-MM-dd HH:mm` slot parse, included-category filter, zero-duration
+  deadlines kept, explicit id wins (id-less slots derive
+  `date|start|end|category|title` + unique `#N` suffix on duplicates),
+  category palette with `#0A84FF` default, `location`/`link` fields,
+  `CalendarEntry.link` added on the core model. `events_in` overlap filter
+  + `upcoming_homework` (daysBack, support-lesson/session titles out,
+  overdue kept, start-sorted).
+- `RevisionSource`: `se.notes.%` key scan, `cardDone.*` true-count,
+  `deck.*`/`card.*` topic registration, `last` key. Explicit syllabus code
+  wins (years 1900–2100 not codes), keyword fallback; A Level/IGCSE stage
+  detection; title cleanup strips stage/code/section-number prefixes.
+- Live readers: `Timetable.reload_if_needed` + `RevisionReader.load`
+  keep-last-good (transient read failure → stale cache, next call retries;
+  successful read starts the cache clock, strict `< maxAge`), missing file
+  never creates a database.
+Coverage: 130 tests green (+10), fmt + clippy -D warnings clean.

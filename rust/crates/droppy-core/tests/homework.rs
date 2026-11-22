@@ -30,6 +30,7 @@ fn hw(id: &str, due: Moment) -> CalendarEntry {
         color_hex: None,
         location: None,
         category: "canvas-homework".to_string(),
+        link: None,
     }
 }
 

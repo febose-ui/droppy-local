@@ -24,6 +24,7 @@ pub mod notesdb;
 pub mod overlap;
 pub mod richtext;
 pub mod rules;
+pub mod school;
 pub mod sqlite;
 pub mod stores;
 pub mod sys;

@@ -25,6 +25,7 @@ pub struct CalendarEntry {
     pub color_hex: Option<String>,
     pub location: Option<String>,
     pub category: String,
+    pub link: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +76,7 @@ pub fn entry_for(task: &LocalTask) -> CalendarEntry {
         color_hex: task.subject.as_deref().map(color_for_subject),
         location: None,
         category: "canvas-homework".to_string(),
+        link: None,
     }
 }
 
