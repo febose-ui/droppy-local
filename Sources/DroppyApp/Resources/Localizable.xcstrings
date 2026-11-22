@@ -18921,6 +18921,23 @@
         }
       }
     },
+    "Shortcut conflict": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcut conflict"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conflito de atalho"
+          }
+        }
+      }
+    },
     "Shortcut unavailable": {
       "extractionState": "manual",
       "localizations": {

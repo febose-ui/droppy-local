@@ -72,7 +72,12 @@ struct IntegrationsPane: View {
             }
         }
         .onAppear {
-            if enabled { server.startIfEnabled() } else { server.stop() }
+            if MCPServer.shouldStopOnPaneAppear(enabled: enabled,
+                                                hasStdioSession: server.isStdioSession) {
+                server.stop()
+            } else if enabled {
+                server.startIfEnabled()
+            }
         }
         .onChange(of: enabled) { _, newValue in
             if newValue { server.start() } else { server.stop() }
