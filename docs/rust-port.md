@@ -225,3 +225,22 @@ Batch 8 — `notedates.rs` (Phase 4a, notes date core):
 - `Note` model + `reminder_time` (snooze else due/9:00), `NoteText`
   tags/displayTitle/matches (case+diacritic fold), `IslandDayList.notes_due`.
 Coverage: 98 tests green (+9), fmt + clippy -D warnings clean.
+
+Batch 9 — Phase 4b: `homework.rs`, `notesdb.rs`, `notecapture.rs`:
+- `HomeworkBoard`: overdue/today/tomorrow/this-week/later buckets, sorted +
+  groups, dueThisWeek/overdue/dueSoon counts, `tonight` (start-of-tomorrow
+  bound — midnight out, 23:59 in), `visible_pending`, `is_due_soon` (≤24h,
+  overdue excluded), `parseQuickAdd` (day words anywhere, #Subject with
+  underscores, first day word wins, 17:00-or-23:59 fallback), subject
+  colors, local-task `CalendarEntry` shape.
+- `NotesDatabase` in-process rusqlite: WAL + 2s busy + 0700/0600 modes,
+  notes+meta tables, `load_all` skip-bad-rows, write-diff (changed/removed
+  upserts in BEGIN IMMEDIATE tx, unencodable → last-good bytes), meta
+  round-trip, `decode_legacy` (per-entry rescue, duplicate-id → fresh,
+  sortIndex offsets, createdAt fallback), `importLegacy` (marker in same
+  tx, backup file).
+- `NoteCapture`: draft(text/links/files/drop) with 80-char word-cut title,
+  webURL lone-link check, merge order files→links→texts.
+- `NoteText.extractChecklist`/`checklistItem`, `tidied_on_close` (title
+  promotion, checklist move, empty filter), `keeps_island_open`.
+Coverage: 120 tests green (+22), fmt + clippy -D warnings clean.

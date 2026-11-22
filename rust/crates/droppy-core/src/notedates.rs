@@ -30,24 +30,24 @@ impl Default for Cal {
     }
 }
 
-fn start_of_day(d: Moment) -> Moment {
+pub fn start_of_day(d: Moment) -> Moment {
     d.replace_time(Time::MIDNIGHT)
 }
 
-fn weekday(d: Moment) -> i64 {
+pub fn weekday(d: Moment) -> i64 {
     // Swift weekday: 1 = Sunday … 7 = Saturday.
     i64::from(d.weekday().number_days_from_sunday()) + 1
 }
 
-fn set_hms(d: Moment, h: u8, m: u8, s: u8) -> Moment {
+pub fn set_hms(d: Moment, h: u8, m: u8, s: u8) -> Moment {
     d.replace_time(Time::from_hms(h, m, s).unwrap_or(Time::MIDNIGHT))
 }
 
-fn same_day(a: Moment, b: Moment) -> bool {
+pub fn same_day(a: Moment, b: Moment) -> bool {
     a.date() == b.date()
 }
 
-fn days_between(a: Moment, b: Moment) -> i64 {
+pub fn days_between(a: Moment, b: Moment) -> i64 {
     (start_of_day(b) - start_of_day(a)).whole_days()
 }
 
@@ -420,8 +420,12 @@ pub fn parse(text: &str, now: Moment, _cal: &Cal) -> Option<DateMatch> {
         }
     } else {
         let hour = time.as_ref().and_then(|t| t.hour)?;
-        let candidate =
-            set_hms(today, hour as u8, time.as_ref().map(|t| t.minute).unwrap_or(0) as u8, 0);
+        let candidate = set_hms(
+            today,
+            hour as u8,
+            time.as_ref().map(|t| t.minute).unwrap_or(0) as u8,
+            0,
+        );
         (
             if candidate > now {
                 candidate
