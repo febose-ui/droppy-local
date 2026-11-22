@@ -73,6 +73,11 @@ struct ShakeDetector {
 enum BasketSlots {
     static let maximum = 4
 
+    /// A slot's persisted list and private-copies folder, shared with
+    /// `BasketDelivery` so both agree on where a slot lives.
+    static func storeKey(forSlot slot: Int) -> String { "basket.slot\(slot).v1" }
+    static func copiesFolderName(forSlot slot: Int) -> String { "BasketCopies\(slot)" }
+
     static func choose(visible: Set<Int>, filled: Set<Int>, multi: Bool) -> Int {
         guard multi else { return 0 }
         if let empty = visible.sorted().first(where: { !filled.contains($0) }) { return empty }
@@ -201,6 +206,7 @@ final class BasketController {
     private let ownStores: [ShelfTrayStore]
     private var panels: [BasketPanel] = []
     private let dragBoard = AppRuntime.dragBoard
+    private let defaults: UserDefaults
     private var lastChange: Int
     private var idleTicker: BackgroundTicker?
     private var dragMonitors: [Any] = []
@@ -208,10 +214,17 @@ final class BasketController {
     private var dragTimer: Timer?
     private var detector = ShakeDetector(minimumTravel: 60)
 
-    init() {
+    /// The running controller, so deliveries from outside the app write
+    /// through the stores it owns: an open basket updates in place and each
+    /// slot key keeps a single writer.
+    private(set) static weak var active: BasketController?
+
+    init(defaults: UserDefaults = .droppy) {
+        self.defaults = defaults
         lastChange = dragBoard.changeCount
         ownStores = (0..<BasketSlots.maximum).map {
-            ShelfTrayStore(key: "basket.slot\($0).v1", copiesFolderName: "BasketCopies\($0)")
+            ShelfTrayStore(defaults: defaults, key: BasketSlots.storeKey(forSlot: $0),
+                           copiesFolderName: BasketSlots.copiesFolderName(forSlot: $0))
         }
         for store in ownStores {
             store.onPersistedChange = { [weak self] in self?.publishFloatingTray() }
@@ -230,17 +243,35 @@ final class BasketController {
             }
             return panel
         }
+        Self.active = self
     }
 
     private func store(forSlot slot: Int) -> ShelfTrayStore {
         ownStores[slot]
     }
 
+    /// The domain this controller's stores persist to. A delivery for another
+    /// domain skips the controller rather than leak into the app's slots.
+    var deliveryDomain: UserDefaults { defaults }
+
+    /// Files delivered from outside the app — the URL command, Finder's
+    /// service, tracked folders or an MCP client — park where a shake would
+    /// put them: a visible empty basket, then a parked one, then a free one.
+    @discardableResult
+    func deliver(_ files: [URL]) -> BasketDelivery.Result {
+        let visible = Set(panels.indices.filter { panels[$0].isVisible })
+        let filled = Set(ownStores.indices.filter { !ownStores[$0].items.isEmpty })
+        return BasketDelivery.deliver(files, into: ownStores, visible: visible, filled: filled, defaults: defaults)
+    }
+
     /// With "Sync floating tray" on, every basket save republishes the
     /// floating keys as the union of all four slots, then the island tray
     /// unions it in. Off, the keys are left untouched and nothing happens.
+    /// The floating surface is the app's own: a controller on another domain
+    /// (a test's) never republishes into it.
     private func publishFloatingTray() {
-        guard ShelfTrayStore.publishFloatingTray(from: ownStores, in: .droppy) else { return }
+        guard defaults === UserDefaults.droppy,
+              ShelfTrayStore.publishFloatingTray(from: ownStores, in: .droppy) else { return }
         ShelfTrayStore.main.syncWithFloatingTray()
     }
 
@@ -360,7 +391,12 @@ final class BasketController {
 
     private func presentBasket() {
         let point = NSEvent.mouseLocation
-        guard !panels.contains(where: { $0.isVisible && $0.frame.contains(point) }) else { return }
+        // Inclusive edges, same rule as the island's pointer tests — a panel
+        // parked against the screen's top edge still counts as under the
+        // pointer, so we don't open a second basket on top of it.
+        guard !panels.contains(where: {
+            $0.isVisible && NotchPanel.pointerHolds(point, frame: $0.frame, margin: 0)
+        }) else { return }
         let visible = Set(panels.indices.filter { panels[$0].isVisible })
         let filled = Set(panels.indices.filter { !panels[$0].model.store.items.isEmpty })
         let slot = BasketSlots.choose(

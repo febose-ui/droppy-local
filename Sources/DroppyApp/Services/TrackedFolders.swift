@@ -5,7 +5,7 @@ import Foundation
 @MainActor
 final class TrackedFolders {
     static let shared = TrackedFolders()
-    /// Off by default: settled files also go to the file tray, in addition to
+    /// Off by default: settled files also park in the Basket, in addition to
     /// Clips. Read here and shown as a switch in the Shelf settings pane.
     static let trayDestinationKey = "settings.general.trackedFoldersToTray"
 
@@ -20,13 +20,14 @@ final class TrackedFolders {
     var watchedPaths: Set<String> { Set(sources.keys) }
 
     /// `onFiles` stays the last parameter so existing trailing-closure callers
-    /// keep binding to it; the new tray destination is opt-in and labelled.
+    /// keep binding to it; the new Basket destination is opt-in and labelled,
+    /// and writes into the same domain the switch is read from.
     init(defaults: UserDefaults = .droppy,
-         onTrayFiles: @escaping @MainActor ([URL]) -> Void = { ShelfTrayStore.main.add($0) },
+         onTrayFiles: (@MainActor ([URL]) -> Void)? = nil,
          onFiles: @escaping @MainActor ([URL]) -> Void = { ClipboardService.shared.addFiles($0) }) {
         self.defaults = defaults
         self.onFiles = onFiles
-        self.onTrayFiles = onTrayFiles
+        self.onTrayFiles = onTrayFiles ?? { _ = BasketDelivery.add($0, defaults: defaults) }
     }
 
     func applySettings() {

@@ -18,6 +18,20 @@ A fresh-eyes re-review of the pass-2 merge (five lanes, one per area) found and 
 
 Verification: **767 tests, 1 skipped, 0 failures** in debug and release on the merged integration branch. Open findings (none blocking) are in `docs/quality/PASS3_REGRESSION_2026-11-22.md`. All seven PRs are open; the owner merges. Not installed — `/Applications/Droppy Local.app` is still the pass-2 build.
 
+## 2026-11-22 — pass 4: pass-3 OPEN items closed + residual polish
+
+Pass 3's eight PRs (#43–#50) are still open; pass 4 sits on pass-2 `main` (656ecc2) and closes the five items its report left OPEN, plus four residual fixes in the same areas.
+
+- **Outside-app file delivery**: URL `/add/tray`, the Finder service, tracked-folder parking and MCP `tray.add` all wrote `shelf.tray.v1`, a store with no visible surface since the Tray page was removed — accepted files vanished. A new `BasketDelivery` parks them in a visible Basket slot instead, deduped across all four slots. All user-facing "tray" copy now says Basket (service menu, Info.plist, MCP approvals/descriptions, settings help, file tile).
+- **MCP stdio**: replies run through a serial write queue with a full-fd write, so concurrent large responses can no longer interleave or silently truncate on a short write.
+- **Island pointer**: the vacated-area test and the closed-pill hot zone used `NSRect.contains`/`NSMouseInRect`, which each exclude an edge — a pointer resting exactly on the screen top read as vacated and flickered the island closed. Everything now uses the inclusive `pointerHolds` (0-margin for hot zones), including the Basket's parked-panel check.
+- **CSV clips import**: a quoted multi-line field no longer splits into two clips — records split only on unquoted newlines, escaped quotes work, CRLF normalises, and a leading BOM no longer hides the header.
+- **Settings**: sidebar search keywords are catalog-translated (16 per-route keyword blobs), so pt-PT finds "háptico"; importing settings re-applies `settings.language` immediately; the hard-reset sheet now says exactly which preferences survive.
+- **Droplet Store**: Install/Remove labels observe `UserDefaults` changes and stay in sync after out-of-band Settings › Droplets edits.
+- **Residual**: Cleaner covers `BasketCopies0–3` (it only knew the dead `TrayCopies` folder), MCP write failures surface their errno, and the Live Activities keyword blob dropped the removed "file tray" term.
+
+Verification: **747 tests, 1 skipped, 0 failures** in both debug and release (729 on main + 18 new), zero warnings. Catalog at 1508 keys with full pt-PT.
+
 ## 2026-11-22 — parity pass 2: every re-audit gap wired, full pt-PT (PR #42)
 
 The 11-21 re-audit (PR #41) unticked every claim that lacked real output or a call site. Pass 2 fixed all of them and the release is installed.

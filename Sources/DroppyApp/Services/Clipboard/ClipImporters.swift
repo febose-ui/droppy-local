@@ -125,18 +125,58 @@ enum ClipImporters {
 
     /// Minimal RFC 4180 reader for an export with a header row.
     private static func parseCSV(_ text: String) -> [String] {
-        let lines = text.replacingOccurrences(of: "\r\n", with: "\n")
-            .components(separatedBy: "\n")
-            .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-        guard let header = lines.first else { return [] }
+        let records = csvRecords(in: text)
+        guard let header = records.first else { return [] }
         let columns = splitCSV(header).map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
         guard let index = columns.firstIndex(where: { raycastColumns.contains($0) || $0 == "clipboardtext" }) else { return [] }
-        return lines.dropFirst().compactMap { line in
-            let cells = splitCSV(line)
+        return records.dropFirst().compactMap { record in
+            let cells = splitCSV(record)
             guard index < cells.count else { return nil }
             let value = cells[index].trimmingCharacters(in: .whitespacesAndNewlines)
             return value.isEmpty ? nil : value
         }
+    }
+
+    /// One element per record, split only on unquoted line breaks — a quoted
+    /// field may keep its embedded newlines, so splitting the file first on
+    /// "\n" would tear one clip into two. Records keep their raw text for
+    /// `splitCSV`; blank physical lines between records are dropped.
+    private static func csvRecords(in text: String) -> [String] {
+        // A leading BOM is not whitespace, so it would otherwise poison the
+        // header's first column name and the whole import came back empty.
+        var normalized = text.replacingOccurrences(of: "\r\n", with: "\n")
+        if normalized.hasPrefix("\u{FEFF}") { normalized.removeFirst() }
+        var records: [String] = []
+        var record = ""
+        var quoted = false
+        var index = normalized.startIndex
+        while index < normalized.endIndex {
+            let character = normalized[index]
+            if quoted {
+                record.append(character)
+                if character == "\"" {
+                    let next = normalized.index(after: index)
+                    if next < normalized.endIndex, normalized[next] == "\"" {
+                        // "" is an escaped quote inside the field: still quoted.
+                        record.append(normalized[next])
+                        index = next
+                    } else {
+                        quoted = false
+                    }
+                }
+            } else if character == "\"" {
+                quoted = true
+                record.append(character)
+            } else if character == "\n" {
+                records.append(record)
+                record = ""
+            } else {
+                record.append(character)
+            }
+            index = normalized.index(after: index)
+        }
+        records.append(record)
+        return records.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
     private static func splitCSV(_ line: String) -> [String] {

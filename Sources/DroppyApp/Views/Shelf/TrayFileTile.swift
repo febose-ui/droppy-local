@@ -53,7 +53,7 @@ struct TrayFileTile: View {
                                 .foregroundStyle(.white.opacity(0.8))
                         }
                         .buttonStyle(DroppyPressStyle())
-                        .help(L10n.s("Remove from tray"))
+                        .help(L10n.s("Remove from Basket"))
                     }
                 }
             }
@@ -74,7 +74,7 @@ struct TrayFileTile: View {
             ShareLink(item: item.url) { Label(L10n.s("Share…"), systemImage: "square.and.arrow.up") }
             Button(L10n.s("Share with Droppy…")) { SharePanelController.shared.show(urls: [item.url]) }
             Divider()
-            Button(L10n.s("Remove from Tray"), role: .destructive) { tray.remove(item) }
+            Button(L10n.s("Remove from Basket"), role: .destructive) { tray.remove(item) }
         }
         .help(item.copyFailed
               ? Text(L10n.f("Couldn’t make a private copy of %@", item.name))

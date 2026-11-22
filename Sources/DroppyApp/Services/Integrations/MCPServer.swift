@@ -32,7 +32,7 @@ final class MCPServer: ObservableObject {
     private var stdio: MCPStdioTransport?
 
     init(provider: (any MCPToolProviding)? = nil, defaults: UserDefaults = .droppy) {
-        self.provider = provider ?? DefaultMCPToolProvider()
+        self.provider = provider ?? DefaultMCPToolProvider(defaults: defaults)
         self.defaults = defaults
     }
 

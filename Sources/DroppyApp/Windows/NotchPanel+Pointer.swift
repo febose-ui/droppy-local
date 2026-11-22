@@ -87,9 +87,9 @@ extension NotchPanel {
         if island.isExpanded {
             // Stay open if the pointer is inside the card, or in the area the card
             // just vacated by shrinking (a tab switch shouldn't close it).
-            let inVacatedArea = (guardFrame?.contains(mouse) ?? false)
-                && Self.vacatedAreaHolds(lastInteraction: island.lastInteraction, now: Date())
-            if Self.pointerHolds(mouse, frame: frame) || inVacatedArea {
+            if Self.pointerHolds(mouse, frame: frame)
+                || Self.vacatedAreaContains(mouse, guardFrame: guardFrame,
+                                            lastInteraction: island.lastInteraction, now: Date()) {
                 waitingForPointerUntil = nil
                 collapseWorkItem?.cancel()
                 collapseWorkItem = nil
@@ -107,8 +107,11 @@ extension NotchPanel {
         }
 
         // Closed. The window can still be large while it finishes closing, so
-        // only the pill's own area counts.
-        guard NSMouseInRect(mouse, display.frame, false), compactHotZone.contains(mouse),
+        // only the pill's own area counts. The hot zone reaches the display's
+        // top edge, which `NSRect.contains` leaves out — the inclusive test
+        // keeps a pointer pushed against the top able to hover the island open.
+        guard Self.pointerHolds(mouse, frame: display.frame, margin: 0),
+              Self.pointerHolds(mouse, frame: compactHotZone, margin: 0),
               NotchDetector.isPointerAtTop(of: display, pillWidth: island.compactSize.width) else {
             hoverStartedAt = nil
             return
@@ -157,6 +160,17 @@ extension NotchPanel {
     static func pointerHolds(_ mouse: NSPoint, frame: NSRect, margin: CGFloat = leaveMargin) -> Bool {
         let area = frame.insetBy(dx: -margin, dy: -margin)
         return mouse.x >= area.minX && mouse.x <= area.maxX && mouse.y >= area.minY && mouse.y <= area.maxY
+    }
+
+    /// The area a shrinking card just vacated counts as inside for a second,
+    /// through the same inclusive `pointerHolds` — at the top of the screen
+    /// the pointer sits exactly on the vacated frame's top edge, which
+    /// `NSRect.contains` excluded, so the island closed under a still
+    /// pointer.
+    static func vacatedAreaContains(_ mouse: NSPoint, guardFrame: NSRect?,
+                                    lastInteraction: Date, now: Date) -> Bool {
+        guard let guardFrame, pointerHolds(mouse, frame: guardFrame) else { return false }
+        return vacatedAreaHolds(lastInteraction: lastInteraction, now: now)
     }
 
     func scheduleCollapse() {
