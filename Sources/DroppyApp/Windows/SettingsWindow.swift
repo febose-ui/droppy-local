@@ -91,6 +91,10 @@ final class SettingsWindowController {
 enum SettingsReview {
     static func runIfRequested() -> Bool {
         let environment = ProcessInfo.processInfo.environment
+        if let directory = environment["DROPPY_SETTINGS_SNAPSHOT_DIR"] {
+            renderEveryRoute(to: URL(fileURLWithPath: directory, isDirectory: true))
+            exit(0)
+        }
         guard let name = environment["DROPPY_SETTINGS_REVIEW"], let route = SettingsRoute(rawValue: name) else { return false }
 
         let app = NSApplication.shared
@@ -119,5 +123,52 @@ enum SettingsReview {
         }
         withExtendedLifetime(controller) { app.run() }
         return true
+    }
+
+    /// Offscreen captures of every route, for checking layout (notably pt-PT
+    /// compounds against fixed row widths) without touching the running app.
+    /// `DROPPY_SETTINGS_SNAPSHOT_DIR=<dir> .build/release/DroppyApp
+    /// -settings.language pt-PT` writes `settings-<route>.png` and exits.
+    private static func renderEveryRoute(to url: URL) {
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        app.appearance = NSAppearance(named: .darkAqua)
+        let domain = AppRuntime.review?.root.appendingPathComponent("DroppyApp.SettingsReview").path ?? "DroppyApp.SettingsReview"
+        let defaults = UserDefaults(suiteName: domain)!
+        defaults.removePersistentDomain(forName: domain)
+        let store = DroppyStore(defaults: defaults)
+        let model = SettingsModel()
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+        let size = CGSize(width: SettingsMetrics.contentWidth, height: 2000)
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+                              styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.setFrame(NSRect(origin: .zero, size: size), display: true)
+
+        for route in SettingsRoute.allCases {
+            let root = SettingsRootView.pane(route, model: model, store: store,
+                                             version: version, onReplayIntro: {})
+                .environmentObject(model)
+                .preferredColorScheme(.dark)
+                .background(SettingsMetrics.background)
+                .frame(width: size.width, height: size.height)
+            let host = NSHostingController(rootView: root)
+            window.contentView = host.view
+            host.view.frame = NSRect(origin: .zero, size: size)
+            window.orderFrontRegardless()
+            for _ in 0..<6 {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.08))
+                host.view.layoutSubtreeIfNeeded()
+                window.displayIfNeeded()
+            }
+            guard let rep = host.view.bitmapImageRepForCachingDisplay(in: host.view.bounds) else { continue }
+            host.view.cacheDisplay(in: host.view.bounds, to: rep)
+            if let data = rep.representation(using: NSBitmapImageRep.FileType.png, properties: [:]) {
+                try? data.write(to: url.appendingPathComponent("settings-\(route.rawValue).png"))
+                print("wrote settings-\(route.rawValue).png")
+            }
+        }
+        window.orderOut(nil)
     }
 }

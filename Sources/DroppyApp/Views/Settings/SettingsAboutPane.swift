@@ -119,12 +119,29 @@ enum SettingsTransfer {
     static let exportMarkerKey = "settings.export.version"
     private static let exportMarkerValue = 1
 
+    /// JSON has no Data type, but real settings do: the Home layout, launcher
+    /// snippets and the Obsidian vault bookmark are all `Data` preferences.
+    /// A wrapper keeps those bytes intact instead of failing the whole export.
+    static let dataWrapperKey = "$droppy.data.v1"
+
     static func currentValues(in defaults: UserDefaults = .droppy) -> [String: Any] {
         defaults.dictionaryRepresentation().filter { $0.key.hasPrefix("settings.") }
     }
 
+    private static func wrapped(_ value: Any) -> Any {
+        guard let data = value as? Data else { return value }
+        return [dataWrapperKey: data.base64EncodedString()]
+    }
+
+    private static func unwrapped(_ value: Any) throws -> Any {
+        guard let object = value as? [String: Any], object.keys.contains(dataWrapperKey) else { return value }
+        guard object.count == 1, let encoded = object[dataWrapperKey] as? String,
+              let data = Data(base64Encoded: encoded) else { throw Failure.notSettings }
+        return data
+    }
+
     static func export(to url: URL, defaults: UserDefaults = .droppy) throws {
-        var values = currentValues(in: defaults)
+        var values = currentValues(in: defaults).mapValues(wrapped)
         values[Self.exportMarkerKey] = Self.exportMarkerValue
         let data = try JSONSerialization.data(withJSONObject: values, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: url, options: .atomic)
@@ -134,11 +151,12 @@ enum SettingsTransfer {
         let data = try Data(contentsOf: url)
         guard let values = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Failure.notSettings }
         let settings = values.filter { $0.key.hasPrefix("settings.") }
-        // Validate the entire payload before changing a single preference.
-        // JSON null is not a UserDefaults property-list value.
-        guard !settings.isEmpty,
-              PropertyListSerialization.propertyList(settings, isValidFor: .binary) else { throw Failure.notSettings }
-        for (key, value) in settings where key != Self.exportMarkerKey { defaults.set(value, forKey: key) }
+        // Decode and validate the entire payload before changing a preference,
+        // so a corrupt wrapper or JSON null never leaves a half-import.
+        let decoded = try settings.mapValues(unwrapped)
+        guard !decoded.isEmpty,
+              PropertyListSerialization.propertyList(decoded, isValidFor: .binary) else { throw Failure.notSettings }
+        for (key, value) in decoded where key != Self.exportMarkerKey { defaults.set(value, forKey: key) }
     }
 
     static func reset(in defaults: UserDefaults = .droppy) {
