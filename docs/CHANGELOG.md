@@ -1,5 +1,16 @@
 # Release notes
 
+## 2026-11-22 — pass 7: daily-use regression on the pass 6 tree
+
+A solo regression pass on `pass6/plan-2026-11-22` (branch `pass7/plan-2026-11-22`). Baseline re-verified, one real defect fixed with a regression test, and the board's leftover rough edges resolved.
+
+- **Wrong commits on a trimmed or split lap**: `LapBoard.slice` counted the `.committed` steps inside the kept window but took `lap.commits.prefix(N)` — always the earliest hashes — so a leading trim or the later half of a split claimed commits it never contained and lost the ones it did. The hash window is now offset by the commits the cut removed. Pinned by a test that failed on the old code with a two-commit lap.
+- **Leftovers resolved**: the AgentHub steer-id case was a non-issue (ids are hook-issued UUIDs; `stop` falls back to SIGINT), queued steers surviving a stale-session drop is intended delivery semantics (documented), and TimetableSource's failed-read cache was already hardened. `LiveActivityCenter.watchAudio` accumulates one CoreAudio listener per device change — noted as open, needs hardware to verify a fix.
+
+Areas swept clean: Schedule (CalendarService, TimetableSource, calendar/today/day-list views), Homework board and view, live activities (center, queue, kinds/actions), Agents (hub, board, export, recorder, session reader), reminders, screenshot monitor, Basket/tracked folders, ClipboardSync, AwakeService, MainRunLoopMonitor, island helpers.
+
+Verification: **787 tests, 1 skipped, 0 failures** in debug and release, zero warnings. Full writeup in `docs/pass7-nov22.md`.
+
 ## 2026-11-22 — pass 6: daily-use regression on the pass 5 tree
 
 A solo regression + polish pass on `pass5/integration-2026-11-22` (branch `pass6/plan-2026-11-22`). Baseline re-verified, the island committed-p95 bump disproved, and two real defects fixed, each with a regression test.

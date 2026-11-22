@@ -51,6 +51,14 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 
 ## Handoff log
 
+### 2026-11-22 — Devin: pass 7 daily-use regression on the pass 6 tree (branch `pass7/plan-2026-11-22`, worktree `/Users/ops/droppy-pass7`)
+- Baseline re-verified: 786 tests, 1 skipped, 0 failures, zero warnings in debug AND release — matches pass 6.
+- Hunt (Schedule, live activities, reminders, screenshot monitor, Basket/tracked folders, board-flagged leftovers): **1 real bug fixed**.
+  - `1535c78` `LapBoard.slice` commit-hash attribution: it counted `.committed` steps in the kept window but took `lap.commits.prefix(N)` — always the earliest hashes — so a leading trim or a later split part claimed commits it never contained. Fixed by offsetting the hash window by the commits the cut removed. Regression test failed on old code (claimed `1a2b3c4`, kept `5e6f7a8`).
+- Leftover verdicts: AgentHub steer-id case = non-issue; queued steers on stale-session drop = intended delivery (documented); TimetableSource failed-read cache = already hardened. `LiveActivityCenter.watchAudio` adds a CoreAudio listener per device change without removal — real but hardware-bound; documented open, not changed.
+- Final suites after fix: **787 tests, 1 skipped, 0 failures** debug AND release, zero warnings. Docs: `docs/pass7-nov22.md`, `docs/CHANGELOG.md` entry.
+- Left untouched per instructions: PRs #43–#53 open; `/Applications/Droppy Local.app` (pass-2 build) untouched — no app probes this pass. "Coming later" unchanged.
+
 ### 2026-11-22 — Devin: pass 6 daily-use regression on the pass 5 tree (branch `pass6/plan-2026-11-22`, worktree `/Users/ops/droppy-pass6`)
 - Baseline re-verified: 784 tests, 1 skipped, 0 failures, zero warnings in debug AND release — matches pass 5.
 - Island committed p95 investigated by A/B: pass-2 build `656ecc2` vs this tree probed back-to-back on one host — committed p50 6.36 vs 6.47 ms, p95 9.75 vs 10.60 ms; identical distributions, both far above their quiet-machine readings (3.04/3.29 ms). The bump was host noise; nothing to take back. ~10× under the 100 ms target.
