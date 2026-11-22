@@ -1,5 +1,14 @@
 # Release notes
 
+## 2026-11-22 — pass 13: Agents page recognises Devin (+ provider room)
+
+A feature pass on `pass12/plan-2026-11-22` (branch `pass13/plan-2026-11-22`): the Agents page now recognises Devin sessions, and the SQLite-reader seam generalises so further providers are a table entry away.
+
+- **Devin shows on the Agents page**: `DevinAgentReader` reads `~/.local/share/devin/cli/` read-only — `sessions.db` for the session rows, `session_locks/<id>.lock` pids for liveness (locks persist after exit, so only a live pid counts), and `live_row_times` for in-flight work. A session shows while its CLI is alive, as working while a live row exists — including a command running longer than the activity horizon — and as done for 15 minutes after. Hidden sessions, dead pids and path-escaping lock ids are excluded. Devin is observe-only: no hook exists to approve or steer through. Devin runs hosted by T3 name themselves via the existing `via` mapping.
+- **Recognising another SQLite-backed provider** is now one `Tool` case, one `StoreProvider` table entry, a visibility key, an id prefix and an icon — the monitor's cache/poll logic is provider-agnostic (previously a hardcoded two-way ternary). Settings toggles, Observing rows, menu-bar item, pill orbs and `AgentToolTile` styling picked `.devin` up through the existing generic paths (`memorychip` mark, `#8AB4FF` ink).
+
+Verification: **800 tests, 1 skipped, 0 failures** in debug and release (797 + 3 new fixture tests against a temp sqlite + temp lock home; the real CLI data root is never read in tests), zero warnings. Live read-only probe of the real store confirms liveness and working detection. Full writeup in `docs/pass13-nov22.md`.
+
 ## 2026-11-22 — pass 12: daily-use regression on the pass 11 tree
 
 A solo regression pass on `pass11/plan-2026-11-22` (branch `pass12/plan-2026-11-22`): baseline re-verified, one Home-grid defect fixed with regression tests, and the last large unread daily-use surfaces swept clean.

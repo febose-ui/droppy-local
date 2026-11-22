@@ -39,6 +39,7 @@
 | Devin (pass 6, worktree `/Users/ops/droppy-pass6`) | 2026-11-22 13:50 | `Sources/DroppyApp/Services/Notes/NotesDatabase.swift`, `Sources/DroppyApp/Services/Transform/ArchiveService.swift`, matching files under `Tests/DroppyAppTests/`, `docs/pass6-nov22.md`, `CHANGELOG.md`, `.agents/board.md` | Pass 6 daily-use regression on the pass 5 tree (branch `pass6/plan-2026-11-22`): baseline re-verified 784/1/0 debug+release, island committed p95 A/B'd vs pass-2 baseline (host noise, not a real regression), hunt in Pulse/Clips/Notes/Homework/Capture/Transform/media/settings-transfer/island-idle. Solo, no subagents. |
 | Devin (pass 11, worktree `/Users/ops/droppy-pass11`) | 2026-11-22 17:10 | `Sources/DroppyApp/Views/Shelf/TrayFileTile.swift`, `Tests/DroppyAppTests/FilePreviewTests.swift`, `docs/pass11-nov22.md`, `docs/CHANGELOG.md`, `.agents/board.md` | Pass 11 daily-use regression on the pass 10 tree (branch `pass11/plan-2026-11-22`). Solo, no subagents. Done — claim released. |
 | Devin (pass 12, worktree `/Users/ops/droppy-pass12`) | 2026-11-22 17:39 | `Sources/DroppyApp/Models/HomeWidgetLayout.swift`, `Sources/DroppyApp/Services/HomeLayoutStore.swift`, `Tests/DroppyAppTests/HomeLayoutTests.swift`, `docs/pass12-nov22.md`, `docs/CHANGELOG.md`, `.agents/board.md` | Pass 12 daily-use regression on the pass 11 tree (branch `pass12/plan-2026-11-22`). Solo, no subagents. Done — claim released. |
+| Devin (pass 13, worktree `/Users/ops/droppy-pass13`) | 2026-11-22 18:07 | `Sources/DroppyApp/Services/AgentMonitor.swift`, `Sources/DroppyApp/Services/Agents/**` (Devin provider reader), `Sources/DroppyApp/Services/AgentLauncher.swift`, `Sources/DroppyApp/Services/AgentVisibility.swift`, `Sources/DroppyApp/Views/NotchKit.swift`, matching `Tests/DroppyAppTests/`, `docs/pass13-nov22.md`, `docs/CHANGELOG.md`, `.agents/board.md` | Pass 13: Agents page recognises Devin (provider-extensible `StoreProvider` table). Solo, no subagents. Done — claim released. |
 
 ## Step 2 feature plan (2026-11-18, written before implementation)
 
@@ -52,6 +53,12 @@
 Each feature: its own branch off main, one PR, regression tests, lead-run debug+release suites. The dead/half-done-page item from the brief's example list was already satisfied on 2026-11-17 (Lock screen, Audio Control and Wi-Fi read "Coming later" with honest notices, verified again in this audit's walkthrough), so it is not repeated here.
 
 ## Handoff log
+
+### 2026-11-22 — Devin: pass 13 Agents-page Devin recognition (branch `pass13/plan-2026-11-22`, worktree `/Users/ops/droppy-pass13`)
+- Feature landed (`489d5c3`): `DevinAgentReader` reads `~/.local/share/devin/cli/` read-only — `sessions.db` rows + `session_locks/<id>.lock` pids + `live_row_times` in-flight rows. Session shows while its pid is alive, working while a live row exists (even past the activity horizon), done 15 min after. Observe-only; `hidden` rows and escaping lock ids excluded; `t3Tool("devin")` maps for "Devin in T3".
+- Provider seam generalised: `storeSessions`' two-way ternary is now a `StoreProvider` table keyed by `AgentSession.Tool` — a new SQLite-backed provider is one case + one entry + a visibility key + an id prefix + an icon. Settings toggles, Observing rows, menu-bar item, orbs and `AgentToolTile` (`memorychip`, `#8AB4FF`) picked it up through generic paths.
+- Verification: **800 tests, 1 skipped, 0 failures** debug and release (797 + 3 new fixture tests; real `~/.local/share/devin` never read in tests), zero warnings; live read-only probe confirms pid liveness and working detection. Docs: `docs/pass13-nov22.md`, `docs/CHANGELOG.md`.
+- Next: owner merges/closes; Devin stays observe-only until a real handoff protocol exists; Devin-inside-T3 may double-list when T3 doesn't record the codename (same rule as every provider). `/Applications/Droppy Local.app` still the pass-12 build.
 
 ### 2026-11-22 — Devin: pass 12 daily-use regression on the pass 11 tree (branch `pass12/plan-2026-11-22`, worktree `/Users/ops/droppy-pass12`)
 - Baseline re-verified: 792 tests, 1 skipped, 0 failures, zero warnings in debug AND release — matches pass 11 tip.
