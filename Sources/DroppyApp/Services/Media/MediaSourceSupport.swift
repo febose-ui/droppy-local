@@ -18,21 +18,21 @@ enum MediaSourceSupport {
     }
 
     /// Shown for playback that lives in a browser (YouTube Music). Exact text.
-    static let youTubeMusicNote = "Coming later \u{2014} no public API to read browser playback"
+    static var youTubeMusicNote: String { L10n.s("Coming later \u{2014} no public API to read browser playback") }
     /// Shown for Spotify's Playing Next. Exact text.
-    static let spotifyQueueDetail = "A real Spotify queue needs Spotify's public Web API, which requires an account. This local build is account-free, so Playing Next shows the current playlist's following tracks instead."
+    static var spotifyQueueDetail: String { L10n.s("A real Spotify queue needs Spotify's public Web API, which requires an account. This local build is account-free, so Playing Next shows the current playlist's following tracks instead.") }
     /// Fallback for any other player whose queue we cannot read.
-    static let genericQueueDetail = "This player does not share its upcoming tracks with other apps, so there is no queue to show."
+    static var genericQueueDetail: String { L10n.s("This player does not share its upcoming tracks with other apps, so there is no queue to show.") }
     /// Why a shuffled playlist is not a queue.
-    static let shuffleDetail = "Shuffle picks the next track at random, so the playlist order below is not what will play."
+    static var shuffleDetail: String { L10n.s("Shuffle picks the next track at random, so the playlist order below is not what will play.") }
 
     /// The capability card for browser playback, used by callers that need a
     /// title as well as the note. Nothing here starts or reads a browser.
-    static let youTubeMusic = Capability(
-        source: "YouTube Music",
-        title: "Coming later",
+    static var youTubeMusic: Capability { Capability(
+        source: L10n.s("YouTube Music"),
+        title: L10n.s("Coming later"),
         detail: youTubeMusicNote
-    )
+    ) }
 
     /// `nil` means the source is one this app really reads (Music / Spotify).
     /// A browser source gets the honest "Coming later" note, never a track.

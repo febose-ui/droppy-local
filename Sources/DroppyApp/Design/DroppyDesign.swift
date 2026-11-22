@@ -669,8 +669,8 @@ struct PlayerProgressBar: View {
             }
             .frame(height: 4)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Playback position")
-            .accessibilityValue("\(Int(player.progress * 100)) percent")
+            .accessibilityLabel(L10n.s("Playback position"))
+            .accessibilityValue(L10n.f("%lld percent", Int(player.progress * 100)))
             .accessibilityAdjustableAction { direction in
                 let delta = direction == .increment ? 0.05 : -0.05
                 player.seek(toFraction: player.progress + delta)
@@ -701,7 +701,7 @@ struct TransportControls: View {
 
     var body: some View {
         HStack(spacing: spacing) {
-            transportIcon("backward.fill", label: "Previous track", size: size) { player.previous() }
+            transportIcon("backward.fill", label: L10n.s("Previous track"), size: size) { player.previous() }
             Button { player.playPause() } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                     .contentTransition(.symbolEffect(.replace))
@@ -709,9 +709,9 @@ struct TransportControls: View {
                     .frame(width: size + 18, height: size + 18)
                     .contentShape(Circle())
             }
-            .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
+            .accessibilityLabel(player.isPlaying ? L10n.s("Pause") : L10n.s("Play"))
             .modifier(HoverSheen(radius: 99, amount: 0.08))
-            transportIcon("forward.fill", label: "Next track", size: size) { player.next() }
+            transportIcon("forward.fill", label: L10n.s("Next track"), size: size) { player.next() }
         }
         .buttonStyle(DroppyPressStyle())
         .foregroundStyle(.white)

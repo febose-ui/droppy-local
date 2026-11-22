@@ -16,15 +16,15 @@ struct ClipboardPane: View {
         SPage {
             SSection {
                 SCard {
-                    SRow(title: "Clipboard locations", help: "Where else the clipboard can be opened from.") {
+                    SRow(title: L10n.s("Clipboard locations"), help: L10n.s("Where else the clipboard can be opened from.")) {
                         HStack(spacing: 18) {
-                            SCheck("Menu bar", key: "clipboard.locationMenuBar")
-                            SCheck("Shelf right-click menu", key: "clipboard.locationShelf")
+                            SCheck(L10n.s("Menu bar"), key: "clipboard.locationMenuBar")
+                            SCheck(L10n.s("Shelf right-click menu"), key: "clipboard.locationShelf")
                         }
                     }
                 }
             }
-            SSection(title: "Clipboard appearance") {
+            SSection(title: L10n.s("Clipboard appearance")) {
                 SCard {
                     VStack(spacing: 0) {
                         SRowSeparator()
@@ -33,40 +33,40 @@ struct ClipboardPane: View {
                             .padding(.top, 10)
                             .padding(.bottom, 8)
                     }
-                    SMenuRow(title: "Clipboard layout", help: "How entries are arranged.", key: "clipboard.layout", options: ["New clipboard", "Classic list"], selected: "New clipboard", symbols: ["New clipboard": "rectangle.stack.fill", "Classic list": "list.bullet"])
-                    SRow(title: "Show") {
+                    SMenuRow(title: L10n.s("Clipboard layout"), help: L10n.s("How entries are arranged."), key: "clipboard.layout", options: ["New clipboard", "Classic list"], selected: "New clipboard", symbols: ["New clipboard": "rectangle.stack.fill", "Classic list": "list.bullet"])
+                    SRow(title: L10n.s("Show")) {
                         HStack(spacing: 18) {
-                            SCheck("Type filters", key: "clipboard.showFilters")
-                            SCheck("Titles", key: "clipboard.showTitles", on: true)
-                            SCheck("Source app icon", key: "clipboard.showSource", on: true)
+                            SCheck(L10n.s("Type filters"), key: "clipboard.showFilters")
+                            SCheck(L10n.s("Titles"), key: "clipboard.showTitles", on: true)
+                            SCheck(L10n.s("Source app icon"), key: "clipboard.showSource", on: true)
                         }
                     }
-                    SSpeedRow("Animation speed", key: "clipboard.animationSpeed", help: speedHelp)
+                    SSpeedRow(L10n.s("Animation speed"), key: "clipboard.animationSpeed", help: speedHelp)
                 }
             }
-            SSection(title: "Behavior") {
+            SSection(title: L10n.s("Behavior")) {
                 SCard {
-                    SRow(title: "Keyboard shortcuts", help: shortcutsHelp, height: 41) {
-                        SSetUp(label: shortcuts.summary(for: .clipboard) ?? "Set up") { model.shortcutSheet = .clipboard }
+                    SRow(title: L10n.s("Keyboard shortcuts"), help: shortcutsHelp, height: 41) {
+                        SSetUp(label: shortcuts.summary(for: .clipboard) ?? L10n.s("Set up")) { model.shortcutSheet = .clipboard }
                     }
-                    SToggleRow("Tags", key: "clipboard.tags", on: true, help: "Label entries so they are easy to find.")
-                    SToggleRow("Star when copied again", key: "clipboard.copyFavorite", help: "A copy that repeats an entry stars it. Has no effect while Skip duplicates is on.")
-                    SToggleRow("Focus search when opened", key: "clipboard.autoFocus", help: "Put the cursor in search when the clipboard opens.")
+                    SToggleRow(L10n.s("Tags"), key: "clipboard.tags", on: true, help: L10n.s("Label entries so they are easy to find."))
+                    SToggleRow(L10n.s("Star when copied again"), key: "clipboard.copyFavorite", help: L10n.s("A copy that repeats an entry stars it. Has no effect while Skip duplicates is on."))
+                    SToggleRow(L10n.s("Focus search when opened"), key: "clipboard.autoFocus", help: L10n.s("Put the cursor in search when the clipboard opens."))
                 }
             }
-            SSection(title: "History") {
+            SSection(title: L10n.s("History")) {
                 SCard {
-                    SSliderRow("History limit", key: SettingsKey.historyLimit, range: 10...500, initial: Double(ClipboardService.maximumItems), snap: 10, help: "The most entries to keep.", trackWidth: 247, chip: false) { value in
-                        "\(clipboard.items.count) of \(Int(value)) items saved"
+                    SSliderRow(L10n.s("History limit"), key: SettingsKey.historyLimit, range: 10...500, initial: Double(ClipboardService.maximumItems), snap: 10, help: L10n.s("The most entries to keep."), trackWidth: 247, chip: false) { value in
+                        L10n.f("%lld of %lld items saved", clipboard.items.count, Int(value))
                     }
-                    SToggleRow("No entry limit", key: SettingsKey.noEntryLimit, help: "Keep entries without a cap.")
-                    SMenuRow(title: "Keep entries for", help: "Delete entries older than this. Pinned clips stay.", key: "clipboard.keepFor", options: ["1 day", "1 week", "1 month", "∞ Forever"], selected: "∞ Forever")
-                    SRow(title: "Size cap", help: "Delete the oldest clips once saved text and copied images pass this size. Pinned clips stay; 0 turns the cap off.") {
+                    SToggleRow(L10n.s("No entry limit"), key: SettingsKey.noEntryLimit, help: L10n.s("Keep entries without a cap."))
+                    SMenuRow(title: L10n.s("Keep entries for"), help: L10n.s("Delete entries older than this. Pinned clips stay."), key: "clipboard.keepFor", options: ["1 day", "1 week", "1 month", "∞ Forever"], selected: "∞ Forever")
+                    SRow(title: L10n.s("Size cap"), help: L10n.s("Delete the oldest clips once saved text and copied images pass this size. Pinned clips stay; 0 turns the cap off.")) {
                         HStack(spacing: 9) {
                             Stepper("", value: $sizeCapMB, in: 0...1000, step: 10)
                                 .labelsHidden()
                                 .controlSize(.small)
-                            Text(sizeCapMB == 0 ? "Off" : "\(sizeCapMB) MB")
+                            Text(sizeCapMB == 0 ? L10n.s("Off") : L10n.f("%lld MB", sizeCapMB))
                                 .font(.system(size: 13))
                                 .fixedSize()
                                 .padding(.horizontal, 10)
@@ -74,36 +74,36 @@ struct ClipboardPane: View {
                                 .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         }
                     }
-                    SMenuRow(title: "Pinned entries", help: "Where pinned entries sort.", key: "clipboard.pinnedOrder", options: ["Before favorites", "After favorites"], selected: "Before favorites")
-                    SToggleRow("Skip duplicates", key: SettingsKey.rejectDuplicates, help: "Ignore a copy that is already saved.")
-                    SToggleRow("Sync clipboard history", key: ClipboardSync.enabledKey, help: "Share text clips with your other Macs through iCloud Drive. Files, images and passwords stay here.")
+                    SMenuRow(title: L10n.s("Pinned entries"), help: L10n.s("Where pinned entries sort."), key: "clipboard.pinnedOrder", options: ["Before favorites", "After favorites"], selected: "Before favorites")
+                    SToggleRow(L10n.s("Skip duplicates"), key: SettingsKey.rejectDuplicates, help: L10n.s("Ignore a copy that is already saved."))
+                    SToggleRow(L10n.s("Sync clipboard history"), key: ClipboardSync.enabledKey, help: L10n.s("Share text clips with your other Macs through iCloud Drive. Files, images and passwords stay here."))
                     if sync.isEnabled, let problem = sync.writeProblem {
                         SyncProblemNotice(problem: problem)
                     }
-                    SButtonRow(title: "Import from another app", help: "A JSON export, or text with clips split by blank lines.", button: "Import history…") { importHistory() }
+                    SButtonRow(title: L10n.s("Import from another app"), help: L10n.s("A JSON export, or text with clips split by blank lines."), button: L10n.s("Import history…")) { importHistory() }
                 }
                 .padding(.bottom, 15)
-                SLooseButton(title: "Clear all except pinned") {
+                SLooseButton(title: L10n.s("Clear all except pinned")) {
                     clipboard.clearAll()
-                    model.show("Cleared everything except pinned clips")
+                    model.show(L10n.s("Cleared everything except pinned clips"))
                 }
             }
-            SSection(title: "Importers", subtitle: "Read a file you choose. Nothing is written back to the other app.") {
+            SSection(title: L10n.s("Importers"), subtitle: L10n.s("Read a file you choose. Nothing is written back to the other app.")) {
                 SCard {
-                    SButtonRow(title: "Maccy", help: "Choose a Maccy history export (JSON).", button: "Choose file…") { importMaccy() }
-                    SButtonRow(title: "Raycast", help: "Choose a Raycast clipboard export, or its local database for a read-only query.", button: "Choose file…") { importRaycast() }
+                    SButtonRow(title: L10n.s("Maccy"), help: L10n.s("Choose a Maccy history export (JSON)."), button: L10n.s("Choose file…")) { importMaccy() }
+                    SButtonRow(title: L10n.s("Raycast"), help: L10n.s("Choose a Raycast clipboard export, or its local database for a read-only query."), button: L10n.s("Choose file…")) { importRaycast() }
                 }
             }
-            SSection(title: "Encryption") {
+            SSection(title: L10n.s("Encryption")) {
                 SCard {
-                    SRow(title: "Encrypt history", help: Self.encryptionHelp) {
+                    SRow(title: L10n.s("Encrypt history"), help: Self.encryptionHelp) {
                         Toggle("", isOn: Binding(
                             get: { clipboard.isEncryptionEnabled },
                             set: { enabled in
                                 if let problem = clipboard.setEncryptionEnabled(enabled) {
                                     model.show(problem)
                                 } else {
-                                    model.show(enabled ? "History is now encrypted" : "History is now stored unencrypted")
+                                    model.show(enabled ? L10n.s("History is now encrypted") : L10n.s("History is now stored unencrypted"))
                                 }
                             }
                         ))
@@ -118,9 +118,9 @@ struct ClipboardPane: View {
                                 .foregroundStyle(Color(hex: "#F0B249"))
                                 .frame(width: 18)
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("History can’t be decrypted")
+                                Text(L10n.s("History can’t be decrypted"))
                                     .font(.system(size: 13, weight: .semibold))
-                                Text("The saved clips were left untouched. Without the Keychain key they cannot be recovered, so nothing is shown rather than a made-up value.")
+                                Text(L10n.s("The saved clips were left untouched. Without the Keychain key they cannot be recovered, so nothing is shown rather than a made-up value."))
                                     .font(.system(size: 11))
                                     .foregroundStyle(SettingsMetrics.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -128,17 +128,17 @@ struct ClipboardPane: View {
                         }
                         .padding(12)
                         .accessibilityElement(children: .combine)
-                        .accessibilityLabel("History can’t be decrypted. The saved clips were left untouched.")
+                        .accessibilityLabel(L10n.s("History can’t be decrypted. The saved clips were left untouched."))
                     }
                 }
             }
-            SSection(title: "Privacy") {
+            SSection(title: L10n.s("Privacy")) {
                 SCard {
-                    SToggleRow("Skip passwords", key: "clipboard.skipPasswords", on: true, help: "Never save items a password manager marks as private.")
-                    SToggleRow("Clear history on quit", key: SettingsKey.clearOnQuit, help: "Empty the clipboard history when Droppy quits. Pinned clips stay.")
+                    SToggleRow(L10n.s("Skip passwords"), key: "clipboard.skipPasswords", on: true, help: L10n.s("Never save items a password manager marks as private."))
+                    SToggleRow(L10n.s("Clear history on quit"), key: SettingsKey.clearOnQuit, help: L10n.s("Empty the clipboard history when Droppy quits. Pinned clips stay."))
                 }
             }
-            SSection(title: "Excluded apps", subtitle: "Copies made in these apps stay out of the history.", trailingSpace: 0) {
+            SSection(title: L10n.s("Excluded apps"), subtitle: L10n.s("Copies made in these apps stay out of the history."), trailingSpace: 0) {
                 SAppList(key: SettingsKey.excludedApps)
             }
         }
@@ -149,21 +149,22 @@ struct ClipboardPane: View {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json, .plainText, .text]
         panel.allowsMultipleSelection = false
-        panel.message = "Choose a clipboard history export"
+        panel.message = L10n.s("Choose a clipboard history export")
         guard panel.runModal() == .OK, let url = panel.url,
               let data = try? Data(contentsOf: url) else { return }
         let texts = ClipboardService.parseImport(data)
         guard !texts.isEmpty else {
-            model.show("No clips found in \(url.lastPathComponent)")
+            model.show(L10n.f("No clips found in %@", url.lastPathComponent))
             return
         }
         let added = clipboard.importTexts(texts)
-        model.show(added == 0 ? "Everything there is already saved" : "Imported \(added) clip\(added == 1 ? "" : "s")")
+        model.show(added == 0 ? L10n.s("Everything there is already saved")
+                              : L10n.f(added == 1 ? "Imported %lld clip" : "Imported %lld clips", added))
     }
 
-    private static let encryptionHelp = """
+    private static var encryptionHelp: String { L10n.s("""
     Off until you switch it on. A random key is kept in this Mac’s Keychain (local.febose.droppy.clipboard). Turning this on encrypts the saved history once; turning it off writes it back as plain text. If the key is lost the history cannot be recovered — Droppy says so instead of showing invented clips.
-    """
+    """) }
 
     /// Both importers begin with a file the owner picks. No automatic scan.
     @MainActor
@@ -179,7 +180,7 @@ struct ClipboardPane: View {
 
     @MainActor
     private func importMaccy() {
-        guard let url = chooseImportFile(message: "Choose a Maccy history export") else { return }
+        guard let url = chooseImportFile(message: L10n.s("Choose a Maccy history export")) else { return }
         let loader = OffMainValueLoader<[String]> {
             ClipImporters.parseMaccy((try? Data(contentsOf: url)) ?? Data())
         }
@@ -188,7 +189,7 @@ struct ClipboardPane: View {
 
     @MainActor
     private func importRaycast() {
-        guard let url = chooseImportFile(message: "Choose a Raycast clipboard export or database", allowOther: true) else { return }
+        guard let url = chooseImportFile(message: L10n.s("Choose a Raycast clipboard export or database"), allowOther: true) else { return }
         let isDatabase = ["sqlite", "sqlite3", "db"].contains(url.pathExtension.lowercased())
         let loader = OffMainValueLoader<[String]> {
             if isDatabase { return ClipImporters.raycastDatabaseTexts(database: url) }
@@ -204,7 +205,8 @@ struct ClipboardPane: View {
             guard let texts = await loader.resolved(ticket) else { return }
             let clips = ClipImporters.items(from: texts, source: source)
             let added = clipboard.importClips(clips)
-            model.show(added == 0 ? "No new clips in \(fileName)" : "Imported \(added) clip\(added == 1 ? "" : "s") from \(source.label)")
+            model.show(added == 0 ? L10n.f("No new clips in %@", fileName)
+                                  : L10n.f(added == 1 ? "Imported %lld clip from %@" : "Imported %lld clips from %@", added, source.label))
         }
     }
 }
@@ -222,7 +224,7 @@ struct SyncProblemNotice: View {
                 .foregroundStyle(Color(hex: "#F0B249"))
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 3) {
-                Text("Sync couldn’t save")
+                Text(L10n.s("Sync couldn’t save"))
                     .font(.system(size: 13, weight: .semibold))
                 Text(problem)
                     .font(.system(size: 11))
@@ -232,22 +234,22 @@ struct SyncProblemNotice: View {
         }
         .padding(12)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Sync couldn’t save. \(problem)")
+        .accessibilityLabel(L10n.f("Sync couldn’t save. %@", problem))
     }
 }
 
 struct ClipCardsMock: View {
     var body: some View {
         HStack(spacing: 7) {
-            card(selected: true, kind: "Screenshot", symbol: "circle.fill", tint: Color(hex: "#60A5FA")) {
+            card(selected: true, kind: L10n.s("Screenshot"), symbol: "circle.fill", tint: Color(hex: "#60A5FA")) {
                 Image(systemName: "photo").font(.system(size: 26)).foregroundStyle(.white.opacity(0.4))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            card(kind: "Text", symbol: "minus", tint: Color(hex: "#FBBF24")) {
-                sample("Meeting moved to three, notes are in the shared folder.")
+            card(kind: L10n.s("Text"), symbol: "minus", tint: Color(hex: "#FBBF24")) {
+                sample(L10n.s("Meeting moved to three, notes are in the shared folder."))
             }
-            card(kind: "Work", symbol: "circle.fill", tint: Color(hex: "#60A5FA")) {
-                sample("Back up the project before Friday and tag the release.")
+            card(kind: L10n.s("Work"), symbol: "circle.fill", tint: Color(hex: "#60A5FA")) {
+                sample(L10n.s("Back up the project before Friday and tag the release."))
             }
         }
         .padding(7)
