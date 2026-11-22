@@ -13,6 +13,7 @@ regex = "1"
 time = { version = "0.3", features = ["parsing", "formatting"] }
 fancy-regex = "0.14"
 url = "2"
+aes-gcm = "0.10.3"
 
 [dev-dependencies]
 filetime = "0.2"

@@ -8,13 +8,17 @@
 
 pub mod agents;
 pub mod basket;
+pub mod capture;
 pub mod clips;
 pub mod devin;
+pub mod encryption;
 pub mod home_layout;
+pub mod importers;
 pub mod lapboard;
 pub mod meetings;
 pub mod model;
 pub mod overlap;
+pub mod richtext;
 pub mod rules;
 pub mod sqlite;
 pub mod stores;

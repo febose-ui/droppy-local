@@ -188,3 +188,22 @@ Batch 6 — `clips.rs` (`ClipboardService` pure core, 787-line Swift):
 - Deferred: pasteboard reads (`ClipboardCaptureReader`), `checkPasteboard`
   task chain, encryption enable/disable writes (Keychain), image sweep.
 Coverage: 72 tests green (+14), fmt + clippy -D warnings clean.
+
+Batch 7 — clipboard/capture helpers (Phase 3 close):
+- `importers.rs` (`ClipImporters`): `parse_maccy`, `parse_raycast_export`
+  (JSON then CSV), `parse_raycast_rows`, `sqlite_arguments` (`-readonly`,
+  `.timeout 2000`, `-json`), `raycast_database_texts` (4 tables, newest-first,
+  first non-empty unique list, injectable runner), `items_from` (trim/dedupe/
+  code-guess), RFC-4180 CSV with BOM + quoted newlines + "" escape.
+- `encryption.rs` (`ClipboardEncryption`): real AES-256-GCM, CryptoKit
+  combined layout nonce(12)‖ct‖tag(16); `generate`, 32-byte key validation;
+  tamper and wrong-key both fail closed. Keychain stays app-side.
+- `richtext.rs` (`RichTextClipboard` portable half): `sanitize_html` (the
+  two verbatim strips: script blocks, remote `<img src=http>`), `is_remote_image`
+  / `is_unsafe_link` (javascript:, remote-image ext), the byte/char caps and
+  the `bounded_rtf` halving loop. NSAttributedString stays AppKit-side.
+- `capture.rs`: `pointer_holds` (inclusive every edge — the pass-10 pin),
+  `pickable`/`topmost_at`/`next_window` (WindowPickerFilter), `unique_destination`
+  ("Capture 2…" never-overwrite), `clamped_range`/`clock` (CaptureTime),
+  `is_screenshot_name`/`newest`/`applied_text` (ScreenshotMonitorService).
+Coverage: 89 tests green (+17), fmt + clippy -D warnings clean.
