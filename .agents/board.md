@@ -41,7 +41,7 @@
 | Devin (pass 12, worktree `/Users/ops/droppy-pass12`) | 2026-11-22 17:39 | `Sources/DroppyApp/Models/HomeWidgetLayout.swift`, `Sources/DroppyApp/Services/HomeLayoutStore.swift`, `Tests/DroppyAppTests/HomeLayoutTests.swift`, `docs/pass12-nov22.md`, `docs/CHANGELOG.md`, `.agents/board.md` | Pass 12 daily-use regression on the pass 11 tree (branch `pass12/plan-2026-11-22`). Solo, no subagents. Done — claim released. |
 | Devin (pass 13, worktree `/Users/ops/droppy-pass13`) | 2026-11-22 18:07 | `Sources/DroppyApp/Services/AgentMonitor.swift`, `Sources/DroppyApp/Services/Agents/**` (Devin provider reader), `Sources/DroppyApp/Services/AgentLauncher.swift`, `Sources/DroppyApp/Services/AgentVisibility.swift`, `Sources/DroppyApp/Views/NotchKit.swift`, matching `Tests/DroppyAppTests/`, `docs/pass13-nov22.md`, `docs/CHANGELOG.md`, `.agents/board.md` | Pass 13: Agents page recognises Devin (provider-extensible `StoreProvider` table). Solo, no subagents. Done — claim released. |
 | Devin (pass 14, worktree `/Users/ops/droppy-pass14`) | 2026-11-22 18:23 | Files claimed per phase — Agents (`Services/AgentMonitor.swift`, `Services/Agents/**`, `Services/AgentMenuBarItem.swift`, `Views/AgentLaunchSheet.swift`, `Views/AgentSessionSheet.swift`), Schedule/Study (`Services/Calendar*`, `Services/Study*`, `Sources/DroppyApp/Services/**Meeting*`, `Views/IslandTodayView.swift`), system services, island chrome, FileActions, theme, i18n, `docs/pass14-nov22.md`, `docs/CHANGELOG.md`, `.agents/board.md` | Pass 14: 9-phase daily-use hardening marathon on the pass 13 tree (branch `pass14/plan-2026-11-22`). Solo, no subagents. Done — claim released. |
-| Devin (pass 15, worktree `/Users/ops/droppy-pass15`) | 2026-11-22 18:47 | `Sources/DroppyApp/Services/AgentMonitor.swift`, `Tests/DroppyAppTests/AgentStoreReaderTests.swift`, `docs/pass15-nov22.md`, `docs/CHANGELOG.md`, `.agents/board.md` | Pass 15: make-it-better follow-up on the pass 14 tree — T3 read cost on a 4.7 GB projection db. Solo, no subagents. |
+| Devin (pass 15, worktree `/Users/ops/droppy-pass15`) | 2026-11-22 18:47 | `Sources/DroppyApp/Services/AgentMonitor.swift`, `Tests/DroppyAppTests/AgentStoreReaderTests.swift`, `docs/pass15-nov22.md`, `docs/CHANGELOG.md`, `.agents/board.md` | Pass 15: make-it-better follow-up on the pass 14 tree — T3 read cost on a 4.7 GB projection db. Solo, no subagents. Done — claim released. |
 
 ## Step 2 feature plan (2026-11-18, written before implementation)
 
@@ -55,6 +55,11 @@
 Each feature: its own branch off main, one PR, regression tests, lead-run debug+release suites. The dead/half-done-page item from the brief's example list was already satisfied on 2026-11-17 (Lock screen, Audio Control and Wi-Fi read "Coming later" with honest notices, verified again in this audit's walkthrough), so it is not repeated here.
 
 ## Handoff log
+
+### 2026-11-22 — Devin: pass 15 make-it-better follow-up (branch `pass15/plan-2026-11-22`, worktree `/Users/ops/droppy-pass15`)
+- **1 improvement landed** (`f1b3ded`): `readT3`'s 24-hour query ran its nine correlated live columns for every run in the window before `LIMIT 60` discarded most; the limit now sits in a `FROM` subquery — identical 60 rows, 0.606 s → 0.345 s on this host's 4.7 GB `statev2.sqlite` (verified live, read-only). Deleted threads still filtered via the join. New pin: `testT3QueryLimitsRunsBeforeThePerRowColumns`.
+- Verified: **803 tests, 1 skipped, 0 failures** debug and release. Docs: `docs/pass15-nov22.md`, `docs/CHANGELOG.md`.
+- Next: owner merges/closes; `/Applications/Droppy Local.app` still the pass-12 build; Devin observe-only.
 
 ### 2026-11-22 — Devin: pass 14 daily-use hardening on the pass 13 tree (branch `pass14/plan-2026-11-22`, worktree `/Users/ops/droppy-pass14`)
 - Baseline re-verified: 800 tests, 1 skipped, 0 failures, zero warnings debug AND release — matches pass 13 tip.

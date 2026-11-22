@@ -1,5 +1,11 @@
 # Release notes
 
+## 2026-11-22 — pass 15: T3 feed trims before it enriches
+
+A focused follow-up on `pass14/plan-2026-11-22` (branch `pass15/plan-2026-11-22`): the Agents page's T3 reader no longer runs its nine per-row subqueries for every run in the 24-hour window. The `LIMIT 60` now sits inside the `FROM` subquery, so only the rows actually shown pay for prompt/reply/steps lookups — **0.606 s → 0.345 s** per poll on a 4.7 GB `statev2.sqlite`, identical result set (verified live, read-only). The saving grows with the database and repeats every 10 s while agents are visible. New test pins the limit-first shape.
+
+Verification: **803 tests, 1 skipped, 0 failures** in debug and release. Full writeup in `docs/pass15-nov22.md`.
+
 ## 2026-11-22 — pass 14: daily-use hardening on the pass 13 tree
 
 A regression marathon on `pass13/plan-2026-11-22` (branch `pass14/plan-2026-11-22`): nine phases, three confirmed fixes, each pinned by a fixture test.
