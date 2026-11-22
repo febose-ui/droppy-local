@@ -23,7 +23,7 @@ struct OutputPickerSheet: View {
                 Image(systemName: "hifispeaker.fill")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.8))
-                Text("Audio output")
+                Text(L10n.s("Audio output"))
                     .font(DroppyUI.display(13))
                     .foregroundStyle(.white)
                 Spacer()
@@ -35,12 +35,12 @@ struct OutputPickerSheet: View {
                         .background(DroppyUI.card, in: Circle())
                 }
                 .buttonStyle(DroppyPressStyle())
-                .accessibilityLabel("Close")
+                .accessibilityLabel(L10n.s("Close"))
             }
 
             if devices.isEmpty {
-                Text(loadFailed ? "No output devices found on this Mac."
-                                : "Looking for output devices\u{2026}")
+                Text(loadFailed ? L10n.s("No output devices found on this Mac.")
+                                : L10n.s("Looking for output devices\u{2026}"))
                     .font(DroppyUI.font(10))
                     .foregroundStyle(DroppyUI.textTertiary)
                     .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
@@ -60,13 +60,13 @@ struct OutputPickerSheet: View {
             Button { NSWorkspace.shared.open(Self.soundSettingsURL) } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "airplayaudio")
-                    Text("Open Sound settings\u{2026}")
+                    Text(L10n.s("Open Sound settings\u{2026}"))
                 }
                 .font(DroppyUI.font(10, .medium))
                 .foregroundStyle(DroppyUI.textSecondary)
             }
             .buttonStyle(DroppyPressStyle())
-            .accessibilityLabel("Open Sound settings")
+            .accessibilityLabel(L10n.s("Open Sound settings"))
         }
         .padding(DroppyUI.Space.m)
         .frame(width: 280)
@@ -98,7 +98,7 @@ struct OutputPickerSheet: View {
                     Image(systemName: "checkmark")
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(Color(hex: 0x34D399))
-                        .accessibilityLabel("Current output")
+                        .accessibilityLabel(L10n.s("Current output"))
                 }
             }
             .foregroundStyle(.white.opacity(isCurrent ? 0.95 : 0.68))
@@ -108,7 +108,7 @@ struct OutputPickerSheet: View {
                         in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         }
         .buttonStyle(DroppyPressStyle())
-        .accessibilityLabel("\(name)\(isCurrent ? ", current output" : "")")
+        .accessibilityLabel(isCurrent ? L10n.f("%@, current output", name) : name)
     }
 
     private func load() {

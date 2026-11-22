@@ -128,7 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotificationCenter.default.addObserver(forName: .droppyCommandCenterLaunch, object: nil, queue: .main) { _ in
             Task { @MainActor in
                 guard LauncherCenter.shared.isEnabled else {
-                    LiveActivityCenter.shared.announce("Pulse is off", symbol: "bolt.slash", tint: "#FF9F0A")
+                    LiveActivityCenter.shared.announce(L10n.s("Pulse is off"), symbol: "bolt.slash", tint: "#FF9F0A")
                     return
                 }
                 LauncherCenter.shared.open()
@@ -153,7 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MCPServer.shared.onWriteApproval = { completion in
             onMain {
                 MCPApprovalController.shared.ask(
-                    "A connected tool wants to change your tray, clipboard or timers.",
+                    L10n.s("A connected tool wants to change your tray, clipboard or timers."),
                     completion: completion
                 )
             }
@@ -230,22 +230,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             holder.submenu = menu
             main.addItem(holder)
         }
-        let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings(_:)), keyEquivalent: ",")
+        let settings = NSMenuItem(title: L10n.s("Settings…"), action: #selector(openSettings(_:)), keyEquivalent: ",")
         settings.target = self
-        submenu(AppIdentity.displayName, [settings, .separator(), NSMenuItem(title: "Quit \(AppIdentity.displayName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")])
-        submenu("File", [NSMenuItem(title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")])
-        submenu("Edit", [
-            NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"),
-            NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "Z"),
+        submenu(AppIdentity.displayName, [settings, .separator(), NSMenuItem(title: L10n.f("Quit %@", AppIdentity.displayName), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")])
+        submenu(L10n.s("File"), [NSMenuItem(title: L10n.s("Close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")])
+        submenu(L10n.s("Edit"), [
+            NSMenuItem(title: L10n.s("Undo"), action: Selector(("undo:")), keyEquivalent: "z"),
+            NSMenuItem(title: L10n.s("Redo"), action: Selector(("redo:")), keyEquivalent: "Z"),
             .separator(),
-            NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"),
-            NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"),
-            NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"),
-            NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"),
+            NSMenuItem(title: L10n.s("Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x"),
+            NSMenuItem(title: L10n.s("Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c"),
+            NSMenuItem(title: L10n.s("Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v"),
+            NSMenuItem(title: L10n.s("Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"),
         ])
-        submenu("View", [NSMenuItem(title: "Toggle Sidebar", action: #selector(NSSplitViewController.toggleSidebar(_:)), keyEquivalent: "s")])
-        submenu("Window", [NSMenuItem(title: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"), NSMenuItem(title: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")])
-        submenu("Help", [])
+        submenu(L10n.s("View"), [NSMenuItem(title: L10n.s("Toggle Sidebar"), action: #selector(NSSplitViewController.toggleSidebar(_:)), keyEquivalent: "s")])
+        submenu(L10n.s("Window"), [NSMenuItem(title: L10n.s("Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"), NSMenuItem(title: L10n.s("Zoom"), action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")])
+        submenu(L10n.s("Help"), [])
         NSApp.mainMenu = main
     }
 
@@ -409,7 +409,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.autosaveName = "DroppyLocalMain"
         item.button?.image = NSImage(systemSymbolName: "square.stack.3d.up", accessibilityDescription: AppIdentity.displayName)
         item.button?.image?.isTemplate = true
-        item.button?.toolTip = "Droppy Local"
+        item.button?.toolTip = L10n.s("Droppy Local")
         item.button?.target = self
         item.button?.action = #selector(statusItemClicked)
         statusItem = item
@@ -503,7 +503,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let wanted = SettingsKey.bool(SettingsKey.clipboardMenuBar, default: false)
         if wanted, clipboardStatusItem == nil {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-            item.button?.image = NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: "Clipboard")
+            item.button?.image = NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: L10n.s("Clipboard"))
             item.button?.image?.isTemplate = true
             item.button?.target = self
             item.button?.action = #selector(clipboardItemClicked)

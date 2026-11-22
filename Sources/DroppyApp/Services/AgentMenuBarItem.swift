@@ -52,7 +52,7 @@ final class AgentMenuBarItem: NSObject {
         item.length = NSStatusItem.variableLength
         if item !== hostItem { item.autosaveName = "DroppyLocalAgents" }
         let working = sessions.filter(\.isWorking).count
-        let image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: "Agents")
+        let image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: L10n.s("Agents"))
         image?.isTemplate = true
         if item !== hostItem { item.button?.image = image }
         item.button?.imagePosition = .imageLeading
@@ -112,18 +112,18 @@ final class AgentMenuBarItem: NSObject {
             menu.addItem(entry)
         }
         menu.addItem(.separator())
-        let all = NSMenuItem(title: "Open Agents", action: #selector(open), keyEquivalent: "")
+        let all = NSMenuItem(title: L10n.s("Open Agents"), action: #selector(open), keyEquivalent: "")
         all.target = self
         menu.addItem(all)
         if item === hostItem {
             menu.addItem(.separator())
-            let droppy = NSMenuItem(title: "Open Droppy menu\u{2026}", action: #selector(openDroppy), keyEquivalent: "")
+            let droppy = NSMenuItem(title: L10n.s("Open Droppy menu\u{2026}"), action: #selector(openDroppy), keyEquivalent: "")
             droppy.target = self
             menu.addItem(droppy)
-            let settings = NSMenuItem(title: "Settings\u{2026}", action: #selector(openSettings), keyEquivalent: "")
+            let settings = NSMenuItem(title: L10n.s("Settings\u{2026}"), action: #selector(openSettings), keyEquivalent: "")
             settings.target = self
             menu.addItem(settings)
-            let quit = NSMenuItem(title: "Quit Droppy Local", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+            let quit = NSMenuItem(title: L10n.s("Quit Droppy Local"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
             quit.target = NSApp
             menu.addItem(quit)
         }
@@ -144,8 +144,8 @@ final class AgentMenuBarItem: NSObject {
     static func headline(_ sessions: [AgentSession]) -> String {
         let working = sessions.filter(\.isWorking).count
         let waiting = sessions.filter { $0.waitingFor != nil }.count
-        let base = "\(working) working \u{00B7} \(sessions.count - working) idle"
-        return waiting > 0 ? "\(waiting) needs you \u{00B7} \(base)" : base
+        let base = L10n.f("%lld working \u{00B7} %lld idle", working, sessions.count - working)
+        return waiting > 0 ? L10n.f("%lld needs you \u{00B7} %@", waiting, base) : base
     }
 
     /// "Claude · droppy — Add an agents page", cut to fit a menu.
@@ -156,7 +156,7 @@ final class AgentMenuBarItem: NSObject {
 
     static func subtitle(for session: AgentSession, now: Date) -> String {
         let elapsed = agentDuration(now.timeIntervalSince(session.statusSince), showsSeconds: false)
-        guard session.isWorking else { return "Idle \(elapsed)" }
-        return [session.activity, "working \(elapsed)"].compactMap { $0 }.joined(separator: " \u{00B7} ")
+        guard session.isWorking else { return L10n.f("Idle %@", elapsed) }
+        return [session.activity, L10n.f("working %@", elapsed)].compactMap { $0 }.joined(separator: " \u{00B7} ")
     }
 }

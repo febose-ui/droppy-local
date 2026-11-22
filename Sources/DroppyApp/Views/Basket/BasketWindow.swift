@@ -17,7 +17,7 @@ struct ShakeDetector {
     }
 
     /// Basket pane's Shake sensitivity, Gentle through Strong.
-    static let sensitivityLabels = ["Gentle", "Soft", "Balanced", "Firm", "Strong"]
+    static let sensitivityLabels = [L10n.s("Gentle"), L10n.s("Soft"), L10n.s("Balanced"), L10n.s("Firm"), L10n.s("Strong")]
 
     /// The pane's label must clamp like `travel` does. A saved value outside
     /// 0...4 (an older build, or an imported settings file) must not trap when
@@ -447,7 +447,7 @@ private struct BasketContent: View {
         let dragURLs = store.massDragURLs()
         return HStack(spacing: 6) {
             Image(systemName: "basket.fill").font(.system(size: 11))
-            Text(store.items.isEmpty ? "Basket" : "\(store.items.count) file\(store.items.count == 1 ? "" : "s")")
+            Text(store.items.isEmpty ? L10n.s("Basket") : L10n.f(store.items.count == 1 ? "%lld file" : "%lld files", store.items.count))
                 .font(.system(size: 12, weight: .semibold))
             Spacer()
             if !store.items.isEmpty {
@@ -464,7 +464,7 @@ private struct BasketContent: View {
                     .contentShape(Circle())
             }
             .buttonStyle(DroppyPressStyle())
-            .help("Clear and close")
+            .help(L10n.s("Clear and close"))
         }
         .foregroundStyle(.white.opacity(0.8))
         .padding(.horizontal, 4)
@@ -478,7 +478,7 @@ private struct BasketContent: View {
     private func dragAllChip(_ urls: [URL]) -> some View {
         HStack(spacing: 3) {
             Image(systemName: "square.and.arrow.up")
-            Text("Drag all")
+            Text(L10n.s("Drag all"))
         }
         .font(.system(size: 10, weight: .medium))
         .foregroundStyle(.white.opacity(0.72))
@@ -500,7 +500,7 @@ private struct BasketContent: View {
                 }
             }
         }
-        .help("Drag all \(urls.count) files out")
+        .help(L10n.f("Drag all %lld files out", urls.count))
     }
 
     private var clearAfterDropToggle: some View {
@@ -511,13 +511,13 @@ private struct BasketContent: View {
                 .frame(width: 20, height: 20)
         }
         .buttonStyle(DroppyPressStyle())
-        .help(store.clearAfterDrop ? "Clear after drop · On" : "Clear after drop · Off")
+        .help(store.clearAfterDrop ? L10n.s("Clear after drop · On") : L10n.s("Clear after drop · Off"))
     }
 
     private var emptyState: some View {
         VStack(spacing: 5) {
             Image(systemName: "basket.fill").font(.system(size: 21))
-            Text("Drop files here").font(.system(size: 12, weight: .semibold))
+            Text(L10n.s("Drop files here")).font(.system(size: 12, weight: .semibold))
         }
         .foregroundStyle(.white.opacity(0.45))
     }
