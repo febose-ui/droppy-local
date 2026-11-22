@@ -130,4 +130,26 @@ final class LiveActivitiesTests: XCTestCase {
         XCTAssertEqual(ScreenRecordingDetector.detail(for: [own], ownBundleID: "local.febose.droppy"),
                        "Droppy can stop this recording")
     }
+
+    /// Regression: the closed pill's live-activity action buttons used
+    /// hard-coded English titles ("Eject"/"Settings"/"Stop") even though all
+    /// three keys have pt-PT values and the rest of the pill localizes. They
+    /// now resolve through `L10n`.
+    func testLiveActivityActionLabelsFollowTheActiveLanguage() {
+        let actions: [ActivityAction] = [
+            .eject(URL(fileURLWithPath: "/tmp/droppy-volume")),
+            .openSettings,
+            .stopScreenRecording,
+        ]
+        let keys = ["Eject", "Settings", "Stop"]
+        for (action, key) in zip(actions, keys) {
+            XCTAssertEqual(action.localizedLabel, key, "English falls back to the key")
+        }
+        L10n.applyOverride("pt-PT")
+        defer { L10n.applyOverride(nil) }
+        for (action, key) in zip(actions, keys) {
+            XCTAssertEqual(action.localizedLabel, L10n.s(key), "\(key) must follow the active language")
+            XCTAssertNotEqual(action.localizedLabel, key, "\(key) must not stay English under pt-PT")
+        }
+    }
 }
