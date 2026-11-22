@@ -331,4 +331,4 @@ Batch 13 — Phase 6a: `l10n.rs`, `mcp.rs`:
 - `IntegrationTimerStore`: injected clock, prune-on-read, soonest-first,
   blank label → "Timer", stop-idempotence; `IntegrationSettings` off by
   default; `IntegrationServiceConfiguration` constants.
-Coverage: 183 tests green (+16), fmt + clippy -D warnings clean.
+Coverage: 189 tests green (+16), fmt + clippy -D warnings clean.
