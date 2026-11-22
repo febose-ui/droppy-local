@@ -10,6 +10,7 @@ pub mod agents;
 pub mod basket;
 pub mod capture;
 pub mod clips;
+pub mod command_center;
 pub mod devin;
 pub mod droplets;
 pub mod emoji_data;
@@ -34,6 +35,7 @@ pub mod sys;
 pub mod t3;
 pub mod tails;
 pub mod text;
+pub mod textcapture;
 pub mod tray;
 pub mod url_router;
 

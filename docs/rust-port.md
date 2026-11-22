@@ -296,3 +296,17 @@ Batch 11 — Phase 5a: `launcher.rs`, `droplets.rs`, `emoji_data.rs`:
   Fitzpatrick modifiers, multi-word AND folded search.
 - `text::fold` hoisted shared (notes + launcher both use it).
 Coverage: 149 tests green (+19), fmt + clippy -D warnings clean.
+
+Batch 12 — Phase 5b: `command_center.rs`, `textcapture.rs`:
+- `CommandCenterConfiguration`: placement-array JSON with Swift Codable
+  field names (`pageOrder`, `stayAwake`, ...), `is_valid` (dup/empty/
+  over-long order, dup tiles, orphan pages out), `capped` (unique order
+  ≤3, orphans rehomed to page 0), `validated` (never re-adds removed
+  tiles), `moving`/`adding`/`removing`/`moving_page` (hidden-page and
+  out-of-range no-ops), `load` = decode+validate→default, `save` bytes.
+  Layout columns, default pages, honest capability table (live/partial/
+  readOnly → isInteractive).
+- `TextCaptureGrouping`: confidence+blank filter, y-tolerance line
+  grouping (rolling anchor, top→bottom then left→right), space collapse,
+  `cleaned_text` drops consecutive duplicate lines.
+Coverage: 161 tests green (+12), fmt + clippy -D warnings clean.
