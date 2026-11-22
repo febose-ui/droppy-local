@@ -1,0 +1,11 @@
+[package]
+name = "droppy-app"
+version = "0.1.0"
+edition = "2021"
+description = "Droppy's Rust macOS shell: NSApplication + status item + borderless notch panel (objc2)."
+
+[dependencies]
+droppy-core = { path = "../droppy-core" }
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-foundation = "0.3"

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/droppy-core", "crates/droppy"]
+members = ["crates/droppy-core", "crates/droppy", "crates/droppy-app"]
 
 [profile.release]
 lto = true

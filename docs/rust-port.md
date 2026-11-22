@@ -51,10 +51,14 @@ the AppKit shell, then view-by-view with parity checks per surface.
 - `hiddenFolders` is read by the bin via `defaults` once per run; the monitor
   in-app would read the plist directly.
 
-## Stage 2 — next: AppKit shell (`objc2`/`objc2-app-kit`)
+## Stage 2 — DONE this pass: AppKit shell (`crates/droppy-app`)
 
-`NSApplication` + status item + borderless `NSPanel` at the notch position —
-the structural skeleton the UI surfaces hang off. Nothing user-facing yet.
+`objc2`/`objc2-app-kit` shell, zero warnings: `NSApplication` (accessory
+policy), menu-bar status item, and a borderless non-activating `NSPanel`
+parked at the closed pill's geometry — top-centre, flush with the screen's
+top edge, status-window level, all-spaces + stationary — the window contract
+`NotchPanel` uses. Smoke: launched and held 3 s (killed by timeout, no crash).
+Nothing user-facing yet — it's the skeleton stage-3 surfaces hang off.
 
 ## Stage 3 — per-surface port, each with a parity check
 
