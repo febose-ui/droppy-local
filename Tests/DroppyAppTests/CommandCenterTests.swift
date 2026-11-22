@@ -160,11 +160,6 @@ final class CommandCenterTests: XCTestCase {
     }
 
     func testUnsupportedTilesAreLabelledNotSwitched() {
-        let timers = CommandTileID.timers.capability
-        XCTAssertEqual(timers.status, .comingLater)
-        XCTAssertFalse(timers.isInteractive)
-        XCTAssertTrue(timers.label.localizedCaseInsensitiveContains("coming later"))
-
         let brightness = CommandTileID.brightness.capability
         XCTAssertEqual(brightness.status, .readOnly)
         XCTAssertFalse(brightness.isInteractive)
@@ -173,11 +168,34 @@ final class CommandCenterTests: XCTestCase {
         XCTAssertEqual(connectivity.status, .partial)
         XCTAssertFalse(connectivity.isInteractive)
 
-        // Tiles that claim to be live really do offer an interaction.
-        for tile in [CommandTileID.playback, .stayAwake, .output, .screenshot, .launcher] {
+        // Tiles that claim to be live really do offer an interaction. Timers
+        // joined this list in pass 2 when the Timer droplet shipped.
+        for tile in [CommandTileID.playback, .stayAwake, .output, .screenshot, .launcher, .timers] {
             XCTAssertEqual(tile.capability.status, .live)
             XCTAssertTrue(tile.capability.isInteractive, "\(tile.rawValue) must be actionable")
         }
+    }
+
+    /// Regression: the Command Center Timers tile used to claim "no timer
+    /// service in this build" and drew no control, even though pass 2 shipped
+    /// `TimerDropletService` with a live countdown on the closed pill. Referencing
+    /// the real service here makes the tile's live claim compile-time checked.
+    func testTimersTileReflectsTheRealDropletService() {
+        let timers = CommandTileID.timers.capability
+        XCTAssertEqual(timers.status, .live)
+        XCTAssertTrue(timers.isInteractive)
+        XCTAssertFalse(timers.label.localizedCaseInsensitiveContains("coming later"))
+        XCTAssertFalse(timers.label.localizedCaseInsensitiveContains("no timer service"))
+
+        // The backing service really exists and publishes a live countdown and
+        // a start/pause control, so the tile is not a dead switch. Use a
+        // throwaway domain so no real preference is read and no real timer runs.
+        let (_, defaults) = TestDefaults.make("CommandCenterTests.timerTile")
+        let service = TimerDropletService(defaults: defaults)
+        XCTAssertFalse(service.countdownText.isEmpty)
+        XCTAssertFalse(service.phase.label.isEmpty)
+        service.toggle() // no-op while the droplet is disabled in this domain
+        XCTAssertFalse(service.isRunning)
     }
 
     func testLayoutAndPageMetadataAreComplete() {

@@ -12,6 +12,10 @@ final class MCPServer: ObservableObject {
     static let shared = MCPServer()
 
     @Published private(set) var isRunning = false
+    /// True while a `--mcp-stdio` session owns this engine. The Settings
+    /// switch is independent of that launch-time opt-in, so closing or simply
+    /// opening the Integrations pane must never tear a live session down.
+    @Published private(set) var isStdioSession = false
     @Published private(set) var token: String?
     @Published private(set) var port: UInt16?
     @Published private(set) var statusMessage: String?
@@ -84,6 +88,7 @@ final class MCPServer: ObservableObject {
         token = nil
         port = nil
         isRunning = false
+        isStdioSession = false
     }
 
     /// The launch-time opt-in for a client driving the app over pipes:
@@ -100,7 +105,17 @@ final class MCPServer: ObservableObject {
     @discardableResult
     func startStdioSession(input: FileHandle = .standardInput, output: FileHandle = .standardOutput) -> Bool {
         guard run() else { return false }
-        return startStdio(input: input, output: output)
+        let started = startStdio(input: input, output: output)
+        isStdioSession = started
+        return started
+    }
+
+    /// The Integrations pane calls this on appear. Its switch describes the
+    /// loopback server only: a stdio client opted in separately at launch and
+    /// owns its own session, so merely showing the pane must not stop it.
+    /// An explicit switch-off in `onChange` still calls `stop()` directly.
+    static func shouldStopOnPaneAppear(enabled: Bool, hasStdioSession: Bool) -> Bool {
+        !enabled && !hasStdioSession
     }
 
     /// Attaches an extra stdio transport to the same engine. Used only by a

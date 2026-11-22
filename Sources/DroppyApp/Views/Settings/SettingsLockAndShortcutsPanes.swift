@@ -108,7 +108,10 @@ struct ShortcutsPane: View {
                         SRow(title: L10n.s("Nothing here"), subtitle: L10n.s("No shortcut matches this filter.")) { EmptyView() }
                     } else {
                         ForEach(filteredActions) { action in
-                            SRow(title: action.title, subtitle: action.group.title) {
+                            SRow(title: action.title,
+                                 subtitle: ShortcutCenter.rowSubtitle(for: action,
+                                                                      combos: center.combos,
+                                                                      refused: center.refused)) {
                                 ShortcutField(target: .action(action))
                             }
                         }
@@ -128,6 +131,10 @@ struct ShortcutsPane: View {
                     }
                     SRow(title: L10n.s("Open Pulse"), subtitle: L10n.s("Global shortcut; needs Pulse enabled."), symbol: "command") {
                         ShortcutField(target: .launcher)
+                    }
+                    if let advisory = launcher.hotkeyAdvisories.first {
+                        SRow(title: L10n.s("Shortcut conflict"), subtitle: advisory.message,
+                             symbol: "exclamationmark.triangle") { EmptyView() }
                     }
                     if let failure = launcher.registrationFailure {
                         SRow(title: L10n.s("Shortcut unavailable"), subtitle: failure, symbol: "exclamationmark.triangle")

@@ -9,6 +9,10 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
 
     var id: String { rawValue }
 
+    /// The catalog key is the English title; the sidebar, navigation bar and
+    /// page headers must draw the resolved value, not the raw key.
+    var localizedTitle: String { L10n.s(title) }
+
     var title: String {
         switch self {
         case .account: "Local Account"
@@ -116,6 +120,9 @@ final class SettingsModel: ObservableObject {
     @Published var search = ""
     @Published var storeQuery = ""
     @Published var storeSort: DropletSort = .popular
+    /// The store's All / By Droppy / Community filter lives here with the
+    /// query and sort, so leaving the pane and coming back keeps the view.
+    @Published var storeFilter: DropletStorePane.Filter = .all
     @Published var toast: String?
     @Published var shortcutSheet: ShortcutGroup?
 
@@ -163,7 +170,7 @@ final class SettingsModel: ObservableObject {
     func matches(_ row: SettingsRoute) -> Bool {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !query.isEmpty else { return true }
-        return row.title.lowercased().contains(query) || row.keywords.contains(query)
+        return row.localizedTitle.lowercased().contains(query) || row.keywords.contains(query)
     }
 }
 

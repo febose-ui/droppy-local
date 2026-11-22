@@ -316,19 +316,40 @@ struct LauncherCommandTile: View {
     }
 }
 
-/// No timer service exists in this build. The tile states that plainly and
-/// deliberately draws no control.
+/// The Timer droplet is a real service (registered in `DropletRegistry`) whose
+/// countdown already appears on the closed pill. Show that same live countdown
+/// here with a start/pause control, rather than claiming no timer exists.
 struct TimersCommandTile: View {
+    @ObservedObject private var service = TimerDropletService.shared
+
     var body: some View {
         CommandTileFrame(
             title: L10n.s("Timers"),
             symbol: "timer",
-            tint: DroppyUI.textTertiary,
-            badge: L10n.s("coming later")
+            tint: service.isRunning ? DroppyUI.mint : DroppyUI.textSecondary
         ) {
-            Text(L10n.s("No timer service in this build"))
-                .font(DroppyUI.font(10))
-                .foregroundStyle(DroppyUI.textTertiary)
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(service.countdownText)
+                        .font(DroppyUI.number(15).monospacedDigit())
+                        .foregroundStyle(DroppyUI.text)
+                    Text(service.phase.label)
+                        .font(DroppyUI.font(9))
+                        .foregroundStyle(DroppyUI.textSecondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 2)
+                Button {
+                    onMain { service.toggle() }
+                } label: {
+                    Image(systemName: service.isRunning ? "pause.circle.fill" : "play.circle.fill")
+                        .font(.system(size: 22))
+                        .foregroundStyle(service.isRunning ? DroppyUI.mint : DroppyUI.text)
+                }
+                .buttonStyle(DroppyPressStyle())
+                .help(service.isRunning ? L10n.s("Pause") : L10n.s("Start"))
+                .accessibilityLabel(service.isRunning ? L10n.s("Pause") : L10n.s("Start"))
+            }
         }
     }
 }

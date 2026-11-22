@@ -155,7 +155,10 @@ extension CommandTileID {
         case .launcher:
             .init(status: .live, label: "Posts a Pulse open request", isInteractive: true)
         case .timers:
-            .init(status: .comingLater, label: "Coming later · no timer service in this build", isInteractive: false)
+            // The Timer droplet shipped in pass 2: a live focus/break countdown
+            // with a start/pause control mirrored on the closed pill. Keep this
+            // capability honest instead of claiming no timer service exists.
+            .init(status: .live, label: "Live · focus/break timer droplet, start and pause", isInteractive: true)
         }
     }
 }

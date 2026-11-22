@@ -173,14 +173,13 @@ struct DropletStorePane: View {
     }
 
     @EnvironmentObject private var model: SettingsModel
-    @State private var filter: Filter = .all
     @State private var selectedDetail: DropletDetail?
     let onScroll: (CGFloat) -> Void
 
     private var visible: [DropletItem] {
         let query = model.storeQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let list = DropletCatalog.all.filter { item in
-            switch filter {
+            switch model.storeFilter {
             case .all: true
             case .droppy: item.author == .droppy
             case .community: item.author != .droppy
@@ -241,7 +240,7 @@ struct DropletStorePane: View {
             HStack(spacing: 0) {
                 ForEach(Filter.allCases) { item in
                     Button {
-                        filter = item
+                        model.storeFilter = item
                     } label: {
                         HStack(spacing: 6) {
                             Text(L10n.s(item.rawValue)).font(.system(size: 13, weight: .medium))
@@ -251,7 +250,7 @@ struct DropletStorePane: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 10)
                         .frame(height: 24)
-                        .background(filter == item ? Color(hex: "#1070FD") : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .background(model.storeFilter == item ? Color(hex: "#1070FD") : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)

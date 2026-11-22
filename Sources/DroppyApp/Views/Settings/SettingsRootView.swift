@@ -72,8 +72,8 @@ struct SettingsRootView: View {
     private var title: String {
         switch model.route {
         case .shortcuts, .audioControl, .converter: ""
-        case .store: storeScrolled ? model.route.title : ""
-        default: model.route.title
+        case .store: storeScrolled ? model.route.localizedTitle : ""
+        default: model.route.localizedTitle
         }
     }
 
@@ -113,19 +113,29 @@ struct SettingsRootView: View {
 
     private func row(_ route: SettingsRoute) -> some View {
         Label {
-            Text(route.title).font(.system(size: 13, weight: .medium))
+            Text(route.localizedTitle).font(.system(size: 13, weight: .medium))
         } icon: {
             SettingsTile(route: route, size: 20)
         }
         .tag(route)
     }
 
-    @ViewBuilder
     private var detail: some View {
-        switch model.route {
+        Self.pane(model.route, model: model, store: store, version: version, onReplayIntro: onReplayIntro) { scrolled in
+            storeScrolled = scrolled < -90
+        }
+    }
+
+    /// One place that maps a route to its pane, so a review capture can draw
+    /// the same content offscreen without the split view's window chrome.
+    @ViewBuilder
+    static func pane(_ route: SettingsRoute, model: SettingsModel, store: DroppyStore,
+                     version: String, onReplayIntro: @escaping () -> Void,
+                     onStoreScroll: @escaping (CGFloat) -> Void = { _ in }) -> some View {
+        switch route {
         case .account: LocalAccountPane()
         case .general: GeneralPane(store: store)
-        case .store: DropletStorePane { storeScrolled = $0 < -90 }
+        case .store: DropletStorePane(onScroll: onStoreScroll)
         case .shelf: ShelfPane(store: store)
         case .basket: BasketPane()
         case .clipboard: ClipboardPane()

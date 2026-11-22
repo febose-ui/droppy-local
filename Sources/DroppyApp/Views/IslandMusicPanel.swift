@@ -142,6 +142,14 @@ struct IslandMusicPanel: View {
                         if let store {
                             HomeOverviewGrid(store: store, open: open)
                         } else {
+                            // A browser tab title is a best-effort read, never a
+                            // verified Now Playing state. Say so on the card.
+                            if let detail = player.browserDetail {
+                                Text(detail)
+                                    .font(DroppyUI.font(9))
+                                    .foregroundStyle(DroppyUI.textTertiary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                             // The short Playing Next label stays as it was; this
                             // line says why a true queue is not available here.
                             if let detail = player.queueDetail {

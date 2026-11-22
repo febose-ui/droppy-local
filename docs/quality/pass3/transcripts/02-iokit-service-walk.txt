@@ -1,0 +1,810 @@
+IOServiceGetMatchingServices kr=0x0
+
+=== SERVICE id=4294967962 name=backlight class=? ===
+  AAPL,phandle = Data(4) 6B010000
+  LmaxProduct = Data(4) 00000D02
+  LmidProduct = Data(4) 00008C00
+  LminProduct = Data(4) 00000200
+  backlight-calibration = Data(16) 0002CB00BC353ECA9802000000000000
+  backlight-marketing-table = Data(68) 0000000000000200A58503002D8D05008364080099590C00
+  backlight-update-policy = Data(4) 01000000
+  blr-cct-warning = Data(4) AC0D0000
+  calibratedMaxCurrent = Data(4) BFCC0D00
+  calibratedMidCurrent = Data(4) 30330300
+  dcp-brightness-node = Data(4) 01000000 <== LEVEL?
+  default-whitepoint-type = Data(4) 01000000
+  device_type = Data(10) 6261636B6C6967687400
+  energy-saving = Data(4) 01000000
+  iDAC2MilliAmpsTable = Data(1024) 85000000880000008B0000008F0000009200000096000000
+  mA2Nits0thOrderCoef = Data(4) A5FFFFFF <== LEVEL?
+  mA2Nits1stOrderCoef = Data(4) 40130000 <== LEVEL?
+  mA2Nits2ndOrderCoef = Data(4) F1FFFFFF <== LEVEL?
+  max-restriction-disableth = Data(4) 20030000
+  max-restriction-disableth2 = Data(4) B0040000
+  max-restriction-enableth = Data(4) 2C010000
+  max-restriction-factor = Data(4) 41030000
+  max-restriction-factor-aaboff = Data(4) 41030000
+  milliAmps2DACPart1MaxCurrent = Data(4) 00A00200
+  milliAmps2DACPart2MaxCurrent = Data(4) 00801100
+  milliAmps2DACTablePart1 = Data(512) 000000000000000038008100BD00F0001C01430165018501
+  milliAmps2DACTablePart2 = Data(256) 8F059D05AB05B805C505D105DD05E805F305FE0508061206
+  min-restriction-disableth = Data(4) 2C010000
+  min-restriction-enableth = Data(4) 58020000
+  min-restriction-factor = Data(4) D0070000
+  min-restriction-factor-aaboff = Data(4) D0070000
+  name = Data(10) 6261636B6C6967687400
+  nits2mAmps0thOrderCoef = Data(4) DD040000 <== LEVEL?
+  nits2mAmps1stOrderCoef = Data(4) 94470D00 <== LEVEL?
+  nits2mAmps2ndOrderCoef = Data(4) CCA00000 <== LEVEL?
+  pre-strobe-dim-period = Data(4) 64000000
+  sync-backlight-off = Data(4) 01000000
+  sync-wake-ramp = Data(4) 01000000
+  truetone-shift-a = Data(4) 0080FBFF
+  truetone-shift-b = Data(4) 9A190200
+  use-AAB-architecture = Data(4) 01000000
+  use-cabal = Data(4) 01000000
+  use-trinity = Data(4) 01000000
+
+=== SERVICE id=4294967979 name=kbd-backlight class=? ===
+  AAPL,phandle = Data(4) 3A000000
+  IOFunctionParent0000003A = Data(0) 
+  amplitude = NSNumber 4294967296
+  default-hz = Data(4) A8610000
+  device_type = Data(5) 6670776D00
+  enabled = NSNumber 1
+  high-period = NSNumber 148
+  low-period = NSNumber 812
+  name = Data(14) 6B62642D6261636B6C6967687400
+  nits-to-pwm-percentage-part1 = Data(256) 9F3A00003F750000DFAF00007EEA00001E250100BE5F0100 <== LEVEL?
+  nits-to-pwm-percentage-part2 = Data(256) 99990500EB110600AE870600000007005178070014EE0700 <== LEVEL?
+  pwm-frequency = NSNumber 24000000
+  reg = Data(4) 00000000
+
+=== SERVICE id=4295469010 name=IOUserPseudoSerial class=IOUserSerial  <== TARGET ID ===
+  CFBundleIdentifier = String "com.apple.IOUserBluetoothSerialDriver"
+  HiddenPort = NSNumber 1
+  IOClass = String "IOUserSerial"
+  IOServiceDEXTEntitlements = String "com.apple.developer.driverkit.family.serial"
+  IOTTYBaseName = String "Bluetooth-Incoming-Port"
+  IOTTYSuffix = String ""
+  IOUserClass = String "IOUserPseudoSerial"
+  IOUserClasses = Array(4)
+  IOUserServerName = String "com.apple.IOUserBluetoothSerialDriver"
+  PTY = Dict(2) keys=["IOClass", "IOUserClass"]
+
+=== SERVICE id=4294969514 name=AppleSPUHIDDriver class=AppleSPUHIDDriver ===
+  AppleVoltageDictionary = Dict(1) keys=["ACCEL_TEMP"]
+  Built-In = NSNumber 1
+  CFBundleIdentifier = String "com.apple.driver.AppleSPU"
+  CFBundleIdentifierKernel = String "com.apple.driver.AppleSPU"
+  CountryCode = NSNumber 0
+  DebugState = Dict(4) keys=["_last_event_timestamp", "_num_events", "_num_events_after_wake", "_num_events_before_sleep"]
+  DeviceUsagePairs = Array(1)
+  HIDRMDeviceState = String "Allowed"
+  HIDServiceSupport = NSNumber 1
+  IOCFPlugInTypes = Dict(4) keys=["0B842ADD-C395-4352-95F6-6585EB515623", "3BC5CC87-845E-48AB-A9C2-9436001BA68A", "7DDEECA8-A7B4-11DA-8A0E-0014519758EF", "FA12FA38-6F1A-11D4-BA0C-0005028F18D5"]
+  IOClass = String "AppleSPUHIDDriver"
+  IOGeneralInterest = String "IOCommand is not serializable"
+  IOMatchCategory = String "IODefaultMatchCategory"
+  IOMatchedAtBoot = NSNumber 1
+  IOPersonalityPublisher = String "com.apple.driver.AppleSPU"
+  IOPowerManagement = Dict(3) keys=["CapabilityFlags", "CurrentPowerState", "MaxPowerState"]
+  IOProbeScore = NSNumber 1000
+  IOProviderClass = String "IOHIDInterface"
+  IOUserClientClass = String "IOHIDEventServiceUserClient"
+  LocationID = NSNumber 0
+  Manufacturer = String "Apple"
+  PrimaryUsage = NSNumber 3
+  PrimaryUsagePage = NSNumber 65280
+  ProductID = NSNumber 33028
+  QueueSize = NSNumber 16384
+  ReportInterval = NSNumber 0
+  SerialNumber = String "1dc8723ea1cd04f507092f03"
+  StandardType = NSNumber 0
+  Transport = String "SPU"
+  VendorID = NSNumber 1452
+  VendorIDSource = NSNumber 0
+  VersionNumber = NSNumber 0
+  calibration_state = NSNumber 2
+  chip_id = NSNumber 16
+  dispatchAccel = NSNumber 1
+  manufacturer = String "Bosch"
+  model = String "BMI286"
+  motionRestrictedService = NSNumber 1
+  part = String "0"
+  sensor_rates = String "50 100 200 400 800 "
+  serial_number = String "1dc8723ea1cd04f507092f03"
+  silicon = String "0"
+
+=== SERVICE id=4294969529 name=AppleSPUHIDDriver class=AppleSPUHIDDriver ===
+  AOPSupportsAggregateDictionary = NSNumber 1
+  AppleVoltageDictionary = Dict(0) keys=[]
+  Built-In = NSNumber 1
+  CFBundleIdentifier = String "com.apple.driver.AppleSPU"
+  CFBundleIdentifierKernel = String "com.apple.driver.AppleSPU"
+  CountryCode = NSNumber 0
+  DebugState = Dict(4) keys=["_last_event_timestamp", "_num_events", "_num_events_after_wake", "_num_events_before_sleep"]
+  DeviceUsagePairs = Array(1)
+  HIDRMDeviceState = String "Allowed"
+  HIDServiceSupport = NSNumber 1
+  IOCFPlugInTypes = Dict(4) keys=["0B842ADD-C395-4352-95F6-6585EB515623", "3BC5CC87-845E-48AB-A9C2-9436001BA68A", "7DDEECA8-A7B4-11DA-8A0E-0014519758EF", "FA12FA38-6F1A-11D4-BA0C-0005028F18D5"]
+  IOClass = String "AppleSPUHIDDriver"
+  IOGeneralInterest = String "IOCommand is not serializable"
+  IOMatchCategory = String "IODefaultMatchCategory"
+  IOMatchedAtBoot = NSNumber 1
+  IOPersonalityPublisher = String "com.apple.driver.AppleSPU"
+  IOPowerManagement = Dict(3) keys=["CapabilityFlags", "CurrentPowerState", "MaxPowerState"]
+  IOProbeScore = NSNumber 1000
+  IOProviderClass = String "IOHIDInterface"
+  IOUserClientClass = String "IOHIDEventServiceUserClient"
+  LocationID = NSNumber 0
+  Manufacturer = String "Apple"
+  PrimaryUsage = NSNumber 255
+  PrimaryUsagePage = NSNumber 65280
+  ProductID = NSNumber 0
+  QueueSize = NSNumber 16384
+  ReportInterval = NSNumber 0
+  Transport = String "SPU"
+  VendorID = NSNumber 0
+  VendorIDSource = NSNumber 0
+  VersionNumber = NSNumber 0
+  calibration_state = NSNumber 1
+  motionRestrictedService = NSNumber 0
+
+=== SERVICE id=4294969530 name=AppleSPUHIDDriver class=AppleSPUHIDDriver ===
+  AppleVoltageDictionary = Dict(0) keys=[]
+  Built-In = NSNumber 1
+  CFBundleIdentifier = String "com.apple.driver.AppleSPU"
+  CFBundleIdentifierKernel = String "com.apple.driver.AppleSPU"
+  CountryCode = NSNumber 0
+  DebugState = Dict(4) keys=["_last_event_timestamp", "_num_events", "_num_events_after_wake", "_num_events_before_sleep"]
+  DeviceUsagePairs = Array(1)
+  HIDRMDeviceState = String "Allowed"
+  HIDServiceSupport = NSNumber 1
+  IOCFPlugInTypes = Dict(4) keys=["0B842ADD-C395-4352-95F6-6585EB515623", "3BC5CC87-845E-48AB-A9C2-9436001BA68A", "7DDEECA8-A7B4-11DA-8A0E-0014519758EF", "FA12FA38-6F1A-11D4-BA0C-0005028F18D5"]
+  IOClass = String "AppleSPUHIDDriver"
+  IOGeneralInterest = String "IOCommand is not serializable"
+  IOMatchCategory = String "IODefaultMatchCategory"
+  IOMatchedAtBoot = NSNumber 1
+  IOPersonalityPublisher = String "com.apple.driver.AppleSPU"
+  IOPowerManagement = Dict(3) keys=["CapabilityFlags", "CurrentPowerState", "MaxPowerState"]
+  IOProbeScore = NSNumber 1000
+  IOProviderClass = String "IOHIDInterface"
+  IOUserClientClass = String "IOHIDEventServiceUserClient"
+  LocationID = NSNumber 0
+  Manufacturer = String "Apple"
+  PrimaryUsage = NSNumber 5
+  PrimaryUsagePage = NSNumber 65292
+  ProductID = NSNumber 0
+  QueueSize = NSNumber 16384
+  ReportInterval = NSNumber 0
+  Transport = String "SPU"
+  VendorID = NSNumber 0
+  VendorIDSource = NSNumber 0
+  VersionNumber = NSNumber 0
+  calibration_state = NSNumber 1
+  motionRestrictedService = NSNumber 1
+
+=== SERVICE id=4294969534 name=AppleSPUHIDDriver class=AppleSPUHIDDriver ===
+  AppleVoltageDictionary = Dict(0) keys=[]
+  Built-In = NSNumber 1
+  CFBundleIdentifier = String "com.apple.driver.AppleSPU"
+  CFBundleIdentifierKernel = String "com.apple.driver.AppleSPU"
+  CountryCode = NSNumber 0
+  DebugState = Dict(4) keys=["_last_event_timestamp", "_num_events", "_num_events_after_wake", "_num_events_before_sleep"]
+  DeviceUsagePairs = Array(1)
+  HIDRMDeviceState = String "Allowed"
+  HIDServiceSupport = NSNumber 1
+  IOCFPlugInTypes = Dict(4) keys=["0B842ADD-C395-4352-95F6-6585EB515623", "3BC5CC87-845E-48AB-A9C2-9436001BA68A", "7DDEECA8-A7B4-11DA-8A0E-0014519758EF", "FA12FA38-6F1A-11D4-BA0C-0005028F18D5"]
+  IOClass = String "AppleSPUHIDDriver"
+  IOGeneralInterest = String "IOCommand is not serializable"
+  IOMatchCategory = String "IODefaultMatchCategory"
+  IOMatchedAtBoot = NSNumber 1
+  IOPersonalityPublisher = String "com.apple.driver.AppleSPU"
+  IOPowerManagement = Dict(3) keys=["CapabilityFlags", "CurrentPowerState", "MaxPowerState"]
+  IOProbeScore = NSNumber 1000
+  IOProviderClass = String "IOHIDInterface"
+  IOUserClientClass = String "IOHIDEventServiceUserClient"
+  LocationID = NSNumber 0
+  Manufacturer = String "Apple"
+  PrimaryUsage = NSNumber 138
+  PrimaryUsagePage = NSNumber 32
+  ProductID = NSNumber 33028
+  QueueSize = NSNumber 16384
+  ReportInterval = NSNumber 0
+  SerialNumber = String ""
+  StandardType = NSNumber 0
+  Transport = String "SPU"
+  VendorID = NSNumber 1452
+  VendorIDSource = NSNumber 0
+  VersionNumber = NSNumber 0
+  _first_ts_s = NSNumber 994060
+  _num_first_less1s = NSNumber 143
+  calibration_state = NSNumber 1
+  chip_id = NSNumber 146
+  manufacturer = String "MagAlpha"
+  model = String "ma981"
+  motionRestrictedService = NSNumber 0
+  part = String "0"
+  sensor_rates = String ""
+  serial_number = String ""
+  silicon = String "0"
+
+=== SERVICE id=4294969535 name=AppleSPUHIDDriver class=AppleSPUHIDDriver ===
+  AppleVoltageDictionary = Dict(0) keys=[]
+  Built-In = NSNumber 1
+  CFBundleIdentifier = String "com.apple.driver.AppleSPU"
+  CFBundleIdentifierKernel = String "com.apple.driver.AppleSPU"
+  CountryCode = NSNumber 0
+  DebugState = Dict(4) keys=["_last_event_timestamp", "_num_events", "_num_events_after_wake", "_num_events_before_sleep"]
+  DeviceUsagePairs = Array(1)
+  HIDRMDeviceState = String "Allowed"
+  HIDServiceSupport = NSNumber 1
+  IOCFPlugInTypes = Dict(4) keys=["0B842ADD-C395-4352-95F6-6585EB515623", "3BC5CC87-845E-48AB-A9C2-9436001BA68A", "7DDEECA8-A7B4-11DA-8A0E-0014519758EF", "FA12FA38-6F1A-11D4-BA0C-0005028F18D5"]
+  IOClass = String "AppleSPUHIDDriver"
+  IOGeneralInterest = String "IOCommand is not serializable"
+  IOMatchCategory = String "IODefaultMatchCategory"
+  IOMatchedAtBoot = NSNumber 1
+  IOPersonalityPublisher = String "com.apple.driver.AppleSPU"
+  IOPowerManagement = Dict(3) keys=["CapabilityFlags", "CurrentPowerState", "MaxPowerState"]
+  IOProbeScore = NSNumber 1000
+  IOProviderClass = String "IOHIDInterface"
+  IOUserClientClass = String "IOHIDEventServiceUserClient"
+  LocationID = NSNumber 0
+  Manufacturer = String "Apple"
+  PrimaryUsage = NSNumber 1
+  PrimaryUsagePage = NSNumber 65292
+  ProductID = NSNumber 0
+  QueueSize = NSNumber 81920
+  ReportInterval = NSNumber 0
+  Transport = String "SPU"
+  VendorID = NSNumber 0
+  VendorIDSource = NSNumber 0
+  VersionNumber = NSNumber 0
+  _first_ts_s = NSNumber 3577797
+  _num_first_less1s = NSNumber 119
+  _num_first_more1s = NSNumber 24
+  calibration_state = NSNumber 1
+  motionRestrictedService = NSNumber 0
+
+=== SERVICE id=4294969524 name=AppleSPUHIDDriver class=AppleSPUHIDDriver ===
+  AppleVoltageDictionary = Dict(1) keys=["GYRO_TEMP"]
+  Built-In = NSNumber 1
+  CFBundleIdentifier = String "com.apple.driver.AppleSPU"
+  CFBundleIdentifierKernel = String "com.apple.driver.AppleSPU"
+  CountryCode = NSNumber 0
+  DebugState = Dict(4) keys=["_last_event_timestamp", "_num_events", "_num_events_after_wake", "_num_events_before_sleep"]
+  DeviceUsagePairs = Array(1)
+  HIDRMDeviceState = String "Allowed"
+  HIDServiceSupport = NSNumber 1
+  IOCFPlugInTypes = Dict(4) keys=["0B842ADD-C395-4352-95F6-6585EB515623", "3BC5CC87-845E-48AB-A9C2-9436001BA68A", "7DDEECA8-A7B4-11DA-8A0E-0014519758EF", "FA12FA38-6F1A-11D4-BA0C-0005028F18D5"]
+  IOClass = String "AppleSPUHIDDriver"
+  IOGeneralInterest = String "IOCommand is not serializable"
+  IOMatchCategory = String "IODefaultMatchCategory"
+  IOMatchedAtBoot = NSNumber 1
+  IOPersonalityPublisher = String "com.apple.driver.AppleSPU"
+  IOPowerManagement = Dict(3) keys=["CapabilityFlags", "CurrentPowerState", "MaxPowerState"]
+  IOProbeScore = NSNumber 1000
+  IOProviderClass = String "IOHIDInterface"
+  IOUserClientClass = String "IOHIDEventServiceUserClient"
+  LocationID = NSNumber 0
+  Manufacturer = String "Apple"
+  PrimaryUsage = NSNumber 9
+  PrimaryUsagePage = NSNumber 65280
+  ProductID = NSNumber 33028
+  QueueSize = NSNumber 16384
+  ReportInterval = NSNumber 0
+  SerialNumber = String "1dc8723ea1cd04f507092f03"
+  StandardType = NSNumber 0
+  Transport = String "SPU"
+  VendorID = NSNumber 1452
+  VendorIDSource = NSNumber 0
+  VersionNumber = NSNumber 0
+  calibration_state = NSNumber 2
+  chip_id = NSNumber 16
+  dispatchGyro = NSNumber 1
+  manufacturer = String "Bosch"
+  model = String "BMI286"
+  motionRestrictedService = NSNumber 1
+  part = String "0"
+  sensor_rates = String "50 100 200 400 800 "
+  serial_number = String "1dc8723ea1cd04f507092f03"
+  silicon = String "0"
+
+=== SERVICE id=4294969537 name=AppleSPUHIDDriver class=AppleSPUHIDDriver ===
+  AppleVoltageDictionary = Dict(0) keys=[]
+  Built-In = NSNumber 1
+  CFBundleIdentifier = String "com.apple.driver.AppleSPU"
+  CFBundleIdentifierKernel = String "com.apple.driver.AppleSPU"
+  CountryCode = NSNumber 0
+  DebugState = Dict(4) keys=["_last_event_timestamp", "_num_events", "_num_events_after_wake", "_num_events_before_sleep"]
+  DeviceUsagePairs = Array(1)
+  HIDRMDeviceState = String "Allowed"
+  HIDServiceSupport = NSNumber 1
+  IOCFPlugInTypes = Dict(4) keys=["0B842ADD-C395-4352-95F6-6585EB515623", "3BC5CC87-845E-48AB-A9C2-9436001BA68A", "7DDEECA8-A7B4-11DA-8A0E-0014519758EF", "FA12FA38-6F1A-11D4-BA0C-0005028F18D5"]
+  IOClass = String "AppleSPUHIDDriver"
+  IOGeneralInterest = String "IOCommand is not serializable"
+  IOMatchCategory = String "IODefaultMatchCategory"
+  IOMatchedAtBoot = NSNumber 1
+  IOPersonalityPublisher = String "com.apple.driver.AppleSPU"
+  IOPowerManagement = Dict(3) keys=["CapabilityFlags", "CurrentPowerState", "MaxPowerState"]
+  IOProbeScore = NSNumber 1000
+  IOProviderClass = String "IOHIDInterface"
+  IOUserClientClass = String "IOHIDEventServiceUserClient"
+  LocationID = NSNumber 0
+  Manufacturer = String "Apple"
+  PrimaryUsage = NSNumber 5
+  PrimaryUsagePage = NSNumber 65280
+  ProductID = NSNumber 33028
+  QueueSize = NSNumber 16384
+  ReportInterval = NSNumber 0
+  SerialNumber = String ""
+  StandardType = NSNumber 0
+  Transport = String "SPU"
+  VendorID = NSNumber 1452
+  VendorIDSource = NSNumber 0
+  VersionNumber = NSNumber 0
+  calibration_state = NSNumber 1
+  chip_id = NSNumber 0
+  manufacturer = String "Texas Instruments"
+  model = String "TMP114"
+  motionRestrictedService = NSNumber 0
+  part = String "0"
+  sensor_rates = String ""
+  serial_number = String ""
+  silicon = String "0"
+
+=== SERVICE id=4294968423 name=AppleARMBacklight class=AppleARMBacklight ===
+  CFBundleIdentifier = String "com.apple.driver.AppleARMPlatform"
+  CFBundleIdentifierKernel = String "com.apple.driver.AppleARMPlatform"
+  CurrentNits = NSNumber 0 <== LEVEL?
+  IOClass = String "AppleARMBacklight"
+  IODisplayParameters = Dict(4) keys=["BrightnessMicroAmps", "BrightnessMilliNits", "brightness", "rawBrightness"]
+  IOFunctionParent0000016B = Data(0) 
+  IOGeneralInterest = String "IOCommand is not serializable"
+  IOMatchCategory = String "IODefaultMatchCategory"
+  IOMatchedAtBoot = NSNumber 1
+  IONameMatch = String "backlight"
+  IONameMatched = String "backlight"
+  IOPersonalityPublisher = String "com.apple.driver.AppleARMPlatform"
+  IOProbeScore = NSNumber 0
+  IOProviderClass = String "IOPlatformDevice"
+  IOReportLegend = Array(2)
+  IOReportLegendPublic = NSNumber 1
+  backlight-calibration-parameters = Dict(10) keys=["current-for-max-backlight", "current-for-mid-backlight", "hardware-max-current-limit", "lMaxPanel", "lMaxProduct", "lMidPanel", "lMidProduct", "lMinPanel", "lMinProduct", "milliAmps2NitsScaleFactor"]
+  backlight-control = NSNumber 1
+  backlight-marketing-table = Data(68) 0000000000000200A58503002D8D05008364080099590C00
+  display-backlight-compensation = Data(116) 0000000190CF8BF80000E39B000100000000FDFE84950ED0
+  new-backlight-architecture = NSNumber 1
+
+=== SERVICE id=4294969405 name=AppleSPUHIDDevice class=AppleSPUHIDDevice ===
+  Built-In = NSNumber 1
+  CFBundleIdentifier = String "com.apple.driver.AppleSPU"
+  CFBundleIdentifierKernel = String "com.apple.driver.AppleSPU"
+  DeviceOpenedByEventSystem = NSNumber 0
+  DeviceUsagePairs = Array(1)
+  Elements = Array(19)
+  HIDRMDeviceState = String "Allowed"
+  IOCFPlugInTypes = Dict(4) keys=["40A57A4E-26A0-11D8-9295-000A958A2C78", "7ACF5332-1A35-4893-87CB-BA64E1887FAE", "7DDEECA8-A7B4-11DA-8A0E-0014519758EF", "FA12FA38-6F1A-11D4-BA0C-0005028F18D5"]
+  IOClass = String "AppleSPUHIDDevice"
+  IOGeneralInterest = String "IOCommand is not serializable"
+  IOMatchCategory = String "IODefaultMatchCategory"
+  IOMatchedAtBoot = NSNumber 1
+  IOPersonalityPublisher = String "com.apple.driver.AppleSPU"
+  IOProbeScore = NSNumber 0
+  IOProviderClass = String "AppleSPUHIDInterface"
+  IOReportLegend = Array(1)
+  IOReportLegendPublic = NSNumber 1
+  IOUserClientClass = String "IOHIDLibUserClient"
+  InputReportElements = Array(8)
+  LocationID = NSNumber 0
+  Manufacturer = String "Apple"
+  MaxFeatureReportSize = NSNumber 1
+  MaxInputReportSize = NSNumber 8
+  MaxOutputReportSize = NSNumber 2
+  PrimaryUsage = NSNumber 138
+  PrimaryUsagePage = NSNumber 32
+  ProductID = NSNumber 33028
+  RegisterService = NSNumber 0
+  ReportDescriptor = Data(179) 0520098AA10185010A7F0446680134266801147509950181
+  ReportInterval = NSNumber 8000
+  SerialNumber = String ""
+  Transport = String "SPU"
+  VendorID = NSNumber 1452
+
+=== SERVICE id=4294969414 name=AppleSPUHIDDevice class=AppleSPUHIDDevice ===
+  Built-In = NSNumber 1
+  CFBundleIdentifier = String "com.apple.driver.AppleSPU"
+  CFBundleIdentifierKernel = String "com.apple.driver.AppleSPU"
+  DeviceOpenedByEventSystem = NSNumber 0
+  DeviceUsagePairs = Array(1)
+  Elements = Array(3)
+  HIDRMDeviceState = String "Allowed"
+  IOCFPlugInTypes = Dict(4) keys=["40A57A4E-26A0-11D8-9295-000A958A2C78", "7ACF5332-1A35-4893-87CB-BA64E1887FAE", "7DDEECA8-A7B4-11DA-8A0E-0014519758EF", "FA12FA38-6F1A-11D4-BA0C-0005028F18D5"]
+  IOClass = String "AppleSPUHIDDevice"
+  IOGeneralInterest = String "IOCommand is not serializable"
+  IOMatchCategory = String "IODefaultMatchCategory"
+  IOMatchedAtBoot = NSNumber 1
+  IOPersonalityPublisher = String "com.apple.driver.AppleSPU"
+  IOProbeScore = NSNumber 0
+  IOProviderClass = String "AppleSPUHIDInterface"
+  IOReportLegend = Array(1)
+  IOReportLegendPublic = NSNumber 1
+  IOUserClientClass = String "IOHIDLibUserClient"
+  InputReportElements = Array(1)
+  LocationID = NSNumber 0
+  Manufacturer = String "Apple"
+  MaxFeatureReportSize = NSNumber 0
+  MaxInputReportSize = NSNumber 14
+  MaxOutputReportSize = NSNumber 0
+  PrimaryUsage = NSNumber 5
+  PrimaryUsagePage = NSNumber 65280
+  ProductID = NSNumber 33028
+  RegisterService = NSNumber 0
+  ReportDescriptor = Data(20) 0600FF0A0500A101150026FF007508950E8102C0
+  ReportInterval = NSNumber 8000
+  SerialNumber = String ""
+  Transport = String "SPU"
+  VendorID = NSNumber 1452
+
+=== SERVICE id=4294969421 name=AppleSPUHIDDevice class=AppleSPUHIDDevice ===
+  Built-In = NSNumber 1
+  CFBundleIdentifier = String "com.apple.driver.AppleSPU"
+  CFBundleIdentifierKernel = String "com.apple.driver.AppleSPU"
+  DeviceOpenedByEventSystem = NSNumber 0
+  DeviceUsagePairs = Array(1)
+  Elements = Array(3)
+  HIDRMDeviceState = String "Allowed"
+  IOCFPlugInTypes = Dict(4) keys=["40A57A4E-26A0-11D8-9295-000A958A2C78", "7ACF5332-1A35-4893-87CB-BA64E1887FAE", "7DDEECA8-A7B4-11DA-8A0E-0014519758EF", "FA12FA38-6F1A-11D4-BA0C-0005028F18D5"]
+  IOClass = String "AppleSPUHIDDevice"
+  IOGeneralInterest = String "IOCommand is not serializable"
+  IOMatchCategory = String "IODefaultMatchCategory"
+  IOMatchedAtBoot = NSNumber 1
+  IOPersonalityPublisher = String "com.apple.driver.AppleSPU"
+  IOProbeScore = NSNumber 0
+  IOProviderClass = String "AppleSPUHIDInterface"
+  IOReportLegend = Array(1)
+  IOReportLegendPublic = NSNumber 1
+  IOUserClientClass = String "IOHIDLibUserClient"
+  InputReportElements = Array(1)
+  LocationID = NSNumber 0
+  Manufacturer = String "Apple"
+  MaxFeatureReportSize = NSNumber 0
+  MaxInputReportSize = NSNumber 1
+  MaxOutputReportSize = NSNumber 0
+  PrimaryUsage = NSNumber 255
+  PrimaryUsagePage = NSNumber 65280
+  RegisterService = NSNumber 0
+  ReportDescriptor = Data(20) 0600FF0AFF00A101150026FF00750895018102C0
+  ReportInterval = NSNumber 8000
+  Transport = String "SPU"
+
+=== SERVICE id=4294969404 name=AppleSPUHIDDevice class=AppleSPUHIDDevice ===
+  Built-In = NSNumber 1
+  CFBundleIdentifier = String "com.apple.driver.AppleSPU"
+  CFBundleIdentifierKernel = String "com.apple.driver.AppleSPU"
+  DeviceOpenedByEventSystem = NSNumber 0
+  DeviceUsagePairs = Array(1)
+  Elements = Array(3)
+  HIDRMDeviceState = String "Allowed"
+  IOCFPlugInTypes = Dict(4) keys=["40A57A4E-26A0-11D8-9295-000A958A2C78", "7ACF5332-1A35-4893-87CB-BA64E1887FAE", "7DDEECA8-A7B4-11DA-8A0E-0014519758EF", "FA12FA38-6F1A-11D4-BA0C-0005028F18D5"]
+  IOClass = String "AppleSPUHIDDevice"
+  IOGeneralInterest = String "IOCommand is not serializable"
+  IOMatchCategory = String "IODefaultMatchCategory"
+  IOMatchedAtBoot = NSNumber 1
+  IOPersonalityPublisher = String "com.apple.driver.AppleSPU"
+  IOProbeScore = NSNumber 0
+  IOProviderClass = String "AppleSPUHIDInterface"
+  IOReportLegend = Array(1)
+  IOReportLegendPublic = NSNumber 1
+  IOUserClientClass = String "IOHIDLibUserClient"
+  InputReportElements = Array(1)
+  LocationID = NSNumber 0
+  Manufacturer = String "Apple"
+  MaxFeatureReportSize = NSNumber 0
+  MaxInputReportSize = NSNumber 22
+  MaxOutputReportSize = NSNumber 0
+  PrimaryUsage = NSNumber 3
+  PrimaryUsagePage = NSNumber 65280
+  ProductID = NSNumber 33028
+  RegisterService = NSNumber 0
+  ReportDescriptor = Data(20) 0600FF0A0300A101150026FF00750895168102C0
+  ReportInterval = NSNumber 8000
+  SerialNumber = String "1dc8723ea1cd04f507092f03"
+  Transport = String "SPU"
+  VendorID = NSNumber 1452
+
+=== SERVICE id=4294969423 name=AppleSPUHIDDevice class=AppleSPUHIDDevice ===
+  Built-In = NSNumber 1
+  CFBundleIdentifier = String "com.apple.driver.AppleSPU"
+  CFBundleIdentifierKernel = String "com.apple.driver.AppleSPU"
+  DeviceOpenedByEventSystem = NSNumber 0
+  DeviceUsagePairs = Array(1)
+  Elements = Array(3)
+  HIDRMDeviceState = String "Allowed"
+  IOCFPlugInTypes = Dict(4) keys=["40A57A4E-26A0-11D8-9295-000A958A2C78", "7ACF5332-1A35-4893-87CB-BA64E1887FAE", "7DDEECA8-A7B4-11DA-8A0E-0014519758EF", "FA12FA38-6F1A-11D4-BA0C-0005028F18D5"]
+  IOClass = String "AppleSPUHIDDevice"
+  IOGeneralInterest = String "IOCommand is not serializable"
+  IOMatchCategory = String "IODefaultMatchCategory"
+  IOMatchedAtBoot = NSNumber 1
+  IOPersonalityPublisher = String "com.apple.driver.AppleSPU"
+  IOProbeScore = NSNumber 0
+  IOProviderClass = String "AppleSPUHIDInterface"
+  IOReportLegend = Array(1)
+  IOReportLegendPublic = NSNumber 1
+  IOUserClientClass = String "IOHIDLibUserClient"
+  InputReportElements = Array(1)
+  LocationID = NSNumber 5
+  Manufacturer = String "Apple"
+  MaxFeatureReportSize = NSNumber 0
+  MaxInputReportSize = NSNumber 122
+  MaxOutputReportSize = NSNumber 0
+  PrimaryUsage = NSNumber 4
+  PrimaryUsagePage = NSNumber 65280
+  RegisterService = NSNumber 0
+  ReportDescriptor = Data(20) 0600FF0A0400A101150026FF007508957A8100C0
+  ReportInterval = NSNumber 8000
+  Transport = String "SPU"
+
+=== SERVICE id=4294969410 name=AppleSPUHIDDevice class=AppleSPUHIDDevice ===
+  Built-In = NSNumber 1
+  CFBundleIdentifier = String "com.apple.driver.AppleSPU"
+  CFBundleIdentifierKernel = String "com.apple.driver.AppleSPU"
+  DeviceOpenedByEventSystem = NSNumber 0
+  DeviceUsagePairs = Array(1)
+  Elements = Array(3)
+  HIDRMDeviceState = String "Allowed"
+  IOCFPlugInTypes = Dict(4) keys=["40A57A4E-26A0-11D8-9295-000A958A2C78", "7ACF5332-1A35-4893-87CB-BA64E1887FAE", "7DDEECA8-A7B4-11DA-8A0E-0014519758EF", "FA12FA38-6F1A-11D4-BA0C-0005028F18D5"]
+  IOClass = String "AppleSPUHIDDevice"
+  IOGeneralInterest = String "IOCommand is not serializable"
+  IOMatchCategory = String "IODefaultMatchCategory"
+  IOMatchedAtBoot = NSNumber 1
+  IOPersonalityPublisher = String "com.apple.driver.AppleSPU"
+  IOProbeScore = NSNumber 0
+  IOProviderClass = String "AppleSPUHIDInterface"
+  IOReportLegend = Array(1)
+  IOReportLegendPublic = NSNumber 1
+  IOUserClientClass = String "IOHIDLibUserClient"
+  InputReportElements = Array(1)
+  LocationID = NSNumber 0
+  Manufacturer = String "Apple"
+  MaxFeatureReportSize = NSNumber 0
+  MaxInputReportSize = NSNumber 100
+  MaxOutputReportSize = NSNumber 0
+  PrimaryUsage = NSNumber 5
+  PrimaryUsagePage = NSNumber 65292
+  RegisterService = NSNumber 0
+  ReportDescriptor = Data(21) 060CFF0905A1018500150026FF00750895648102C0
+  ReportInterval = NSNumber 8000
+  Transport = String "SPU"
+
+=== SERVICE id=4294969379 name=AppleSPUHIDDevice class=AppleSPUHIDDevice ===
+  Built-In = NSNumber 1
+  CFBundleIdentifier = String "com.apple.driver.AppleSPU"
+  CFBundleIdentifierKernel = String "com.apple.driver.AppleSPU"
+  DeviceOpenedByEventSystem = NSNumber 0
+  DeviceUsagePairs = Array(1)
+  Elements = Array(3)
+  HIDRMDeviceState = String "Allowed"
+  IOCFPlugInTypes = Dict(4) keys=["40A57A4E-26A0-11D8-9295-000A958A2C78", "7ACF5332-1A35-4893-87CB-BA64E1887FAE", "7DDEECA8-A7B4-11DA-8A0E-0014519758EF", "FA12FA38-6F1A-11D4-BA0C-0005028F18D5"]
+  IOClass = String "AppleSPUHIDDevice"
+  IOGeneralInterest = String "IOCommand is not serializable"
+  IOMatchCategory = String "IODefaultMatchCategory"
+  IOMatchedAtBoot = NSNumber 1
+  IOPersonalityPublisher = String "com.apple.driver.AppleSPU"
+  IOProbeScore = NSNumber 0
+  IOProviderClass = String "AppleSPUHIDInterface"
+  IOReportLegend = Array(1)
+  IOReportLegendPublic = NSNumber 1
+  IOUserClientClass = String "IOHIDLibUserClient"
+  InputReportElements = Array(1)
+  LocationID = NSNumber 0
+  Manufacturer = String "Apple"
+  MaxFeatureReportSize = NSNumber 0
+  MaxInputReportSize = NSNumber 22
+  MaxOutputReportSize = NSNumber 0
+  PrimaryUsage = NSNumber 9
+  PrimaryUsagePage = NSNumber 65280
+  ProductID = NSNumber 33028
+  RegisterService = NSNumber 0
+  ReportDescriptor = Data(20) 0600FF0A0900A101150026FF00750895168102C0
+  ReportInterval = NSNumber 8000
+  SerialNumber = String "1dc8723ea1cd04f507092f03"
+  Transport = String "SPU"
+  VendorID = NSNumber 1452
+
+=== SERVICE id=4294969419 name=AppleSPUHIDDevice class=AppleSPUHIDDevice ===
+  Built-In = NSNumber 1
+  CFBundleIdentifier = String "com.apple.driver.AppleSPU"
+  CFBundleIdentifierKernel = String "com.apple.driver.AppleSPU"
+  DeviceOpenedByEventSystem = NSNumber 0
+  DeviceUsagePairs = Array(1)
+  Elements = Array(3)
+  HIDRMDeviceState = String "Allowed"
+  IOCFPlugInTypes = Dict(4) keys=["40A57A4E-26A0-11D8-9295-000A958A2C78", "7ACF5332-1A35-4893-87CB-BA64E1887FAE", "7DDEECA8-A7B4-11DA-8A0E-0014519758EF", "FA12FA38-6F1A-11D4-BA0C-0005028F18D5"]
+  IOClass = String "AppleSPUHIDDevice"
+  IOGeneralInterest = String "IOCommand is not serializable"
+  IOMatchCategory = String "IODefaultMatchCategory"
+  IOMatchedAtBoot = NSNumber 1
+  IOPersonalityPublisher = String "com.apple.driver.AppleSPU"
+  IOProbeScore = NSNumber 0
+  IOProviderClass = String "AppleSPUHIDInterface"
+  IOReportLegend = Array(1)
+  IOReportLegendPublic = NSNumber 1
+  IOUserClientClass = String "IOHIDLibUserClient"
+  InputReportElements = Array(1)
+  LocationID = NSNumber 0
+  Manufacturer = String "Apple"
+  MaxFeatureReportSize = NSNumber 0
+  MaxInputReportSize = NSNumber 5
+  MaxOutputReportSize = NSNumber 0
+  PrimaryUsage = NSNumber 1
+  PrimaryUsagePage = NSNumber 65292
+  RegisterService = NSNumber 0
+  ReportDescriptor = Data(21) 060CFF0901A1018500150026FF00750895058102C0
+  ReportInterval = NSNumber 8000
+  Transport = String "SPU"
+  historical buffer defers queue start = NSNumber 1
+
+=== SERVICE id=4294968884 name=AppleH16CamIn class=AppleH16CamIn ===
+  CFBundleIdentifier = String "com.apple.driver.AppleH16CameraInterface"
+  CFBundleIdentifierKernel = String "com.apple.driver.AppleH16CameraInterface"
+  CmClValidationStatus = String "Unknown"
+  CmPMValidationStatus = String "Invalid"
+  FCClValidationStatus = String "Invalid"
+  FirmwareLoaded = NSNumber 1
+  FrontCameraActive = NSNumber 0
+  FrontCameraExpected = NSNumber 1
+  FrontCameraModuleSerialNumString = String "DNMHE701HVV0000K31"
+  FrontCameraStreaming = NSNumber 0
+  FrontIRStructuredLightProjectorSerialNumString = String "XXXXXXXX"
+  IOClass = String "AppleH16CamIn"
+  IOFunctionParent0000013F = Data(0) 
+  IOGeneralInterest = String "IOCommand is not serializable"
+  IOMatchCategory = String "IODefaultMatchCategory"
+  IOMatchedAtBoot = NSNumber 1
+  IONameMatch = String "isp,isp-generic-1"
+  IONameMatched = String "isp,isp-generic-1"
+  IOPersonalityPublisher = String "com.apple.driver.AppleH16CameraInterface"
+  IOPowerManagement = Dict(4) keys=["CapabilityFlags", "CurrentPowerState", "DevicePowerState", "MaxPowerState"]
+  IOProbeScore = NSNumber 0
+  IOProviderClass = String "AppleARMIODevice"
+  IOReportLegend = Array(2)
+  IOReportLegendPublic = NSNumber 1
+  ISPFirmwareLinkDate = String "Jul 11 2026 - 20:05:29"
+  ISPFirmwareVersion = String "5.604"
+  RamdiskMode = NSNumber 0
+  RestoreMode = NSNumber 0
+  SavageDATFileStatus = String "Unknown"
+  YonkersDATFileStatus = String "Unknown"
+
+=== SERVICE id=4295469006 name=IOUserBluetoothSerialDriver class=IOUserService  <== TARGET ID ===
+  CFBundleIdentifier = String "com.apple.IOUserBluetoothSerialDriver"
+  CFBundleIdentifierKernel = String "com.apple.driver.driverkit.serial"
+  ClassOfDevice = NSNumber 0
+  DeviceAddress = Data(6) 2CCA1636011C
+  IOClass = String "IOUserService"
+  IOMatchCategory = String "IOUserBluetoothSerialDriver"
+  IOMatchedPersonality = Dict(14) keys=["CFBundleIdentifier", "CFBundleIdentifierKernel", "ClassOfDevice", "IOClass", "IOMatchCategory", "IOPersonalityPublisher", "IOPropertyMatch", "IOProviderClass", "IOUserBluetoothSerialClient", "IOUserClass", "IOUserServerCDHash", "IOUserServerName"]
+  IOPersonalityPublisher = String "com.apple.IOUserBluetoothSerialDriver"
+  IOPowerManagement = Dict(4) keys=["CapabilityFlags", "CurrentPowerState", "DevicePowerState", "MaxPowerState"]
+  IOProbeScore = NSNumber 0
+  IOPropertyMatch = Dict(2) keys=["ClassOfDevice", "DeviceType"]
+  IOProviderClass = String "IOBluetoothDevice"
+  IOUserBluetoothSerialClient = Dict(2) keys=["IOClass", "IOUserClass"]
+  IOUserClass = String "IOUserBluetoothSerialDriver"
+  IOUserClasses = Array(3)
+  IOUserServerCDHash = String "58ce5d4f8a60be40e31bf2889635001fd7689d05"
+  IOUserServerName = String "com.apple.IOUserBluetoothSerialDriver"
+  PTY = Dict(4) keys=["CFBundleIdentifier", "IOClass", "IOUserClass", "PTY"]
+  kOSBundleDextUniqueIdentifier = Data(32) 1526CA90D643B7C641F429B8E2B92744A631623B75D77A81
+
+WALKED 1431 services; target IDs found: 2
+
+=== GLOBAL SCAN: numeric level keys across all services ===
+  CCLogStream :: CoreCaptureLevel = 5
+  CCLogStream :: ConsoleLevel = 1
+  CCLogStream :: CoreCaptureLevel = 127
+  CCLogStream :: ConsoleLevel = -1
+  AppleSPUVD6286 :: LogLevel = 6
+  AppleCLPC :: #clpc-analysis-level = 0
+  AppleCLPC :: #clpc-profile-level = 0
+  AppleSmartBattery :: AtCriticalLevel = 0
+  AppleM2ScalerCSCDriver :: TransformDumpLevel = 0
+  IOMobileFramebufferShim :: brightnessCorrectionB = 65536
+  IOMobileFramebufferShim :: brightnessCorrection = 65536
+  IOMobileFramebufferShim :: IOMFBDigitalDimmingLevel = 327680
+  IOMobileFramebufferShim :: IOMFBIndicatorBrightnessNits = 65536
+  IOMobileFramebufferShim :: IOMFBBrightnessCompensationEnable = 0
+  IOMobileFramebufferShim :: IOMFBBrightnessLevelMA = -1
+  IOMobileFramebufferShim :: IOMFBBrightnessLevel = 65536
+  IOMobileFramebufferShim :: AmbientBrightness = 65536
+  IOMobileFramebufferShim :: IOMFBBrightnessLevelIDAC = -1
+  IOMobileFramebufferShim :: brightnessCorrectionB = 65536
+  IOMobileFramebufferShim :: brightnessCorrection = 65536
+  IOMobileFramebufferShim :: IOMFBIndicatorBrightnessNits = 65536
+  IOMobileFramebufferShim :: IOMFBDigitalDimmingLevel = 327680
+  IOMobileFramebufferShim :: IOMFBBrightnessCompensationEnable = 0
+  IOMobileFramebufferShim :: IOMFBBrightnessLevelMA = -1
+  IOMobileFramebufferShim :: IOMFBBrightnessLevel = 65536
+  IOMobileFramebufferShim :: AmbientBrightness = 65536
+  IOMobileFramebufferShim :: IOMFBBrightnessLevelIDAC = -1
+  IOMobileFramebufferShim :: IOMFBBrightnessLevelMA = -1
+  IOMobileFramebufferShim :: AmbientBrightness = 106180
+  IOMobileFramebufferShim :: IOMFBBrightnessCompensationEnable = 1
+  IOMobileFramebufferShim :: IOMFBIndicatorBrightnessNits = 65536
+  IOMobileFramebufferShim :: Brightness_Scale = 68111
+  IOMobileFramebufferShim :: IOMFBDigitalDimmingLevel = 130761
+  IOMobileFramebufferShim :: brightnessCorrectionB = 65536
+  IOMobileFramebufferShim :: IOMFBBrightnessLevelIDAC = -1
+  IOMobileFramebufferShim :: IOMFBBrightnessLevel = 0
+  IOMobileFramebufferShim :: brightnessCorrection = 65536
+  CCLogStream :: CoreCaptureLevel = 5
+  CCLogStream :: ConsoleLevel = 1
+  CCLogStream :: CoreCaptureLevel = 127
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = 127
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = 127
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = 127
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = 127
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = 127
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = 127
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  CCLogStream :: CoreCaptureLevel = -1
+  CCLogStream :: ConsoleLevel = -1
+  IOBluetoothDevice :: Link Level Encryption = 0

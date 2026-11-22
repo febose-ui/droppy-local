@@ -16,6 +16,16 @@ enum ActivityAction: Equatable, Sendable {
     case eject(URL)
     case openSettings
     case stopScreenRecording
+
+    /// The button title on the closed pill. Routed through `L10n` so a
+    /// Portuguese UI never falls back to these English literals.
+    var localizedLabel: String {
+        switch self {
+        case .eject: return L10n.s("Eject")
+        case .openSettings: return L10n.s("Settings")
+        case .stopScreenRecording: return L10n.s("Stop")
+        }
+    }
 }
 
 /// Pure ordering for the closed pill: landed downloads, an active recording

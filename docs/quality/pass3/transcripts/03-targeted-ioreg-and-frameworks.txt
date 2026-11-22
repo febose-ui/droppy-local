@@ -1,0 +1,37 @@
+### A: class existence  ioreg -r -c AppleH16CamInKeyboardBacklightDriver
+### B: any service whose class/name contains KeyboardBacklight
+### C: IOAssociatedServices property (filtered)
+430611:					<key>IOAssociatedServices</key>
+430654:					<key>IOAssociatedServices</key>
+430697:					<key>IOAssociatedServices</key>
+430810:					<key>IOAssociatedServices</key>
+### D: CoreBrightness public framework headers
+(no CoreBrightness.framework in SDK)
+### E: grep brightness read symbols in CoreBrightness headers
+### IOAssociatedServices context (lines 430600-430830 of full ioreg -a -l -w0)
+								<key>IOClass</key>
+								<string>IOUserSerial</string>
+								<key>IOUserClass</key>
+								<string>IOUserPseudoSerial</string>
+									<key>IOClass</key>
+									<key>IOUserClass</key>
+									<string>IOUserPseudoSerialUserClient</string>
+					<key>IORegistryEntryID</key>
+					<key>IOAssociatedServices</key>
+					<key>IORegistryEntryID</key>
+					<string>IOUserServer(com.apple.IOUserDockChannelSerial-0x100000e8b)</string>
+					<key>IOUserServerName</key>
+					<string>com.apple.IOUserDockChannelSerial</string>
+					<key>IOAssociatedServices</key>
+					<key>IORegistryEntryID</key>
+					<key>IOUserServerName</key>
+					<key>IOAssociatedServices</key>
+						<integer>4295685610</integer>
+					<key>IORegistryEntryID</key>
+### CoreBrightness on disk (private framework check)
+/System/Library/PrivateFrameworks/DFRBrightness.framework
+/System/Library/PrivateFrameworks/CoreBrightness.framework
+/System/Library/PrivateFrameworks/BrightnessControl.framework
+/System/Library/PrivateFrameworks/CoreBrightness.framework
+(CoreBrightness is a PRIVATE framework - no public SDK headers)
+### Public frameworks with 'Brightness' in name

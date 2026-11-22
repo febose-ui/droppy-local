@@ -46,6 +46,9 @@ struct LiveActivitiesPane: View {
                 }
             }
             .padding(.top, 30)
+            SSection(title: L10n.s("Browser playback"), subtitle: L10n.s("Best effort, from a frontmost music tab.")) {
+                BrowserPlaybackSettings()
+            }
             SSection(title: L10n.s("Meetings"), subtitle: L10n.s("Shown while a call is open.")) {
                 SCard {
                     SToggleRow(L10n.s("Meeting controls"), key: CallSettings.controlsEnabledKey, on: false,

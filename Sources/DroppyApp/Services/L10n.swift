@@ -22,9 +22,21 @@ final class L10n: ObservableObject {
     /// key → locale → translated value, parsed once from the shipped catalog.
     private(set) static var catalog: [String: [String: String]] = loadCatalog()
 
-    /// The locale the app is rendering with right now.
+    /// The locale the app is rendering with right now: the in-app choice,
+    /// then the app's saved language list, then the system's preferred list.
     static var activeLocale: String {
-        overrideLocale ?? (UserDefaults.droppy.object(forKey: "AppleLanguages") as? [String])?.first ?? "en"
+        resolveLocale(override: overrideLocale,
+                      stored: UserDefaults.droppy.object(forKey: "AppleLanguages") as? [String],
+                      preferred: Locale.preferredLanguages)
+    }
+
+    /// Pure resolution, so "use the system language" is testable without
+    /// changing the process's locale.
+    static func resolveLocale(override: String?, stored: [String]?, preferred: [String]) -> String {
+        if let override { return normalize(override) ?? override }
+        if let first = stored?.first, !first.isEmpty { return normalize(first) ?? first }
+        if let first = preferred.first, !first.isEmpty { return normalize(first) ?? first }
+        return "en"
     }
 
     /// Explicit in-app override (`"pt-PT"`, `"en"`, or nil for system).
@@ -75,6 +87,7 @@ final class L10n: ObservableObject {
 
     /// Locales the language picker offers.
     static let pickerLocales: [(code: String, label: String)] = [
+        ("", "System"),
         ("en", "English"),
         ("pt-PT", "Português (Europeu)"),
     ]

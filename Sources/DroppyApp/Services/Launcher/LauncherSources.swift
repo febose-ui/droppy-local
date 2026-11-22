@@ -1,5 +1,6 @@
 import AppKit
 import CoreServices
+import Darwin
 import Foundation
 
 // MARK: - Pure ranking
@@ -292,10 +293,41 @@ final class LauncherFileSearch {
             Self.scanHits(in: folders, matching: text)
         }.value
         let indexHits = await indexed
-        var seen = Set<String>()
-        return Array((indexHits + walked)
-            .filter { seen.insert($0.path).inserted }
-            .prefix(LauncherLimits.fileResults))
+        return Self.mergedHits([indexHits, walked])
+    }
+
+    /// The two sources can spell one file differently: Spotlight's
+    /// `kMDItemPath` and a filesystem walk under `/var` disagree about
+    /// `/private/var`, and a scope itself may be a symlink. Canonicalising
+    /// before dedup is what makes "one file, one row" hold for either source.
+    nonisolated static func canonicalPath(_ path: String) -> String {
+        // Foundation's resolvingSymlinksInPath() leaves /var as /var on this
+        // OS even when /var is a symlink to /private/var — measured here.
+        // realpath() resolves the whole chain for a real hit; only a vanished
+        // file falls back to a merely standardised spelling.
+        guard let resolved = realpath(path, nil) else {
+            return URL(fileURLWithPath: path).standardizedFileURL.path
+        }
+        defer { free(resolved) }
+        return String(cString: resolved)
+    }
+
+    /// Pure merge of the index and walk results. Groups are kept in priority
+    /// order (index first) and the overall cap is applied after dedup.
+    nonisolated static func mergedHits(
+        _ groups: [[LauncherFileHit]], limit: Int = LauncherLimits.fileResults
+    ) -> [LauncherFileHit] {
+        var seen: Set<String> = []
+        var result: [LauncherFileHit] = []
+        for hits in groups {
+            for hit in hits {
+                let path = canonicalPath(hit.path)
+                guard seen.insert(path).inserted else { continue }
+                result.append(LauncherFileHit(name: hit.name, path: path))
+                guard result.count < limit else { return result }
+            }
+        }
+        return result
     }
 
     /// Depth-bounded walk behind the scoped search, using the same folded
@@ -325,10 +357,9 @@ final class LauncherFileSearch {
                       values.isRegularFile == true else { continue }
                 let name = url.lastPathComponent
                 guard LauncherRanking.normalize(name).contains(needle) else { continue }
-                // Spotlight reports resolved paths (/private/var for a /var
-                // scope); the walk must spell hits the same way or the merge
-                // above dedups nothing and shows both.
-                hits.append(LauncherFileHit(name: name, path: url.resolvingSymlinksInPath().path))
+                // Both sources go through the same canonical spelling before
+                // the merge, so an alias and its target are one row.
+                hits.append(LauncherFileHit(name: name, path: Self.canonicalPath(url.path)))
                 guard hits.count < LauncherLimits.fileResults else { return hits }
             }
         }
@@ -380,7 +411,8 @@ final class LauncherFileSearch {
         for index in 0..<min(query.resultCount, LauncherLimits.fileResults) {
             guard let item = query.result(at: index) as? NSMetadataItem else { continue }
             guard let path = item.value(forAttribute: kMDItemPath as String) as? String else { continue }
-            hits.append(LauncherFileHit(name: (path as NSString).lastPathComponent, path: path))
+            let canonical = Self.canonicalPath(path)
+            hits.append(LauncherFileHit(name: (canonical as NSString).lastPathComponent, path: canonical))
         }
         self.pending = nil
         self.query = nil
