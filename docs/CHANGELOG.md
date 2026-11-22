@@ -1,5 +1,11 @@
 # Release notes
 
+## 2026-11-22 — pass 16: a tick when a file lands
+
+A feel pass on `pass15/plan-2026-11-22` (branch `pass16/plan-2026-11-22`): every drop surface now answers the catch with a light `.alignment` trackpad tap — files landing on Clips, the open island, the closed notch, or a basket (folders included). The tick fires when files actually land, gated by the existing **Haptic feedback** setting; the island-open pop moved onto the same shared `DroppyHaptics` helper.
+
+Verification: **804 tests, 1 skipped, 0 failures** in debug and release. Full writeup in `docs/pass16-nov22.md`.
+
 ## 2026-11-22 — pass 15: T3 feed trims before it enriches
 
 A focused follow-up on `pass14/plan-2026-11-22` (branch `pass15/plan-2026-11-22`): the Agents page's T3 reader no longer runs its nine per-row subqueries for every run in the 24-hour window. The `LIMIT 60` now sits inside the `FROM` subquery, so only the rows actually shown pay for prompt/reply/steps lookups — **0.606 s → 0.345 s** per poll on a 4.7 GB `statev2.sqlite`, identical result set (verified live, read-only). The saving grows with the database and repeats every 10 s while agents are visible. New test pins the limit-first shape.
