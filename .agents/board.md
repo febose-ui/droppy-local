@@ -51,6 +51,14 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 
 ## Handoff log
 
+### 2026-11-22 — Devin: pass 9 daily-use regression on the pass 8 tree (branch `pass9/plan-2026-11-22`, worktree `/Users/ops/droppy-pass9`)
+- Baseline re-verified: 789 tests, 1 skipped, 0 failures, zero warnings in debug AND release — matches pass 8.
+- **1 real bug fixed**: `744e788` every "which display is the pointer on" pick used `NSMouseInRect`, which excludes a rect's right and bottom edges — a pointer on a second display's bottom row or rightmost column matched no screen, so the island hotkey panel, Pulse launcher, floating player, "Under pointer" live activities and the action ring could all fall back to the main display. Picks now share `NotchDetector.frameIndex` (the inclusive `pointerHolds` pass 5 gave the basket, now `nonisolated`); `BasketPanel.screenIndex` delegates to it. Test pins bottom/right-edge picks and proves `NSMouseInRect` missed them.
+- Deliberately unchanged: `isPointerAtTop`'s guard (the band only reaches the display's top edge, which `NSMouseInRect` already includes — swapping is behavior-identical) and `NotchPanel`'s 40 pt-expanded hot-zone check.
+- Hunt (IslandCompactPill priority/layout/announcement, SystemStatsService samplers/callbacks, IslandNotesView tidy/undo/keys/drops, L10n, HotKeyCenter, StudyEnhancedStorage, NotchDetector): no other defect found.
+- Final suites after fix: **790 tests, 1 skipped, 0 failures** debug AND release, zero warnings. Docs: `docs/pass9-nov22.md`, `docs/CHANGELOG.md` entry.
+- Left untouched per instructions: PRs #43–#55 open; `/Applications/Droppy Local.app` (pass-2 build) untouched — no app probes this pass. "Coming later" unchanged.
+
 ### 2026-11-22 — Devin: pass 8 daily-use regression on the pass 7 tree (branch `pass8/plan-2026-11-22`, worktree `/Users/ops/droppy-pass8`)
 - Baseline re-verified: 787 tests, 1 skipped, 0 failures, zero warnings in debug AND release — matches pass 7.
 - **Fixed the flagged leftover**: `8901e6b` `watchAudio` added a `AudioObjectAddPropertyListenerBlock` on every default output/input change and never removed the old one — a dead registration per device switch in the audio server. New `AudioDeviceWatch` removes the previous registration before watching a new device (a failed add leaves nothing to remove). Two tests pin the contract with injected HAL calls (the type is new, so they pin semantics, not execute the old path — same as pass 6's unrar pin).

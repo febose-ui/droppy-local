@@ -1,5 +1,15 @@
 # Release notes
 
+## 2026-11-22 — pass 9: daily-use regression on the pass 8 tree
+
+A solo regression pass on `pass8/plan-2026-11-22` (branch `pass9/plan-2026-11-22`). Baseline re-verified, one real defect fixed with a regression test, and the remaining daily-use surfaces swept clean.
+
+- **Screen picks missed a display's bottom and right edges**: every "which display is the pointer on" pick used `NSMouseInRect`, which excludes a rect's max-X and min-Y edges — a pointer parked on a second display's bottom row or rightmost column matched no screen, so the island hotkey, Pulse launcher, floating player, "Under pointer" live activities and the action ring could all open on the main display instead. The picks now go through the inclusive `pointerHolds` pass 5 gave the basket, shared as `NotchDetector.frameIndex`.
+
+Areas swept clean: the always-visible compact pill (wing priority, measured layout, approval announcement), SystemStatsService, the Notes view (expand/collapse tidy, undo bar, keyboard navigation, drops), L10n, HotKeyCenter, StudyEnhancedStorage and NotchDetector.
+
+Verification: **790 tests, 1 skipped, 0 failures** in debug and release, zero warnings. Full writeup in `docs/pass9-nov22.md`.
+
 ## 2026-11-22 — pass 8: daily-use regression on the pass 7 tree
 
 A solo regression pass on `pass7/plan-2026-11-22` (branch `pass8/plan-2026-11-22`). Baseline re-verified, the one real leftover fixed with regression tests, and the remaining daily-use services swept clean.
