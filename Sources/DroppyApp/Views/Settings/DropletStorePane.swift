@@ -98,6 +98,47 @@ enum DropletStoreInstall {
     }
 }
 
+/// Live view of a `.toggle` droplet's settings key. Seeded once, then
+/// re-read on every defaults change, so the row's Install/Remove label
+/// follows out-of-band writes — a Settings › Droplets switch, an imported
+/// file or a hard reset — instead of the value it was created with.
+/// `nil`-key rows (pages, panes, "Coming later") keep no observer.
+@MainActor
+final class DropletToggleState: ObservableObject {
+    @Published private(set) var on: Bool
+    let key: String
+    private let defaults: UserDefaults
+    private var observer: NSObjectProtocol?
+
+    init(key: String?, defaults: UserDefaults = .droppy) {
+        self.key = key ?? ""
+        self.defaults = defaults
+        on = key.map { defaults.bool(forKey: $0) } ?? false
+        guard key != nil else { return }
+        observer = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.reload() }
+        }
+    }
+
+    deinit {
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+    }
+
+    /// Re-reads the key; only a real change republishes.
+    func reload() {
+        let read = defaults.bool(forKey: key)
+        if read != on { on = read }
+    }
+
+    /// The row's own write: defaults first, then the droplet's service.
+    func set(_ newValue: Bool, notify: @escaping @MainActor (String) -> Void = DropletStoreInstall.liveNotify) {
+        on = newValue
+        DropletStoreInstall.set(newValue, for: key, in: defaults, notify: notify)
+    }
+}
+
 /// Names and install counts as listed in the recording; one-liners are this
 /// app's own. Nothing here downloads anything.
 enum DropletCatalog {
@@ -273,17 +314,17 @@ private struct DropletRow: View {
     var onDetail: (DropletDetail) -> Void
     @EnvironmentObject private var model: SettingsModel
     @State private var hovering = false
-    /// The on/off state for a `.toggle` row, seeded from its settings key.
-    @State private var toggledOn = false
+    /// The on/off state for a `.toggle` row, live from its settings key.
+    @StateObject private var installState: DropletToggleState
 
     init(item: DropletItem, onDetail: @escaping (DropletDetail) -> Void = { _ in }) {
         self.item = item
         self.onDetail = onDetail
-        var on = false
-        if case .toggle(let key, _) = item.availability {
-            on = UserDefaults.droppy.bool(forKey: key)
+        var key: String?
+        if case .toggle(let toggleKey, _) = item.availability {
+            key = toggleKey
         }
-        _toggledOn = State(initialValue: on)
+        _installState = StateObject(wrappedValue: DropletToggleState(key: key))
     }
 
     /// "Coming later" rows are shown, not offered; they render like
@@ -299,7 +340,7 @@ private struct DropletRow: View {
     private var isInstalled: Bool {
         switch item.availability {
         case .page, .pane: true
-        case .toggle: toggledOn
+        case .toggle: installState.on
         case .detail, .comingLater, .unavailable: false
         }
     }
@@ -324,10 +365,9 @@ private struct DropletRow: View {
             model.openIsland(tab)
         case .pane(let route):
             model.go(route)
-        case .toggle(let key, let note):
-            toggledOn.toggle()
-            DropletStoreInstall.set(toggledOn, for: key)
-            model.show(toggledOn
+        case .toggle(_, let note):
+            installState.set(!installState.on)
+            model.show(installState.on
                        ? L10n.f("%@ installed. %@.", item.name, note)
                        : L10n.f("%@ removed", item.name))
         case .detail(let detail):
