@@ -30,7 +30,7 @@ struct CommandCenterBoard: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("COMMAND CENTER")
+            Text(L10n.s("COMMAND CENTER"))
                 .font(DroppyUI.font(8, .semibold))
                 .tracking(1.1)
                 .foregroundStyle(DroppyUI.textSecondary)
@@ -64,32 +64,32 @@ struct CommandCenterBoard: View {
     /// All arrangement controls live behind one menu so the popup stays short.
     private var arrangeMenu: some View {
         Menu {
-            Section("Pages") {
+            Section(L10n.s("Pages")) {
                 ForEach(model.configuration.pageOrder, id: \.self) { page in
                     Menu(page.name) {
-                        Button("Move left") { model.movePage(page, by: -1) }
-                        Button("Move right") { model.movePage(page, by: 1) }
+                        Button(L10n.s("Move left")) { model.movePage(page, by: -1) }
+                        Button(L10n.s("Move right")) { model.movePage(page, by: 1) }
                     }
                 }
             }
-            Section("Tiles") {
+            Section(L10n.s("Tiles")) {
                 ForEach(CommandTileID.allCases) { tile in
                     Menu(tile.name) {
                         ForEach(model.configuration.pageOrder, id: \.self) { page in
                             if model.configuration.page(for: tile) == nil {
-                                Button("Add to \(page.name)") { model.add(tile, to: page) }
+                                Button(L10n.f("Add to %@", page.name)) { model.add(tile, to: page) }
                             } else {
-                                Button("Move to \(page.name)") { model.move(tile, to: page) }
+                                Button(L10n.f("Move to %@", page.name)) { model.move(tile, to: page) }
                             }
                         }
                         if model.configuration.page(for: tile) != nil {
-                            Button("Remove", role: .destructive) { model.remove(tile) }
+                            Button(L10n.s("Remove"), role: .destructive) { model.remove(tile) }
                         }
                     }
                 }
             }
-            Section("Board") {
-                Button("Reset board") {
+            Section(L10n.s("Board")) {
+                Button(L10n.s("Reset board")) {
                     withAnimation(.easeOut(duration: 0.16)) {
                         model.reset()
                         selectedPage = CommandCenterPage.playback
@@ -104,8 +104,8 @@ struct CommandCenterBoard: View {
                 .modifier(HoverRowStyle(radius: 7))
         }
         .menuStyle(.borderlessButton)
-        .help("Arrange pages and tiles")
-        .accessibilityLabel("Arrange command centre")
+        .help(L10n.s("Arrange pages and tiles"))
+        .accessibilityLabel(L10n.s("Arrange command centre"))
     }
 
     // MARK: Pager
@@ -189,10 +189,10 @@ struct CommandCenterBoard: View {
             Image(systemName: "square.stack.3d.up")
                 .font(.system(size: 20, weight: .light))
                 .foregroundStyle(DroppyUI.textTertiary)
-            Text("No tiles on this page")
+            Text(L10n.s("No tiles on this page"))
                 .font(DroppyUI.font(11, .medium))
                 .foregroundStyle(DroppyUI.textSecondary)
-            Menu("Add a tile") {
+            Menu(L10n.s("Add a tile")) {
                 ForEach(CommandTileID.allCases) { tile in
                     Button(tile.name) { model.add(tile, to: selectedPage) }
                 }

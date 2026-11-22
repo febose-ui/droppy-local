@@ -19,9 +19,9 @@ struct IslandMusicPanel: View {
             IslandPageTemplate(
                 icon: "house.fill",
                 iconTint: Color(hex: 0xEC4899),
-                title: store == nil ? "Now Playing" : Self.greeting(),
+                title: store == nil ? L10n.s("Now Playing") : Self.greeting(),
                 subtitle: store == nil
-                    ? (player.source != nil ? (player.isPlaying ? "Playing in \(player.source!)" : "Paused \u{00B7} \(player.source!)") : "Apple Music & Spotify")
+                    ? (player.source != nil ? (player.isPlaying ? L10n.f("Playing in %@", player.source!) : L10n.f("Paused \u{00B7} %@", player.source!)) : L10n.s("Apple Music & Spotify"))
                     : Date().formatted(.dateTime.weekday(.wide).month(.abbreviated).day()),
                 trailingHeader: {
                     WaveformBadge(player: player, height: 12, width: 16)
@@ -66,7 +66,7 @@ struct IslandMusicPanel: View {
                                     .transition(.opacity)
                                     .animation(.easeInOut(duration: 0.25), value: line)
                                 } else if let source = player.source {
-                                    Text(player.isPlaying ? source : "Paused \u{00B7} \(source)")
+                                    Text(player.isPlaying ? source : L10n.f("Paused \u{00B7} %@", source))
                                         .font(DroppyUI.font(9.5, .medium))
                                         .foregroundStyle(DroppyUI.textTertiary)
                                         .lineLimit(1)
@@ -76,7 +76,7 @@ struct IslandMusicPanel: View {
                             Spacer(minLength: 4)
 
                             HStack(spacing: 10) {
-                                compactIcon("backward.fill", size: 10, label: "Previous track") { player.previous() }
+                                compactIcon("backward.fill", size: 10, label: L10n.s("Previous track")) { player.previous() }
                                 Button { player.playPause() } label: {
                                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                                         .font(.system(size: 11, weight: .bold))
@@ -86,12 +86,12 @@ struct IslandMusicPanel: View {
                                         .overlay { Circle().strokeBorder(.white.opacity(0.15), lineWidth: 0.5) }
                                 }
                                 .buttonStyle(DroppyPressStyle())
-                                .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
-                                compactIcon("forward.fill", size: 10, label: "Next track") { player.next() }
-                                compactIcon("airplayaudio", size: 11, label: "Choose audio output") {
+                                .accessibilityLabel(player.isPlaying ? L10n.s("Pause") : L10n.s("Play"))
+                                compactIcon("forward.fill", size: 10, label: L10n.s("Next track")) { player.next() }
+                                compactIcon("airplayaudio", size: 11, label: L10n.s("Choose audio output")) {
                                     showsOutputPicker = true
                                 }
-                                .help("Playing on \(AudioOutput.currentDeviceName() ?? "this Mac") \u{00B7} pick an output here")
+                                .help(L10n.f("Playing on %@ \u{00B7} pick an output here", AudioOutput.currentDeviceName() ?? L10n.s("this Mac")))
                             }
                         }
 
@@ -117,8 +117,8 @@ struct IslandMusicPanel: View {
                                 }
                                 .frame(height: 4)
                                 .accessibilityElement(children: .ignore)
-                                .accessibilityLabel("Playback position")
-                                .accessibilityValue("\(Int(player.progress * 100)) percent")
+                                .accessibilityLabel(L10n.s("Playback position"))
+                                .accessibilityValue(L10n.f("%lld percent", Int(player.progress * 100)))
                                 .accessibilityAdjustableAction { direction in
                                     let delta = direction == .increment ? 0.05 : -0.05
                                     player.seek(toFraction: player.progress + delta)
@@ -169,9 +169,9 @@ struct IslandMusicPanel: View {
     /// "Good morning" until noon, "Good afternoon" until six, then "Good evening".
     static func greeting(at date: Date = Date(), calendar: Calendar = .current) -> String {
         switch calendar.component(.hour, from: date) {
-        case 5..<12: "Good morning"
-        case 12..<18: "Good afternoon"
-        default: "Good evening"
+        case 5..<12: L10n.s("Good morning")
+        case 12..<18: L10n.s("Good afternoon")
+        default: L10n.s("Good evening")
         }
     }
 
@@ -221,9 +221,9 @@ struct MediaRecoveryRow: View {
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {
                 if player.scriptFailure == .automationDenied {
-                    Button("Automation Settings…") { NSWorkspace.shared.open(Self.automationSettingsURL) }
+                    Button(L10n.s("Automation Settings…")) { NSWorkspace.shared.open(Self.automationSettingsURL) }
                 }
-                Button("Try Again") { player.refresh() }
+                Button(L10n.s("Try Again")) { player.refresh() }
             }
             .font(DroppyUI.font(9.5, .semibold))
             .buttonStyle(DroppyPressStyle())

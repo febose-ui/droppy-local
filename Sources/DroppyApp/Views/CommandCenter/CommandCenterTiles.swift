@@ -51,14 +51,14 @@ struct PlaybackCommandTile: View {
         Button {
             player.playPause()
         } label: {
-            CommandTileFrame(title: "Now playing", symbol: "music.note", tint: DroppyUI.mint) {
+            CommandTileFrame(title: L10n.s("Now playing"), symbol: "music.note", tint: DroppyUI.mint) {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(player.trackName)
                             .font(DroppyUI.font(11, .medium))
                             .foregroundStyle(DroppyUI.text)
                             .lineLimit(1)
-                        Text(player.isPlaying ? (player.source ?? "Playing") : "Paused")
+                        Text(player.isPlaying ? (player.source ?? L10n.s("Playing")) : L10n.s("Paused"))
                             .font(DroppyUI.font(9))
                             .foregroundStyle(DroppyUI.textSecondary)
                             .lineLimit(1)
@@ -71,8 +71,8 @@ struct PlaybackCommandTile: View {
             }
         }
         .buttonStyle(DroppyPressStyle())
-        .help(player.isPlaying ? "Pause" : "Play")
-        .accessibilityLabel(player.isPlaying ? "Pause playback" : "Play")
+        .help(player.isPlaying ? L10n.s("Pause") : L10n.s("Play"))
+        .accessibilityLabel(player.isPlaying ? L10n.s("Pause playback") : L10n.s("Play"))
     }
 }
 
@@ -85,20 +85,20 @@ struct StayAwakeCommandTile: View {
 
     var body: some View {
         CommandTileFrame(
-            title: "Stay awake",
+            title: L10n.s("Stay awake"),
             symbol: "cup.and.saucer.fill",
             tint: awake.isActive ? DroppyUI.mint : DroppyUI.textSecondary
         ) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(awake.isActive ? "Display held on" : "Mac may sleep")
+                    Text(awake.isActive ? L10n.s("Display held on") : L10n.s("Mac may sleep"))
                         .font(DroppyUI.font(11, .medium))
                         .foregroundStyle(DroppyUI.text)
-                    Text(awake.isActive ? "Power assertion active" : "No assertion")
+                    Text(awake.isActive ? L10n.s("Power assertion active") : L10n.s("No assertion"))
                         .font(DroppyUI.font(9))
                 }
                 Spacer(minLength: 2)
-                Toggle("Stay awake", isOn: $store.stayAwakeEnabled)
+                Toggle(L10n.s("Stay awake"), isOn: $store.stayAwakeEnabled)
                     .labelsHidden()
                     .toggleStyle(.switch)
                     .controlSize(.mini)
@@ -122,19 +122,19 @@ struct ConnectivityCommandTile: View {
     }
 
     var body: some View {
-        CommandTileFrame(title: "Connectivity", symbol: "wifi", tint: DroppyUI.rest) {
+        CommandTileFrame(title: L10n.s("Connectivity"), symbol: "wifi", tint: DroppyUI.rest) {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 5) {
                     Image(systemName: networkSymbol)
                         .font(.system(size: 11, weight: .semibold))
-                    Text(stats.networkName.isEmpty ? "Offline" : stats.networkName)
+                    Text(stats.networkName.isEmpty ? L10n.s("Offline") : stats.networkName)
                         .font(DroppyUI.font(11, .medium))
                         .foregroundStyle(DroppyUI.text)
                 }
                 HStack(spacing: 5) {
                     Image(systemName: "bluetooth")
                         .font(.system(size: 11, weight: .semibold))
-                    Text("Bluetooth needs a private API")
+                    Text(L10n.s("Bluetooth needs a private API"))
                         .font(DroppyUI.font(9))
                         .foregroundStyle(DroppyUI.textTertiary)
                     Spacer(minLength: 2)
@@ -146,8 +146,8 @@ struct ConnectivityCommandTile: View {
                             .foregroundStyle(DroppyUI.textSecondary)
                     }
                     .buttonStyle(DroppyPressStyle())
-                    .help("Open Meetings")
-                    .accessibilityLabel("Open Meetings")
+                    .help(L10n.s("Open Meetings"))
+                    .accessibilityLabel(L10n.s("Open Meetings"))
                 }
             }
         }
@@ -161,14 +161,14 @@ struct BrightnessCommandTile: View {
 
     var body: some View {
         CommandTileFrame(
-            title: "Brightness",
+            title: L10n.s("Brightness"),
             symbol: "sun.max.fill",
             tint: DroppyUI.amber,
-            badge: "read-only"
+            badge: L10n.s("read-only")
         ) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    Text(level.map { "\(Int(($0 * 100).rounded()))%" } ?? "Unavailable")
+                    Text(level.map { "\(Int(($0 * 100).rounded()))%" } ?? L10n.s("Unavailable"))
                         .font(DroppyUI.number(15))
                         .foregroundStyle(DroppyUI.text)
                     Spacer(minLength: 2)
@@ -181,7 +181,7 @@ struct BrightnessCommandTile: View {
                     }
                 }
                 .frame(height: 5)
-                Text("Adjusting needs a private API · coming later")
+                Text(L10n.s("Adjusting needs a private API · coming later"))
                     .font(DroppyUI.font(9))
                     .foregroundStyle(DroppyUI.textTertiary)
             }
@@ -210,7 +210,7 @@ struct OutputCommandTile: View {
     var body: some View {
         Menu {
             if devices.isEmpty {
-                Text(loaded ? "No output devices found" : "Reading devices…")
+                Text(loaded ? L10n.s("No output devices found") : L10n.s("Reading devices…"))
             } else {
                 ForEach(devices) { device in
                     Button {
@@ -221,11 +221,11 @@ struct OutputCommandTile: View {
                 }
             }
         } label: {
-            CommandTileFrame(title: "Sound output", symbol: "hifispeaker.fill", tint: DroppyUI.text) {
+            CommandTileFrame(title: L10n.s("Sound output"), symbol: "hifispeaker.fill", tint: DroppyUI.text) {
                 HStack(spacing: 6) {
                     Image(systemName: current?.symbol ?? "speaker.wave.2")
                         .font(.system(size: 12, weight: .semibold))
-                    Text(current?.name ?? (loaded ? "No output device" : "Reading devices…"))
+                    Text(current?.name ?? (loaded ? L10n.s("No output device") : L10n.s("Reading devices…")))
                         .font(DroppyUI.font(11, .medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
@@ -239,7 +239,7 @@ struct OutputCommandTile: View {
         .menuStyle(.borderlessButton)
         .buttonStyle(DroppyPressStyle())
         .onAppear { if !loaded { reload() } }
-        .help("Choose the system sound output")
+        .help(L10n.s("Choose the system sound output"))
     }
 }
 
@@ -251,14 +251,14 @@ struct ScreenshotCommandTile: View {
     private var revealURL: URL? { monitor.latestScreenshot?.url }
 
     var body: some View {
-        CommandTileFrame(title: "Screenshots", symbol: "camera.viewfinder", tint: DroppyUI.textSecondary) {
+        CommandTileFrame(title: L10n.s("Screenshots"), symbol: "camera.viewfinder", tint: DroppyUI.textSecondary) {
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(revealURL?.lastPathComponent ?? "Watching your screenshot folder")
+                    Text(revealURL?.lastPathComponent ?? L10n.s("Watching your screenshot folder"))
                         .font(DroppyUI.font(11, .medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
-                    Text(revealURL == nil ? "New captures appear here" : "Last capture")
+                    Text(revealURL == nil ? L10n.s("New captures appear here") : L10n.s("Last capture"))
                         .font(DroppyUI.font(9))
                 }
                 Spacer(minLength: 2)
@@ -272,8 +272,8 @@ struct ScreenshotCommandTile: View {
                         .foregroundStyle(DroppyUI.textSecondary)
                 }
                 .buttonStyle(DroppyPressStyle())
-                .help("Open Capture Studio")
-                .accessibilityLabel("Open Capture Studio")
+                .help(L10n.s("Open Capture Studio"))
+                .accessibilityLabel(L10n.s("Open Capture Studio"))
                 if let url = revealURL {
                     Button {
                         NSWorkspace.shared.activateFileViewerSelecting([url])
@@ -283,8 +283,8 @@ struct ScreenshotCommandTile: View {
                             .foregroundStyle(DroppyUI.textSecondary)
                     }
                     .buttonStyle(DroppyPressStyle())
-                    .help("Reveal in Finder")
-                    .accessibilityLabel("Reveal screenshot in Finder")
+                    .help(L10n.s("Reveal in Finder"))
+                    .accessibilityLabel(L10n.s("Reveal screenshot in Finder"))
                 }
             }
         }
@@ -304,15 +304,15 @@ struct LauncherCommandTile: View {
                 )
             }
         } label: {
-            CommandTileFrame(title: "Pulse", symbol: "bolt.fill", tint: DroppyUI.amber, badge: "request") {
-                Text("Quick launcher · open request sent")
+            CommandTileFrame(title: L10n.s("Pulse"), symbol: "bolt.fill", tint: DroppyUI.amber, badge: L10n.s("request")) {
+                Text(L10n.s("Quick launcher · open request sent"))
                     .font(DroppyUI.font(10))
                     .foregroundStyle(DroppyUI.textSecondary)
             }
         }
         .buttonStyle(DroppyPressStyle())
-        .help("Send an open request to Pulse")
-        .accessibilityLabel("Open Pulse launcher")
+        .help(L10n.s("Send an open request to Pulse"))
+        .accessibilityLabel(L10n.s("Open Pulse launcher"))
     }
 }
 
@@ -321,12 +321,12 @@ struct LauncherCommandTile: View {
 struct TimersCommandTile: View {
     var body: some View {
         CommandTileFrame(
-            title: "Timers",
+            title: L10n.s("Timers"),
             symbol: "timer",
             tint: DroppyUI.textTertiary,
-            badge: "coming later"
+            badge: L10n.s("coming later")
         ) {
-            Text("No timer service in this build")
+            Text(L10n.s("No timer service in this build"))
                 .font(DroppyUI.font(10))
                 .foregroundStyle(DroppyUI.textTertiary)
         }

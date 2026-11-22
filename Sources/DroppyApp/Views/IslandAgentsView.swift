@@ -30,7 +30,7 @@ struct IslandAgentsView: View {
             IslandPageTemplate(
                 icon: AgentsSymbol.name,
                 iconTint: DroppyUI.mint,
-                title: "Agents",
+                title: L10n.s("Agents"),
                 subtitle: "",
                 trailingHeader: { newButton },
                 card: {
@@ -44,7 +44,7 @@ struct IslandAgentsView: View {
                                 .transition(.opacity.combined(with: .scale(scale: 0.98)))
                         }
                         if let row = rows.first(where: { $0.id == handOffRowID }) {
-                            AgentLaunchSheet(title: "Hand to\u{2026}", context: "From \(row.toolName) \u{00B7} \(row.title)",
+                            AgentLaunchSheet(title: L10n.s("Hand to\u{2026}"), context: L10n.f("From %@ \u{00B7} %@", row.toolName, row.title),
                                              initialTask: handoffTask(for: row), initialFolder: repo(of: row),
                                              excluding: tool(of: row), recentFolders: recentFolders, island: island,
                                              onCancel: { withAnimation(.snappy(duration: 0.2)) { handOffRowID = nil } },
@@ -53,7 +53,7 @@ struct IslandAgentsView: View {
                                 .transition(.opacity.combined(with: .scale(scale: 0.98)))
                         }
                         if showsLaunch {
-                            AgentLaunchSheet(title: "New agent", recentFolders: recentFolders, island: island,
+                            AgentLaunchSheet(title: L10n.s("New agent"), recentFolders: recentFolders, island: island,
                                              onCancel: { withAnimation(.snappy(duration: 0.2)) { showsLaunch = false } },
                                              onStart: { request in launch(request) })
                                 .frame(maxHeight: .infinity, alignment: .top)
@@ -80,7 +80,7 @@ struct IslandAgentsView: View {
 
     private var newButton: some View {
         Button { withAnimation(.snappy(duration: 0.2)) { showsLaunch = true } } label: {
-            Label("New", systemImage: "plus")
+            Label(L10n.s("New"), systemImage: "plus")
                 .font(DroppyUI.font(11, .semibold))
                 .foregroundStyle(DroppyUI.text.opacity(0.9))
                 .padding(.horizontal, DroppyUI.Space.m)
@@ -88,30 +88,30 @@ struct IslandAgentsView: View {
                 .background(DroppyUI.cardRaised, in: Capsule())
         }
         .buttonStyle(DroppyPressStyle())
-        .help("Start Claude Code, Codex or OpenCode in a project")
+        .help(L10n.s("Start Claude Code, Codex or OpenCode in a project"))
     }
 
     /// The header's status tag: "2 RUNNING", "1 NEEDS YOU" or "IDLE".
     static func headerTag(rows: [AgentRowModel], pending: Int) -> (text: String, tint: Color) {
         let waiting = max(pending, rows.filter { $0.state == .waiting }.count)
-        if waiting > 0 { return ("\(waiting) needs you", DroppyUI.amber) }
+        if waiting > 0 { return (L10n.f("%lld needs you", waiting), DroppyUI.amber) }
         let running = rows.filter { $0.state == .running }.count
-        if running > 0 { return ("\(running) running", AgentDisplayState.running.tint) }
-        if rows.contains(where: { $0.state == .stuck || $0.state == .errored }) { return ("Needs a look", AgentDisplayState.stuck.tint) }
-        return (rows.isEmpty ? "Idle" : "\(rows.count) idle", DroppyUI.textTertiary)
+        if running > 0 { return (L10n.f("%lld running", running), AgentDisplayState.running.tint) }
+        if rows.contains(where: { $0.state == .stuck || $0.state == .errored }) { return (L10n.s("Needs a look"), AgentDisplayState.stuck.tint) }
+        return (rows.isEmpty ? L10n.s("Idle") : L10n.f("%lld idle", rows.count), DroppyUI.textTertiary)
     }
 
     /// "2 running · 1 waiting", or "Nothing running · 2 finished recently".
     static func subtitle(_ rows: [AgentRowModel]) -> String {
         let count = { (state: AgentDisplayState) in rows.filter { $0.state == state }.count }
         var parts: [String] = []
-        if count(.running) > 0 { parts.append("\(count(.running)) running") }
-        if count(.waiting) > 0 { parts.append("\(count(.waiting)) waiting") }
-        if count(.stuck) > 0 { parts.append("\(count(.stuck)) stuck") }
-        if count(.errored) > 0 { parts.append("\(count(.errored)) errored") }
-        if parts.isEmpty { parts.append(rows.isEmpty ? "Nothing running" : "Nothing running right now") }
-        if count(.done) > 0 { parts.append("\(count(.done)) finished recently") }
-        if count(.observing) > 0 { parts.append("\(count(.observing)) idle") }
+        if count(.running) > 0 { parts.append(L10n.f("%lld running", count(.running))) }
+        if count(.waiting) > 0 { parts.append(L10n.f("%lld waiting", count(.waiting))) }
+        if count(.stuck) > 0 { parts.append(L10n.f("%lld stuck", count(.stuck))) }
+        if count(.errored) > 0 { parts.append(L10n.f("%lld errored", count(.errored))) }
+        if parts.isEmpty { parts.append(rows.isEmpty ? L10n.s("Nothing running") : L10n.s("Nothing running right now")) }
+        if count(.done) > 0 { parts.append(L10n.f("%lld finished recently", count(.done))) }
+        if count(.observing) > 0 { parts.append(L10n.f("%lld idle", count(.observing))) }
         return parts.joined(separator: " \u{00B7} ")
     }
 
@@ -147,10 +147,10 @@ struct IslandAgentsView: View {
 
         var title: String {
             switch self {
-            case .needsYou: "Needs you"
-            case .needsLook: "Needs a look"
-            case .working: "Working"
-            case .earlier: "Earlier"
+            case .needsYou: L10n.s("Needs you")
+            case .needsLook: L10n.s("Needs a look")
+            case .working: L10n.s("Working")
+            case .earlier: L10n.s("Earlier")
             }
         }
 
@@ -225,7 +225,7 @@ struct IslandAgentsView: View {
                             title: title,
                             count: count,
                             tint: tint,
-                            actionTitle: title == AgentSection.needsYou.title && hub.pending.count > 1 ? "Approve all" : nil,
+                            actionTitle: title == AgentSection.needsYou.title && hub.pending.count > 1 ? L10n.s("Approve all") : nil,
                             onAction: { hub.approveAll() }
                         )
                             .padding(.top, item.id == items.first?.id ? 0 : DroppyUI.Space.xs)
@@ -271,10 +271,10 @@ struct IslandAgentsView: View {
             HStack(spacing: DroppyUI.Space.m) {
                 AgentToolTile(tool: agent.displayName, size: 24)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(status?.installed == true || status?.stale == true ? "\(agent.displayName) needs a repair" : "\(agent.displayName) isn't connected")
+                    Text(status?.installed == true || status?.stale == true ? L10n.f("%@ needs a repair", agent.displayName) : L10n.f("%@ isn't connected", agent.displayName))
                         .font(DroppyUI.font(12.5, .medium))
                         .foregroundStyle(DroppyUI.text)
-                    Text("Approvals show up here once it is")
+                    Text(L10n.s("Approvals show up here once it is"))
                         .font(DroppyUI.font(11))
                         .foregroundStyle(DroppyUI.textSecondary)
                 }
@@ -282,14 +282,14 @@ struct IslandAgentsView: View {
                 if hooks.busy == agent {
                     ProgressView().controlSize(.small)
                 } else {
-                    Button(status?.installed == true || status?.stale == true ? "Repair" : "Connect") { hooks.connect(agent) }
+                    Button(status?.installed == true || status?.stale == true ? L10n.s("Repair") : L10n.s("Connect")) { hooks.connect(agent) }
                         .buttonStyle(.plain)
                         .font(DroppyUI.font(11, .semibold))
                         .foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, DroppyUI.Space.m)
                         .frame(height: 24)
                         .background(.white.opacity(0.92), in: Capsule())
-                        .help("Backs up \(agent == .claude ? "~/.claude/settings.json" : "~/.codex/hooks.json") first; other hooks stay")
+                        .help(L10n.f("Backs up %@ first; other hooks stay", agent == .claude ? "~/.claude/settings.json" : "~/.codex/hooks.json"))
                 }
             }
             .padding(DroppyUI.Space.m)
@@ -379,21 +379,21 @@ struct IslandAgentsView: View {
         let agent = approval(for: row)?.request.agentId ?? row.hookID
         let stopped = hub.stop(agent: agent, pid: interruptiblePID(of: row))
         let name = AgentNames.short(row.viaName ?? row.toolName)
-        LiveActivityCenter.shared.announce(stopped ? "Stopped \(name)" : "Couldn't stop \(name)",
+        LiveActivityCenter.shared.announce(stopped ? L10n.f("Stopped %@", name) : L10n.f("Couldn't stop %@", name),
                                            symbol: stopped ? "stop.fill" : "exclamationmark.triangle.fill",
                                            tint: stopped ? "#FF6B6B" : "#FBBF24")
         if stopped { withAnimation(.snappy(duration: 0.2)) { detailRowID = nil } }
     }
 
     private func actions(for row: AgentRowModel) -> [AgentRowAction] {
-        var actions = [AgentRowAction(symbol: "terminal", title: "Open terminal") { openTerminal(row) }]
+        var actions = [AgentRowAction(symbol: "terminal", title: L10n.s("Open terminal")) { openTerminal(row) }]
         if [.done, .observing, .stuck, .errored].contains(row.state) {
-            actions.append(AgentRowAction(symbol: "arrowshape.turn.up.right", title: "Hand to\u{2026}") {
+            actions.append(AgentRowAction(symbol: "arrowshape.turn.up.right", title: L10n.s("Hand to\u{2026}")) {
                 withAnimation(.snappy(duration: 0.2)) { handOffRowID = row.id }
             })
         }
         if let session = row.monitor, row.state == .done || row.state == .observing, AgentTerminalLauncher.canResume(session) {
-            actions.append(AgentRowAction(symbol: "arrow.clockwise", title: "Resume") { resume(session) })
+            actions.append(AgentRowAction(symbol: "arrow.clockwise", title: L10n.s("Resume")) { resume(session) })
         }
         return actions
     }
@@ -423,10 +423,10 @@ struct IslandAgentsView: View {
                 handoffs.add(AgentHandoff(id: UUID().uuidString, fromKey: key, fromTool: row.toolName, launch: launch, task: request.task))
             }
             if let hookID = row.hookID {
-                hub.noteHandoff(from: hookID, text: "Handed to \(request.tool.rawValue) \u{00B7} \(AgentHandoffs.firstLine(request.task))")
+                hub.noteHandoff(from: hookID, text: L10n.f("Handed to %@ \u{00B7} %@", request.tool.rawValue, AgentHandoffs.firstLine(request.task)))
             }
             withAnimation(.snappy(duration: 0.2)) { handOffRowID = nil }
-            LiveActivityCenter.shared.announce("Handed to \(request.tool.rawValue)", symbol: "arrowshape.turn.up.right.fill", tint: "#FBBF24")
+            LiveActivityCenter.shared.announce(L10n.f("Handed to %@", request.tool.rawValue), symbol: "arrowshape.turn.up.right.fill", tint: "#FBBF24")
         case .failure(let error):
             report(error, tool: request.tool)
         }
@@ -440,7 +440,7 @@ struct IslandAgentsView: View {
 
     private func resume(_ session: AgentSession) {
         switch AgentTerminalLauncher.resume(session) {
-        case .success: LiveActivityCenter.shared.announce("Resuming \(session.tool.rawValue)", symbol: "arrow.clockwise", tint: DroppyUI.restHex)
+        case .success: LiveActivityCenter.shared.announce(L10n.f("Resuming %@", session.tool.rawValue), symbol: "arrow.clockwise", tint: DroppyUI.restHex)
         case .failure(let error): report(error, tool: session.tool)
         }
     }
@@ -449,7 +449,7 @@ struct IslandAgentsView: View {
         switch AgentTerminalLauncher.start(tool: request.tool, task: request.task, folder: request.folder, ownWorktree: request.ownWorktree) {
         case .success:
             withAnimation(.snappy(duration: 0.2)) { showsLaunch = false }
-            LiveActivityCenter.shared.announce("Started \(request.tool.rawValue)", symbol: "play.fill", tint: DroppyUI.restHex)
+            LiveActivityCenter.shared.announce(L10n.f("Started %@", request.tool.rawValue), symbol: "play.fill", tint: DroppyUI.restHex)
         case .failure(let error):
             report(error, tool: request.tool)
         }
@@ -457,11 +457,11 @@ struct IslandAgentsView: View {
 
     private func report(_ error: AgentTerminalLauncher.StartError, tool: AgentSession.Tool) {
         let text: String = switch error {
-        case .notInstalled: "\(tool.rawValue) isn't installed"
-        case .folderMissing: "That folder is gone"
-        case .notResumable: "Can't resume this one"
-        case .couldNotWrite: "Couldn't open Terminal"
-        case .worktreeFailed: "Couldn't make the worktree"
+        case .notInstalled: L10n.f("%@ isn't installed", tool.rawValue)
+        case .folderMissing: L10n.s("That folder is gone")
+        case .notResumable: L10n.s("Can't resume this one")
+        case .couldNotWrite: L10n.s("Couldn't open Terminal")
+        case .worktreeFailed: L10n.s("Couldn't make the worktree")
         }
         LiveActivityCenter.shared.announce(text, symbol: "exclamationmark.triangle.fill", tint: "#FBBF24")
     }
@@ -497,11 +497,11 @@ private struct AgentsEmptyState: View {
         VStack(spacing: DroppyUI.Space.l) {
             VStack(spacing: DroppyUI.Space.m) {
                 AgentOrb(state: .observing, size: 9, breathes: false)
-                Text("No agents running")
+                Text(L10n.s("No agents running"))
                     .font(DroppyUI.font(12.5, .semibold))
                     .foregroundStyle(DroppyUI.text.opacity(0.9))
                 Button(action: start) {
-                    Label("Start an agent", systemImage: "plus")
+                    Label(L10n.s("Start an agent"), systemImage: "plus")
                         .font(DroppyUI.font(11, .semibold))
                         .foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, DroppyUI.Space.l)
@@ -509,18 +509,18 @@ private struct AgentsEmptyState: View {
                         .background(.white.opacity(0.92), in: Capsule())
                 }
                 .buttonStyle(DroppyPressStyle())
-                .help("Start Claude Code, Codex or OpenCode in a project")
+                .help(L10n.s("Start Claude Code, Codex or OpenCode in a project"))
             }
             // The page keeps its full height even with nothing running, so
             // use the room for a short guide instead of leaving a black void.
             VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
-                CapsText("HOW IT WORKS", tint: DroppyUI.textTertiary, size: 9.5)
+                CapsText(L10n.s("HOW IT WORKS"), tint: DroppyUI.textTertiary, size: 9.5)
                 AgentHowToRow(symbol: "terminal", tint: AgentDisplayState.running.tint,
-                              title: "Start one", detail: "Claude Code, Codex or OpenCode in a folder")
+                              title: L10n.s("Start one"), detail: L10n.s("Claude Code, Codex or OpenCode in a folder"))
                 AgentHowToRow(symbol: "hand.raised", tint: DroppyUI.amber,
-                              title: "Approve here", detail: "Commands ask in the notch when one needs you")
+                              title: L10n.s("Approve here"), detail: L10n.s("Commands ask in the notch when one needs you"))
                 AgentHowToRow(symbol: "clock.arrow.circlepath", tint: AgentDisplayState.done.tint,
-                              title: "Follow along", detail: "Live steps and checkpoints live in each session")
+                              title: L10n.s("Follow along"), detail: L10n.s("Live steps and checkpoints live in each session"))
             }
             .padding(DroppyUI.Space.l)
             .frame(maxWidth: 320, alignment: .leading)
@@ -650,7 +650,7 @@ struct AgentRowIcon: View {
                         .offset(x: 4, y: 4)
                 }
             }
-            .help(row.viaName.map { "\($0) in \(row.toolName)" } ?? row.toolName)
+            .help(row.viaName.map { L10n.f("%@ in %@", $0, row.toolName) } ?? row.toolName)
     }
 }
 
@@ -701,7 +701,7 @@ struct AgentRowSummary: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(row.toolName), \(row.headline), \(status). \(last)")
+        .accessibilityLabel(L10n.f("%@, %@, %@. %@", row.toolName, row.headline, status, last))
     }
 }
 
@@ -741,10 +741,10 @@ struct AgentListRow: View {
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: hovering)
         .contextMenu {
-            Button("Open session", action: open)
+            Button(L10n.s("Open session"), action: open)
             ForEach(actions) { item in Button(item.title, action: item.action) }
         }
-        .help("\(row.toolName) \u{00B7} \(row.hasRealProject ? row.project : "no project") \u{00B7} click for the session")
+        .help(L10n.f("%@ \u{00B7} %@ \u{00B7} click for the session", row.toolName, row.hasRealProject ? row.project : L10n.s("no project")))
     }
 
     /// The row's short status, the state's word first where it matters:
@@ -755,19 +755,19 @@ struct AgentListRow: View {
         let said = (detail?.isEmpty ?? true) ? nil : detail
         switch row.state {
         case .waiting:
-            return "Waiting for you"
+            return L10n.s("Waiting for you")
         case .running:
-            guard let said else { return "Thinking" }
-            if row.filesEdited > 1, said.lowercased().hasPrefix("editing") { return "Editing \(row.filesEdited) files" }
+            guard let said else { return L10n.s("Thinking") }
+            if row.filesEdited > 1, said.lowercased().hasPrefix("editing") { return L10n.f("Editing %lld files", row.filesEdited) }
             return capitalizedFirst(said)
         case .stuck:
-            return said.map { "Stuck \u{00B7} \($0)" } ?? "Stuck"
+            return said.map { L10n.f("Stuck \u{00B7} %@", $0) } ?? L10n.s("Stuck")
         case .errored:
-            return said.map { "Failed \u{00B7} \($0)" } ?? "Failed"
+            return said.map { L10n.f("Failed \u{00B7} %@", $0) } ?? L10n.s("Failed")
         case .done:
-            return said == "stopped" ? "Stopped" : "Done"
+            return said == "stopped" ? L10n.s("Stopped") : L10n.s("Done")
         case .observing:
-            return "Idle"
+            return L10n.s("Idle")
         }
     }
 
@@ -775,14 +775,14 @@ struct AgentListRow: View {
     /// the state's word only when the detail doesn't already say it.
     static func doing(_ row: AgentRowModel) -> String {
         if row.state == .waiting {
-            guard let detail = row.detail, !detail.isEmpty else { return "Waiting for you" }
+            guard let detail = row.detail, !detail.isEmpty else { return L10n.s("Waiting for you") }
             return capitalizedFirst(detail)
         }
         guard let detail = row.detail?.trimmingCharacters(in: .whitespaces), !detail.isEmpty,
               row.state == .running || row.state == .stuck || row.state == .errored
-        else { return row.state == .observing ? "Idle" : row.state.label }
+        else { return row.state == .observing ? L10n.s("Idle") : row.state.label }
         if row.state == .running { return capitalizedFirst(detail) }
-        return "\(row.state.label) \u{00B7} \(detail)"
+        return L10n.f("%@ \u{00B7} %@", row.state.label, detail)
     }
 
     private static func capitalizedFirst(_ text: String) -> String {
@@ -823,9 +823,9 @@ struct AgentApprovalRow: View {
         }
         .modifier(ApprovalKeys(item: item, island: island, autoFocus: autoFocus, covered: covered))
         .contextMenu {
-            Button("Open session", action: open)
+            Button(L10n.s("Open session"), action: open)
             if let rule = item.proposedRule {
-                Button("Always allow \u{201C}\(rule.label)\u{201D}") { hub.decide(item.id, .alwaysAllow) }
+                Button(L10n.f("Always allow \u{201C}%@\u{201D}", rule.label)) { hub.decide(item.id, .alwaysAllow) }
             }
         }
     }
@@ -861,12 +861,12 @@ private struct ApprovalChoices: View {
 
     var body: some View {
         HStack(spacing: DroppyUI.Space.s) {
-            ChoiceButton(title: "Deny", key: "esc", style: .deny) { hub.decide(item.id, .deny) }
+            ChoiceButton(title: L10n.s("Deny"), key: "esc", style: .deny) { hub.decide(item.id, .deny) }
             if let rule = item.proposedRule {
-                ChoiceButton(title: "Always", key: "\u{21E7}\u{21B5}", style: .always) { hub.decide(item.id, .alwaysAllow) }
-                    .help("Always allow \u{201C}\(rule.label)\u{201D} in this repo")
+                ChoiceButton(title: L10n.s("Always"), key: "\u{21E7}\u{21B5}", style: .always) { hub.decide(item.id, .alwaysAllow) }
+                    .help(L10n.f("Always allow \u{201C}%@\u{201D} in this repo", rule.label))
             }
-            ChoiceButton(title: "Approve", key: "\u{21B5}", style: .allow) { hub.decide(item.id, .allow) }
+            ChoiceButton(title: L10n.s("Approve"), key: "\u{21B5}", style: .allow) { hub.decide(item.id, .allow) }
         }
     }
 }
@@ -941,7 +941,7 @@ private struct ApprovalKeys: ViewModifier {
                 if autoFocus, NSApp.keyWindow is NotchPanel { focused = true }
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("\(item.request.agentType.shortName) wants to run \(item.request.command)")
+            .accessibilityLabel(L10n.f("%@ wants to run %@", item.request.agentType.shortName, item.request.command))
     }
 }
 
@@ -981,7 +981,7 @@ struct ApprovalCard: View {
             HStack(spacing: DroppyUI.Space.m) {
                 AgentToolTile(tool: request.agentType.displayName, size: 28)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(request.agentType.shortName) wants to run")
+                    Text(L10n.f("%@ wants to run", request.agentType.shortName))
                         .font(DroppyUI.font(12.5, .semibold))
                         .foregroundStyle(DroppyUI.text)
                     Text(URL(fileURLWithPath: request.repoPath).lastPathComponent)
@@ -1035,17 +1035,17 @@ private struct ChoiceButton: View {
     /// The keycap is decorative; VoiceOver gets the action and what it does.
     private var spokenLabel: String {
         switch style {
-        case .allow: return "Approve"
-        case .always: return "Always allow"
-        case .deny: return "Deny"
+        case .allow: return L10n.s("Approve")
+        case .always: return L10n.s("Always allow")
+        case .deny: return L10n.s("Deny")
         }
     }
 
     private var spokenHint: String {
         switch style {
-        case .allow: return "Allow this command"
-        case .always: return "Always allow this command in this project"
-        case .deny: return "Refuse this command"
+        case .allow: return L10n.s("Allow this command")
+        case .always: return L10n.s("Always allow this command in this project")
+        case .deny: return L10n.s("Refuse this command")
         }
     }
 
@@ -1078,9 +1078,9 @@ func agentDuration(_ interval: TimeInterval, showsSeconds: Bool = true) -> Strin
 /// finished. Minutes only, so the text changes at most once a minute.
 func agentShortElapsed(_ interval: TimeInterval, finished: Bool) -> String {
     let total = max(0, Int(interval))
-    if total < 60 { return finished ? "just now" : "<1m" }
+    if total < 60 { return finished ? L10n.s("just now") : "<1m" }
     let text = total < 3600 ? "\(total / 60)m"
         : total < 86400 ? "\(total / 3600)h \((total % 3600) / 60)m"
         : "\(total / 86400)d"
-    return finished ? "\(text) ago" : text
+    return finished ? L10n.f("%@ ago", text) : text
 }
