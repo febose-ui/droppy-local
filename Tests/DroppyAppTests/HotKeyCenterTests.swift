@@ -130,6 +130,20 @@ final class HotKeyCenterTests: XCTestCase {
         }
     }
 
+    /// The all-shortcuts list must surface a collision even when Carbon
+    /// accepted the key, and must name the rival once it was refused.
+    func testAllShortcutsRowSubtitleReportsAdvisoryAndRefusal() {
+        let colliding = KeyCombo(keyCode: kVK_Space, modifiers: optionKey)
+        let combos = [ShortcutAction.newNote: colliding]
+        let advisory = ShortcutCenter.rowSubtitle(for: .newNote, combos: combos, refused: [])
+        XCTAssertTrue(advisory.contains("non-breaking space"))
+        let refused = ShortcutCenter.rowSubtitle(for: .newNote, combos: combos, refused: [.newNote])
+        XCTAssertTrue(refused.contains("Pick a different shortcut"))
+        XCTAssertTrue(refused.contains("macOS"))
+        XCTAssertEqual(ShortcutCenter.rowSubtitle(for: .newNote, combos: [:], refused: []),
+                       ShortcutGroup.shelf.title)
+    }
+
     func testRefusalNoteNamesTheKnownRival() {
         let nbsp = HotKeyAdvisor.refusalNote(for: KeyCombo(keyCode: kVK_Space, modifiers: optionKey))
         XCTAssertTrue(nbsp.contains("non-breaking space"), "refusal must say why ⌥ Space is bad")

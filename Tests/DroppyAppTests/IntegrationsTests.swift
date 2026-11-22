@@ -271,16 +271,44 @@ final class IntegrationsTests: XCTestCase {
         XCTAssertFalse(server.isEnabled, "the Settings switch stays off")
         XCTAssertFalse(server.start(), "start() still respects the Settings switch")
         XCTAssertFalse(server.startStdio(), "stdio needs a running engine")
+        XCTAssertFalse(server.isStdioSession)
 
         let input = Pipe()
         let output = Pipe()
         XCTAssertTrue(server.startStdioSession(input: input.fileHandleForReading,
                                                output: output.fileHandleForWriting))
         XCTAssertTrue(server.isRunning)
+        XCTAssertTrue(server.isStdioSession, "the launch-time session is owned by the pipe client")
         XCTAssertNotNil(server.port, "stdio joins the same loopback engine")
         XCTAssertNotNil(server.token)
         XCTAssertFalse(server.isEnabled, "the opt-in is per-launch, never persisted")
         server.stop()
+        XCTAssertFalse(server.isStdioSession)
+        try? input.fileHandleForWriting.close()
+    }
+
+    /// Opening Settings must not tear down a client that opted in with
+    /// `--mcp-stdio` while the switch is off. An explicit switch-off with no
+    /// pipe session still stops the server, as before.
+    func testIntegrationsPaneAppearKeepsAliveStdioSession() {
+        XCTAssertFalse(MCPServer.shouldStopOnPaneAppear(enabled: false, hasStdioSession: true))
+        XCTAssertTrue(MCPServer.shouldStopOnPaneAppear(enabled: false, hasStdioSession: false))
+        XCTAssertFalse(MCPServer.shouldStopOnPaneAppear(enabled: true, hasStdioSession: false))
+
+        let defaults = TestDefaults.make().defaults
+        let server = MCPServer(provider: FakeToolProvider(), defaults: defaults)
+        defer { server.stop() }
+        let input = Pipe()
+        let output = Pipe()
+        XCTAssertTrue(server.startStdioSession(input: input.fileHandleForReading,
+                                               output: output.fileHandleForWriting))
+        // This is the branch IntegrationsPane.onAppear takes with the switch
+        // off: it must leave the launch-time session running.
+        if MCPServer.shouldStopOnPaneAppear(enabled: false, hasStdioSession: server.isStdioSession) {
+            server.stop()
+        }
+        XCTAssertTrue(server.isRunning)
+        XCTAssertNotNil(server.token)
         try? input.fileHandleForWriting.close()
     }
 

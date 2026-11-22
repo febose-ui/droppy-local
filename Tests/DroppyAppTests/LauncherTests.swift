@@ -401,12 +401,51 @@ final class LauncherTests: XCTestCase {
         XCTAssertTrue(names.contains("quartz report beta.txt"))
         XCTAssertTrue(names.contains("quartz report nested.txt"))
         XCTAssertFalse(names.contains("unrelated.md"))
-        let scopePath = folder.resolvingSymlinksInPath().path
-        XCTAssertTrue(hits.allSatisfy { $0.path.hasPrefix(scopePath) })
+        let scopePath = LauncherFileSearch.canonicalPath(folder.path)
+        XCTAssertTrue(hits.allSatisfy { $0.path.hasPrefix(scopePath) },
+                      "hits must use the same canonical spelling as the merge")
 
         // The walk itself is case- and diacritic-insensitive like the index.
         let walked = LauncherFileSearch.scanHits(in: [folder], matching: "QUARTZ")
         XCTAssertEqual(walked.count, 3)
+    }
+
+    func testFileHitsDedupeAcrossVarAndPrivateVarSpellings() throws {
+        // The index and the filesystem walk can name the same real file
+        // through different aliases. Deduping the raw strings used to show it
+        // twice. Symlink resolution needs the file to exist, so use a real one.
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PulsePaths-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("report.txt")
+        try "fixture".write(to: file, atomically: true, encoding: .utf8)
+        let canonical = LauncherFileSearch.canonicalPath(file.path)
+        XCTAssertTrue(canonical.hasPrefix("/private/var/"), "fixture: \(canonical)")
+        // /var is a symlink to /private/var, so both spellings reach the file.
+        let alias = "/var" + String(canonical.dropFirst("/private/var".count))
+        XCTAssertEqual(LauncherFileSearch.canonicalPath(alias), canonical)
+
+        let merged = LauncherFileSearch.mergedHits([
+            [LauncherFileHit(name: "report.txt", path: canonical)],
+            [LauncherFileHit(name: "report.txt", path: alias),
+             LauncherFileHit(name: "other.txt", path: folder.appendingPathComponent("other.txt").path)],
+        ])
+        XCTAssertEqual(merged.map(\.path), [canonical, folder.appendingPathComponent("other.txt").path])
+        XCTAssertEqual(LauncherFileSearch.mergedHits(
+            [[LauncherFileHit(name: "a", path: file.path),
+              LauncherFileHit(name: "b", path: folder.appendingPathComponent("other.txt").path)]], limit: 1
+        ).count, 1)
+    }
+
+    func testStoredLegacyHotkeyExposesItsAdvisoryToTheSettingsRow() {
+        let domain = TestDefaults.make("PulseAdvisoryRow")
+        let center = LauncherCenter(defaults: domain.defaults)
+        center.setHotkey(LauncherCenter.legacyDefaultHotkey)
+        XCTAssertFalse(center.hotkeyAdvisories.isEmpty,
+                       "the Settings row must be able to show a proactive warning")
+        XCTAssertTrue(center.hotkeyAdvisories[0].message.contains("non-breaking space"))
+        XCTAssertTrue(LauncherCenter.advisories(for: LauncherCenter.defaultHotkey).isEmpty)
     }
 
     func testFileSearchAnswersTheRealIndexWithinItsTimeout() async {
