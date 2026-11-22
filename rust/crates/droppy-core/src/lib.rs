@@ -39,6 +39,7 @@ pub mod richtext;
 pub mod rules;
 pub mod school;
 pub mod settings;
+pub mod shortcuts;
 pub mod sqlite;
 pub mod stores;
 pub mod sys;
