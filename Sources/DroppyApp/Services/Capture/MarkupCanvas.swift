@@ -167,6 +167,35 @@ public enum MarkupCanvasLayout {
         let originY = (viewSize.height - drawn.height) / 2
         return CGPoint(x: (point.x - originX) / scale, y: (point.y - originY) / scale)
     }
+
+    /// Strokes are authored in the base image's point space (`NSImage.size`),
+    /// but `MarkupRenderer` draws in the CGImage's pixel space. A Retina
+    /// capture's CGImage is 2× its point size, so a stroke drawn at point
+    /// (100, 100) would be painted at pixel (100, 100) — half scale, in the
+    /// wrong place, and with the wrong-sized region. The screenshot HUD's
+    /// file-backed images have `size == pixels`, so this is a no-op there and
+    /// only corrects the capture → editor path.
+    public static func pixelStrokes(_ strokes: [MarkupStroke],
+                                    from imageSize: CGSize,
+                                    to pixelSize: CGSize) -> [MarkupStroke] {
+        guard imageSize.width > 0, imageSize.height > 0 else { return strokes }
+        let sx = pixelSize.width / imageSize.width
+        let sy = pixelSize.height / imageSize.height
+        guard sx != 1 || sy != 1 else { return strokes }
+        return strokes.map { stroke in
+            MarkupStroke(
+                tool: stroke.tool,
+                start: CGPoint(x: stroke.start.x * sx, y: stroke.start.y * sy),
+                end: CGPoint(x: stroke.end.x * sx, y: stroke.end.y * sy),
+                text: stroke.text,
+                color: stroke.color,
+                bounds: stroke.bounds.map { bounds in
+                    CGRect(x: bounds.minX * sx, y: bounds.minY * sy,
+                           width: bounds.width * sx, height: bounds.height * sy)
+                }
+            )
+        }
+    }
 }
 
 // MARK: - Rendering
