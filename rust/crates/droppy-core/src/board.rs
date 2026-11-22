@@ -83,7 +83,6 @@ pub struct HookSession {
     pub edited_files: HashSet<String>,
 }
 
-
 /// `PendingApproval` — only what `rows` needs: which agent and when it came.
 #[derive(Clone, Debug)]
 pub struct PendingApproval {
@@ -304,8 +303,13 @@ pub fn rows<'a>(
             AgentDisplayState::Errored
         } else if session.is_working
             && !session.is_running_command
-            && (hooked.map(|h| now - h.last_event_at >= STUCK_AFTER).unwrap_or(false)
-                || session.last_activity_at.map(|last| now - last >= STUCK_AFTER).unwrap_or(false))
+            && (hooked
+                .map(|h| now - h.last_event_at >= STUCK_AFTER)
+                .unwrap_or(false)
+                || session
+                    .last_activity_at
+                    .map(|last| now - last >= STUCK_AFTER)
+                    .unwrap_or(false))
         {
             AgentDisplayState::Stuck
         } else if session.is_working {

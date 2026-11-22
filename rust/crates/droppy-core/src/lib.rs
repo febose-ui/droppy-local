@@ -19,6 +19,7 @@ pub mod devin;
 pub mod droplets;
 pub mod emoji_data;
 pub mod encryption;
+pub mod grok;
 pub mod home_layout;
 pub mod homework;
 pub mod importers;
