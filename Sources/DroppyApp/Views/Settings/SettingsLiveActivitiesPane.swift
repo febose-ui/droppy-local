@@ -32,9 +32,9 @@ struct LiveActivitiesPane: View {
                     live("Downloaded file", "When a download finishes", LiveActivityKeys.downloads, on: false)
                     live("Bluetooth battery", "AirPods and headset charge", LiveActivityKeys.bluetoothBattery, on: false)
                     live("Screen recording", "When a recording app is on screen", LiveActivityKeys.screenRecording, on: false,
-                         help: "Public window ownership is a hint, not proof. Droppy can't stop another app's recording; the card says so.")
+                         help: L10n.s("Public window ownership is a hint, not proof. Droppy can't stop another app's recording; the card says so."))
                     live("Wi-Fi network name", "Shows the network you're on", LiveActivityKeys.wifiName, on: false,
-                         help: "Needs Location access. Droppy asks only when you turn this on, never at launch; if access is denied the card offers a Settings action.")
+                         help: L10n.s("Needs Location access. Droppy asks only when you turn this on, never at launch; if access is denied the card offers a Settings action."))
                     .onChange(of: wifiNamesOn) { _, on in
                         if on { Task { @MainActor in WifiReader.shared.userDidEnable() } }
                     }

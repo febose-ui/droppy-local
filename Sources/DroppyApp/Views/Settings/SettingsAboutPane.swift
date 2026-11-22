@@ -32,14 +32,14 @@ struct AboutPane: View {
                         .padding(.horizontal, 10)
                         .frame(height: 50)
                     }
-                    value("App updates", "Manual", help: "Install a new local build to update this app.")
+                    value("App updates", "Manual", help: L10n.s("Install a new local build to update this app."))
                 }
             }
             SSection(title: L10n.s("Privacy")) {
                 SCard {
-                    value("Tracking", "Off", help: "This build has no analytics or install counter.")
-                    value("Clipboard sync", "Optional iCloud Drive", help: "Off by default. When enabled, text history is saved to your iCloud Drive.")
-                    value("Lyrics", "Optional LRCLIB lookup", help: "When enabled, song title, artist and duration are sent to lrclib.net.")
+                    value("Tracking", "Off", help: L10n.s("This build has no analytics or install counter."))
+                    value("Clipboard sync", "Optional iCloud Drive", help: L10n.s("Off by default. When enabled, text history is saved to your iCloud Drive."))
+                    value("Lyrics", "Optional LRCLIB lookup", help: L10n.s("When enabled, song title, artist and duration are sent to lrclib.net."))
                 }
             }
             SSection(title: L10n.s("Troubleshooting"), trailingSpace: 10) {

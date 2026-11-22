@@ -93,6 +93,12 @@ Apple
 Zoom.us
 zoom.us
 
+# SF Symbols identifiers — asset names, not user-facing text.
+text.bubble
+
 # Fixture content data — snapshot/demo seeds are content, not UI chrome.
 Quadratics
 Differentiation
+Codex done
+Maths Cycle Test
+Maths Cycle Test | Term 1 [Grade 11 A Level Mathematics (Year 1)]

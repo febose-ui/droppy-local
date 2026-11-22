@@ -1,0 +1,11 @@
+{
+  "scope": "lead scanner fixups",
+  "strings": [
+    {"key": "Install a new local build to update this app.", "pt-PT": "Instale uma nova compilação local para atualizar esta aplicação."},
+    {"key": "This build has no analytics or install counter.", "pt-PT": "Esta compilação não tem estatísticas nem contador de instalações."},
+    {"key": "Off by default. When enabled, text history is saved to your iCloud Drive.", "pt-PT": "Desativado por predefinição. Quando ativado, o histórico de texto é guardado no seu iCloud Drive."},
+    {"key": "When enabled, song title, artist and duration are sent to lrclib.net.", "pt-PT": "Quando ativado, o título da música, o intérprete e a duração são enviados para lrclib.net."},
+    {"key": "Public window ownership is a hint, not proof. Droppy can't stop another app's recording; the card says so.", "pt-PT": "A propriedade pública de janelas é uma pista, não uma prova. O Droppy não consegue impedir a gravação por outra aplicação; o cartão diz isso."},
+    {"key": "Needs Location access. Droppy asks only when you turn this on, never at launch; if access is denied the card offers a Settings action.", "pt-PT": "Precisa de acesso à Localização. O Droppy pede apenas quando ativa esta opção, nunca no arranque; se o acesso for recusado, o cartão oferece uma ação para as Definições."}
+  ]
+}

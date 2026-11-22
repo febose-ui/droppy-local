@@ -22,7 +22,7 @@ final class HotKeyCenterTests: XCTestCase {
     /// The first combo in the probe list that this host will actually give us.
     private func claimableCombo(on center: HotKeyCenter) throws -> KeyCombo {
         for combo in probeCombos {
-            if center.registerDetailed(keyCode: combo.keyCode, modifiers: combo.modifiers) {} == .registered {
+            if center.registerDetailed(keyCode: combo.keyCode, modifiers: combo.modifiers, action: {}) == .registered {
                 return combo
             }
         }
@@ -63,7 +63,7 @@ final class HotKeyCenterTests: XCTestCase {
         defer { launcher.unregisterAll() }
         var combo: KeyCombo?
         for candidate in probeCombos {
-            if launcher.registerDetailed(keyCode: candidate.keyCode, modifiers: candidate.modifiers) {} == .registered {
+            if launcher.registerDetailed(keyCode: candidate.keyCode, modifiers: candidate.modifiers, action: {}) == .registered {
                 combo = candidate
                 break
             }
