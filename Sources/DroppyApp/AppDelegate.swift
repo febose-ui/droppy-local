@@ -333,7 +333,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The island on the display the pointer is using, or the main display.
     private var activeNotchPanel: NotchPanel? {
         let mouse = NSEvent.mouseLocation
-        return notchPanels.first { NSMouseInRect(mouse, $0.display.frame, false) }
+        return notchPanels.first { NotchPanel.pointerHolds(mouse, frame: $0.display.frame, margin: 0) }
             ?? notchPanels.first { $0.display == NSScreen.main }
             ?? notchPanels.first
     }

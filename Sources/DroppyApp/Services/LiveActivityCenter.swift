@@ -190,7 +190,7 @@ final class LiveActivityCenter: ObservableObject {
         case "All displays": return true
         default:
             let mouse = NSEvent.mouseLocation
-            return NSMouseInRect(mouse, screen.frame, false)
+            return NotchPanel.pointerHolds(mouse, frame: screen.frame, margin: 0)
         }
     }
 

@@ -63,4 +63,32 @@ final class Hunt1120ShellTests: XCTestCase {
         XCTAssertFalse(normal.reveal)
         XCTAssertTrue(normal.canOpen)
     }
+
+    // Pass 9: every "which display is the pointer on" pick used `NSMouseInRect`,
+    // which leaves out a display's bottom and right edges. A pointer parked
+    // there matched no screen, so the island hotkey, the Pulse launcher, the
+    // floating player, "Under pointer" live activities and the action ring all
+    // fell back to the main display.
+    func testScreenPickCountsThePointerEdges() {
+        let main = NSRect(x: 0, y: 0, width: 1920, height: 1080)
+        let side = NSRect(x: 1920, y: -120, width: 1920, height: 1200)
+
+        // Bottom edge (min-Y in AppKit coordinates) of the side display.
+        let bottomEdge = NSPoint(x: 2000, y: side.minY)
+        XCTAssertEqual(NotchDetector.frameIndex(containing: bottomEdge, in: [main, side]), 1)
+        XCTAssertFalse(NSMouseInRect(bottomEdge, side, false),
+                       "the old pick really did miss that edge — the seam matters")
+
+        // Right edge of the rightmost display — nothing borders it, so the
+        // old pick matched no screen at all.
+        let rightEdge = NSPoint(x: side.maxX, y: 400)
+        XCTAssertEqual(NotchDetector.frameIndex(containing: rightEdge, in: [main, side]), 1)
+        XCTAssertFalse(NSMouseInRect(rightEdge, side, false))
+
+        // Top and left edges were already included; interior and off-screen
+        // points are unchanged.
+        XCTAssertEqual(NotchDetector.frameIndex(containing: NSPoint(x: 960, y: main.maxY), in: [main, side]), 0)
+        XCTAssertEqual(NotchDetector.frameIndex(containing: NSPoint(x: 5, y: 5), in: [main, side]), 0)
+        XCTAssertNil(NotchDetector.frameIndex(containing: NSPoint(x: -50, y: 5000), in: [main, side]))
+    }
 }

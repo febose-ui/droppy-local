@@ -157,7 +157,9 @@ extension NotchPanel {
     /// Inclusive on every edge: `NSRect.contains` leaves out the top edge, and
     /// a pointer pushed against the top of the screen sits exactly there, so
     /// the island closed under it and the pill reopened it, over and over.
-    static func pointerHolds(_ mouse: NSPoint, frame: NSRect, margin: CGFloat = leaveMargin) -> Bool {
+    /// `NSMouseInRect` also excludes a rect's bottom and right edges, so
+    /// screen picks use this too. Pure, so any actor can call it.
+    nonisolated static func pointerHolds(_ mouse: NSPoint, frame: NSRect, margin: CGFloat = leaveMargin) -> Bool {
         let area = frame.insetBy(dx: -margin, dy: -margin)
         return mouse.x >= area.minX && mouse.x <= area.maxX && mouse.y >= area.minY && mouse.y <= area.maxY
     }

@@ -189,7 +189,7 @@ final class BasketPanel: LazyContentPanel {
     /// a pointer parked at the very bottom of a screen matched nothing and
     /// the basket fell back to the main display.
     static func screenIndex(containing point: NSPoint, in frames: [NSRect]) -> Int? {
-        frames.firstIndex { NotchPanel.pointerHolds(point, frame: $0, margin: 0) }
+        NotchDetector.frameIndex(containing: point, in: frames)
     }
 
     /// Centred on the point and kept fully on that display.
