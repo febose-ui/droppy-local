@@ -342,3 +342,35 @@ installed binary ran the real panel through open/close/reopen/page-switch.
 Real user preferences (clipboard, homework, basket, notes, migration flags)
 loaded intact. Owner-only checks remain: physical drag, real hotkeys,
 VoiceOver, permission prompts.
+
+---
+
+## Pass-3 outcome (2026-11-22, `pass3/plan-2026-11-22`)
+
+Fresh-eyes regression hunt on this release (5 Hy4 Flash lanes) + re-check of
+the "Coming later" list (2 lanes). Consolidated report:
+`docs/quality/PASS3_REGRESSION_2026-11-22.md`; per-lane detail in
+`docs/quality/pass3/`.
+
+**16 real findings fixed**, each with a regression test — including three
+data-loss paths in Clips (import-batch eviction, cross-type dedup, relaunch
+deletion of imported demo texts), Settings export crashing on `Data`
+preferences, the Integrations pane killing an active MCP stdio session,
+hotkey advisories that never rendered, `/var` vs `/private/var` dedup,
+Retina markup at half scale, and four i18n gaps (unreachable system
+language, English sidebar titles/search, two batches of missing catalog
+keys). Remaining OPEN items are documented per lane (none merge-blocking).
+
+**Coming-later re-check:** browser playback metadata was built
+(consent-gated, opt-in, honest "best guess" labelling, PR #47);
+keyboard-brightness proven still impossible on public API with probe
+transcripts (PR #43); Spotify queue re-confirmed absent from its sdef;
+Translation confirmed already shipped gated on macOS 15. Hosted links,
+paid droplets, PROLED, signing and lock-screen widgets stay blocked for
+the recorded reasons.
+
+**Suite:** `swift test` and `swift test -c release` on the merged
+integration branch each ran **767 tests, 1 skipped, 0 failures**
+(729 baseline + 38 new). L10n catalog **1512 keys, 0 missing pt-PT**.
+Judged on local checks only — GitHub Actions is blocked by billing.
+All seven PRs are open and unmerged; the owner merges.

@@ -1,5 +1,23 @@
 # Release notes
 
+## 2026-11-22 — pass 3: regression hunt + browser playback (PRs #43–#49)
+
+A fresh-eyes re-review of the pass-2 merge (five lanes, one per area) found and fixed 16 real defects, each with a regression test. One "Coming later" item turned out buildable and shipped; the rest were re-proven blocked with fresh evidence.
+
+- **Clips data loss**: a file drop could delete a just-imported or just-synced batch (trim evicted by array position, not age); a file clip could swallow a text clip whose text was its path; and a relaunch could delete genuine imports/syncs of old demo texts.
+- **Settings export** failed on any configured install — `Data` preferences (widget layout, snippets, security bookmarks) made JSON serialisation throw. They now round-trip as validated base64 wrappers.
+- **Integrations**: opening Settings › Integrations killed an active `--mcp-stdio` session. The pane no longer stops a session it didn't start.
+- **Shortcuts**: the hotkey-conflict advisories pass 2 built were never rendered — recording ⌥Space warned nowhere. A "Shortcut conflict" row now shows them proactively.
+- **Launcher**: file results could appear twice as `/var` vs `/private/var` spellings; dedup now canonicalises with `realpath`.
+- **Capture**: Retina screenshots were annotated at half scale in the markup editor.
+- **i18n**: system language is reachable (pt Macs render pt-PT), Settings sidebar titles and search follow the chosen language, the store filter survives leaving the pane, pill Live-Activity actions and tray-tile help translate, and a new test fails on any `L10n` literal missing from the catalog (1512 keys, complete pt-PT).
+- **Island**: the Command Center "Timers" tile that claimed no timer service now shows the real countdown with a working start/pause.
+- **Browser playback** (new, opt-in): reads the frontmost Safari/Chromium tab's title for a small YouTube/YouTube Music allowlist via AppleScript — off by default, per-browser Automation consent shown honestly, "best guess" labels, no playback controls.
+- **Keyboard-brightness HUD**: re-proven impossible with public APIs on this Mac (read-only IOHID/IOKit probes, transcripts in `docs/quality/pass3/`) — the honest stub stays.
+- **Still "Coming later" with reasons**: Spotify true queue, hosted links, lock-screen widgets, PROLED, signing/notarization, paid droplets, translation on macOS 14.
+
+Verification: **767 tests, 1 skipped, 0 failures** in debug and release on the merged integration branch. Open findings (none blocking) are in `docs/quality/PASS3_REGRESSION_2026-11-22.md`. All seven PRs are open; the owner merges. Not installed — `/Applications/Droppy Local.app` is still the pass-2 build.
+
 ## 2026-11-22 — parity pass 2: every re-audit gap wired, full pt-PT (PR #42)
 
 The 11-21 re-audit (PR #41) unticked every claim that lacked real output or a call site. Pass 2 fixed all of them and the release is installed.
