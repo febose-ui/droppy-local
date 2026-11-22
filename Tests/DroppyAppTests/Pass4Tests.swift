@@ -57,8 +57,7 @@ final class Pass4Tests: XCTestCase {
         // Seed slot 2 through the same persisted shape the controller writes.
         ShelfTrayStore(defaults: domain,
                        key: BasketSlots.storeKey(forSlot: 2),
-                       copiesFolderName: BasketSlots.copiesFolderName(forSlot: 2),
-                       syncOnLoad: false).add([first])
+                       copiesFolderName: BasketSlots.copiesFolderName(forSlot: 2)).add([first])
 
         let join = BasketDelivery.add([other], defaults: domain)
         XCTAssertEqual(join.slot, 2, "a delivery joins the smallest parked slot")
@@ -76,8 +75,7 @@ final class Pass4Tests: XCTestCase {
         let stores = (0..<BasketSlots.maximum).map {
             ShelfTrayStore(defaults: domain,
                            key: BasketSlots.storeKey(forSlot: $0),
-                           copiesFolderName: BasketSlots.copiesFolderName(forSlot: $0),
-                           syncOnLoad: false)
+                           copiesFolderName: BasketSlots.copiesFolderName(forSlot: $0))
         }
         let parked = try makeFile()
         stores[1].add([parked])
@@ -102,13 +100,11 @@ final class Pass4Tests: XCTestCase {
         let newer = try makeFile()
         ShelfTrayStore(defaults: domain,
                        key: BasketSlots.storeKey(forSlot: 0),
-                       copiesFolderName: BasketSlots.copiesFolderName(forSlot: 0),
-                       syncOnLoad: false)
+                       copiesFolderName: BasketSlots.copiesFolderName(forSlot: 0))
             .add([older], now: Date(timeIntervalSince1970: 100))
         ShelfTrayStore(defaults: domain,
                        key: BasketSlots.storeKey(forSlot: 3),
-                       copiesFolderName: BasketSlots.copiesFolderName(forSlot: 3),
-                       syncOnLoad: false)
+                       copiesFolderName: BasketSlots.copiesFolderName(forSlot: 3))
             .add([newer], now: Date(timeIntervalSince1970: 200))
 
         XCTAssertEqual(BasketDelivery.items(in: domain).map(\.path), [newer.path, older.path])

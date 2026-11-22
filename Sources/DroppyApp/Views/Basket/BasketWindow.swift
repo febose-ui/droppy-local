@@ -184,9 +184,18 @@ final class BasketPanel: LazyContentPanel {
         }
     }
 
+    /// The screen containing the point, picked with the inclusive
+    /// `pointerHolds` — `NSMouseInRect` leaves out a display's min-Y edge, so
+    /// a pointer parked at the very bottom of a screen matched nothing and
+    /// the basket fell back to the main display.
+    static func screenIndex(containing point: NSPoint, in frames: [NSRect]) -> Int? {
+        frames.firstIndex { NotchPanel.pointerHolds(point, frame: $0, margin: 0) }
+    }
+
     /// Centred on the point and kept fully on that display.
     private static func frame(of size: NSSize, centredOn point: NSPoint) -> NSRect {
-        let bounds = NSScreen.screens.first { NSMouseInRect(point, $0.frame, false) }?.visibleFrame
+        let screens = NSScreen.screens
+        let bounds = screenIndex(containing: point, in: screens.map(\.frame)).map { screens[$0].visibleFrame }
             ?? NSScreen.main?.visibleFrame
             ?? NSRect(origin: .zero, size: size)
         return NSRect(
@@ -226,9 +235,6 @@ final class BasketController {
             ShelfTrayStore(defaults: defaults, key: BasketSlots.storeKey(forSlot: $0),
                            copiesFolderName: BasketSlots.copiesFolderName(forSlot: $0))
         }
-        for store in ownStores {
-            store.onPersistedChange = { [weak self] in self?.publishFloatingTray() }
-        }
         panels = ownStores.enumerated().map { [unowned self] index, _ in
             let model = BasketModel(store: self.store(forSlot: index))
             let panel = BasketPanel(model: model)
@@ -262,17 +268,6 @@ final class BasketController {
         let visible = Set(panels.indices.filter { panels[$0].isVisible })
         let filled = Set(ownStores.indices.filter { !ownStores[$0].items.isEmpty })
         return BasketDelivery.deliver(files, into: ownStores, visible: visible, filled: filled, defaults: defaults)
-    }
-
-    /// With "Sync floating tray" on, every basket save republishes the
-    /// floating keys as the union of all four slots, then the island tray
-    /// unions it in. Off, the keys are left untouched and nothing happens.
-    /// The floating surface is the app's own: a controller on another domain
-    /// (a test's) never republishes into it.
-    private func publishFloatingTray() {
-        guard defaults === UserDefaults.droppy,
-              ShelfTrayStore.publishFloatingTray(from: ownStores, in: .droppy) else { return }
-        ShelfTrayStore.main.syncWithFloatingTray()
     }
 
     func applySettings() {

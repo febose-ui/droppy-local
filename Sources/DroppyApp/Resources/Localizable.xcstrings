@@ -18973,23 +18973,6 @@
         }
       }
     },
-    "Share saved file paths, pins and folder groups with the floating tray. Live drags are not mirrored.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Share saved file paths, pins and folder groups with the floating tray. Live drags are not mirrored."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Partilhar caminhos de ficheiros guardados, ficheiros fixados e grupos de pastas com o tabuleiro flutuante. Os arrastos em direto não são espelhados."
-          }
-        }
-      }
-    },
     "Share text clips with your other Macs through iCloud Drive. Files, images and passwords stay here.": {
       "extractionState": "manual",
       "localizations": {
@@ -20955,23 +20938,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "A sincronização não pôde guardar. %@"
-          }
-        }
-      }
-    },
-    "Sync floating tray": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sync floating tray"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sincronizar o tabuleiro flutuante"
           }
         }
       }

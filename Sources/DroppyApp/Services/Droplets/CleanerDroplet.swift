@@ -13,10 +13,11 @@ nonisolated enum CleanerAllowList {
     }
 
     /// Relative to `Application Support/<bundle id>/` and `Caches/<bundle id>/`.
-    /// `TrayCopies` is the removed tray's legacy folder; `BasketCopies*` are
-    /// where a Basket slot's protected originals actually live now.
+    /// `TrayCopies` and `FloatingTrayCopies` are the removed tray features'
+    /// legacy folders; `BasketCopies*` are where a Basket slot's protected
+    /// originals actually live now.
     static let applicationSupportPaths: [String] =
-        ["ClipImages", "TrayCopies"]
+        ["ClipImages", "TrayCopies", "FloatingTrayCopies"]
         + (0..<BasketSlots.maximum).map(BasketSlots.copiesFolderName)
     static let cachePaths: [String] = ["DroppyCache"]
     /// Exactly `~/.Trash`, relative to the home directory. The leading dot is

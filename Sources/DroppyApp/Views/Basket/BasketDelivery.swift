@@ -43,8 +43,7 @@ enum BasketDelivery {
         let slot = deliverySlot(in: defaults)
         ShelfTrayStore(defaults: defaults,
                        key: BasketSlots.storeKey(forSlot: slot),
-                       copiesFolderName: BasketSlots.copiesFolderName(forSlot: slot),
-                       syncOnLoad: false).add(fresh)
+                       copiesFolderName: BasketSlots.copiesFolderName(forSlot: slot)).add(fresh)
         return (slot, fresh.count)
     }
 

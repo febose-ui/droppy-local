@@ -37,8 +37,6 @@ struct ShelfPane: View {
                     // Stored strings are unchanged so old preferences still apply.
                     SMenuRow(title: L10n.s("File retention"), help: L10n.s("How long files stay in the Basket. Pinned files and kept folders stay until you remove them."),
                              key: ShelfTrayStore.retentionKey, options: ["1 hour", "1 day", "1 week", "Forever"], selected: "1 day")
-                    SToggleRow(L10n.s("Sync floating tray"), key: ShelfTrayStore.traySyncKey,
-                               help: L10n.s("Share saved file paths, pins and folder groups with the floating tray. Live drags are not mirrored."))
                     SToggleRow(L10n.s("Tracked files go to the Basket"), key: TrackedFolders.trayDestinationKey,
                                help: L10n.s("New settled files from tracked folders also park in the Basket, in addition to Clips."))
                 }
