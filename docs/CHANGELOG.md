@@ -1,5 +1,11 @@
 # Release notes
 
+## 2026-11-22 — pass 17: Agents poll reads in parallel
+
+A focused optimisation on `pass16/plan-2026-11-22` (branch `pass17/plan-2026-11-22`): the Agents poll no longer stacks every provider's `sqlite3` subprocess one after another. Enabled store reads plus the T3 run feed now run under one `concurrentPerform` — the poll costs the slowest single read (~0.35 s on this host's 4.7 GB `statev2.sqlite`) instead of the sum. Shared caches moved behind one `NSLock`-guarded box; the slow subprocess stays outside the lock. Merge order and dedup unchanged; new fixture test proves a Devin session and a T3 run both survive the parallel merge.
+
+Verification: **805 tests, 1 skipped, 0 failures** in debug and release, zero warnings. Full writeup in `docs/pass17-nov22.md`.
+
 ## 2026-11-22 — pass 16: a tick when a file lands
 
 A feel pass on `pass15/plan-2026-11-22` (branch `pass16/plan-2026-11-22`): every drop surface now answers the catch with a light `.alignment` trackpad tap — files landing on Clips, the open island, the closed notch, or a basket (folders included). The tick fires when files actually land, gated by the existing **Haptic feedback** setting; the island-open pop moved onto the same shared `DroppyHaptics` helper.
