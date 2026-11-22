@@ -130,6 +130,11 @@ enum LapBoard {
         // Never more than the uncut lap had.
         agent = min(agent, lap.agentSeconds)
         let committed = steps.filter { $0.kind == .committed }.count
+        // `lap.commits` runs in the same chronological order as the
+        // `.committed` steps, so the hashes a slice keeps are the ones after
+        // the commits the cut removed — not always the first N.
+        let skipped = lap.steps.filter { $0.kind == .committed && $0.date < from }.count
+        let kept = Array(lap.commits.dropFirst(skipped).prefix(committed))
         var sliced = lap
         sliced.startedAt = from
         sliced.endedAt = to
@@ -137,7 +142,7 @@ enum LapBoard {
         sliced.handsOnSeconds = nil
         sliced.stepIns = steps.filter(\.isStepIn).count
         sliced.steps = steps
-        sliced.commits = Array(lap.commits.prefix(committed)) + Array(repeating: "", count: max(0, committed - lap.commits.count))
+        sliced.commits = kept + Array(repeating: "", count: max(0, committed - kept.count))
         return sliced
     }
 }
