@@ -80,6 +80,11 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
+    /// Words the sidebar search matches against. The raw English list is the
+    /// catalog key; `localizedKeywords` is what the search compares, so a
+    /// pt-PT word like "háptico" finds its pane, not only its title.
+    var localizedKeywords: String { L10n.s(keywords) }
+
     /// Words the sidebar search matches against.
     var keywords: String {
         switch self {
@@ -93,7 +98,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
         case .clipboard: "locations appearance layout type filters titles source animation tags favorite auto-focus history limit entries pinned duplicates import privacy passwords excluded"
         case .lockScreen: "high alert artwork now playing edge sliders volume brightness screensaver awake widget backgrounds timer status"
         case .shortcuts: "shelf basket clipboard keyboard shortcuts"
-        case .liveActivities: "volume brightness battery file tray caps lock recording airpods headphones internet vpn wi-fi drives agents external displays physical notch fullscreen media meetings call controls"
+        case .liveActivities: "volume brightness battery caps lock recording airpods headphones internet vpn wi-fi drives agents external displays physical notch fullscreen media meetings call controls"
         case .about: "version update channel privacy tracking data troubleshooting export import reset changelog introduction"
         case .audioControl: "volumes paused apps system sounds curve reset"
         case .converter: "files convert"
@@ -161,9 +166,17 @@ final class SettingsModel: ObservableObject {
     }
 
     func matches(_ row: SettingsRoute) -> Bool {
-        let query = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let query = Self.folded(search.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !query.isEmpty else { return true }
-        return row.title.lowercased().contains(query) || row.keywords.contains(query)
+        return Self.folded(row.title).contains(query)
+            || Self.folded(L10n.s(row.title)).contains(query)
+            || Self.folded(row.localizedKeywords).contains(query)
+    }
+
+    /// Search folds case and diacritics on both sides, so "haptico" still
+    /// finds "háptico" in either language.
+    private static func folded(_ string: String) -> String {
+        string.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
     }
 }
 
