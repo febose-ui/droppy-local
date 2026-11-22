@@ -222,6 +222,36 @@ final class AgentStoreReaderTests: XCTestCase {
         XCTAssertEqual(session.task, "Working in app", "a NULL title falls back to the project")
     }
 
+    func testDevinRecycledPidIsNotTheSession() throws {
+        let now = Date()
+        let sec = { (ago: TimeInterval) in Int64(now.addingTimeInterval(-ago).timeIntervalSince1970) }
+        let (home, database) = try devinFixture("""
+        INSERT INTO sessions (id, working_directory, backend_type, model, agent_mode, created_at, last_activity_at, title, hidden) VALUES
+          ('zombie-owl', '/Users/me/app', 'windsurf', 'swe-2-max', 'bypass', \(sec(3600)), \(sec(30)), 'Came back to life', 0),
+          ('real-fox', '/Users/me/app', 'windsurf', 'swe-2-max', 'bypass', \(sec(3600)), \(sec(30)), 'Still here', 0),
+          ('mystery-bat', '/Users/me/app', 'windsurf', 'swe-2-max', 'bypass', \(sec(3600)), \(sec(30)), 'Unreadable start', 0);
+        """)
+        try lock("zombie-owl", pid: 7777, home: home)
+        try lock("real-fox", pid: 8888, home: home)
+        try lock("mystery-bat", pid: 9999, home: home)
+        let lockTime = { (id: String) in
+            (try? DevinAgentReader.locksDirectory(home: home).appendingPathComponent("\(id).lock")
+                .resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? now
+        }
+        let rows = SQLiteJSON.rows(database, DevinAgentReader.query(since: now.addingTimeInterval(-900)))
+        let sessions = DevinAgentReader.sessions(rows: rows, now: now, doneFor: 900, home: home,
+            isAlive: { [7777, 8888, 9999].contains($0) },
+            procStarted: { pid in
+                // 7777: an unrelated process started an hour after the lock was
+                // written — a recycled pid. 8888: the session's real owner,
+                // started with the lock. 9999: start time unreadable —
+                // liveness alone must decide, so it stays.
+                pid == 7777 ? lockTime("zombie-owl").addingTimeInterval(3600) : (pid == 8888 ? lockTime("real-fox") : nil)
+            })
+        XCTAssertEqual(Set(sessions.map(\.id)), ["devin-real-fox", "devin-mystery-bat"],
+                       "a live process that recycled the dead owner's pid isn't the session")
+    }
+
     func testDevinLockPidRejectsBadIdsAndWords() throws {
         let home = root.appendingPathComponent("locks-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: DevinAgentReader.locksDirectory(home: home), withIntermediateDirectories: true)

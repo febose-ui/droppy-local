@@ -47,14 +47,22 @@ enum DevinAgentReader {
         doneFor: TimeInterval,
         home: URL,
         isAlive: (Int32) -> Bool,
+        procStarted: (Int32) -> Date? = { _ in nil },
         fileManager: FileManager = .default
     ) -> [AgentSession] {
         rows.compactMap { row in
             guard let id = row["id"] as? String,
                   let updatedSeconds = number(row["updated"]) else { return nil }
             let updated = Date(timeIntervalSince1970: updatedSeconds)
-            guard let pid = lockPID(session: id, home: home, fileManager: fileManager),
-                  isAlive(pid) else { return nil }
+            guard let lock = self.lock(session: id, home: home, fileManager: fileManager),
+                  isAlive(lock.pid) else { return nil }
+            // Locks outlive their processes, and macOS recycles pid numbers. A
+            // process that started well after the lock was written is a
+            // different program wearing the dead owner's number — not the
+            // session. (Nil means the start time couldn't be read: liveness
+            // alone still decides, matching the other readers.)
+            if let started = procStarted(lock.pid), started.timeIntervalSince(lock.modified) > 60 { return nil }
+            let pid = lock.pid
             let liveKey = row["live"] as? String
             let isWorking = liveKey != nil
             if !isWorking, now.timeIntervalSince(updated) >= doneFor { return nil }
@@ -84,14 +92,21 @@ enum DevinAgentReader {
     /// The pid a live session's lock holds, or nil when the session is closed
     /// (the CLI removes the file) or the lock can't be read.
     static func lockPID(session id: String, home: URL, fileManager: FileManager = .default) -> Int32? {
+        lock(session: id, home: home, fileManager: fileManager)?.pid
+    }
+
+    /// The lock's pid and last-write time, used to tell the real owner from a
+    /// recycled pid.
+    static func lock(session id: String, home: URL, fileManager: FileManager = .default) -> (pid: Int32, modified: Date)? {
         // Session ids are CLI-assigned codenames ("accurate-sprite"); stay on
         // the filename so a hostile id can't escape the locks directory.
         guard !id.isEmpty, !id.contains("/"), !id.contains("..") else { return nil }
-        let path = locksDirectory(home: home).appendingPathComponent("\(id).lock").path
-        guard let data = fileManager.contents(atPath: path),
+        let url = locksDirectory(home: home).appendingPathComponent("\(id).lock")
+        guard let data = fileManager.contents(atPath: url.path),
               let text = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
               let pid = Int32(text), pid > 0 else { return nil }
-        return pid
+        let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+        return (pid, modified)
     }
 
     /// "tool:exec:0#b1f7b4" → "Running a command"; "text:…" → "Writing a reply".

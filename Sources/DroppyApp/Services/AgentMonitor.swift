@@ -307,7 +307,7 @@ actor AgentActivityReader {
         /// quiet; also widens the query horizon so an open turn isn't missed.
         let staleAfter: TimeInterval
         let query: (_ since: Date) -> String
-        let sessions: (_ rows: [[String: Any]], _ now: Date, _ doneFor: TimeInterval, _ home: URL, _ isAlive: @Sendable (Int32) -> Bool) -> [AgentSession]
+        let sessions: (_ rows: [[String: Any]], _ now: Date, _ doneFor: TimeInterval, _ home: URL, _ isAlive: @Sendable (Int32) -> Bool, _ procStarted: @Sendable (Int32) -> Date?) -> [AgentSession]
     }
 
     private static let storeProviders: [AgentSession.Tool: StoreProvider] = [
@@ -315,19 +315,19 @@ actor AgentActivityReader {
             database: OpenCodeReader.database,
             staleAfter: OpenCodeReader.staleAfter,
             query: OpenCodeReader.query,
-            sessions: { rows, now, doneFor, _, _ in OpenCodeReader.sessions(rows: rows, now: now, doneFor: doneFor) }),
+            sessions: { rows, now, doneFor, _, _, _ in OpenCodeReader.sessions(rows: rows, now: now, doneFor: doneFor) }),
         .antigravity: StoreProvider(
             database: AntigravityReader.database,
             staleAfter: AntigravityReader.staleAfter,
             query: AntigravityReader.query,
-            sessions: { rows, now, doneFor, _, _ in AntigravityReader.sessions(rows: rows, now: now, doneFor: doneFor) }),
+            sessions: { rows, now, doneFor, _, _, _ in AntigravityReader.sessions(rows: rows, now: now, doneFor: doneFor) }),
         .devin: StoreProvider(
             database: DevinAgentReader.database,
             // Lock pids and live rows are hard signals; no stale timeout.
             staleAfter: 15 * 60,
             query: DevinAgentReader.query,
-            sessions: { rows, now, doneFor, home, isAlive in
-                DevinAgentReader.sessions(rows: rows, now: now, doneFor: doneFor, home: home, isAlive: isAlive)
+            sessions: { rows, now, doneFor, home, isAlive, procStarted in
+                DevinAgentReader.sessions(rows: rows, now: now, doneFor: doneFor, home: home, isAlive: isAlive, procStarted: procStarted)
             }),
     ]
 
@@ -346,7 +346,16 @@ actor AgentActivityReader {
             rows = SQLiteJSON.rows(database, provider.query(since))
             storeCache[tool] = (stamp, rows, now)
         }
-        return provider.sessions(rows, now, Self.codexQuietLimit, home, isAlive)
+        return provider.sessions(rows, now, Self.codexQuietLimit, home, isAlive, Self.processStarted)
+    }
+
+    /// When a process began, or nil when it can't be read. A provider with
+    /// pid-keyed liveness (Devin's lock files) uses this to tell the session's
+    /// real owner from a process that recycled the dead owner's pid number.
+    private static let processStarted: @Sendable (Int32) -> Date? = { pid in
+        var info = proc_bsdinfo()
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0 else { return nil }
+        return Date(timeIntervalSince1970: TimeInterval(info.pbi_start_tvsec) + TimeInterval(info.pbi_start_tvusec) / 1_000_000)
     }
 
     /// A T3 run and its provider rollout are one logical agent. Only dedupe
