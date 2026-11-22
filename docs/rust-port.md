@@ -64,11 +64,37 @@ the AppKit shell, then view-by-view with parity checks per surface.
   rename arrows, quoting) with injectable `dirty`/`resolve`, first-seen agent
   order preserved like NSOrderedSet.
 
-Coverage: 18 tests green (`tests/engine.rs` 4, `tests/services.rs` 14),
-zero warnings. Still queued in the loop: Claude/Codex transcript-tail
-readers, process scanner, Grok psql reader, ClipboardService/clip model,
-`ShelfTrayStore` baskets, timetable/revision/study sqlite readers,
-`SettingsTransfer`, then UI surfaces per the table below.
+Coverage: 30 tests green (`tests/engine.rs` 4, `tests/services.rs` 14,
+`tests/tray.rs` 12), zero warnings (`cargo clippy --all-targets -D warnings`).
+
+Batch 3 — `tray.rs` (`ShelfTrayStore`, 556-line Swift → pure core):
+- `Item`/`Folder` with the old-tray decode defaults (missing `copyFailed`,
+  `pinned`, `folderID` load as false/none — `old_items_decode_with_defaults`).
+- Identity dedupe on `source ?? path` — a protected copy and its original
+  stay one entry; failed-copy placeholders never dedupe a retry
+  (`failed_placeholder_replaced_on_redrop`, `copies_keep_source_identity…`).
+- Folder drops register a pinned `folder-<uuid>` group and list sorted
+  settled files (hidden + `*.download`/`*.crdownload` excluded) — the same
+  filter `TrackedFolders.isSettled` uses.
+- Retention prune: missing files drop, pins and pinned-folder members
+  survive; `Forever`/`1 hour`/`1 week`/`1 day` mapping kept verbatim.
+- `massDragURLs` (distinct, on-disk, non-failed, store order),
+  `deliveryClearsSlot` (copy|move only), `clearAfterDelivery` keeps private
+  copies for the reader, `union`/`unionPaths`/`unionFolders` bounded at
+  `syncLimit` (200) with pin merge, `gather`/`members`/`removeFolder`,
+  `ownedCopyDirectory` (direct UUID child, no symlinks, must stat as dir).
+- All FileManager/UserDefaults IO is injected via `TrayIo` — tests run
+  entirely on an in-memory FS; the AppKit layer supplies the real seams.
+- Deferred to the AppKit surface stage (documented, not hidden): async
+  `copyFiles` off-main copying + `copyGeneration` cancellation, the
+  startup orphan sweep task, `NSItemProvider`/`NSPasteboard` accept paths,
+  `DroppyHaptics.drop()`, `ValidationRecorder`, `ObservableObject`
+  publishing.
+
+Still queued in the loop: `BasketModel`/`BasketDelivery`, `TrackedFolders`,
+`DroppyURLRouter`, Claude/Codex transcript-tail readers, process scanner,
+Grok psql reader, ClipboardService/clip model, timetable/revision/study
+sqlite readers, `SettingsTransfer`, then UI surfaces per the table below.
 - `standardizingPath` covers `~` + trailing slash, not symlink resolution.
 - `hiddenFolders` is read by the bin via `defaults` once per run; the monitor
   in-app would read the plist directly.

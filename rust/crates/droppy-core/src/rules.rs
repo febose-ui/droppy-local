@@ -46,7 +46,7 @@ impl AlwaysAllowRule {
         let trimmed = command.trim();
         if trimmed.is_empty() || trimmed.chars().any(|c| Self::UNSAFE.contains(&c))
             || trimmed.contains('"') || trimmed.contains('\'') { return None }
-        Some(trimmed.split(|c| c == ' ' || c == '\t').filter(|s| !s.is_empty()).map(str::to_string).collect())
+        Some(trimmed.split(|c| [' ', '\t'].contains(&c)).filter(|s| !s.is_empty()).map(str::to_string).collect())
     }
 
     /// The rule "Always allow" would save for this request, or None.

@@ -18,6 +18,7 @@ pub mod stores;
 pub mod sys;
 pub mod t3;
 pub mod text;
+pub mod tray;
 
 pub use model::{AgentSession, ReplayKind, ReplayStep, Tool};
 
