@@ -3848,6 +3848,40 @@
         }
       }
     },
+    "Best effort, from a frontmost music tab.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best effort, from a frontmost music tab."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esforço máximo, a partir de um separador de música em primeiro plano."
+          }
+        }
+      }
+    },
+    "Best effort. Droppy reads the front tab's title and address only while that browser is frontmost, and only for the small allowlist of music sites. No playback controls, progress or artwork.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best effort. Droppy reads the front tab's title and address only while that browser is frontmost, and only for the small allowlist of music sites. No playback controls, progress or artwork."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esforço máximo. O Droppy lê o título e o endereço do separador da frente apenas enquanto esse navegador estiver em primeiro plano, e apenas para a pequena lista de sites de música permitidos. Sem controlos de reprodução, progresso ou arte do álbum."
+          }
+        }
+      }
+    },
     "Black": {
       "extractionState": "manual",
       "localizations": {
@@ -4131,6 +4165,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trazer o separador de terminal para a frente"
+          }
+        }
+      }
+    },
+    "Browser playback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browser playback"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprodução no navegador"
+          }
+        }
+      }
+    },
+    "Browser tabs don't share what's next": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browser tabs don't share what's next"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os separadores do navegador não partilham o que vem a seguir"
           }
         }
       }
@@ -6023,6 +6091,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mais tarde — a Tradução no dispositivo precisa do macOS 15."
+          }
+        }
+      }
+    },
+    "Coming later — this droplet isn't in this build. Browser playback is best effort: a music tab's title in Safari or Brave when you turn it on.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coming later — this droplet isn't in this build. Browser playback is best effort: a music tab's title in Safari or Brave when you turn it on."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais tarde — este droplet não existe nesta compilação. A reprodução no navegador é de esforço máximo: o título de um separador de música no Safari ou Brave quando a ativas."
           }
         }
       }
@@ -16738,6 +16823,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ler um ficheiro à sua escolha. Nada é escrito na outra app."
+          }
+        }
+      }
+    },
+    "Read a music tab's title in Safari or Brave": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read a music tab's title in Safari or Brave"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lê o título de um separador de música no Safari ou Brave"
           }
         }
       }
