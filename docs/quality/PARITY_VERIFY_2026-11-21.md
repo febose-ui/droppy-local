@@ -308,3 +308,37 @@ gated Translation, full extraction). Still honestly blocked: keyboard-brightness
 HUD (no public API), YouTube Music browser metadata, Spotify true queue,
 hosted share links, lock-screen widgets (private SkyLight), PROLED (no
 hardware), signing/notarization (Developer ID), paid droplets (owner scope).
+
+---
+
+## Pass-2 final outcome (2026-11-22, merged via PR #42, `4e531e8`)
+
+**Area 13 — Localization: resolved.** All six extraction lanes merged; the
+catalog holds **1492 keys with 0 missing pt-PT values** (every view, sheet,
+menu, settings pane, shelf, share and agent surface resolves through `L10n`).
+The literal scanner test is green: remaining flagged literals were either
+wrapped, or allowlisted as SF-symbol identifiers / snapshot fixture data
+(`localization-allowlist.txt`). `LocalizationTests` 8/8.
+
+**Suite:** `swift test` debug and release each ran **729 tests, 1 skipped,
+0 failures**; release build and bundle warning-free; strict codesign clean.
+
+**Performance vs the 11-20 baseline:** island-open p95 (50 scripted opens,
+real `performShortcut` path) **0.46 ms opened / 3.04 ms committed** vs
+baseline 11.66 / 25.68 ms — a large improvement, no regression. Pulse e2e
+keystroke→first-results p95 measured at 110.7 ms including the honest 80 ms
+pointer dwell (5.7 ms with dwell bypassed); query p95 1.4–2.6 ms on fixtures.
+Controlled idle on a clean launch (`idle-controlled-after-2`): **0.021 % CPU,
+6.0 wakeups/s, 29 MiB footprint** — at or below the before-1 baseline
+(0.031 %, 19.1/s). A first run looked regressed (0.36 %, 83/s); sampling
+traced it to the pre-existing breathing `AgentOrb` animating while the
+measurement session itself counted as a running T3 agent — ambient state,
+not pass-2 code; re-measured clean.
+
+**Install:** `build/Droppy Local.app` → `/Applications/Droppy Local.app`;
+binary sha256 matches the build; signature strict-clean; prior release backed
+up at `backups/Droppy Local.backup-20261122-0130.app`. Island review on the
+installed binary ran the real panel through open/close/reopen/page-switch.
+Real user preferences (clipboard, homework, basket, notes, migration flags)
+loaded intact. Owner-only checks remain: physical drag, real hotkeys,
+VoiceOver, permission prompts.
