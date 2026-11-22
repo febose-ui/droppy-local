@@ -36,6 +36,7 @@
 | --- | --- | --- | --- |
 | Lead + 5 Hy4 Flash subagents (`opencode-go/hy4-flash-free`) | 2026-11-21 | All areas 1–14; see `docs/PARITY_PLAN_2026-11-21.md` | Commercial-parity program. Subagents write code+tests only in worktrees with disjoint files; lead reviews, builds/tests sequentially, commits, opens one PR per area, installs every 3 areas. Board updated after each merge. |
 | Devin (lead, T3 thread) + 5 Hy4 Flash delegates | 2026-11-21 22:58 | `docs/quality/**`, `docs/PARITY_PLAN_2026-11-21.md`, `Resources/Localizable.xcstrings`, `Services/Droplets/TextCapture.swift` + capture views, i18n extraction across `Views/**`/`Services/**` (delegates own disjoint lists), `scripts/`, `/Applications/Droppy Local.app` | Post-parity pass: verify 14 areas, finish localization pt-PT + marquee, perf regression check, re-ship release. Delegates write in worktrees; lead merges, runs all builds/tests, installs. |
+| Devin (pass 6, worktree `/Users/ops/droppy-pass6`) | 2026-11-22 13:50 | `Sources/DroppyApp/Services/Notes/NotesDatabase.swift`, `Sources/DroppyApp/Services/Transform/ArchiveService.swift`, matching files under `Tests/DroppyAppTests/`, `docs/pass6-nov22.md`, `CHANGELOG.md`, `.agents/board.md` | Pass 6 daily-use regression on the pass 5 tree (branch `pass6/plan-2026-11-22`): baseline re-verified 784/1/0 debug+release, island committed p95 A/B'd vs pass-2 baseline (host noise, not a real regression), hunt in Pulse/Clips/Notes/Homework/Capture/Transform/media/settings-transfer/island-idle. Solo, no subagents. |
 
 ## Step 2 feature plan (2026-11-18, written before implementation)
 
@@ -49,6 +50,15 @@
 Each feature: its own branch off main, one PR, regression tests, lead-run debug+release suites. The dead/half-done-page item from the brief's example list was already satisfied on 2026-11-17 (Lock screen, Audio Control and Wi-Fi read "Coming later" with honest notices, verified again in this audit's walkthrough), so it is not repeated here.
 
 ## Handoff log
+
+### 2026-11-22 — Devin: pass 6 daily-use regression on the pass 5 tree (branch `pass6/plan-2026-11-22`, worktree `/Users/ops/droppy-pass6`)
+- Baseline re-verified: 784 tests, 1 skipped, 0 failures, zero warnings in debug AND release — matches pass 5.
+- Island committed p95 investigated by A/B: pass-2 build `656ecc2` vs this tree probed back-to-back on one host — committed p50 6.36 vs 6.47 ms, p95 9.75 vs 10.60 ms; identical distributions, both far above their quiet-machine readings (3.04/3.29 ms). The bump was host noise; nothing to take back. ~10× under the 100 ms target.
+- Hunt (Pulse, Clips, Notes, Homework, Capture/Transform, media, settings transfer, island idle + Schedule/Basket/reminders sweep): **2 real bugs fixed**.
+  - `2d69d81` NotesDatabase `deinit` self-sync: a queued save retains `self`, so deinit can land on the db's own serial queue → `queue.sync` = fatal libdispatch crash. Sync removed (provably dead code). Regression test crashed the old code with SIGTRAP.
+  - `d77c1c0` `extract7zRAR` unrar branch: destpath lacked the trailing `/` unrar requires to read it as a directory (else parsed as an in-archive file mask → empty extraction). New `unrarExtractArguments` builder + test.
+- Final suites after fixes: **786 tests, 1 skipped, 0 failures** debug AND release, zero warnings. Docs: `docs/pass6-nov22.md`, `docs/CHANGELOG.md` entry.
+- Left untouched per instructions: PR #52 and #43–#51 open; `/Applications/Droppy Local.app` (pass-2 build, pid 86705) still installed/running; scratch bundles only in `/tmp`. unrar contract pinned by test (no binary on this Mac). "Coming later" unchanged.
 
 ### 2026-11-21 FINAL — parity program complete, installed and verified
 - All 14 areas merged (#23–#40) and the release installed with hash `d52a14fd751e`; prior build backed up to `backups/2026-11-21-final/`. Install milestones also at `backups/2026-11-21`, `-after-6`, `-after-9`, `-after-12`.

@@ -1,5 +1,17 @@
 # Release notes
 
+## 2026-11-22 — pass 6: daily-use regression on the pass 5 tree
+
+A solo regression + polish pass on `pass5/integration-2026-11-22` (branch `pass6/plan-2026-11-22`). Baseline re-verified, the island committed-p95 bump disproved, and two real defects fixed, each with a regression test.
+
+- **Notes crash on release**: `NotesDatabase.deinit` synced on its own serial queue, but a queued save block retains the database — so dropping the last external reference mid-write ran deinit *on* that queue and libdispatch killed the process on the self-sync. The sync was dead code; the handle now closes directly. Pinned by a test that crashed the suite (SIGTRAP) on the old code.
+- **RAR extraction produced nothing**: `unrar x archive dest` was invoked without a trailing path separator, so unrar read `dest` as an in-archive file mask and extracted an empty folder. The destination now goes through a named argument builder ending in `/`, pinned by a test.
+- **Committed p95 re-check**: probing the pass-2 baseline and this tree back-to-back on one host gave identical distributions (p50 6.36 vs 6.47 ms), both far above their quiet-machine readings — the 3.04 → 3.29 ms bump was host noise. Committed p95 stays ~10× under the 100 ms target.
+
+Areas swept clean: Pulse launcher, Clips, Notes, Homework, Capture/Transform routing, media controls and browser fallback, settings transfer, island idle/pointer/NapGate, Schedule, Basket, tracked folders, live-activity ordering.
+
+Verification: **786 tests, 1 skipped, 0 failures** in debug and release, zero warnings. Full writeup in `docs/pass6-nov22.md`.
+
 ## 2026-11-22 — pass 5: integrated pass 3 + pass 4 (one reviewable PR)
 
 Passes 3 and 4 merged onto pass-2 `main` (`656ecc2`) as `pass5/integration-2026-11-22`: all of pass 3's 16 fixes + browser playback and all of pass 4's Basket delivery, MCP serial writes, inclusive pointer tests, CSV parser and Settings work, in one tree — plus two new integration-hunt fixes.
