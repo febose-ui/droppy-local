@@ -185,10 +185,24 @@ fn bounded_rtf_halves_until_it_fits() {
 
 // MARK: - WindowPickerFilter + CaptureNaming
 
-fn win(id: u32, f: (f64, f64, f64, f64), pid: i32, layer: i32, on_screen: bool) -> capture::CaptureWindow {
+fn win(
+    id: u32,
+    f: (f64, f64, f64, f64),
+    pid: i32,
+    layer: i32,
+    on_screen: bool,
+) -> capture::CaptureWindow {
     capture::CaptureWindow {
-        id, owner_pid: pid, layer, on_screen,
-        frame: capture::Rect { x: f.0, y: f.1, w: f.2, h: f.3 },
+        id,
+        owner_pid: pid,
+        layer,
+        on_screen,
+        frame: capture::Rect {
+            x: f.0,
+            y: f.1,
+            w: f.2,
+            h: f.3,
+        },
     }
 }
 

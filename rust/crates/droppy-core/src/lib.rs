@@ -17,6 +17,7 @@ pub mod importers;
 pub mod lapboard;
 pub mod meetings;
 pub mod model;
+pub mod notedates;
 pub mod overlap;
 pub mod richtext;
 pub mod rules;

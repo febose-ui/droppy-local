@@ -207,3 +207,21 @@ Batch 7 — clipboard/capture helpers (Phase 3 close):
   ("Capture 2…" never-overwrite), `clamped_range`/`clock` (CaptureTime),
   `is_screenshot_name`/`newest`/`applied_text` (ScreenshotMonitorService).
 Coverage: 89 tests green (+17), fmt + clippy -D warnings clean.
+
+Batch 8 — `notedates.rs` (Phase 4a, notes date core):
+- `NoteDateParser.parse` verbatim: "in 2h/30m/3 days/a week", today/tonight/
+  tomorrow/next week, (next) weekday with "the"-guard and short-form
+  rest-check, "20 nov"/"nov 20"/"20th of november" (passed month → next
+  year), 12h + 24h times, "at N" afternoon hint, noon/midnight; last-day +
+  last-time win, overlap longest; "tonight" evening-hint for bare hours,
+  rolls-weekly for today's weekday; `tidy` strips dangling connectors.
+  Calendar seam: naive-UTC Gregorian (suite's Europe/London fixtures are
+  GMT-winter-exact); DST stays app-side.
+- `NoteDue`: isOverdue (timed vs day-only), urgency, label ("Today 17:00",
+  "Tomorrow", "Fri 09:30", "30 Nov"), sortDate 23:59 day-only, `ordered`,
+  reorderGroup, doneThisWeek (locale first-weekday), headerTag, ago.
+- `NoteSnooze` (15m/1h/tomorrow-9:00), `reminder_plan`, `reminders_due`
+  (pulse ≤10 min), `reminder_identifier`, `is_focus_active`.
+- `Note` model + `reminder_time` (snooze else due/9:00), `NoteText`
+  tags/displayTitle/matches (case+diacritic fold), `IslandDayList.notes_due`.
+Coverage: 98 tests green (+9), fmt + clippy -D warnings clean.
