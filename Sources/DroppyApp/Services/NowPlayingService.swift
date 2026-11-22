@@ -39,6 +39,8 @@ final class NowPlayingService: ObservableObject {
     /// above is kept verbatim; this carries the honest explanation (e.g. that
     /// Spotify's real queue needs the account-free Web API this build omits).
     @Published private(set) var queueDetail: String?
+    /// Set only for a browser tab: how the title was read and how sure we are.
+    @Published private(set) var browserDetail: String?
     @Published private(set) var upNextArtwork: [Int: NSImage] = [:]
     private var queueRevision = 0
 
@@ -57,10 +59,13 @@ final class NowPlayingService: ObservableObject {
     private let resultExecutor: ResultExecutor?
     private let scriptExecutor: ScriptExecutor?
     private let playersProvider: (() -> [String])?
+    /// Lowest-priority source: a frontmost music tab. Nil in isolated runs.
+    private let browserSource: BrowserNowPlaying?
     private let automaticallyPoll: Bool
 
-    init(automaticallyPoll: Bool = true, playerProvider: (() -> String?)? = nil, playersProvider: (() -> [String])? = nil, scriptExecutor: ScriptExecutor? = nil, resultExecutor: ResultExecutor? = nil) {
+    init(automaticallyPoll: Bool = true, playerProvider: (() -> String?)? = nil, playersProvider: (() -> [String])? = nil, scriptExecutor: ScriptExecutor? = nil, resultExecutor: ResultExecutor? = nil, browserSource: BrowserNowPlaying? = nil) {
         self.automaticallyPoll = automaticallyPoll
+        self.browserSource = browserSource ?? (AppRuntime.isIsolated ? nil : BrowserNowPlaying.shared)
         if let playersProvider {
             self.playersProvider = playersProvider
         } else if let playerProvider {
@@ -142,13 +147,22 @@ final class NowPlayingService: ObservableObject {
 
     private func adjustPolling() {
         guard automaticallyPoll else { return }
-        guard source != nil else {
-            timer?.invalidate()
-            timer = nil
-            scheduledPollInterval = nil
+        guard let source else {
+            // Nothing playing, but a browser tab can start at any time and has
+            // no change notification. Keep a slow tick only while opted in.
+            if browserSource?.isEnabled == true {
+                if scheduledPollInterval != 5 { schedule(5) }
+            } else {
+                timer?.invalidate()
+                timer = nil
+                scheduledPollInterval = nil
+            }
             return
         }
-        let next = Self.pollInterval(hasSource: source != nil, isPlaying: isPlaying, watched: !watchers.isEmpty)
+        var next = Self.pollInterval(hasSource: true, isPlaying: isPlaying, watched: !watchers.isEmpty)
+        // Tab titles change without a distribution notification, so poll a
+        // browser source a little faster than a paused Music/Spotify player.
+        if BrowserNowPlaying.isBrowserSource(source) { next = 5 }
         if scheduledPollInterval.map({ abs(next - $0) > 0.1 }) ?? true {
             schedule(next)
         }
@@ -161,7 +175,11 @@ final class NowPlayingService: ObservableObject {
     /// The icon of the app that is playing, cached per source.
     func sourceIcon(for source: String) -> NSImage? {
         if let cached = appIconCache[source] { return cached }
-        let bundleID = source == "Spotify" ? "com.spotify.client" : "com.apple.Music"
+        let bundleID: String
+        if source == "Spotify" { bundleID = "com.spotify.client" }
+        else if source == "Music" { bundleID = "com.apple.Music" }
+        else if let browser = BrowserRegistry.target(forDisplayName: source) { bundleID = browser.bundleID }
+        else { return nil }
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
             return nil
         }
@@ -181,7 +199,7 @@ final class NowPlayingService: ObservableObject {
     func previous() { send("previous track") }
 
     func setVolume(_ fraction: Double) {
-        guard let app = source, fraction.isFinite else { return }
+        guard let app = source, fraction.isFinite, Self.isTransportable(app) else { return }
         volume = min(1, max(0, fraction))
         let target = Int((volume * 100).rounded())
         volumeUpdateTask?.cancel()
@@ -206,7 +224,7 @@ final class NowPlayingService: ObservableObject {
     }
 
     func seek(toFraction fraction: Double) {
-        guard let app = source, duration > 0, fraction.isFinite else { return }
+        guard let app = source, duration > 0, fraction.isFinite, Self.isTransportable(app) else { return }
         commandRevision += 1
         let target = duration * min(1, max(0, fraction))
         run("tell application \"\(app)\" to set player position to \(target)") { [weak self] in self?.refresh() }
@@ -334,8 +352,14 @@ final class NowPlayingService: ObservableObject {
         setQueue(tracks, note: note)
     }
 
+    /// Only Music and Spotify accept our transport AppleScript. A browser tab
+    /// is read-only, so never send it a player command.
+    private static func isTransportable(_ app: String) -> Bool {
+        app == "Music" || app == "Spotify"
+    }
+
     private func send(_ command: String) {
-        guard let app = source else { return }
+        guard let app = source, Self.isTransportable(app) else { return }
         commandRevision += 1
         run("tell application \"\(app)\" to \(command)") { [weak self] in
             Task { @MainActor in
@@ -348,14 +372,14 @@ final class NowPlayingService: ObservableObject {
     func refresh() {
         guard !inFlight else { refreshPending = true; return }
         defer { adjustPolling() }
+        let revision = commandRevision
         let running = runningPlayers()
         guard !running.isEmpty else {
-            clearTrack(source: nil)
+            resolveFallback(revision: revision)
             return
         }
 
         inFlight = true
-        let revision = commandRevision
         // Ask the app we're already showing first, so a paused source stays put,
         // but switch when another running player is the one actually playing.
         var ordered = running
@@ -430,6 +454,7 @@ final class NowPlayingService: ObservableObject {
         let duration = app == "Spotify" ? rawDuration / 1000 : rawDuration
         if self.duration != duration { self.duration = duration }
         if errorMessage != nil { errorMessage = nil }
+        if browserDetail != nil { browserDetail = nil }
 
         let key = "\(app)|\(parts[0])|\(parts[1])"
         if key != artworkKey {
@@ -457,10 +482,61 @@ final class NowPlayingService: ObservableObject {
         if duration != 0 { duration = 0 }
         if artwork != nil { updateArtwork(nil) }
         artworkKey = nil
+        if browserDetail != nil { browserDetail = nil }
         if source == nil {
             if errorMessage != nil { errorMessage = nil }
             if scriptFailure != nil { scriptFailure = nil }
         }
+    }
+
+    /// Music/Spotify are always preferred: while either is running it owns the
+    /// source, stopped or not. Only when neither is running do we ask the
+    /// (opt-in, frontmost-only) browser source, and if that has nothing we
+    /// clear the card as before.
+    private func resolveFallback(revision: Int) {
+        guard let browserSource else {
+            clearTrack(source: nil)
+            return
+        }
+        inFlight = true
+        browserSource.probe { [weak self] candidate in
+            guard let self else { return }
+            self.inFlight = false
+            defer {
+                self.adjustPolling()
+                if self.refreshPending {
+                    self.refreshPending = false
+                    self.refresh()
+                }
+            }
+            guard revision == self.commandRevision else {
+                self.refreshPending = true
+                return
+            }
+            guard let candidate else {
+                self.clearTrack(source: nil)
+                return
+            }
+            self.applyBrowser(candidate)
+        }
+    }
+
+    private func applyBrowser(_ candidate: BrowserMetadataParser.Candidate) {
+        if source != candidate.source { source = candidate.source }
+        if trackName != candidate.title { trackName = candidate.title }
+        if artistName != candidate.artist { artistName = candidate.artist }
+        // A tab title cannot tell us play/pause, position, duration or volume.
+        if isPlaying { isPlaying = false }
+        if elapsed != 0 { elapsed = 0 }
+        if duration != 0 { duration = 0 }
+        artworkKey = nil
+        updateArtwork(nil)
+        if errorMessage != nil { errorMessage = nil }
+        if scriptFailure != nil { scriptFailure = nil }
+        let detail = BrowserMetadataParser.detail(for: candidate)
+        if browserDetail != detail { browserDetail = detail }
+        setQueue([], note: L10n.s("Browser tabs don't share what's next"),
+                 detail: MediaSourceSupport.genericQueueDetail)
     }
 
     private func updateArtwork(_ image: NSImage?) {

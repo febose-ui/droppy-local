@@ -54,7 +54,7 @@ struct AboutPane: View {
                         UserDefaults.droppy.removeObject(forKey: "settings.shelf.size")
                         model.show(L10n.s("Panel size reset"))
                     }
-                    SButtonRow(title: L10n.s("Hard reset"), help: L10n.s("Put every setting in this window back to its default."), button: L10n.s("Reset…")) { confirmReset = true }
+                    SButtonRow(title: L10n.s("Hard reset"), help: L10n.s("Put the preferences in this window back to their defaults. Accent, surface and menu icon are kept."), button: L10n.s("Reset…")) { confirmReset = true }
                 }
             }
             SCard {
@@ -66,13 +66,13 @@ struct AboutPane: View {
                 .foregroundStyle(SettingsMetrics.secondary)
                 .padding(.leading, 10)
         }
-        .confirmationDialog(L10n.s("Reset every setting in this window?"), isPresented: $confirmReset) {
+        .confirmationDialog(L10n.s("Reset the preferences in this window?"), isPresented: $confirmReset) {
             Button(L10n.s("Reset"), role: .destructive) {
                 SettingsTransfer.reset()
                 model.show(L10n.s("Settings reset"))
             }
         } message: {
-            Text(L10n.s("Your notes, homework and clipboard history are not affected."))
+            Text(L10n.s("Accent, surface and menu icon stay as they are — so do launch at login, sound and the other app-level choices. Your notes, homework and clipboard history are not affected."))
         }
     }
 
@@ -119,26 +119,56 @@ enum SettingsTransfer {
     static let exportMarkerKey = "settings.export.version"
     private static let exportMarkerValue = 1
 
+    /// JSON has no Data type, but real settings do: the Home layout, launcher
+    /// snippets and the Obsidian vault bookmark are all `Data` preferences.
+    /// A wrapper keeps those bytes intact instead of failing the whole export.
+    static let dataWrapperKey = "$droppy.data.v1"
+
     static func currentValues(in defaults: UserDefaults = .droppy) -> [String: Any] {
         defaults.dictionaryRepresentation().filter { $0.key.hasPrefix("settings.") }
     }
 
+    private static func wrapped(_ value: Any) -> Any {
+        guard let data = value as? Data else { return value }
+        return [dataWrapperKey: data.base64EncodedString()]
+    }
+
+    private static func unwrapped(_ value: Any) throws -> Any {
+        guard let object = value as? [String: Any], object.keys.contains(dataWrapperKey) else { return value }
+        guard object.count == 1, let encoded = object[dataWrapperKey] as? String,
+              let data = Data(base64Encoded: encoded) else { throw Failure.notSettings }
+        return data
+    }
+
     static func export(to url: URL, defaults: UserDefaults = .droppy) throws {
-        var values = currentValues(in: defaults)
+        var values = currentValues(in: defaults).mapValues(wrapped)
         values[Self.exportMarkerKey] = Self.exportMarkerValue
         let data = try JSONSerialization.data(withJSONObject: values, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: url, options: .atomic)
     }
 
-    static func importSettings(from url: URL, defaults: UserDefaults = .droppy) throws {
+    /// `applyLanguage` re-applies an imported `settings.language` immediately;
+    /// inject a recorder in tests — a test-domain import has no live locale to
+    /// retarget, so the seam exists instead of a `.droppy`-only call.
+    static func importSettings(from url: URL, defaults: UserDefaults = .droppy,
+                               applyLanguage: ((String) -> Void)? = nil) throws {
         let data = try Data(contentsOf: url)
         guard let values = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Failure.notSettings }
         let settings = values.filter { $0.key.hasPrefix("settings.") }
-        // Validate the entire payload before changing a single preference.
+        // Decode and validate the entire payload before changing a preference,
+        // so a corrupt wrapper or JSON null never leaves a half-import.
         // JSON null is not a UserDefaults property-list value.
-        guard !settings.isEmpty,
-              PropertyListSerialization.propertyList(settings, isValidFor: .binary) else { throw Failure.notSettings }
-        for (key, value) in settings where key != Self.exportMarkerKey { defaults.set(value, forKey: key) }
+        let decoded = try settings.mapValues(unwrapped)
+        guard !decoded.isEmpty,
+              PropertyListSerialization.propertyList(decoded, isValidFor: .binary) else { throw Failure.notSettings }
+        for (key, value) in decoded where key != Self.exportMarkerKey { defaults.set(value, forKey: key) }
+        // An imported language applies now, not on the next launch — the
+        // picker's own write path is the only place `overrideLocale` updates.
+        if let code = defaults.string(forKey: SettingsKey.language),
+           decoded.keys.contains(SettingsKey.language) {
+            if let applyLanguage { applyLanguage(code) }
+            else if defaults === UserDefaults.droppy { L10n.applyOverride(code) }
+        }
     }
 
     static func reset(in defaults: UserDefaults = .droppy) {

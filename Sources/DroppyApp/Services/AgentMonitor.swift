@@ -13,9 +13,10 @@ struct AgentSession: Identifiable, Equatable, Sendable {
         case copilot = "Copilot CLI"
         case opencode = "OpenCode"
         case antigravity = "Antigravity"
+        case devin = "Devin"
 
         /// Seen from outside only: no hook, so no approve or steer.
-        var isObserveOnly: Bool { [.gemini, .cursor, .copilot, .opencode, .antigravity].contains(self) }
+        var isObserveOnly: Bool { [.gemini, .cursor, .copilot, .opencode, .antigravity, .devin].contains(self) }
 
         var idPrefix: String {
             switch self {
@@ -28,6 +29,7 @@ struct AgentSession: Identifiable, Equatable, Sendable {
             case .copilot: "copilot"
             case .opencode: "opencode"
             case .antigravity: "antigravity"
+            case .devin: "devin"
             }
         }
     }
@@ -261,8 +263,14 @@ actor AgentActivityReader {
     private let home: URL
     private let isAlive: @Sendable (Int32) -> Bool
     private var cache: [URL: (modified: Date, digest: Digest)] = [:]
-    private var t3Cache: (modified: Date, walModified: Date?, runs: [T3Run])?
-    private var storeCache: [AgentSession.Tool: (stamp: Date, rows: [[String: Any]], readAt: Date)] = [:]
+    /// Provider reads run in parallel; their caches still need one owner.
+    /// Boxed in a class so `nonisolated` readers can share it under its lock.
+    private final class StoreCaches: @unchecked Sendable {
+        let lock = NSLock()
+        var stores: [AgentSession.Tool: (stamp: Date, rows: [[String: Any]], readAt: Date)] = [:]
+        var t3: (modified: Date, walModified: Date?, runs: [T3Run])?
+    }
+    private let caches = StoreCaches()
 
     init(
         home: URL = AppRuntime.home,
@@ -287,32 +295,94 @@ actor AgentActivityReader {
         if !AppRuntime.isIsolated, home == AppRuntime.home, !tools.isDisjoint(with: [.gemini, .cursor, .copilot]) {
             observed = processScanner.sessions(from: ProcessAgentScanner.liveProcesses(), now: now, tools: tools)
         }
-        let stores = (tools.contains(.opencode) ? storeSessions(.opencode, now: now) : [])
-            + (tools.contains(.antigravity) ? storeSessions(.antigravity, now: now) : [])
+        // Every store read is its own sqlite3 subprocess; reading them one
+        // after another stacks their wall time on a poll that runs every few
+        // seconds while agents are visible. Read them in parallel — the
+        // subprocess is the slow part, not the row-to-session mapping.
+        let storeTools = Self.storeProviders.keys.filter(tools.contains)
+        let wantT3 = tools.contains(.t3)
+        var storeResults = [[AgentSession]](repeating: [], count: storeTools.count + (wantT3 ? 1 : 0))
+        DispatchQueue.concurrentPerform(iterations: storeResults.count) { index in
+            if index < storeTools.count {
+                storeResults[index] = storeSessions(storeTools[index], now: now)
+            } else {
+                storeResults[index] = t3Sessions(now: now)
+            }
+        }
+        let t3 = wantT3 ? storeResults.removeLast() : []
+        let stores = storeResults.flatMap { $0 }
         let hidden = LapPrivacy.hiddenFolders()
-        return Self.uniqueSessions(observed + stores + (tools.contains(.claude) ? claudeSessions() : []) + (tools.contains(.codex) ? codexSessions(now: now) : []) + (tools.contains(.t3) ? t3Sessions(now: now) : []) + grok).filter { session in session.repoPath.map { !LapPrivacy.isHidden($0, hidden: hidden) } ?? true }.sorted {
+        return Self.uniqueSessions(observed + stores + (tools.contains(.claude) ? claudeSessions() : []) + (tools.contains(.codex) ? codexSessions(now: now) : []) + t3 + grok).filter { session in session.repoPath.map { !LapPrivacy.isHidden($0, hidden: hidden) } ?? true }.sorted {
             if $0.isWorking != $1.isWorking { return $0.isWorking }
             if $0.statusSince != $1.statusSince { return $0.statusSince > $1.statusSince }
             return $0.id < $1.id
         }
     }
 
-    /// OpenCode and Antigravity keep their sessions in SQLite. Re-read only when
-    /// the file (or its WAL) changes, or after a minute so "done" can expire.
-    private func storeSessions(_ tool: AgentSession.Tool, now: Date) -> [AgentSession] {
-        let database = tool == .opencode ? OpenCodeReader.database(home: home) : AntigravityReader.database(home: home)
+    /// A provider that keeps its sessions in SQLite. Recognising a new one is
+    /// an `AgentSession.Tool` case, an entry here, a visibility key, an id
+    /// prefix and an icon — nothing else in the monitor needs to know.
+    private struct StoreProvider {
+        let database: (_ home: URL) -> URL
+        /// How long a "working" mark may go stale before the session counts as
+        /// quiet; also widens the query horizon so an open turn isn't missed.
+        let staleAfter: TimeInterval
+        let query: (_ since: Date) -> String
+        let sessions: (_ rows: [[String: Any]], _ now: Date, _ doneFor: TimeInterval, _ home: URL, _ isAlive: @Sendable (Int32) -> Bool, _ procStarted: @Sendable (Int32) -> Date?) -> [AgentSession]
+    }
+
+    private static let storeProviders: [AgentSession.Tool: StoreProvider] = [
+        .opencode: StoreProvider(
+            database: OpenCodeReader.database,
+            staleAfter: OpenCodeReader.staleAfter,
+            query: OpenCodeReader.query,
+            sessions: { rows, now, doneFor, _, _, _ in OpenCodeReader.sessions(rows: rows, now: now, doneFor: doneFor) }),
+        .antigravity: StoreProvider(
+            database: AntigravityReader.database,
+            staleAfter: AntigravityReader.staleAfter,
+            query: AntigravityReader.query,
+            sessions: { rows, now, doneFor, _, _, _ in AntigravityReader.sessions(rows: rows, now: now, doneFor: doneFor) }),
+        .devin: StoreProvider(
+            database: DevinAgentReader.database,
+            // Lock pids and live rows are hard signals; no stale timeout.
+            staleAfter: 15 * 60,
+            query: DevinAgentReader.query,
+            sessions: { rows, now, doneFor, home, isAlive, procStarted in
+                DevinAgentReader.sessions(rows: rows, now: now, doneFor: doneFor, home: home, isAlive: isAlive, procStarted: procStarted)
+            }),
+    ]
+
+    /// Re-read only when the store's file (or its WAL) changes, or after a
+    /// minute so "done" can expire.
+    private nonisolated func storeSessions(_ tool: AgentSession.Tool, now: Date) -> [AgentSession] {
+        guard let provider = Self.storeProviders[tool] else { return [] }
+        let database = provider.database(home)
         guard let stamp = SQLiteJSON.stamp(database) else { return [] }
-        let since = now.addingTimeInterval(-max(Self.codexQuietLimit, OpenCodeReader.staleAfter, AntigravityReader.staleAfter))
+        let horizon = Self.storeProviders.values.reduce(Self.codexQuietLimit) { max($0, $1.staleAfter) }
+        let since = now.addingTimeInterval(-horizon)
         let rows: [[String: Any]]
-        if let cached = storeCache[tool], cached.stamp == stamp, now.timeIntervalSince(cached.readAt) < 60 {
+        caches.lock.lock()
+        let cached = caches.stores[tool]
+        caches.lock.unlock()
+        if let cached, cached.stamp == stamp, now.timeIntervalSince(cached.readAt) < 60 {
             rows = cached.rows
         } else {
-            rows = SQLiteJSON.rows(database, tool == .opencode ? OpenCodeReader.query(since: since) : AntigravityReader.query(since: since))
-            storeCache[tool] = (stamp, rows, now)
+            // Slow part outside the lock, so parallel providers don't queue.
+            rows = SQLiteJSON.rows(database, provider.query(since))
+            caches.lock.lock()
+            caches.stores[tool] = (stamp, rows, now)
+            caches.lock.unlock()
         }
-        return tool == .opencode
-            ? OpenCodeReader.sessions(rows: rows, now: now, doneFor: Self.codexQuietLimit)
-            : AntigravityReader.sessions(rows: rows, now: now, doneFor: Self.codexQuietLimit)
+        return provider.sessions(rows, now, Self.codexQuietLimit, home, isAlive, Self.processStarted)
+    }
+
+    /// When a process began, or nil when it can't be read. A provider with
+    /// pid-keyed liveness (Devin's lock files) uses this to tell the session's
+    /// real owner from a process that recycled the dead owner's pid number.
+    private static let processStarted: @Sendable (Int32) -> Date? = { pid in
+        var info = proc_bsdinfo()
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0 else { return nil }
+        return Date(timeIntervalSince1970: TimeInterval(info.pbi_start_tvsec) + TimeInterval(info.pbi_start_tvusec) / 1_000_000)
     }
 
     /// A T3 run and its provider rollout are one logical agent. Only dedupe
@@ -630,7 +700,7 @@ actor AgentActivityReader {
 
     /// T3 keeps its threads and runs in one SQLite file. A thread counts while
     /// its latest run is unfinished, and for a while after it ends.
-    private func t3Sessions(now: Date) -> [AgentSession] {
+    private nonisolated func t3Sessions(now: Date) -> [AgentSession] {
         let database = home.appendingPathComponent(".t3/userdata/statev2.sqlite")
         guard let modified = (try? database.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else {
             return []
@@ -638,11 +708,16 @@ actor AgentActivityReader {
         let wal = URL(fileURLWithPath: database.path + "-wal")
         let walModified = (try? wal.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
         let runs: [T3Run]
-        if let cached = t3Cache, cached.modified == modified, cached.walModified == walModified {
+        caches.lock.lock()
+        let cached = caches.t3
+        caches.lock.unlock()
+        if let cached, cached.modified == modified, cached.walModified == walModified {
             runs = cached.runs
         } else {
             runs = Self.readT3(database, since: now.addingTimeInterval(-86400))
-            t3Cache = (modified, walModified, runs)
+            caches.lock.lock()
+            caches.t3 = (modified, walModified, runs)
+            caches.lock.unlock()
         }
 
         var seen = Set<String>()
@@ -721,6 +796,7 @@ actor AgentActivityReader {
         if lower.hasPrefix("codex") { return .codex }
         if lower.hasPrefix("opencode") { return .opencode }
         if lower.hasPrefix("antigravity") { return .antigravity }
+        if lower.hasPrefix("devin") { return .devin }
         if lower.hasPrefix("gemini") { return .gemini }
         if lower.hasPrefix("cursor") { return .cursor }
         return nil
@@ -759,11 +835,14 @@ actor AgentActivityReader {
         return readT3(database, since: since, liveColumns: "NULL AS item, NULL AS waiting, NULL AS last, NULL AS reply, NULL AS steps") ?? []
     }
 
-    /// nil when the query itself fails, so the caller can retry with less.
-    private static func readT3(_ database: URL, since: Date, liveColumns: String) -> [T3Run]? {
+    /// The 24-hour run feed. The `LIMIT 60` lives inside the `r` subquery so
+    /// the nine per-row live columns only evaluate for the rows actually
+    /// returned — on a large projection database the old shape ran them for
+    /// every run in the window before discarding most of them.
+    static func t3Query(since: Date, liveColumns: String) -> String {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let query = """
+        return """
         SELECT r.thread_id AS id, r.status AS status, r.provider AS provider, r.requested_at AS requested, \
         r.completed_at AS completed, t.title AS title, t.created_at AS created, p.title AS project, p.workspace_root AS root, \
         (SELECT json_extract(m.payload_json, '$.text') FROM orchestration_v2_projection_messages m \
@@ -771,12 +850,19 @@ actor AgentActivityReader {
         (SELECT json_extract(pt.payload_json, '$.nativeThreadRef.nativeId') FROM orchestration_v2_projection_provider_threads pt \
          WHERE pt.thread_id = r.thread_id AND pt.provider = r.provider ORDER BY pt.updated_at DESC LIMIT 1) AS nativeID, \
         \(liveColumns) \
-        FROM orchestration_v2_projection_runs r \
-        JOIN orchestration_v2_projection_threads t ON t.thread_id = r.thread_id \
+        FROM (SELECT run_id, thread_id, status, provider, requested_at, completed_at \
+          FROM orchestration_v2_projection_runs \
+          WHERE requested_at >= '\(formatter.string(from: since))' \
+          ORDER BY requested_at DESC LIMIT 60) r \
+        JOIN orchestration_v2_projection_threads t ON t.thread_id = r.thread_id AND t.deleted_at IS NULL \
         LEFT JOIN projection_projects p ON p.project_id = t.project_id \
-        WHERE r.requested_at >= '\(formatter.string(from: since))' AND t.deleted_at IS NULL \
-        ORDER BY r.requested_at DESC LIMIT 60;
+        ORDER BY r.requested_at DESC;
         """
+    }
+
+    /// nil when the query itself fails, so the caller can retry with less.
+    private static func readT3(_ database: URL, since: Date, liveColumns: String) -> [T3Run]? {
+        let query = t3Query(since: since, liveColumns: liveColumns)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
         process.arguments = ["-readonly", "-cmd", ".timeout 1000", "-json", database.path, query]

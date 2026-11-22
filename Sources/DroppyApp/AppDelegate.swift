@@ -147,13 +147,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // All parity droplets are local; their enable keys decide what starts.
         DropletRegistry.shared.startAll()
         DropletsParityB.startAll()
-        // Finder's "Send to Droppy Local tray" service and the opt-in local
+        // Finder's "Send to Droppy Local Basket" service and the opt-in local
         // MCP server. The server is off by default and every write asks here.
         NSRegisterServicesProvider(DroppyServiceProvider(), DroppyServiceProvider.portName)
         MCPServer.shared.onWriteApproval = { completion in
             onMain {
                 MCPApprovalController.shared.ask(
-                    L10n.s("A connected tool wants to change your tray, clipboard or timers."),
+                    L10n.s("A connected tool wants to change your basket, clipboard or timers."),
                     completion: completion
                 )
             }
@@ -333,7 +333,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The island on the display the pointer is using, or the main display.
     private var activeNotchPanel: NotchPanel? {
         let mouse = NSEvent.mouseLocation
-        return notchPanels.first { NSMouseInRect(mouse, $0.display.frame, false) }
+        return notchPanels.first { NotchPanel.pointerHolds(mouse, frame: $0.display.frame, margin: 0) }
             ?? notchPanels.first { $0.display == NSScreen.main }
             ?? notchPanels.first
     }

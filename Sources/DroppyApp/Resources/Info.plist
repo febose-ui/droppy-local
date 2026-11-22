@@ -23,7 +23,7 @@
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Droppy Local controls playback and volume in Music and Spotify, and reads the front browser tab's address when you ask it to.</string>
+    <string>Droppy Local controls playback and volume in Music and Spotify. Only if you turn on Browser playback, it reads the title and address of the front tab in Safari or Chromium browsers.</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>Droppy Local listens when you tap the microphone in Ask. Speech is recognised on this Mac.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
@@ -72,7 +72,7 @@
             <key>NSMenuItem</key>
             <dict>
                 <key>default</key>
-                <string>Send to Droppy Local tray</string>
+                <string>Send to Droppy Local Basket</string>
             </dict>
             <key>NSMessage</key>
             <string>addFilesToDroppyTray:</string>

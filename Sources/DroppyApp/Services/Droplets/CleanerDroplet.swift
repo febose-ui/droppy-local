@@ -13,7 +13,12 @@ nonisolated enum CleanerAllowList {
     }
 
     /// Relative to `Application Support/<bundle id>/` and `Caches/<bundle id>/`.
-    static let applicationSupportPaths: [String] = ["ClipImages", "TrayCopies"]
+    /// `TrayCopies` and `FloatingTrayCopies` are the removed tray features'
+    /// legacy folders; `BasketCopies*` are where a Basket slot's protected
+    /// originals actually live now.
+    static let applicationSupportPaths: [String] =
+        ["ClipImages", "TrayCopies", "FloatingTrayCopies"]
+        + (0..<BasketSlots.maximum).map(BasketSlots.copiesFolderName)
     static let cachePaths: [String] = ["DroppyCache"]
     /// Exactly `~/.Trash`, relative to the home directory. The leading dot is
     /// why its rule runs before the generic dot-file refusal below.
@@ -200,6 +205,17 @@ final class CleanerDroplet: ObservableObject {
             (.applicationSupport, "TrayCopies", L10n.s("Protected file copies"), L10n.s("Removes copies kept for protected originals."), supportPath),
             (.caches, "DroppyCache", L10n.s("Temporary cache"), L10n.s("Removes this app's generated cache."), cachePath),
         ]
+        // Each Basket slot keeps its own copies folder; only list the ones
+        // that exist so unused slots don't pad the row.
+        for slot in 0..<BasketSlots.maximum {
+            let name = BasketSlots.copiesFolderName(forSlot: slot)
+            let folder = URL(fileURLWithPath: supportPath, isDirectory: true)
+                .appendingPathComponent(name, isDirectory: true)
+            guard FileManager.default.fileExists(atPath: folder.path) else { continue }
+            definitions.append((.applicationSupport, name,
+                                L10n.f("Basket slot %lld copies", slot + 1),
+                                L10n.s("Removes copies kept for protected originals."), supportPath))
+        }
         if let homePath {
             definitions.append((.trash, ".Trash", L10n.s("Trash"),
                                 L10n.s("Empties the Trash. Items inside are deleted permanently."), homePath))

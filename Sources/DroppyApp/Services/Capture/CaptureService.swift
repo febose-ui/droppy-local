@@ -199,9 +199,12 @@ public enum WindowPickerFilter {
         }
     }
 
-    /// The front-most pickable window under a Quartz-global point.
+    /// The front-most pickable window under a Quartz-global point. Inclusive
+    /// on every edge like the island's `pointerHolds`: `CGRect.contains`
+    /// leaves out a window's right and bottom edges, so a click there picked
+    /// the window behind.
     public static func topmost(at point: CGPoint, in windows: [CaptureWindowSource]) -> CaptureWindowSource? {
-        windows.first { $0.frame.contains(point) }
+        windows.first { NotchPanel.pointerHolds(point, frame: $0.frame, margin: 0) }
     }
 
     /// Arrow-key cycling: wraps through the pickable list in z-order. With no

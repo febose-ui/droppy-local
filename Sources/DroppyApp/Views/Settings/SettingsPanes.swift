@@ -191,14 +191,13 @@ struct PermissionsPane: View {
 
 /// Language picker: persists `settings.language` and applies the override live.
 private struct LanguageMenu: View {
-    @AppStorage(SettingsKey.language, store: .droppy) private var language = "en"
+    @AppStorage(SettingsKey.language, store: .droppy) private var language = ""
 
     var body: some View {
         Picker("", selection: $language) {
-            ForEach(L10n.pickerLocales, id: \.code) { Text($0.label).tag($0.code) }
+            ForEach(L10n.pickerLocales, id: \.code) { Text(L10n.s($0.label)).tag($0.code) }
         }
         .labelsHidden()
-        .onAppear { if language.isEmpty { language = "en" } }
-        .onChange(of: language) { _, newValue in L10n.applyOverride(newValue) }
+        .onChange(of: language) { _, newValue in L10n.applyOverride(newValue.isEmpty ? nil : newValue) }
     }
 }

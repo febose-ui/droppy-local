@@ -52,6 +52,58 @@ final class HomeLayoutTests: XCTestCase {
         XCTAssertTrue(layout.pages.allSatisfy { $0.count <= HomeWidgetLayout.maximumWidgetsPerPage })
     }
 
+    /// Removing the last tile on a page used to leave a blank page behind —
+    /// it kept its dot in the page control and rendered an empty grid.
+    func testRemovingTheLastWidgetOnAPageDropsThePage() {
+        var layout = HomeWidgetLayout.default
+        layout = layout.removing(.clips) ?? layout
+        layout = layout.removing(.mac) ?? layout
+        XCTAssertEqual(layout.pages, [[.schedule, .homework, .agents, .notes]])
+        XCTAssertTrue(layout.isValid)
+    }
+
+    /// The same dead page came from a drag: moving the last widget off a page
+    /// left it in `pages`.
+    func testMovingTheLastWidgetOffAPageDropsThePage() {
+        let layout = HomeWidgetLayout(pages: [[.schedule, .homework, .agents], [.notes]], favorites: [])
+        let moved = layout.moving(fromPage: 1, fromIndex: 0, toPage: 0, toIndex: 1)
+        XCTAssertEqual(moved?.pages, [[.schedule, .notes, .homework, .agents]])
+        XCTAssertTrue(moved?.isValid ?? false)
+    }
+
+    /// Removing every tile keeps one empty page so the layout still renders
+    /// and stays valid — it does not resurrect the default grid.
+    func testRemovingEverythingLeavesASingleEmptyPage() {
+        var layout = HomeWidgetLayout.default
+        for widget in HomeWidget.allCases {
+            layout = layout.removing(widget) ?? layout
+        }
+        XCTAssertEqual(layout.pages, [[]])
+        XCTAssertTrue(layout.placed.isEmpty)
+        XCTAssertTrue(layout.isValid)
+    }
+
+    /// A layout saved before the fix (or written by hand) can carry emptied
+    /// pages; load compacts them without losing the tiles still placed.
+    func testLoadDropsSavedEmptyPages() {
+        let (_, defaults) = TestDefaults.make()
+        defaults.set(true, forKey: HomeLayoutStore.migratedKey)
+        let stale = HomeWidgetLayout(pages: [[.schedule], [], [.notes], []], favorites: [])
+        HomeLayoutStore(defaults: defaults).save(stale)
+        let loaded = HomeLayoutStore(defaults: defaults).load()
+        XCTAssertEqual(loaded.pages, [[.schedule], [.notes]])
+        XCTAssertTrue(loaded.isValid)
+    }
+
+    /// A blob with no pages at all is still corrupt — compacting does not
+    /// rescue it into a valid-looking empty grid.
+    func testLoadStillFallsBackForAPagelessLayout() {
+        let (_, defaults) = TestDefaults.make()
+        defaults.set(true, forKey: HomeLayoutStore.migratedKey)
+        HomeLayoutStore(defaults: defaults).save(HomeWidgetLayout(pages: [], favorites: []))
+        XCTAssertEqual(HomeLayoutStore(defaults: defaults).load(), .default)
+    }
+
     func testFullPageSpillsToANewPage() {
         let onePage = HomeWidgetLayout(pages: [[.schedule, .homework, .agents, .notes]], favorites: [])
         let added = onePage.adding(.clips, toPage: 0)

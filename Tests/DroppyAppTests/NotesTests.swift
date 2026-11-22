@@ -397,6 +397,28 @@ final class NotesTests: XCTestCase {
         XCTAssertEqual(database.loadAll().map(\.text), ["Repaired"])
     }
 
+    func testDroppingTheDatabaseMidWriteStillDeallocatesIt() throws {
+        let url = try tempFolder().appendingPathComponent("notes.db")
+        weak var released: NotesDatabase?
+        do {
+            let database = try XCTUnwrap(NotesDatabase(url: url))
+            released = database
+            // The queued write block retains the database, so the last
+            // strong reference is released inside the block, on the
+            // database's own serial queue — and deinit runs there. A deinit
+            // that syncs on that same queue is a self-sync, which
+            // libdispatch turns into a fatal crash; the weak reference
+            // below then never zeroes (the old code died here).
+            let big = (0..<400).map { IslandNote(text: "Note \($0)", body: String(repeating: "body ", count: 40)) }
+            database.save(big)
+        }
+        let deadline = Date().addingTimeInterval(5)
+        while released != nil, Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+        }
+        XCTAssertNil(released, "deinit must not sync on the database's own serial queue")
+    }
+
     func testCompletingStampsAndClearsTheFinishTime() {
         var note = IslandNote(text: "x")
         XCTAssertNil(note.completedAt)

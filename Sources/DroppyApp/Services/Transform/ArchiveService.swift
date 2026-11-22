@@ -106,6 +106,13 @@ enum ArchiveService {
         ["-xf", archive.path, "-C", destination.path]
     }
 
+    /// unrar takes the destination as a positional argument, but only treats
+    /// it as a directory when it ends in a path separator; without one it is
+    /// read as a file mask inside the archive and nothing is extracted.
+    static func unrarExtractArguments(archive: URL, destination: URL) -> [String] {
+        ["x", "-y", archive.path, destination.path + "/"]
+    }
+
     /// The folder an archive is unpacked into. The name comes from the
     /// archive's last path component (without its extension), made unique.
     static func extractDestination(for archive: URL, in folder: URL?) -> URL {
@@ -230,7 +237,7 @@ enum ArchiveService {
         } else if name == "unar" {
             arguments = ["-f", "-d", destination.path, archive.path]
         } else {
-            arguments = ["x", "-y", archive.path, destination.path]
+            arguments = unrarExtractArguments(archive: archive, destination: destination)
         }
         progress?(.started)
         try await run(executable: executable, arguments: arguments)

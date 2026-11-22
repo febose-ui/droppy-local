@@ -16,7 +16,7 @@ enum RingOverlayLayout {
     /// screen so the ring never opens half off the edge. `NSScreen` is main
     /// actor API, and the only caller (`sync`) already runs there.
     @MainActor static func frame(centeredOn point: NSPoint) -> NSRect {
-        let screen = NSScreen.screens.first { NSMouseInRect(point, $0.frame, false) } ?? NSScreen.main
+        let screen = NotchDetector.screen(containing: point) ?? NSScreen.main
         let bounds = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1200, height: 800)
         let margin: CGFloat = 6
         let x = min(max(point.x - size.width / 2, bounds.minX + margin), bounds.maxX - size.width - margin)

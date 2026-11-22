@@ -234,9 +234,7 @@ final class NotchPanel: NSPanel {
             return
         }
 
-        if expanded, SettingsKey.bool(SettingsKey.hapticFeedback, default: true) {
-            NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
-        }
+        if expanded { DroppyHaptics.perform(.generic) }
 
         unmountWorkItem?.cancel()
         unmountWorkItem = nil

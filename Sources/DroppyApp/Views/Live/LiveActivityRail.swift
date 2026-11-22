@@ -91,11 +91,5 @@ struct LiveActivityActionButton: View {
         .accessibilityLabel(label)
     }
 
-    private var label: String {
-        switch action {
-        case .eject: return "Eject"
-        case .openSettings: return "Settings"
-        case .stopScreenRecording: return "Stop"
-        }
-    }
+    private var label: String { action.localizedLabel }
 }

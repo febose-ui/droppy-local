@@ -78,26 +78,12 @@ final class ShelfTrayStore: ObservableObject {
 
     private let defaults: UserDefaults
     private let key: String
-    /// The island tray's own list. Every other store — a Basket slot or the
-    /// transient floating view — must not sync or mirror into it.
+    /// The old island tray's list. The Tray page is gone and nothing reads it
+    /// any more — kept only as the default `key` and so old data can be swept.
     nonisolated static let mainTrayKey = "shelf.tray.v1"
     static let retentionKey = "settings.shelf.retention"
-    /// Off by default. Shares saved paths and pins with a second tray store.
-    static let traySyncKey = "settings.shelf.traySync"
-    static let floatingTrayKey = "shelf.floatingTray.v1"
-    static let floatingCopiesFolderName = "FloatingTrayCopies"
     /// A second store can never grow this one past this many entries.
     nonisolated static let syncLimit = 200
-
-    /// Called after any persisted mutation: items, folders or pins. The
-    /// Basket uses it to republish the floating tray; the floating view
-    /// itself never sets it, so publishing cannot recurse.
-    var onPersistedChange: (() -> Void)?
-
-    /// Only the island tray mirrors its own mutations into the floating list,
-    /// so a removal or unpin there is not resurrected by the next union.
-    /// Basket slots publish through `publishFloatingTray` instead.
-    private var mirrorsToFloatingTray = false
 
     static func pinnedFoldersKey(forStore key: String) -> String { key + ".pinnedFolders" }
     static func foldersKey(forStore key: String) -> String { key + ".folders" }
@@ -111,12 +97,8 @@ final class ShelfTrayStore: ObservableObject {
     private var copyGeneration = UUID()
     private let copyFiles: @Sendable ([URL], URL, Date) async -> [Item]
 
-    /// The main shelf tray, for background producers such as tracked folders.
-    static let main = ShelfTrayStore()
-
     init(defaults: UserDefaults = .droppy, copiesFolder: URL? = nil, key: String = ShelfTrayStore.mainTrayKey, copiesFolderName: String = "TrayCopies",
-         copyFiles: @escaping @Sendable ([URL], URL, Date) async -> [Item] = { await ShelfTrayStore.copyFiles($0, to: $1, now: $2) },
-         syncOnLoad: Bool = true) {
+         copyFiles: @escaping @Sendable ([URL], URL, Date) async -> [Item] = { await ShelfTrayStore.copyFiles($0, to: $1, now: $2) }) {
         self.copyFiles = copyFiles
         self.defaults = defaults
         self.key = key
@@ -136,8 +118,6 @@ final class ShelfTrayStore: ObservableObject {
         clearAfterDropValue = defaults.bool(forKey: clearAfterDropKey)
         prune()
         sweepOrphanedCopies()
-        if syncOnLoad { syncWithFloatingTray() }
-        mirrorsToFloatingTray = syncOnLoad && key == Self.mainTrayKey
     }
 
     /// Keyed like the preferences that list the copies. Launch sweeps anything
@@ -282,6 +262,7 @@ final class ShelfTrayStore: ObservableObject {
         return files.loadFileURLs { [weak self] urls in
             for _ in urls { ValidationRecorder.event("drop-loaded") }
             self?.add(urls)
+            if !urls.isEmpty { DroppyHaptics.drop() }
         }
     }
 
@@ -294,6 +275,7 @@ final class ShelfTrayStore: ObservableObject {
         return files.loadFileURLs { [weak self] urls in
             for _ in urls { ValidationRecorder.event("drop-loaded") }
             self?.add(urls, intoFolder: folderID)
+            if !urls.isEmpty { DroppyHaptics.drop() }
         }
     }
 
@@ -512,33 +494,6 @@ final class ShelfTrayStore: ObservableObject {
             .prefix(max(0, limit)).map { $0 }
     }
 
-    /// Snapshot sync with the second store. Only saved paths, folder groups and
-    /// pins travel — a live drag or a later removal in one store is not seen by
-    /// the other until this runs again. Off unless `traySyncKey` is enabled,
-    /// and only the island tray itself participates: a Basket slot never joins.
-    func syncWithFloatingTray(limit: Int = ShelfTrayStore.syncLimit) {
-        guard key == Self.mainTrayKey, defaults.bool(forKey: Self.traySyncKey) else { return }
-        let floating = ShelfTrayStore(defaults: defaults, key: Self.floatingTrayKey,
-                                      copiesFolderName: Self.floatingCopiesFolderName,
-                                      copyFiles: copyFiles, syncOnLoad: false)
-        let mergedItems = Self.union(items, floating.items, limit: limit)
-        let mergedPins = Self.unionPaths(pinnedFolders, floating.pinnedFolders, limit: limit)
-        let mergedFolders = Self.unionFolders(folders, floating.folders, limit: limit)
-        // Both stores converge on the same snapshot, so a later sync from the
-        // other side sees the same paths and pins.
-        adopt(items: mergedItems, folders: mergedFolders, pinnedFolders: mergedPins)
-        floating.adopt(items: mergedItems, folders: mergedFolders, pinnedFolders: mergedPins)
-    }
-
-    private func adopt(items: [Item], folders: [Folder], pinnedFolders: [String]) {
-        self.items = items
-        self.folders = folders
-        self.pinnedFolders = pinnedFolders
-        save()
-        saveFolders()
-        savePinnedFolders()
-    }
-
     func prune(now: Date = Date()) {
         let kept = items.filter { item in
             // A pin outlives retention, not a missing file.
@@ -556,49 +511,22 @@ final class ShelfTrayStore: ObservableObject {
     }
 
     private func save() {
-        persist(items, forKey: key, floatingKey: Self.floatingTrayKey)
+        persist(items, forKey: key)
     }
 
     private func saveFolders() {
-        persist(folders, forKey: foldersKey, floatingKey: Self.foldersKey(forStore: Self.floatingTrayKey))
+        persist(folders, forKey: foldersKey)
     }
 
     private func savePinnedFolders() {
-        persist(pinnedFolders, forKey: pinnedFoldersKey, floatingKey: Self.pinnedFoldersKey(forStore: Self.floatingTrayKey))
+        persist(pinnedFolders, forKey: pinnedFoldersKey)
     }
 
-    /// The mirroring island tray writes each mutation into the floating list
-    /// as well, so a removal or unpin survives the next union instead of being
-    /// resurrected from a stale copy.
-    private func persist(_ value: some Encodable, forKey ownKey: String, floatingKey: String) {
+    private func persist(_ value: some Encodable, forKey ownKey: String) {
         guard let data = try? JSONEncoder().encode(value) else { return }
         defaults.set(data, forKey: ownKey)
-        if mirrorsToFloatingTray, defaults.bool(forKey: Self.traySyncKey) {
-            defaults.set(data, forKey: floatingKey)
-        }
-        onPersistedChange?()
     }
 
-    /// Rewrites the shared floating-tray keys as the union of the given
-    /// stores — the Basket publishes what its slots hold so the island tray
-    /// can union it in. Returns false (and writes nothing) while the
-    /// "Sync floating tray" switch is off.
-    @discardableResult
-    static func publishFloatingTray(from stores: [ShelfTrayStore], in defaults: UserDefaults) -> Bool {
-        guard defaults.bool(forKey: traySyncKey) else { return false }
-        var items: [Item] = []
-        var folders: [Folder] = []
-        var pins: [String] = []
-        for store in stores {
-            items = union(items, store.items)
-            folders = unionFolders(folders, store.folders)
-            pins = unionPaths(pins, store.pinnedFolders)
-        }
-        if let data = try? JSONEncoder().encode(items) { defaults.set(data, forKey: floatingTrayKey) }
-        if let data = try? JSONEncoder().encode(folders) { defaults.set(data, forKey: foldersKey(forStore: floatingTrayKey)) }
-        if let data = try? JSONEncoder().encode(pins) { defaults.set(data, forKey: pinnedFoldersKey(forStore: floatingTrayKey)) }
-        return true
-    }
 }
 
 /// The tray surface's folder layout: a section per folder with its members,

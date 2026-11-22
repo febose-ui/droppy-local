@@ -177,6 +177,7 @@ struct AgentToolTile: View {
         case let t where t.hasPrefix("grok"): ("circle.slash", Color(hex: "#111113"), .white)
         case let t where t.hasPrefix("opencode"): ("chevron.left.forwardslash.chevron.right", Color(hex: "#18181B"), .white)
         case let t where t.hasPrefix("antigravity"): ("arrow.up.circle.fill", Color(hex: "#E8F0FE"), Color(hex: "#4285F4"))
+        case let t where t.hasPrefix("devin"): ("memorychip", Color(hex: "#101418"), Color(hex: "#8AB4FF"))
         default: ("cpu", Color(hex: "#202024"), .white.opacity(0.8))
         }
     }

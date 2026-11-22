@@ -18,6 +18,6 @@ enum IntegrationServiceConfiguration {
     static let urlScheme = "droppy-local"
     static let servicePortName = "DroppyLocalService"
     static let serviceMessage = "addFilesToDroppyTray:"
-    static let serviceMenuItem = "Send to Droppy Local tray"
+    static let serviceMenuItem = "Send to Droppy Local Basket"
     static let fileURLType = "public.file-url"
 }

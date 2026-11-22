@@ -137,4 +137,189 @@ final class AgentStoreReaderTests: XCTestCase {
         XCTAssertEqual(steps[1].text, "Ran swift test")
         XCTAssertEqual(steps[2].text, "Read Package.swift")
     }
+
+    /// Devin's own fixtures: sessions.db rows plus `session_locks/<id>.lock`
+    /// files holding owner pids, all inside a temporary home. The real CLI
+    /// data root is never touched.
+    private func devinFixture(_ script: String) throws -> (home: URL, database: URL) {
+        let home = root.appendingPathComponent("home-\(UUID().uuidString)", isDirectory: true)
+        let database = DevinAgentReader.database(home: home)
+        try FileManager.default.createDirectory(at: database.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: DevinAgentReader.locksDirectory(home: home), withIntermediateDirectories: true)
+        try sqlite(database, """
+        CREATE TABLE sessions (id TEXT PRIMARY KEY, working_directory TEXT NOT NULL, backend_type TEXT NOT NULL,
+          model TEXT NOT NULL, agent_mode TEXT NOT NULL, created_at INTEGER NOT NULL, last_activity_at INTEGER NOT NULL,
+          title TEXT, main_chain_id INTEGER, shell_last_seen_index INTEGER DEFAULT 0, cogs_json TEXT,
+          workspace_dirs TEXT, hidden INTEGER NOT NULL DEFAULT 0, metadata TEXT);
+        CREATE TABLE live_row_times (session_id TEXT NOT NULL, row_key TEXT NOT NULL, started_at TEXT NOT NULL,
+          PRIMARY KEY (session_id, row_key));
+        \(script)
+        """)
+        return (home, database)
+    }
+
+    private func lock(_ id: String, pid: Int32, home: URL) throws {
+        try "\(pid)".write(to: DevinAgentReader.locksDirectory(home: home).appendingPathComponent("\(id).lock"), atomically: true, encoding: .utf8)
+    }
+
+    func testDevinWorkingIdleAndStaleLocks() throws {
+        let now = Date()
+        let sec = { (ago: TimeInterval) in Int64(now.addingTimeInterval(-ago).timeIntervalSince1970) }
+        let (home, database) = try devinFixture("""
+        INSERT INTO sessions (id, working_directory, backend_type, model, agent_mode, created_at, last_activity_at, title, hidden) VALUES
+          ('calm-fox', '/Users/me/droppy', 'windsurf', 'swe-2-max', 'bypass', \(sec(3600)), \(sec(20)), 'Fix the tile click', 0),
+          ('quiet-owl', '/Users/me/site', 'windsurf', 'swe-2-max', 'bypass', \(sec(7200)), \(sec(300)), 'Tidy the README', 0),
+          ('stale-cat', '/Users/me/old', 'windsurf', 'swe-2-max', 'bypass', \(sec(8000)), \(sec(1800)), 'Old work', 0),
+          ('gone-dog', '/Users/me/closed', 'windsurf', 'swe-2-max', 'bypass', \(sec(8000)), \(sec(60)), 'Closed session', 0),
+          ('secret-bat', '/Users/me/hidden', 'windsurf', 'swe-2-max', 'bypass', \(sec(8000)), \(sec(60)), 'Hidden', 1);
+        INSERT INTO live_row_times VALUES ('calm-fox', 'tool:exec:0#b1f7b4', '2026-11-22T18:00:00.120000+00:00');
+        """)
+        try lock("calm-fox", pid: 4242, home: home)
+        try lock("quiet-owl", pid: 4343, home: home)
+        try lock("stale-cat", pid: 4545, home: home)
+        // gone-dog has no lock: the session was closed. secret-bat is hidden.
+
+        let rows = SQLiteJSON.rows(database, DevinAgentReader.query(since: now.addingTimeInterval(-900)))
+        let sessions = DevinAgentReader.sessions(rows: rows, now: now, doneFor: 900, home: home) { [4242, 4343, 4545].contains($0) }
+        let byID = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0) })
+
+        XCTAssertEqual(Set(byID.keys), ["devin-calm-fox", "devin-quiet-owl"],
+                       "expired, un-locked and hidden sessions stay out")
+        let work = try XCTUnwrap(byID["devin-calm-fox"])
+        XCTAssertTrue(work.isWorking)
+        XCTAssertEqual(work.tool, .devin)
+        XCTAssertEqual(work.activity, "Running a command")
+        XCTAssertEqual(work.project, "droppy")
+        XCTAssertEqual(work.task, "Fix the tile click")
+        XCTAssertEqual(work.nativeSessionID, "calm-fox")
+        XCTAssertEqual(work.processID, 4242)
+        XCTAssertEqual(work.repoPath, "/Users/me/droppy")
+        XCTAssertTrue(work.tool.isObserveOnly, "no hook exists, so observe only")
+        XCTAssertEqual(work.statusSince, DevinAgentReader.isoDate("2026-11-22T18:00:00.120000+00:00"))
+
+        let idle = try XCTUnwrap(byID["devin-quiet-owl"])
+        XCTAssertFalse(idle.isWorking)
+        XCTAssertNil(idle.activity)
+        XCTAssertEqual(idle.task, "Tidy the README")
+    }
+
+    func testDevinLiveRowBeatsAnOldHorizonAndMissingTitles() throws {
+        let now = Date()
+        let sec = { (ago: TimeInterval) in Int64(now.addingTimeInterval(-ago).timeIntervalSince1970) }
+        // A >15-minute command writes no new rows, so last_activity_at goes
+        // stale while the work is still real — the EXISTS clause must keep it.
+        let (home, database) = try devinFixture("""
+        INSERT INTO sessions (id, working_directory, backend_type, model, agent_mode, created_at, last_activity_at, title, hidden) VALUES
+          ('long-run', '/Users/me/app', 'windsurf', 'swe-2-max', 'bypass', \(sec(3600)), \(sec(2000)), NULL, 0);
+        INSERT INTO live_row_times VALUES ('long-run', 'tool:exec:0#fff', '2026-11-22T17:30:00+00:00');
+        """)
+        try lock("long-run", pid: 5151, home: home)
+
+        let rows = SQLiteJSON.rows(database, DevinAgentReader.query(since: now.addingTimeInterval(-900)))
+        let sessions = DevinAgentReader.sessions(rows: rows, now: now, doneFor: 900, home: home) { $0 == 5151 }
+        let session = try XCTUnwrap(sessions.first)
+        XCTAssertTrue(session.isWorking, "a live row keeps a stale-timestamp session working")
+        XCTAssertEqual(session.task, "Working in app", "a NULL title falls back to the project")
+    }
+
+    func testDevinRecycledPidIsNotTheSession() throws {
+        let now = Date()
+        let sec = { (ago: TimeInterval) in Int64(now.addingTimeInterval(-ago).timeIntervalSince1970) }
+        let (home, database) = try devinFixture("""
+        INSERT INTO sessions (id, working_directory, backend_type, model, agent_mode, created_at, last_activity_at, title, hidden) VALUES
+          ('zombie-owl', '/Users/me/app', 'windsurf', 'swe-2-max', 'bypass', \(sec(3600)), \(sec(30)), 'Came back to life', 0),
+          ('real-fox', '/Users/me/app', 'windsurf', 'swe-2-max', 'bypass', \(sec(3600)), \(sec(30)), 'Still here', 0),
+          ('mystery-bat', '/Users/me/app', 'windsurf', 'swe-2-max', 'bypass', \(sec(3600)), \(sec(30)), 'Unreadable start', 0);
+        """)
+        try lock("zombie-owl", pid: 7777, home: home)
+        try lock("real-fox", pid: 8888, home: home)
+        try lock("mystery-bat", pid: 9999, home: home)
+        let lockTime = { (id: String) in
+            (try? DevinAgentReader.locksDirectory(home: home).appendingPathComponent("\(id).lock")
+                .resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? now
+        }
+        let rows = SQLiteJSON.rows(database, DevinAgentReader.query(since: now.addingTimeInterval(-900)))
+        let sessions = DevinAgentReader.sessions(rows: rows, now: now, doneFor: 900, home: home,
+            isAlive: { [7777, 8888, 9999].contains($0) },
+            procStarted: { pid in
+                // 7777: an unrelated process started an hour after the lock was
+                // written — a recycled pid. 8888: the session's real owner,
+                // started with the lock. 9999: start time unreadable —
+                // liveness alone must decide, so it stays.
+                pid == 7777 ? lockTime("zombie-owl").addingTimeInterval(3600) : (pid == 8888 ? lockTime("real-fox") : nil)
+            })
+        XCTAssertEqual(Set(sessions.map(\.id)), ["devin-real-fox", "devin-mystery-bat"],
+                       "a live process that recycled the dead owner's pid isn't the session")
+    }
+
+    func testDevinLockPidRejectsBadIdsAndWords() throws {
+        let home = root.appendingPathComponent("locks-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: DevinAgentReader.locksDirectory(home: home), withIntermediateDirectories: true)
+        try lock("fine-cat", pid: 4242, home: home)
+        XCTAssertEqual(DevinAgentReader.lockPID(session: "fine-cat", home: home), 4242)
+        XCTAssertNil(DevinAgentReader.lockPID(session: "missing", home: home))
+        XCTAssertNil(DevinAgentReader.lockPID(session: "../escape", home: home),
+                     "a hostile id can't leave the locks folder")
+        XCTAssertEqual(DevinAgentReader.activity("tool:exec:0#a"), "Running a command")
+        XCTAssertEqual(DevinAgentReader.activity("tool:read:0#a"), "Reading")
+        XCTAssertEqual(DevinAgentReader.activity("tool:web_search:0#a"), "Searching the web")
+        XCTAssertEqual(DevinAgentReader.activity("text:2#a"), "Writing a reply")
+        XCTAssertEqual(DevinAgentReader.activity("thought:0#a"), "Thinking")
+        XCTAssertNotNil(DevinAgentReader.isoDate("2026-11-22T18:08:04.884834+00:00"))
+        XCTAssertNil(DevinAgentReader.isoDate("not a date"))
+        XCTAssertEqual(AgentActivityReader.t3Tool("devin"), .devin, "a Devin run inside T3 is named")
+        XCTAssertEqual(AgentVisibility.key(.devin), "settings.agents.show.devin")
+    }
+
+    func testT3QueryLimitsRunsBeforeThePerRowColumns() {
+        // The live columns are nine correlated subqueries; the LIMIT must trim
+        // the candidate set first or they evaluate for every run in the window.
+        let query = AgentActivityReader.t3Query(since: Date(), liveColumns: "NULL AS item")
+        guard let limit = query.range(of: "LIMIT 60) r"),
+              let join = query.range(of: "JOIN orchestration_v2_projection_threads") else {
+            return XCTFail("t3Query lost its inner limit or its threads join")
+        }
+        XCTAssertLessThan(limit.lowerBound, join.lowerBound,
+                          "LIMIT 60 must sit inside the runs subquery, before the join")
+        XCTAssertTrue(query.contains("t.deleted_at IS NULL"), "deleted threads still filtered out")
+    }
+
+    func testDropHapticFollowsTheHapticsSetting() {
+        let domain = "haptics-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: domain)!
+        defer { defaults.removePersistentDomain(forName: domain) }
+        XCTAssertTrue(DroppyHaptics.shouldPerform(in: defaults), "on by default")
+        defaults.set(false, forKey: SettingsKey.hapticFeedback)
+        XCTAssertFalse(DroppyHaptics.shouldPerform(in: defaults), "off silences the tick")
+        defaults.set(true, forKey: SettingsKey.hapticFeedback)
+        XCTAssertTrue(DroppyHaptics.shouldPerform(in: defaults))
+    }
+
+    func testStoreAndT3ReadsMergeFromOneHome() async throws {
+        // Provider reads run in parallel; a home with both stores must still
+        // yield both sessions, not one side of the race.
+        let fixture = try devinFixture("""
+        INSERT INTO sessions (id, working_directory, backend_type, model, agent_mode, created_at, last_activity_at, title, hidden)
+          VALUES ('a1b2c3', '/tmp/proj', 'cli', 'swe', 'auto', 1, 9999999999, 'Fix login', 0);
+        """)
+        try lock("a1b2c3", pid: getpid(), home: fixture.home)
+        let t3dir = fixture.home.appendingPathComponent(".t3/userdata", isDirectory: true)
+        try FileManager.default.createDirectory(at: t3dir, withIntermediateDirectories: true)
+        let now = ISO8601DateFormatter()
+        now.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        try sqlite(t3dir.appendingPathComponent("statev2.sqlite"), """
+        CREATE TABLE orchestration_v2_projection_messages (run_id TEXT, role TEXT, created_at TEXT, payload_json TEXT);
+        CREATE TABLE orchestration_v2_projection_provider_threads (thread_id TEXT, provider TEXT, updated_at TEXT, payload_json TEXT);
+        CREATE TABLE projection_projects (project_id TEXT, title TEXT, workspace_root TEXT);
+        CREATE TABLE orchestration_v2_projection_threads (thread_id TEXT, project_id TEXT, title TEXT, created_at TEXT, deleted_at TEXT);
+        CREATE TABLE orchestration_v2_projection_runs (run_id TEXT, thread_id TEXT, status TEXT, provider TEXT, requested_at TEXT, completed_at TEXT);
+        CREATE TABLE orchestration_v2_projection_turn_items (thread_id TEXT, run_id TEXT, ordinal INTEGER, type TEXT, status TEXT, updated_at TEXT, payload_json TEXT);
+        CREATE TABLE orchestration_v2_projection_runtime_requests (thread_id TEXT, kind TEXT, status TEXT, created_at TEXT);
+        INSERT INTO orchestration_v2_projection_threads VALUES ('t9', NULL, 'Ship it', '\(now.string(from: Date()))', NULL);
+        INSERT INTO orchestration_v2_projection_runs VALUES ('r9', 't9', 'running', 'codex', '\(now.string(from: Date()))', NULL);
+        """)
+        let ids = await AgentActivityReader(home: fixture.home, isAlive: { _ in true }).sessions(now: Date()).map(\.id)
+        XCTAssertTrue(ids.contains("devin-a1b2c3"), "Devin session survives the parallel merge")
+        XCTAssertTrue(ids.contains("t3-t9"), "T3 session survives the parallel merge")
+    }
 }

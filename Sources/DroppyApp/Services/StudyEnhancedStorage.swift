@@ -79,8 +79,14 @@ enum StudyEnhancedStorage {
             return ([:], false)
         }
         // Drain before waiting: a hex blob can be larger than the pipe buffer.
+        // And never wait on a stuck reader: .timeout covers a busy lock, but a
+        // wedged sqlite3 would hang the caller's actor forever. Same guard the
+        // T3 and Grok readers carry.
+        let stop = DispatchWorkItem { if process.isRunning { process.terminate() } }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 4, execute: stop)
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
+        stop.cancel()
         guard process.terminationStatus == 0,
               let dump = String(data: data, encoding: .utf8) else { return ([:], false) }
 

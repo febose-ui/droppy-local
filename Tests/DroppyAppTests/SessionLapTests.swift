@@ -140,6 +140,27 @@ final class SessionLapTests: XCTestCase {
         XCTAssertLessThanOrEqual(trimmed.first?.agentSeconds ?? .infinity, 450)
     }
 
+    func testASliceKeepsTheCommitsThatHappenedInsideItNotTheFirstOnes() {
+        let steps: [Lap.Step] = [.init(kind: .prompt, text: "You asked: x", date: t0),
+                                 .init(kind: .committed, text: "Committed", date: t0.addingTimeInterval(100)),
+                                 .init(kind: .edit, text: "Edited b", date: t0.addingTimeInterval(700)),
+                                 .init(kind: .committed, text: "Committed", date: t0.addingTimeInterval(1100))]
+        let card = LapBoard.cards([lap("a", start: 0, end: 1200, steps: steps, commits: ["1a2b3c4", "5e6f7a8"])])
+
+        var edits = LapEdits()
+        edits.splits["a"] = [t0.addingTimeInterval(600)]
+        let parts = LapBoard.apply(edits, to: card)
+        XCTAssertEqual(parts[0].lanes.flatMap(\.commits), ["1a2b3c4"])
+        XCTAssertEqual(parts[1].lanes.flatMap(\.commits), ["5e6f7a8"],
+                       "the second part committed the second hash, not the first again")
+
+        var trim = LapEdits()
+        trim.trims["a"] = .init(start: t0.addingTimeInterval(600), end: t0.addingTimeInterval(1200))
+        let trimmed = LapBoard.apply(trim, to: card)
+        XCTAssertEqual(trimmed.first?.lanes.flatMap(\.commits), ["5e6f7a8"],
+                       "a leading trim keeps the later commit, not the one it cut away")
+    }
+
     func testFocusAndDriftComeFromTheTimeline() {
         let steps: [Lap.Step] = [.init(kind: .edit, text: "", date: t0.addingTimeInterval(60)), .init(kind: .ran, text: "", date: t0.addingTimeInterval(120)),
                                  .init(kind: .ran, text: "", date: t0.addingTimeInterval(1320))]

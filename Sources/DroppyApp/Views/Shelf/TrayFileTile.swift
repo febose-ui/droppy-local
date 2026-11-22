@@ -44,8 +44,8 @@ struct TrayFileTile: View {
                             .foregroundStyle(item.pinned ? DroppyUI.amber : .white.opacity(0.8))
                     }
                     .buttonStyle(DroppyPressStyle())
-                    .help(item.pinned ? "Unpin · keep through retention" : "Pin · keep through retention")
-                    .accessibilityLabel(item.pinned ? "Unpin \(item.name)" : "Pin \(item.name)")
+                    .help(item.pinned ? L10n.s("Unpin · keep through retention") : L10n.s("Pin · keep through retention"))
+                    .accessibilityLabel(item.pinned ? L10n.f("Unpin %@", item.name) : L10n.f("Pin %@", item.name))
                     if hovering {
                         Button { tray.remove(item) } label: {
                             Image(systemName: "xmark.circle.fill")
@@ -53,7 +53,7 @@ struct TrayFileTile: View {
                                 .foregroundStyle(.white.opacity(0.8))
                         }
                         .buttonStyle(DroppyPressStyle())
-                        .help(L10n.s("Remove from tray"))
+                        .help(L10n.s("Remove from Basket"))
                     }
                 }
             }
@@ -74,7 +74,7 @@ struct TrayFileTile: View {
             ShareLink(item: item.url) { Label(L10n.s("Share…"), systemImage: "square.and.arrow.up") }
             Button(L10n.s("Share with Droppy…")) { SharePanelController.shared.show(urls: [item.url]) }
             Divider()
-            Button(L10n.s("Remove from Tray"), role: .destructive) { tray.remove(item) }
+            Button(L10n.s("Remove from Basket"), role: .destructive) { tray.remove(item) }
         }
         .help(item.copyFailed
               ? Text(L10n.f("Couldn’t make a private copy of %@", item.name))
@@ -104,8 +104,10 @@ struct TrayDragSource: NSViewRepresentable {
         view.additionalURLs = additionalURLs
         view.onClick = onClick
         view.setAccessibilityRole(.button)
-        view.setAccessibilityLabel(additionalURLs.isEmpty ? "Preview " + url.lastPathComponent : "Copy \(additionalURLs.count + 1) files")
-        view.setAccessibilityHelp("Press Space for Quick Look. Drag to copy this file.")
+        view.setAccessibilityLabel(additionalURLs.isEmpty
+                                   ? L10n.f("Preview %@", url.lastPathComponent)
+                                   : L10n.f("Copy %lld files", additionalURLs.count + 1))
+        view.setAccessibilityHelp(L10n.s("Press Space for Quick Look. Drag to copy this file."))
         view.onDelivered = onDelivered
         view.onDragEnded = onDragEnded
     }
@@ -128,9 +130,16 @@ struct TrayDragSource: NSViewRepresentable {
             mouseDown = event
         }
         override func mouseUp(with event: NSEvent) {
-            let clicked = mouseDown != nil && bounds.contains(convert(event.locationInWindow, from: nil))
+            let clicked = mouseDown != nil && Self.isClick(in: bounds, at: convert(event.locationInWindow, from: nil))
             mouseDown = nil
             if clicked { onClick?() }
+        }
+
+        /// `bounds.contains` skips the rect's right column and top row (the
+        /// max-X and max-Y edges), so a release landing exactly there silently
+        /// did nothing. The shared `pointerHolds` is inclusive on every edge.
+        static func isClick(in bounds: NSRect, at point: NSPoint) -> Bool {
+            NotchPanel.pointerHolds(point, frame: bounds, margin: 0)
         }
         override func keyDown(with event: NSEvent) {
             if event.keyCode == 36, let onClick { onClick() }

@@ -289,6 +289,7 @@ public final class ClipboardService: ObservableObject {
         return files.loadFileURLs { [weak self] urls in
             for _ in urls { ValidationRecorder.event("drop-loaded") }
             self?.addFiles(urls)
+            if !urls.isEmpty { DroppyHaptics.drop() }
         }
     }
 
@@ -356,9 +357,16 @@ public final class ClipboardService: ObservableObject {
     /// full history discarded the whole import (including a sync merge) as soon
     /// as it arrived, while the older clips it was meant to replace stayed.
     private func trim(protecting: Set<UUID> = []) {
+        // Evict by capture date, not by array position. Imports are appended at
+        // the tail (so they keep their place on the page) even though their date
+        // is the newest; trimming the tail would throw the just-imported batch
+        // away on the next unrelated drop while older clips survived. The
+        // `protecting` set still shields the newcomer of the current operation.
         while items.count > historyLimit,
-              let index = items.lastIndex(where: { !$0.isPinned && !protecting.contains($0.id) }) {
-            deleteOwnImage(items.remove(at: index))
+              let victim = items.enumerated()
+                .filter({ !$0.element.isPinned && !protecting.contains($0.element.id) })
+                .min(by: { $0.element.date < $1.element.date }) {
+            deleteOwnImage(items.remove(at: victim.offset))
         }
     }
 
@@ -607,13 +615,20 @@ public final class ClipboardService: ObservableObject {
         guard let stored, let decoded = try? JSONDecoder().decode([ClipboardItem].self, from: stored) else {
             return
         }
-        // Earlier builds seeded these three demo clips on first launch.
+        // Earlier builds seeded these three demo clips on first launch, each
+        // with its own detail. Match the exact seeded (detail, text) pair so a
+        // genuine copy, import or sync of the same string is kept — the old
+        // text-only match silently deleted those on every launch and on the
+        // next save.
         let demoClips: Set<String> = [
-            "git checkout -b feature/droppy-island",
-            "https://droppy.design/island-spec.pdf",
-            "Physics Chapter 4: Electric Potential and Capacitance",
+            "Terminal command|git checkout -b feature/droppy-island",
+            "Design link|https://droppy.design/island-spec.pdf",
+            "Study notes|Physics Chapter 4: Electric Potential and Capacitance",
         ]
-        self.items = decoded.filter { !(demoClips.contains($0.text) && !$0.isPinned && $0.detail != "Copied text") }
+        self.items = decoded.filter { item in
+            guard !item.isPinned else { return true }
+            return !demoClips.contains("\(item.detail ?? "")|\(item.text)")
+        }
     }
 
     private func saveItems() {
@@ -748,11 +763,15 @@ extension ClipboardService {
     /// source app and detail. Deduplication, protection and saving stay here.
     @discardableResult
     func importClips(_ clips: [ClipboardItem]) -> Int {
-        var known = Set(items.map(\.text))
+        // Identity here must match `hasSameContent`: a path copied as text and
+        // the file at that path are different clips. Deduping on `text` alone
+        // let a file clip swallow an incoming text clip of the same string.
+        func identity(_ item: ClipboardItem) -> String { "\(item.type.rawValue)\u{0}\(item.text)" }
+        var known = Set(items.map(identity))
         var added = 0
         var addedIDs = Set<UUID>()
-        for candidate in clips where !known.contains(candidate.text) {
-            known.insert(candidate.text)
+        for candidate in clips where !known.contains(identity(candidate)) {
+            known.insert(identity(candidate))
             items.append(candidate)
             addedIDs.insert(candidate.id)
             added += 1

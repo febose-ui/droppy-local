@@ -1,5 +1,160 @@
 # Release notes
 
+## 2026-11-22 — pass 17: Agents poll reads in parallel
+
+A focused optimisation on `pass16/plan-2026-11-22` (branch `pass17/plan-2026-11-22`): the Agents poll no longer stacks every provider's `sqlite3` subprocess one after another. Enabled store reads plus the T3 run feed now run under one `concurrentPerform` — the poll costs the slowest single read (~0.35 s on this host's 4.7 GB `statev2.sqlite`) instead of the sum. Shared caches moved behind one `NSLock`-guarded box; the slow subprocess stays outside the lock. Merge order and dedup unchanged; new fixture test proves a Devin session and a T3 run both survive the parallel merge.
+
+Verification: **805 tests, 1 skipped, 0 failures** in debug and release, zero warnings. Full writeup in `docs/pass17-nov22.md`.
+
+## 2026-11-22 — pass 16: a tick when a file lands
+
+A feel pass on `pass15/plan-2026-11-22` (branch `pass16/plan-2026-11-22`): every drop surface now answers the catch with a light `.alignment` trackpad tap — files landing on Clips, the open island, the closed notch, or a basket (folders included). The tick fires when files actually land, gated by the existing **Haptic feedback** setting; the island-open pop moved onto the same shared `DroppyHaptics` helper.
+
+Verification: **804 tests, 1 skipped, 0 failures** in debug and release. Full writeup in `docs/pass16-nov22.md`.
+
+## 2026-11-22 — pass 15: T3 feed trims before it enriches
+
+A focused follow-up on `pass14/plan-2026-11-22` (branch `pass15/plan-2026-11-22`): the Agents page's T3 reader no longer runs its nine per-row subqueries for every run in the 24-hour window. The `LIMIT 60` now sits inside the `FROM` subquery, so only the rows actually shown pay for prompt/reply/steps lookups — **0.606 s → 0.345 s** per poll on a 4.7 GB `statev2.sqlite`, identical result set (verified live, read-only). The saving grows with the database and repeats every 10 s while agents are visible. New test pins the limit-first shape.
+
+Verification: **803 tests, 1 skipped, 0 failures** in debug and release. Full writeup in `docs/pass15-nov22.md`.
+
+## 2026-11-22 — pass 14: daily-use hardening on the pass 13 tree
+
+A regression marathon on `pass13/plan-2026-11-22` (branch `pass14/plan-2026-11-22`): nine phases, three confirmed fixes, each pinned by a fixture test.
+
+- **A recycled pid is no longer a live Devin session**: lock files persist after a CLI exits and pid numbers get recycled, so a dead session could resurrect as "working" forever on the Agents page (81 stale locks on this machine). `DevinAgentReader` now compares the owning process's start time (`proc_pidinfo`) with the lock file's mtime and rejects a process that began more than 60 s after the lock was written; `StoreProvider.sessions` gained a `procStarted` parameter so future pid-keyed providers share the check.
+- **A missed Canvas deadline no longer vanishes overnight**: `TimetableSource.upcomingHomework` filtered `start >= today`, so homework due yesterday disappeared next morning even though the board's overdue counters and Tonight bucket are built to surface it. The feed now looks back 30 days (support lessons still excluded).
+- **A stuck `sqlite3` can never hang a study refresh**: `StudyEnhancedStorage.query` and `TimetableSource.query` gained the four-second terminate guard every other subprocess reader already had — `.timeout` covered busy locks; the guard covers everything else.
+
+Swept clean with WORKS evidence: the whole Agents surface beyond Devin (Grok reader, stats rollups, visibility persistence, launch/handoff failure paths, T3 dedupe), the Schedule/Study/Timetable/Revision/meeting-links stack, the system/background services (IOPMAssertion balance, CoreAudio, SMAppService, stats sampler, live-activity watchers, lyrics/market fetchers, file actions), island chrome and secondary windows, i18n (12/12, pt-PT complete), and out-of-scope surfaces confirmed inert.
+
+Verification: **802 tests, 1 skipped, 0 failures** in debug and release, zero warnings. Scratch-bundle smoke (`local.febose.droppy.p14smoke`): island-open p95 **0.31 ms opened / 3.85 ms committed** (target < 100 ms), thread count stable, `droppy-local://add/tray` end-to-end delivery verified into the scratch basket. Full writeup in `docs/pass14-nov22.md`.
+
+## 2026-11-22 — pass 13: Agents page recognises Devin (+ provider room)
+
+A feature pass on `pass12/plan-2026-11-22` (branch `pass13/plan-2026-11-22`): the Agents page now recognises Devin sessions, and the SQLite-reader seam generalises so further providers are a table entry away.
+
+- **Devin shows on the Agents page**: `DevinAgentReader` reads `~/.local/share/devin/cli/` read-only — `sessions.db` for the session rows, `session_locks/<id>.lock` pids for liveness (locks persist after exit, so only a live pid counts), and `live_row_times` for in-flight work. A session shows while its CLI is alive, as working while a live row exists — including a command running longer than the activity horizon — and as done for 15 minutes after. Hidden sessions, dead pids and path-escaping lock ids are excluded. Devin is observe-only: no hook exists to approve or steer through. Devin runs hosted by T3 name themselves via the existing `via` mapping.
+- **Recognising another SQLite-backed provider** is now one `Tool` case, one `StoreProvider` table entry, a visibility key, an id prefix and an icon — the monitor's cache/poll logic is provider-agnostic (previously a hardcoded two-way ternary). Settings toggles, Observing rows, menu-bar item, pill orbs and `AgentToolTile` styling picked `.devin` up through the existing generic paths (`memorychip` mark, `#8AB4FF` ink).
+
+Verification: **800 tests, 1 skipped, 0 failures** in debug and release (797 + 3 new fixture tests against a temp sqlite + temp lock home; the real CLI data root is never read in tests), zero warnings. Live read-only probe of the real store confirms liveness and working detection. Full writeup in `docs/pass13-nov22.md`.
+
+## 2026-11-22 — pass 12: daily-use regression on the pass 11 tree
+
+A solo regression pass on `pass11/plan-2026-11-22` (branch `pass12/plan-2026-11-22`): baseline re-verified, one Home-grid defect fixed with regression tests, and the last large unread daily-use surfaces swept clean.
+
+- **Home kept dead blank pages**: removing (or dragging off) the last tile on a page left the emptied page in the layout — it stayed valid, persisted, and rendered as a real page with its own dot, so Home could show a permanent blank page. `removing`/`moving` now return `.compacted` (empty pages dropped, at least one kept), and `HomeLayoutStore.load` compacts saved blobs before validating so pre-fix layouts self-heal instead of losing the owner's tiles to the default. Five new tests pin the page drops, the single-empty-page end state, stale-blob repair and the still-corrupt page-less case.
+
+Areas swept clean: `IslandHomeOverview` (page clamp, live drop reordering, per-tile polls), `HomeWidgetLayout`, `IslandCalendarView` (week start, now/next, notes-due strip, fitted rows), `LauncherRanking` + `LauncherFileSearch` (observer tokens, generation token, canonical-path dedup, bounded walk), `CommandCenterModel` (validated load, capped repair, save-on-mutation).
+
+Verification: **797 tests, 1 skipped, 0 failures** in debug and release, zero warnings. Full writeup in `docs/pass12-nov22.md`.
+
+## 2026-11-22 — pass 11: daily-use regression on the pass 10 tree
+
+A solo regression pass on `pass10/plan-2026-11-22` (branch `pass11/plan-2026-11-22`): baseline re-verified, one pointer-edge defect fixed with a regression test, and the largest not-yet-read daily-use surfaces swept clean.
+
+- **File-tile clicks died on the right and top edges**: the Clips/Basket drag surface (`TrayDragSource.SourceView`) checked a release with `bounds.contains`, which excludes a rect's max-X/max-Y edges — a `mouseUp` on the tile's rightmost column or top pixel row silently did nothing. The click check now shares the inclusive `pointerHolds`, exposed as a pure `isClick` pinned by a new test that also proves which edges `CGRect.contains` actually misses (verified empirically — it differs from `NSMouseInRect`). This was the last `.contains` pointer test in the tree.
+
+Areas swept clean: ClipboardService end-to-end, ScreenshotMonitorService, the Clips/Homework/Notes/Today/Agents/Music island pages, HomeworkBoard, NotesDatabase, DroppyStore, ShelfPanel/HomePage/TrayStore, BasketWindow, FloatingPlayerPanel, NotchCover, LazyContentPanel, the droplet stack (calculator/breather/weather/emoji/text-capture/hot-key center/surface wiring), and the Pulse launcher panel + view.
+
+Verification: **792 tests, 1 skipped, 0 failures** in debug and release, zero warnings. Full writeup in `docs/pass11-nov22.md`.
+
+## 2026-11-22 — pass 10: extended daily-use hardening on the pass 9 tree
+
+A solo marathon pass on `pass9/plan-2026-11-22` (branch `pass10/plan-2026-11-22`): baseline re-verified, one pointer-edge defect class finished off with a regression test, a live scratch-bundle smoke, and the remaining daily-use surfaces swept clean.
+
+- **Pointer at the exact edge could stall the island or miss a capture pick**: the near-tick check used `.contains` on the hot zone, which excludes top/right edges — a pointer parked at the screen's top edge counted as *far* and could wait out the 30 s idle tick before hover-open fired. The same predicate in the capture overlay's panel pick and `WindowPickerFilter.topmost` dropped clicks on a surface's right/bottom edge through to whatever was behind. All four sites now use the inclusive `pointerHolds`; a regression test pins right/bottom-edge window picks.
+- **Scratch-bundle smoke (release, distinct id):** island open p95 1.32 ms trigger→opened / 10.81 ms trigger→committed (target < 100 ms); idle ~0.02 % CPU, ~1.4 pkg wakeups/s; `droppy-local://add/tray` delivered a file into basket slot 0 end-to-end.
+
+Areas swept clean: capture/clipboard/notes/homework services, URL router + MCP gate + basket delivery + tracked folders, launcher center/evaluator, timer droplet, settings transfer + folded search (pt-PT catalog 1526 keys, 0 missing), and a pass-6/pass-8-class lifetime audit (observers, timers, sources, sqlite handles, IOKit assertions) — nothing reproducible left.
+
+Verification: **791 tests, 1 skipped, 0 failures** in debug and release, zero warnings. Full writeup in `docs/pass10-nov22.md`.
+
+## 2026-11-22 — pass 9: daily-use regression on the pass 8 tree
+
+A solo regression pass on `pass8/plan-2026-11-22` (branch `pass9/plan-2026-11-22`). Baseline re-verified, one real defect fixed with a regression test, and the remaining daily-use surfaces swept clean.
+
+- **Screen picks missed a display's bottom and right edges**: every "which display is the pointer on" pick used `NSMouseInRect`, which excludes a rect's max-X and min-Y edges — a pointer parked on a second display's bottom row or rightmost column matched no screen, so the island hotkey, Pulse launcher, floating player, "Under pointer" live activities and the action ring could all open on the main display instead. The picks now go through the inclusive `pointerHolds` pass 5 gave the basket, shared as `NotchDetector.frameIndex`.
+
+Areas swept clean: the always-visible compact pill (wing priority, measured layout, approval announcement), SystemStatsService, the Notes view (expand/collapse tidy, undo bar, keyboard navigation, drops), L10n, HotKeyCenter, StudyEnhancedStorage and NotchDetector.
+
+Verification: **790 tests, 1 skipped, 0 failures** in debug and release, zero warnings. Full writeup in `docs/pass9-nov22.md`.
+
+## 2026-11-22 — pass 8: daily-use regression on the pass 7 tree
+
+A solo regression pass on `pass7/plan-2026-11-22` (branch `pass8/plan-2026-11-22`). Baseline re-verified, the one real leftover fixed with regression tests, and the remaining daily-use services swept clean.
+
+- **CoreAudio listeners piled up per device switch**: `outputChanged`/`inputChanged` added a property listener on each new default output/input device and never removed the old one — functionally harmless (stale listeners were ignored by the current-device guard) but an unbounded registration leak in the audio server. The new `AudioDeviceWatch` removes the previous registration before watching a new device, and two tests pin the swap and the failed-add path with injected HAL calls.
+
+Areas swept clean: the hook transport (IPC server, always-allow rules, redactor), agent readers (monitor, T3/Codex/Claude readers, process scanner, overlap, checkpoints), ShakeDetector, ShortcutCenter, file/quick actions, AudioOutput, LyricsService, launch-at-login, meeting links, revision source, and the full DroppyStore.
+
+Verification: **789 tests, 1 skipped, 0 failures** in debug and release, zero warnings. Full writeup in `docs/pass8-nov22.md`.
+
+## 2026-11-22 — pass 7: daily-use regression on the pass 6 tree
+
+A solo regression pass on `pass6/plan-2026-11-22` (branch `pass7/plan-2026-11-22`). Baseline re-verified, one real defect fixed with a regression test, and the board's leftover rough edges resolved.
+
+- **Wrong commits on a trimmed or split lap**: `LapBoard.slice` counted the `.committed` steps inside the kept window but took `lap.commits.prefix(N)` — always the earliest hashes — so a leading trim or the later half of a split claimed commits it never contained and lost the ones it did. The hash window is now offset by the commits the cut removed. Pinned by a test that failed on the old code with a two-commit lap.
+- **Leftovers resolved**: the AgentHub steer-id case was a non-issue (ids are hook-issued UUIDs; `stop` falls back to SIGINT), queued steers surviving a stale-session drop is intended delivery semantics (documented), and TimetableSource's failed-read cache was already hardened. `LiveActivityCenter.watchAudio` accumulates one CoreAudio listener per device change — noted as open, needs hardware to verify a fix.
+
+Areas swept clean: Schedule (CalendarService, TimetableSource, calendar/today/day-list views), Homework board and view, live activities (center, queue, kinds/actions), Agents (hub, board, export, recorder, session reader), reminders, screenshot monitor, Basket/tracked folders, ClipboardSync, AwakeService, MainRunLoopMonitor, island helpers.
+
+Verification: **787 tests, 1 skipped, 0 failures** in debug and release, zero warnings. Full writeup in `docs/pass7-nov22.md`.
+
+## 2026-11-22 — pass 6: daily-use regression on the pass 5 tree
+
+A solo regression + polish pass on `pass5/integration-2026-11-22` (branch `pass6/plan-2026-11-22`). Baseline re-verified, the island committed-p95 bump disproved, and two real defects fixed, each with a regression test.
+
+- **Notes crash on release**: `NotesDatabase.deinit` synced on its own serial queue, but a queued save block retains the database — so dropping the last external reference mid-write ran deinit *on* that queue and libdispatch killed the process on the self-sync. The sync was dead code; the handle now closes directly. Pinned by a test that crashed the suite (SIGTRAP) on the old code.
+- **RAR extraction produced nothing**: `unrar x archive dest` was invoked without a trailing path separator, so unrar read `dest` as an in-archive file mask and extracted an empty folder. The destination now goes through a named argument builder ending in `/`, pinned by a test.
+- **Committed p95 re-check**: probing the pass-2 baseline and this tree back-to-back on one host gave identical distributions (p50 6.36 vs 6.47 ms), both far above their quiet-machine readings — the 3.04 → 3.29 ms bump was host noise. Committed p95 stays ~10× under the 100 ms target.
+
+Areas swept clean: Pulse launcher, Clips, Notes, Homework, Capture/Transform routing, media controls and browser fallback, settings transfer, island idle/pointer/NapGate, Schedule, Basket, tracked folders, live-activity ordering.
+
+Verification: **786 tests, 1 skipped, 0 failures** in debug and release, zero warnings. Full writeup in `docs/pass6-nov22.md`.
+
+## 2026-11-22 — pass 5: integrated pass 3 + pass 4 (one reviewable PR)
+
+Passes 3 and 4 merged onto pass-2 `main` (`656ecc2`) as `pass5/integration-2026-11-22`: all of pass 3's 16 fixes + browser playback and all of pass 4's Basket delivery, MCP serial writes, inclusive pointer tests, CSV parser and Settings work, in one tree — plus two new integration-hunt fixes.
+
+- **Integration conflicts resolved**: Settings export keeps the `Data`-wrapper fix AND immediate language re-apply; Settings search matches raw English and localized titles/keywords, case- and diacritic-folded; catalog auto-merge validated — 1526 keys, complete pt-PT.
+- **Dead "Sync floating tray" removed**: the toggle shuffled data between `shelf.tray.v1` and `shelf.floatingTray.v1`, both invisible since the Tray page's removal — every real delivery goes to `BasketDelivery`. Row, sync machinery, keys and strings removed; legacy copy folders stay cleanable.
+- **Basket screen pick fixed**: `NSMouseInRect` excluded a display's min-Y edge, so a pointer at a screen's bottom edge opened the basket on the main display. Display picking now uses the inclusive `pointerHolds` like every other pointer test.
+
+Verification: **784 tests, 1 skipped, 0 failures** in debug and release, zero warnings; island-open p95 0.58/3.29 ms; isolated idle 0.0026 % / ~3.1 wk·s⁻¹ / 23.7 MiB; URL delivery, MCP transport/auth and CSV import smoke-verified from a scratch bundle (installed app untouched). Supersedes PRs #43–#51.
+
+## 2026-11-22 — pass 3: regression hunt + browser playback (PRs #43–#49)
+
+A fresh-eyes re-review of the pass-2 merge (five lanes, one per area) found and fixed 16 real defects, each with a regression test. One "Coming later" item turned out buildable and shipped; the rest were re-proven blocked with fresh evidence.
+
+- **Clips data loss**: a file drop could delete a just-imported or just-synced batch (trim evicted by array position, not age); a file clip could swallow a text clip whose text was its path; and a relaunch could delete genuine imports/syncs of old demo texts.
+- **Settings export** failed on any configured install — `Data` preferences (widget layout, snippets, security bookmarks) made JSON serialisation throw. They now round-trip as validated base64 wrappers.
+- **Integrations**: opening Settings › Integrations killed an active `--mcp-stdio` session. The pane no longer stops a session it didn't start.
+- **Shortcuts**: the hotkey-conflict advisories pass 2 built were never rendered — recording ⌥Space warned nowhere. A "Shortcut conflict" row now shows them proactively.
+- **Launcher**: file results could appear twice as `/var` vs `/private/var` spellings; dedup now canonicalises with `realpath`.
+- **Capture**: Retina screenshots were annotated at half scale in the markup editor.
+- **i18n**: system language is reachable (pt Macs render pt-PT), Settings sidebar titles and search follow the chosen language, the store filter survives leaving the pane, pill Live-Activity actions and tray-tile help translate, and a new test fails on any `L10n` literal missing from the catalog (1512 keys, complete pt-PT).
+- **Island**: the Command Center "Timers" tile that claimed no timer service now shows the real countdown with a working start/pause.
+- **Browser playback** (new, opt-in): reads the frontmost Safari/Chromium tab's title for a small YouTube/YouTube Music allowlist via AppleScript — off by default, per-browser Automation consent shown honestly, "best guess" labels, no playback controls.
+- **Keyboard-brightness HUD**: re-proven impossible with public APIs on this Mac (read-only IOHID/IOKit probes, transcripts in `docs/quality/pass3/`) — the honest stub stays.
+- **Still "Coming later" with reasons**: Spotify true queue, hosted links, lock-screen widgets, PROLED, signing/notarization, paid droplets, translation on macOS 14.
+
+Verification: **767 tests, 1 skipped, 0 failures** in debug and release on the merged integration branch. Open findings (none blocking) are in `docs/quality/PASS3_REGRESSION_2026-11-22.md`. All seven PRs are open; the owner merges. Not installed — `/Applications/Droppy Local.app` is still the pass-2 build.
+
+## 2026-11-22 — pass 4: pass-3 OPEN items closed + residual polish
+
+Pass 3's eight PRs (#43–#50) are still open; pass 4 sits on pass-2 `main` (656ecc2) and closes the five items its report left OPEN, plus four residual fixes in the same areas.
+
+- **Outside-app file delivery**: URL `/add/tray`, the Finder service, tracked-folder parking and MCP `tray.add` all wrote `shelf.tray.v1`, a store with no visible surface since the Tray page was removed — accepted files vanished. A new `BasketDelivery` parks them in a visible Basket slot instead, deduped across all four slots. All user-facing "tray" copy now says Basket (service menu, Info.plist, MCP approvals/descriptions, settings help, file tile).
+- **MCP stdio**: replies run through a serial write queue with a full-fd write, so concurrent large responses can no longer interleave or silently truncate on a short write.
+- **Island pointer**: the vacated-area test and the closed-pill hot zone used `NSRect.contains`/`NSMouseInRect`, which each exclude an edge — a pointer resting exactly on the screen top read as vacated and flickered the island closed. Everything now uses the inclusive `pointerHolds` (0-margin for hot zones), including the Basket's parked-panel check.
+- **CSV clips import**: a quoted multi-line field no longer splits into two clips — records split only on unquoted newlines, escaped quotes work, CRLF normalises, and a leading BOM no longer hides the header.
+- **Settings**: sidebar search keywords are catalog-translated (16 per-route keyword blobs), so pt-PT finds "háptico"; importing settings re-applies `settings.language` immediately; the hard-reset sheet now says exactly which preferences survive.
+- **Droplet Store**: Install/Remove labels observe `UserDefaults` changes and stay in sync after out-of-band Settings › Droplets edits.
+- **Residual**: Cleaner covers `BasketCopies0–3` (it only knew the dead `TrayCopies` folder), MCP write failures surface their errno, and the Live Activities keyword blob dropped the removed "file tray" term.
+
+Verification: **747 tests, 1 skipped, 0 failures** in both debug and release (729 on main + 18 new), zero warnings. Catalog at 1508 keys with full pt-PT.
+
 ## 2026-11-22 — parity pass 2: every re-audit gap wired, full pt-PT (PR #42)
 
 The 11-21 re-audit (PR #41) unticked every claim that lacked real output or a call site. Pass 2 fixed all of them and the release is installed.

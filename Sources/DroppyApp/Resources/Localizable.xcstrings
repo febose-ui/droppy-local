@@ -1784,19 +1784,19 @@
         }
       }
     },
-    "A connected tool wants to change your tray, clipboard or timers.": {
+    "A connected tool wants to change your basket, clipboard or timers.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A connected tool wants to change your tray, clipboard or timers."
+            "value": "A connected tool wants to change your basket, clipboard or timers."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uma ferramenta ligada quer alterar o seu tabuleiro, a área de transferência ou os temporizadores."
+            "value": "Uma ferramenta ligada quer alterar o seu Basket, a área de transferência ou os temporizadores."
           }
         }
       }
@@ -2068,6 +2068,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cor de destaque, superfície e ícone do menu."
+          }
+        }
+      }
+    },
+    "Accent, surface and menu icon stay as they are — so do launch at login, sound and the other app-level choices. Your notes, homework and clipboard history are not affected.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accent, surface and menu icon stay as they are — so do launch at login, sound and the other app-level choices. Your notes, homework and clipboard history are not affected."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A cor de destaque, a superfície e o ícone do menu mantêm-se — tal como abrir ao iniciar sessão, o som e as outras escolhas da app. As suas notas, trabalhos de casa e histórico do clipboard não são afetados."
           }
         }
       }
@@ -3052,6 +3069,23 @@
         }
       }
     },
+    "App language": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App language"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idioma da aplicação"
+          }
+        }
+      }
+    },
     "App unavailable": {
       "extractionState": "manual",
       "localizations": {
@@ -3183,6 +3217,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aplicações"
+          }
+        }
+      }
+    },
+    "Applies to the island, Settings and menus. Uses your system language by default.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies to the island, Settings and menus. Uses your system language by default."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aplica-se à ilha, às Definições e aos menus. Por predefinição, utiliza o idioma do sistema."
           }
         }
       }
@@ -3679,6 +3730,23 @@
         }
       }
     },
+    "Basket slot %lld copies": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basket slot %lld copies"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cópias do Basket %lld"
+          }
+        }
+      }
+    },
     "Batteries": {
       "localizations": {
         "en": {
@@ -3810,6 +3878,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Comportamento"
+          }
+        }
+      }
+    },
+    "Best effort, from a frontmost music tab.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best effort, from a frontmost music tab."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esforço máximo, a partir de um separador de música em primeiro plano."
+          }
+        }
+      }
+    },
+    "Best effort. Droppy reads the front tab's title and address only while that browser is frontmost, and only for the small allowlist of music sites. No playback controls, progress or artwork.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best effort. Droppy reads the front tab's title and address only while that browser is frontmost, and only for the small allowlist of music sites. No playback controls, progress or artwork."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esforço máximo. O Droppy lê o título e o endereço do separador da frente apenas enquanto esse navegador estiver em primeiro plano, e apenas para a pequena lista de sites de música permitidos. Sem controlos de reprodução, progresso ou arte do álbum."
           }
         }
       }
@@ -4097,6 +4199,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trazer o separador de terminal para a frente"
+          }
+        }
+      }
+    },
+    "Browser playback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browser playback"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprodução no navegador"
+          }
+        }
+      }
+    },
+    "Browser tabs don't share what's next": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browser tabs don't share what's next"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os separadores do navegador não partilham o que vem a seguir"
           }
         }
       }
@@ -5989,6 +6125,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mais tarde — a Tradução no dispositivo precisa do macOS 15."
+          }
+        }
+      }
+    },
+    "Coming later — this droplet isn't in this build. Browser playback is best effort: a music tab's title in Safari or Brave when you turn it on.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coming later — this droplet isn't in this build. Browser playback is best effort: a music tab's title in Safari or Brave when you turn it on."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais tarde — este droplet não existe nesta compilação. A reprodução no navegador é de esforço máximo: o título de um separador de música no Safari ou Brave quando a ativas."
           }
         }
       }
@@ -9999,19 +10152,19 @@
         }
       }
     },
-    "How long files stay in the tray. Pinned files and kept folders stay until you remove them.": {
+    "How long files stay in the Basket. Pinned files and kept folders stay until you remove them.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "How long files stay in the tray. Pinned files and kept folders stay until you remove them."
+            "value": "How long files stay in the Basket. Pinned files and kept folders stay until you remove them."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quanto tempo os ficheiros ficam no tabuleiro. Ficheiros fixados e pastas mantidas ficam até serem removidos."
+            "value": "Quanto tempo os ficheiros ficam no Basket. Ficheiros fixados e pastas mantidas ficam até serem removidos."
           }
         }
       }
@@ -11014,6 +11167,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Etiquetar entradas para serem fáceis de encontrar."
+          }
+        }
+      }
+    },
+    "Language": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idioma"
           }
         }
       }
@@ -13034,19 +13204,19 @@
         }
       }
     },
-    "New settled files from tracked folders also land in the file tray, in addition to Clips.": {
+    "New settled files from tracked folders also park in the Basket, in addition to Clips.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New settled files from tracked folders also land in the file tray, in addition to Clips."
+            "value": "New settled files from tracked folders also park in the Basket, in addition to Clips."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Novos ficheiros assentes de pastas observadas também vão para o tabuleiro de ficheiros, além de Clips."
+            "value": "Novos ficheiros assentes de pastas observadas também ficam no Basket, além de Clips."
           }
         }
       }
@@ -15082,19 +15252,19 @@
         }
       }
     },
-    "Open the island or Settings, open a page, add local files to the tray, or copy text.": {
+    "Open the island or Settings, open a page, park local files in the Basket, or copy text.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open the island or Settings, open a page, add local files to the tray, or copy text."
+            "value": "Open the island or Settings, open a page, park local files in the Basket, or copy text."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abrir a ilha ou as Definições, abrir uma página, adicionar ficheiros locais ao tabuleiro ou copiar texto."
+            "value": "Abrir a ilha ou as Definições, abrir uma página, estacionar ficheiros locais no Basket ou copiar texto."
           }
         }
       }
@@ -16099,6 +16269,23 @@
         }
       }
     },
+    "Português (Europeu)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Português (Europeu)"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Português (Europeu)"
+          }
+        }
+      }
+    },
     "Power assertion active": {
       "extractionState": "manual",
       "localizations": {
@@ -16336,23 +16523,6 @@
         }
       }
     },
-    "Put every setting in this window back to its default.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Put every setting in this window back to its default."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Repõe todas as definições desta janela aos valores predefinidos."
-          }
-        }
-      }
-    },
     "Put the cursor in search when the clipboard opens.": {
       "extractionState": "manual",
       "localizations": {
@@ -16366,6 +16536,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Colocar o cursor na pesquisa quando a área de transferência abre."
+          }
+        }
+      }
+    },
+    "Put the preferences in this window back to their defaults. Accent, surface and menu icon are kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Put the preferences in this window back to their defaults. Accent, surface and menu icon are kept."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repõe as preferências desta janela aos valores predefinidos. A cor de destaque, a superfície e o ícone do menu mantêm-se."
           }
         }
       }
@@ -16670,6 +16857,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ler um ficheiro à sua escolha. Nada é escrito na outra app."
+          }
+        }
+      }
+    },
+    "Read a music tab's title in Safari or Brave": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read a music tab's title in Safari or Brave"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lê o título de um separador de música no Safari ou Brave"
           }
         }
       }
@@ -17234,6 +17438,23 @@
         }
       }
     },
+    "Remove from Basket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from Basket"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover do Basket"
+          }
+        }
+      }
+    },
     "Remove from Favorites": {
       "extractionState": "manual",
       "localizations": {
@@ -17251,23 +17472,6 @@
         }
       }
     },
-    "Remove from Tray": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove from Tray"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remover do tabuleiro"
-          }
-        }
-      }
-    },
     "Remove from the note": {
       "extractionState": "manual",
       "localizations": {
@@ -17281,23 +17485,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remover da nota"
-          }
-        }
-      }
-    },
-    "Remove from tray": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove from tray"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remover do tabuleiro"
           }
         }
       }
@@ -17557,23 +17744,6 @@
         }
       }
     },
-    "Reset every setting in this window?": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reset every setting in this window?"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Repor todas as definições desta janela?"
-          }
-        }
-      }
-    },
     "Reset panel size": {
       "extractionState": "manual",
       "localizations": {
@@ -17587,6 +17757,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Repor o tamanho do painel"
+          }
+        }
+      }
+    },
+    "Reset the preferences in this window?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset the preferences in this window?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repor as preferências desta janela?"
           }
         }
       }
@@ -17812,19 +17999,19 @@
         }
       }
     },
-    "Right-click files in Finder and choose Quick Actions. Files go to the Droppy Local tray.": {
+    "Right-click files in Finder and choose Quick Actions. Files park in the Droppy Local Basket.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Right-click files in Finder and choose Quick Actions. Files go to the Droppy Local tray."
+            "value": "Right-click files in Finder and choose Quick Actions. Files park in the Droppy Local Basket."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clique com o botão direito em ficheiros no Finder e escolha Ações rápidas. Os ficheiros vão para o tabuleiro do Droppy Local."
+            "value": "Clique com o botão direito em ficheiros no Finder e escolha Ações rápidas. Os ficheiros ficam no Basket do Droppy Local."
           }
         }
       }
@@ -18448,6 +18635,23 @@
         }
       }
     },
+    "Search settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search settings"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pesquisar definições"
+          }
+        }
+      }
+    },
     "See and change what Droppy can access.": {
       "extractionState": "manual",
       "localizations": {
@@ -18584,19 +18788,19 @@
         }
       }
     },
-    "Send to Droppy Local tray": {
+    "Send to Droppy Local Basket": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send to Droppy Local tray"
+            "value": "Send to Droppy Local Basket"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enviar para o tabuleiro do Droppy Local"
+            "value": "Enviar para o Basket do Droppy Local"
           }
         }
       }
@@ -18769,23 +18973,6 @@
         }
       }
     },
-    "Share saved file paths, pins and folder groups with the floating tray. Live drags are not mirrored.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Share saved file paths, pins and folder groups with the floating tray. Live drags are not mirrored."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Partilhar caminhos de ficheiros guardados, ficheiros fixados e grupos de pastas com o tabuleiro flutuante. Os arrastos em direto não são espelhados."
-          }
-        }
-      }
-    },
     "Share text clips with your other Macs through iCloud Drive. Files, images and passwords stay here.": {
       "extractionState": "manual",
       "localizations": {
@@ -18917,6 +19104,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pausa curta"
+          }
+        }
+      }
+    },
+    "Shortcut conflict": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcut conflict"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conflito de atalho"
           }
         }
       }
@@ -20738,23 +20942,6 @@
         }
       }
     },
-    "Sync floating tray": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sync floating tray"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sincronizar o tabuleiro flutuante"
-          }
-        }
-      }
-    },
     "Sync uses the Apple Account configured in macOS. This local account does not sign in to Droppy or sync your profile.": {
       "extractionState": "manual",
       "localizations": {
@@ -20768,6 +20955,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "A sincronização usa a Apple Account configurada no macOS. Esta conta local não inicia sessão no Droppy nem sincroniza o perfil."
+          }
+        }
+      }
+    },
+    "System": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sistema"
           }
         }
       }
@@ -21569,19 +21773,19 @@
         }
       }
     },
-    "The server binds only to 127.0.0.1 and accepts a request only with this token. Every tool that changes something — adding tray files, copying a clip or starting a timer — waits for your approval in a small floating panel on screen. Reads need no approval. The token stays in memory and is never logged.": {
+    "The server binds only to 127.0.0.1 and accepts a request only with this token. Every tool that changes something — adding basket files, copying a clip or starting a timer — waits for your approval in a small floating panel on screen. Reads need no approval. The token stays in memory and is never logged.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server binds only to 127.0.0.1 and accepts a request only with this token. Every tool that changes something — adding tray files, copying a clip or starting a timer — waits for your approval in a small floating panel on screen. Reads need no approval. The token stays in memory and is never logged."
+            "value": "The server binds only to 127.0.0.1 and accepts a request only with this token. Every tool that changes something — adding basket files, copying a clip or starting a timer — waits for your approval in a small floating panel on screen. Reads need no approval. The token stays in memory and is never logged."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "O servidor liga-se apenas a 127.0.0.1 e aceita um pedido apenas com este token. Cada ferramenta que altera algo — adicionar ficheiros ao tabuleiro, copiar um clip ou iniciar um temporizador — espera pela sua aprovação num pequeno painel flutuante no ecrã. As leituras não precisam de aprovação. O token fica em memória e nunca é registado."
+            "value": "O servidor liga-se apenas a 127.0.0.1 e aceita um pedido apenas com este token. Cada ferramenta que altera algo — adicionar ficheiros ao Basket, copiar um clip ou iniciar um temporizador — espera pela sua aprovação num pequeno painel flutuante no ecrã. As leituras não precisam de aprovação. O token fica em memória e nunca é registado."
           }
         }
       }
@@ -22282,19 +22486,19 @@
         }
       }
     },
-    "Tracked files go to tray": {
+    "Tracked files go to the Basket": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tracked files go to tray"
+            "value": "Tracked files go to the Basket"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ficheiros observados vão para o tabuleiro"
+            "value": "Ficheiros observados vão para o Basket"
           }
         }
       }
@@ -24483,23 +24687,6 @@
         }
       }
     },
-    "Your notes, homework and clipboard history are not affected.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your notes, homework and clipboard history are not affected."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "As suas notas, trabalhos de casa e histórico do clipboard não são afetados."
-          }
-        }
-      }
-    },
     "Your words appear here as you speak.": {
       "extractionState": "manual",
       "localizations": {
@@ -24619,6 +24806,23 @@
         }
       }
     },
+    "accent colour color surface finish menu icon theme": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "accent colour color surface finish menu icon theme"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "destaque cor superfície acabamento ícone do menu tema"
+          }
+        }
+      }
+    },
     "app": {
       "extractionState": "manual",
       "localizations": {
@@ -24632,6 +24836,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "app"
+          }
+        }
+      }
+    },
+    "calendar automation accessibility access": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "calendar automation accessibility access"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "calendário automação acessibilidade acesso"
           }
         }
       }
@@ -24700,6 +24921,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "mais tarde"
+          }
+        }
+      }
+    },
+    "droplets install community plugins local handbook repository": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "droplets install community plugins local handbook repository"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "droplets instalar comunidade plugins local manual repositório"
+          }
+        }
+      }
+    },
+    "droplets timer weather calculator window snap voice transcribe ring emoji translate camera breather batteries teleprompter text capture obsidian cleaner": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "droplets timer weather calculator window snap voice transcribe ring emoji translate camera breather batteries teleprompter text capture obsidian cleaner"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "droplets temporizador meteorologia calculadora janela snap voz transcrever ring emoji traduzir câmara breather baterias teleprompter captura de texto obsidian cleaner"
           }
         }
       }
@@ -24805,6 +25060,23 @@
         }
       }
     },
+    "files convert": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "files convert"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ficheiros converter"
+          }
+        }
+      }
+    },
     "folder": {
       "extractionState": "manual",
       "localizations": {
@@ -24818,6 +25090,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "pasta"
+          }
+        }
+      }
+    },
+    "high alert artwork now playing edge sliders volume brightness screensaver awake widget backgrounds timer status": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "high alert artwork now playing edge sliders volume brightness screensaver awake widget backgrounds timer status"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "alerta máximo capa a reproduzir margem sliders volume brilho protetor de ecrã ativo widget fundos temporizador estado"
           }
         }
       }
@@ -24856,6 +25145,40 @@
         }
       }
     },
+    "instant appear shake sensitivity auto-hide sync shelf multi-basket keyboard shortcuts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "instant appear shake sensitivity auto-hide sync shelf multi-basket keyboard shortcuts"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "instantâneo aparecer agitar sensibilidade esconder automático sincronização shelf multi-basket atalhos de teclado"
+          }
+        }
+      }
+    },
+    "integrations finder services url scheme shortcuts alfred mcp server loopback claude codex cursor approval": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "integrations finder services url scheme shortcuts alfred mcp server loopback claude codex cursor approval"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "integrações finder serviços url esquema atalhos alfred mcp servidor loopback claude codex cursor aprovação"
+          }
+        }
+      }
+    },
     "it": {
       "extractionState": "manual",
       "localizations": {
@@ -24890,6 +25213,23 @@
         }
       }
     },
+    "launch login visibility menu bar dock icon appearance permissions notch right-click reveal haptic mission control screenshots hide apps file handling auto-remove protect originals quick actions automation text images smart export tracked folders": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "launch login visibility menu bar dock icon appearance permissions notch right-click reveal haptic mission control screenshots hide apps file handling auto-remove protect originals quick actions automation text images smart export tracked folders"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "arranque início de sessão visibilidade barra de menus ícone do dock aspeto permissões notch clique-direito revelar háptico mission control capturas de ecrã esconder apps gestão de ficheiros remoção automática proteger originais ações rápidas automação texto imagens exportação inteligente pastas observadas"
+          }
+        }
+      }
+    },
     "live rate, online only": {
       "extractionState": "manual",
       "localizations": {
@@ -24903,6 +25243,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "taxa em direto, apenas online"
+          }
+        }
+      }
+    },
+    "locations appearance layout type filters titles source animation tags favorite auto-focus history limit entries pinned duplicates import privacy passwords excluded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "locations appearance layout type filters titles source animation tags favorite auto-focus history limit entries pinned duplicates import privacy passwords excluded"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "localizações aspeto disposição tipo filtros títulos origem animação etiquetas favorito foco automático histórico limite entradas fixados duplicados importar privacidade palavras-passe excluídas"
           }
         }
       }
@@ -24971,6 +25328,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "abrir"
+          }
+        }
+      }
+    },
+    "profile local account name delete sync icloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "profile local account name delete sync icloud"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "perfil conta local nome apagar sincronização icloud"
           }
         }
       }
@@ -25077,6 +25451,40 @@
         }
       }
     },
+    "shelf basket clipboard keyboard shortcuts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "shelf basket clipboard keyboard shortcuts"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "shelf basket área de transferência atalhos de teclado"
+          }
+        }
+      }
+    },
+    "size widgets custom favorites behavior auto-collapse collapse delay auto-expand animation speed gestures navigation retention sync basket keyboard shortcuts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "size widgets custom favorites behavior auto-collapse collapse delay auto-expand animation speed gestures navigation retention sync basket keyboard shortcuts"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tamanho widgets personalizar favoritos comportamento colapso automático colapsar atraso expansão automática animação velocidade gestos navegação retenção sincronização basket atalhos de teclado"
+          }
+        }
+      }
+    },
     "this Mac": {
       "extractionState": "manual",
       "localizations": {
@@ -25107,6 +25515,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "a usar %@"
+          }
+        }
+      }
+    },
+    "version update channel privacy tracking data troubleshooting export import reset changelog introduction": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "version update channel privacy tracking data troubleshooting export import reset changelog introduction"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "versão atualização canal privacidade rastreio dados resolução de problemas exportar importar repor registo de alterações introdução"
+          }
+        }
+      }
+    },
+    "volume brightness battery caps lock recording airpods headphones internet vpn wi-fi drives agents external displays physical notch fullscreen media meetings call controls": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "volume brightness battery caps lock recording airpods headphones internet vpn wi-fi drives agents external displays physical notch fullscreen media meetings call controls"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "volume brilho bateria caps lock gravação airpods auscultadores internet vpn wi-fi discos agentes ecrãs externos notch físico ecrã inteiro multimédia reuniões chamadas controlos"
+          }
+        }
+      }
+    },
+    "volumes paused apps system sounds curve reset": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "volumes paused apps system sounds curve reset"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "volumes pausadas apps sons do sistema curva repor"
           }
         }
       }
@@ -25256,6 +25715,125 @@
           "stringUnit": {
             "state": "translated",
             "value": "⌘Z"
+          }
+        }
+      }
+    },
+    "Unpin · keep through retention": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unpin · keep through retention"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desafixar · manter durante a retenção"
+          }
+        }
+      }
+    },
+    "Pin · keep through retention": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pin · keep through retention"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixar · manter durante a retenção"
+          }
+        }
+      }
+    },
+    "Unpin %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unpin %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desafixar %@"
+          }
+        }
+      }
+    },
+    "Pin %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pin %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixar %@"
+          }
+        }
+      }
+    },
+    "Preview %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualizar %@"
+          }
+        }
+      }
+    },
+    "Copy %lld files": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy %lld files"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar %lld ficheiros"
+          }
+        }
+      }
+    },
+    "Press Space for Quick Look. Drag to copy this file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press Space for Quick Look. Drag to copy this file."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima Espaço para a Vista rápida. Arraste para copiar este ficheiro."
           }
         }
       }

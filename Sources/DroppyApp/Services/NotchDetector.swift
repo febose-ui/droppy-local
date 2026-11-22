@@ -16,8 +16,16 @@ enum NotchDetector {
         screen(containing: NSEvent.mouseLocation) ?? NSScreen.main ?? NSScreen.screens[0]
     }
 
+    /// The display frame a pointer counts as on, picked with the inclusive
+    /// `pointerHolds` — `NSMouseInRect` leaves out a display's bottom and right
+    /// edges, so a pointer there matched no screen and the island, launcher
+    /// and ring fell back to the main display.
+    static func frameIndex(containing point: NSPoint, in frames: [NSRect]) -> Int? {
+        frames.firstIndex { NotchPanel.pointerHolds(point, frame: $0, margin: 0) }
+    }
+
     static func screen(containing point: NSPoint) -> NSScreen? {
-        NSScreen.screens.first { NSMouseInRect(point, $0.frame, false) }
+        frameIndex(containing: point, in: NSScreen.screens.map(\.frame)).map { NSScreen.screens[$0] }
     }
 
     /// True while the pointer is in the notch / menu bar band at the top of a display.

@@ -51,7 +51,7 @@ enum SettingsControlAudit {
             id: "wifiNetworkNames",
             state: .works,
             reason: "WifiReader reads the SSID through the documented CaptiveNetwork symbols after the owner switches the activity on. Location is asked for from that switch only — never at launch — and a denied read shows the honest card.",
-            evidence: "Services/Live/WifiReader.swift + LiveActivityCenter.swift wifiName branch; LiveActivitiesPane.swift 'Wi-Fi network name' row calls WifiReader.shared.userDidEnable(); Info.plist carries NSLocationWhenInUseUsageDescription"
+            evidence: "Services/Live/WifiReader.swift + LiveActivityCenter.swift wifiName branch; SettingsLiveActivitiesPane.swift 'Wi-Fi network name' row calls WifiReader.shared.userDidEnable(); Resources/Info.plist carries NSLocationWhenInUseUsageDescription"
         ),
     ]
 

@@ -25,4 +25,28 @@ final class FilePreviewTests: XCTestCase {
         XCTAssertFalse(view.accessibilityPerformPress(), "No URL must not open a preview")
         XCTAssertEqual(TrayDragSource.activeDrags, 0)
     }
+
+    /// A tile's click check is the inclusive `pointerHolds`: `bounds.contains`
+    /// skips the rect's right column and top row (max-X/max-Y edges), so a
+    /// release landing exactly there silently did nothing.
+    func testTileClickCountsReleasesOnTheRightAndTopEdges() {
+        let bounds = NSRect(x: 0, y: 0, width: 96, height: 60)
+        let edges = [
+            NSPoint(x: 96, y: 30),   // right edge column
+            NSPoint(x: 48, y: 60),   // top edge row
+            NSPoint(x: 96, y: 60),   // top-right corner
+            NSPoint(x: 96, y: 0)     // bottom-right corner
+        ]
+        for point in edges {
+            XCTAssertFalse(bounds.contains(point),
+                           "fixture must sit on an edge `contains` misses: \(point)")
+            XCTAssertTrue(TrayDragSource.SourceView.isClick(in: bounds, at: point),
+                          "\(point) is on the tile and must count as a click")
+        }
+        XCTAssertTrue(TrayDragSource.SourceView.isClick(in: bounds, at: NSPoint(x: 0, y: 0)))
+        XCTAssertTrue(TrayDragSource.SourceView.isClick(in: bounds, at: NSPoint(x: 48, y: 0)))
+        XCTAssertFalse(TrayDragSource.SourceView.isClick(in: bounds, at: NSPoint(x: 96.1, y: 30)))
+        XCTAssertFalse(TrayDragSource.SourceView.isClick(in: bounds, at: NSPoint(x: 48, y: 60.1)))
+        XCTAssertFalse(TrayDragSource.SourceView.isClick(in: bounds, at: NSPoint(x: -0.1, y: 30)))
+    }
 }

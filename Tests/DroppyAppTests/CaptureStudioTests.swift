@@ -104,6 +104,70 @@ final class CaptureStudioTests: XCTestCase {
         XCTAssertEqual(point, CGPoint(x: 200, y: 100))
     }
 
+    /// A Retina capture hands the editor an NSImage whose point size is half
+    /// its CGImage pixel size. Strokes are authored in point space; if the
+    /// renderer sees them unscaled, every annotation lands at half scale.
+    func testRetinaStrokesScaleFromPointSpaceIntoPixelSpace() {
+        let pointSize = CGSize(width: 400, height: 300)
+        let pixelSize = CGSize(width: 800, height: 600)
+        let bounds = CGRect(origin: .zero, size: pointSize)
+        let strokes = [
+            MarkupStroke(tool: .rectangle, start: CGPoint(x: 100, y: 50),
+                         end: CGPoint(x: 200, y: 150), bounds: bounds),
+            MarkupStroke(tool: .arrow, start: CGPoint(x: 20, y: 20), end: CGPoint(x: 40, y: 60))
+        ]
+
+        let scaled = MarkupCanvasLayout.pixelStrokes(strokes, from: pointSize, to: pixelSize)
+        XCTAssertEqual(scaled[0].start, CGPoint(x: 200, y: 100))
+        XCTAssertEqual(scaled[0].end, CGPoint(x: 400, y: 300))
+        XCTAssertEqual(scaled[0].bounds, CGRect(x: 0, y: 0, width: 800, height: 600))
+        XCTAssertEqual(scaled[1].end, CGPoint(x: 80, y: 120))
+
+        // File-backed screenshots (and every 1× display) pass through untouched.
+        XCTAssertEqual(MarkupCanvasLayout.pixelStrokes(strokes, from: pointSize, to: pointSize), strokes)
+        XCTAssertEqual(MarkupCanvasLayout.pixelStrokes(strokes, from: .zero, to: pixelSize), strokes)
+    }
+
+    func testRetinaHighlightLandsAtDoubleScaleInTheRenderedImage() throws {
+        let base = solidImage(width: 200, height: 150)
+        let pointSize = CGSize(width: 100, height: 75)
+        let pixelSize = CGSize(width: 200, height: 150)
+        let stroke = MarkupStroke(
+            tool: .highlight, start: CGPoint(x: 10, y: 20), end: CGPoint(x: 40, y: 20),
+            bounds: CGRect(origin: .zero, size: pointSize))
+
+        let unscaled = try XCTUnwrap(MarkupRenderer.rendered(base, strokes: [stroke]))
+        let scaled = try XCTUnwrap(MarkupRenderer.rendered(
+            base, strokes: MarkupCanvasLayout.pixelStrokes([stroke], from: pointSize, to: pixelSize)))
+
+        // Compare where each band actually changed pixels, rather than any
+        // single colour value (colour management makes absolute bytes fuzzy).
+        func changedXRange(_ image: CGImage) -> (min: Int, max: Int)? {
+            let before = rgba(base)
+            let after = rgba(image)
+            var low = Int.max
+            var high = -1
+            for y in 0..<base.height {
+                for x in 0..<base.width {
+                    let i = (y * base.width + x) * 4
+                    if before[i] != after[i] || before[i + 1] != after[i + 1]
+                        || before[i + 2] != after[i + 2] {
+                        low = min(low, x)
+                        high = max(high, x)
+                    }
+                }
+            }
+            return high >= 0 ? (low, high) : nil
+        }
+
+        let oneX = try XCTUnwrap(changedXRange(unscaled))
+        let twoX = try XCTUnwrap(changedXRange(scaled))
+        XCTAssertLessThan(abs(oneX.min - 10), 3)
+        XCTAssertLessThan(abs(oneX.max - 40), 3)
+        XCTAssertLessThan(abs(twoX.min - 20), 3)
+        XCTAssertLessThan(abs(twoX.max - 80), 3)
+    }
+
     func testUndoRemovesOneStepAndClearEmptiesHistory() {
         let strokes = [
             MarkupStroke(tool: .arrow, start: .zero, end: CGPoint(x: 1, y: 1)),
@@ -260,6 +324,21 @@ final class CaptureStudioTests: XCTestCase {
         XCTAssertNil(WindowPickerFilter.next([], after: nil))
     }
 
+    // Pass 10: `frame.contains` leaves out a window's right and bottom edges
+    // (y-down Quartz), so a click there fell through to the window behind —
+    // or to nothing.
+    func testPickerTopmostIncludesTheRightAndBottomEdges() {
+        let front = windowSource(1, frame: CGRect(x: 0, y: 0, width: 400, height: 400))
+        let behind = windowSource(2, frame: CGRect(x: 0, y: 0, width: 400, height: 400))
+        let windows = [front, behind]
+        let rightEdge = CGPoint(x: 400, y: 200)
+        let bottomEdge = CGPoint(x: 200, y: 400)
+        XCTAssertFalse(front.frame.contains(rightEdge), "the old pick really did miss that edge")
+        XCTAssertFalse(front.frame.contains(bottomEdge))
+        XCTAssertEqual(WindowPickerFilter.topmost(at: rightEdge, in: windows)?.id, 1)
+        XCTAssertEqual(WindowPickerFilter.topmost(at: bottomEdge, in: windows)?.id, 1)
+    }
+
     // MARK: Recording start gate (pass 2)
 
     /// The injected seam: the catalogue starts empty and only fills once
@@ -344,5 +423,20 @@ final class CaptureStudioTests: XCTestCase {
         context.setFillColor(CGColor(red: 0.2, green: 0.4, blue: 0.8, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         return context.makeImage()!
+    }
+
+    /// Reads a CGImage into raw RGBA bytes through a known device-RGB context,
+    /// so two renders can be compared byte-for-byte.
+    private func rgba(_ image: CGImage) -> [UInt8] {
+        let width = image.width
+        let height = image.height
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let context = CGContext(
+            data: &bytes, width: width, height: height, bitsPerComponent: 8,
+            bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )!
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return bytes
     }
 }

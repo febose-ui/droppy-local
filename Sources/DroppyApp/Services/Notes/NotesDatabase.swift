@@ -54,7 +54,11 @@ final class NotesDatabase: @unchecked Sendable {
     }
 
     deinit {
-        queue.sync {}
+        // No queue.sync: a queued write block retains `self`, so deinit can
+        // only fire once every queued write has already finished. When the
+        // last reference was such a block, deinit runs on this very queue and
+        // libdispatch crashes on the self-sync (dispatch_sync onto a serial
+        // queue the current thread already owns).
         if let db { sqlite3_close(db) }
     }
 

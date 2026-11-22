@@ -105,6 +105,19 @@ final class FileTransformTests: XCTestCase {
         XCTAssertEqual(extract, ["-xf", "/in/a.tar", "-C", "/out/a"])
     }
 
+    func testUnrarDestinationEndsInAPathSeparator() {
+        let args = ArchiveService.unrarExtractArguments(
+            archive: URL(fileURLWithPath: "/in/old.rar"),
+            destination: URL(fileURLWithPath: "/out/old", isDirectory: true)
+        )
+        // unrar only recognises the trailing positional argument as a
+        // destination directory when it ends in a path separator; without
+        // one it is read as a file mask inside the archive and nothing is
+        // extracted.
+        XCTAssertEqual(args, ["x", "-y", "/in/old.rar", "/out/old/"])
+        XCTAssertTrue(args.last?.hasSuffix("/") == true)
+    }
+
     func testExtractDestinationIsFreshWhenFolderAlreadyExists() throws {
         let folder = try tempFolder()
         defer { try? FileManager.default.removeItem(at: folder) }

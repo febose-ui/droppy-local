@@ -241,6 +241,22 @@ final class ShortcutCenter: ObservableObject {
         guard refused.contains(action), let combo = combos[action] else { return nil }
         return HotKeyAdvisor.refusalNote(for: combo)
     }
+
+    /// The subtitle of a row in the all-shortcuts list. A refused combo says
+    /// why it was refused; a combo Carbon accepted but that collides with a
+    /// macOS behaviour still gets a plain warning. Both are computed from
+    /// state, so the list and the registered keys cannot silently disagree.
+    static func rowSubtitle(for action: ShortcutAction,
+                            combos: [ShortcutAction: KeyCombo],
+                            refused: Set<ShortcutAction>) -> String {
+        if refused.contains(action), let combo = combos[action] {
+            return HotKeyAdvisor.refusalNote(for: combo)
+        }
+        if let combo = combos[action], let advisory = HotKeyAdvisor.advisories(for: combo).first {
+            return "\(action.group.title) · \(advisory.message)"
+        }
+        return action.group.title
+    }
 }
 
 struct ShortcutsSheet: View {
