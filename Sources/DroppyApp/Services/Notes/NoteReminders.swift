@@ -10,9 +10,9 @@ enum NoteSnooze: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .fifteenMinutes: "15 minutes"
-        case .oneHour: "1 hour"
-        case .tomorrow: "Tomorrow morning"
+        case .fifteenMinutes: L10n.s("15 minutes")
+        case .oneHour: L10n.s("1 hour")
+        case .tomorrow: L10n.s("Tomorrow morning")
         }
     }
 
@@ -91,10 +91,10 @@ final class NoteReminders: NSObject {
         let center = UNUserNotificationCenter.current()
         self.center = center
         center.delegate = self
-        let snoozes = NoteSnooze.allCases.map { UNNotificationAction(identifier: $0.rawValue, title: "Snooze \($0.title)") }
+        let snoozes = NoteSnooze.allCases.map { UNNotificationAction(identifier: $0.rawValue, title: L10n.f("Snooze %@", $0.title)) }
         center.setNotificationCategories([UNNotificationCategory(
             identifier: Self.category,
-            actions: snoozes + [UNNotificationAction(identifier: Self.markDoneAction, title: "Mark done")],
+            actions: snoozes + [UNNotificationAction(identifier: Self.markDoneAction, title: L10n.s("Mark done"))],
             intentIdentifiers: [])])
         subscription = store.$notes
             .debounce(for: .milliseconds(400), scheduler: RunLoop.main)
@@ -142,7 +142,7 @@ final class NoteReminders: NSObject {
             store.updateNote(id: note.id) { $0.remindedFor = time }
             if pulse, !Self.isFocusActive() {
                 LiveActivityCenter.shared.post("noteReminders", symbol: "bell.fill", tint: "#FBBF24", title: note.text,
-                                               detail: NoteDue.label(note, now: now) ?? "Reminder", duration: 6)
+                                               detail: NoteDue.label(note, now: now) ?? L10n.s("Reminder"), duration: 6)
             }
         }
     }
@@ -151,7 +151,7 @@ final class NoteReminders: NSObject {
         let content = UNMutableNotificationContent()
         content.title = note.text
         let firstLine = note.body.split(separator: "\n").first.map(String.init)
-        content.body = firstLine ?? (note.dueAt.map { "Due " + NoteDue.label(due: $0, hasTime: note.dueHasTime, now: time) } ?? "Reminder")
+        content.body = firstLine ?? (note.dueAt.map { L10n.f("Due %@", NoteDue.label(due: $0, hasTime: note.dueHasTime, now: time)) } ?? L10n.s("Reminder"))
         content.sound = .default
         content.categoryIdentifier = Self.category
         content.threadIdentifier = "droppy.notes"

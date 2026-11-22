@@ -9,7 +9,9 @@ import UniformTypeIdentifiers
 enum MediaCompress {
     /// Highest first: the first quality that fits is the best one.
     static func qualitySteps() -> [Double] {
-        stride(from: 0.9, through: 0.1, by: -0.1).map { ($0 * 10).rounded() / 10 }
+        // Exact tenths — a floating `stride` accumulates error and can drop
+        // the 0.1 floor.
+        (1...9).reversed().map { Double($0) / 10 }
     }
 
     /// Picks the highest quality whose encoded size fits `targetBytes`.
@@ -41,6 +43,16 @@ enum MediaCompress {
         return AVAssetExportPresetHighestQuality
     }
 
+    /// The preset name shown in the result note — a user-facing word, never
+    /// the raw `AVAssetExportPreset*` constant.
+    static func presetLabel(_ preset: String) -> String {
+        switch preset {
+        case AVAssetExportPresetLowQuality: L10n.s("Low quality")
+        case AVAssetExportPresetMediumQuality: L10n.s("Medium quality")
+        default: L10n.s("High quality")
+        }
+    }
+
     // MARK: Real work
 
     private static func jpegData(_ image: CGImage, quality: Double) -> Data? {
@@ -56,10 +68,11 @@ enum MediaCompress {
     }
 
     @discardableResult
-    static func compressImage(_ url: URL, to targetBytes: Int, folder: URL?) async throws -> TransformResult {
+    static func compressImage(_ url: URL, to targetBytes: Int, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
         try await Task.detached(priority: .userInitiated) {
+            progress?(.started)
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-                  let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+                  let image = ImageTransform.uprightImage(from: source) else {
                 throw TransformError.unreadable
             }
             let quality = bestQuality(targetBytes: targetBytes) { candidate in
@@ -68,12 +81,13 @@ enum MediaCompress {
             guard let data = jpegData(image, quality: quality) else { throw TransformError.exportFailed }
             let output = FileConverter.uniqueDestination(for: url, extension: "jpg", in: folder)
             try data.write(to: output)
-            return TransformResult.single(output, note: "JPEG quality \(Int(quality * 100))%")
+            progress?(.finished)
+            return TransformResult.single(output, note: L10n.f("JPEG quality %lld%%", Int(quality * 100)))
         }.value
     }
 
     @discardableResult
-    static func compressVideo(_ url: URL, to targetBytes: Int, folder: URL?) async throws -> TransformResult {
+    static func compressVideo(_ url: URL, to targetBytes: Int, folder: URL?, progress: TransformProgressHandler? = nil) async throws -> TransformResult {
         let asset = AVURLAsset(url: url)
         let duration = try? await asset.load(.duration).seconds
         let bitrate = targetBitrate(targetBytes: targetBytes, durationSeconds: duration ?? 0)
@@ -84,8 +98,8 @@ enum MediaCompress {
         }
         session.outputURL = output
         session.outputFileType = .mp4
-        await session.export()
+        await session.exportReportingProgress(progress)
         guard session.status == .completed else { throw TransformError.exportFailed }
-        return TransformResult.single(output, note: "\(preset) · ~\(bitrate / 1_000_000) Mbps")
+        return TransformResult.single(output, note: L10n.f("%@ · ~%.1f Mbps", presetLabel(preset), Double(bitrate) / 1_000_000))
     }
 }

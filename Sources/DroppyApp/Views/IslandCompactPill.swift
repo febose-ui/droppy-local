@@ -19,6 +19,8 @@ struct IslandCompactPill: View {
     @ObservedObject private var stats = SystemStatsService.shared
     @ObservedObject private var live = LiveActivityCenter.shared
     @ObservedObject private var agents = AgentMonitor.shared
+    /// Live Timer droplet countdown, fed by `TimerDropletService.onTick`.
+    @ObservedObject private var timerPill = TimerPillMirror.shared
     /// The distinct apps doing the work, in the order they last changed.
     private var workingTools: [AgentSession.Tool] {
         var seen = Set<AgentSession.Tool>()
@@ -62,6 +64,7 @@ struct IslandCompactPill: View {
             let leftID = approval != nil ? "approval\(approval!.id)"
                 : activity != nil ? "live\(activity!.id)"
                 : working != nil ? "agents"
+                : timerPill.isRunning ? "timer"
                 : player.isPlaying ? "music"
                 : stats.isChargingHUDActive ? "charging"
                 : pinned != nil ? "note"
@@ -70,6 +73,7 @@ struct IslandCompactPill: View {
             let rightID = announcing ? "approvalKeys"
                 : activity != nil ? "live\(activity!.id)"
                 : agentsLead && player.isPlaying ? "music"
+                : working != nil && timerPill.isRunning ? "timer"
                 : "cal"
 
             HStack(spacing: 0) {
@@ -83,7 +87,7 @@ struct IslandCompactPill: View {
                             HStack(spacing: 5) {
                                 AgentToolTile(tool: approval.request.agentType.displayName, size: 15)
                                 if announcing {
-                                    Text(hub.pending.count > 1 ? "\(hub.pending.count) need you" : "\(approval.request.agentType.shortName) needs you")
+                                    Text(hub.pending.count > 1 ? L10n.f("%lld need you", hub.pending.count) : L10n.f("%@ needs you", approval.request.agentType.shortName))
                                         .font(DroppyUI.font(9.5, .semibold))
                                         .foregroundStyle(DroppyUI.amber)
                                         .lineLimit(1)
@@ -103,9 +107,9 @@ struct IslandCompactPill: View {
                         }
                         .buttonStyle(DroppyPressStyle())
                         .accessibilityLabel(hub.pending.count > 1
-                            ? "\(hub.pending.count) approvals needed, open Agents"
-                            : "\(approval.request.agentType.shortName) needs approval, open Agents")
-                        .help("\(approval.request.agentType.shortName) needs you \u{00B7} open Agents")
+                            ? L10n.f("%lld approvals needed, open Agents", hub.pending.count)
+                            : L10n.f("%@ needs approval, open Agents", approval.request.agentType.shortName))
+                        .help(L10n.f("%@ needs you \u{00B7} open Agents", approval.request.agentType.shortName))
                     } else if !rail.isEmpty {
                         // Primary seat plus up to three compact side pills. The
                         // rail sizes itself so HugWidth still measures this wing
@@ -131,20 +135,20 @@ struct IslandCompactPill: View {
                         }
                         .buttonStyle(DroppyPressStyle())
                         .accessibilityLabel(waitingCount > 0
-                            ? "\(waitingCount) agents waiting on you, open Agents"
-                            : "\(working.working) agents running, open Agents")
+                            ? L10n.f("%lld agents waiting on you, open Agents", waitingCount)
+                            : L10n.f("%lld agents running, open Agents", working.working))
                         .help(waitingCount > 0
-                              ? "\(waitingCount) waiting on you \u{00B7} \(working.tool.rawValue) in \(working.project): \(working.task)"
-                              : "\(working.working) running \u{00B7} \(working.tool.rawValue) in \(working.project): \(working.task)")
+                              ? L10n.f("%lld waiting on you \u{00B7} %@ in %@: %@", waitingCount, working.tool.rawValue, working.project, working.task)
+                              : L10n.f("%lld running \u{00B7} %@ in %@: %@", working.working, working.tool.rawValue, working.project, working.task))
                         Menu {
                             ForEach(agents.sessions) { session in
-                                Button("\(session.tool.rawValue) · \(session.project) — \(session.task.prefix(56))") {
+                                Button(L10n.f("%@ · %@ — %@", session.tool.rawValue, session.project, String(session.task.prefix(56)))) {
                                     AgentLauncher.open(session, fallback: onOpenAgents)
                                 }
                             }
                             Divider()
-                            Button("Open Agents", action: onOpenAgents)
-                            Button("Settings…") {
+                            Button(L10n.s("Open Agents"), action: onOpenAgents)
+                            Button(L10n.s("Settings…")) {
                                 NotificationCenter.default.post(name: .droppyOpenSettings, object: nil)
                             }
                         } label: {
@@ -154,8 +158,26 @@ struct IslandCompactPill: View {
                         .menuStyle(.borderlessButton)
                         .menuIndicator(.hidden)
                         .fixedSize()
-                        .accessibilityLabel("Switch to an agent's app")
-                        .help("Switch to an agent's app")
+                        .accessibilityLabel(L10n.s("Switch to an agent's app"))
+                        .help(L10n.s("Switch to an agent's app"))
+                    } else if timerPill.isRunning {
+                        // Live Timer countdown; a tap pauses or resumes it.
+                        Button { TimerDropletService.shared.toggle() } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "timer")
+                                    .font(.system(size: 8, weight: .bold))
+                                    .foregroundStyle(DroppyUI.amber)
+                                Text(timerPill.text)
+                                    .font(DroppyUI.number(9.5, .semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.white.opacity(0.86))
+                                    .lineLimit(1)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(DroppyPressStyle())
+                        .accessibilityLabel(L10n.f("Timer %@", timerPill.text))
+                        .help(L10n.f("%@ · %@", timerPill.phaseLabel, timerPill.text))
                     } else if player.isPlaying {
                         ArtworkTile(cornerRadius: 4.5)
                             .frame(width: 14, height: 14)
@@ -165,7 +187,7 @@ struct IslandCompactPill: View {
                             Image(systemName: "bolt.fill")
                                 .font(.system(size: 8, weight: .bold))
                                 .foregroundStyle(DroppyUI.mint)
-                            Text("Charging \u{00B7} \(stats.battery.level)%")
+                            Text(L10n.f("Charging \u{00B7} %lld%%", stats.battery.level))
                                 .font(DroppyUI.font(9, .semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(.white.opacity(0.86))
@@ -186,8 +208,8 @@ struct IslandCompactPill: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(DroppyPressStyle())
-                        .accessibilityLabel("Open Notes")
-                        .help("Open Notes")
+                        .accessibilityLabel(L10n.s("Open Notes"))
+                        .help(L10n.s("Open Notes"))
                     } else if stats.battery.hasBattery {
                         HStack(spacing: 3) {
                             Image(systemName: stats.battery.symbolName)
@@ -199,7 +221,9 @@ struct IslandCompactPill: View {
                                 .foregroundStyle(DroppyUI.textSecondary)
                         }
                         .accessibilityElement(children: .combine)
-                        .accessibilityLabel("Battery \(stats.battery.level) percent\(stats.battery.isCharging ? ", charging" : "")")
+                        .accessibilityLabel(stats.battery.isCharging
+                            ? L10n.f("Battery %lld percent, charging", stats.battery.level)
+                            : L10n.f("Battery %lld percent", stats.battery.level))
                     } else {
                         Button(action: onOpenNotes) {
                             Image(systemName: "note.text")
@@ -207,8 +231,8 @@ struct IslandCompactPill: View {
                                 .foregroundStyle(store.accentColor)
                         }
                         .buttonStyle(DroppyPressStyle())
-                        .accessibilityLabel("Open Notes")
-                        .help("Open Notes")
+                        .accessibilityLabel(L10n.s("Open Notes"))
+                        .help(L10n.s("Open Notes"))
                     }
                 }
                 .id(leftID)
@@ -236,6 +260,24 @@ struct IslandCompactPill: View {
                         WaveformBadge(player: player, height: 9, width: 11)
                         ArtworkTile(cornerRadius: 4.5)
                             .frame(width: 14, height: 14)
+                    } else if working != nil && timerPill.isRunning {
+                        // Agents own the left wing; the countdown still shows.
+                        Button { TimerDropletService.shared.toggle() } label: {
+                            HStack(spacing: 4) {
+                                Text(timerPill.text)
+                                    .font(DroppyUI.number(9.5, .semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.white.opacity(0.86))
+                                    .lineLimit(1)
+                                Image(systemName: "timer")
+                                    .font(.system(size: 8, weight: .bold))
+                                    .foregroundStyle(DroppyUI.amber)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(DroppyPressStyle())
+                        .accessibilityLabel(L10n.f("Timer %@", timerPill.text))
+                        .help(L10n.f("%@ · %@", timerPill.phaseLabel, timerPill.text))
                     } else {
                         TimelineView(.periodic(from: .now, by: 60)) { context in
                             HStack(spacing: 6) {
@@ -255,16 +297,16 @@ struct IslandCompactPill: View {
                                     .padding(.vertical, 2)
                                     .background(DroppyUI.amber.opacity(0.15), in: Capsule())
                                     .fixedSize()
-                                    .help("\(dueThisWeek) homework due this week")
+                                    .help(L10n.f("%lld homework due this week", dueThisWeek))
                                 }
                                 if let event = calendar.upcomingEvent(after: context.date) {
                                     // The wing can't hold the badge and a title; the time stays.
-                                    Text(dueThisWeek > 0 ? islandShortTime(event.start) : "\(islandShortTime(event.start)) \(event.title)")
+                                    Text(dueThisWeek > 0 ? islandShortTime(event.start) : L10n.f("%@ %@", islandShortTime(event.start), event.title))
                                         .font(DroppyUI.font(9.5, .medium))
                                         .foregroundStyle(.white.opacity(0.76))
                                         .lineLimit(1)
                                         .frame(maxWidth: 72, alignment: .trailing)
-                                        .help("\(islandShortTime(event.start)) \(event.title)")
+                                        .help(L10n.f("%@ %@", islandShortTime(event.start), event.title))
                                     Circle()
                                         .fill(Color(hex: event.colorHex ?? "#6E7BF2"))
                                         .frame(width: 5, height: 5)
@@ -275,7 +317,7 @@ struct IslandCompactPill: View {
                                         Image(systemName: "cup.and.saucer.fill")
                                             .font(.system(size: 8, weight: .semibold))
                                             .foregroundStyle(store.accentColor)
-                                            .help("Stay awake active")
+                                            .help(L10n.s("Stay awake active"))
                                     }
                                 }
                             }
@@ -326,9 +368,9 @@ struct IslandCompactPill: View {
             // The pill's tap target is gesture-only; keep its child buttons
             // reachable while giving VoiceOver a named way to expand it.
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Island")
-            .accessibilityHint("Tap the pill to expand the island")
-            .accessibilityAction(named: "Open island") { onExpand(true) }
+            .accessibilityLabel(L10n.s("Island"))
+            .accessibilityHint(L10n.s("Tap the pill to expand the island"))
+            .accessibilityAction(named: L10n.text("Open island")) { onExpand(true) }
             .onHover { hovering in
                 withAnimation(.easeOut(duration: 0.18)) { pillHovering = hovering }
             }
@@ -413,7 +455,7 @@ struct LiveActivityDetail: View {
             .frame(width: 56, height: 4)
         } else if let volume = activity.ejectVolume {
             Button { LiveActivityCenter.shared.eject(volume) } label: {
-                Text("Eject")
+                Text(L10n.s("Eject"))
                     .font(DroppyUI.font(9, .bold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 7)

@@ -52,8 +52,8 @@ struct AgentLaunchSheet: View {
                 }
                 .buttonStyle(DroppyPressStyle())
                 .keyboardShortcut(.cancelAction)
-                .accessibilityLabel("Close")
-                .help("Close")
+                .accessibilityLabel(L10n.s("Close"))
+                .help(L10n.s("Close"))
             }
             if let context {
                 Text(context).font(DroppyUI.font(11.5)).foregroundStyle(.white.opacity(0.55)).lineLimit(2)
@@ -77,11 +77,11 @@ struct AgentLaunchSheet: View {
                     }
                     .buttonStyle(DroppyPressStyle())
                     .disabled(!available)
-                    .help(available ? candidate.rawValue : "\(candidate.rawValue) isn't installed")
+                    .help(available ? candidate.rawValue : L10n.f("%@ isn't installed", candidate.rawValue))
                 }
             }
             folderMenu
-            TextField("", text: $task, prompt: Text("What should it do?").foregroundStyle(.white.opacity(0.35)), axis: .vertical)
+            TextField("", text: $task, prompt: Text(L10n.s("What should it do?")).foregroundStyle(.white.opacity(0.35)), axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(DroppyUI.font(12.5))
                 .foregroundStyle(.white)
@@ -92,9 +92,9 @@ struct AgentLaunchSheet: View {
                 .onTapGesture { island?.makeKey(); typing = true }
             Toggle(isOn: $ownWorktree) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Run in its own worktree").font(DroppyUI.font(12, .medium)).foregroundStyle(.white.opacity(isRepo ? 0.9 : 0.4))
-                    Text(isRepo ? "A separate checkout on a new droppy/ branch, so agents don't edit the same files"
-                                : "Only for a folder in a git repository")
+                    Text(L10n.s("Run in its own worktree")).font(DroppyUI.font(12, .medium)).foregroundStyle(.white.opacity(isRepo ? 0.9 : 0.4))
+                    Text(isRepo ? L10n.s("A separate checkout on a new droppy/ branch, so agents don't edit the same files")
+                                : L10n.s("Only for a folder in a git repository"))
                         .font(DroppyUI.font(10.5)).foregroundStyle(.white.opacity(0.4))
                 }
             }
@@ -103,7 +103,7 @@ struct AgentLaunchSheet: View {
             .disabled(!isRepo)
             HStack {
                 Spacer()
-                Button("Cancel", action: onCancel)
+                Button(L10n.s("Cancel"), action: onCancel)
                     .buttonStyle(DroppyPressStyle())
                     .font(DroppyUI.font(12, .medium))
                     .foregroundStyle(.white.opacity(0.6))
@@ -111,7 +111,7 @@ struct AgentLaunchSheet: View {
                     guard canStart, let folder else { return }
                     onStart(AgentLaunchRequest(tool: tool, folder: URL(fileURLWithPath: folder), task: task, ownWorktree: ownWorktree && isRepo))
                 } label: {
-                    Text("Start in Terminal").font(DroppyUI.font(12, .semibold)).foregroundStyle(AgentInk.onBright)
+                    Text(L10n.s("Start in Terminal")).font(DroppyUI.font(12, .semibold)).foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, 14).frame(height: 28)
                         .background(DroppyUI.amber.opacity(canStart ? 1 : 0.35), in: Capsule())
                 }
@@ -139,11 +139,11 @@ struct AgentLaunchSheet: View {
                 Button(path.replacingOccurrences(of: AppRuntime.home.path, with: "~")) { folder = path }
             }
             if !recentFolders.isEmpty { Divider() }
-            Button("Choose\u{2026}", action: chooseFolder)
+            Button(L10n.s("Choose\u{2026}"), action: chooseFolder)
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "folder").font(.system(size: 11))
-                Text(folder.map { $0.replacingOccurrences(of: AppRuntime.home.path, with: "~") } ?? "Choose a project folder")
+                Text(folder.map { $0.replacingOccurrences(of: AppRuntime.home.path, with: "~") } ?? L10n.s("Choose a project folder"))
                     .font(DroppyUI.font(12)).lineLimit(1).truncationMode(.head)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 9))
@@ -162,7 +162,7 @@ struct AgentLaunchSheet: View {
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
-        panel.prompt = "Use folder"
+        panel.prompt = L10n.s("Use folder")
         panel.directoryURL = folder.map { URL(fileURLWithPath: $0) } ?? AppRuntime.home
         island?.isEditingText = true
         NSApp.activate()

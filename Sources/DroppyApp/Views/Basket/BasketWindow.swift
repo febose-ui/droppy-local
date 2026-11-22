@@ -17,7 +17,7 @@ struct ShakeDetector {
     }
 
     /// Basket pane's Shake sensitivity, Gentle through Strong.
-    static let sensitivityLabels = ["Gentle", "Soft", "Balanced", "Firm", "Strong"]
+    static let sensitivityLabels = [L10n.s("Gentle"), L10n.s("Soft"), L10n.s("Balanced"), L10n.s("Firm"), L10n.s("Strong")]
 
     /// The pane's label must clamp like `travel` does. A saved value outside
     /// 0...4 (an older build, or an imported settings file) must not trap when
@@ -213,6 +213,9 @@ final class BasketController {
         ownStores = (0..<BasketSlots.maximum).map {
             ShelfTrayStore(key: "basket.slot\($0).v1", copiesFolderName: "BasketCopies\($0)")
         }
+        for store in ownStores {
+            store.onPersistedChange = { [weak self] in self?.publishFloatingTray() }
+        }
         panels = ownStores.enumerated().map { [unowned self] index, _ in
             let model = BasketModel(store: self.store(forSlot: index))
             let panel = BasketPanel(model: model)
@@ -231,6 +234,14 @@ final class BasketController {
 
     private func store(forSlot slot: Int) -> ShelfTrayStore {
         ownStores[slot]
+    }
+
+    /// With "Sync floating tray" on, every basket save republishes the
+    /// floating keys as the union of all four slots, then the island tray
+    /// unions it in. Off, the keys are left untouched and nothing happens.
+    private func publishFloatingTray() {
+        guard ShelfTrayStore.publishFloatingTray(from: ownStores, in: .droppy) else { return }
+        ShelfTrayStore.main.syncWithFloatingTray()
     }
 
     func applySettings() {
@@ -365,9 +376,11 @@ final class BasketController {
 
 struct BasketView: View {
     @ObservedObject var model: BasketModel
+    @ObservedObject private var l10n = L10n.shared
 
     var body: some View {
         BasketContent(model: model, store: model.store)
+            .id(l10n.revision)
     }
 }
 
@@ -375,6 +388,8 @@ private struct BasketContent: View {
     @ObservedObject var model: BasketModel
     @ObservedObject var store: ShelfTrayStore
     @State private var isDropTargeted = false
+    /// The folder header currently under the pointer during a file drop.
+    @State private var folderDropTarget: String?
 
     private let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
     private let well = RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -432,7 +447,7 @@ private struct BasketContent: View {
         let dragURLs = store.massDragURLs()
         return HStack(spacing: 6) {
             Image(systemName: "basket.fill").font(.system(size: 11))
-            Text(store.items.isEmpty ? "Basket" : "\(store.items.count) file\(store.items.count == 1 ? "" : "s")")
+            Text(store.items.isEmpty ? L10n.s("Basket") : L10n.f(store.items.count == 1 ? "%lld file" : "%lld files", store.items.count))
                 .font(.system(size: 12, weight: .semibold))
             Spacer()
             if !store.items.isEmpty {
@@ -449,7 +464,7 @@ private struct BasketContent: View {
                     .contentShape(Circle())
             }
             .buttonStyle(DroppyPressStyle())
-            .help("Clear and close")
+            .help(L10n.s("Clear and close"))
         }
         .foregroundStyle(.white.opacity(0.8))
         .padding(.horizontal, 4)
@@ -463,7 +478,7 @@ private struct BasketContent: View {
     private func dragAllChip(_ urls: [URL]) -> some View {
         HStack(spacing: 3) {
             Image(systemName: "square.and.arrow.up")
-            Text("Drag all")
+            Text(L10n.s("Drag all"))
         }
         .font(.system(size: 10, weight: .medium))
         .foregroundStyle(.white.opacity(0.72))
@@ -485,7 +500,7 @@ private struct BasketContent: View {
                 }
             }
         }
-        .help("Drag all \(urls.count) files out")
+        .help(L10n.f("Drag all %lld files out", urls.count))
     }
 
     private var clearAfterDropToggle: some View {
@@ -496,25 +511,80 @@ private struct BasketContent: View {
                 .frame(width: 20, height: 20)
         }
         .buttonStyle(DroppyPressStyle())
-        .help(store.clearAfterDrop ? "Clear after drop · On" : "Clear after drop · Off")
+        .help(store.clearAfterDrop ? L10n.s("Clear after drop · On") : L10n.s("Clear after drop · Off"))
     }
 
     private var emptyState: some View {
         VStack(spacing: 5) {
             Image(systemName: "basket.fill").font(.system(size: 21))
-            Text("Drop files here").font(.system(size: 12, weight: .semibold))
+            Text(L10n.s("Drop files here")).font(.system(size: 12, weight: .semibold))
         }
         .foregroundStyle(.white.opacity(0.45))
     }
 
     private var files: some View {
         ScrollView(showsIndicators: false) {
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(72), spacing: 6), count: 3), spacing: 6) {
-                ForEach(store.items) { TrayFileTile(item: $0, tray: store) }
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(sections) { section in
+                    if let folder = section.folder {
+                        folderHeader(folder, members: section.items.count)
+                    }
+                    LazyVGrid(columns: columns, spacing: 6) {
+                        ForEach(section.items) { TrayFileTile(item: $0, tray: store) }
+                    }
+                }
             }
             .padding(.vertical, 6)
+            .padding(.horizontal, 4)
         }
         .clipShape(well)
+    }
+
+    private let columns = Array(repeating: GridItem(.fixed(72), spacing: 6), count: 3)
+
+    private var sections: [TrayFolderGrouping.Section] {
+        TrayFolderGrouping.sections(folders: store.folders, items: store.items)
+    }
+
+    /// A folder's group header: name, member count, keep/remove in the menu,
+    /// and a drop target that files land inside the group.
+    private func folderHeader(_ folder: ShelfTrayStore.Folder, members: Int) -> some View {
+        let pinned = store.pinnedFolders.contains(folder.path)
+        return HStack(spacing: 5) {
+            Image(systemName: "folder.fill").font(.system(size: 10))
+            Text(folder.name)
+                .font(.system(size: 10, weight: .semibold))
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Text(String(members))
+                .font(.system(size: 9))
+                .foregroundStyle(.white.opacity(0.45))
+            Spacer()
+            if pinned {
+                Image(systemName: "pin.fill")
+                    .font(.system(size: 8))
+                    .foregroundStyle(DroppyUI.amber)
+            }
+        }
+        .foregroundStyle(.white.opacity(0.75))
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .background(.white.opacity(folderDropTarget == folder.id ? 0.14 : 0.04),
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .contentShape(Rectangle())
+        .contextMenu {
+            Button(pinned ? L10n.s("Stop keeping folder") : L10n.s("Keep folder")) { store.togglePinnedFolder(folder.path) }
+            Button(L10n.s("Remove folder"), role: .destructive) { store.removeFolder(folder.id) }
+        }
+        .onDrop(of: [.fileURL], isTargeted: folderDropBinding(for: folder.id)) { store.accept($0, intoFolder: folder.id) }
+        .help(Text(L10n.s("Drop a file here to add it to the folder")))
+    }
+
+    private func folderDropBinding(for id: String) -> Binding<Bool> {
+        Binding(
+            get: { folderDropTarget == id },
+            set: { folderDropTarget = $0 ? id : nil }
+        )
     }
 }
 

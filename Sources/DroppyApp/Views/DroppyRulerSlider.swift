@@ -144,7 +144,7 @@ public struct DroppyRulerSlider: View {
                         .foregroundStyle(activeColor)
                         .frame(minWidth: 32, alignment: .trailing)
                 } else if value <= range.lowerBound || isMutedStyle {
-                    Text("Off")
+                    Text(L10n.s("Off"))
                         .font(.system(size: 16, weight: .bold, design: .rounded))
                         .foregroundStyle(activeColor)
                         .frame(minWidth: 32, alignment: .trailing)
@@ -169,8 +169,8 @@ public struct DroppyRulerSlider: View {
         // The ruler is drawn from shapes, so VoiceOver needs the whole control
         // exposed as one adjustable element with a spoken value.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(range == 0...100 ? "Volume" : "Value")
-        .accessibilityValue(formatReadout?(value) ?? "\(Int(value))\(range == 0...100 ? " percent" : "")")
+        .accessibilityLabel(range == 0...100 ? L10n.s("Volume") : L10n.s("Value"))
+        .accessibilityValue(formatReadout?(value) ?? (range == 0...100 ? L10n.f("%lld percent", Int(value)) : "\(Int(value))"))
         .accessibilityAdjustableAction { direction in
             let delta = direction == .increment ? step : -step
             value = min(range.upperBound, max(range.lowerBound, value + delta))

@@ -16,12 +16,12 @@ enum CalculatorError: Error, Equatable {
 
     var message: String {
         switch self {
-        case .empty: "Enter an expression"
-        case .invalidCharacter(let ch): "Can't use “\(ch)”"
-        case .divisionByZero: "Can't divide by zero"
-        case .unmatchedParenthesis: "Check your parentheses"
-        case .unexpectedToken: "Incomplete expression"
-        case .overflow: "Number is too large"
+        case .empty: L10n.s("Enter an expression")
+        case .invalidCharacter(let ch): L10n.f("Can't use “%@”", String(ch))
+        case .divisionByZero: L10n.s("Can't divide by zero")
+        case .unmatchedParenthesis: L10n.s("Check your parentheses")
+        case .unexpectedToken: L10n.s("Incomplete expression")
+        case .overflow: L10n.s("Number is too large")
         }
     }
 }

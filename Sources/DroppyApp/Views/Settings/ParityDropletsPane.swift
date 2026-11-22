@@ -37,7 +37,7 @@ struct ParityDropletsPane: View {
 
     var body: some View {
         SPage {
-            SSection(title: "Droplets", subtitle: "\(rows.count) local features. Nothing is downloaded.") {
+            SSection(title: L10n.s("Droplets"), subtitle: L10n.f("%lld local features. Nothing is downloaded.", rows.count)) {
                 ForEach(rows) { row in dropletRow(row) }
             }
             if let notice {
@@ -51,16 +51,16 @@ struct ParityDropletsPane: View {
             VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
                 CapsText(item.title.uppercased(), tint: DroppyUI.textTertiary, size: 9.5)
                 item.body
-                HStack { Spacer(); Button("Close") { opened = nil }.buttonStyle(DroppyPressStyle()) }
+                HStack { Spacer(); Button(L10n.s("Close")) { opened = nil }.buttonStyle(DroppyPressStyle()) }
             }
             .padding(DroppyUI.Space.l)
             .frame(width: 460)
         }
         .alert(item: $pending) { row in
             Alert(
-                title: Text("Allow \(row.title)?"),
-                message: Text(row.permission?.explanation ?? "This droplet needs no system permission."),
-                primaryButton: .default(Text("Turn on")) { enable(row) },
+                title: Text(L10n.f("Allow %@?", row.title)),
+                message: Text(row.permission?.explanation ?? L10n.s("This droplet needs no system permission.")),
+                primaryButton: .default(Text(L10n.s("Turn on"))) { enable(row) },
                 secondaryButton: .cancel()
             )
         }
@@ -79,7 +79,7 @@ struct ParityDropletsPane: View {
                     Text(row.title).font(DroppyUI.font(12, .semibold)).foregroundStyle(DroppyUI.text)
                     Text(row.summary).font(DroppyUI.font(10)).foregroundStyle(DroppyUI.textSecondary)
                     if !row.available {
-                        Text("Coming later — not available on this Mac")
+                        Text(L10n.s("Coming later — not available on this Mac"))
                             .font(DroppyUI.font(9)).foregroundStyle(DroppyUI.amber)
                     }
                 }
@@ -96,7 +96,7 @@ struct ParityDropletsPane: View {
                     .toggleStyle(.switch)
                     .controlSize(.mini)
                     if row.key == nil || enabled {
-                        Button("Open") { opened = OpenDroplet(id: row.id, title: row.title, body: row.open()) }
+                        Button(L10n.s("Open")) { opened = OpenDroplet(id: row.id, title: row.title, body: row.open()) }
                             .buttonStyle(DroppyPressStyle())
                     }
                 }
@@ -113,13 +113,14 @@ struct ParityDropletsPane: View {
         case "cameraMirror": CameraMirrorService.requestPermission { _ in }
         default: break
         }
-        notice = "\(row.title) is on. Use Open to try it."
+        notice = L10n.f("%@ is on. Use Open to try it.", row.title)
     }
 
     private func setEnabled(_ row: Row, _ value: Bool) {
         guard let key = row.key else { return }
         UserDefaults.droppy.set(value, forKey: key)
-        DropletRegistry.shared.settingsChanged(row.storeName)
+        // Services register by their settings key, not the store row name.
+        DropletRegistry.shared.settingsChanged(key)
         DropletsParityB.settingsChanged()
     }
 
@@ -129,14 +130,14 @@ struct ParityDropletsPane: View {
         case "timer": TimerDropletView(service: .shared)
         case "weather": WeatherDropletView(service: .shared)
         case "calculator": CalculatorDropletView(service: .shared)
-        case "windowSnap": Text("Window Snap is a background droplet. Enable it, then drag a window edge or use its shortcuts.").font(DroppyUI.font(11))
-        case "voiceTranscribe": Text("Voice Transcribe turns on with your permission, then listens only while you use it.").font(DroppyUI.font(11))
+        case "windowSnap": Text(L10n.s("Window Snap is a background droplet. Enable it, then drag a window edge or use its shortcuts.")).font(DroppyUI.font(11))
+        case "voiceTranscribe": Text(L10n.s("Voice Transcribe turns on with your permission, then listens only while you use it.")).font(DroppyUI.font(11))
         case "actionRing": ActionRingView(service: .shared)
         case "emojiPicker": EmojiPickerView(service: .shared)
         case "translate": TranslateDropletView(service: .shared)
         case "cameraMirror": CameraMirrorView(service: .shared)
         case "breather": BreatherView(service: .shared)
-        default: Text("No view for this droplet.").font(DroppyUI.font(11))
+        default: Text(L10n.s("No view for this droplet.")).font(DroppyUI.font(11))
         }
     }
 

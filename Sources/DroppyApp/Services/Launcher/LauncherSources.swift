@@ -155,8 +155,8 @@ enum LauncherSources {
         routes.map { route in
             LauncherCandidate(
                 id: "settings.\(route.rawValue)",
-                title: route.title,
-                subtitle: "Settings",
+                title: L10n.s(route.title),
+                subtitle: L10n.s("Settings"),
                 keywords: "settings preferences \(route.keywords)",
                 symbol: route.symbol,
                 group: .settings,
@@ -249,6 +249,22 @@ struct ClipboardRecord: Hashable, Sendable {
     let subtitle: String?
 }
 
+extension LauncherSources {
+    /// Adapts real `ClipboardItem`s into plain records — capped, since a long
+    /// history must not crowd the other groups. `typeLabel` is a fixed
+    /// English tag on the item; it becomes display text here, so it is
+    /// localized at this seam.
+    static func clipRecords(_ items: [ClipboardItem], limit: Int = 60) -> [ClipboardRecord] {
+        items.prefix(limit).map {
+            ClipboardRecord(
+                id: $0.id.uuidString,
+                title: $0.previewText,
+                subtitle: "\(L10n.s($0.typeLabel)) · \($0.timeFormatted)"
+            )
+        }
+    }
+}
+
 // MARK: - Spotlight-style file search
 
 /// `NSMetadataQuery` needs a run loop, so the query itself stays on main and
@@ -260,16 +276,74 @@ final class LauncherFileSearch {
     private var query: NSMetadataQuery?
     private var pending: (([LauncherFileHit]) -> Void)?
     private var token = UUID()
+    /// Block observers are removed by their tokens; `removeObserver(self, …)`
+    /// does nothing for them, so they used to pile up with every search.
+    private var observers: [NSObjectProtocol] = []
 
-    func search(_ text: String) async -> [LauncherFileHit] {
+    /// `scopes` narrows the index AND adds a direct filesystem walk:
+    /// Spotlight never indexes temp or hidden folders, so a scoped query
+    /// would otherwise answer empty while real files sit there. Nil scopes
+    /// means the whole index, as before.
+    func search(_ text: String, scopes: [URL]? = nil) async -> [LauncherFileHit] {
+        let folders = (scopes ?? []).filter { $0.isFileURL }
+        guard !folders.isEmpty else { return await indexSearch(text) }
+        async let indexed = indexSearch(text, scopes: folders)
+        let walked = await Task.detached(priority: .userInitiated) {
+            Self.scanHits(in: folders, matching: text)
+        }.value
+        let indexHits = await indexed
+        var seen = Set<String>()
+        return Array((indexHits + walked)
+            .filter { seen.insert($0.path).inserted }
+            .prefix(LauncherLimits.fileResults))
+    }
+
+    /// Depth-bounded walk behind the scoped search, using the same folded
+    /// name match the index applies, so results agree whether a folder is
+    /// indexed or not. The visit cap keeps a huge tree honest.
+    nonisolated static func scanHits(
+        in scopes: [URL], matching term: String, fileManager: FileManager = .default
+    ) -> [LauncherFileHit] {
+        let needle = LauncherRanking.normalize(term)
+        guard !needle.isEmpty else { return [] }
+        var hits: [LauncherFileHit] = []
+        var visited = 0
+        for scope in scopes {
+            guard let enumerator = fileManager.enumerator(
+                at: scope,
+                includingPropertiesForKeys: [.isRegularFileKey],
+                options: [.skipsHiddenFiles, .skipsPackageDescendants]
+            ) else { continue }
+            for case let url as URL in enumerator {
+                visited += 1
+                guard visited <= 2_000 else { return hits }
+                if enumerator.level > 4 {
+                    enumerator.skipDescendants()
+                    continue
+                }
+                guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey]),
+                      values.isRegularFile == true else { continue }
+                let name = url.lastPathComponent
+                guard LauncherRanking.normalize(name).contains(needle) else { continue }
+                // Spotlight reports resolved paths (/private/var for a /var
+                // scope); the walk must spell hits the same way or the merge
+                // above dedups nothing and shows both.
+                hits.append(LauncherFileHit(name: name, path: url.resolvingSymlinksInPath().path))
+                guard hits.count < LauncherLimits.fileResults else { return hits }
+            }
+        }
+        return hits
+    }
+
+    private func indexSearch(_ text: String, scopes: [URL]? = nil) async -> [LauncherFileHit] {
         await withCheckedContinuation { continuation in
-            start(text) { hits in continuation.resume(returning: hits) }
+            start(text, scopes: scopes) { hits in continuation.resume(returning: hits) }
         }
     }
 
     func cancel() { finish([]) }
 
-    private func start(_ text: String, completion: @escaping ([LauncherFileHit]) -> Void) {
+    private func start(_ text: String, scopes: [URL]?, completion: @escaping ([LauncherFileHit]) -> Void) {
         finish([])
         let term = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { completion([]); return }
@@ -280,18 +354,14 @@ final class LauncherFileSearch {
         let predicate = NSPredicate(format: "kMDItemFSName CONTAINS[cd] %@", term)
         let query = NSMetadataQuery()
         query.predicate = predicate
+        if let scopes { query.searchScopes = scopes }
         query.sortDescriptors = [NSSortDescriptor(key: kMDItemFSName as String, ascending: true)]
         self.query = query
 
-        NotificationCenter.default.addObserver(
-            forName: .NSMetadataQueryDidFinishGathering, object: query, queue: .main
-        ) { [weak self] _ in
-            onMain { self?.collect(token: token) }
-        }
-        NotificationCenter.default.addObserver(
-            forName: .NSMetadataQueryDidUpdate, object: query, queue: .main
-        ) { [weak self] _ in
-            onMain { self?.collect(token: token) }
+        observers = [Notification.Name.NSMetadataQueryDidFinishGathering, .NSMetadataQueryDidUpdate].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: query, queue: .main) { [weak self] _ in
+                onMain { self?.collect(token: token) }
+            }
         }
         query.start()
 
@@ -315,17 +385,18 @@ final class LauncherFileSearch {
         self.pending = nil
         self.query = nil
         query.stop()
-        NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidFinishGathering, object: query)
-        NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidUpdate, object: query)
+        removeObservers()
         onMain { pending(hits) }
     }
 
+    private func removeObservers() {
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers.removeAll()
+    }
+
     private func finish(_ hits: [LauncherFileHit]) {
-        if let query {
-            query.stop()
-            NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidFinishGathering, object: query)
-            NotificationCenter.default.removeObserver(self, name: .NSMetadataQueryDidUpdate, object: query)
-        }
+        query?.stop()
+        removeObservers()
         query = nil
         let callback = pending
         pending = nil

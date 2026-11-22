@@ -36,9 +36,9 @@ enum DropletsParityB {
         Capability(
             id: "batteries",
             storeName: "Batteries",
-            title: "Batteries",
+            title: L10n.s("Batteries"),
             symbol: "battery.75percent",
-            summary: "This Mac's battery and the charge reported by paired Bluetooth accessories. System power readings are public; nothing is paired or changed here.",
+            summary: L10n.s("This Mac's battery and the charge reported by paired Bluetooth accessories. System power readings are public; nothing is paired or changed here."),
             permissionRequirement: nil,
             isAvailableOnThisMac: true,
             settingsKey: BatteriesDroplet.enabledKey,
@@ -47,9 +47,9 @@ enum DropletsParityB {
         Capability(
             id: "teleprompter",
             storeName: "Teleprompter",
-            title: "Teleprompter",
+            title: L10n.s("Teleprompter"),
             symbol: "text.alignleft",
-            summary: "Paste a script or open a plain text file and scroll it at a chosen words-per-minute rate. Play, pause and reset stay local.",
+            summary: L10n.s("Paste a script or open a plain text file and scroll it at a chosen words-per-minute rate. Play, pause and reset stay local."),
             permissionRequirement: nil,
             isAvailableOnThisMac: true,
             settingsKey: TeleprompterDroplet.enabledKey,
@@ -58,10 +58,10 @@ enum DropletsParityB {
         Capability(
             id: "textCapture",
             storeName: "Element Capture",
-            title: "Element Capture",
+            title: L10n.s("Element Capture"),
             symbol: "viewfinder",
-            summary: "Recognise text in a dropped image, a PDF, or a screen capture using Apple's on-device Vision recogniser. Nothing is uploaded.",
-            permissionRequirement: "Screen Recording is asked for only when you tap Capture screen, and only so this app can read the pixels. Dropping an image or a PDF needs no permission.",
+            summary: L10n.s("Recognise text in a dropped image, a PDF, or a screen capture using Apple's on-device Vision recogniser. Nothing is uploaded."),
+            permissionRequirement: L10n.s("Screen Recording is asked for only when you tap Capture screen, and only so this app can read the pixels. Dropping an image or a PDF needs no permission."),
             isAvailableOnThisMac: true,
             settingsKey: TextCaptureDroplet.enabledKey,
             view: .textCapture
@@ -69,9 +69,9 @@ enum DropletsParityB {
         Capability(
             id: "obsidian",
             storeName: "Obsidian",
-            title: "Obsidian",
+            title: L10n.s("Obsidian"),
             symbol: "diamond.fill",
-            summary: "Pick a vault folder once, read its markdown notes and append a line to a chosen note. Reads and writes are confined to that folder.",
+            summary: L10n.s("Pick a vault folder once, read its markdown notes and append a line to a chosen note. Reads and writes are confined to that folder."),
             permissionRequirement: nil,
             isAvailableOnThisMac: true,
             settingsKey: ObsidianDroplet.enabledKey,
@@ -80,9 +80,9 @@ enum DropletsParityB {
         Capability(
             id: "cleaner",
             storeName: "Cleaner",
-            title: "Cleaner",
+            title: L10n.s("Cleaner"),
             symbol: "trash",
-            summary: "See the size of this app's own caches and temporary copies, then remove only what you confirm. No system files or other apps' data are touched.",
+            summary: L10n.s("See the size of this app's own caches, protected copies and the Trash, then remove only what you confirm. No system files or other apps' data are touched."),
             permissionRequirement: nil,
             isAvailableOnThisMac: true,
             settingsKey: CleanerDroplet.enabledKey,
@@ -130,8 +130,8 @@ struct BatteryDevice: Equatable, Identifiable, Sendable {
     let kind: Kind
 
     var levelDescription: String {
-        guard let level else { return "Not reported" }
-        return isCharging ? "\(level)% · Charging" : "\(level)%"
+        guard let level else { return L10n.s("Not reported") }
+        return isCharging ? L10n.f("%lld%% · Charging", level) : "\(level)%"
     }
 
     var symbolName: String {
@@ -170,37 +170,48 @@ final class BatteriesDroplet: ObservableObject {
     @Published private(set) var lastUpdated: Date?
     @Published private(set) var isRefreshing = false
 
+    /// Whether the 20-second poll is armed. Exposed (read-only) so a test can
+    /// prove `start()` never schedules one while the droplet is off.
+    private(set) var hasScheduledTimer = false
     private var timer: Timer?
     private var refreshTask: Task<Void, Never>?
+    let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .droppy) { self.defaults = defaults }
 
     static var isEnabled: Bool { SettingsKey.bool(enabledKey, default: false) }
+    /// This instance's own switch — the shared service reads `.droppy`.
+    var isEnabledHere: Bool { defaults.object(forKey: Self.enabledKey) as? Bool ?? false }
 
     /// The lead calls this when the droplet is installed. It never runs while
     /// the droplet is off, so no power-source or registry read happens by default.
     func start() {
         stop()
+        guard isEnabledHere else { return }
         let fresh = Timer(timeInterval: 20, repeats: true) { [weak self] _ in
             onMain { self?.refresh() }
         }
         RunLoop.main.add(fresh, forMode: .common)
         timer = fresh
+        hasScheduledTimer = true
         refresh()
     }
 
     func stop() {
         timer?.invalidate()
         timer = nil
+        hasScheduledTimer = false
         refreshTask?.cancel()
         refreshTask = nil
         isRefreshing = false
     }
 
     func settingsChanged() {
-        if Self.isEnabled { start() } else { stop() }
+        if isEnabledHere { start() } else { stop() }
     }
 
     func refresh() {
-        guard Self.isEnabled else { return }
+        guard isEnabledHere else { return }
         refreshTask?.cancel()
         isRefreshing = true
         refreshTask = Task { @MainActor in
@@ -219,7 +230,7 @@ final class BatteriesDroplet: ObservableObject {
     /// touching the real power source.
     nonisolated static func parsePowerSource(
         _ description: [String: Any],
-        name: String = "This Mac"
+        name: String = L10n.s("This Mac")
     ) -> BatteryDevice? {
         guard let current = integer(description[BatteryKeys.current]),
               let maximum = integer(description[BatteryKeys.max]),
@@ -243,7 +254,7 @@ final class BatteriesDroplet: ObservableObject {
             let name = string(entry[BatteryKeys.deviceName])
                 ?? string(entry[BatteryKeys.product])
                 ?? string(entry[BatteryKeys.name])
-                ?? "Bluetooth device"
+                ?? L10n.s("Bluetooth device")
             let address = string(entry[BatteryKeys.address]) ?? name
             let id = "bt-\(address)"
             guard seen.insert(id).inserted else { continue }

@@ -5,6 +5,7 @@ import SwiftUI
 /// reachable without the pointer; every row has a real activation behind it.
 struct LauncherView: View {
     @ObservedObject var center: LauncherCenter
+    @ObservedObject private var l10n = L10n.shared
     @FocusState private var isSearching: Bool
 
     var body: some View {
@@ -18,6 +19,7 @@ struct LauncherView: View {
             results
             footer
         }
+        .id(l10n.revision)
         .frame(width: 640, height: 460)
         .background(Color(hex: "#0B0B0E"))
         .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
@@ -34,7 +36,7 @@ struct LauncherView: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(DroppyUI.textSecondary)
-            TextField("Search Pulse — apps, files, settings, clips…", text: Binding(
+            TextField(L10n.s("Search Pulse — apps, files, settings, clips…"), text: Binding(
                 get: { center.query },
                 set: { center.setQuery($0) }
             ))
@@ -47,7 +49,7 @@ struct LauncherView: View {
             .onKeyPress(.downArrow) { center.moveSelection(1); return .handled }
             .onKeyPress(.return) { submit(); return .handled }
             .onKeyPress(.escape) { center.close(); return .handled }
-            Text("esc")
+            Text(L10n.s("esc"))
                 .font(DroppyUI.font(9.5, .semibold))
                 .foregroundStyle(DroppyUI.textTertiary)
                 .padding(.horizontal, 6)
@@ -85,7 +87,7 @@ struct LauncherView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Text("↵ copy")
+                Text(L10n.s("↵ copy"))
                     .font(DroppyUI.font(9.5))
                     .foregroundStyle(DroppyUI.textTertiary)
             }
@@ -171,11 +173,11 @@ struct LauncherView: View {
             Image(systemName: center.query.isEmpty ? "bolt.horizontal.circle" : "magnifyingglass")
                 .font(.system(size: 26))
                 .foregroundStyle(DroppyUI.textTertiary)
-            Text(center.query.isEmpty ? "Type to search with Pulse" : "No matches for “\(center.query)”")
+            Text(center.query.isEmpty ? L10n.s("Type to search with Pulse") : L10n.f("No matches for “%@”", center.query))
                 .font(DroppyUI.font(12))
                 .foregroundStyle(DroppyUI.textSecondary)
             if center.query.isEmpty {
-                Text("Try an app, a file, a setting, or maths like 12 * (3 + 4).")
+                Text(L10n.s("Try an app, a file, a setting, or maths like 12 * (3 + 4)."))
                     .font(DroppyUI.font(9.5))
                     .foregroundStyle(DroppyUI.textTertiary)
             }
@@ -186,11 +188,11 @@ struct LauncherView: View {
 
     private var footer: some View {
         HStack(spacing: 14) {
-            hint("↑↓", "navigate")
-            hint("↩", "open")
-            hint("esc", "close")
+            hint(L10n.s("↑↓"), L10n.s("navigate"))
+            hint(L10n.s("↩"), L10n.s("open"))
+            hint(L10n.s("esc"), L10n.s("close"))
             Spacer()
-            Text("Pulse")
+            Text(L10n.s("Pulse"))
                 .font(DroppyUI.font(9.5, .semibold))
                 .foregroundStyle(DroppyUI.textTertiary)
         }

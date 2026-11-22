@@ -19,7 +19,7 @@ final class TransformWindowController: NSObject, NSWindowDelegate {
                 defer: false
             )
             panel.isReleasedWhenClosed = false
-            panel.title = "Transform"
+            panel.title = L10n.s("Transform")
             panel.titleVisibility = .hidden
             panel.titlebarAppearsTransparent = true
             panel.isMovableByWindowBackground = true

@@ -108,7 +108,7 @@ final class LiveActivityCenter: ObservableObject {
         guard let level = BrightnessReader.level() else { return }
         defer { lastBrightness = level }
         guard let last = lastBrightness, abs(level - last) >= 0.01 else { return }
-        post("brightness", symbol: level < 0.05 ? "sun.min.fill" : "sun.max.fill", tint: "#FFD60A", title: "Brightness", level: Double(level), duration: 1.4)
+        post("brightness", symbol: level < 0.05 ? "sun.min.fill" : "sun.max.fill", tint: "#FFD60A", title: L10n.s("Brightness"), level: Double(level), duration: 1.4)
     }
 
     /// Always shown: the app reporting on something the user just asked for.
@@ -274,7 +274,7 @@ final class LiveActivityCenter: ObservableObject {
         guard let first = recorders.first else { return }
         let stoppable = recorders.allSatisfy { ScreenRecordingDetector.canStop($0) }
         post(LiveActivityKeys.screenRecording, symbol: "rectangle.on.rectangle.angled", tint: "#FF453A",
-             title: "Screen recording · \(first.owner)",
+             title: L10n.f("Screen recording · %@", first.owner),
              detail: ScreenRecordingDetector.detail(for: recorders),
              kind: .screenRecording, action: stoppable ? .stopScreenRecording : nil, duration: 5)
     }
@@ -310,14 +310,14 @@ final class LiveActivityCenter: ObservableObject {
         case .name(let ssid):
             guard ssid != lastWifiName else { return }
             lastWifiName = ssid
-            post(LiveActivityKeys.wifiName, symbol: "wifi", tint: "#5E9BFF", title: "Wi-Fi network",
+            post(LiveActivityKeys.wifiName, symbol: "wifi", tint: "#5E9BFF", title: L10n.s("Wi-Fi network"),
                  detail: WifiNameCopy.detail(for: result), duration: 3)
         case .denied:
             // One honest card instead of one every minute.
             if let last = lastDeniedPost, Date().timeIntervalSince(last) < 600 { return }
             lastDeniedPost = Date()
             post(LiveActivityKeys.wifiName, symbol: "location.slash", tint: "#FF9F0A",
-                 title: "Wi-Fi name", detail: WifiNameCopy.detail(for: result),
+                 title: L10n.s("Wi-Fi name"), detail: WifiNameCopy.detail(for: result),
                  action: WifiNameCopy.needsSettingsAction(result) ? .openSettings : nil,
                  duration: 5)
         case .unavailable:
@@ -346,11 +346,11 @@ final class LiveActivityCenter: ObservableObject {
         guard let previous = lastPath, previous != path else { return }
         if previous.online != path.online {
             post("offline", symbol: path.online ? "wifi" : "wifi.slash", tint: path.online ? "#34D399" : "#FF453A",
-                 title: path.online ? "Back online" : "No internet")
+                 title: path.online ? L10n.s("Back online") : L10n.s("No internet"))
         } else if previous.vpn != path.vpn {
-            post("vpn", symbol: "lock.shield.fill", tint: "#5E9BFF", title: path.vpn ? "VPN connected" : "VPN disconnected")
+            post("vpn", symbol: "lock.shield.fill", tint: "#5E9BFF", title: path.vpn ? L10n.s("VPN connected") : L10n.s("VPN disconnected"))
         } else if previous.wifi != path.wifi {
-            post("wifi", symbol: path.wifi ? "wifi" : "wifi.slash", tint: "#5E9BFF", title: path.wifi ? "Wi-Fi connected" : "Wi-Fi off")
+            post("wifi", symbol: path.wifi ? "wifi" : "wifi.slash", tint: "#5E9BFF", title: path.wifi ? L10n.s("Wi-Fi connected") : L10n.s("Wi-Fi off"))
         }
     }
 
@@ -415,7 +415,7 @@ final class LiveActivityCenter: ObservableObject {
         guard on != capsLock else { return }
         capsLock = on
         ValidationRecorder.event("caps-lock", fields: ["on": String(on)])
-        post("capsLock", symbol: on ? "capslock.fill" : "capslock", tint: on ? "#34D399" : "#8E8E93", title: "Caps Lock", detail: on ? "On" : "Off")
+        post("capsLock", symbol: on ? "capslock.fill" : "capslock", tint: on ? "#34D399" : "#8E8E93", title: L10n.s("Caps Lock"), detail: on ? L10n.s("On") : L10n.s("Off"))
     }
 
     // MARK: Drives
@@ -474,8 +474,8 @@ final class LiveActivityCenter: ObservableObject {
             onMain { self?.volumeChanged(on: watched) }
         }
         guard announce, isBluetooth(device) else { return }
-        let name = AudioOutput.currentDeviceName() ?? "Headphones"
-        post("airpods", symbol: name.localizedCaseInsensitiveContains("airpods") ? "airpods" : "headphones", tint: "#FFFFFF", title: name, detail: "Connected")
+        let name = AudioOutput.currentDeviceName() ?? L10n.s("Headphones")
+        post("airpods", symbol: name.localizedCaseInsensitiveContains("airpods") ? "airpods" : "headphones", tint: "#FFFFFF", title: name, detail: L10n.s("Connected"))
     }
 
     private func isBluetooth(_ device: AudioObjectID) -> Bool {
@@ -497,7 +497,7 @@ final class LiveActivityCenter: ObservableObject {
     private func volumeChanged(on device: AudioObjectID) {
         guard device == outputDevice, let level = volume(of: device), level != lastVolume else { return }
         lastVolume = level
-        post("volume", symbol: level == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill", tint: "#FFFFFF", title: "Volume", level: Double(level), duration: 1.4)
+        post("volume", symbol: level == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill", tint: "#FFFFFF", title: L10n.s("Volume"), level: Double(level), duration: 1.4)
     }
 
     private func inputChanged() {
@@ -525,7 +525,7 @@ final class LiveActivityCenter: ObservableObject {
         let running = isRunning(device)
         guard running != micRunning else { return }
         micRunning = running
-        post("recording", symbol: running ? "mic.fill" : "mic.slash.fill", tint: running ? "#FF9F0A" : "#8E8E93", title: "Microphone", detail: running ? "In use" : "Off")
+        post("recording", symbol: running ? "mic.fill" : "mic.slash.fill", tint: running ? "#FF9F0A" : "#8E8E93", title: L10n.s("Microphone"), detail: running ? L10n.s("In use") : L10n.s("Off"))
     }
 }
 

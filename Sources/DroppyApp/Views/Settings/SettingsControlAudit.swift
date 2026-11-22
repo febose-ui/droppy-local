@@ -49,9 +49,9 @@ enum SettingsControlAudit {
         ),
         Control(
             id: "wifiNetworkNames",
-            state: .comingLater,
-            reason: "Reading the SSID needs Location authorization and a usage string in Info.plist (outside this lane); the Wi-Fi on/off alert still works.",
-            evidence: "LiveActivitiesPane.swift SRow with no action; SystemStatsService reports connection type only; Info.plist has no NSLocationWhenInUseUsageDescription"
+            state: .works,
+            reason: "WifiReader reads the SSID through the documented CaptiveNetwork symbols after the owner switches the activity on. Location is asked for from that switch only — never at launch — and a denied read shows the honest card.",
+            evidence: "Services/Live/WifiReader.swift + LiveActivityCenter.swift wifiName branch; LiveActivitiesPane.swift 'Wi-Fi network name' row calls WifiReader.shared.userDidEnable(); Info.plist carries NSLocationWhenInUseUsageDescription"
         ),
     ]
 
@@ -67,23 +67,19 @@ enum SettingsControlAudit {
     }
 }
 
-/// Pure, headless mapping for the Wi-Fi network-name row: no CoreLocation, no
-/// prompt. This build has no reader, so the row uses `noReaderInThisBuild`. The
-/// other cases pin the honest text for when a reader and the Info.plist
-/// Location usage string exist and the owner accepts the prompt.
+/// Pure, headless mapping for the Wi-Fi network-name card: no CoreLocation,
+/// no prompt. `WifiReader` supplies the reader; these are the only states the
+/// card can honestly report — a name, or that Location access is needed.
 enum WiFiNameStatus {
     enum State: Sendable {
-        case noReaderInThisBuild
         case needsLocationAccess
         case showingName(String)
     }
 
     static func text(for state: State) -> String {
         switch state {
-        case .noReaderInThisBuild:
-            return "Coming later — network names aren't read in this build"
         case .needsLocationAccess:
-            return "Coming later — allow Location access to read the network name"
+            return "Location access needed to read the network name"
         case .showingName(let name):
             return name
         }

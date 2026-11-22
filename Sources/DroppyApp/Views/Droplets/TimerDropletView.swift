@@ -4,7 +4,7 @@ struct TimerDropletView: View {
     @ObservedObject var service: TimerDropletService
 
     var body: some View {
-        DropletHostView(title: "Timer", symbol: "timer", subtitle: service.phase.label) {
+        DropletHostView(title: L10n.s("Timer"), symbol: "timer", subtitle: service.phase.label) {
             VStack(spacing: 10) {
                 HStack(spacing: 6) {
                     ForEach(TimerPhase.allCases, id: \.self) { phase in
@@ -43,7 +43,7 @@ struct TimerDropletView: View {
                             .foregroundStyle(DroppyUI.text)
                     }
                     Spacer(minLength: 0)
-                    Text("\(service.completedFocusBlocks) done")
+                    Text(L10n.f("%lld done", service.completedFocusBlocks))
                         .font(DroppyUI.font(10))
                         .foregroundStyle(DroppyUI.textTertiary)
                 }

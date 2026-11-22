@@ -9,13 +9,13 @@ struct ObsidianDropletView: View {
         VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Obsidian").font(DroppyUI.display(15)).foregroundStyle(DroppyUI.text)
-                    Text(service.vaultName ?? "No vault chosen")
+                    Text(L10n.s("Obsidian")).font(DroppyUI.display(15)).foregroundStyle(DroppyUI.text)
+                    Text(service.vaultName ?? L10n.s("No vault chosen"))
                         .font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                Button(service.vaultName == nil ? "Choose folder" : "Disconnect") {
+                Button(service.vaultName == nil ? L10n.s("Choose folder") : L10n.s("Disconnect")) {
                     if service.vaultName == nil { service.chooseVault() } else { service.disconnect() }
                 }
                 .font(DroppyUI.font(11, .semibold))
@@ -29,8 +29,8 @@ struct ObsidianDropletView: View {
             if service.vaultName == nil {
                 EmptyState(
                     icon: "diamond",
-                    title: "No vault chosen",
-                    subtitle: "Pick a folder of markdown notes. Droppy reads and appends only inside it."
+                    title: L10n.s("No vault chosen"),
+                    subtitle: L10n.s("Pick a folder of markdown notes. Droppy reads and appends only inside it.")
                 )
             } else {
                 noteList
@@ -40,11 +40,11 @@ struct ObsidianDropletView: View {
             if let message = service.message {
                 Text(message)
                     .font(DroppyUI.font(10))
-                    .foregroundStyle(message.hasPrefix("Vault") ? DroppyUI.mint : DroppyUI.textTertiary)
+                    .foregroundStyle(service.messageIsSuccess ? DroppyUI.mint : DroppyUI.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Text("You choose the folder in the dialog; the app never writes outside it and downloads nothing.")
+            Text(L10n.s("You choose the folder in the dialog; the app never writes outside it and downloads nothing."))
                 .font(DroppyUI.font(10))
                 .foregroundStyle(DroppyUI.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -57,7 +57,7 @@ struct ObsidianDropletView: View {
     private var noteList: some View {
         Group {
             if service.notes.isEmpty {
-                Text("No markdown notes found in this vault.")
+                Text(L10n.s("No markdown notes found in this vault."))
                     .font(DroppyUI.font(11))
                     .foregroundStyle(DroppyUI.textTertiary)
                     .frame(maxWidth: .infinity, minHeight: 96, alignment: .center)
@@ -107,7 +107,7 @@ struct ObsidianDropletView: View {
 
     private var composeRow: some View {
         HStack(alignment: .bottom, spacing: DroppyUI.Space.s) {
-            TextField("", text: $service.draft, prompt: Text("Line to append").foregroundStyle(.white.opacity(0.35)))
+            TextField("", text: $service.draft, prompt: Text(L10n.s("Line to append")).foregroundStyle(.white.opacity(0.35)))
                 .textFieldStyle(.plain)
                 .font(DroppyUI.font(11.5))
                 .foregroundStyle(DroppyUI.text)
@@ -121,6 +121,7 @@ struct ObsidianDropletView: View {
                     service.draft = ""
                 } catch {
                     service.message = error.localizedDescription
+                    service.messageIsSuccess = false
                 }
             } label: {
                 Image(systemName: "arrow.up")
@@ -130,7 +131,7 @@ struct ObsidianDropletView: View {
             }
             .buttonStyle(DroppyPressStyle())
             .foregroundStyle(DroppyUI.text)
-            .accessibilityLabel("Append line to note")
+            .accessibilityLabel(L10n.s("Append line to note"))
             .disabled(service.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || service.selectedNote == nil)
         }
     }

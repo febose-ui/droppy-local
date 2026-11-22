@@ -1,4 +1,5 @@
 import Carbon.HIToolbox
+import CoreServices
 import Foundation
 
 /// Carbon hotkey registration for Pulse.
@@ -21,8 +22,17 @@ final class LauncherHotKeyCenter {
 
     @discardableResult
     func register(keyCode: Int, modifiers: Int, action: @escaping () -> Void) -> Bool {
+        registerDetailed(keyCode: keyCode, modifiers: modifiers, action: action) == .registered
+    }
+
+    /// Same registration, with Carbon's answer kept: `.registered`,
+    /// `.alreadyTaken` when someone else owns the combo, `.failed` with the
+    /// raw status otherwise — `LauncherCenter` surfaces this instead of a
+    /// bare false.
+    @discardableResult
+    func registerDetailed(keyCode: Int, modifiers: Int, action: @escaping () -> Void) -> HotKeyRegistration {
         guard (0...127).contains(keyCode), let code = UInt32(exactly: keyCode),
-              let flags = UInt32(exactly: modifiers) else { return false }
+              let flags = UInt32(exactly: modifiers) else { return .failed(OSStatus(paramErr)) }
         installHandlerIfNeeded()
         let id = nextID
         var ref: EventHotKeyRef?
@@ -34,11 +44,13 @@ final class LauncherHotKeyCenter {
             0,
             &ref
         )
-        guard status == noErr, let ref else { return false }
+        guard status == noErr, let ref else {
+            return .of(status == noErr ? OSStatus(paramErr) : status)
+        }
         nextID += 1
         hotKeys.append(ref)
         handlers[id] = action
-        return true
+        return .registered
     }
 
     func unregisterAll() {

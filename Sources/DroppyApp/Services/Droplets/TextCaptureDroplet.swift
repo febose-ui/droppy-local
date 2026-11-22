@@ -80,7 +80,7 @@ final class TextCaptureDroplet: ObservableObject {
     @Published private(set) var recognizedText = ""
     @Published private(set) var lines: [String] = []
     @Published private(set) var isWorking = false
-    @Published private(set) var status = "Drop an image or PDF, or choose a file."
+    @Published private(set) var status = L10n.s("Drop an image or PDF, or choose a file.")
     /// Set only when the owner explicitly asks for a screen capture, so the
     /// explanation can be shown before any system permission dialog appears.
     @Published var screenPermissionExplanation: String?
@@ -100,7 +100,7 @@ final class TextCaptureDroplet: ObservableObject {
         guard !recognizedText.isEmpty else { return }
         AppRuntime.clipboard.clearContents()
         AppRuntime.clipboard.setString(recognizedText, forType: .string)
-        status = "Text copied."
+        status = L10n.s("Text copied.")
     }
 
     // MARK: - Entry points used by the view
@@ -116,7 +116,7 @@ final class TextCaptureDroplet: ObservableObject {
                 return
             }
         }
-        status = "That drop wasn't an image or a PDF."
+        status = L10n.s("That drop wasn't an image or a PDF.")
     }
 
     func openFile() {
@@ -125,7 +125,7 @@ final class TextCaptureDroplet: ObservableObject {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.image, .pdf]
-        panel.message = "Choose an image or PDF. Recognition happens on this Mac."
+        panel.message = L10n.s("Choose an image or PDF. Recognition happens on this Mac.")
         panel.begin { [weak self] reply in
             guard reply == .OK, let url = panel.url else { return }
             onMain { self?.recognize(fileAt: url.path) }
@@ -135,29 +135,50 @@ final class TextCaptureDroplet: ObservableObject {
     /// Called when the owner taps "Capture screen". The prompt is shown first;
     /// permission is requested only from the view's explicit confirmation.
     func explainScreenCapture() {
-        screenPermissionExplanation = "Screen Recording lets this app read the pixels it captures so Vision can find text. Dropping an image or a PDF needs no permission. Nothing is recorded or uploaded."
+        screenPermissionExplanation = L10n.s("Screen Recording lets this app read the pixels it captures so Vision can find text. Dropping an image or a PDF needs no permission. Nothing is recorded or uploaded.")
     }
 
+    /// "Allow and capture". With access already granted this opens the same
+    /// marquee the capture studio uses — drag a region, click for the whole
+    /// screen, esc to cancel — and Vision reads the cropped pixels. If the
+    /// shareable-content load fails, the whole-display capture below remains
+    /// the honest fallback.
     func requestScreenAccessAndCapture() {
         screenPermissionExplanation = nil
         guard CGPreflightScreenCaptureAccess() else {
             _ = CGRequestScreenCaptureAccess()
-            status = "Allow Screen Recording in System Settings, then capture again."
+            status = L10n.s("Allow Screen Recording in System Settings, then capture again.")
             return
         }
-        captureMainDisplay()
+        isWorking = true
+        status = L10n.s("Drag to select a region — click captures the whole screen, esc cancels.")
+        work = Task { @MainActor in
+            switch await CaptureCoordinator.shared.captureRegionImage() {
+            case .image(let image, _):
+                self.status = L10n.s("Recognising text…")
+                let fragments = await Task.detached(priority: .userInitiated) {
+                    Self.recognize(cgImage: image)
+                }.value
+                self.apply(fragments)
+            case .cancelled:
+                self.isWorking = false
+                self.status = L10n.s("Capture cancelled.")
+            case .failed:
+                self.captureMainDisplay()
+            }
+        }
     }
 
     // MARK: - Work
 
     private func loadFrom(provider: NSItemProvider, type: String) {
         isWorking = true
-        status = "Reading the dropped file…"
+        status = L10n.s("Reading the dropped file…")
         _ = provider.loadDataRepresentation(forTypeIdentifier: type) { [weak self] data, _ in
             guard let data else {
                 onMain {
                     self?.isWorking = false
-                    self?.status = "That file could not be read."
+                    self?.status = L10n.s("That file could not be read.")
                 }
                 return
             }
@@ -175,20 +196,20 @@ final class TextCaptureDroplet: ObservableObject {
     /// passed as strings so nothing non-Sendable crosses the task boundary.
     func recognize(fileAt path: String) {
         isWorking = true
-        status = "Recognising text…"
+        status = L10n.s("Recognising text…")
         work = Task { @MainActor in
-            let fragments = await Task.detached(priority: .userInitiated) {
+            let result = await Task.detached(priority: .userInitiated) {
                 path.lowercased().hasSuffix(".pdf")
                     ? Self.recognizePDF(at: path)
-                    : Self.recognizeImageFile(at: path)
+                    : (fragments: Self.recognizeImageFile(at: path), pageCount: 0)
             }.value
-            self.apply(fragments)
+            self.apply(result.fragments, note: Self.pageNote(for: result.pageCount))
         }
     }
 
     func recognize(imageData: Data) {
         isWorking = true
-        status = "Recognising text…"
+        status = L10n.s("Recognising text…")
         let box = DataBox(data: imageData)
         work = Task { @MainActor in
             let fragments = await Task.detached(priority: .userInitiated) {
@@ -200,27 +221,31 @@ final class TextCaptureDroplet: ObservableObject {
 
     func recognize(pdfData: Data) {
         isWorking = true
-        status = "Recognising text…"
+        status = L10n.s("Recognising text…")
         let box = DataBox(data: pdfData)
         work = Task { @MainActor in
-            let fragments = await Task.detached(priority: .userInitiated) {
-                guard let document = PDFDocument(data: box.data) else { return [RecognizedFragment]() }
+            let result = await Task.detached(priority: .userInitiated) {
+                guard let document = PDFDocument(data: box.data) else {
+                    return (fragments: [RecognizedFragment](), pageCount: 0)
+                }
                 return Self.recognize(document: document)
             }.value
-            self.apply(fragments)
+            self.apply(result.fragments, note: Self.pageNote(for: result.pageCount))
         }
     }
 
+    /// The whole-display fallback, kept for when the marquee's shareable
+    /// content could not be loaded but Screen Recording is granted.
     private func captureMainDisplay() {
         let bounds = RectBox(rect: CGDisplayBounds(CGMainDisplayID()))
         isWorking = true
-        status = "Capturing the screen…"
+        status = L10n.s("Capturing the screen…")
         work = Task { @MainActor in
             let fragments = await Task.detached(priority: .userInitiated) {
                 guard let image = CGDisplayCreateImage(CGMainDisplayID(), rect: bounds.rect) else { return [RecognizedFragment]() }
                 return Self.recognize(cgImage: image)
             }.value
-            self.apply(fragments, emptyStatus: "The screen could not be captured.")
+            self.apply(fragments, emptyStatus: L10n.s("The screen could not be captured."))
         }
     }
 
@@ -229,13 +254,18 @@ final class TextCaptureDroplet: ObservableObject {
 
     /// Applies recognition results on the main actor. `emptyStatus` distinguishes
     /// a failed capture from a screen that simply held no text.
-    private func apply(_ fragments: [RecognizedFragment], emptyStatus: String = "No text found.") {
+    private func apply(_ fragments: [RecognizedFragment], emptyStatus: String = L10n.s("No text found."),
+                       note: String? = nil) {
         let lines = TextCaptureGrouping.group(fragments)
         let text = TextCaptureGrouping.cleanedText(lines)
         self.lines = lines
         self.recognizedText = text
         self.isWorking = false
-        self.status = text.isEmpty ? emptyStatus : "Found \(lines.count) line\(lines.count == 1 ? "" : "s")."
+        var message = text.isEmpty ? emptyStatus
+            : (lines.count == 1 ? L10n.f("Found %lld line.", lines.count)
+                                : L10n.f("Found %lld lines.", lines.count))
+        if let note { message += " " + note }
+        self.status = message
     }
 
     nonisolated private static func recognizeImageFile(at path: String) -> [RecognizedFragment] {
@@ -250,16 +280,25 @@ final class TextCaptureDroplet: ObservableObject {
         return recognize(cgImage: image)
     }
 
-    nonisolated private static func recognizePDF(at path: String) -> [RecognizedFragment] {
-        guard let document = PDFDocument(url: URL(fileURLWithPath: path)) else { return [] }
+    nonisolated private static func recognizePDF(at path: String) -> (fragments: [RecognizedFragment], pageCount: Int) {
+        guard let document = PDFDocument(url: URL(fileURLWithPath: path)) else { return ([], 0) }
         return recognize(document: document)
     }
 
-    nonisolated private static func recognize(document: PDFDocument) -> [RecognizedFragment] {
-        guard let page = document.page(at: 0) else { return [] }
+    /// Reads page 1 only — the thumbnail covers a single page. `pageCount`
+    /// travels back so the status line can say so instead of implying the
+    /// whole document was read.
+    nonisolated private static func recognize(document: PDFDocument) -> (fragments: [RecognizedFragment], pageCount: Int) {
+        let count = document.pageCount
+        guard let page = document.page(at: 0) else { return ([], count) }
         let thumbnail = page.thumbnail(of: CGSize(width: 1800, height: 1800), for: .mediaBox)
-        guard let image = thumbnail.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return [] }
-        return recognize(cgImage: image)
+        guard let image = thumbnail.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return ([], count) }
+        return (recognize(cgImage: image), count)
+    }
+
+    /// The honest page-1 limit attached to multi-page PDF results.
+    nonisolated private static func pageNote(for pageCount: Int) -> String? {
+        pageCount > 1 ? L10n.s("Only the first page is read — later pages aren't read in this build.") : nil
     }
 
     nonisolated private static func recognize(cgImage: CGImage) -> [RecognizedFragment] {

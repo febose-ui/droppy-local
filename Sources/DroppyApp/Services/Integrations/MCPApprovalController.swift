@@ -48,16 +48,16 @@ private struct MCPApprovalView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
-            CapsText("MCP WRITE REQUEST", tint: DroppyUI.amber, size: 9.5)
-            Text(description.isEmpty ? "A connected tool wants to change something in Droppy Local." : description)
+            CapsText(L10n.s("MCP WRITE REQUEST"), tint: DroppyUI.amber, size: 9.5)
+            Text(description.isEmpty ? L10n.s("A connected tool wants to change something in Droppy Local.") : description)
                 .font(DroppyUI.font(11))
                 .foregroundStyle(DroppyUI.text)
                 .lineLimit(3)
             HStack {
-                Button("Deny") { answer(false) }
+                Button(L10n.s("Deny")) { answer(false) }
                     .buttonStyle(DroppyPressStyle())
                 Spacer()
-                Button("Allow") { answer(true) }
+                Button(L10n.s("Allow")) { answer(true) }
                     .buttonStyle(DroppyPressStyle())
             }
         }

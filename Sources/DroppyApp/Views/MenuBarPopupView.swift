@@ -14,6 +14,7 @@ struct MenuBarPopupView: View {
     @ObservedObject var displays: DisplaySummary
     @ObservedObject private var shortcuts = ShortcutCenter.shared
     @ObservedObject private var stats = SystemStatsService.shared
+    @ObservedObject private var l10n = L10n.shared
     let onShowNotch: () -> Void
     let onQuit: () -> Void
     var onOpenSettings: () -> Void = {}
@@ -28,6 +29,7 @@ struct MenuBarPopupView: View {
         }
         .buttonStyle(DroppyPressStyle())
         .foregroundStyle(DroppyUI.text)
+        .id(l10n.revision)
         .padding(14)
         .frame(width: 360)
         .background {
@@ -47,8 +49,8 @@ struct MenuBarPopupView: View {
                 .frame(width: 38, height: 38)
                 .background(store.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 3) {
-                Text("Your island").font(DroppyUI.font(16, .semibold)).tracking(-0.4)
-                Text("A little space for your day.")
+                Text(L10n.s("Your island")).font(DroppyUI.font(16, .semibold)).tracking(-0.4)
+                Text(L10n.s("A little space for your day."))
                     .font(DroppyUI.font(10))
                     .foregroundStyle(DroppyUI.textSecondary)
             }
@@ -60,16 +62,16 @@ struct MenuBarPopupView: View {
                     .frame(width: 30, height: 30)
                     .modifier(HoverRowStyle(radius: 10))
             }
-            .help("Settings")
-            .accessibilityLabel("Open settings")
+            .help(L10n.s("Settings"))
+            .accessibilityLabel(L10n.s("Open settings"))
             Button(action: onShowNotch) {
                 Image(systemName: "arrow.up.right")
                     .font(.system(size: 12, weight: .semibold))
                     .frame(width: 30, height: 30)
                     .modifier(HoverRowStyle(radius: 10))
             }
-            .help("Open island · \(shortcuts.combos[.toggleIsland]?.display ?? "No shortcut")")
-            .accessibilityLabel("Open island")
+            .help(L10n.f("Open island · %@", shortcuts.combos[.toggleIsland]?.display ?? L10n.s("No shortcut")))
+            .accessibilityLabel(L10n.s("Open island"))
         }
     }
 
@@ -79,7 +81,7 @@ struct MenuBarPopupView: View {
         Button(action: onShowNotch) {
             VStack(alignment: .leading, spacing: 13) {
                 HStack {
-                    Label("LIVE PREVIEW", systemImage: "circle.fill")
+                    Label(L10n.s("LIVE PREVIEW"), systemImage: "circle.fill")
                         .font(DroppyUI.font(8, .semibold)).tracking(1)
                         .foregroundStyle(DroppyUI.textSecondary)
                     Spacer()
@@ -88,7 +90,7 @@ struct MenuBarPopupView: View {
                 HStack(spacing: 7) {
                     Image(systemName: store.pinnedNote == nil ? "sparkles" : "pin.fill")
                         .foregroundStyle(store.accentColor)
-                    Text(store.pinnedNote?.text ?? "Room for what matters")
+                    Text(store.pinnedNote?.text ?? L10n.s("Room for what matters"))
                         .lineLimit(1)
                         .font(DroppyUI.font(11, .medium))
                     Spacer(minLength: 4)
@@ -107,7 +109,7 @@ struct MenuBarPopupView: View {
             .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(DroppyUI.stroke, lineWidth: 1) }
         }
         .modifier(HoverSheen(radius: 16, amount: 0.05))
-        .help("Open island")
+        .help(L10n.s("Open island"))
     }
 
     /// A thin real-state strip. It no longer owns a whole card; the board is
@@ -128,7 +130,7 @@ struct MenuBarPopupView: View {
                 Image(systemName: "cpu")
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(store.accentColor)
-                Text("\(Int((stats.cpuUsageFraction * 100).rounded()))% CPU")
+                Text(L10n.f("%lld%% CPU", Int((stats.cpuUsageFraction * 100).rounded())))
                     .font(DroppyUI.font(9, .semibold))
                     .monospacedDigit()
             }
@@ -148,13 +150,13 @@ struct MenuBarPopupView: View {
 
     private var footer: some View {
         HStack {
-            Label("\(displays.count) display\(displays.count == 1 ? "" : "s")", systemImage: "display")
+            Label(displays.count == 1 ? L10n.f("%lld display", displays.count) : L10n.f("%lld displays", displays.count), systemImage: "display")
             Spacer()
-            Text(shortcuts.combos[.toggleIsland].map { "\($0.display) to open" } ?? "Open from the menu bar")
+            Text(shortcuts.combos[.toggleIsland].map { L10n.f("%@ to open", $0.display) } ?? L10n.s("Open from the menu bar"))
             Spacer()
-            Button("Settings…", action: onOpenSettings)
+            Button(L10n.s("Settings…"), action: onOpenSettings)
                 .foregroundStyle(DroppyUI.textSecondary)
-            Button("Quit", action: onQuit)
+            Button(L10n.s("Quit"), action: onQuit)
                 .foregroundStyle(DroppyUI.textSecondary)
         }
         .font(DroppyUI.font(9))

@@ -138,9 +138,9 @@ struct SComingLaterNotice: View {
                 .foregroundStyle(Color(hex: "#F0B249"))
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 3) {
-                Text(notice.title)
+                Text(L10n.s(notice.title))
                     .font(.system(size: 13, weight: .semibold))
-                Text(notice.detail)
+                Text(L10n.s(notice.detail))
                     .font(.system(size: 11))
                     .foregroundStyle(SettingsMetrics.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -149,7 +149,7 @@ struct SComingLaterNotice: View {
         .padding(12)
         .background(SettingsMetrics.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(notice.title). \(notice.detail)")
+        .accessibilityLabel(L10n.f("%@. %@", notice.title, notice.detail))
     }
 }
 
@@ -163,7 +163,7 @@ struct SInfo: View {
             .font(.system(size: 11))
             .foregroundStyle(SettingsMetrics.tertiary)
             .help(help)
-            .accessibilityLabel("More information")
+            .accessibilityLabel(L10n.s("More information"))
             .accessibilityHint(help)
     }
 }
@@ -278,7 +278,7 @@ struct SMenu: View {
     var body: some View {
         Menu {
             ForEach(options, id: \.self) { option in
-                Button(option) { selection = option }
+                Button(L10n.s(option)) { selection = option }
             }
         } label: {
             HStack(spacing: 8) {
@@ -286,7 +286,7 @@ struct SMenu: View {
                     if let symbol = symbols[selection] {
                         Image(systemName: symbol).font(.system(size: 11))
                     }
-                    Text(selection).font(.system(size: 13))
+                    Text(L10n.s(selection)).font(.system(size: 13))
                 }
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 8, weight: .bold))
@@ -337,12 +337,12 @@ struct SFlatButtonStyle: ButtonStyle {
 
 struct SSetUp: View {
     @EnvironmentObject private var model: SettingsModel
-    var label = "Set up"
+    var label = L10n.s("Set up")
     var name = "Set up"
     var chevron = true
     var action: (() -> Void)?
 
-    init(label: String = "Set up", name: String = "Set up", chevron: Bool = true, action: (() -> Void)? = nil) {
+    init(label: String = L10n.s("Set up"), name: String = "Set up", chevron: Bool = true, action: (() -> Void)? = nil) {
         self.label = label
         self.name = name
         self.chevron = chevron
@@ -421,13 +421,13 @@ struct SAppList: View {
                                 Image(systemName: "minus.circle.fill").foregroundStyle(SettingsMetrics.secondary)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(IslandAccessibility.removeItem(kind: "app", name: name(of: id)))
-                            .help("Remove \(name(of: id))")
+                            .accessibilityLabel(IslandAccessibility.removeItem(kind: L10n.s("app"), name: name(of: id)))
+                            .help(L10n.f("Remove %@", name(of: id)))
                         }
                     }
                 }
             }
-            SLooseButton(title: "Add app…", action: choose)
+            SLooseButton(title: L10n.s("Add app…"), action: choose)
         }
     }
 
@@ -457,7 +457,7 @@ struct SAppList: View {
         panel.allowedContentTypes = [.application]
         panel.allowsMultipleSelection = true
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.prompt = "Add"
+        panel.prompt = L10n.s("Add")
         panel.begin { response in
             guard response == .OK else { return }
             let chosen = panel.urls.compactMap { Bundle(url: $0)?.bundleIdentifier }
@@ -488,13 +488,13 @@ struct SFolderList: View {
                                 Image(systemName: "minus.circle.fill").foregroundStyle(SettingsMetrics.secondary)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(IslandAccessibility.removeItem(kind: "folder", name: FileManager.default.displayName(atPath: path)))
-                            .help("Remove folder")
+                            .accessibilityLabel(IslandAccessibility.removeItem(kind: L10n.s("folder"), name: FileManager.default.displayName(atPath: path)))
+                            .help(L10n.s("Remove folder"))
                         }
                     }
                 }
             }
-            SLooseButton(title: "Add folder…", action: choose)
+            SLooseButton(title: L10n.s("Add folder…"), action: choose)
         }
     }
 
@@ -507,7 +507,7 @@ struct SFolderList: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
-        panel.prompt = "Add"
+        panel.prompt = L10n.s("Add")
         panel.begin { response in
             guard response == .OK else { return }
             var list = folders
@@ -704,7 +704,7 @@ struct SThumbRow: View {
                                         RoundedRectangle(cornerRadius: 10, style: .continuous)
                                             .strokeBorder(selection == choice.id ? Color(hex: "#0A84FF") : .clear, lineWidth: 2.5)
                                     }
-                                Text(choice.id)
+                                Text(L10n.s(choice.id))
                                     .font(.system(size: 11, weight: selection == choice.id ? .semibold : .regular))
                                     .foregroundStyle(selection == choice.id ? .white : SettingsMetrics.secondary)
                             }

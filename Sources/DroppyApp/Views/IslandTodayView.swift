@@ -29,8 +29,8 @@ struct IslandTodayView: View {
             IslandPageTemplate(
                 icon: "calendar",
                 iconTint: store.accentColor,
-                title: "Schedule",
-                subtitle: (isToday ? "Today \u{00B7} " : "") + selected.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)),
+                title: L10n.s("Schedule"),
+                subtitle: isToday ? L10n.f("Today \u{00B7} %@", selected.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))) : selected.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)),
                 trailingHeader: {
                     HStack(spacing: 6) {
                         // Overdue work wins the one pill slot: it needs you more,
@@ -40,21 +40,21 @@ struct IslandTodayView: View {
                                 open(.homework)
                             } label: {
                                 if overdue > 0 {
-                                    TagPill(text: "\(overdue) overdue", tint: DroppyUI.test)
+                                    TagPill(text: L10n.f("%lld overdue", overdue), tint: DroppyUI.test)
                                 } else {
-                                    TagPill(text: "\(dueSoon) due soon", tint: DroppyUI.amber)
+                                    TagPill(text: L10n.f("%lld due soon", dueSoon), tint: DroppyUI.amber)
                                 }
                             }
                             .buttonStyle(DroppyPressStyle())
                             .accessibilityLabel(overdue > 0
-                                ? "\(overdue) overdue, open Homework"
-                                : "\(dueSoon) due soon, open Homework")
+                                ? L10n.f("%lld overdue, open Homework", overdue)
+                                : L10n.f("%lld due soon, open Homework", dueSoon))
                         }
                         if !isToday {
                             Button {
                                 withAnimation(.easeOut(duration: 0.14)) { selected = now }
                             } label: {
-                                Text("Today")
+                                Text(L10n.s("Today"))
                                     .font(DroppyUI.font(8, .semibold))
                                     .foregroundStyle(.white.opacity(0.85))
                                     .padding(.horizontal, 7)
@@ -96,7 +96,7 @@ struct IslandTodayView: View {
                 .background(Color.white.opacity(0.08), in: Circle())
         }
         .buttonStyle(DroppyPressStyle())
-        .accessibilityLabel(days < 0 ? "Previous day" : "Next day")
+        .accessibilityLabel(days < 0 ? L10n.s("Previous day") : L10n.s("Next day"))
     }
 
     @ViewBuilder
@@ -106,12 +106,12 @@ struct IslandTodayView: View {
                 Image(systemName: stats.battery.symbolName)
                     .font(.system(size: 8, weight: .bold))
                     .foregroundStyle(stats.battery.isCharging ? DroppyUI.mint : DroppyUI.textTertiary)
-                Text("\(stats.battery.level)%")
+                Text(L10n.f("%lld%%", stats.battery.level))
                     .font(DroppyUI.font(8.5, .semibold))
                     .foregroundStyle(DroppyUI.textSecondary)
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Battery \(stats.battery.level) percent\(stats.battery.isCharging ? ", charging" : "")")
+            .accessibilityLabel(stats.battery.isCharging ? L10n.f("Battery %lld percent, charging", stats.battery.level) : L10n.f("Battery %lld percent", stats.battery.level))
             .padding(.horizontal, 6)
             .padding(.vertical, 3)
             .background(Color.white.opacity(0.06), in: Capsule())

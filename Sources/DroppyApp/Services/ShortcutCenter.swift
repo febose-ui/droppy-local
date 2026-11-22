@@ -51,7 +51,7 @@ struct KeyCombo: Equatable {
     ]
 
     private static let namedKeys: [Int: String] = [
-        kVK_Space: "Space", kVK_Return: "↩", kVK_Tab: "⇥", kVK_Delete: "⌫", kVK_Escape: "⎋",
+        kVK_Return: "↩", kVK_Tab: "⇥", kVK_Delete: "⌫", kVK_Escape: "⎋",
         kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓",
     ]
 
@@ -68,7 +68,11 @@ struct KeyCombo: Equatable {
     ]
 
     private static func keyName(_ code: Int) -> String {
-        functionKeys[code] ?? namedKeys[code] ?? letters[code] ?? "Key \(code)"
+        // "Space" is the one key name that lands inside sentences (conflict
+        // notes, summaries), so it resolves through L10n at display time;
+        // the rest are locale-free glyphs.
+        if code == kVK_Space { return L10n.s("Space") }
+        return functionKeys[code] ?? namedKeys[code] ?? letters[code] ?? "Key \(code)"
     }
 }
 
@@ -80,10 +84,10 @@ enum ShortcutGroup: String, Identifiable {
 
     var title: String {
         switch self {
-        case .shelf: "Shelf shortcuts"
-        case .basket: "Basket shortcuts"
-        case .multiBasket: "Multi-Basket shortcuts"
-        case .clipboard: "Clipboard shortcuts"
+        case .shelf: L10n.s("Shelf shortcuts")
+        case .basket: L10n.s("Basket shortcuts")
+        case .multiBasket: L10n.s("Multi-Basket shortcuts")
+        case .clipboard: L10n.s("Clipboard shortcuts")
         }
     }
 
@@ -101,17 +105,17 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .toggleIsland: "Open or close the notch"
-        case .shelfNowPlaying: "Open Now Playing"
-        case .floatingPlayer: "Floating player"
-        case .callBasket: "Call the basket"
-        case .closeBaskets: "Put baskets away"
-        case .newBasket: "New basket"
-        case .gatherBaskets: "Bring baskets to the pointer"
-        case .openClipboard: "Open history"
-        case .pauseClipboard: "Pause or resume recording"
-        case .clearClipboard: "Clear history, except pinned"
-        case .newNote: "New note in the notch"
+        case .toggleIsland: L10n.s("Open or close the notch")
+        case .shelfNowPlaying: L10n.s("Open Now Playing")
+        case .floatingPlayer: L10n.s("Floating player")
+        case .callBasket: L10n.s("Call the basket")
+        case .closeBaskets: L10n.s("Put baskets away")
+        case .newBasket: L10n.s("New basket")
+        case .gatherBaskets: L10n.s("Bring baskets to the pointer")
+        case .openClipboard: L10n.s("Open history")
+        case .pauseClipboard: L10n.s("Pause or resume recording")
+        case .clearClipboard: L10n.s("Clear history, except pinned")
+        case .newNote: L10n.s("New note in the notch")
         }
     }
 
@@ -222,11 +226,27 @@ final class ShortcutCenter: ObservableObject {
         guard let first = set.first else { return nil }
         return set.count > 1 ? "\(first.1.display)  +\(set.count - 1)" : first.1.display
     }
+
+    /// macOS behaviours the action's combo collides with even though Carbon
+    /// would register it — proactive, shown before any refusal. The sheet
+    /// renders these next to the recorder.
+    func advisories(for action: ShortcutAction) -> [HotKeyAdvisory] {
+        combos[action].map { HotKeyAdvisor.advisories(for: $0) } ?? []
+    }
+
+    /// Plain-English reason a shortcut was refused, naming the known rival
+    /// (Spotlight, input sources, the non-breaking space) when there is one.
+    /// Nil while the action's combo is registered or unset.
+    func conflictNote(for action: ShortcutAction) -> String? {
+        guard refused.contains(action), let combo = combos[action] else { return nil }
+        return HotKeyAdvisor.refusalNote(for: combo)
+    }
 }
 
 struct ShortcutsSheet: View {
     let group: ShortcutGroup
     @ObservedObject private var center = ShortcutCenter.shared
+    @ObservedObject private var l10n = L10n.shared
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -237,10 +257,16 @@ struct ShortcutsSheet: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(action.title).font(.system(size: 13))
-                            if center.refused.contains(action) {
-                                Text("Another app is using this one.")
+                            // A refused registration names its rival; a clean
+                            // but colliding combo still earns a quiet warning.
+                            if let note = center.conflictNote(for: action) {
+                                Text(note)
                                     .font(.system(size: 11))
                                     .foregroundStyle(Color(hex: "#FF9F0A"))
+                            } else if let advisory = center.advisories(for: action).first {
+                                Text(advisory.message)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(.secondary)
                             }
                         }
                         Spacer()
@@ -249,15 +275,16 @@ struct ShortcutsSheet: View {
                 }
             }
             HStack {
-                Text("Click a shortcut, then press the keys. Delete clears it, Esc cancels.")
+                Text(L10n.s("Click a shortcut, then press the keys. Delete clears it, Esc cancels."))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+                Button(L10n.s("Done")) { dismiss() }.keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
         .frame(width: 440)
+        .id(l10n.revision)
     }
 }
 
@@ -272,6 +299,7 @@ struct ShortcutField: View {
     let target: ShortcutRecorderTarget
     @ObservedObject private var center = ShortcutCenter.shared
     @ObservedObject private var launcher = LauncherCenter.shared
+    @ObservedObject private var l10n = L10n.shared
     @State private var isRecording = false
     @State private var monitor: Any?
 
@@ -284,7 +312,7 @@ struct ShortcutField: View {
 
     var body: some View {
         Button(action: toggleRecording) {
-            Text(isRecording ? "Press keys…" : combo?.display ?? "Record")
+            Text(isRecording ? L10n.s("Press keys…") : combo?.display ?? L10n.s("Record"))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(isRecording || combo == nil ? .secondary : .primary)
                 .frame(minWidth: 110)
@@ -294,6 +322,7 @@ struct ShortcutField: View {
         }
         .buttonStyle(.plain)
         .onDisappear(perform: stop)
+        .id(l10n.revision)
     }
 
     private func toggleRecording() {
@@ -313,7 +342,8 @@ struct ShortcutField: View {
             case kVK_Delete, kVK_ForwardDelete:
                 switch target {
                 case .action(let action): center.set(nil, for: action)
-                case .launcher: launcher.setHotkey(KeyCombo(keyCode: kVK_Space, modifiers: optionKey))
+                // Delete restores the current default, not a hardcoded combo.
+                case .launcher: launcher.setHotkey(LauncherCenter.defaultHotkey)
                 }
                 stop()
             default:

@@ -54,7 +54,7 @@ enum AgentLauncher {
 
     private static func unavailable(_ session: AgentSession, fallback: @MainActor () -> Void) {
         LiveActivityCenter.shared.post("agents", symbol: "app.dashed", tint: "#34D399",
-                                      title: "App unavailable", detail: session.tool.rawValue, duration: 3)
+                                      title: L10n.s("App unavailable"), detail: session.tool.rawValue, duration: 3)
         fallback()
     }
 }

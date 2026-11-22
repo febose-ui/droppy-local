@@ -1,0 +1,104 @@
+# Proper nouns and fixed names that must never be translated — one per line.
+# A literal listed here is allowed to stay hard-coded in a view.
+Droppy
+Droppy Local
+Droppy Sync
+Aria
+Pulse
+MCP
+Maccy
+Raycast
+Alfred
+Obsidian
+Zoom
+Microsoft Teams
+Teams
+Meet
+Google Meet
+FaceTime
+Webex
+Slack
+Spotify
+Apple Music
+YouTube Music
+Music
+Finder
+Shortcuts
+Safari
+Chrome
+Arc
+Edge
+Firefox
+Brave
+Opera
+Vivaldi
+Orion
+QuickTime
+Keynote
+Pages
+Numbers
+Xcode
+TextEdit
+Preview
+Calendar
+Notes
+Reminders
+Terminal
+Activity Monitor
+System Settings
+App Store
+Claude
+Claude Code
+Codex
+ChatGPT
+Grok
+Open-Meteo
+LRCLIB
+Swift
+SwiftUI
+ScreenCaptureKit
+Vision
+PDFKit
+IOKit
+AVFoundation
+NSMetadataQuery
+CoreAudio
+AppleScript
+Keychain
+iCloud
+iCloud Drive
+AirPlay
+AirPods
+HomePod
+Mission Control
+Spotlight
+Notification Center
+Control Center
+Time Machine
+FileVault
+VoiceOver
+Launchpad
+Dock
+Touch ID
+Siri
+Handoff
+Stage Manager
+CarPlay
+Translate
+macOS
+Mac
+iPhone
+iPad
+Apple
+Zoom.us
+zoom.us
+
+# SF Symbols identifiers — asset names, not user-facing text.
+text.bubble
+
+# Fixture content data — snapshot/demo seeds are content, not UI chrome.
+Quadratics
+Differentiation
+Codex done
+Maths Cycle Test
+Maths Cycle Test | Term 1 [Grade 11 A Level Mathematics (Year 1)]

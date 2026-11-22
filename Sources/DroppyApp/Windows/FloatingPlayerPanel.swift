@@ -24,6 +24,15 @@ enum PlayerSize: String, CaseIterable, Identifiable {
         case .expanded: 28
         }
     }
+
+    /// The size names in the context menu and the player's ellipsis menu.
+    var title: String {
+        switch self {
+        case .mini: "Mini"
+        case .player: "Player"
+        case .expanded: "Expanded"
+        }
+    }
 }
 
 @MainActor
@@ -133,7 +142,7 @@ struct FloatingPlayerView: View {
             .animation(.spring(response: 0.42, dampingFraction: 0.82), value: model.size)
             .contextMenu {
                 ForEach(PlayerSize.allCases) { size in
-                    Button(size.rawValue.capitalized) { model.size = size }
+                    Button(L10n.s(size.title)) { model.size = size }
                 }
             }
     }
@@ -222,7 +231,7 @@ struct FloatingPlayerView: View {
                     Spacer(minLength: 0)
                     Menu {
                         ForEach(PlayerSize.allCases) { size in
-                            Button(size.rawValue.capitalized) { model.size = size }
+                            Button(L10n.s(size.title)) { model.size = size }
                         }
                     } label: {
                         Image(systemName: "ellipsis")
@@ -235,7 +244,7 @@ struct FloatingPlayerView: View {
                     .menuIndicator(.hidden)
                     .fixedSize()
                     .modifier(HoverSheen(radius: 8, amount: 0.08))
-                    .accessibilityLabel("Player size")
+                    .accessibilityLabel(L10n.s("Player size"))
                 }
 
                 PlayerProgressBar(player: player)
@@ -251,7 +260,7 @@ struct FloatingPlayerView: View {
                         .controlSize(.mini)
                         .tint(.white.opacity(0.7))
                         .disabled(player.source == nil)
-                        .accessibilityLabel("Player volume")
+                        .accessibilityLabel(L10n.s("Player volume"))
                     Image(systemName: "speaker.wave.3.fill")
                         .font(.system(size: 8))
                         .foregroundStyle(.white.opacity(0.4))
@@ -272,7 +281,7 @@ struct FloatingPlayerView: View {
                         Image(systemName: "hifispeaker")
                             .font(.system(size: 9))
                     }
-                    Text(player.source.map { "\(player.isPlaying ? "Playing" : "Paused") in \($0)" } ?? "Open Music or Spotify")
+                    Text(player.source.map { L10n.f(player.isPlaying ? "Playing in %@" : "Paused in %@", $0) } ?? L10n.s("Open Music or Spotify"))
                         .font(DroppyUI.font(9.5, .medium))
                         .lineLimit(1)
                 }

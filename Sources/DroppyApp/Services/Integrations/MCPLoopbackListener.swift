@@ -82,6 +82,12 @@ final class MCPLoopbackListener: @unchecked Sendable {
         lock.unlock()
     }
 
+    private func decrementClients() {
+        lock.lock()
+        clients -= 1
+        lock.unlock()
+    }
+
     private func acceptClients(_ fd: Int32) {
         while true {
             let client = accept(fd, nil, nil)
@@ -96,9 +102,7 @@ final class MCPLoopbackListener: @unchecked Sendable {
             lock.unlock()
             Task.detached(priority: .utility) { [self, handler] in
                 await serve(client, using: handler)
-                lock.lock()
-                clients -= 1
-                lock.unlock()
+                decrementClients()
             }
         }
     }

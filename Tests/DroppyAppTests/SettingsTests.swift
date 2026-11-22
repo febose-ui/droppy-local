@@ -186,10 +186,11 @@ final class SettingsTests: XCTestCase {
     }
 
     func testCatalogMatchesRecordedCounts() {
-        // The recording's 49, less Pomodoro and System Stats (removed with their pages, NotchAgent Pass 1).
-        XCTAssertEqual(DropletCatalog.all.count, 47)
-        XCTAssertEqual(DropletCatalog.all.filter { $0.author == .droppy }.count, 29)
-        XCTAssertEqual(Set(DropletCatalog.all.map(\.name)).count, 47)
+        // The recording's 49, less Pomodoro and System Stats (removed with their pages, NotchAgent Pass 1),
+        // plus Timer, Calculator, Translate and Cleaner (added so every droplet is toggleable, pass 2).
+        XCTAssertEqual(DropletCatalog.all.count, 51)
+        XCTAssertEqual(DropletCatalog.all.filter { $0.author == .droppy }.count, 33)
+        XCTAssertEqual(Set(DropletCatalog.all.map(\.name)).count, 51)
         XCTAssertFalse(DropletCatalog.all.contains { ["Pomodoro", "System Stats"].contains($0.name) })
     }
 
@@ -959,9 +960,9 @@ final class SettingsTests: XCTestCase {
             XCTAssertFalse(control.reason.isEmpty, "\(control.id) needs a one-line reason")
             XCTAssertFalse(control.evidence.isEmpty, "\(control.id) needs a reader/absence citation")
         }
-        // The three pages/controls still coming later each carry a "Coming
-        // later" notice that names the missing API and says it isn't in the build.
-        let notices = [ComingLater.lockScreen, ComingLater.audioControl, ComingLater.wifiNetworkNames]
+        // The two pages still coming later each carry a "Coming later" notice
+        // that names the missing API and says it isn't in the build.
+        let notices = [ComingLater.lockScreen, ComingLater.audioControl]
         for notice in notices {
             XCTAssertEqual(notice.title, "Coming later")
             XCTAssertTrue(notice.detail.localizedCaseInsensitiveContains("build"))
@@ -993,17 +994,16 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(evidence.contains("DropletDetailSheet"), "pane and sheet share the one working view")
     }
 
-    /// The Wi-Fi row's status text is a pure mapping: this build reports the
-    /// no-reader case, never a fabricated network name or a live-looking button.
+    /// Wi-Fi network names are implemented: WifiReader supplies the read and
+    /// the audit must not keep claiming no reader exists. The card's states
+    /// are only a name, or the honest permission prompt.
     func testWiFiNameStatusTextMapsHonestly() {
-        XCTAssertEqual(WiFiNameStatus.text(for: .noReaderInThisBuild),
-                       "Coming later — network names aren't read in this build")
         XCTAssertEqual(WiFiNameStatus.text(for: .needsLocationAccess),
-                       "Coming later — allow Location access to read the network name")
+                       "Location access needed to read the network name")
         XCTAssertEqual(WiFiNameStatus.text(for: .showingName("Studio")), "Studio")
-        XCTAssertEqual(SettingsControlAudit.state(for: "wifiNetworkNames"), .comingLater)
-        XCTAssertTrue(ComingLater.wifiNetworkNames.detail.localizedCaseInsensitiveContains("Location"))
-        XCTAssertTrue(ComingLater.wifiNetworkNames.detail.contains("still works"),
-                      "the Wi-Fi on/off alert stays real")
+        XCTAssertEqual(SettingsControlAudit.state(for: "wifiNetworkNames"), .works)
+        let record = SettingsControlAudit.controls.first { $0.id == "wifiNetworkNames" }
+        XCTAssertTrue(record?.evidence.contains("WifiReader") == true)
+        XCTAssertTrue(record?.evidence.contains("NSLocationWhenInUseUsageDescription") == true)
     }
 }

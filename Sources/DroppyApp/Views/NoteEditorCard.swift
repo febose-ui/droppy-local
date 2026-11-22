@@ -29,7 +29,7 @@ struct NoteEditorCard: View {
                 }
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityLabel(IslandAccessibility.doneToggle(isDone: note.isCompleted, subject: title))
-                TextField("Title", text: $title, prompt: Text("Title").foregroundStyle(.white.opacity(0.3)))
+                TextField(L10n.s("Title"), text: $title, prompt: Text(L10n.s("Title")).foregroundStyle(.white.opacity(0.3)))
                     .textFieldStyle(.plain)
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(.white)
@@ -52,13 +52,13 @@ struct NoteEditorCard: View {
                         .frame(width: 22, height: 22)
                 }
                 .buttonStyle(DroppyPressStyle())
-                .accessibilityLabel("Close note")
-                .help("Close (Esc)")
+                .accessibilityLabel(L10n.s("Close note"))
+                .help(L10n.s("Close (Esc)"))
             }
 
             ZStack(alignment: .topLeading) {
                 if body_.isEmpty {
-                    Text("Notes\u{2026}  (\u{201C}- [ ] item\u{201D} makes a checklist line)")
+                    Text(L10n.s("Notes\u{2026}  (\u{201C}- [ ] item\u{201D} makes a checklist line)"))
                         .font(.system(size: 12))
                         .foregroundStyle(.white.opacity(0.28))
                         .padding(.leading, 5)
@@ -71,7 +71,7 @@ struct NoteEditorCard: View {
                     .scrollIndicators(.never)
                     .focused(focus, equals: .body(note.id))
                     .onExitCommand(perform: close)
-                    .accessibilityLabel("Note body")
+                    .accessibilityLabel(L10n.s("Note body"))
             }
             // Kept short so the checklist and the Save/Add-item row stay
             // inside the island's fixed page height when a note opens.
@@ -98,19 +98,19 @@ struct NoteEditorCard: View {
 
             HStack(spacing: 10) {
                 Button(action: addItem) {
-                    Label("Add item", systemImage: "plus")
+                    Label(L10n.s("Add item"), systemImage: "plus")
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.white.opacity(0.55))
                 }
                 .buttonStyle(DroppyPressStyle())
                 if !note.isCompleted, let label = NoteDue.label(note) { DueChip(label: label, urgency: NoteDue.urgency(note)) }
                 if !note.checklist.isEmpty {
-                    Text("\(note.checklistDone)/\(note.checklist.count) done")
+                    Text(L10n.f("%lld/%lld done", note.checklistDone, note.checklist.count))
                         .font(.system(size: 10.5, weight: .medium).monospacedDigit())
                         .foregroundStyle(.white.opacity(0.4))
                 }
                 Spacer(minLength: 0)
-                Text("Saved \u{00B7} Esc to close")
+                Text(L10n.s("Saved \u{00B7} Esc to close"))
                     .font(.system(size: 10))
                     .foregroundStyle(.white.opacity(0.3))
             }
@@ -153,10 +153,10 @@ struct NoteEditorCard: View {
             }
             .buttonStyle(DroppyPressStyle())
             .accessibilityLabel(IslandAccessibility.doneToggle(isDone: item.done, subject: item.text))
-            TextField("Item", text: Binding(
+            TextField(L10n.s("Item"), text: Binding(
                 get: { note.checklist.first { $0.id == item.id }?.text ?? "" },
                 set: { text in update { note in if let i = note.checklist.firstIndex(where: { $0.id == item.id }) { note.checklist[i].text = text } } }
-            ), prompt: Text("Item").foregroundStyle(.white.opacity(0.25)))
+            ), prompt: Text(L10n.s("Item")).foregroundStyle(.white.opacity(0.25)))
             .textFieldStyle(.plain)
             .font(.system(size: 12))
             .strikethrough(item.done, color: .white.opacity(0.3))
@@ -171,8 +171,8 @@ struct NoteEditorCard: View {
                     Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.4))
                 }
                 .buttonStyle(DroppyPressStyle())
-                .accessibilityLabel("Remove checklist item")
-                .help("Remove item")
+                .accessibilityLabel(L10n.s("Remove checklist item"))
+                .help(L10n.s("Remove item"))
             }
         }
         .frame(height: 22)
@@ -182,16 +182,16 @@ struct NoteEditorCard: View {
     private var deleteBar: some View {
         HStack(spacing: 10) {
             Image(systemName: "trash").font(.system(size: 11)).foregroundStyle(Color(hex: "#FF6B6B"))
-            Text("Delete this note?")
+            Text(L10n.s("Delete this note?"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.9))
             Spacer(minLength: 0)
-            Button("Keep", action: keepNote)
+            Button(L10n.s("Keep"), action: keepNote)
                 .buttonStyle(DroppyPressStyle())
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.white.opacity(0.7))
             Button(action: confirmDelete) {
-                Text("Delete")
+                Text(L10n.s("Delete"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
@@ -263,8 +263,8 @@ struct AttachmentChip: View {
 
     private var title: String {
         switch attachment.kind {
-        case .link: attachment.domain ?? attachment.url?.absoluteString ?? "Link"
-        case .file: attachment.url?.lastPathComponent ?? "File"
+        case .link: attachment.domain ?? attachment.url?.absoluteString ?? L10n.s("Link")
+        case .file: attachment.url?.lastPathComponent ?? L10n.s("File")
         case .text: String((attachment.text ?? "").prefix(24))
         }
     }
@@ -276,7 +276,7 @@ struct AttachmentChip: View {
             Button(action: open) {
                 HStack(spacing: 4) {
                     Image(systemName: missing ? "questionmark.folder" : symbol).font(.system(size: 9, weight: .semibold))
-                    Text(missing ? "\(title) \u{00B7} missing" : title)
+                    Text(missing ? L10n.f("%@ \u{00B7} missing", title) : title)
                         .font(.system(size: 10.5, weight: .semibold))
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -291,8 +291,8 @@ struct AttachmentChip: View {
                     Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(.white.opacity(0.5))
                 }
                 .buttonStyle(DroppyPressStyle())
-                .accessibilityLabel("Remove attachment")
-                .help("Remove from the note")
+                .accessibilityLabel(L10n.s("Remove attachment"))
+                .help(L10n.s("Remove from the note"))
             }
         }
         .padding(.horizontal, 6)
@@ -307,12 +307,12 @@ struct AttachmentChip: View {
         switch attachment.kind {
         case .link:
             if let url = attachment.url, let provider = MeetingLinks.provider(for: url) {
-                "Join \(provider) meeting"
+                L10n.f("Join %@ meeting", provider)
             } else {
-                "Open \(attachment.url?.absoluteString ?? "")"
+                L10n.f("Open %@", attachment.url?.absoluteString ?? "")
             }
-        case .file: missing ? "This file has moved or been deleted" : "Show \(attachment.url?.lastPathComponent ?? "it") in Finder"
-        case .text: "Copy the text"
+        case .file: missing ? L10n.s("This file has moved or been deleted") : L10n.f("Show %@ in Finder", attachment.url?.lastPathComponent ?? L10n.s("it"))
+        case .text: L10n.s("Copy the text")
         }
     }
 

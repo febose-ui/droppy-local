@@ -18,8 +18,8 @@ struct TextCaptureView: View {
         VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Element Capture").font(DroppyUI.display(15)).foregroundStyle(DroppyUI.text)
-                    Text("Text from an image, PDF or the screen")
+                    Text(L10n.s("Element Capture")).font(DroppyUI.display(15)).foregroundStyle(DroppyUI.text)
+                    Text(L10n.s("Text from an image, PDF or the screen"))
                         .font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
                 }
                 Spacer(minLength: 8)
@@ -30,12 +30,12 @@ struct TextCaptureView: View {
                         .background(DroppyUI.card, in: Circle())
                 }
                 .buttonStyle(DroppyPressStyle())
-                .accessibilityLabel("Choose an image or PDF")
+                .accessibilityLabel(L10n.s("Choose an image or PDF"))
             }
 
             HStack(spacing: DroppyUI.Space.s) {
                 Button { service.explainScreenCapture() } label: {
-                    Label("Capture screen", systemImage: "viewfinder")
+                    Label(L10n.s("Capture screen"), systemImage: "viewfinder")
                         .font(DroppyUI.font(11, .semibold))
                         .frame(maxWidth: .infinity)
                 }
@@ -44,7 +44,7 @@ struct TextCaptureView: View {
                 .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
 
                 Button { service.copyToClipboard() } label: {
-                    Label("Copy text", systemImage: "doc.on.doc")
+                    Label(L10n.s("Copy text"), systemImage: "doc.on.doc")
                         .font(DroppyUI.font(11, .semibold))
                         .frame(maxWidth: .infinity)
                 }
@@ -65,16 +65,16 @@ struct TextCaptureView: View {
                 if service.isWorking { ProgressView().controlSize(.small) }
             }
 
-            Text("Recognition uses Apple's on-device Vision framework. Dropping a file needs no permission; a screen capture asks only when you request one. Coming later: drawing a marquee to pick a region — the public capture path here reads the whole display.")
+            Text(L10n.s("Recognition uses Apple's on-device Vision framework. Dropping a file needs no permission; capturing a region or window asks for Screen Recording permission only when you request it."))
                 .font(DroppyUI.font(10))
                 .foregroundStyle(DroppyUI.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .alert("Screen Recording", isPresented: permissionBinding) {
-            Button("Allow and capture") { service.requestScreenAccessAndCapture() }
-            Button("Not now", role: .cancel) {}
+        .alert(L10n.s("Screen Recording"), isPresented: permissionBinding) {
+            Button(L10n.s("Allow and capture")) { service.requestScreenAccessAndCapture() }
+            Button(L10n.s("Not now"), role: .cancel) {}
         } message: {
             Text(service.screenPermissionExplanation ?? "")
         }
@@ -87,7 +87,7 @@ struct TextCaptureView: View {
                     Image(systemName: "text.viewfinder")
                         .font(.system(size: 22, weight: .light))
                         .foregroundStyle(DroppyUI.textTertiary)
-                    Text("Drop an image or PDF here")
+                    Text(L10n.s("Drop an image or PDF here"))
                         .font(DroppyUI.font(11.5, .semibold))
                         .foregroundStyle(DroppyUI.textSecondary)
                 }

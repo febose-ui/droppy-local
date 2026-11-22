@@ -39,11 +39,11 @@ private struct CallPanelView: View {
                 CallCard(session: call)
             } else {
                 VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
-                    CapsText("MEETINGS", tint: DroppyUI.textTertiary, size: 9.5)
-                    Text("No call detected")
+                    CapsText(L10n.s("MEETINGS"), tint: DroppyUI.textTertiary, size: 9.5)
+                    Text(L10n.s("No call detected"))
                         .font(DroppyUI.font(12, .semibold))
                         .foregroundStyle(DroppyUI.text)
-                    Text("A Zoom, Teams or browser Meet call shows here with the controls that can be driven.")
+                    Text(L10n.s("A Zoom, Teams or browser Meet call shows here with the controls that can be driven."))
                         .font(DroppyUI.font(10))
                         .foregroundStyle(DroppyUI.textSecondary)
                 }
@@ -51,7 +51,7 @@ private struct CallPanelView: View {
             }
             HStack {
                 Spacer()
-                Button("Close", action: close)
+                Button(L10n.s("Close"), action: close)
                     .buttonStyle(DroppyPressStyle())
             }
         }

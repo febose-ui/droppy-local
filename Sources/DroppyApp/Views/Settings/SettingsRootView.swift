@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct SettingsRootView: View {
+    /// Re-render trigger when the app language changes.
+    @ObservedObject private var l10n = L10n.shared
     @ObservedObject var model: SettingsModel
     @ObservedObject var store: DroppyStore
     let version: String
@@ -41,12 +43,12 @@ struct SettingsRootView: View {
                     ToolbarItemGroup(placement: .navigation) {
                         Button { model.goBack() } label: { Image(systemName: "chevron.left") }
                             .disabled(!model.canGoBack)
-                            .accessibilityLabel("Back")
-                            .help("Back")
+                            .accessibilityLabel(L10n.s("Back"))
+                            .help(L10n.s("Back"))
                         Button { model.goForward() } label: { Image(systemName: "chevron.right") }
                             .disabled(!model.canGoForward)
-                            .accessibilityLabel("Forward")
-                            .help("Forward")
+                            .accessibilityLabel(L10n.s("Forward"))
+                            .help(L10n.s("Forward"))
                     }
                     if model.route == .store {
                         // Separate items so each gets its own glass capsule.
@@ -60,10 +62,11 @@ struct SettingsRootView: View {
                     }
                 }
         }
-        .searchable(text: $model.search, placement: .sidebar, prompt: "Search settings")
+        .searchable(text: $model.search, placement: .sidebar, prompt: L10n.s("Search settings"))
         .sheet(item: $model.shortcutSheet) { ShortcutsSheet(group: $0) }
         .environmentObject(model)
         .preferredColorScheme(.dark)
+        .id(l10n.revision)
     }
 
     private var title: String {
@@ -88,8 +91,8 @@ struct SettingsRootView: View {
                                 .foregroundStyle(.white.opacity(0.85))
                         }
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(account.profile?.name ?? "Droppy Local").font(.system(size: 13, weight: .semibold))
-                        Text(account.profile == nil ? "Create local account" : "Local account").font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                        Text(account.profile?.name ?? L10n.s("Droppy Local")).font(.system(size: 13, weight: .semibold))
+                        Text(account.profile == nil ? L10n.s("Create local account") : L10n.s("Local account")).font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
                     }
                 }
             }
@@ -101,7 +104,7 @@ struct SettingsRootView: View {
                     ForEach(SettingsRoute.sidebarGroups[index].filter(model.matches)) { row($0) }
                 }
             }
-            Section("Droplets") {
+            Section(L10n.s("Droplets")) {
                 ForEach(SettingsRoute.dropletRows.filter(model.matches)) { row($0) }
             }
         }
@@ -141,21 +144,21 @@ struct SettingsRootView: View {
 
     private var storeFilter: some View {
         Menu {
-            Picker("Sort", selection: $model.storeSort) {
-                ForEach(DropletSort.allCases) { Text($0.rawValue).tag($0) }
+            Picker(L10n.s("Sort"), selection: $model.storeSort) {
+                ForEach(DropletSort.allCases) { Text(L10n.s($0.rawValue)).tag($0) }
             }
         } label: {
             Image(systemName: "line.3.horizontal.decrease")
         }
         .menuIndicator(.hidden)
-        .accessibilityLabel("Sort droplets")
-        .accessibilityValue(model.storeSort.rawValue)
+        .accessibilityLabel(L10n.s("Sort droplets"))
+        .accessibilityValue(L10n.s(model.storeSort.rawValue))
     }
 
     private var storeSearch: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(SettingsMetrics.secondary)
-            TextField("Search droplets", text: $model.storeQuery)
+            TextField(L10n.s("Search droplets"), text: $model.storeQuery)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
         }
@@ -166,31 +169,31 @@ struct SettingsRootView: View {
     @ViewBuilder
     private var trailingToolbar: some View {
         switch model.route {
-        case .shelf: Toggle("Shelf", isOn: $shelfEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
-        case .basket: Toggle("Basket", isOn: $basketEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
+        case .shelf: Toggle(L10n.s("Shelf"), isOn: $shelfEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
+        case .basket: Toggle(L10n.s("Basket"), isOn: $basketEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
         case .clipboard:
-            Toggle("Clipboard", isOn: Binding(get: { !clipboard.isPaused }, set: { clipboard.isPaused = !$0 }))
+            Toggle(L10n.s("Clipboard"), isOn: Binding(get: { !clipboard.isPaused }, set: { clipboard.isPaused = !$0 }))
                 .labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
         case .lockScreen:
             // No feature reads settings.lock.enabled. Keep the switch visible
             // for parity, but disable it and say plainly that it is Coming
             // later rather than offering a control that does nothing.
-            Toggle("Lock screen", isOn: $lockEnabled)
+            Toggle(L10n.s("Lock screen"), isOn: $lockEnabled)
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .padding(.horizontal, 6)
                 .disabled(true)
                 .help(ComingLater.lockScreen.detail)
-                .accessibilityLabel("Lock screen — \(ComingLater.lockScreen.title)")
+                .accessibilityLabel(L10n.f("Lock screen — %@", ComingLater.lockScreen.title))
                 .accessibilityHint(ComingLater.lockScreen.detail)
         case .shortcuts:
             Menu {
                 ForEach(["All", "Assigned", "Unassigned"], id: \.self) { option in
-                    Button(option) { shortcutsFilter = option }
+                    Button(L10n.s(option)) { shortcutsFilter = option }
                 }
             } label: {
-                Label(shortcutsFilter, systemImage: "line.3.horizontal.decrease").labelStyle(.titleAndIcon)
+                Label(L10n.s(shortcutsFilter), systemImage: "line.3.horizontal.decrease").labelStyle(.titleAndIcon)
             }
         case .about:
             HStack(spacing: 5) {

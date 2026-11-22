@@ -17,6 +17,17 @@ enum DownloadFilter {
         return true
     }
 
+    /// What a size re-read means for a file that just appeared: announce it
+    /// once two reads agree, keep waiting while it grows, and give up after
+    /// `maxChecks` so a file that never settles is not polled forever.
+    enum SizeCheck: Equatable { case landed, wait, giveUp }
+    static let maxChecks = 200
+
+    static func sizeCheck(previous: Int64, current: Int64, checks: Int) -> SizeCheck {
+        if previous == current { return .landed }
+        return checks >= maxChecks ? .giveUp : .wait
+    }
+
     static func newSettledNames(before: Set<String>, after: [String]) -> [String] {
         after.filter { isSettled($0) && !before.contains($0) }.sorted()
     }
@@ -99,14 +110,29 @@ final class DownloadObserver: @unchecked Sendable {
         for name in landed where !pending.contains(name) {
             pending.insert(name)
             let file = folder.appendingPathComponent(name)
-            let first = fileSize(file)
-            queue.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-                guard let self else { return }
+            awaitSettled(file, name: name, previous: fileSize(file), checks: 1)
+        }
+    }
+
+    /// Re-reads the size every 0.6s until it stops changing. A single check
+    /// dropped any file still being written, since it was already "known".
+    private func awaitSettled(_ file: URL, name: String, previous: Int64, checks: Int) {
+        queue.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            guard let self else { return }
+            guard self.source != nil, FileManager.default.fileExists(atPath: file.path) else {
                 self.pending.remove(name)
-                let settled = self.fileSize(file)
-                guard first == settled else { return }
-                let size = DownloadSizeFormatter.string(bytes: settled)
-                let destination = (folder.path as NSString).abbreviatingWithTildeInPath
+                return
+            }
+            let current = self.fileSize(file)
+            switch DownloadFilter.sizeCheck(previous: previous, current: current, checks: checks) {
+            case .wait:
+                self.awaitSettled(file, name: name, previous: current, checks: checks + 1)
+            case .giveUp:
+                self.pending.remove(name)
+            case .landed:
+                self.pending.remove(name)
+                let size = DownloadSizeFormatter.string(bytes: current)
+                let destination = (file.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
                 self.onLanded(name, size, destination)
             }
         }

@@ -253,4 +253,98 @@ final class TrayUpgradeTests: XCTestCase {
         XCTAssertEqual(trayFiles, [done], "the same settled files reach the tray when enabled")
         XCTAssertFalse(trayFiles.contains(partial))
     }
+
+    // MARK: - Folders
+
+    /// Folder sections come first and keep store order inside each group; an
+    /// item whose folderID names a folder that no longer exists renders loose.
+    func testFolderGroupingPutsFoldersFirstThenLoose() throws {
+        let root = try tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let group = try directory("Docs", in: root)
+        let a = try file("a.txt", in: group)
+        let b = try file("b.txt", in: group)
+        let loose = try file("loose.txt", in: root)
+
+        let folder = ShelfTrayStore.newFolder(name: "Docs", path: group.path)
+        let items = [
+            ShelfTrayStore.Item(path: a.path, folderID: folder.id),
+            ShelfTrayStore.Item(path: loose.path),
+            ShelfTrayStore.Item(path: b.path, folderID: folder.id),
+            ShelfTrayStore.Item(path: "/gone.txt", folderID: "folder-missing"),
+        ]
+        let sections = TrayFolderGrouping.sections(folders: [folder], items: items)
+        XCTAssertEqual(sections.count, 2)
+        XCTAssertEqual(sections[0].folder?.id, folder.id)
+        XCTAssertEqual(sections[0].items.map(\.path), [a.path, b.path])
+        XCTAssertNil(sections[1].folder)
+        XCTAssertEqual(sections[1].items.map(\.path), [loose.path, "/gone.txt"],
+                       "an orphaned folderID renders loose")
+    }
+
+    /// Files dropped onto a folder header join that group — and survive a
+    /// reload — while a target that vanished beforehand leaves them loose.
+    func testAddIntoFolderGroupsMembersAndSurvivesReload() throws {
+        let (_, defaults) = TestDefaults.make()
+        let root = try tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let group = try directory("Docs", in: root)
+        try file("inner.txt", in: group)
+        let extra = try file("extra.txt", in: root)
+        let stray = try file("stray.txt", in: root)
+
+        let store = self.store(defaults, root: root)
+        store.add([group])
+        let folderID = try XCTUnwrap(store.folders.first?.id)
+        store.add([extra], intoFolder: folderID)
+        XCTAssertTrue(store.items(inFolder: folderID).map(\.path).contains(extra.path))
+        XCTAssertTrue(store.items.allSatisfy { $0.folderID == folderID || $0.folderID == nil })
+
+        let reopened = self.store(defaults, root: root)
+        XCTAssertEqual(reopened.folders.first?.id, folderID)
+        XCTAssertEqual(reopened.items(inFolder: folderID).map(\.path),
+                       store.items(inFolder: folderID).map(\.path))
+
+        reopened.add([stray], intoFolder: "folder-gone")
+        XCTAssertNil(reopened.items.first { $0.path == stray.path }?.folderID,
+                     "dropping into a removed folder lands the file loose")
+    }
+
+    /// A directory dropped onto a folder header stays its own folder rather
+    /// than nesting inside the target.
+    func testDirectoryDroppedIntoFolderStaysItsOwnFolder() throws {
+        let (_, defaults) = TestDefaults.make()
+        let root = try tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let outer = try directory("Outer", in: root)
+        let nested = try directory("Inner", in: root)
+        try file("o.txt", in: outer)
+        try file("i.txt", in: nested)
+
+        let store = self.store(defaults, root: root)
+        store.add([outer])
+        let outerID = try XCTUnwrap(store.folders.first?.id)
+        store.add([nested], intoFolder: outerID)
+        XCTAssertEqual(store.folders.count, 2, "a directory becomes its own folder, never a nested member")
+        XCTAssertFalse(store.items(inFolder: outerID).map(\.path).contains(nested.path))
+    }
+
+    /// Pinning outlives retention, not a missing file: a pinned item whose
+    /// file is gone leaves on the next prune (PR #38).
+    func testPinnedItemLeavesOnceItsFileIsGone() throws {
+        let (_, defaults) = TestDefaults.make()
+        let root = try tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let kept = try file("keep.txt", in: root)
+
+        let store = self.store(defaults, root: root)
+        store.add([kept])
+        let item = try XCTUnwrap(store.items.first)
+        store.togglePin(id: item.id)
+        XCTAssertTrue(store.items.first?.pinned == true)
+
+        try FileManager.default.removeItem(at: kept)
+        store.prune()
+        XCTAssertTrue(store.items.isEmpty, "a pin outlives retention, not a missing file")
+    }
 }

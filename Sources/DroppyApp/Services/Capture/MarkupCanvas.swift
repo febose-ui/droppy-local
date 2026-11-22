@@ -46,20 +46,20 @@ public struct MarkupStroke: Equatable {
 
         public var label: String {
             switch self {
-            case .arrow: return "Arrow"
-            case .rectangle: return "Rectangle"
-            case .text: return "Text"
-            case .highlight: return "Highlight"
-            case .blur: return "Blur"
-            case .pixelate: return "Pixelate"
+            case .arrow: return L10n.s("Arrow")
+            case .rectangle: return L10n.s("Rectangle")
+            case .text: return L10n.s("Text")
+            case .highlight: return L10n.s("Highlight")
+            case .blur: return L10n.s("Blur")
+            case .pixelate: return L10n.s("Pixelate")
             }
         }
 
         public var help: String {
             switch self {
-            case .blur, .pixelate: return "Drag over the area you want to obscure"
-            case .text: return "Type below, then click where the label should go"
-            default: return "Drag on the image to draw"
+            case .blur, .pixelate: return L10n.s("Drag over the area you want to obscure")
+            case .text: return L10n.s("Type below, then click where the label should go")
+            default: return L10n.s("Drag on the image to draw")
             }
         }
     }

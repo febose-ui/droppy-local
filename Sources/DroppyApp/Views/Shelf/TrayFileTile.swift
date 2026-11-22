@@ -53,29 +53,32 @@ struct TrayFileTile: View {
                                 .foregroundStyle(.white.opacity(0.8))
                         }
                         .buttonStyle(DroppyPressStyle())
-                        .help("Remove from tray")
+                        .help(L10n.s("Remove from tray"))
                     }
                 }
             }
         }
         .onHover { hovering = $0 }
         .contextMenu {
-            Button(item.pinned ? "Unpin" : "Pin") { tray.togglePin(id: item.id) }
+            Button(item.pinned ? L10n.s("Unpin") : L10n.s("Pin")) { tray.togglePin(id: item.id) }
             if let folderID = item.folderID,
                let folder = tray.folders.first(where: { $0.id == folderID }),
                tray.pinnedFolders.contains(folder.path) {
-                Button("Stop keeping folder") { tray.togglePinnedFolder(folder.path) }
+                Button(L10n.s("Stop keeping folder")) { tray.togglePinnedFolder(folder.path) }
             } else if let folderID = item.folderID,
                       let folder = tray.folders.first(where: { $0.id == folderID }) {
-                Button("Keep folder") { tray.togglePinnedFolder(folder.path) }
+                Button(L10n.s("Keep folder")) { tray.togglePinnedFolder(folder.path) }
             }
             Divider()
-            Button("Quick Look") { FilePreviewWindow.shared.show(item.url) }
-            ShareLink(item: item.url) { Label("Share…", systemImage: "square.and.arrow.up") }
+            Button(L10n.s("Quick Look")) { FilePreviewWindow.shared.show(item.url) }
+            ShareLink(item: item.url) { Label(L10n.s("Share…"), systemImage: "square.and.arrow.up") }
+            Button(L10n.s("Share with Droppy…")) { SharePanelController.shared.show(urls: [item.url]) }
             Divider()
-            Button("Remove from Tray", role: .destructive) { tray.remove(item) }
+            Button(L10n.s("Remove from Tray"), role: .destructive) { tray.remove(item) }
         }
-        .help(item.copyFailed ? "Couldn’t make a private copy of \(item.name)" : item.path)
+        .help(item.copyFailed
+              ? Text(L10n.f("Couldn’t make a private copy of %@", item.name))
+              : Text(item.path))
     }
 }
 

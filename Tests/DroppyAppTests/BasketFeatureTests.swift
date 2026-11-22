@@ -103,6 +103,127 @@ final class BasketFeatureTests: XCTestCase {
         XCTAssertEqual(withoutC.map(\.path), [a.path], "the existence probe is honoured")
     }
 
+    // MARK: - Floating tray sync
+
+    /// With sync off, publish is a no-op and writes nothing (PR #35).
+    func testPublishFloatingTrayWritesNothingWhenSyncIsOff() throws {
+        let (root, copies) = try makeFolders()
+        let file = root.appendingPathComponent("a.txt")
+        try Data("x".utf8).write(to: file)
+        let defaults = TestDefaults.make().defaults
+
+        let slot = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                  key: "basket.slot0.v1", copiesFolderName: "BasketCopies0")
+        slot.add([file])
+        XCTAssertFalse(ShelfTrayStore.publishFloatingTray(from: [slot], in: defaults))
+        XCTAssertNil(defaults.data(forKey: ShelfTrayStore.floatingTrayKey))
+    }
+
+    /// With sync on, the slot stores publish their union to the floating keys
+    /// and the main tray loads it on open (PR #35 + the missing producer).
+    func testPublishFloatingTrayUnionsSlotsIntoTheMainTray() throws {
+        let (root, copies) = try makeFolders()
+        let a = root.appendingPathComponent("a.txt")
+        let b = root.appendingPathComponent("b.txt")
+        for file in [a, b] { try Data("x".utf8).write(to: file) }
+        let defaults = TestDefaults.make().defaults
+        defaults.set(true, forKey: ShelfTrayStore.traySyncKey)
+
+        let slot0 = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                   key: "basket.slot0.v1", copiesFolderName: "BasketCopies0")
+        let slot1 = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                   key: "basket.slot1.v1", copiesFolderName: "BasketCopies1")
+        slot0.add([a])
+        slot1.add([b])
+        XCTAssertTrue(ShelfTrayStore.publishFloatingTray(from: [slot0, slot1], in: defaults))
+
+        let main = ShelfTrayStore(defaults: defaults, copiesFolder: copies)
+        XCTAssertEqual(Set(main.items.map(\.path)), [a.path, b.path],
+                       "the island tray loads the union the basket published")
+    }
+
+    /// The per-slot persist hook fires on mutations so BasketController can
+    /// republish after every change.
+    func testSlotPersistHookFiresOnMutation() throws {
+        let (root, copies) = try makeFolders()
+        let file = root.appendingPathComponent("a.txt")
+        try Data("x".utf8).write(to: file)
+        let defaults = TestDefaults.make().defaults
+        var fires = 0
+        let slot = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                  key: "basket.slot0.v1", copiesFolderName: "BasketCopies0")
+        slot.onPersistedChange = { fires += 1 }
+        slot.add([file])
+        XCTAssertGreaterThan(fires, 0)
+        let item = try XCTUnwrap(slot.items.first)
+        slot.remove(item)
+        XCTAssertGreaterThan(fires, 1)
+    }
+
+    /// A basket slot never unions floating data into itself — only the main
+    /// tray participates in sync (PR #35).
+    func testBasketSlotsDoNotJoinTheFloatingTraySync() throws {
+        let (root, copies) = try makeFolders()
+        let file = root.appendingPathComponent("a.txt")
+        try Data("x".utf8).write(to: file)
+        let defaults = TestDefaults.make().defaults
+        defaults.set(true, forKey: ShelfTrayStore.traySyncKey)
+        defaults.set(try JSONEncoder().encode([ShelfTrayStore.Item(path: file.path)]),
+                     forKey: ShelfTrayStore.floatingTrayKey)
+
+        let slot = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                  key: "basket.slot0.v1", copiesFolderName: "BasketCopies0")
+        XCTAssertTrue(slot.items.isEmpty, "a slot stores only its own files")
+        let main = ShelfTrayStore(defaults: defaults, copiesFolder: copies)
+        XCTAssertEqual(main.items.map(\.path), [file.path])
+    }
+
+    /// With sync on, removing or unpinning in the main tray rewrites the
+    /// floating keys so a stale basket entry cannot resurrect it (PR #35).
+    func testSyncedRemovalAndUnpinSurviveTheNextLoad() throws {
+        let (root, copies) = try makeFolders()
+        let file = root.appendingPathComponent("a.txt")
+        try Data("x".utf8).write(to: file)
+        let defaults = TestDefaults.make().defaults
+        defaults.set(true, forKey: ShelfTrayStore.traySyncKey)
+        defaults.set(try JSONEncoder().encode([ShelfTrayStore.Item(path: file.path)]),
+                     forKey: ShelfTrayStore.floatingTrayKey)
+
+        let main = ShelfTrayStore(defaults: defaults, copiesFolder: copies)
+        let item = try XCTUnwrap(main.items.first)
+        main.remove(item)
+        XCTAssertNil(defaults.data(forKey: ShelfTrayStore.floatingTrayKey)
+            .flatMap { try? JSONDecoder().decode([ShelfTrayStore.Item].self, from: $0) }?.first,
+            "the removal mirrors into the floating key, not just the main key")
+
+        let reopened = ShelfTrayStore(defaults: defaults, copiesFolder: copies)
+        XCTAssertTrue(reopened.items.isEmpty, "a removed entry does not resurrect from floating data")
+    }
+
+    /// A private copy must survive clearing after delivery — the drag
+    /// destination may still be reading it; the next launch's orphan sweep
+    /// reclaims it instead (PR #29).
+    func testClearAfterDeliveryKeepsPrivateCopiesForTheReader() async throws {
+        let (root, copies) = try makeFolders()
+        let file = root.appendingPathComponent("a.txt")
+        try Data("x".utf8).write(to: file)
+        let defaults = TestDefaults.make().defaults
+        defaults.set(true, forKey: SettingsKey.protectOriginals)
+
+        let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                   key: "basket.slot0.v1", copiesFolderName: "BasketCopies0")
+        await store.addCopies(of: [file])
+        let item = try XCTUnwrap(store.items.first)
+        XCTAssertNotNil(item.source, "a protected drop stores the private copy")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: item.path))
+
+        store.clearAfterDrop = true
+        store.clearAfterDelivery([.copy])
+        XCTAssertTrue(store.items.isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: item.path),
+                      "the destination may still be reading the delivered copy")
+    }
+
     // MARK: - Helpers
 
     private func makeFolders() throws -> (URL, URL) {

@@ -93,7 +93,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
         case .clipboard: "locations appearance layout type filters titles source animation tags favorite auto-focus history limit entries pinned duplicates import privacy passwords excluded"
         case .lockScreen: "high alert artwork now playing edge sliders volume brightness screensaver awake widget backgrounds timer status"
         case .shortcuts: "shelf basket clipboard keyboard shortcuts"
-        case .liveActivities: "volume brightness battery file tray caps lock recording airpods headphones internet vpn wi-fi drives agents external displays physical notch fullscreen media"
+        case .liveActivities: "volume brightness battery file tray caps lock recording airpods headphones internet vpn wi-fi drives agents external displays physical notch fullscreen media meetings call controls"
         case .about: "version update channel privacy tracking data troubleshooting export import reset changelog introduction"
         case .audioControl: "volumes paused apps system sounds curve reset"
         case .converter: "files convert"
@@ -208,6 +208,8 @@ enum SettingsKey {
     static let trackedFolderList = "settings.general.trackedFolderList"
     static let clipboardMenuBar = "settings.clipboard.locationMenuBar"
     static let clipboardShelfMenu = "settings.clipboard.locationShelf"
+    /// In-app language override: "en", "pt-PT", or unset for system.
+    static let language = "settings.language"
 
     /// The `settings.*` key a row stores under. Rows take either the full key or
     /// the short name, so a key is never prefixed twice.

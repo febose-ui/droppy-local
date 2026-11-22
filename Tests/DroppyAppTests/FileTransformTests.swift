@@ -1,10 +1,13 @@
 import AppKit
 import AVFoundation
+import ImageIO
+import UniformTypeIdentifiers
 import XCTest
 @testable import DroppyApp
 
-/// Pure checks for the file-transform program. No real media is processed;
-/// the lead does the live run. Every temporary path is cleaned up.
+/// Pure checks for the file-transform program, plus a few real archive/image
+/// runs that fit in a temp folder. The full per-op live run is in
+/// TransformLiveRunTests. Every temporary path is cleaned up.
 @MainActor
 final class FileTransformTests: XCTestCase {
     override func setUp() {
@@ -25,12 +28,60 @@ final class FileTransformTests: XCTestCase {
 
     // MARK: Archive arguments and destinations
 
-    func testZipArgumentsKeepDestinationFirstAndSourcesInOrder() {
-        let args = ArchiveService.zipArguments(
-            destination: URL(fileURLWithPath: "/out/Archive.zip"),
-            sources: [URL(fileURLWithPath: "/in/a.png"), URL(fileURLWithPath: "/in/b.png")]
+    func testZipArgumentsKeepDestinationFirstAndNamesInOrder() {
+        let groups = ArchiveService.sourcesByParent(
+            [URL(fileURLWithPath: "/in/a.png"), URL(fileURLWithPath: "/other/c.png"), URL(fileURLWithPath: "/in/b.png")]
         )
-        XCTAssertEqual(args, ["-r", "-q", "-y", "/out/Archive.zip", "/in/a.png", "/in/b.png"])
+        XCTAssertEqual(groups.map(\.parent.path), ["/in", "/other"])
+        XCTAssertEqual(groups.map(\.names), [["./a.png", "./b.png"], ["./c.png"]])
+        let clash = ArchiveService.sourcesByParent(
+            [URL(fileURLWithPath: "/in/one/a.png"), URL(fileURLWithPath: "/in/two/a.png")]
+        )
+        XCTAssertEqual(clash.map(\.parent.path), ["/in"])
+        XCTAssertEqual(clash.map(\.names), [["./one/a.png", "./two/a.png"]], "same-named files must not overwrite each other")
+        let args = ArchiveService.zipArguments(destination: URL(fileURLWithPath: "/out/Archive.zip"), names: groups[0].names)
+        XCTAssertEqual(args, ["-r", "-q", "-y", "/out/Archive.zip", "./a.png", "./b.png"])
+    }
+
+    func testZipAndTarStoreBareNamesNotTheSourceFolderPath() async throws {
+        let folder = try tempFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let source = folder.appendingPathComponent("a.txt")
+        try Data("a".utf8).write(to: source)
+
+        for kind in [TransformKind.zip, .tarArchive] {
+            let archive = try await TransformRunner.run(kind, on: [source]).outputs[0]
+            let unpack: TransformKind = kind == .zip ? .unzip : .untar
+            let unpacked = try await TransformRunner.run(unpack, on: [archive]).outputs[0]
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: unpacked.path), ["a.txt"])
+        }
+    }
+
+    func testImageTransformsApplyTheOrientationTag() async throws {
+        let folder = try tempFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        let landscape = try XCTUnwrap(context.makeImage())
+        let source = folder.appendingPathComponent("photo.jpg")
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(
+            source as CFURL, UTType.jpeg.identifier as CFString, 1, nil
+        ))
+        // Orientation 6: stored landscape, shown as portrait.
+        CGImageDestinationAddImage(destination, landscape, [kCGImagePropertyOrientation: 6] as CFDictionary)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+
+        let output = try await TransformRunner.run(.compressImage, on: [source], options: .init(folder: folder)).outputs[0]
+        let written = try XCTUnwrap(CGImageSourceCreateWithURL(output as CFURL, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(written, 0, nil))
+        XCTAssertEqual([image.width, image.height], [20, 40])
+    }
+
+    func testHugePageRangeIsClampedToThePageCount() {
+        XCTAssertEqual(Array(PdfTransform.parsePageRanges("2-999999999999", pageCount: 4)), [1, 2, 3])
+        XCTAssertTrue(PdfTransform.parsePageRanges("900000000-999999999", pageCount: 4).isEmpty)
     }
 
     func testUnzipArgumentsNeverOverwriteAndTargetTheChosenFolder() {
@@ -46,7 +97,7 @@ final class FileTransformTests: XCTestCase {
             destination: URL(fileURLWithPath: "/out/a.tar"),
             sources: [URL(fileURLWithPath: "/in/x"), URL(fileURLWithPath: "/in/y")]
         )
-        XCTAssertEqual(create, ["-cf", "/out/a.tar", "/in/x", "/in/y"])
+        XCTAssertEqual(create, ["-cf", "/out/a.tar", "-C", "/in", "./x", "./y"])
         let extract = ArchiveService.tarExtractArguments(
             archive: URL(fileURLWithPath: "/in/a.tar"),
             destination: URL(fileURLWithPath: "/out/a")

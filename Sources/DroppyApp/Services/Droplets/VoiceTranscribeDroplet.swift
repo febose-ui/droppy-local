@@ -17,11 +17,11 @@ enum SpeechAvailability: String, CaseIterable, Sendable {
 enum VoiceTranscribe {
     static func label(_ availability: SpeechAvailability) -> String {
         switch availability {
-        case .onDeviceReady: "On-device dictation is ready."
-        case .needsPermission: "Turn on Speech Recognition when you enable this droplet."
-        case .denied: "Speech Recognition is off for Droppy. Turn it on in System Settings."
-        case .restricted: "Speech Recognition is restricted on this Mac."
-        case .unavailable: "On-device dictation isn't available on this Mac. Audio is never sent to Apple by this droplet."
+        case .onDeviceReady: L10n.s("On-device dictation is ready.")
+        case .needsPermission: L10n.s("Turn on Speech Recognition when you enable this droplet.")
+        case .denied: L10n.s("Speech Recognition is off for Droppy. Turn it on in System Settings.")
+        case .restricted: L10n.s("Speech Recognition is restricted on this Mac.")
+        case .unavailable: L10n.s("On-device dictation isn't available on this Mac. Audio is never sent to Apple by this droplet.")
         }
     }
 }
@@ -50,11 +50,20 @@ final class VoiceTranscribeService: NSObject, ObservableObject, DropletStartable
     var isEnabled: Bool { defaults.bool(forKey: DropletKeys.voiceTranscribe) }
     var statusText: String { VoiceTranscribe.label(availability) }
 
-    func start() { refreshAvailability() }
-    func stop() { stopRecording() }
+    func start() {
+        refreshAvailability()
+        VoiceTranscribeTrigger.shared.refresh()
+    }
+
+    func stop() {
+        stopRecording()
+        VoiceTranscribeTrigger.shared.stop()
+    }
+
     func settingsChanged() {
         refreshAvailability()
         if !isEnabled { stopRecording() }
+        VoiceTranscribeTrigger.shared.refresh()
     }
 
     private func refreshAvailability() {

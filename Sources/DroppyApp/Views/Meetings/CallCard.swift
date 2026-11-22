@@ -40,7 +40,7 @@ struct CallCard: View {
                     .font(DroppyUI.number(12))
                     .foregroundStyle(DroppyUI.text)
                     .monospacedDigit()
-                    .accessibilityLabel("Call length \(Self.clock(session.elapsed(now: displayNow)))")
+                    .accessibilityLabel(L10n.f("Call length %@", Self.clock(session.elapsed(now: displayNow))))
             }
 
             HStack(spacing: DroppyUI.Space.s) {
@@ -81,7 +81,7 @@ struct CallCard: View {
                 Text(control.label)
                     .font(DroppyUI.font(9.5, .semibold))
                 if unavailable != nil {
-                    Text("Not controllable")
+                    Text(L10n.s("Not controllable"))
                         .font(DroppyUI.font(9.5))
                         .foregroundStyle(DroppyUI.textTertiary)
                 }
@@ -99,7 +99,7 @@ struct CallCard: View {
             .opacity(unavailable == nil ? 1 : 0.55)
         }
         .buttonStyle(DroppyPressStyle())
-        .help(unavailable.map { "\(CallControlMap.notControllable) — \($0)" } ?? "\(control.label) (default shortcut)")
+        .help(unavailable.map { "\(CallControlMap.notControllable) — \($0)" } ?? L10n.f("%@ (default shortcut)", control.label))
         .accessibilityLabel(unavailable.map { "\(control.label), \(CallControlMap.notControllable): \($0)" } ?? control.label)
     }
 
@@ -124,7 +124,7 @@ extension CallCard {
         let reference = Date(timeIntervalSince1970: 1_700_000_000)
         let session = CallSession(
             provider: provider,
-            title: title ?? "\(provider.displayName) meeting",
+            title: title ?? L10n.f("%@ meeting", provider.displayName),
             targetProcess: target ?? capabilities.defaultTarget ?? provider.displayName,
             startedAt: reference.addingTimeInterval(-elapsed),
             capabilities: capabilities

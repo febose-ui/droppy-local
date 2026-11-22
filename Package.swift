@@ -37,6 +37,7 @@ let package = Package(
                 ])
             ]
         ),
-        .testTarget(name: "DroppyAppTests", dependencies: ["DroppyApp"], path: "Tests/DroppyAppTests")
+        .testTarget(name: "DroppyAppTests", dependencies: ["DroppyApp"], path: "Tests/DroppyAppTests",
+                    exclude: ["localization-allowlist.txt"])
     ]
 )

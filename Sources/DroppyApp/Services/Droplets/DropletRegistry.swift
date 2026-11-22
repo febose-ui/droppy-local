@@ -40,11 +40,11 @@ enum DropletPermission: String, Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .accessibility: "Accessibility"
-        case .speech: "Speech Recognition"
-        case .location: "Location"
-        case .camera: "Camera"
-        case .bluetooth: "Bluetooth"
+        case .accessibility: L10n.s("Accessibility")
+        case .speech: L10n.s("Speech Recognition")
+        case .location: L10n.s("Location")
+        case .camera: L10n.s("Camera")
+        case .bluetooth: L10n.s("Bluetooth")
         }
     }
 
@@ -53,15 +53,15 @@ enum DropletPermission: String, Hashable, Sendable {
     var explanation: String {
         switch self {
         case .accessibility:
-            "Window Snap needs Accessibility to move and resize your frontmost windows. Droppy only looks at window position and title to do this; it never records your input. This is asked for only when you turn Window Snap on."
+            L10n.s("Window Snap needs Accessibility to move and resize your frontmost windows. Droppy only looks at window position and title to do this; it never records your input. This is asked for only when you turn Window Snap on.")
         case .speech:
-            "Voice Transcribe uses Apple's on-device speech recognizer, so audio stays on this Mac and is not sent to Apple. Permission is asked for only when you turn Voice Transcribe on."
+            L10n.s("Voice Transcribe uses Apple's on-device speech recognizer, so audio stays on this Mac and is not sent to Apple. Permission is asked for only when you turn Voice Transcribe on.")
         case .location:
-            "Weather uses your approximate location to ask Open-Meteo for a local forecast. Location is asked for only when you turn Weather on, is not stored, and is never sent anywhere except Open-Meteo as coordinates."
+            L10n.s("Weather uses your approximate location to ask Open-Meteo for a local forecast. Location is asked for only when you turn Weather on, is not stored, and is never sent anywhere except Open-Meteo as coordinates.")
         case .camera:
-            "Camera Mirror needs the built-in camera to show your reflection. The preview stays on this Mac: it is never recorded, saved, or sent anywhere. Permission is asked for only when you turn Camera on."
+            L10n.s("Camera Mirror needs the built-in camera to show your reflection. The preview stays on this Mac: it is never recorded, saved, or sent anywhere. Permission is asked for only when you turn Camera on.")
         case .bluetooth:
-            "This droplet reads the charge level of nearby Bluetooth devices. Permission is asked for only when you turn it on."
+            L10n.s("This droplet reads the charge level of nearby Bluetooth devices. Permission is asked for only when you turn it on.")
         }
     }
 }
@@ -105,55 +105,64 @@ final class DropletRegistry {
         let translationReady = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 15
         return [
             DropletCapability(storeName: "Timer", settingsKey: DropletKeys.timer,
-                              title: "Timer", symbol: "timer",
-                              summary: "A Pomodoro countdown with focus and break phases.",
+                              title: L10n.s("Timer"), symbol: "timer",
+                              summary: L10n.s("A Pomodoro countdown with focus and break phases."),
                               permissionRequirement: nil, isAvailableOnThisMac: true),
             DropletCapability(storeName: "Weather", settingsKey: DropletKeys.weather,
-                              title: "Weather", symbol: "cloud.sun.fill",
-                              summary: "The current forecast from Open-Meteo, no account.",
+                              title: L10n.s("Weather"), symbol: "cloud.sun.fill",
+                              summary: L10n.s("The current forecast from Open-Meteo, no account."),
                               permissionRequirement: .location, isAvailableOnThisMac: true),
             DropletCapability(storeName: "Calculator", settingsKey: DropletKeys.calculator,
-                              title: "Calculator", symbol: "equal.circle.fill",
-                              summary: "A safe calculator that never evaluates arbitrary code.",
+                              title: L10n.s("Calculator"), symbol: "equal.circle.fill",
+                              summary: L10n.s("A safe calculator that never evaluates arbitrary code."),
                               permissionRequirement: nil, isAvailableOnThisMac: true),
             DropletCapability(storeName: "Window Snap", settingsKey: DropletKeys.windowSnap,
-                              title: "Window Snap", symbol: "rectangle.split.2x2.fill",
-                              summary: "Snap the frontmost window into halves and quarters.",
+                              title: L10n.s("Window Snap"), symbol: "rectangle.split.2x2.fill",
+                              summary: L10n.s("Snap the frontmost window into halves and quarters."),
                               permissionRequirement: .accessibility, isAvailableOnThisMac: true),
             DropletCapability(storeName: "Voice Transcribe", settingsKey: DropletKeys.voiceTranscribe,
-                              title: "Voice Transcribe", symbol: "waveform",
-                              summary: "On-device dictation through Apple's Speech framework.",
+                              title: L10n.s("Voice Transcribe"), symbol: "waveform",
+                              summary: L10n.s("On-device dictation through Apple's Speech framework."),
                               permissionRequirement: .speech, isAvailableOnThisMac: true),
             DropletCapability(storeName: "Ring", settingsKey: DropletKeys.actionRing,
-                              title: "Ring", symbol: "circle.circle.fill",
-                              summary: "A radial menu of your own actions on one shortcut.",
+                              title: L10n.s("Ring"), symbol: "circle.circle.fill",
+                              summary: L10n.s("A radial menu of your own actions on one shortcut."),
                               permissionRequirement: nil, isAvailableOnThisMac: true),
             DropletCapability(storeName: "Emoji Picker", settingsKey: DropletKeys.emojiPicker,
-                              title: "Emoji Picker", symbol: "face.smiling.fill",
-                              summary: "Search local emoji and copy one with the keyboard.",
+                              title: L10n.s("Emoji Picker"), symbol: "face.smiling.fill",
+                              summary: L10n.s("Search local emoji and copy one with the keyboard."),
                               permissionRequirement: nil, isAvailableOnThisMac: true),
             DropletCapability(storeName: "Translate", settingsKey: DropletKeys.translate,
-                              title: "Translate", symbol: "character.bubble.fill",
+                              title: L10n.s("Translate"), symbol: "character.bubble.fill",
                               summary: translationReady
-                                ? "On-device translation between common languages."
-                                : "Coming later — on-device Translation needs macOS 15.",
+                                ? L10n.s("On-device translation between common languages.")
+                                : L10n.s("Coming later — on-device Translation needs macOS 15."),
                               permissionRequirement: nil, isAvailableOnThisMac: translationReady),
             DropletCapability(storeName: "Camera", settingsKey: DropletKeys.cameraMirror,
-                              title: "Camera", symbol: "video.fill",
-                              summary: "A live mirror from the built-in camera.",
+                              title: L10n.s("Camera"), symbol: "video.fill",
+                              summary: L10n.s("A live mirror from the built-in camera."),
                               permissionRequirement: .camera, isAvailableOnThisMac: true),
             DropletCapability(storeName: "Breather", settingsKey: DropletKeys.breather,
-                              title: "Breather", symbol: "leaf.fill",
-                              summary: "Gentle reminders to rest your eyes and stretch.",
+                              title: L10n.s("Breather"), symbol: "leaf.fill",
+                              summary: L10n.s("Gentle reminders to rest your eyes and stretch."),
                               permissionRequirement: nil, isAvailableOnThisMac: true),
         ]
     }()
 
-    static func capability(for storeName: String) -> DropletCapability? {
+    nonisolated static func capability(for storeName: String) -> DropletCapability? {
         capabilities.first { $0.storeName == storeName }
     }
 
     private var services: [String: any DropletStartable] = [:]
+
+    /// Callers sometimes hand a settings key and sometimes a store name (the
+    /// store pane knows rows by name). Both resolve to the same service, so a
+    /// toggle or open never silently misses its droplet.
+    private func serviceKey(for name: String) -> String {
+        services[name] != nil
+            ? name
+            : Self.capabilities.first { $0.storeName == name }?.settingsKey ?? name
+    }
 
     private func registerAllIfNeeded() {
         guard services.isEmpty else { return }
@@ -167,12 +176,14 @@ final class DropletRegistry {
         services[DropletKeys.translate] = TranslateService.shared
         services[DropletKeys.cameraMirror] = CameraMirrorService.shared
         services[DropletKeys.breather] = BreatherService.shared
+        DropletSurfaceWiring.install()
     }
 
-    /// The service behind a settings key, for a view or a store row.
+    /// The service behind a settings key or a store name, for a view or a
+    /// store row.
     func service(for settingsKey: String) -> (any DropletStartable)? {
         registerAllIfNeeded()
-        return services[settingsKey]
+        return services[serviceKey(for: settingsKey)]
     }
 
     func startAll() {
@@ -192,16 +203,16 @@ final class DropletRegistry {
 
     func settingsChanged(_ settingsKey: String) {
         registerAllIfNeeded()
-        services[settingsKey]?.settingsChanged()
+        services[serviceKey(for: settingsKey)]?.settingsChanged()
     }
 
     func start(_ settingsKey: String) {
         registerAllIfNeeded()
-        services[settingsKey]?.start()
+        services[serviceKey(for: settingsKey)]?.start()
     }
 
     func stop(_ settingsKey: String) {
         registerAllIfNeeded()
-        services[settingsKey]?.stop()
+        services[serviceKey(for: settingsKey)]?.stop()
     }
 }

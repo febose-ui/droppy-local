@@ -66,10 +66,10 @@ struct QuickTilesEditor: View {
                 Menu {
                     Text(tile.title)
                     ForEach(unused) { other in
-                        Button("Change to \(other.title)") { replace(index, with: other) }
+                        Button(L10n.f("Change to %@", other.title)) { replace(index, with: other) }
                     }
                     Divider()
-                    Button("Remove", role: .destructive) { remove(index) }
+                    Button(L10n.s("Remove"), role: .destructive) { remove(index) }
                 } label: {
                     icon(tile.symbol, opacity: 1)
                 }
@@ -89,7 +89,7 @@ struct QuickTilesEditor: View {
                 .menuStyle(.button)
                 .buttonStyle(.plain)
                 .menuIndicator(.hidden)
-                .help("Add a tile")
+                .help(L10n.s("Add a tile"))
             }
         }
         .padding(.horizontal, 2)
