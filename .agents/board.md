@@ -145,7 +145,6 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 - Hy4 Flash (`opencode-go/hy4-flash-free`) used for all implementation subagents; no Hy3 fallback needed. T3 delegation tooling became unavailable late, so area 13 was finished by the lead. GitHub Actions blocked by billing; all merges on local checks.
 - Lead fixed many subagent SDK/syntax mismatches and test-vs-code inconsistencies across areas; no test skipped, deleted or loosened. Remaining honest limits are listed in `docs/PARITY_PLAN_2026-11-21.md`.
 
-
 ### 2026-11-21 — FINAL: parity program complete, all 14 areas merged and installed
 - PRs #23–#40 merged (areas 1–14), each on its own locally-verified branch; GitHub Actions blocked by billing. Lead held the single build/test lock throughout; Hy4 Flash subagents wrote code+tests only in worktrees (except area 13, done by lead when the delegation tool became unavailable after server restarts).
 - Final two debug + two release runs: **634 tests, 1 skipped, 0 failures** each. Bundle + strict signature + `git diff --check` pass, zero warnings.
@@ -607,12 +606,10 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 - Final panel timing fix: explicit App Nap hold + active pointer cadence on programmatic opens, pointer recheck on unmount. Real-panel review prints open/reopen nap-held=true. Fixed review fixture's saved-size writes by using volatile overrides and a temporary preference domain; saved size unchanged. Bundle installed at /Applications/Droppy Local.app, signature valid and official preference fingerprint unchanged.
 - Remaining: OS cold-start/first-use delays, native menu placement, physical drag/Caps/global hotkey coverage, absent official app and unavailable Energy Impact are not claimed resolved. Caps_Lock requests accepted but no HUD observed. No new idle numbers or release tag; v1.0.0 unchanged. Claims released after editing stopped.
 
-
 ### 2026-11-10 — Codex startup/delivery follow-up
 - Menu initialization precedes panel creation; public AppKit probe ruled out an Edit-menu rename/removal workaround. Opt-in ValidationRecorder logs actual shortcut dispatch, Caps changes and drop providers off-main, with no contents; ordering/permissions regression added. README, AGENTS and release-validation document usage and limits.
 - Debug/release 139/139 each, 0 failures; release bundle/install succeeded, signature valid; official preference fingerprint unchanged. Installed warm startup menu 20ms, ready 283ms. Normal local app relaunched without diagnostic logging after checks.
 - Global key/Caps requests produced no callback events; Finder drag failed in runtime, no accepted drop. No new crash report; >100ms busy turns persist. Physical-input verification, native status placement, absent official-app coexistence and Energy Impact remain open. No new idle benchmark or retagging. Claims released after all edits stopped.
-
 
 ### 2026-11-10 19:07 — Codex media lifecycle and measurements
 - NowPlayingService stops its timer without a player, watches launch/quit, permits timer coalescing and cleans up observers. MediaLifecycleTests simulates launch/quit/restart and quit during a pending read without playback commands. README/AGENTS and release-validation updated.
@@ -665,7 +662,6 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 - Owner: "get rid of ask". Removed the Ask tab, Services/Ask, IslandAskView, Ask settings, the Hold to talk shortcut and AskTests; HotKeyCenter/ShortcutCenter are identical to before hold-to-talk. Pager: Agents | Home | Schedule, Homework, Notes, Clips.
 - Left on the Mac: any Anthropic key saved earlier stays in the login Keychain (service local.febose.droppy.anthropic) and the ask.* preferences stay unused.
 
-
 ### 2026-11-17 12:56 — Codex: broad native bug audit (stopped; claim released)
 - Fixed 11 groups of confirmed defects: Clips/Basket drop order, Notes text/order loss, duplicate legacy note IDs, invalid minute parsing, shell evaluation in missing-folder errors, whitespace checkpoint names, malformed-shortcut crashes, market cancellation/loading, partial-market errors, invalid market numbers, and pending/duplicate Basket copy cleanup. Details and exact files/tests: docs/bug-audit-2026-11-17.md. No commit, push, install or live input.
 - Verified: baseline 340 tests; final debug/release **350 tests each, 1 opt-in benchmark skipped, 0 failures**, no compiler warnings. Focused 40/40; strengthened market parser assertions 3/3 in both configurations. 10 shell + 3 Python syntax checks, release bundle and strict signature, git diff --check passed. Logs: build/bug-audit-*.log.
@@ -714,3 +710,4 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 - **2 integration-hunt fixes, test-pinned** (`cc5cd0b`): removed the dead "Sync floating tray" toggle + machinery (shuffled data between `shelf.tray.v1`/`shelf.floatingTray.v1`, invisible since pass 1; deliveries already go to `BasketDelivery`); `BasketPanel.screenIndex` uses inclusive `pointerHolds` (`NSMouseInRect` dropped a display's min-Y edge → basket fell back to main display).
 - Verified: `swift test` debug + release each **784 tests, 1 skipped, 0 failures** (785 − 5 dead-sync tests + 4 new `Pass5Tests`); `bundle.sh release` clean, **zero warnings**; catalog **1526 keys, 0 missing pt-PT**. Island-open p95 on final release build: opened **0.58 ms**, committed **3.29 ms** (pass-2 baseline 3.04). Isolated idle **0.0026 % / ~3.1 wk/s / 23.7 MiB**. URL delivery `droppy-local://add/tray` live-verified into `basket.slot0.v1` on a scratch bundle (id `local.febose.droppy.pass5`, needed for the single-instance guard); MCP stdio transport + `-32001` token gate live; Finder service routes through same `BasketDelivery.add`; CSV covered by pass-4 tests.
 - **PR #52 open, unmerged** — "Pass 5: integrated pass 3 + pass 4", supersedes #43–#51 (all left open; owner closes on merge). Report: `docs/pass5-nov22.md` on the branch; changelog updated. Nothing installed — `/Applications/Droppy Local.app` still the pass-2 build; scratch app at `/tmp/droppy-pass5-smoke` killed on exit.
+| 2026-11-22 21:28 | devin-rust-loop | rust/crates/droppy-core/src/{importers,richtext,capture,encryption}.rs + tests | Phase 3 batch in progress |

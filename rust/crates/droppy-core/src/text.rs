@@ -152,3 +152,23 @@ pub fn iso_date(raw: &str) -> Option<f64> {
         .ok()
         .map(|t| t.unix_timestamp() as f64)
 }
+
+/// Case- and diacritic-insensitive fold (`String.folding(.caseInsensitive, .diacriticInsensitive)`).
+pub fn fold(s: &str) -> String {
+    let lowered = s.to_lowercase();
+    lowered
+        .chars()
+        .map(|c| match c {
+            'á' | 'à' | 'â' | 'ä' | 'ã' | 'å' | 'ā' => 'a',
+            'é' | 'è' | 'ê' | 'ë' | 'ē' => 'e',
+            'í' | 'ì' | 'î' | 'ï' | 'ī' => 'i',
+            'ó' | 'ò' | 'ô' | 'ö' | 'õ' | 'ō' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' | 'ū' => 'u',
+            'ç' | 'č' => 'c',
+            'ñ' => 'n',
+            'ß' => 's',
+            'ý' | 'ÿ' => 'y',
+            _ => c,
+        })
+        .collect()
+}

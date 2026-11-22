@@ -267,3 +267,32 @@ Batch 10 — Phase 4c: `school.rs` (school-data readers, in-process):
   successful read starts the cache clock, strict `< maxAge`), missing file
   never creates a database.
 Coverage: 130 tests green (+10), fmt + clippy -D warnings clean.
+
+Batch 11 — Phase 5a: `launcher.rs`, `droplets.rs`, `emoji_data.rs`:
+- `LauncherRanking`: `normalize` (fold+whitespace collapse, shared
+  `text::fold`), NormalizedQuery, exact tier ladder (130 exact /
+  110−len prefix / 92 title-word / 74 subtitle-word / 60 substring /
+  44 kw-word / 34 kw / 24 sub-substring / 12+6·matched multi-word /
+  16 initials / 8 subsequence), `ranked` (score→sortKey→id, pool cap 72).
+- `LauncherSources`: app/settings/file candidate shapes, `grouped`
+  (display order, per-group 5, total 12, fair-slice), file search pure
+  halves — `canonical_path` (realpath→standardised), `merged_hits`
+  (priority order, canonical dedup, cap-after-dedup), `scan_hits`
+  (depth≤4, 2000-visit cap, hidden skipped, folded match, read_dir seam).
+- `LauncherEvaluator`: full unit table (length/mass/time/data/temperature
+  with offsets), 20-currency set, scanner+recursive-descent parser
+  (implicit `(`-multiply, `%` fmod), `looksEvaluable`,
+  `parseConversion` (last separator wins), `evaluate` with injected FX
+  rate (offline = honest message, no invented number), `format_number`
+  (small-magnitude digit preservation).
+- `CalculatorDroplet`: `calc_result` tokenizer/parser — right-assoc `^`,
+  postfix `%` per-occurrence, ×/÷ aliases, exact error kinds; `calc_display`.
+- `TimerDroplet`: clamp (NaN→0, ∞→24h), ceil `h:mm:ss`/`mm:ss`,
+  `next_phase` (long every N focus blocks), `TimerDroplet` state machine
+  with injected `now` — drift-free endDate, pause/resume/reset/
+  select_phase/advance/tick, `on_phase_complete` fires finished phase.
+- `BreatherDroplet`: interval clamp 1–240, Focus pauses, status text.
+- `EmojiPickerDroplet`: 56-entry generated catalog + 9 toned glyphs,
+  Fitzpatrick modifiers, multi-word AND folded search.
+- `text::fold` hoisted shared (notes + launcher both use it).
+Coverage: 149 tests green (+19), fmt + clippy -D warnings clean.

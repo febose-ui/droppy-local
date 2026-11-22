@@ -892,24 +892,8 @@ pub fn display_title(text: &str) -> String {
     }
 }
 
-/// Case- and diacritic-insensitive fold for `matches`.
 fn fold(s: &str) -> String {
-    let lowered = s.to_lowercase();
-    lowered
-        .chars()
-        .map(|c| match c {
-            'á' | 'à' | 'â' | 'ä' | 'ã' | 'å' | 'ā' => 'a',
-            'é' | 'è' | 'ê' | 'ë' | 'ē' => 'e',
-            'í' | 'ì' | 'î' | 'ï' | 'ī' => 'i',
-            'ó' | 'ò' | 'ô' | 'ö' | 'õ' | 'ō' => 'o',
-            'ú' | 'ù' | 'û' | 'ü' | 'ū' => 'u',
-            'ç' | 'č' => 'c',
-            'ñ' => 'n',
-            'ß' => 's',
-            'ý' | 'ÿ' => 'y',
-            _ => c,
-        })
-        .collect()
+    crate::text::fold(s)
 }
 
 /// Every word of `query` appears somewhere in the note: title, body,
