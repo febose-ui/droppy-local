@@ -270,4 +270,17 @@ final class AgentStoreReaderTests: XCTestCase {
         XCTAssertEqual(AgentActivityReader.t3Tool("devin"), .devin, "a Devin run inside T3 is named")
         XCTAssertEqual(AgentVisibility.key(.devin), "settings.agents.show.devin")
     }
+
+    func testT3QueryLimitsRunsBeforeThePerRowColumns() {
+        // The live columns are nine correlated subqueries; the LIMIT must trim
+        // the candidate set first or they evaluate for every run in the window.
+        let query = AgentActivityReader.t3Query(since: Date(), liveColumns: "NULL AS item")
+        guard let limit = query.range(of: "LIMIT 60) r"),
+              let join = query.range(of: "JOIN orchestration_v2_projection_threads") else {
+            return XCTFail("t3Query lost its inner limit or its threads join")
+        }
+        XCTAssertLessThan(limit.lowerBound, join.lowerBound,
+                          "LIMIT 60 must sit inside the runs subquery, before the join")
+        XCTAssertTrue(query.contains("t.deleted_at IS NULL"), "deleted threads still filtered out")
+    }
 }

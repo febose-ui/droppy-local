@@ -803,11 +803,14 @@ actor AgentActivityReader {
         return readT3(database, since: since, liveColumns: "NULL AS item, NULL AS waiting, NULL AS last, NULL AS reply, NULL AS steps") ?? []
     }
 
-    /// nil when the query itself fails, so the caller can retry with less.
-    private static func readT3(_ database: URL, since: Date, liveColumns: String) -> [T3Run]? {
+    /// The 24-hour run feed. The `LIMIT 60` lives inside the `r` subquery so
+    /// the nine per-row live columns only evaluate for the rows actually
+    /// returned — on a large projection database the old shape ran them for
+    /// every run in the window before discarding most of them.
+    static func t3Query(since: Date, liveColumns: String) -> String {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let query = """
+        return """
         SELECT r.thread_id AS id, r.status AS status, r.provider AS provider, r.requested_at AS requested, \
         r.completed_at AS completed, t.title AS title, t.created_at AS created, p.title AS project, p.workspace_root AS root, \
         (SELECT json_extract(m.payload_json, '$.text') FROM orchestration_v2_projection_messages m \
@@ -815,12 +818,19 @@ actor AgentActivityReader {
         (SELECT json_extract(pt.payload_json, '$.nativeThreadRef.nativeId') FROM orchestration_v2_projection_provider_threads pt \
          WHERE pt.thread_id = r.thread_id AND pt.provider = r.provider ORDER BY pt.updated_at DESC LIMIT 1) AS nativeID, \
         \(liveColumns) \
-        FROM orchestration_v2_projection_runs r \
-        JOIN orchestration_v2_projection_threads t ON t.thread_id = r.thread_id \
+        FROM (SELECT run_id, thread_id, status, provider, requested_at, completed_at \
+          FROM orchestration_v2_projection_runs \
+          WHERE requested_at >= '\(formatter.string(from: since))' \
+          ORDER BY requested_at DESC LIMIT 60) r \
+        JOIN orchestration_v2_projection_threads t ON t.thread_id = r.thread_id AND t.deleted_at IS NULL \
         LEFT JOIN projection_projects p ON p.project_id = t.project_id \
-        WHERE r.requested_at >= '\(formatter.string(from: since))' AND t.deleted_at IS NULL \
-        ORDER BY r.requested_at DESC LIMIT 60;
+        ORDER BY r.requested_at DESC;
         """
+    }
+
+    /// nil when the query itself fails, so the caller can retry with less.
+    private static func readT3(_ database: URL, since: Date, liveColumns: String) -> [T3Run]? {
+        let query = t3Query(since: since, liveColumns: liveColumns)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
         process.arguments = ["-readonly", "-cmd", ".timeout 1000", "-json", database.path, query]
