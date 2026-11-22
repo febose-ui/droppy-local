@@ -115,9 +115,19 @@ pub struct ReplayStep {
     pub date: f64,
 }
 
-#[derive(Clone, Copy, Debug, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
-pub enum ReplayKind { Prompt, Ran, Edit, Read, Failed, Done, Other }
+pub enum ReplayKind {
+    Prompt, Read, Edit, Ran, Failed, AskedToRun, Allowed, AlwaysAllowed,
+    AutoAllowed, Denied, Steered, Committed, Other,
+}
+
+impl ReplayKind {
+    /// Steps where a person stepped in.
+    pub fn is_step_in(self) -> bool {
+        matches!(self, ReplayKind::Allowed | ReplayKind::AlwaysAllowed | ReplayKind::Denied | ReplayKind::Steered)
+    }
+}
 
 fn ser_tool<S: serde::Serializer>(t: &Tool, s: S) -> Result<S::Ok, S::Error> { s.serialize_str(t.name()) }
 fn ser_tool_opt<S: serde::Serializer>(t: &Option<Tool>, s: S) -> Result<S::Ok, S::Error> {
