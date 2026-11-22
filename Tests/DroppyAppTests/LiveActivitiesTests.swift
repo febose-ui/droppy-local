@@ -1,4 +1,5 @@
 import AppKit
+import CoreAudio
 import XCTest
 @testable import DroppyApp
 
@@ -129,6 +130,46 @@ final class LiveActivitiesTests: XCTestCase {
         XCTAssertTrue(ScreenRecordingDetector.canStop(own, ownBundleID: "local.febose.droppy"))
         XCTAssertEqual(ScreenRecordingDetector.detail(for: [own], ownBundleID: "local.febose.droppy"),
                        "Droppy can stop this recording")
+    }
+
+    /// Regression: every output/input device switch used to register a new
+    /// CoreAudio listener without removing the old one, so listeners piled up
+    /// in the audio server for the life of the process. `AudioDeviceWatch`
+    /// removes the previous registration before watching a new device.
+    func testSwitchingTheWatchedAudioDeviceRemovesTheOldListener() {
+        var added: [AudioObjectID] = []
+        var removed: [AudioObjectID] = []
+        let watch = AudioDeviceWatch(
+            add: { device, _, _, _ in added.append(device); return noErr },
+            remove: { device, _, _, _ in removed.append(device); return noErr }
+        )
+        let property = AudioObjectPropertyAddress(mSelector: 1, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        for device: AudioObjectID in [10, 20, 30] {
+            watch.watch(device, property) { _, _ in }
+        }
+        XCTAssertEqual(added, [10, 20, 30])
+        XCTAssertEqual(removed, [10, 20], "each device switch must remove the previous listener")
+        XCTAssertEqual(watch.device, 30)
+        watch.unwatch()
+        XCTAssertEqual(removed, [10, 20, 30])
+        XCTAssertNil(watch.device)
+    }
+
+    /// A failed add registers nothing, so a later switch must not try to
+    /// remove a listener that was never installed.
+    func testAFailedAudioWatchAddLeavesNothingToRemove() {
+        var removed: [AudioObjectID] = []
+        var attempts = 0
+        let watch = AudioDeviceWatch(
+            add: { _, _, _, _ in attempts += 1; return OSStatus(-1) },
+            remove: { device, _, _, _ in removed.append(device); return noErr }
+        )
+        let property = AudioObjectPropertyAddress(mSelector: 1, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        watch.watch(99, property) { _, _ in }
+        XCTAssertEqual(attempts, 1)
+        XCTAssertNil(watch.device)
+        watch.watch(5, property) { _, _ in }
+        XCTAssertTrue(removed.isEmpty, "nothing was ever registered, so nothing may be removed")
     }
 
     /// Regression: the closed pill's live-activity action buttons used
