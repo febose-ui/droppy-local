@@ -51,6 +51,14 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 
 ## Handoff log
 
+### 2026-11-22 — Devin: pass 10 extended daily-use hardening on the pass 9 tree (branch `pass10/plan-2026-11-22`, worktree `/Users/ops/droppy-pass10`)
+- Baseline re-verified: 790 tests, 1 skipped, 0 failures, zero warnings in debug AND release — matches pass 9. pt-PT catalog 1526 keys, 0 missing.
+- **1 defect class finished off** (`71eb173`): `.contains` edge-misses in the near-tick (pointer parked at the screen's top edge → `isNear` false → hover-open could wait out the 30 s idle tick) and three capture picks (overlay key-panel, region confirm, `WindowPickerFilter.topmost` — clicks on a surface's right/bottom edge fell through). All use inclusive `pointerHolds`; regression test pins right/bottom-edge window picks.
+- Phases 4–8 swept clean: capture/clipboard/notes/homework services, URL router + MCP loopback/token/approval gate + BasketDelivery + TrackedFolders, LauncherCenter/evaluator + TimerDroplet, SettingsTransfer + folded search, lifetime audit (all observers tokenized, timers/sources/sqlite/IOKit paired — nothing reproducible).
+- Scratch-bundle smoke (release, id `local.febose.droppy.p10smoke`, LaunchServices-launched): island open p95 **1.32 ms** opened / **10.81 ms** committed (target <100 ms); idle ~0.02 % CPU, ~1.4 pkg wakeups/s; `droppy-local://add/tray` parked a file in basket slot 0 end-to-end.
+- Final suites: **791 tests, 1 skipped, 0 failures** debug AND release, zero warnings. Docs: `docs/pass10-nov22.md`, `docs/CHANGELOG.md` entry.
+- Left untouched: PRs #43–#56; `/Applications/Droppy Local.app` (pass-2 build). Live second-display / audio-hop checks impossible on this host — fixture/contract pins stand. "Coming later" unchanged.
+
 ### 2026-11-22 — Devin: pass 9 daily-use regression on the pass 8 tree (branch `pass9/plan-2026-11-22`, worktree `/Users/ops/droppy-pass9`)
 - Baseline re-verified: 789 tests, 1 skipped, 0 failures, zero warnings in debug AND release — matches pass 8.
 - **1 real bug fixed**: `744e788` every "which display is the pointer on" pick used `NSMouseInRect`, which excludes a rect's right and bottom edges — a pointer on a second display's bottom row or rightmost column matched no screen, so the island hotkey panel, Pulse launcher, floating player, "Under pointer" live activities and the action ring could all fall back to the main display. Picks now share `NotchDetector.frameIndex` (the inclusive `pointerHolds` pass 5 gave the basket, now `nonisolated`); `BasketPanel.screenIndex` delegates to it. Test pins bottom/right-edge picks and proves `NSMouseInRect` missed them.

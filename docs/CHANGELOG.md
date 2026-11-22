@@ -1,5 +1,16 @@
 # Release notes
 
+## 2026-11-22 — pass 10: extended daily-use hardening on the pass 9 tree
+
+A solo marathon pass on `pass9/plan-2026-11-22` (branch `pass10/plan-2026-11-22`): baseline re-verified, one pointer-edge defect class finished off with a regression test, a live scratch-bundle smoke, and the remaining daily-use surfaces swept clean.
+
+- **Pointer at the exact edge could stall the island or miss a capture pick**: the near-tick check used `.contains` on the hot zone, which excludes top/right edges — a pointer parked at the screen's top edge counted as *far* and could wait out the 30 s idle tick before hover-open fired. The same predicate in the capture overlay's panel pick and `WindowPickerFilter.topmost` dropped clicks on a surface's right/bottom edge through to whatever was behind. All four sites now use the inclusive `pointerHolds`; a regression test pins right/bottom-edge window picks.
+- **Scratch-bundle smoke (release, distinct id):** island open p95 1.32 ms trigger→opened / 10.81 ms trigger→committed (target < 100 ms); idle ~0.02 % CPU, ~1.4 pkg wakeups/s; `droppy-local://add/tray` delivered a file into basket slot 0 end-to-end.
+
+Areas swept clean: capture/clipboard/notes/homework services, URL router + MCP gate + basket delivery + tracked folders, launcher center/evaluator, timer droplet, settings transfer + folded search (pt-PT catalog 1526 keys, 0 missing), and a pass-6/pass-8-class lifetime audit (observers, timers, sources, sqlite handles, IOKit assertions) — nothing reproducible left.
+
+Verification: **791 tests, 1 skipped, 0 failures** in debug and release, zero warnings. Full writeup in `docs/pass10-nov22.md`.
+
 ## 2026-11-22 — pass 9: daily-use regression on the pass 8 tree
 
 A solo regression pass on `pass8/plan-2026-11-22` (branch `pass9/plan-2026-11-22`). Baseline re-verified, one real defect fixed with a regression test, and the remaining daily-use surfaces swept clean.
