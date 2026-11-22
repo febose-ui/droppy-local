@@ -1,5 +1,15 @@
 # Release notes
 
+## 2026-11-22 — pass 12: daily-use regression on the pass 11 tree
+
+A solo regression pass on `pass11/plan-2026-11-22` (branch `pass12/plan-2026-11-22`): baseline re-verified, one Home-grid defect fixed with regression tests, and the last large unread daily-use surfaces swept clean.
+
+- **Home kept dead blank pages**: removing (or dragging off) the last tile on a page left the emptied page in the layout — it stayed valid, persisted, and rendered as a real page with its own dot, so Home could show a permanent blank page. `removing`/`moving` now return `.compacted` (empty pages dropped, at least one kept), and `HomeLayoutStore.load` compacts saved blobs before validating so pre-fix layouts self-heal instead of losing the owner's tiles to the default. Five new tests pin the page drops, the single-empty-page end state, stale-blob repair and the still-corrupt page-less case.
+
+Areas swept clean: `IslandHomeOverview` (page clamp, live drop reordering, per-tile polls), `HomeWidgetLayout`, `IslandCalendarView` (week start, now/next, notes-due strip, fitted rows), `LauncherRanking` + `LauncherFileSearch` (observer tokens, generation token, canonical-path dedup, bounded walk), `CommandCenterModel` (validated load, capped repair, save-on-mutation).
+
+Verification: **797 tests, 1 skipped, 0 failures** in debug and release, zero warnings. Full writeup in `docs/pass12-nov22.md`.
+
 ## 2026-11-22 — pass 11: daily-use regression on the pass 10 tree
 
 A solo regression pass on `pass10/plan-2026-11-22` (branch `pass11/plan-2026-11-22`): baseline re-verified, one pointer-edge defect fixed with a regression test, and the largest not-yet-read daily-use surfaces swept clean.

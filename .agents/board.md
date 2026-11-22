@@ -38,7 +38,7 @@
 | Devin (lead, T3 thread) + 5 Hy4 Flash delegates | 2026-11-21 22:58 | `docs/quality/**`, `docs/PARITY_PLAN_2026-11-21.md`, `Resources/Localizable.xcstrings`, `Services/Droplets/TextCapture.swift` + capture views, i18n extraction across `Views/**`/`Services/**` (delegates own disjoint lists), `scripts/`, `/Applications/Droppy Local.app` | Post-parity pass: verify 14 areas, finish localization pt-PT + marquee, perf regression check, re-ship release. Delegates write in worktrees; lead merges, runs all builds/tests, installs. |
 | Devin (pass 6, worktree `/Users/ops/droppy-pass6`) | 2026-11-22 13:50 | `Sources/DroppyApp/Services/Notes/NotesDatabase.swift`, `Sources/DroppyApp/Services/Transform/ArchiveService.swift`, matching files under `Tests/DroppyAppTests/`, `docs/pass6-nov22.md`, `CHANGELOG.md`, `.agents/board.md` | Pass 6 daily-use regression on the pass 5 tree (branch `pass6/plan-2026-11-22`): baseline re-verified 784/1/0 debug+release, island committed p95 A/B'd vs pass-2 baseline (host noise, not a real regression), hunt in Pulse/Clips/Notes/Homework/Capture/Transform/media/settings-transfer/island-idle. Solo, no subagents. |
 | Devin (pass 11, worktree `/Users/ops/droppy-pass11`) | 2026-11-22 17:10 | `Sources/DroppyApp/Views/Shelf/TrayFileTile.swift`, `Tests/DroppyAppTests/FilePreviewTests.swift`, `docs/pass11-nov22.md`, `docs/CHANGELOG.md`, `.agents/board.md` | Pass 11 daily-use regression on the pass 10 tree (branch `pass11/plan-2026-11-22`). Solo, no subagents. Done — claim released. |
-| Devin (pass 12, worktree `/Users/ops/droppy-pass12`) | 2026-11-22 17:39 | files to be named per fix, `docs/pass12-nov22.md`, `docs/CHANGELOG.md`, `.agents/board.md` | Pass 12 daily-use regression on the pass 11 tree (branch `pass12/plan-2026-11-22`). Solo, no subagents. |
+| Devin (pass 12, worktree `/Users/ops/droppy-pass12`) | 2026-11-22 17:39 | `Sources/DroppyApp/Models/HomeWidgetLayout.swift`, `Sources/DroppyApp/Services/HomeLayoutStore.swift`, `Tests/DroppyAppTests/HomeLayoutTests.swift`, `docs/pass12-nov22.md`, `docs/CHANGELOG.md`, `.agents/board.md` | Pass 12 daily-use regression on the pass 11 tree (branch `pass12/plan-2026-11-22`). Solo, no subagents. Done — claim released. |
 
 ## Step 2 feature plan (2026-11-18, written before implementation)
 
@@ -52,6 +52,13 @@
 Each feature: its own branch off main, one PR, regression tests, lead-run debug+release suites. The dead/half-done-page item from the brief's example list was already satisfied on 2026-11-17 (Lock screen, Audio Control and Wi-Fi read "Coming later" with honest notices, verified again in this audit's walkthrough), so it is not repeated here.
 
 ## Handoff log
+
+### 2026-11-22 — Devin: pass 12 daily-use regression on the pass 11 tree (branch `pass12/plan-2026-11-22`, worktree `/Users/ops/droppy-pass12`)
+- Baseline re-verified: 792 tests, 1 skipped, 0 failures, zero warnings in debug AND release — matches pass 11 tip.
+- **1 defect fixed** (`f553b78`): `HomeWidgetLayout.removing`/`moving` left emptied pages in `pages` — a dead blank page that kept its page-control dot and persisted. Both helpers now return `.compacted` (empty pages dropped, at least one kept), and `HomeLayoutStore.load` compacts decoded blobs before validating so pre-fix layouts self-heal instead of falling back to `.default`. Page-less blobs still count as corrupt. Five new tests.
+- Swept clean: `IslandHomeOverview`, `HomeWidgetLayout`, `HomeLayoutStore`, `IslandCalendarView` (week start/now-next/notes-due/fitted rows), `LauncherRanking` + `LauncherFileSearch` (observer tokens, canonical dedup, bounded walk), `CommandCenterModel` (validated/capped load).
+- Final suites: **797 tests, 1 skipped, 0 failures** debug AND release, zero warnings. Docs: `docs/pass12-nov22.md`, `docs/CHANGELOG.md` entry.
+- Left untouched: PRs #43–#58; `/Applications/Droppy Local.app` (pass-2 build). Compaction is logic-pinned — no live drag exercise per owner rule. "Coming later" unchanged.
 
 ### 2026-11-22 — Devin: pass 11 daily-use regression on the pass 10 tree (branch `pass11/plan-2026-11-22`, worktree `/Users/ops/droppy-pass11`)
 - Baseline re-verified: 791 tests, 1 skipped, 0 failures, zero warnings in debug AND release — matches pass 10 tip.
