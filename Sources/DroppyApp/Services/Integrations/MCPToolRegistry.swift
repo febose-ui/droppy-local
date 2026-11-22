@@ -13,13 +13,13 @@ enum MCPToolRegistry {
     static let all: [MCPToolDescriptor] = [
         MCPToolDescriptor(
             name: "tray.list",
-            description: "List the files currently in the Droppy tray (bounded to 25).",
+            description: "List the files parked in the Droppy Basket (bounded to 25).",
             readOnly: true,
             inputSchema: ["type": "object", "properties": [String: Any]()]
         ),
         MCPToolDescriptor(
             name: "tray.add",
-            description: "Add local files, by absolute path, to the Droppy tray. Requires approval.",
+            description: "Park local files, by absolute path, in the Droppy Basket. Requires approval.",
             readOnly: false,
             inputSchema: [
                 "type": "object",

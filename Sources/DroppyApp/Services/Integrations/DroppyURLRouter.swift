@@ -118,6 +118,11 @@ enum DroppyURLRouter {
 final class DroppyURLActionHandler {
     static let shared = DroppyURLActionHandler()
 
+    /// Where `/add/tray` files park — injectable so a test can prove the
+    /// route without touching real Basket preferences. Default is the
+    /// shared outside-app delivery on the app's own domain.
+    var deliver: @MainActor ([URL]) -> Void = { _ = BasketDelivery.add($0) }
+
     func handle(_ command: DroppyURLCommand) {
         switch command {
         case .openIsland:
@@ -127,10 +132,9 @@ final class DroppyURLActionHandler {
         case .openPage(let tab):
             NotificationCenter.default.post(name: .droppyOpenPage, object: nil, userInfo: ["tab": tab])
         case .addToTray(let files):
-            let tray = ShelfTrayStore(defaults: .droppy)
-            let existing = Set(tray.items.map(\.path))
-            let fresh = files.filter { !existing.contains($0.path) }
-            if !fresh.isEmpty { tray.add(fresh) }
+            // The Tray page is gone; accepted files park in a Basket slot,
+            // the visible file surface.
+            deliver(files)
         case .copyText(let text):
             let board = AppRuntime.clipboard
             board.clearContents()

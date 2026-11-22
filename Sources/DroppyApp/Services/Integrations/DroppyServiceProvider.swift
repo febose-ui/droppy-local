@@ -20,10 +20,9 @@ final class DroppyServiceProvider: NSObject {
             return
         }
         onMain {
-            let tray = ShelfTrayStore(defaults: .droppy)
-            let known = Set(tray.items.map(\.path))
-            let fresh = files.filter { !known.contains($0.path) }
-            if !fresh.isEmpty { tray.add(fresh) }
+            // The Tray page is gone; the files park in a Basket slot, the
+            // visible file surface.
+            BasketDelivery.add(files)
         }
     }
 

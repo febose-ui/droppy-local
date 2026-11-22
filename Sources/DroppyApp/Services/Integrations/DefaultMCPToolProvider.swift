@@ -11,7 +11,9 @@ protocol MCPToolProviding: Sendable {
 
 @MainActor
 final class DefaultMCPToolProvider: MCPToolProviding {
-    private let makeTray: @MainActor () -> ShelfTrayStore
+    /// Parked files across the Basket's slots, newest first.
+    private let basketItems: @MainActor () -> [ShelfTrayStore.Item]
+    private let addFiles: @MainActor ([URL]) -> BasketDelivery.Result
     private let clipboard: @MainActor () -> ClipboardService
     private let timers: IntegrationTimerStore
 
@@ -20,10 +22,13 @@ final class DefaultMCPToolProvider: MCPToolProviding {
     private static let clipLimit = 30
     private static let previewLimit = 200
 
-    init(makeTray: @escaping @MainActor () -> ShelfTrayStore = { ShelfTrayStore(defaults: .droppy) },
+    init(defaults: UserDefaults = .droppy,
+         items: (@MainActor () -> [ShelfTrayStore.Item])? = nil,
+         addFiles: (@MainActor ([URL]) -> BasketDelivery.Result)? = nil,
          clipboard: @escaping @MainActor () -> ClipboardService = { ClipboardService.shared },
          timers: IntegrationTimerStore? = nil) {
-        self.makeTray = makeTray
+        self.basketItems = items ?? { BasketDelivery.items(in: defaults) }
+        self.addFiles = addFiles ?? { BasketDelivery.add($0, defaults: defaults) }
         self.clipboard = clipboard
         self.timers = timers ?? IntegrationTimerStore()
     }
@@ -31,10 +36,10 @@ final class DefaultMCPToolProvider: MCPToolProviding {
     func perform(name: String, arguments: [String: Any]) throws -> MCPToolResult {
         switch name {
         case "tray.list":
-            let items = makeTray().items.prefix(Self.listLimit).map { item -> [String: Any] in
+            let items = basketItems().prefix(Self.listLimit).map { item -> [String: Any] in
                 ["id": item.id.uuidString, "name": item.name, "path": item.path, "added": Self.iso.string(from: item.added)]
             }
-            return .json(["items": items], summary: "\(items.count) tray file(s)")
+            return .json(["items": items], summary: "\(items.count) basket file(s)")
 
         case "tray.add":
             let paths = try MCPArguments.paths("paths", in: arguments)
@@ -42,11 +47,8 @@ final class DefaultMCPToolProvider: MCPToolProviding {
             guard urls.allSatisfy({ FileManager.default.fileExists(atPath: $0.path) }) else {
                 return .failure("One or more files no longer exist.")
             }
-            let tray = makeTray()
-            let known = Set(tray.items.map(\.path))
-            let fresh = urls.filter { !known.contains($0.path) }
-            if !fresh.isEmpty { tray.add(fresh) }
-            return .text("Added \(fresh.count) file(s) to the tray.")
+            let result = addFiles(urls)
+            return .text("Added \(result.added) file(s) to the Basket.")
 
         case "clipboard.list":
             let items = clipboard().items.prefix(Self.clipLimit).map { item -> [String: Any] in

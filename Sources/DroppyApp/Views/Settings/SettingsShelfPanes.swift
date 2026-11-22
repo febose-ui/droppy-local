@@ -35,12 +35,12 @@ struct ShelfPane: View {
                     // "1 day" is ShelfTrayStore's effective default when no value
                     // is stored; the other three are the explicit retention cases.
                     // Stored strings are unchanged so old preferences still apply.
-                    SMenuRow(title: L10n.s("File retention"), help: L10n.s("How long files stay in the tray. Pinned files and kept folders stay until you remove them."),
+                    SMenuRow(title: L10n.s("File retention"), help: L10n.s("How long files stay in the Basket. Pinned files and kept folders stay until you remove them."),
                              key: ShelfTrayStore.retentionKey, options: ["1 hour", "1 day", "1 week", "Forever"], selected: "1 day")
                     SToggleRow(L10n.s("Sync floating tray"), key: ShelfTrayStore.traySyncKey,
                                help: L10n.s("Share saved file paths, pins and folder groups with the floating tray. Live drags are not mirrored."))
-                    SToggleRow(L10n.s("Tracked files go to tray"), key: TrackedFolders.trayDestinationKey,
-                               help: L10n.s("New settled files from tracked folders also land in the file tray, in addition to Clips."))
+                    SToggleRow(L10n.s("Tracked files go to the Basket"), key: TrackedFolders.trayDestinationKey,
+                               help: L10n.s("New settled files from tracked folders also park in the Basket, in addition to Clips."))
                 }
             }
             SSection(title: L10n.s("Shortcuts"), trailingSpace: 0) {

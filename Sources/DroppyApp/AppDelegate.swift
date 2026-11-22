@@ -147,13 +147,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // All parity droplets are local; their enable keys decide what starts.
         DropletRegistry.shared.startAll()
         DropletsParityB.startAll()
-        // Finder's "Send to Droppy Local tray" service and the opt-in local
+        // Finder's "Send to Droppy Local Basket" service and the opt-in local
         // MCP server. The server is off by default and every write asks here.
         NSRegisterServicesProvider(DroppyServiceProvider(), DroppyServiceProvider.portName)
         MCPServer.shared.onWriteApproval = { completion in
             onMain {
                 MCPApprovalController.shared.ask(
-                    L10n.s("A connected tool wants to change your tray, clipboard or timers."),
+                    L10n.s("A connected tool wants to change your basket, clipboard or timers."),
                     completion: completion
                 )
             }

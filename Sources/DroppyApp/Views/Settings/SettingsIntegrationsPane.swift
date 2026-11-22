@@ -47,7 +47,7 @@ struct IntegrationsPane: View {
                         }
                     }
                 }
-                Text(L10n.s("The server binds only to 127.0.0.1 and accepts a request only with this token. Every tool that changes something — adding tray files, copying a clip or starting a timer — waits for your approval in a small floating panel on screen. Reads need no approval. The token stays in memory and is never logged."))
+                Text(L10n.s("The server binds only to 127.0.0.1 and accepts a request only with this token. Every tool that changes something — adding basket files, copying a clip or starting a timer — waits for your approval in a small floating panel on screen. Reads need no approval. The token stays in memory and is never logged."))
                     .font(.system(size: 11))
                     .foregroundStyle(SettingsMetrics.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -57,11 +57,11 @@ struct IntegrationsPane: View {
             SSection(title: L10n.s("Other integrations"), subtitle: L10n.s("Always available, no account needed")) {
                 SCard {
                     SRow(title: L10n.s("URL scheme"), subtitle: L10n.s("droppy-local://open, /add or /copy"),
-                         help: L10n.s("Open the island or Settings, open a page, add local files to the tray, or copy text."),
+                         help: L10n.s("Open the island or Settings, open a page, park local files in the Basket, or copy text."),
                          symbol: "link")
                         { EmptyView() }
                     SRow(title: L10n.s("Finder Service"), subtitle: L10n.s(IntegrationServiceConfiguration.serviceMenuItem),
-                         help: L10n.s("Right-click files in Finder and choose Quick Actions. Files go to the Droppy Local tray."),
+                         help: L10n.s("Right-click files in Finder and choose Quick Actions. Files park in the Droppy Local Basket."),
                          symbol: "folder.badge.gearshape")
                         { EmptyView() }
                 }
