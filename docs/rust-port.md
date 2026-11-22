@@ -91,10 +91,14 @@ Batch 3 — `tray.rs` (`ShelfTrayStore`, 556-line Swift → pure core):
   `DroppyHaptics.drop()`, `ValidationRecorder`, `ObservableObject`
   publishing.
 
-Still queued in the loop: `BasketModel`/`BasketDelivery`, `TrackedFolders`,
-`DroppyURLRouter`, Claude/Codex transcript-tail readers, process scanner,
-Grok psql reader, ClipboardService/clip model, timetable/revision/study
-sqlite readers, `SettingsTransfer`, then UI surfaces per the table below.
+Still queued in the loop: `MCPLoopbackListener`/`MCPApprovalController`
+(loopback bind, per-launch token, client/byte caps — engine done),
+`MainThreadWatchdog` tick decision, `ShortcutCenter`/`HotKeyCenter` key
+tables, `FileActions`, `WindowList`, `ImageDownsampler`, `NowPlayingService`
++ `MediaScriptRunner` (consent-gated), `ClipboardSync`, `LaunchAtLoginService`,
+`LiveActivityCenter`, `NotchCover`, `IslandMenuTracking`, `SystemStatsService`,
+`ScreenshotMonitorService` (window filter done, monitor loop open), Settings
+window shells, then the Phase-7/8 AppKit surfaces per the table below.
 - `standardizingPath` covers `~` + trailing slash, not symlink resolution.
 - `hiddenFolders` is read by the bin via `defaults` once per run; the monitor
   in-app would read the plist directly.
