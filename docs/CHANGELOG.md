@@ -1,5 +1,19 @@
 # Release notes
 
+## 2026-11-22 — parity pass 2: every re-audit gap wired, full pt-PT (PR #42)
+
+The 11-21 re-audit (PR #41) unticked every claim that lacked real output or a call site. Pass 2 fixed all of them and the release is installed.
+
+- **Capture**: interactive marquee + window picker reach `captureArea`/`captureWindow` (Retina-correct); recording Start orders permission→resolve→begin; text capture uses the same marquee for region OCR.
+- **Transform**: every operation runs on real files and is asserted on output — archives, compression, resize/rotate, video trim, GIF, PDF merge/split/compress, metadata strip, background removal — with a determinate progress bar and byte-identical originals. Fixed a stride bug that made the 0.1 quality floor unreachable and a PDF compress bug that doubled page sizes.
+- **Pulse**: default hotkey ⇧⌥Space (old ⌥Space migrates; it blocked NBSP input), real Carbon registration status + proactive conflict advisories, live sources, honest e2e p95 110.7 ms incl. the 80 ms dwell.
+- **Droplets**: timer countdown on the pill, Window Snap/Voice Transcribe/Action Ring hotkey triggers, Translation gated on macOS 15 via real `TranslationSession`, camera mirror, breather Live Activity, Cleaner Trash, missing store rows + per-droplet toggles.
+- **Wiring**: tray folders + floating-tray sync, meetings controls toggle, MCP `--mcp-stdio` opt-in, Share with Droppy entry points, all-shortcuts filter.
+- **Localization**: `L10n` resolver replaces the previously inert catalog — **1492 keys, complete pt-PT**, scanner-enforced.
+- Still "Coming later" with reasons: keyboard-brightness HUD, browser playback/Spotify queue, hosted links, lock-screen widgets, PROLED, signing/notarization, paid droplets, macOS 14 translation.
+
+Verification: 729 tests / 0 failures in debug and release; island-open p95 0.46/3.04 ms; idle 0.021 % / 6 wk·s⁻¹ / 29 MiB (at or below baseline). Installed at `/Applications/Droppy Local.app`; backup `backups/Droppy Local.backup-20261122-0130.app`.
+
 ## 2026-11-21 — full commercial-parity pass (areas 1–14)
 
 Fourteen areas shipped on their own PRs (#23–#40) and the release is installed. Highlights, by area:
