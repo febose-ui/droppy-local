@@ -327,7 +327,7 @@ final class CaptureOverlayController {
         // soon as the pick is done.
         NSApp.activate()
         for panel in panels { panel.orderFront(nil) }
-        if let underPointer = panels.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) {
+        if let underPointer = panels.first(where: { NotchPanel.pointerHolds(NSEvent.mouseLocation, frame: $0.frame, margin: 0) }) {
             underPointer.makeKeyAndOrderFront(nil)
         }
         return true
@@ -406,7 +406,7 @@ final class CaptureOverlayController {
             } else {
                 let view = views.first { view in
                     guard let panel = panels.first(where: { $0.contentView === view }) else { return false }
-                    return panel.frame.contains(NSEvent.mouseLocation)
+                    return NotchPanel.pointerHolds(NSEvent.mouseLocation, frame: panel.frame, margin: 0)
                 } ?? views.first
                 if let view { confirmRegion(view.bounds, on: view.displayID) }
             }

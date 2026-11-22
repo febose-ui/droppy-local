@@ -324,6 +324,21 @@ final class CaptureStudioTests: XCTestCase {
         XCTAssertNil(WindowPickerFilter.next([], after: nil))
     }
 
+    // Pass 10: `frame.contains` leaves out a window's right and bottom edges
+    // (y-down Quartz), so a click there fell through to the window behind —
+    // or to nothing.
+    func testPickerTopmostIncludesTheRightAndBottomEdges() {
+        let front = windowSource(1, frame: CGRect(x: 0, y: 0, width: 400, height: 400))
+        let behind = windowSource(2, frame: CGRect(x: 0, y: 0, width: 400, height: 400))
+        let windows = [front, behind]
+        let rightEdge = CGPoint(x: 400, y: 200)
+        let bottomEdge = CGPoint(x: 200, y: 400)
+        XCTAssertFalse(front.frame.contains(rightEdge), "the old pick really did miss that edge")
+        XCTAssertFalse(front.frame.contains(bottomEdge))
+        XCTAssertEqual(WindowPickerFilter.topmost(at: rightEdge, in: windows)?.id, 1)
+        XCTAssertEqual(WindowPickerFilter.topmost(at: bottomEdge, in: windows)?.id, 1)
+    }
+
     // MARK: Recording start gate (pass 2)
 
     /// The injected seam: the catalogue starts empty and only fills once

@@ -72,7 +72,10 @@ extension NotchPanel {
         }
         if CGDisplayIsBuiltin(displayID) == 0 { applyHiddenAlpha() }
         let mouseNow = NSEvent.mouseLocation
-        let isNear = island.isPanelMounted || compactHotZone.insetBy(dx: -20, dy: -20).contains(mouseNow)
+        // `contains` leaves out a rect's top and right edges: a pointer parked
+        // at the very top of the screen read as far, kept the 30s tick and
+        // never finished its hover dwell.
+        let isNear = island.isPanelMounted || Self.pointerHolds(mouseNow, frame: compactHotZone, margin: 20)
         schedulePointerTimer(every: isNear ? Self.activePointerInterval : Self.idlePointerInterval)
         NapGate.shared.hold("notch-\(displayID)", isNear)
 
