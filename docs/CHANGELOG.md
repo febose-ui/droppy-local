@@ -1,5 +1,15 @@
 # Release notes
 
+## 2026-11-22 — pass 8: daily-use regression on the pass 7 tree
+
+A solo regression pass on `pass7/plan-2026-11-22` (branch `pass8/plan-2026-11-22`). Baseline re-verified, the one real leftover fixed with regression tests, and the remaining daily-use services swept clean.
+
+- **CoreAudio listeners piled up per device switch**: `outputChanged`/`inputChanged` added a property listener on each new default output/input device and never removed the old one — functionally harmless (stale listeners were ignored by the current-device guard) but an unbounded registration leak in the audio server. The new `AudioDeviceWatch` removes the previous registration before watching a new device, and two tests pin the swap and the failed-add path with injected HAL calls.
+
+Areas swept clean: the hook transport (IPC server, always-allow rules, redactor), agent readers (monitor, T3/Codex/Claude readers, process scanner, overlap, checkpoints), ShakeDetector, ShortcutCenter, file/quick actions, AudioOutput, LyricsService, launch-at-login, meeting links, revision source, and the full DroppyStore.
+
+Verification: **789 tests, 1 skipped, 0 failures** in debug and release, zero warnings. Full writeup in `docs/pass8-nov22.md`.
+
 ## 2026-11-22 — pass 7: daily-use regression on the pass 6 tree
 
 A solo regression pass on `pass6/plan-2026-11-22` (branch `pass7/plan-2026-11-22`). Baseline re-verified, one real defect fixed with a regression test, and the board's leftover rough edges resolved.

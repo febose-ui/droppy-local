@@ -51,6 +51,13 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 
 ## Handoff log
 
+### 2026-11-22 — Devin: pass 8 daily-use regression on the pass 7 tree (branch `pass8/plan-2026-11-22`, worktree `/Users/ops/droppy-pass8`)
+- Baseline re-verified: 787 tests, 1 skipped, 0 failures, zero warnings in debug AND release — matches pass 7.
+- **Fixed the flagged leftover**: `8901e6b` `watchAudio` added a `AudioObjectAddPropertyListenerBlock` on every default output/input change and never removed the old one — a dead registration per device switch in the audio server. New `AudioDeviceWatch` removes the previous registration before watching a new device (a failed add leaves nothing to remove). Two tests pin the contract with injected HAL calls (the type is new, so they pin semantics, not execute the old path — same as pass 6's unrar pin).
+- Hunt (hook transport, agent readers/monitor/scanner/overlap/checkpoints, ShakeDetector, ShortcutCenter, file actions, AudioOutput, LyricsService, launch-at-login, meeting links, revision, full DroppyStore): no other defect found.
+- Final suites after fix: **789 tests, 1 skipped, 0 failures** debug AND release, zero warnings. Docs: `docs/pass8-nov22.md`, `docs/CHANGELOG.md` entry.
+- Left untouched per instructions: PRs #43–#54 open; `/Applications/Droppy Local.app` (pass-2 build) untouched — no app probes this pass. "Coming later" unchanged.
+
 ### 2026-11-22 — Devin: pass 7 daily-use regression on the pass 6 tree (branch `pass7/plan-2026-11-22`, worktree `/Users/ops/droppy-pass7`)
 - Baseline re-verified: 786 tests, 1 skipped, 0 failures, zero warnings in debug AND release — matches pass 6.
 - Hunt (Schedule, live activities, reminders, screenshot monitor, Basket/tracked folders, board-flagged leftovers): **1 real bug fixed**.
