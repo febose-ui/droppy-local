@@ -8,7 +8,7 @@
 
 ## PRs opened
 
-- (filled after push) — pass-4 branch PR.
+- #51 — Pass 4: pass-3 OPEN items closed + residual polish (open, unmerged).
 
 ## OPEN items — results
 
