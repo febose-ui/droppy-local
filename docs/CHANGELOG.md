@@ -1,5 +1,17 @@
 # Release notes
 
+## 2026-11-22 — pass 14: daily-use hardening on the pass 13 tree
+
+A regression marathon on `pass13/plan-2026-11-22` (branch `pass14/plan-2026-11-22`): nine phases, three confirmed fixes, each pinned by a fixture test.
+
+- **A recycled pid is no longer a live Devin session**: lock files persist after a CLI exits and pid numbers get recycled, so a dead session could resurrect as "working" forever on the Agents page (81 stale locks on this machine). `DevinAgentReader` now compares the owning process's start time (`proc_pidinfo`) with the lock file's mtime and rejects a process that began more than 60 s after the lock was written; `StoreProvider.sessions` gained a `procStarted` parameter so future pid-keyed providers share the check.
+- **A missed Canvas deadline no longer vanishes overnight**: `TimetableSource.upcomingHomework` filtered `start >= today`, so homework due yesterday disappeared next morning even though the board's overdue counters and Tonight bucket are built to surface it. The feed now looks back 30 days (support lessons still excluded).
+- **A stuck `sqlite3` can never hang a study refresh**: `StudyEnhancedStorage.query` and `TimetableSource.query` gained the four-second terminate guard every other subprocess reader already had — `.timeout` covered busy locks; the guard covers everything else.
+
+Swept clean with WORKS evidence: the whole Agents surface beyond Devin (Grok reader, stats rollups, visibility persistence, launch/handoff failure paths, T3 dedupe), the Schedule/Study/Timetable/Revision/meeting-links stack, the system/background services (IOPMAssertion balance, CoreAudio, SMAppService, stats sampler, live-activity watchers, lyrics/market fetchers, file actions), island chrome and secondary windows, i18n (12/12, pt-PT complete), and out-of-scope surfaces confirmed inert.
+
+Verification: **802 tests, 1 skipped, 0 failures** in debug and release, zero warnings. Scratch-bundle smoke (`local.febose.droppy.p14smoke`): island-open p95 **0.31 ms opened / 3.85 ms committed** (target < 100 ms), thread count stable, `droppy-local://add/tray` end-to-end delivery verified into the scratch basket. Full writeup in `docs/pass14-nov22.md`.
+
 ## 2026-11-22 — pass 13: Agents page recognises Devin (+ provider room)
 
 A feature pass on `pass12/plan-2026-11-22` (branch `pass13/plan-2026-11-22`): the Agents page now recognises Devin sessions, and the SQLite-reader seam generalises so further providers are a table entry away.
