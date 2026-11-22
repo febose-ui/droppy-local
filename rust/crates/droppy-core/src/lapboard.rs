@@ -25,6 +25,8 @@ impl Step {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Lap {
     pub id: String,
+    /// "claude", "codex", … — the lap's agent kind, for overlap names.
+    pub agent: String,
     pub repo_path: String,
     pub task: Option<String>,
     pub started_at: f64,
@@ -36,6 +38,9 @@ pub struct Lap {
     pub commits: Vec<String>,
     pub files_modified: i64,
     pub steps: Vec<Step>,
+    /// Full paths it edited, with the last time (logs only; for overlaps).
+    #[serde(skip_serializing_if = "std::collections::HashMap::is_empty", default)]
+    pub edited_paths: std::collections::HashMap<String, f64>,
 }
 
 #[derive(Clone, Debug, Serialize)]

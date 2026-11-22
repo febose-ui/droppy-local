@@ -47,6 +47,28 @@ the AppKit shell, then view-by-view with parity checks per surface.
 - Process scanner, Claude/Codex file-tail readers, Grok psql reader — not yet
   ported (they're the next engine chunk; the merge pipeline already takes
   their session shape).
+
+## Loop progress — stage-3 cores ported (batch 1 + 2)
+
+- `meetings.rs` — `MeetingLinks`: provider table, dot-boundary host suffix
+  (`zoom.us.evil.example` misses), invite-text extraction with trailing
+  punctuation trimmed. Detection-only; `join`/`open` stay UI-side.
+- `lapboard.rs` — `Lap`/`LapCard`/`LapBoard`: join-gap grouping, trims,
+  splits, hidden edits, `slice` with the pass-7 commit-hash attribution,
+  drift/focus, `merge` hook-over-log precedence.
+- `home_layout.rs` — `HomeWidgetLayout`: add/remove/move/favourite plus the
+  pass-12 compaction (emptied pages drop, one empty page remains).
+- `rules.rs` — `AlwaysAllowRule`: proposed/matches — no chains/pipes/quotes/
+  env-heads ever offered; subcommand tools pin the second word.
+- `overlap.rs` — `GitOverlapDetector.overlaps` + `gitDirty` (porcelain status,
+  rename arrows, quoting) with injectable `dirty`/`resolve`, first-seen agent
+  order preserved like NSOrderedSet.
+
+Coverage: 18 tests green (`tests/engine.rs` 4, `tests/services.rs` 14),
+zero warnings. Still queued in the loop: Claude/Codex transcript-tail
+readers, process scanner, Grok psql reader, ClipboardService/clip model,
+`ShelfTrayStore` baskets, timetable/revision/study sqlite readers,
+`SettingsTransfer`, then UI surfaces per the table below.
 - `standardizingPath` covers `~` + trailing slash, not symlink resolution.
 - `hiddenFolders` is read by the bin via `defaults` once per run; the monitor
   in-app would read the plist directly.

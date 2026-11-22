@@ -74,10 +74,10 @@ fn favourites_only_placed_widgets() {
 
 fn lap(id: &str, start: f64, end: f64, steps: Vec<Step>) -> Lap {
     Lap {
-        id: id.to_string(), repo_path: "/r/proj".to_string(), task: Some("t".into()),
+        id: id.to_string(), agent: "codex".to_string(), repo_path: "/r/proj".to_string(), task: Some("t".into()),
         started_at: start, ended_at: end, agent_seconds: 100.0,
         hands_on_seconds: Some(30.0), step_ins: 1, commits: vec!["aaa".into(), "bbb".into()],
-        files_modified: 2, steps,
+        files_modified: 2, steps, edited_paths: Default::default(),
     }
 }
 
@@ -130,4 +130,73 @@ fn cards_join_within_gap_same_repo() {
     let cards = lapboard::cards(&[a, b, c]);
     assert_eq!(cards.len(), 2, "nearby same-repo joins, other repo splits");
     assert_eq!(cards[0].repo_path, "/r/other", "newest ended card first");
+}
+
+// --- AlwaysAllowRule ------------------------------------------------------
+
+use droppy_core::rules::AlwaysAllowRule;
+use droppy_core::overlap;
+
+#[test]
+fn proposed_rules_stay_narrow() {
+    let r = AlwaysAllowRule::proposed("/r", "Bash", "git status").unwrap();
+    assert_eq!(r.prefix, vec!["git", "status"]);
+    assert_eq!(AlwaysAllowRule::proposed("/r", "Bash", "cargo test").unwrap().prefix, vec!["cargo", "test"]);
+    assert_eq!(AlwaysAllowRule::proposed("/r", "Bash", "ls -la").unwrap().prefix, vec!["ls"]);
+    // Never offered: dangerous heads, chains, quotes, paths, env assignments.
+    for cmd in ["rm -rf x", "sudo ls", "git status && rm x", "git commit -m 'hi'",
+                "A=1 ls", "/bin/ls", "git --version", "git -c x"] {
+        assert!(AlwaysAllowRule::proposed("/r", "Bash", cmd).is_none(), "{cmd} must not be offered");
+    }
+    // Non-shell tool: repo+tool rule with empty prefix.
+    let edit = AlwaysAllowRule::proposed("/r", "Edit", "ignored").unwrap();
+    assert!(edit.prefix.is_empty() && edit.matches("/r", "Edit", "anything"));
+}
+
+#[test]
+fn matches_respects_repo_tool_and_prefix() {
+    let r = AlwaysAllowRule::proposed("/r", "Bash", "git status").unwrap();
+    assert!(r.matches("/r", "Bash", "git status --short"));
+    assert!(!r.matches("/r", "Bash", "git push"));
+    assert!(!r.matches("/other", "Bash", "git status"));
+    assert!(!r.matches("/r", "shell", "git status"), "tool name must match exactly");
+    assert!(!r.matches("/r", "Bash", "git status; rm x"), "chained commands never match");
+}
+
+// --- GitOverlapDetector ---------------------------------------------------
+
+fn edited_lap(id: &str, agent: &str, repo: &str, path: &str, when: f64, ended: f64) -> droppy_core::lapboard::Lap {
+    let mut l = lap(id, 0.0, ended, vec![]);
+    l.agent = agent.to_string();
+    l.repo_path = repo.to_string();
+    l.edited_paths.insert(path.to_string(), when);
+    l
+}
+
+#[test]
+fn two_agents_one_dirty_file_overlaps() {
+    let now = 10_000.0;
+    let file = "/r/proj/notes.swift";
+    let laps = vec![
+        edited_lap("claude-1", "Claude Code", "/r/proj", file, now - 60.0, now - 50.0),
+        edited_lap("codex-2", "Codex", "/r/proj", file, now - 30.0, now - 20.0),
+    ];
+    let found = overlap::overlaps(&laps, now, |_| [file.to_string()].into_iter().collect(), |l| l.id.clone());
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].agents, vec!["claude-1", "codex-2"], "edit order preserved");
+    assert_eq!(found[0].latest.as_deref(), Some("codex-2"));
+}
+
+#[test]
+fn clean_file_or_single_agent_is_no_overlap() {
+    let now = 10_000.0;
+    let file = "/r/proj/notes.swift";
+    let laps = vec![
+        edited_lap("claude-1", "Claude Code", "/r/proj", file, now - 60.0, now - 50.0),
+        edited_lap("codex-2", "Codex", "/r/proj", file, now - 30.0, now - 20.0),
+    ];
+    assert!(overlap::overlaps(&laps, now, |_| Default::default(), |l| l.id.clone()).is_empty(),
+        "file clean in git status → no overlap");
+    let one = vec![laps[0].clone()];
+    assert!(overlap::overlaps(&one, now, |_| [file.to_string()].into_iter().collect(), |l| l.id.clone()).is_empty());
 }

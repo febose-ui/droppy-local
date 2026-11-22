@@ -11,6 +11,8 @@ pub mod home_layout;
 pub mod lapboard;
 pub mod meetings;
 pub mod model;
+pub mod overlap;
+pub mod rules;
 pub mod sqlite;
 pub mod stores;
 pub mod sys;
