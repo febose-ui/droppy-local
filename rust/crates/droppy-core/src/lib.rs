@@ -8,6 +8,7 @@
 
 pub mod agents;
 pub mod basket;
+pub mod clips;
 pub mod devin;
 pub mod home_layout;
 pub mod lapboard;

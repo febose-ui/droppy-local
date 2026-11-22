@@ -170,3 +170,21 @@ Batch 5 — `agents.rs` + `tails.rs` (Phase 2):
 Coverage: 58 tests green (+17), fmt + clippy -D warnings clean.
 Wiring note: readers plug into `sessions()` when the filesystem layer
 lands — the pure decode/digest/scanner halves are what this batch ports.
+
+Batch 6 — `clips.rs` (`ClipboardService` pure core, 787-line Swift):
+- `ClipboardItem` + `groupPaths` (nil unless 2+ unique), `hasSameContent`
+  (type+text+filePaths), `preview_text`, `type_label`.
+- `ordered` rank (pin+star 0, pin/star swap on pinnedOrder), retention map
+  ("1 day"/"1 week"/"1 month"), `newestIDs` (all sharing max date).
+- `trim` evicts by date not position — imports at tail survive
+  (`trim_protects_the_import_batch_at_tail`); `enforce_size_cap` (own-image
+  footprint, protected newcomer survives oversized);
+  `prune_expired`/`prune_expired_for_display` (60 s gate).
+- `add_item` dedupe keeps pin/star/tag; `record_capture` reject-duplicates
+  vs touch + copyFavorite star; `add_files` unique + image-by-extension;
+  `filtered_items` (type filter + text/paths/detail/tag search);
+  `import_clips` type+text identity; `parse_import` (strings / objects /
+  wrapper / blank-line text); `strip_demo_clips` exact pairs; `import_type`.
+- Deferred: pasteboard reads (`ClipboardCaptureReader`), `checkPasteboard`
+  task chain, encryption enable/disable writes (Keychain), image sweep.
+Coverage: 72 tests green (+14), fmt + clippy -D warnings clean.

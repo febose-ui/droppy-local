@@ -39,7 +39,7 @@ fn new_id() -> String {
 }
 
 /// `Folder.id` mints "folder-<uuid>" like the Swift side.
-fn uuid_simple() -> String {
+pub fn uuid_simple() -> String {
     // Format only — uniqueness comes from the OS's urandom.
     let mut b = [0u8; 16];
     let _ = std::fs::File::open("/dev/urandom")
