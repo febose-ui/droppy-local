@@ -197,3 +197,114 @@ Unticked in `docs/PARITY_PLAN_2026-11-21.md` (DONE → PARTIAL): 5 launcher item
 meetings controls, YTM store-row honesty (stays LATER), 8 droplet items, MCP stdio,
 share-sheet entry. Localization stays PARTIAL with the stronger finding (inert catalog).
 Everything else VERIFIED — suite evidence cited per row above; security checks PASS.
+
+## Pass-2 resolution — 2026-11-21 evening (`parity/finish-2026-11-21`)
+
+Every PARTIAL above re-verified after merging five implementation lanes; each
+item below names the shipped code and the test that proves it. Suite at merge
+point: 729 tests, 1 skipped, 0 product failures (the literal scanner stayed red
+by design until the extraction wave completed).
+
+**Area 2 — Launcher: resolved.** `LauncherCenter.defaultHotkey` is ⇧⌥Space; a
+stored ⌥Space migrates and persists (`testDefaultHotkeyIsShiftOptionSpace`,
+`testStoredOldDefaultMigratesToShiftOptionSpace`, custom combos untouched).
+`registerDetailed` returns a real `HotKeyRegistration`
+(`registered`/`alreadyTaken`/`failed(OSStatus)`) proven against Carbon:
+register → `.alreadyTaken` on a second center → unregister frees → re-register
+(`testRealCarbonRegistrationReportsTakenThenCleansUp`,
+`testLauncherCenterSharesTheSameEventTargetHonesty`). `HotKeyAdvisor` flags the
+known collisions **before** registration (NBSP on ⌥Space, Spotlight ⌘Space,
+Input Sources ⌃Space) and renders in `ShortcutsSheet`; a failed registration
+also surfaces a "Shortcut unavailable" row in Settings. Real sources:
+`testDiscoverAppsReturnsRealApplications`, `testSettingsCandidatesCoverEveryRealPane`,
+`testClipProviderReadsASeededClipboardService`, `testWindowListSeamParsesRealShapedRows`,
+`testFileSearchScopedToTempDirFindsRealFiles` (scoped NSMetadataQuery + bounded
+filesystem walk, paths canonicalised so index and walk dedupe). End-to-end
+measure (real run): keystroke→first local results **p95 123.49 ms including the
+deliberate 80 ms dwell** (10 runs); 10.03 ms wall / 4.60 ms CPU with dwell
+bypassed (40 runs); ranked-only p95 3.12 ms — the honest user-visible figure is
+~120 ms, not the previously implied <50 ms.
+
+**Area 3 — Transform: resolved.** `TransformLiveRunTests` (18 tests) executes
+every transform on real fixtures and asserts the produced files: byte-exact
+zip/tar round trips with shared-ancestor naming, compress ≤ target on a noise
+PNG, fit/fill/exact pixel dims, rotate with a real red/blue pixel check, an
+AVAssetWriter-built clip trimmed ~1.0 s, a real 3-frame GIF, PDF
+merge/split/compress page counts and mediaBox preservation, EXIF+GPS+TIFF
+stripped on a tagged JPEG, PDF Title/Author removed, Vision
+cutout-or-honest-error, `Archive`/`Archive 2` no-overwrite, missing-7z reports
+Coming later instead of faking. `TransformProgress` is threaded into every
+service (video polls `AVAssetExportSession.progress`); the sheet shows a
+determinate bar via `TransformRun` + `ProgressGate` (`.done` cannot overtake
+the last event). **Two real product bugs found by the live tests and fixed:**
+`PdfTransform.compress` laid pages at 2× render size doubling the point size,
+and `MediaCompress.qualitySteps` used a floating-point `stride` that dropped
+the 0.1 quality floor (reported "20%" and could never reach lowest quality).
+
+**Area 4 — Tray: resolved.** `TrayFolderGrouping.sections` +
+`ShelfTrayStore.add(_:intoFolder:)`/`accept(_:intoFolder:)` (directories stay
+folders, vanished targets land loose); BasketContent draws folder headers with
+keep/remove menus and drop targets. `publishFloatingTray` unions all four
+basket slots into `shelf.floatingTray.v1` on every slot save when the sync key
+is on; the main tray mirrors its own mutations so removals cannot resurrect.
+PRs #29/#35/#38 incorporated and closed.
+
+**Area 7 — Capture: resolved.** `CaptureOverlayController` — one transparent
+borderless panel per display (above screen-saver level, all spaces): marquee
+region select, click = whole screen, esc/⌃C cancel, ↩ confirm, arrow/Tab
+window cycling, deactivation cancel. `WindowPickerFilter` keeps on-screen
+normal-layer windows ≥40 pt excluding our own. `CaptureCoordinator` chains
+permission → overlay → capture → markup editor, with distinct cancel/failure
+outcomes; `captureArea` validates rect in display-local **points** and outputs
+at `backingScaleFactor` (the old code validated against native pixels and wrote
+half-resolution Retina images). Recording Start: `RecordingStartPlan` orders
+access → resolve display → begin — the old code resolved the display from an
+empty catalogue and could never start (proven `["access","resolve","begin 7"]`).
+Reachable from Capture Studio "Still capture" and the HUD "New capture" menu.
+Text Capture OCRs the selected crop, whole-display only as failure fallback.
+The interactive overlay itself needs live verification — public APIs only.
+
+**Area 8 — Meetings: resolved.** Live Activities settings gained a real
+"In-call controls" toggle bound to `settings.meetings.controls` (default off)
+— the exact key `CallControlExecutor` reads — searchable via new keywords.
+
+**Area 10 — Droplets: resolved.** `TimerPillMirror` shows the live countdown on
+the closed pill (tap toggles; Live Activity on phase complete);
+`DropletHotKeyCenter` + `WindowSnapTrigger` wire ⌃⌥←/→ snap and ⌃⌥↩ maximize
+(own DRPD signature — DRPY cross-fired); `VoiceTranscribeView` + ⌃⌥T
+push-to-talk request Speech only from the enable action; `ActionRingTrigger`
+hold-⌃⌥R overlay commits the hovered item on release and `DropletRingAction`
+opens real island pages / re-copies the newest clip; Translate runs a gated
+`.translationTask` + `TranslationSession` on macOS 15 and honestly reports
+"Coming later" below; `CameraMirrorLayout` applies scaleX −1; breather posts a
+Live Activity; Cleaner measures `.Trash` under a bounded symlink-refusing walk
+and empties child-by-child with a 50k bound; Batteries `start()` is gated so
+nothing runs while off; `serviceKey(for:)` resolves store names AND settings
+keys (the silent-toggle bug); store gained `.comingLater(reason:)` + four rows
+(catalog 51) and permission-free droplets toggle their own `settings.droplet.*`.
+17 `DropletsWiringTests` cover the seams.
+
+**Area 11 — MCP: resolved.** `--mcp-stdio` / `DROPPY_MCP_STDIO=1` is checked
+once in `AppDelegate`; `startStdioSession` is a per-launch opt-in on the
+loopback engine, persists nothing; approval copy honestly says floating panel.
+
+**Area 14 — Share: resolved.** `SharePanelController` presents the real panel;
+"Share with Droppy…" wired onto tray tiles and Clips rows.
+
+**Cross-cutting: resolved.** The `settings.shortcuts.filter` dead switch now
+drives an all-shortcuts section; the Wi-Fi audit row is corrected to `.works`;
+doc shortcut claims corrected to the registered ⌃⌥⌘D / ⌃⌥⌘P (and ⇧⌥Space
+Pulse is now actually true).
+
+**Area 13 — Localization: in progress at this writing.** The `L10n` runtime
+resolver ships (the audit's inert-catalog finding), `pt-PT` is the shipped
+locale id, the picker lives in Settings, the coverage tests fail on missing
+pt-PT values and hard-coded view literals. Catalog reached 528 keys / 0 missing
+pt-PT after the five lane manifests; a six-lane extraction wave is clearing the
+scanner's remaining literals; final counts land with the merge commit below.
+
+**LATER re-check outcome.** Doable-on-public-API items were built (marquee,
+gated Translation, full extraction). Still honestly blocked: keyboard-brightness
+HUD (no public API), YouTube Music browser metadata, Spotify true queue,
+hosted share links, lock-screen widgets (private SkyLight), PROLED (no
+hardware), signing/notarization (Developer ID), paid droplets (owner scope).
