@@ -37,7 +37,7 @@
 | Lead + 5 Hy4 Flash subagents (`opencode-go/hy4-flash-free`) | 2026-11-21 | All areas 1–14; see `docs/PARITY_PLAN_2026-11-21.md` | Commercial-parity program. Subagents write code+tests only in worktrees with disjoint files; lead reviews, builds/tests sequentially, commits, opens one PR per area, installs every 3 areas. Board updated after each merge. |
 | Devin (lead, T3 thread) + 5 Hy4 Flash delegates | 2026-11-21 22:58 | `docs/quality/**`, `docs/PARITY_PLAN_2026-11-21.md`, `Resources/Localizable.xcstrings`, `Services/Droplets/TextCapture.swift` + capture views, i18n extraction across `Views/**`/`Services/**` (delegates own disjoint lists), `scripts/`, `/Applications/Droppy Local.app` | Post-parity pass: verify 14 areas, finish localization pt-PT + marquee, perf regression check, re-ship release. Delegates write in worktrees; lead merges, runs all builds/tests, installs. |
 | Devin (pass 6, worktree `/Users/ops/droppy-pass6`) | 2026-11-22 13:50 | `Sources/DroppyApp/Services/Notes/NotesDatabase.swift`, `Sources/DroppyApp/Services/Transform/ArchiveService.swift`, matching files under `Tests/DroppyAppTests/`, `docs/pass6-nov22.md`, `CHANGELOG.md`, `.agents/board.md` | Pass 6 daily-use regression on the pass 5 tree (branch `pass6/plan-2026-11-22`): baseline re-verified 784/1/0 debug+release, island committed p95 A/B'd vs pass-2 baseline (host noise, not a real regression), hunt in Pulse/Clips/Notes/Homework/Capture/Transform/media/settings-transfer/island-idle. Solo, no subagents. |
-| Devin (pass 11, worktree `/Users/ops/droppy-pass11`) | 2026-11-22 17:10 | files to be named per fix, `docs/pass11-nov22.md`, `docs/CHANGELOG.md`, `.agents/board.md` | Pass 11 daily-use regression on the pass 10 tree (branch `pass11/plan-2026-11-22`). Solo, no subagents. |
+| Devin (pass 11, worktree `/Users/ops/droppy-pass11`) | 2026-11-22 17:10 | `Sources/DroppyApp/Views/Shelf/TrayFileTile.swift`, `Tests/DroppyAppTests/FilePreviewTests.swift`, `docs/pass11-nov22.md`, `docs/CHANGELOG.md`, `.agents/board.md` | Pass 11 daily-use regression on the pass 10 tree (branch `pass11/plan-2026-11-22`). Solo, no subagents. Done — claim released. |
 
 ## Step 2 feature plan (2026-11-18, written before implementation)
 
@@ -51,6 +51,13 @@
 Each feature: its own branch off main, one PR, regression tests, lead-run debug+release suites. The dead/half-done-page item from the brief's example list was already satisfied on 2026-11-17 (Lock screen, Audio Control and Wi-Fi read "Coming later" with honest notices, verified again in this audit's walkthrough), so it is not repeated here.
 
 ## Handoff log
+
+### 2026-11-22 — Devin: pass 11 daily-use regression on the pass 10 tree (branch `pass11/plan-2026-11-22`, worktree `/Users/ops/droppy-pass11`)
+- Baseline re-verified: 791 tests, 1 skipped, 0 failures, zero warnings in debug AND release — matches pass 10 tip.
+- **1 defect fixed** (`db64de2`): `TrayDragSource.SourceView.mouseUp` (Clips/Basket file tiles) used `bounds.contains`, which excludes a rect's max-X/max-Y edges — a `mouseUp` on the tile's rightmost column or top pixel row silently did nothing. Now the pure `isClick` → shared inclusive `pointerHolds`. New test `testTileClickCountsReleasesOnTheRightAndTopEdges` proves which edges `CGRect.contains` misses (empirically: max-X/max-Y — differs from `NSMouseInRect`). Last `.contains` pointer test in the tree.
+- Swept clean: ClipboardService end-to-end, ScreenshotMonitorService, Clips/Homework/Notes/Today/Agents/Music pages, HomeworkBoard, NotesDatabase, DroppyStore, ShelfPanel/HomePage/TrayStore, BasketWindow, FloatingPlayerPanel, NotchCover, LazyContentPanel, droplet stack (calculator/breather/weather/emoji/text-capture/DropletHotKeyCenter/surface wiring), LauncherPanel/LauncherView/MenuBarPopupView.
+- Final suites: **792 tests, 1 skipped, 0 failures** debug AND release, zero warnings. Docs: `docs/pass11-nov22.md`, `docs/CHANGELOG.md` entry.
+- Left untouched: PRs #43–#57; `/Applications/Droppy Local.app` (pass-2 build). Tile edge fix is fixture-pinned — no real-pointer driving per owner rule. "Coming later" unchanged.
 
 ### 2026-11-22 — Devin: pass 10 extended daily-use hardening on the pass 9 tree (branch `pass10/plan-2026-11-22`, worktree `/Users/ops/droppy-pass10`)
 - Baseline re-verified: 790 tests, 1 skipped, 0 failures, zero warnings in debug AND release — matches pass 9. pt-PT catalog 1526 keys, 0 missing.

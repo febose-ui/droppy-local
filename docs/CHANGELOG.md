@@ -1,5 +1,15 @@
 # Release notes
 
+## 2026-11-22 — pass 11: daily-use regression on the pass 10 tree
+
+A solo regression pass on `pass10/plan-2026-11-22` (branch `pass11/plan-2026-11-22`): baseline re-verified, one pointer-edge defect fixed with a regression test, and the largest not-yet-read daily-use surfaces swept clean.
+
+- **File-tile clicks died on the right and top edges**: the Clips/Basket drag surface (`TrayDragSource.SourceView`) checked a release with `bounds.contains`, which excludes a rect's max-X/max-Y edges — a `mouseUp` on the tile's rightmost column or top pixel row silently did nothing. The click check now shares the inclusive `pointerHolds`, exposed as a pure `isClick` pinned by a new test that also proves which edges `CGRect.contains` actually misses (verified empirically — it differs from `NSMouseInRect`). This was the last `.contains` pointer test in the tree.
+
+Areas swept clean: ClipboardService end-to-end, ScreenshotMonitorService, the Clips/Homework/Notes/Today/Agents/Music island pages, HomeworkBoard, NotesDatabase, DroppyStore, ShelfPanel/HomePage/TrayStore, BasketWindow, FloatingPlayerPanel, NotchCover, LazyContentPanel, the droplet stack (calculator/breather/weather/emoji/text-capture/hot-key center/surface wiring), and the Pulse launcher panel + view.
+
+Verification: **792 tests, 1 skipped, 0 failures** in debug and release, zero warnings. Full writeup in `docs/pass11-nov22.md`.
+
 ## 2026-11-22 — pass 10: extended daily-use hardening on the pass 9 tree
 
 A solo marathon pass on `pass9/plan-2026-11-22` (branch `pass10/plan-2026-11-22`): baseline re-verified, one pointer-edge defect class finished off with a regression test, a live scratch-bundle smoke, and the remaining daily-use surfaces swept clean.
