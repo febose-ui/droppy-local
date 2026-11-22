@@ -310,3 +310,25 @@ Batch 12 — Phase 5b: `command_center.rs`, `textcapture.rs`:
   grouping (rolling anchor, top→bottom then left→right), space collapse,
   `cleaned_text` drops consecutive duplicate lines.
 Coverage: 161 tests green (+12), fmt + clippy -D warnings clean.
+
+Batch 13 — Phase 6a: `l10n.rs`, `mcp.rs`:
+- `L10n`: `Catalog::from_xcstrings` (`strings.*.localizations.*.stringUnit
+  .value`), `s` (locale → pt-prefix compat → en → key, never blank),
+  `normalize` (pt*→pt-PT), `resolve_locale` (override→stored→preferred
+  →en), picker locales. Live test reads the shipped catalog: ≥1,526 keys,
+  zero missing pt-PT.
+- `MCPProtocol`: 64KiB cap, strict top-level keys (sorted-first extra),
+  jsonrpc "2.0", integer id (integral floats count), method set,
+  non-empty token, object params; `parse_tool_call`; sorted-key encode
+  with `id: null` on decode errors; `constant_time_equal`.
+- `MCPArguments`: string/optional_string length caps, absolute-paths-only
+  `paths`, numeric `seconds` 1…86400.
+- `MCPToolRegistry`: all 8 descriptors verbatim; writes are exactly
+  tray.add/clipboard.copy/timer.start/timer.stop; `list_payload`.
+- `MCPEngine.handle`: decode→constant-time token → initialize/tools/
+  call dispatch, unknown-tool failure result, write gate (no approval
+  callback ⇒ refused), provider seam, -32001/-32600/-32601 codes.
+- `IntegrationTimerStore`: injected clock, prune-on-read, soonest-first,
+  blank label → "Timer", stop-idempotence; `IntegrationSettings` off by
+  default; `IntegrationServiceConfiguration` constants.
+Coverage: 177 tests green (+16), fmt + clippy -D warnings clean.
