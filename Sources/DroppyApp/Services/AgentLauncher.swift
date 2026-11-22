@@ -14,7 +14,7 @@ enum AgentLauncher {
         case .opencode: ["OpenCode.app"]
         case .antigravity: ["Antigravity.app"]
         // Terminal CLIs: their terminal is found from the process instead.
-        case .gemini, .copilot: []
+        case .gemini, .copilot, .devin: []
         }
         return names.flatMap { ["/Applications/" + $0, AppRuntime.home.appendingPathComponent("Applications/" + $0).path] }
     }

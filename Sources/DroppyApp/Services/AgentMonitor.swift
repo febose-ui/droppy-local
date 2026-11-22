@@ -13,9 +13,10 @@ struct AgentSession: Identifiable, Equatable, Sendable {
         case copilot = "Copilot CLI"
         case opencode = "OpenCode"
         case antigravity = "Antigravity"
+        case devin = "Devin"
 
         /// Seen from outside only: no hook, so no approve or steer.
-        var isObserveOnly: Bool { [.gemini, .cursor, .copilot, .opencode, .antigravity].contains(self) }
+        var isObserveOnly: Bool { [.gemini, .cursor, .copilot, .opencode, .antigravity, .devin].contains(self) }
 
         var idPrefix: String {
             switch self {
@@ -28,6 +29,7 @@ struct AgentSession: Identifiable, Equatable, Sendable {
             case .copilot: "copilot"
             case .opencode: "opencode"
             case .antigravity: "antigravity"
+            case .devin: "devin"
             }
         }
     }
@@ -287,8 +289,7 @@ actor AgentActivityReader {
         if !AppRuntime.isIsolated, home == AppRuntime.home, !tools.isDisjoint(with: [.gemini, .cursor, .copilot]) {
             observed = processScanner.sessions(from: ProcessAgentScanner.liveProcesses(), now: now, tools: tools)
         }
-        let stores = (tools.contains(.opencode) ? storeSessions(.opencode, now: now) : [])
-            + (tools.contains(.antigravity) ? storeSessions(.antigravity, now: now) : [])
+        let stores = Self.storeProviders.keys.filter(tools.contains).flatMap { storeSessions($0, now: now) }
         let hidden = LapPrivacy.hiddenFolders()
         return Self.uniqueSessions(observed + stores + (tools.contains(.claude) ? claudeSessions() : []) + (tools.contains(.codex) ? codexSessions(now: now) : []) + (tools.contains(.t3) ? t3Sessions(now: now) : []) + grok).filter { session in session.repoPath.map { !LapPrivacy.isHidden($0, hidden: hidden) } ?? true }.sorted {
             if $0.isWorking != $1.isWorking { return $0.isWorking }
@@ -297,22 +298,55 @@ actor AgentActivityReader {
         }
     }
 
-    /// OpenCode and Antigravity keep their sessions in SQLite. Re-read only when
-    /// the file (or its WAL) changes, or after a minute so "done" can expire.
+    /// A provider that keeps its sessions in SQLite. Recognising a new one is
+    /// an `AgentSession.Tool` case, an entry here, a visibility key, an id
+    /// prefix and an icon — nothing else in the monitor needs to know.
+    private struct StoreProvider {
+        let database: (_ home: URL) -> URL
+        /// How long a "working" mark may go stale before the session counts as
+        /// quiet; also widens the query horizon so an open turn isn't missed.
+        let staleAfter: TimeInterval
+        let query: (_ since: Date) -> String
+        let sessions: (_ rows: [[String: Any]], _ now: Date, _ doneFor: TimeInterval, _ home: URL, _ isAlive: @Sendable (Int32) -> Bool) -> [AgentSession]
+    }
+
+    private static let storeProviders: [AgentSession.Tool: StoreProvider] = [
+        .opencode: StoreProvider(
+            database: OpenCodeReader.database,
+            staleAfter: OpenCodeReader.staleAfter,
+            query: OpenCodeReader.query,
+            sessions: { rows, now, doneFor, _, _ in OpenCodeReader.sessions(rows: rows, now: now, doneFor: doneFor) }),
+        .antigravity: StoreProvider(
+            database: AntigravityReader.database,
+            staleAfter: AntigravityReader.staleAfter,
+            query: AntigravityReader.query,
+            sessions: { rows, now, doneFor, _, _ in AntigravityReader.sessions(rows: rows, now: now, doneFor: doneFor) }),
+        .devin: StoreProvider(
+            database: DevinAgentReader.database,
+            // Lock pids and live rows are hard signals; no stale timeout.
+            staleAfter: 15 * 60,
+            query: DevinAgentReader.query,
+            sessions: { rows, now, doneFor, home, isAlive in
+                DevinAgentReader.sessions(rows: rows, now: now, doneFor: doneFor, home: home, isAlive: isAlive)
+            }),
+    ]
+
+    /// Re-read only when the store's file (or its WAL) changes, or after a
+    /// minute so "done" can expire.
     private func storeSessions(_ tool: AgentSession.Tool, now: Date) -> [AgentSession] {
-        let database = tool == .opencode ? OpenCodeReader.database(home: home) : AntigravityReader.database(home: home)
+        guard let provider = Self.storeProviders[tool] else { return [] }
+        let database = provider.database(home)
         guard let stamp = SQLiteJSON.stamp(database) else { return [] }
-        let since = now.addingTimeInterval(-max(Self.codexQuietLimit, OpenCodeReader.staleAfter, AntigravityReader.staleAfter))
+        let horizon = Self.storeProviders.values.reduce(Self.codexQuietLimit) { max($0, $1.staleAfter) }
+        let since = now.addingTimeInterval(-horizon)
         let rows: [[String: Any]]
         if let cached = storeCache[tool], cached.stamp == stamp, now.timeIntervalSince(cached.readAt) < 60 {
             rows = cached.rows
         } else {
-            rows = SQLiteJSON.rows(database, tool == .opencode ? OpenCodeReader.query(since: since) : AntigravityReader.query(since: since))
+            rows = SQLiteJSON.rows(database, provider.query(since))
             storeCache[tool] = (stamp, rows, now)
         }
-        return tool == .opencode
-            ? OpenCodeReader.sessions(rows: rows, now: now, doneFor: Self.codexQuietLimit)
-            : AntigravityReader.sessions(rows: rows, now: now, doneFor: Self.codexQuietLimit)
+        return provider.sessions(rows, now, Self.codexQuietLimit, home, isAlive)
     }
 
     /// A T3 run and its provider rollout are one logical agent. Only dedupe
@@ -721,6 +755,7 @@ actor AgentActivityReader {
         if lower.hasPrefix("codex") { return .codex }
         if lower.hasPrefix("opencode") { return .opencode }
         if lower.hasPrefix("antigravity") { return .antigravity }
+        if lower.hasPrefix("devin") { return .devin }
         if lower.hasPrefix("gemini") { return .gemini }
         if lower.hasPrefix("cursor") { return .cursor }
         return nil

@@ -12,6 +12,7 @@ enum AgentVisibility {
         case .copilot: "settings.agents.show.copilot"
         case .opencode: "settings.agents.show.opencode"
         case .antigravity: "settings.agents.show.antigravity"
+        case .devin: "settings.agents.show.devin"
         }
     }
 
