@@ -129,12 +129,33 @@ Batch 7 — stall detection + file actions (`runloop.rs`, `fileactions.rs`):
   overwrite numbering, movie→mp4/audio→m4a preset pins, the
   convert/OCR announcement tables, `DropLoadSlots` start-order collect.
 
-Still queued in the loop: `WindowList`, `ImageDownsampler`,
-`NowPlayingService` + `MediaScriptRunner` (consent-gated), `ClipboardSync`,
-`LaunchAtLoginService`, `LiveActivityCenter`, `NotchCover`,
-`IslandMenuTracking`, `SystemStatsService`, `ScreenshotMonitorService`
-(window filter done, monitor loop open), Settings window shells, then the
-Phase-7/8 AppKit surfaces per the table below.
+Batch 8 — sync + small services (`clipsync.rs`, `mediascript.rs`,
+`windowlist.rs`, `launch_at_login.rs`, `capture.rs` additions):
+- `clipsync` — all four prefs keys verbatim (the deliberately-new
+  `icloudSync` enabled key; the stale `settings.clipboard.sync` key
+  never enables), `machineID` mint/validate (`uuid_parse`'s 32-hex
+  unhyphenated form too), `shareable` all|code/text caps at 200,
+  `identity` in unix-ms so `seen`/`merged` stay compatible with values
+  a Swift build already wrote, `readOthers` seen-shrink semantics,
+  `finishMerge` write-only-on-change, apply/write/merge gates, the
+  iCloud-write failure string, wire keeps ref-date seconds like
+  `JSONEncoder`.
+- `mediascript` — `wrapped` envelope + `decode` (−1743/−1744 →
+  denied, malformed envelope falls through to success), real
+  `osascript` run with the 8 s kill.
+- `windowlist` — layer-0 + named-window filter; `MenuTracker` set.
+- `launch_at_login` — support gate + register/unregister transition.
+- `capture.rs` — `ScreenshotMonitor` state machine: triggerHUD's
+  generation bump, the hover/extract dismiss reschedule (didSet has no
+  edge — every set-to-false reschedules), pasteboard/pin content pick,
+  annotation notice + card fields, extraction generation guards,
+  check-generation + last-shown dedupe, `screenshotFolder` pref chain,
+  ImageDownsampler pixel budget.
+
+Still queued in the loop: `NowPlayingService` (624 lines),
+`LiveActivityCenter`, `NotchCover`, `SystemStatsService`,
+Settings window shells, then the Phase-7/8 AppKit surfaces per the
+table below.
 - `standardizingPath` covers `~` + trailing slash, not symlink resolution.
 - `hiddenFolders` is read by the bin via `defaults` once per run; the monitor
   in-app would read the plist directly.

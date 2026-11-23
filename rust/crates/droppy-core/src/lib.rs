@@ -14,6 +14,7 @@ pub mod basket;
 pub mod board;
 pub mod capture;
 pub mod clips;
+pub mod clipsync;
 pub mod command_center;
 pub mod devin;
 pub mod droplets;
@@ -26,8 +27,10 @@ pub mod homework;
 pub mod importers;
 pub mod l10n;
 pub mod lapboard;
+pub mod launch_at_login;
 pub mod launcher;
 pub mod mcp;
+pub mod mediascript;
 pub mod meetings;
 pub mod model;
 pub mod napgate;
@@ -51,6 +54,7 @@ pub mod text;
 pub mod textcapture;
 pub mod tray;
 pub mod url_router;
+pub mod windowlist;
 
 pub use model::{AgentSession, ReplayKind, ReplayStep, Tool};
 
