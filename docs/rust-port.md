@@ -91,14 +91,33 @@ Batch 3 — `tray.rs` (`ShelfTrayStore`, 556-line Swift → pure core):
   `DroppyHaptics.drop()`, `ValidationRecorder`, `ObservableObject`
   publishing.
 
-Still queued in the loop: `MCPLoopbackListener`/`MCPApprovalController`
-(loopback bind, per-launch token, client/byte caps — engine done),
-`MainThreadWatchdog` tick decision, `ShortcutCenter`/`HotKeyCenter` key
-tables, `FileActions`, `WindowList`, `ImageDownsampler`, `NowPlayingService`
-+ `MediaScriptRunner` (consent-gated), `ClipboardSync`, `LaunchAtLoginService`,
-`LiveActivityCenter`, `NotchCover`, `IslandMenuTracking`, `SystemStatsService`,
-`ScreenshotMonitorService` (window filter done, monitor loop open), Settings
-window shells, then the Phase-7/8 AppKit surfaces per the table below.
+Batch 6 — the MCP transport + server layer (`mcp.rs` tail):
+- `McpLoopbackListener` — real sockets: libc `socket`/`SO_REUSEADDR`/
+  `bind`/`listen(16)`/`getsockname` on 127.0.0.1 ephemeral, blocking accept
+  drained per connection, 8-client cap via CAS (over-cap = accepted then
+  closed), one request per connection (read to newline/EOF/64KiB, EINTR
+  retries), reply + '\n' via `write_all`. `stop()` pokes a throwaway
+  connection so the blocking accept wakes; `start()` is idempotent.
+- `McpStdioTransport` — newline framing over injected `Read`/`Write`
+  (`start_fds` dups real fds so 0/1 are never closed), requests concurrent,
+  all replies through one channel-fed writer = the `writeQueue` contract.
+  The >64KiB mid-line reset keeps the Swift quirk: the tail still
+  dispatches at the next newline (pinned by test).
+- `McpApprovalGate` — `ask` denies the pending request before installing
+  the new one; `finish` fires once. Panel stays an AppKit seam.
+- `McpServer` — enabled seam, fresh 64-hex token + engine + bind per
+  `run()`, status strings verbatim, `stdio_requested` /
+  `should_stop_on_pane_appear` pure, stdio session bypasses the Settings
+  switch like `run()` does (its own opt-in). `on_write_approval` moved to
+  `Arc` so every rebuilt engine shares it.
+
+Still queued in the loop: `MainThreadWatchdog`/`MainRunLoopMonitor` tick
+decision, `FileActions`, `WindowList`, `ImageDownsampler`,
+`NowPlayingService` + `MediaScriptRunner` (consent-gated), `ClipboardSync`,
+`LaunchAtLoginService`, `LiveActivityCenter`, `NotchCover`,
+`IslandMenuTracking`, `SystemStatsService`, `ScreenshotMonitorService`
+(window filter done, monitor loop open), Settings window shells, then the
+Phase-7/8 AppKit surfaces per the table below.
 - `standardizingPath` covers `~` + trailing slash, not symlink resolution.
 - `hiddenFolders` is read by the bin via `defaults` once per run; the monitor
   in-app would read the plist directly.

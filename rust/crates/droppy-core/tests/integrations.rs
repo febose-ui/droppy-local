@@ -142,12 +142,12 @@ fn tool_registry_separates_reads_from_writes() {
 }
 
 struct FakeProvider {
-    calls: std::cell::RefCell<Vec<String>>,
+    calls: std::sync::Mutex<Vec<String>>,
 }
 
 impl McpToolProvider for FakeProvider {
     fn perform(&self, name: &str, _args: &Map<String, Value>) -> Result<Value, String> {
-        self.calls.borrow_mut().push(name.to_string());
+        self.calls.lock().unwrap().push(name.to_string());
         Ok(result_text(&format!("ran {name}")))
     }
 }
@@ -173,7 +173,7 @@ fn read_tools_work_without_any_approval_callback() {
     );
     let reply = call(&engine, "timer.status", json!({}), "secret");
     assert_eq!(reply["result"]["isError"], false);
-    assert_eq!(*engine.provider().calls.borrow(), ["timer.status"]);
+    assert_eq!(*engine.provider().calls.lock().unwrap(), ["timer.status"]);
 }
 
 #[test]
@@ -184,7 +184,7 @@ fn denied_approval_prevents_the_write() {
             calls: vec![].into(),
         },
     );
-    engine.configure_approval(Some(Box::new(|| false)));
+    engine.configure_approval(Some(std::sync::Arc::new(|| false)));
     let reply = call(
         &engine,
         "tray.add",
@@ -192,7 +192,7 @@ fn denied_approval_prevents_the_write() {
         "secret",
     );
     assert_eq!(reply["result"]["isError"], true);
-    assert!(engine.provider().calls.borrow().is_empty());
+    assert!(engine.provider().calls.lock().unwrap().is_empty());
 }
 
 #[test]
@@ -203,10 +203,10 @@ fn approved_write_runs() {
             calls: vec![].into(),
         },
     );
-    engine.configure_approval(Some(Box::new(|| true)));
+    engine.configure_approval(Some(std::sync::Arc::new(|| true)));
     let reply = call(&engine, "timer.start", json!({ "seconds": 60 }), "secret");
     assert_eq!(reply["result"]["isError"], false);
-    assert_eq!(*engine.provider().calls.borrow(), ["timer.start"]);
+    assert_eq!(*engine.provider().calls.lock().unwrap(), ["timer.start"]);
 }
 
 #[test]
@@ -217,10 +217,10 @@ fn wrong_token_is_rejected_before_any_tool_runs() {
             calls: vec![].into(),
         },
     );
-    engine.configure_approval(Some(Box::new(|| true)));
+    engine.configure_approval(Some(std::sync::Arc::new(|| true)));
     let reply = call(&engine, "timer.start", json!({ "seconds": 60 }), "wrong");
     assert_eq!(reply["error"]["code"], json!(-32_001));
-    assert!(engine.provider().calls.borrow().is_empty());
+    assert!(engine.provider().calls.lock().unwrap().is_empty());
 }
 
 #[test]
@@ -352,4 +352,417 @@ fn shipped_catalog_is_complete_for_pt_pt() {
         missing.len(),
         &missing[..missing.len().min(5)]
     );
+}
+
+// MARK: - MCPLoopbackListener / MCPStdioTransport / MCPServer
+
+use std::io::{Read, Write};
+use std::net::TcpStream;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+fn wait_until(deadline_ms: u64, mut condition: impl FnMut() -> bool) -> bool {
+    let deadline = Instant::now() + Duration::from_millis(deadline_ms);
+    while Instant::now() < deadline {
+        if condition() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    condition()
+}
+
+/// Connect, send raw bytes, half-close, read the reply line.
+fn exchange(port: u16, bytes: &[u8]) -> Vec<u8> {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    stream.write_all(bytes).unwrap();
+    stream
+        .shutdown(std::net::Shutdown::Write)
+        .unwrap();
+    let mut reply = Vec::new();
+    let mut buf = [0u8; 4096];
+    loop {
+        match stream.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => {
+                reply.extend_from_slice(&buf[..n]);
+                if reply.contains(&b'\n') {
+                    break;
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => panic!("read failed: {e}"),
+        }
+    }
+    reply
+}
+
+type LineHandler = Arc<dyn Fn(&[u8]) -> Vec<u8> + Send + Sync>;
+
+fn live_engine(token: &str) -> LineHandler {
+    let engine = Arc::new(McpEngine::new(
+        token,
+        FakeProvider {
+            calls: vec![].into(),
+        },
+    ));
+    Arc::new(move |data| engine.handle(data))
+}
+
+#[test]
+fn listener_binds_loopback_ephemeral_and_start_is_idempotent() {
+    let listener = McpLoopbackListener::new(Arc::new(|_| b"{}".to_vec()));
+    let port = listener.start().expect("binds");
+    assert!(port > 0);
+    assert_eq!(listener.port(), Some(port));
+    assert_eq!(listener.start(), Some(port), "second start keeps the port");
+    listener.stop();
+    assert_eq!(listener.port(), None);
+    assert_ne!(listener.start(), Some(0));
+}
+
+#[test]
+fn listener_serves_one_request_then_closes() {
+    let listener = McpLoopbackListener::new(live_engine("secret"));
+    let port = listener.start().unwrap();
+
+    let reply = exchange(
+        port,
+        &request("initialize", Some("secret"), 1, None),
+    );
+    let line_end = reply.iter().position(|&b| b == b'\n').unwrap();
+    let object: Value = serde_json::from_slice(&reply[..line_end]).unwrap();
+    assert_eq!(
+        object["result"]["serverInfo"]["name"],
+        json!("droppy-local")
+    );
+
+    // The second request on the same connection is never read — one per.
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    let first = request("initialize", Some("secret"), 2, None);
+    let second = request("initialize", Some("secret"), 3, None);
+    let mut both = first.clone();
+    both.push(b'\n');
+    both.extend_from_slice(&second);
+    both.push(b'\n');
+    stream.write_all(&both).unwrap();
+    let mut reply = Vec::new();
+    stream.read_to_end(&mut reply).unwrap();
+    let lines: Vec<_> = reply.split(|&b| b == b'\n').filter(|l| !l.is_empty()).collect();
+    assert_eq!(lines.len(), 1, "one request per connection");
+    let object: Value = serde_json::from_slice(lines[0]).unwrap();
+    assert_eq!(object["id"], json!(2), "the first line answered");
+}
+
+#[test]
+fn listener_wrong_token_and_oversize_get_error_replies() {
+    let listener = McpLoopbackListener::new(live_engine("secret"));
+    let port = listener.start().unwrap();
+
+    let reply = exchange(port, &request("tools/list", Some("wrong"), 9, None));
+    let object: Value = serde_json::from_slice(&reply[..reply.len() - 1]).unwrap();
+    assert_eq!(object["error"]["code"], json!(-32_001));
+
+    // >64KiB with no newline is still answered — as a TooLarge error.
+    let mut oversized = vec![b' '; MAX_REQUEST_BYTES + 8];
+    oversized.extend_from_slice(b"\n");
+    let reply = exchange(port, &oversized);
+    let object: Value = serde_json::from_slice(&reply[..reply.len() - 1]).unwrap();
+    assert_eq!(
+        object["error"]["message"],
+        json!("Request is too large.")
+    );
+}
+
+#[test]
+fn listener_closes_clients_beyond_the_cap() {
+    let listener = McpLoopbackListener::new(Arc::new(|_| b"{}".to_vec()));
+    let port = listener.start().unwrap();
+
+    // Hold the cap's worth of half-open connections — serve blocks in read.
+    let held: Vec<TcpStream> = (0..8)
+        .map(|_| TcpStream::connect(("127.0.0.1", port)).unwrap())
+        .collect();
+    assert!(
+        wait_until(3_000, || listener.client_count() == 8),
+        "all eight admitted"
+    );
+
+    // The ninth is accepted by the kernel then closed at once — EOF, no reply.
+    let mut extra = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    extra
+        .set_read_timeout(Some(Duration::from_secs(3)))
+        .unwrap();
+    let mut buf = [0u8; 16];
+    let n = extra.read(&mut buf).unwrap();
+    assert_eq!(n, 0, "over-cap client is closed without a reply");
+    assert_eq!(listener.client_count(), 8);
+
+    drop(held);
+    assert!(
+        wait_until(3_000, || listener.client_count() == 0),
+        "released clients decrement"
+    );
+    let reply = exchange(port, &request("initialize", Some("t"), 1, None));
+    assert!(!reply.is_empty(), "a freed slot serves again");
+}
+
+#[test]
+fn stdio_transport_answers_each_line_once() {
+    let input = {
+        let mut bytes = request("initialize", Some("secret"), 1, None);
+        bytes.push(b'\n');
+        bytes.extend_from_slice(&request("tools/list", Some("secret"), 2, None));
+        bytes.push(b'\n');
+        bytes
+    };
+    let output = SharedBuf::default();
+    let mut transport =
+        McpStdioTransport::start(std::io::Cursor::new(input), output.clone(), live_engine("secret"));
+    transport.join();
+
+    assert_eq!(transport.writes_completed(), 2);
+    assert_eq!(transport.write_errors(), 0);
+    let raw = output.contents();
+    let lines: Vec<&[u8]> = raw
+        .split(|&b| b == b'\n')
+        .filter(|l| !l.is_empty())
+        .collect();
+    assert_eq!(lines.len(), 2);
+    let mut ids: Vec<i64> = lines
+        .iter()
+        .map(|l| serde_json::from_slice::<Value>(l).unwrap()["id"].as_i64().unwrap())
+        .collect();
+    ids.sort();
+    assert_eq!(ids, [1, 2], "both requests answered exactly once");
+}
+
+#[test]
+fn stdio_transport_oversized_tail_dispatches_and_write_failures_count() {
+    // A line crossing the cap resets; its tail still dispatches at the newline
+    // — the Swift quirk, pinned so it can't drift.
+    let mut input = vec![b'a'; MAX_REQUEST_BYTES + 16];
+    input.push(b'\n');
+    let output = SharedBuf::default();
+    let mut transport =
+        McpStdioTransport::start(std::io::Cursor::new(input), output.clone(), live_engine("s"));
+    transport.join();
+    let raw = output.contents();
+    assert_eq!(transport.writes_completed(), 1);
+    let object: Value = serde_json::from_slice(&raw[..raw.len() - 1]).unwrap();
+    assert_eq!(
+        object["error"]["message"],
+        json!("Request is not a JSON object."),
+        "the leftover tail is not valid JSON"
+    );
+
+    // Write failures are counted, not silent.
+    let mut transport = McpStdioTransport::start(
+        std::io::Cursor::new({
+            let mut b = request("initialize", Some("s"), 1, None);
+            b.push(b'\n');
+            b
+        }),
+        FailingWriter,
+        live_engine("s"),
+    );
+    transport.join();
+    assert_eq!(transport.write_errors(), 1);
+    assert_eq!(transport.writes_completed(), 0);
+}
+
+#[derive(Clone, Default)]
+struct SharedBuf(Arc<Mutex<Vec<u8>>>);
+
+impl SharedBuf {
+    fn contents(&self) -> Vec<u8> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+impl Write for SharedBuf {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+struct FailingWriter;
+
+impl Write for FailingWriter {
+    fn write(&mut self, _buf: &[u8]) -> std::io::Result<usize> {
+        Err(std::io::Error::new(std::io::ErrorKind::BrokenPipe, "closed"))
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Err(std::io::Error::new(std::io::ErrorKind::BrokenPipe, "closed"))
+    }
+}
+
+// MARK: - MCPApprovalController
+
+#[test]
+fn approval_gate_denies_a_replaced_request_and_fires_once() {
+    let decisions = Arc::new(Mutex::new(Vec::<bool>::new()));
+    let mut gate = McpApprovalGate::new();
+
+    let d = decisions.clone();
+    gate.ask("first", move |allowed| d.lock().unwrap().push(allowed));
+    assert_eq!(gate.pending(), Some("first"));
+
+    // A second request denies the first before installing itself.
+    let d = decisions.clone();
+    gate.ask("second", move |allowed| d.lock().unwrap().push(allowed));
+    assert_eq!(*decisions.lock().unwrap(), [false]);
+    assert_eq!(gate.pending(), Some("second"));
+
+    gate.finish(true);
+    assert_eq!(*decisions.lock().unwrap(), [false, true]);
+    assert_eq!(gate.pending(), None);
+
+    // A second finish is a no-op — the completion fired exactly once.
+    gate.finish(false);
+    assert_eq!(decisions.lock().unwrap().len(), 2);
+}
+
+// MARK: - MCPServer
+
+#[test]
+fn server_start_gates_on_the_switch_and_reports_status() {
+    let enabled = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let flag = enabled.clone();
+    let mut server = McpServer::new(
+        FakeProvider {
+            calls: vec![].into(),
+        },
+        move || flag.load(Ordering::SeqCst),
+    );
+
+    assert!(!server.start());
+    assert_eq!(
+        server.status_message(),
+        Some("The local MCP server is switched off.")
+    );
+    assert!(!server.is_running());
+    server.start_if_enabled();
+    assert!(!server.is_running());
+
+    enabled.store(true, Ordering::SeqCst);
+    assert!(server.start(), "binds an ephemeral loopback port");
+    let port = server.port().unwrap();
+    let token = server.token().unwrap().to_string();
+    assert_eq!(token.len(), 64, "32 bytes rendered hex");
+    assert!(token.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+    assert_eq!(
+        server.status_message(),
+        Some(format!("Listening on 127.0.0.1:{port}.").as_str())
+    );
+
+    // End to end: real socket, real engine.
+    let reply = exchange(port, &request("tools/list", Some(&token), 1, None));
+    let object: Value = serde_json::from_slice(&reply[..reply.len() - 1]).unwrap();
+    assert_eq!(object["result"]["isError"], json!(false));
+    let reply = exchange(port, &request("tools/list", Some("nope"), 2, None));
+    let object: Value = serde_json::from_slice(&reply[..reply.len() - 1]).unwrap();
+    assert_eq!(object["error"]["code"], json!(-32_001));
+
+    // Restart: new token, fresh bind.
+    server.stop();
+    assert!(!server.is_running());
+    assert_eq!(server.token(), None);
+    assert_eq!(server.port(), None);
+    assert!(server.start());
+    assert_ne!(server.token().unwrap(), token, "a fresh token per run");
+}
+
+#[test]
+fn stdio_session_is_its_own_opt_in() {
+    // The Settings switch stays off — an explicit stdio launch still runs.
+    let mut server = McpServer::new(
+        FakeProvider {
+            calls: vec![].into(),
+        },
+        || false,
+    );
+    let output = SharedBuf::default();
+    let input = std::io::Cursor::new({
+        let mut b = request("initialize", Some("unused"), 1, None);
+        b.push(b'\n');
+        b
+    });
+    // The session runs, but requests still need the launch token.
+    assert!(server.start_stdio_session(input, output.clone()));
+    assert!(server.is_stdio_session());
+    assert!(server.is_running());
+    assert!(wait_until(2_000, || !output.contents().is_empty()));
+    let raw = output.contents();
+    let object: Value = serde_json::from_slice(&raw[..raw.len() - 1]).unwrap();
+    assert_eq!(object["error"]["code"], json!(-32_001), "unknown token denied");
+
+    server.stop();
+    assert!(!server.is_stdio_session());
+    // Pane-appear semantics: a live stdio session is never torn down by the pane.
+    assert!(!McpServer::<FakeProvider>::should_stop_on_pane_appear(
+        false, true
+    ));
+    assert!(McpServer::<FakeProvider>::should_stop_on_pane_appear(
+        false, false
+    ));
+    assert!(!McpServer::<FakeProvider>::should_stop_on_pane_appear(
+        true, false
+    ));
+}
+
+#[test]
+fn stdio_requested_matches_argv_and_environment() {
+    let env = |pairs: &[(&str, &str)]| {
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect::<std::collections::HashMap<_, _>>()
+    };
+    let argv = |items: &[&str]| items.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+
+    assert!(McpServer::<FakeProvider>::stdio_requested(
+        &argv(&["droppy", "--mcp-stdio"]),
+        &env(&[])
+    ));
+    assert!(McpServer::<FakeProvider>::stdio_requested(
+        &argv(&["droppy"]),
+        &env(&[("DROPPY_MCP_STDIO", "1")])
+    ));
+    assert!(!McpServer::<FakeProvider>::stdio_requested(
+        &argv(&["droppy"]),
+        &env(&[("DROPPY_MCP_STDIO", "0")])
+    ));
+    assert!(!McpServer::<FakeProvider>::stdio_requested(
+        &argv(&["droppy"]),
+        &env(&[])
+    ));
+    // start_stdio refuses before the engine is running.
+    let mut server = McpServer::new(
+        FakeProvider {
+            calls: vec![].into(),
+        },
+        || false,
+    );
+    assert!(!server.start_stdio(std::io::Cursor::new(Vec::new()), SharedBuf::default()));
+}
+
+#[test]
+fn make_token_is_hex_and_unique_per_call() {
+    let a = make_token();
+    let b = make_token();
+    assert_eq!(a.len(), 64);
+    assert!(a.chars().all(|c| c.is_ascii_hexdigit()));
+    assert_ne!(a, b, "per-launch tokens differ");
 }
