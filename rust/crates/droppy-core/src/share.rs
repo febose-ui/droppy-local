@@ -232,6 +232,79 @@ pub fn local_zip_args(destination: &str, paths: &[String]) -> Vec<String> {
     args
 }
 
+// MARK: - ShareLinks
+
+/// `ShareProgress` — the honest stage line; nothing claims a link or a
+/// finished upload.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ShareProgress {
+    Validating,
+    Zipping,
+    Copying,
+    Finished(String),
+    Failed(String),
+}
+
+/// `ShareResult`.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ShareResult {
+    Success(String),
+    Failure(String),
+}
+
+impl ShareResult {
+    /// `archive`.
+    pub fn archive(&self) -> Option<&str> {
+        match self {
+            Self::Success(url) => Some(url),
+            _ => None,
+        }
+    }
+}
+
+/// `zipAndCopy`'s folder pick — the configured output folder, else the
+/// first accepted item's own folder, else the temp dir.
+pub fn zip_folder(settings_output: Option<&str>, first_accepted: Option<&str>) -> String {
+    if let Some(folder) = settings_output {
+        return folder.to_string();
+    }
+    if let Some(first) = first_accepted {
+        let trimmed = first.trim_end_matches('/');
+        if let Some(index) = trimmed.rfind('/') {
+            return if index == 0 {
+                "/".to_string()
+            } else {
+                trimmed[..index].to_string()
+            };
+        }
+    }
+    "/tmp".to_string()
+}
+
+/// `zipAndCopy`'s base name — the first item's stem, else the fallback.
+pub fn zip_base_name(first_accepted: Option<&str>) -> String {
+    first_accepted
+        .and_then(|path| {
+            std::path::Path::new(path)
+                .file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+        })
+        .unwrap_or_else(|| "Droppy Share".to_string())
+}
+
+/// `zipAndCopy`'s failure wrap.
+pub fn zip_failure_message(detail: &str) -> String {
+    format!("Couldn\u{2019}t make the zip: {detail}")
+}
+
+// MARK: - NearbyShare
+
+/// `NearbyShare` — the honest AirDrop half: an empty selection never
+/// produces a service. `can_perform` is the NSSharingService seam.
+pub fn nearby_share_available(urls_empty: bool, can_perform: bool) -> bool {
+    !urls_empty && can_perform
+}
+
 /// `OutputDeviceSupport` — one output device.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OutputDevice {

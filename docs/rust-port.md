@@ -249,6 +249,35 @@ Batch 10 — lyrics + share + transform (`lyrics.rs`, `share.rs`,
   `ExportProgress` fraction clamp + finished-on-completed.
 Coverage: 335 tests green (+53), fmt + clippy -D warnings clean.
 
+Batch 11 — meetings + tracked folders (`calls.rs`, `tracked.rs`,
+`share.rs` additions):
+- `calls` — the Meetings trio: `CallProvider` (4-name init, display
+  names, generic symbols), `CallControl` labels/symbols, `Keystroke`,
+  `CallCapabilitySet` (missing ⇒ provider-named unavailable,
+  `is_entirely_unavailable`), `classify_window` (native Zoom/Teams,
+  browser Meet/Teams title matches, `generic_title` app-name guard,
+  `display_title` browser-suffix drop), `detect_call` (native beats
+  browser, `control_target` prefers the running process name),
+  `call_capabilities` default keystroke maps (Zoom/Teams/Meet; Webex
+  and Unknown fully unavailable), `NOT_CONTROLLABLE`,
+  `applescript_quote`/`modifiers`/`keystroke_script` text verbatim,
+  `settings.meetings.controls` default-off, `CallPermission` URL
+  strings + labels, `script_result` (-1743/-25211 → denied),
+  `perform_plan` gate order (session → capability → enabled →
+  accessibility → script) + `script_outcome`.
+- `tracked` — `TrackedFolders`: `settings.general.trackedFoldersToTray`
+  key, `is_settled` (`~` locks, `.crdownload`/`.download`/`.part`),
+  dot-file listing filter, `apply_settings` diff, generation-guarded
+  `begin_watch`/`begin`/`cancel_failed_open`/`finish`, refresh
+  coalescing (`folder_changed` Started/Coalesced, dirty re-trigger),
+  sorted fresh paths + tray gate. `LocalAccount`: `localAccount.v1`
+  key, trim/1–80-char validation, verbatim error string.
+- `share` additions — `ShareProgress`/`ShareResult`, `zip_folder`
+  (settings → first item's folder → temp), `zip_base_name` (stem or
+  "Droppy Share"), the "Couldn't make the zip: …" wrap,
+  `nearby_share_available` (empty ⇒ no service).
+Coverage: 353 tests green (+18), fmt + clippy -D warnings clean.
+
 Still queued in the loop: Settings window shells,
 then the Phase-7/8 AppKit surfaces per the table below.
 - `standardizingPath` covers `~` + trailing slash, not symlink resolution.
