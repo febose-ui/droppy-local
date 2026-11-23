@@ -31,6 +31,7 @@ pub mod homework;
 pub mod importers;
 pub mod l10n;
 pub mod lapboard;
+pub mod laps;
 pub mod launch_at_login;
 pub mod launcher;
 pub mod liveact;

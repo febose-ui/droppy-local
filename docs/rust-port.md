@@ -310,6 +310,28 @@ Batch 12 — agent wire + handoffs + git (`agentwire.rs`, `agentgit.rs`,
   tty scripts.
 Coverage: 368 tests green (+15), fmt + clippy -D warnings clean.
 
+Batch 13 — lap building + export + privacy (`laps.rs`):
+- `LapBuilder` — `build_lap` (sorted events, 300 s working-gap cap,
+  prompts→step-ins, commit detection with `is_commit`/`commit_hash`,
+  since-commit file counts, `edited_paths` map, MAX_STEPS tail),
+  `first_line` (160+…), `user_text` injected-instruction filter,
+  `lap_title` (# / Task: strip, 90 cap), `codex_command`/`codex_repo`
+  picks, `window_has_real_event`, 2 MB line cap.
+- `LapPrivacy` — `privacy.hiddenFolders.v1` key, `is_hidden` with
+  standardized base + subpath match, `normalized_hidden` write shape.
+- `AwaySummary` — 10 min threshold, `headline`/`sentences` verbatim
+  ("N more ran.", deduped sorted waiting names, approval phrasing),
+  `lines_from_laps` (prompt/steered excluded), `away_make`/`away_merged`
+  sorted by (commits, steps, project), nil-only-when-truly-empty.
+- `ShareMask` — the 5 rules verbatim, `mask`, `mask_segments` (E000/
+  E001 sentinels, bullet-segment semantics), `preview_lines` (dedupe
+  + limit 3).
+- `LapExport` — `ExportTotals` (leverage nil when hands-on missing,
+  "—" texts, 10× rounding), `export_markdown` (Stats/Summary/Replay
+  levels, "Shipped:" line), `export_json` (commit_hashes/shipped/
+  steps gated by level, leverage rounded to 1 dp).
+Coverage: 385 tests green (+17), fmt + clippy -D warnings clean.
+
 Still queued in the loop: Settings window shells,
 then the Phase-7/8 AppKit surfaces per the table below.
 - `standardizingPath` covers `~` + trailing slash, not symlink resolution.
