@@ -7,7 +7,9 @@
 //! pass 17 stays — reads run on a thread scope; mapping order is unchanged.
 
 pub mod agenda;
+pub mod agentgit;
 pub mod agents;
+pub mod agentwire;
 pub mod audio;
 pub mod awake;
 pub mod basket;
@@ -23,6 +25,7 @@ pub mod emoji_data;
 pub mod encryption;
 pub mod fileactions;
 pub mod grok;
+pub mod handoffs;
 pub mod home_layout;
 pub mod homework;
 pub mod importers;

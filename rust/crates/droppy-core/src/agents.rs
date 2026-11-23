@@ -241,3 +241,123 @@ pub fn ancestor_chain(start: i32, ppid_of: impl Fn(i32) -> Option<i32>) -> Vec<i
     }
     out
 }
+
+// MARK: - AgentTerminalLauncher
+
+/// `AgentTerminalLauncher.tools` — the CLIs it can start.
+pub const TERMINAL_TOOLS: [Tool; 3] = [Tool::Claude, Tool::Codex, Tool::Opencode];
+
+/// `binary(for:)`.
+pub fn cli_binary(tool: Tool) -> Option<&'static str> {
+    match tool {
+        Tool::Claude => Some("claude"),
+        Tool::Codex => Some("codex"),
+        Tool::Opencode => Some("opencode"),
+        _ => None,
+    }
+}
+
+/// `cliPath`'s folders — the app doesn't get the shell's PATH; home
+/// folders first, then the brew prefixes.
+pub fn cli_folders(home: &str) -> Vec<String> {
+    let mut out: Vec<String> = [
+        ".local/bin",
+        ".opencode/bin",
+        ".claude/local",
+        ".bun/bin",
+        ".npm-global/bin",
+        ".volta/bin",
+        ".local/share/mise/shims",
+        ".asdf/shims",
+    ]
+    .iter()
+    .map(|f| format!("{home}/{f}"))
+    .collect();
+    out.push("/opt/homebrew/bin".to_string());
+    out.push("/usr/local/bin".to_string());
+    out
+}
+
+/// `startArguments(for:task:sessionID:)`.
+pub fn start_arguments(tool: Tool, task: &str, session_id: Option<&str>) -> Vec<String> {
+    match tool {
+        Tool::Claude => {
+            let mut args: Vec<String> = session_id
+                .map(|id| vec!["--session-id".to_string(), id.to_string()])
+                .unwrap_or_default();
+            args.push(task.to_string());
+            args
+        }
+        Tool::Opencode => vec!["--prompt".to_string(), task.to_string()],
+        _ => vec![task.to_string()],
+    }
+}
+
+/// `resumeArguments(for:sessionID:)` — nil when the agent can't be
+/// resumed by id.
+pub fn resume_arguments(tool: Tool, session_id: &str) -> Option<Vec<String>> {
+    match tool {
+        Tool::Claude => Some(vec!["--resume".to_string(), session_id.to_string()]),
+        Tool::Codex => Some(vec!["resume".to_string(), session_id.to_string()]),
+        Tool::Opencode => Some(vec!["--session".to_string(), session_id.to_string()]),
+        _ => None,
+    }
+}
+
+/// `shellQuote` — '…' with the '\'' trick inside.
+pub fn shell_quote(text: &str) -> String {
+    format!("'{}'", text.replace('\'', "'\\''"))
+}
+
+/// `script(cli:arguments:folder:)` — the one-shot Terminal script: it
+/// deletes itself, moves to the folder and starts the agent there.
+pub fn terminal_launch_script(cli: &str, arguments: &[String], folder: &str) -> String {
+    let quoted: Vec<String> = std::iter::once(cli.to_string())
+        .chain(arguments.iter().cloned())
+        .map(|a| shell_quote(&a))
+        .collect();
+    format!(
+        "#!/bin/zsh -l\nrm -f -- \"$0\"\ncd -- {} || {{ echo {}; exit 1; }}\nexec {}\n",
+        shell_quote(folder),
+        shell_quote(&format!("Droppy: can't open {folder}")),
+        quoted.join(" ")
+    )
+}
+
+/// `openInTerminal`'s directory — `~/.notchagent/handoff` (0700).
+pub fn handoff_dir(home: &str) -> String {
+    format!("{home}/.notchagent/handoff")
+}
+
+/// `canResume(_:)` — `cli_available` is the `cliPath` seam.
+pub fn can_resume(session: &AgentSession, cli_available: bool) -> bool {
+    !session.is_working
+        && session.native_session_id.is_some()
+        && session.repo_path.is_some()
+        && resume_arguments(session.tool, "x").is_some()
+        && cli_available
+}
+
+/// `terminalDevice(_:)` — NODEV/0 ⇒ None; otherwise the raw bits kept
+/// (a signed `dev_t` conversion of 0xFFFFFFFF trapped the app once).
+pub fn terminal_device(raw: u32) -> Option<i32> {
+    if raw == u32::MAX || raw == 0 {
+        None
+    } else {
+        Some(raw as i32)
+    }
+}
+
+/// `terminalScript(tty:)` — select the Terminal tab owning this tty.
+pub fn terminal_script(tty: &str) -> String {
+    format!(
+        "tell application \"Terminal\"\n    repeat with w in windows\n        repeat with t in tabs of w\n            if tty of t is \"{tty}\" then\n                set selected of t to true\n                set index of w to 1\n                activate\n                return \"ok\"\n            end if\n        end repeat\n    end repeat\nend tell\nreturn \"none\""
+    )
+}
+
+/// `itermScript(tty:)`.
+pub fn iterm_script(tty: &str) -> String {
+    format!(
+        "tell application \"iTerm2\"\n    repeat with w in windows\n        repeat with t in tabs of w\n            repeat with s in sessions of t\n                if tty of s is \"{tty}\" then\n                    select t\n                    select w\n                    activate\n                    return \"ok\"\n                end if\n            end repeat\n        end repeat\n    end repeat\nend tell\nreturn \"none\""
+    )
+}

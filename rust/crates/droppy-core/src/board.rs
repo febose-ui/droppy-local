@@ -8,7 +8,8 @@ use std::collections::{HashMap, HashSet};
 // MARK: - AgentKind / AgentWireState / HookSession / PendingApproval
 
 /// `AgentKind` — which tool a hook session is.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum AgentKind {
     Claude,
     Codex,
@@ -54,10 +55,25 @@ impl AgentKind {
             _ => self.display_name(),
         }
     }
+
+    /// `sessionTool` — the monitor's tool for this hook kind; display
+    /// names do not all equal the tool's raw value.
+    pub fn session_tool(self) -> Option<crate::model::Tool> {
+        use crate::model::Tool;
+        match self {
+            Self::Claude => Some(Tool::Claude),
+            Self::Codex => Some(Tool::Codex),
+            Self::Gemini => Some(Tool::Gemini),
+            Self::Cursor => Some(Tool::Cursor),
+            Self::Copilot => Some(Tool::Copilot),
+            Self::Other => None,
+        }
+    }
 }
 
 /// `AgentWireState` — what a hook reports.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum AgentWireState {
     Running,
     #[default]

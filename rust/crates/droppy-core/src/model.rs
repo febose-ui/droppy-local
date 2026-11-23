@@ -62,6 +62,12 @@ impl Tool {
         )
     }
 
+    /// `Tool(rawValue:)` — the raw value is the display name
+    /// ("Claude Code", "Cursor Agent"), which `name()` returns.
+    pub fn from_raw(raw: &str) -> Option<Tool> {
+        Self::ALL.iter().copied().find(|t| t.name() == raw)
+    }
+
     pub fn id_prefix(self) -> &'static str {
         match self {
             Tool::Claude => "claude",

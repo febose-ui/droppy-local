@@ -278,6 +278,38 @@ Batch 11 — meetings + tracked folders (`calls.rs`, `tracked.rs`,
   `nearby_share_available` (empty ⇒ no service).
 Coverage: 353 tests green (+18), fmt + clippy -D warnings clean.
 
+Batch 12 — agent wire + handoffs + git (`agentwire.rs`, `agentgit.rs`,
+`handoffs.rs`, `agents.rs`/`board.rs`/`model.rs` additions):
+- `agentwire` — the `/tmp/notchagent.sock` line codec: all six
+  `AgentMessage` payloads with snake_case wire keys, 256 KiB cap,
+  `{type}` envelope dispatch, encode injecting `type` with sorted
+  keys + trailing newline, `repo_path`/`type_name`. `AgentKind`/
+  `AgentWireState` gained serde with wire spellings +
+  `AgentKind::session_tool` (raw-value mapping, not display names).
+- `agentgit` — `AgentGit`/`AgentWorktrees`/`AgentCheckpoints` pure
+  halves: `slug` (5 words/40 chars), base-36 worktree stamp, root +
+  add args + subfolder preservation, `REF_PREFIX`, all checkpoint
+  command arg builders (write-tree/commit-tree with the Droppy
+  identity, update-ref delete, read-tree/checkout-index, NUL
+  ls-tree), ms-uuid checkpoint id, porcelain/`ls-tree` output
+  parsers, `changed_files` (edited relativised to top, porcelain
+  fallback, no-repo sorted).
+- `handoffs` — `agents.handoffs.v1` key + 200-record cap, `AgentLaunch`
+  serde (ref-date `launched_at`), `key_for_row` (native id else hook
+  id, lowercased), `first_line`, `session_for_launch` (Claude by id,
+  others by folder + 60 s window, earliest wins, `Tool::from_raw`
+  display-name values), `links` (.to/.from with row resolution),
+  `handoff_task` verbatim structure (allowed/checkpoint steps out,
+  last 8, 20-file cap + "and N more", redact seam).
+- `agents` additions — `AgentTerminalLauncher`: the 3-tool table,
+  `cli_binary`/`cli_folders` (8 home dirs + 2 brew), start/resume
+  argument builders (Claude --session-id/--resume, Codex resume,
+  OpenCode --prompt/--session), `shell_quote`, the self-deleting zsh
+  launch script text, `handoff_dir`, `can_resume` (not-working +
+  resumable + CLI), `terminal_device` NODEV/0 guard, Terminal/iTerm2
+  tty scripts.
+Coverage: 368 tests green (+15), fmt + clippy -D warnings clean.
+
 Still queued in the loop: Settings window shells,
 then the Phase-7/8 AppKit surfaces per the table below.
 - `standardizingPath` covers `~` + trailing slash, not symlink resolution.
