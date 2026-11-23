@@ -111,8 +111,25 @@ Batch 6 — the MCP transport + server layer (`mcp.rs` tail):
   switch like `run()` does (its own opt-in). `on_write_approval` moved to
   `Arc` so every rebuilt engine shares it.
 
-Still queued in the loop: `MainThreadWatchdog`/`MainRunLoopMonitor` tick
-decision, `FileActions`, `WindowList`, `ImageDownsampler`,
+Batch 7 — stall detection + file actions (`runloop.rs`, `fileactions.rs`):
+- `RunLoopStallMeter` — `observed(_:)`: afterWaiting opens, beforeWaiting
+  closes and reports only over-threshold turns.
+- `WatchdogProbe` — `MainThreadWatchdog`'s 1 s ping state machine: one
+  "still blocked" report per stall, full stall length on the pong.
+- `HangStackRecorder` — deduped capped capture, one formatted entry per
+  stall, cleared between stalls ("<no frames sampled>" pinned).
+- `HangProbe` — `HangInstrumentation`'s tick decision (capture vs ping,
+  finish vs reset); `walk_frame_chain` — PC + fp-chain with the 1 MiB
+  hop limit and 24-cap via injected `read_word`/`symbolize`;
+  `format_symbol`/`symbolize_address` — real `dladdr` with the
+  `"image sym + off"` / `"image + off"` / `"0x…"` shapes.
+- `fileactions` — `QuickAction` table (10 tiles, `tray` legacy raw,
+  dedupe parse), `FileConverter` settings contract (PNG/0.85 defaults,
+  smart-export folder gated on its switch), `unique_destination` never-
+  overwrite numbering, movie→mp4/audio→m4a preset pins, the
+  convert/OCR announcement tables, `DropLoadSlots` start-order collect.
+
+Still queued in the loop: `WindowList`, `ImageDownsampler`,
 `NowPlayingService` + `MediaScriptRunner` (consent-gated), `ClipboardSync`,
 `LaunchAtLoginService`, `LiveActivityCenter`, `NotchCover`,
 `IslandMenuTracking`, `SystemStatsService`, `ScreenshotMonitorService`
