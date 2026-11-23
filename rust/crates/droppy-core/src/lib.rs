@@ -51,6 +51,7 @@ pub mod richtext;
 pub mod rules;
 pub mod runloop;
 pub mod school;
+pub mod secrets;
 pub mod settings;
 pub mod share;
 pub mod shortcuts;

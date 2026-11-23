@@ -332,6 +332,19 @@ Batch 13 — lap building + export + privacy (`laps.rs`):
   steps gated by level, leverage rounded to 1 dp).
 Coverage: 385 tests green (+17), fmt + clippy -D warnings clean.
 
+Batch 14 — SecretRedactor + AlwaysAllowRules (`secrets.rs`):
+- `redact` — all 11 patterns verbatim and in order; pattern 0 keeps
+  `$1$2` + mask so the key name survives, the rest replace wholesale.
+  (Same edge as Swift: a bare `PASSWORD=` doesn't match — the name
+  must END in one of the suffixes.)
+- `AlwaysAllowRule` — `shellTools`/`neverAlways`/`subcommandTools`
+  sets verbatim, `words` (whitespace-safe, rejects the 17 unsafe
+  chars + both quote kinds), `proposed` (non-shell tools get an empty
+  prefix; subcommand tools take 2 words, others 1; no `/`, `=` or
+  neverAlways first words), `matches`, `id`/`label`, serde-compatible
+  record, `agents.alwaysAllow.v1` key.
+Coverage: 391 tests green (+6), fmt + clippy -D warnings clean.
+
 Still queued in the loop: Settings window shells,
 then the Phase-7/8 AppKit surfaces per the table below.
 - `standardizingPath` covers `~` + trailing slash, not symlink resolution.
