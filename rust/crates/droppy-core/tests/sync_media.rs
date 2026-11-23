@@ -50,7 +50,10 @@ fn enabled_key_and_machine_id_contract() {
     );
 
     assert!(is_uuid("1E4C1B5A-1F2A-4E2A-9B2D-3A4B5C6D7E8F"));
-    assert!(is_uuid("1e4c1b5a1f2a4e2a9b2d3a4b5c6d7e8f"), "uuid_parse's 32-hex form");
+    assert!(
+        is_uuid("1e4c1b5a1f2a4e2a9b2d3a4b5c6d7e8f"),
+        "uuid_parse's 32-hex form"
+    );
     assert!(!is_uuid("zzz"));
     assert!(!is_uuid("1E4C1B5A-1F2A-4E2A-9B2D-3A4B5C6D7E8"));
 }
@@ -93,7 +96,10 @@ fn wire_format_keeps_reference_seconds() {
     let decoded = decode_shared(br#"[{"text":"x","date":100.0}]"#).unwrap();
     assert_eq!(decoded[0].date, 100.0);
     assert!(decode_shared(b"not json").is_none());
-    assert!(decode_shared(br#"{"text":"x"}"#).is_none(), "wrong shape skipped");
+    assert!(
+        decode_shared(br#"{"text":"x"}"#).is_none(),
+        "wrong shape skipped"
+    );
 }
 
 #[test]
@@ -114,8 +120,14 @@ fn identity_is_unix_milliseconds_for_swift_compat() {
 #[test]
 fn read_others_offers_only_new_identities_and_updates_seen() {
     let peer_a = encode_shared(&[
-        SharedClip { text: "a1".into(), date: 10.0 },
-        SharedClip { text: "a2".into(), date: 20.0 },
+        SharedClip {
+            text: "a1".into(),
+            date: 10.0,
+        },
+        SharedClip {
+            text: "a2".into(),
+            date: 20.0,
+        },
     ])
     .unwrap();
     let peer_b = encode_shared(&[SharedClip {
@@ -135,7 +147,11 @@ fn read_others_offers_only_new_identities_and_updates_seen() {
     let incoming = read_others(&files, "own-uuid.json", &mut merged, &mut seen);
     let mut texts: Vec<_> = incoming.iter().map(|c| c.text.as_str()).collect();
     texts.sort();
-    assert_eq!(texts, ["a1", "a2", "b1"], "own file + junk + bad json excluded");
+    assert_eq!(
+        texts,
+        ["a1", "a2", "b1"],
+        "own file + junk + bad json excluded"
+    );
     // Watermarks are unix seconds (ref + 978307200).
     assert_eq!(merged["peer-a.json"], 978_307_220.0);
     assert_eq!(merged["peer-b.json"], 978_307_205.0);
@@ -148,8 +164,14 @@ fn read_others_offers_only_new_identities_and_updates_seen() {
     assert!(incoming.is_empty());
     // But a file that GAINS a clip offers only the new one.
     let peer_b2 = encode_shared(&[
-        SharedClip { text: "b1".into(), date: 5.0 },
-        SharedClip { text: "b2".into(), date: 6.0 },
+        SharedClip {
+            text: "b1".into(),
+            date: 5.0,
+        },
+        SharedClip {
+            text: "b2".into(),
+            date: 6.0,
+        },
     ])
     .unwrap();
     let files2 = vec![("peer-b.json".to_string(), peer_b2)];
@@ -181,9 +203,18 @@ fn finish_merge_writes_only_changes_and_sorts_desc() {
     seen.insert("b.json".to_string(), vec!["1|x".to_string()]);
 
     let incoming = vec![
-        SharedClip { text: "old".into(), date: 1.0 },
-        SharedClip { text: "new".into(), date: 9.0 },
-        SharedClip { text: "mid".into(), date: 5.0 },
+        SharedClip {
+            text: "old".into(),
+            date: 1.0,
+        },
+        SharedClip {
+            text: "new".into(),
+            date: 9.0,
+        },
+        SharedClip {
+            text: "mid".into(),
+            date: 5.0,
+        },
     ];
     let mut out = finish_merge(&incoming, &delta, &seen, &previous_merged, &previous_seen);
     let merged = out.merged.take().expect("b.json is new");
@@ -266,5 +297,7 @@ fn decode_maps_status_and_envelope_numbers() {
     assert!(MediaScriptFailure::AutomationDenied
         .message()
         .contains("Automation"));
-    assert!(MediaScriptFailure::Unavailable.message().contains("Music or Spotify"));
+    assert!(MediaScriptFailure::Unavailable
+        .message()
+        .contains("Music or Spotify"));
 }

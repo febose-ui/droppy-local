@@ -208,7 +208,11 @@ impl NowPlayingCore {
         self.error_message = None;
         self.script_failed = false;
         self.browser_detail = Some(BrowserMetadataParser::detail(candidate));
-        self.set_queue(Vec::new(), Some("Browser tabs don't share what's next"), Some(MediaSourceSupport::GENERIC_QUEUE_DETAIL));
+        self.set_queue(
+            Vec::new(),
+            Some("Browser tabs don't share what's next"),
+            Some(MediaSourceSupport::GENERIC_QUEUE_DETAIL),
+        );
     }
 
     /// `setQueue(_:note:detail:)` — when the tracks change, artwork keyed
@@ -294,7 +298,9 @@ impl NowPlayingCore {
             return None;
         }
         let target = self.duration * fraction.clamp(0.0, 1.0);
-        Some(format!("tell application \"{app}\" to set player position to {target}"))
+        Some(format!(
+            "tell application \"{app}\" to set player position to {target}"
+        ))
     }
 
     /// `send(_:)` — transport commands, transportable players only.
@@ -321,15 +327,24 @@ impl NowPlayingCore {
 /// `refreshQueue`'s first decision.
 #[derive(Clone, Debug, PartialEq)]
 pub enum QueueDecision {
-    SetQueue { note: String, detail: Option<String> },
+    SetQueue {
+        note: String,
+        detail: Option<String>,
+    },
     RunScript(String),
 }
 
 /// `refreshQueue`'s reply handling.
 #[derive(Clone, Debug, PartialEq)]
 pub enum QueueReply {
-    SetQueue { note: String, detail: Option<String> },
-    Tracks { tracks: Vec<QueuedTrack>, note: Option<String> },
+    SetQueue {
+        note: String,
+        detail: Option<String>,
+    },
+    Tracks {
+        tracks: Vec<QueuedTrack>,
+        note: Option<String>,
+    },
 }
 
 /// `isTransportable` — only Music and Spotify accept our transport
@@ -457,7 +472,9 @@ impl MediaSourceSupport {
     /// `note(forSource:)` — nil means a source this app really reads.
     pub fn note(source: &str) -> Option<&'static str> {
         match source.to_lowercase().as_str() {
-            "youtube music" | "youtube music in a browser" | "com.google.youtube-music"
+            "youtube music"
+            | "youtube music in a browser"
+            | "com.google.youtube-music"
             | "youtubemusic" => Some(Self::YOUTUBE_MUSIC_NOTE),
             _ => None,
         }
@@ -527,7 +544,13 @@ impl BrowserRegistry {
 
     /// `BrowserRegistry.all`.
     pub fn all() -> [BrowserTarget; 5] {
-        [Self::SAFARI, Self::BRAVE, Self::CHROME, Self::EDGE, Self::VIVALDI]
+        [
+            Self::SAFARI,
+            Self::BRAVE,
+            Self::CHROME,
+            Self::EDGE,
+            Self::VIVALDI,
+        ]
     }
 
     /// `target(forBundleID:)`.
@@ -575,7 +598,11 @@ impl BrowserMetadataParser {
     /// `sites` — the deliberately tiny allowlist: host, label, tab suffixes.
     pub fn sites() -> [(&'static str, &'static str, &'static [&'static str]); 5] {
         [
-            ("music.youtube.com", "YouTube Music", &["YouTube Music", "YouTube"]),
+            (
+                "music.youtube.com",
+                "YouTube Music",
+                &["YouTube Music", "YouTube"],
+            ),
             ("www.youtube.com", "YouTube", &["YouTube"]),
             ("youtube.com", "YouTube", &["YouTube"]),
             ("m.youtube.com", "YouTube", &["YouTube"]),
@@ -646,7 +673,9 @@ impl BrowserMetadataParser {
     pub fn parse(title: &str, url: &str) -> Option<(String, String, &'static str, Confidence)> {
         let (_, site_label, suffixes) = {
             let host_label = Self::site_for(url)?;
-            Self::sites().into_iter().find(|(_, l, _)| *l == host_label)?
+            Self::sites()
+                .into_iter()
+                .find(|(_, l, _)| *l == host_label)?
         };
         let mut text = title.trim().to_string();
         if text.is_empty() {
@@ -735,7 +764,9 @@ fn tidy(text: &str) -> String {
 fn first_split(text: &str, separators: &[&str]) -> Option<(String, String)> {
     let mut best: Option<(String, String, usize)> = None;
     for separator in separators {
-        let Some(at) = text.find(separator) else { continue };
+        let Some(at) = text.find(separator) else {
+            continue;
+        };
         let left = tidy(&text[..at]);
         let right = tidy(&text[at + separator.len()..]);
         if left.is_empty() || right.is_empty() {
@@ -754,8 +785,22 @@ fn first_split(text: &str, separators: &[&str]) -> Option<(String, String)> {
 /// `annotationWords` — words that make a bracketed tail an annotation
 /// rather than part of the song. "(feat. Drake)" is kept whole.
 const ANNOTATION_WORDS: &[&str] = &[
-    "official", "music", "video", "audio", "lyric", "lyrics", "hd", "hq", "4k", "8k", "1080p",
-    "720p", "live", "visualizer", "visualiser", "version",
+    "official",
+    "music",
+    "video",
+    "audio",
+    "lyric",
+    "lyrics",
+    "hd",
+    "hq",
+    "4k",
+    "8k",
+    "1080p",
+    "720p",
+    "live",
+    "visualizer",
+    "visualiser",
+    "version",
 ];
 
 /// `stripAnnotations(_:)` — drop bracketed spans whose every word is an
@@ -768,7 +813,11 @@ fn strip_annotations(text: &str) -> String {
         let c = chars[index];
         if c == '(' || c == '[' {
             let closer = if c == '(' { ')' } else { ']' };
-            if let Some(end) = chars[index..].iter().position(|&x| x == closer).map(|p| index + p) {
+            if let Some(end) = chars[index..]
+                .iter()
+                .position(|&x| x == closer)
+                .map(|p| index + p)
+            {
                 let inner: String = chars[index + 1..end].iter().collect();
                 if is_annotation(&inner) {
                     index = end + 1;

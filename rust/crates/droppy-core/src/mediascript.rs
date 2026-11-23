@@ -105,8 +105,6 @@ pub fn run_with_timeout(
     let Some(status) = status else {
         return Err(MediaScriptFailure::Unavailable);
     };
-    let output = String::from_utf8(data)
-        .ok()
-        .map(|s| s.trim().to_string());
+    let output = String::from_utf8(data).ok().map(|s| s.trim().to_string());
     decode(output.as_deref(), status.code().unwrap_or(-1))
 }

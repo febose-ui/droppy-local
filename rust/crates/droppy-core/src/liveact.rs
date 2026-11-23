@@ -316,7 +316,11 @@ pub fn network_changed(previous: PathSummary, path: PathSummary) -> Option<PostR
             "offline",
             if path.online { "wifi" } else { "wifi.slash" },
             if path.online { "#34D399" } else { "#FF453A" },
-            if path.online { "Back online" } else { "No internet" },
+            if path.online {
+                "Back online"
+            } else {
+                "No internet"
+            },
         ));
     }
     if previous.vpn != path.vpn {
@@ -365,7 +369,11 @@ impl PostRequest {
 }
 
 /// `driveMounted` gate — ejectable, removable, or explicitly non-internal.
-pub fn drive_is_external(ejectable: Option<bool>, removable: Option<bool>, internal: Option<bool>) -> bool {
+pub fn drive_is_external(
+    ejectable: Option<bool>,
+    removable: Option<bool>,
+    internal: Option<bool>,
+) -> bool {
     ejectable == Some(true) || removable == Some(true) || internal == Some(false)
 }
 
@@ -412,7 +420,11 @@ pub fn bluetooth_levels_changed(
         let low = device.level <= 20;
         let mut p = PostRequest::new(
             keys::BLUETOOTH_BATTERY,
-            if low { "battery.25" } else { "battery.100.bolt" },
+            if low {
+                "battery.25"
+            } else {
+                "battery.100.bolt"
+            },
             if low { "#FF453A" } else { "#34D399" },
             &device.name,
         )
@@ -478,7 +490,11 @@ pub fn detect_recorders(
 
 /// `ScreenRecordingDetector.canStop` — only a stream this app started has
 /// a public stop.
-pub fn recorder_can_stop(recorder: &Recorder, own_bundle_id: Option<&str>, owns_stream: bool) -> bool {
+pub fn recorder_can_stop(
+    recorder: &Recorder,
+    own_bundle_id: Option<&str>,
+    owns_stream: bool,
+) -> bool {
     match (own_bundle_id, &recorder.bundle_id) {
         (Some(own), Some(id)) => owns_stream && id == own,
         _ => false,
@@ -568,7 +584,10 @@ pub enum LocationAuth {
 }
 
 pub fn location_authorized(status: LocationAuth) -> bool {
-    matches!(status, LocationAuth::Authorized | LocationAuth::AuthorizedAlways)
+    matches!(
+        status,
+        LocationAuth::Authorized | LocationAuth::AuthorizedAlways
+    )
 }
 
 /// `wifiRead(_:)` — name dedupe, one denied card per 10 minutes, and
@@ -598,7 +617,8 @@ pub fn wifi_read(
                 }
             }
             *last_denied = Some(now);
-            let mut p = PostRequest::new(keys::WIFI_NAME, "location.slash", "#FF9F0A", "Wi-Fi name");
+            let mut p =
+                PostRequest::new(keys::WIFI_NAME, "location.slash", "#FF9F0A", "Wi-Fi name");
             p.detail = wifi_name_copy::detail(result);
             if wifi_name_copy::needs_settings_action(result) {
                 p.action = Some(ActivityAction::OpenSettings);
@@ -623,7 +643,11 @@ pub fn brightness_tick(last: &mut Option<f64>, level: f64) -> Option<PostRequest
     }
     let mut p = PostRequest::new(
         "brightness",
-        if level < 0.05 { "sun.min.fill" } else { "sun.max.fill" },
+        if level < 0.05 {
+            "sun.min.fill"
+        } else {
+            "sun.max.fill"
+        },
         "#FFD60A",
         "Brightness",
     );
@@ -653,7 +677,11 @@ pub fn volume_post(level: f64) -> PostRequest {
 pub fn mic_post(running: bool) -> PostRequest {
     PostRequest::new(
         "recording",
-        if running { "mic.fill" } else { "mic.slash.fill" },
+        if running {
+            "mic.fill"
+        } else {
+            "mic.slash.fill"
+        },
         if running { "#FF9F0A" } else { "#8E8E93" },
         "Microphone",
     )
@@ -662,7 +690,11 @@ pub fn mic_post(running: bool) -> PostRequest {
 
 /// `outputChanged` — only a Bluetooth default device announces, and only
 /// when `announce` is on (the initial read is silent).
-pub fn output_announce(announce: bool, is_bluetooth: bool, device_name: Option<String>) -> Option<PostRequest> {
+pub fn output_announce(
+    announce: bool,
+    is_bluetooth: bool,
+    device_name: Option<String>,
+) -> Option<PostRequest> {
     if !announce || !is_bluetooth {
         return None;
     }

@@ -358,12 +358,7 @@ impl ScreenshotMonitor {
 
     /// `checkForNewScreenshots`'s main-actor half: stale generation or an
     /// already-shown file means no announce; a fresh one takes the card.
-    pub fn maybe_announce(
-        &mut self,
-        url: &str,
-        generation: u64,
-        item: ScreenshotItem,
-    ) -> bool {
+    pub fn maybe_announce(&mut self, url: &str, generation: u64, item: ScreenshotItem) -> bool {
         if self.screenshot_check_generation != generation {
             return false;
         }

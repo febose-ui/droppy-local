@@ -249,17 +249,15 @@ pub fn cover_strip_frame(
 /// a physical notch (`safeAreaInsets.top > 0`); each yields a strip
 /// frame. The shell rebuilds its window set when this differs from
 /// `shownFor`.
-pub fn cover_frames(
-    wanted: bool,
-    screens: &[(Rect, Rect, f64)],
-    status_bar: f64,
-) -> Vec<Rect> {
+pub fn cover_frames(wanted: bool, screens: &[(Rect, Rect, f64)], status_bar: f64) -> Vec<Rect> {
     if !wanted {
         return Vec::new();
     }
     screens
         .iter()
         .filter(|(_, _, safe_top)| *safe_top > 0.0)
-        .map(|(frame, visible, safe_top)| cover_strip_frame(*frame, *visible, *safe_top, status_bar))
+        .map(|(frame, visible, safe_top)| {
+            cover_strip_frame(*frame, *visible, *safe_top, status_bar)
+        })
         .collect()
 }

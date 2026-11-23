@@ -56,7 +56,10 @@ fn watchdog_quick_pong_stays_quiet() {
     probe.tick(10.0);
     assert_eq!(probe.pong(10.0, 10.4), None, "under threshold, no write");
     assert_eq!(probe.pending_since, None);
-    assert_eq!(watchdog_log_line("2026-11-22T01:00:00Z", "msg"), "2026-11-22T01:00:00Z msg\n");
+    assert_eq!(
+        watchdog_log_line("2026-11-22T01:00:00Z", "msg"),
+        "2026-11-22T01:00:00Z msg\n"
+    );
 }
 
 // MARK: - Hang instrumentation
@@ -105,19 +108,30 @@ fn recorder_captures_once_per_stall() {
     let mut recorder = HangStackRecorder::new(
         move || {
             sc.set(sc.get() + 1);
-            seq.pop_front().unwrap_or_default().iter().map(|s| s.to_string()).collect()
+            seq.pop_front()
+                .unwrap_or_default()
+                .iter()
+                .map(|s| s.to_string())
+                .collect()
         },
         move |line: String| w.borrow_mut().push(line),
         24,
     );
     recorder.capture();
     recorder.capture();
-    assert_eq!(recorder.collected(), ["main + 12", "run + 40", "sleep + 8"], "deduped");
+    assert_eq!(
+        recorder.collected(),
+        ["main + 12", "run + 40", "sleep + 8"],
+        "deduped"
+    );
     recorder.finish(0.42, "2026-11-22T02:00:00Z");
     let entry = written.borrow()[0].clone();
     assert!(entry.starts_with("2026-11-22T02:00:00Z main thread stalled 0.420s\n"));
     assert!(entry.contains("  main + 12\n  run + 40\n  sleep + 8\n"));
-    assert!(recorder.collected().is_empty(), "cleared for the next stall");
+    assert!(
+        recorder.collected().is_empty(),
+        "cleared for the next stall"
+    );
     recorder.finish(0.05, "2026-11-22T02:01:00Z");
     assert!(
         written.borrow()[1].contains("<no frames sampled>"),
@@ -168,10 +182,7 @@ fn frame_chain_stops_on_bogus_words_and_caps() {
     // pc = 0 → empty like the guard in Swift.
     assert!(walk_frame_chain(0, 0x1000, |_| Some(0), |_| Some("x".into())).is_empty());
     // fp = 0 → just the pc frame.
-    assert_eq!(
-        walk_frame_chain(0x9999, 0, |_| None, sym),
-        ["fn_9999"]
-    );
+    assert_eq!(walk_frame_chain(0x9999, 0, |_| None, sym), ["fn_9999"]);
     // A null return address stops the walk.
     let mem2: HashMap<u64, u64> = [(0x1008, 0)].into_iter().collect();
     assert_eq!(
@@ -184,20 +195,34 @@ fn frame_chain_stops_on_bogus_words_and_caps() {
 fn frame_chain_hop_limit_is_one_mebibyte() {
     // Caller fp is a full 1 MiB away — still followed; one byte more is not.
     let memory = |caller: u64| {
-        [(0x1008u64, 0xAAAAu64), (0x1000, caller), (caller + 8, 0xBBBB)]
-            .into_iter()
-            .collect::<std::collections::HashMap<_, _>>()
+        [
+            (0x1008u64, 0xAAAAu64),
+            (0x1000, caller),
+            (caller + 8, 0xBBBB),
+        ]
+        .into_iter()
+        .collect::<std::collections::HashMap<_, _>>()
     };
     let sym = |addr: u64| Some(format!("fn_{addr:x}"));
-    let within = walk_frame_chain(0x9999, 0x1000, {
-        let m = memory(0x1000 + (1 << 20));
-        move |a| m.get(&a).copied()
-    }, sym);
+    let within = walk_frame_chain(
+        0x9999,
+        0x1000,
+        {
+            let m = memory(0x1000 + (1 << 20));
+            move |a| m.get(&a).copied()
+        },
+        sym,
+    );
     assert_eq!(within.len(), 3);
-    let beyond = walk_frame_chain(0x9999, 0x1000, {
-        let m = memory(0x1000 + (1 << 20) + 1);
-        move |a| m.get(&a).copied()
-    }, sym);
+    let beyond = walk_frame_chain(
+        0x9999,
+        0x1000,
+        {
+            let m = memory(0x1000 + (1 << 20) + 1);
+            move |a| m.get(&a).copied()
+        },
+        sym,
+    );
     assert_eq!(beyond.len(), 2, "hop past 1MiB ends the chain");
 }
 
@@ -209,9 +234,15 @@ fn symbol_formats_match_dladdr_paths() {
         symbol_name: Some("main".into()),
         symbol_address: 0x2000,
     };
-    assert_eq!(format_symbol(0x2100, Some(&info)), "libSystem.dylib main + 256");
+    assert_eq!(
+        format_symbol(0x2100, Some(&info)),
+        "libSystem.dylib main + 256"
+    );
     // Address below the symbol base clamps to +0 like the ternary.
-    assert_eq!(format_symbol(0x1000, Some(&info)), "libSystem.dylib main + 0");
+    assert_eq!(
+        format_symbol(0x1000, Some(&info)),
+        "libSystem.dylib main + 0"
+    );
     let no_sym = SymbolInfo {
         image_path: None,
         image_base: 0x800,
@@ -257,10 +288,17 @@ fn quick_action_table_and_round_trip() {
     }
     assert_eq!(
         QuickAction::default_tiles(),
-        [QuickAction::Clips, QuickAction::AirDrop, QuickAction::Convert]
+        [
+            QuickAction::Clips,
+            QuickAction::AirDrop,
+            QuickAction::Convert
+        ]
     );
     let tiles = [QuickAction::Ocr, QuickAction::Trash];
-    assert_eq!(QuickAction::parse(Some(&QuickAction::serialize(&tiles))), tiles);
+    assert_eq!(
+        QuickAction::parse(Some(&QuickAction::serialize(&tiles))),
+        tiles
+    );
 }
 
 #[test]
@@ -352,7 +390,11 @@ fn convert_announcement_and_ocr_outcome() {
     assert_eq!(many.count, Some(4));
     assert_eq!(many.tint, "#34D399");
 
-    assert_eq!(ocr_outcome(0, true), OcrOutcome::NoText, "empty beats the switch");
+    assert_eq!(
+        ocr_outcome(0, true),
+        OcrOutcome::NoText,
+        "empty beats the switch"
+    );
     assert_eq!(ocr_outcome(0, false), OcrOutcome::NoText);
     assert_eq!(ocr_outcome(2, true), OcrOutcome::CopiedToPasteboard);
     assert_eq!(ocr_outcome(2, false), OcrOutcome::SavedToClips);

@@ -56,7 +56,11 @@ fn pasteboard_and_pin_choose_by_content() {
     assert_eq!(m.copy_to_pasteboard(), PasteboardWrite::Nothing);
     assert_eq!(m.pinned_clip(), None);
 
-    m.trigger_hud(card("Screenshot A.png", Some("/Users/ops/Desktop/Screenshot A.png"), true));
+    m.trigger_hud(card(
+        "Screenshot A.png",
+        Some("/Users/ops/Desktop/Screenshot A.png"),
+        true,
+    ));
     assert_eq!(
         m.copy_to_pasteboard(),
         PasteboardWrite::UrlAndImage("/Users/ops/Desktop/Screenshot A.png".into())
@@ -80,9 +84,16 @@ fn pasteboard_and_pin_choose_by_content() {
 #[test]
 fn annotation_notice_and_card_fields() {
     let mut m = ScreenshotMonitor::new();
-    m.trigger_hud(card("Screenshot 1.png", Some("/Desktop/Screenshot 1.png"), true));
+    m.trigger_hud(card(
+        "Screenshot 1.png",
+        Some("/Desktop/Screenshot 1.png"),
+        true,
+    ));
     m.accept_annotation(true, Some("/Desktop/Screenshot 1 copy.png"), 2_000.0);
-    assert_eq!(m.annotation_notice.as_deref(), Some("Saved Screenshot 1 copy.png"));
+    assert_eq!(
+        m.annotation_notice.as_deref(),
+        Some("Saved Screenshot 1 copy.png")
+    );
     let item = m.latest.as_ref().unwrap();
     assert_eq!(item.filename, "Screenshot 1 copy.png");
     assert_eq!(item.url.as_deref(), Some("/Desktop/Screenshot 1 copy.png"));
@@ -141,12 +152,24 @@ fn announce_dedupes_and_drops_stale_checks() {
     let g1 = m.next_check_generation();
     let g2 = m.next_check_generation();
     // The older check finishing late is dropped.
-    assert!(!m.maybe_announce("/Desktop/Screenshot 1.png", g1, card("Screenshot 1.png", None, false)));
+    assert!(!m.maybe_announce(
+        "/Desktop/Screenshot 1.png",
+        g1,
+        card("Screenshot 1.png", None, false)
+    ));
     assert!(!m.is_hud_visible);
     // The newest check announces — once per file.
-    assert!(m.maybe_announce("/Desktop/Screenshot 2.png", g2, card("Screenshot 2.png", None, false)));
+    assert!(m.maybe_announce(
+        "/Desktop/Screenshot 2.png",
+        g2,
+        card("Screenshot 2.png", None, false)
+    ));
     assert!(m.is_hud_visible);
-    assert!(!m.maybe_announce("/Desktop/Screenshot 2.png", g2, card("Screenshot 2.png", None, false)));
+    assert!(!m.maybe_announce(
+        "/Desktop/Screenshot 2.png",
+        g2,
+        card("Screenshot 2.png", None, false)
+    ));
 }
 
 #[test]
@@ -157,7 +180,13 @@ fn screenshot_folder_prefers_a_custom_location_that_exists() {
         "isolated runs always use the Desktop"
     );
     assert_eq!(
-        screenshot_folder(false, Some("~/Shots"), "/home/u", |s| s.replace('~', "/home/u"), |p| p == "/home/u/Shots"),
+        screenshot_folder(
+            false,
+            Some("~/Shots"),
+            "/home/u",
+            |s| s.replace('~', "/home/u"),
+            |p| p == "/home/u/Shots"
+        ),
         Some("/home/u/Shots".into())
     );
     // Custom set but not a directory → falls back to Desktop.
@@ -247,10 +276,30 @@ fn menu_tracker_holds_while_any_menu_tracks() {
 
 #[test]
 fn launch_at_login_gate_and_transition() {
-    assert!(!launch_at_login_supported(true, "local.febose.droppy", "local.febose.droppy", "app"));
-    assert!(!launch_at_login_supported(false, "other.id", "local.febose.droppy", "app"));
-    assert!(!launch_at_login_supported(false, "local.febose.droppy", "local.febose.droppy", ""));
-    assert!(launch_at_login_supported(false, "local.febose.droppy", "local.febose.droppy", "app"));
+    assert!(!launch_at_login_supported(
+        true,
+        "local.febose.droppy",
+        "local.febose.droppy",
+        "app"
+    ));
+    assert!(!launch_at_login_supported(
+        false,
+        "other.id",
+        "local.febose.droppy",
+        "app"
+    ));
+    assert!(!launch_at_login_supported(
+        false,
+        "local.febose.droppy",
+        "local.febose.droppy",
+        ""
+    ));
+    assert!(launch_at_login_supported(
+        false,
+        "local.febose.droppy",
+        "local.febose.droppy",
+        "app"
+    ));
 
     assert_eq!(
         set_enabled_decision(true, false, LoginItemStatus::Other),

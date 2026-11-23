@@ -201,7 +201,55 @@ Batch 9 — media + live + stats (`nowplaying.rs`, `liveact.rs`,
 - `notch.rs` — `cover_strip_frame` (max of safeTop / menu-bar gap /
   statusBar) + `cover_frames` (notched screens only, off ⇒ empty).
 
-Still queued in the loop: `LyricsService`, Settings window shells,
+Batch 10 — lyrics + share + transform (`lyrics.rs`, `share.rs`,
+`transform.rs`):
+- `lyrics` — `LyricsService`/`LyricsCacheStore` pure halves: the
+  `settings.droplet.lyrics` opt-in + `settings.media.lyrics.cache`
+  default-on keys, `track_key` (artist\u{1F}track), `wants_lyrics`
+  gate, `line_at` (last started, empty text ⇒ nil), `build_lines`
+  (synced first, valid-LRC check, plain fallback flagged
+  approximate), `parse_plain` (trim + drop blanks),
+  `distribute` (even spread, positive-duration guard), `parse_lrc`
+  (multi-tag lines, `[mm:ss.xx]`, malformed/negative/seconds≥60
+  skipped, sorted), `fetch_url` (lrclib `/api/get`, duration only
+  when positive, rounded), `decode_fetch` (either field non-empty
+  keeps it). Cache: FNV-1a 64 → `%016llx` filenames (no song text
+  on disk), `LyricsCacheEntry` camelCase serde, `evictable`
+  oldest-first to limit 50, `cache_save` (0700 dir, atomic write,
+  0600 file) + `cache_load` (malformed ⇒ nil).
+- `share` — `ShareModel`/`LocalZipArchiver`/`OutputDeviceSupport`:
+  `settings.share.outputFolder` non-empty read, limits 20 items /
+  2 GB, `unique_destination` (base → " 2"…, blank ⇒ "Droppy
+  Share"), `total_bytes` (nil/negative ⇒ 0 + `size_is_unknown`),
+  `share_size_formatted` ("+" suffix, formatter seam), all six
+  `ShareRejection` descriptions verbatim, `validate`
+  (remote→missing→unreadable per item, then both aggregate
+  limits), hosted-share honest strings (no placeholder URL),
+  `local_zip_args` (`-q -y -r` — different flag order from
+  ArchiveService, kept verbatim), `filtered_devices` (blank/dup
+  out, current leads) + `device_display_name`.
+- `transform` — `TransformKind` (16 kinds, raw values, title/
+  symbol/section/detail keys, only `extract7zRAR` dimmable),
+  `TransformProgress` (nil = indeterminate, `.of` clamps),
+  `FileCategory` + `file_category` (ext wins for archives, UTType
+  conformance seam), `is_applicable` matrix, `Options` defaults,
+  `ArchiveService` (standard+PATH dir order, dir-outer executable
+  scan, `sources_by_parent` "./"-guarded grouping + shared-ancestor
+  fallback for duplicate basenames, all arg builders,
+  `extract_destination`/`unique_directory`/`unique_file`),
+  `VideoTransform` 0.2 s minimum + `clampedRange`,
+  `GifMaker` 50 frames / 480 px / centisecond delay clamp [2,65535],
+  `BackgroundRemover` macOS-14 label, `ImageTransform` resize modes
+  + `normalizedDegrees`/`fit`/`fill`/`exact`/`rotatedSize`,
+  `MediaCompress` tenths quality steps + `best_quality`/
+  `targetBitrate` (100 k…20 M) / preset bands + labels,
+  `MetadataStripper` `{Exif}`-style key tables + `removed_fields`
+  stable order, `PdfTransform::parse_page_ranges` (1-based in,
+  sorted-unique 0-based out, clamped first, open-ended `-`),
+  `ExportProgress` fraction clamp + finished-on-completed.
+Coverage: 335 tests green (+53), fmt + clippy -D warnings clean.
+
+Still queued in the loop: Settings window shells,
 then the Phase-7/8 AppKit surfaces per the table below.
 - `standardizingPath` covers `~` + trailing slash, not symlink resolution.
 - `hiddenFolders` is read by the bin via `defaults` once per run; the monitor

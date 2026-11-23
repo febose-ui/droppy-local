@@ -2,8 +2,8 @@
 //! `notch.rs` cover math.
 
 use droppy_core::liveact::*;
-use droppy_core::nowplaying::*;
 use droppy_core::notch::{cover_frames, cover_strip_frame, Rect};
+use droppy_core::nowplaying::*;
 use droppy_core::stats::*;
 use std::collections::{HashMap, HashSet};
 
@@ -20,19 +20,32 @@ fn queue_inserting_orders_by_rank_stably_and_caps() {
         activity(2, ActivityKind::Generic, "wifi"),
     ];
     // An un-kind'd approval symbol still ranks high.
-    queue = queue_inserting(activity(3, ActivityKind::Generic, "hand.raised.fill"), &queue, 4);
+    queue = queue_inserting(
+        activity(3, ActivityKind::Generic, "hand.raised.fill"),
+        &queue,
+        4,
+    );
     assert_eq!(queue[0].id, 3);
     assert_eq!(queue[1].id, 1);
     // Same-rank inserts keep arrival order.
     queue = queue_inserting(activity(4, ActivityKind::Generic, "wifi"), &queue, 4);
-    assert_eq!(queue.iter().map(|a| a.id).collect::<Vec<_>>(), vec![3, 1, 2, 4]);
+    assert_eq!(
+        queue.iter().map(|a| a.id).collect::<Vec<_>>(),
+        vec![3, 1, 2, 4]
+    );
     // Fifth drops the lowest-priority oldest card.
     queue = queue_inserting(activity(5, ActivityKind::Download, "d"), &queue, 4);
-    assert_eq!(queue.iter().map(|a| a.id).collect::<Vec<_>>(), vec![3, 5, 1, 2]);
+    assert_eq!(
+        queue.iter().map(|a| a.id).collect::<Vec<_>>(),
+        vec![3, 5, 1, 2]
+    );
     // Same id replaces, never duplicates — and the replacement re-sorts
     // on its own rank (a generic 5 falls behind the rank-2 approval).
     queue = queue_inserting(activity(5, ActivityKind::Generic, "wifi"), &queue, 4);
-    assert_eq!(queue.iter().map(|a| a.id).collect::<Vec<_>>(), vec![3, 1, 2, 5]);
+    assert_eq!(
+        queue.iter().map(|a| a.id).collect::<Vec<_>>(),
+        vec![3, 1, 2, 5]
+    );
     assert!(queue_inserting(activity(9, ActivityKind::Generic, "x"), &queue, 0).is_empty());
 }
 
@@ -84,9 +97,24 @@ fn live_keys_and_display_decisions() {
     assert!(!is_shown(true, false, "Under pointer", true, false));
 
     // Fullscreen hiding needs the pref plus an exact-fit layer-0 window.
-    assert!(!hidden_by_fullscreen("Show all", 100.0, 100.0, &[(100.0, 100.0)]));
-    assert!(hidden_by_fullscreen("Hide all", 100.0, 100.0, &[(100.0, 100.0)]));
-    assert!(!hidden_by_fullscreen("Hide all", 100.0, 100.0, &[(100.0, 99.0)]));
+    assert!(!hidden_by_fullscreen(
+        "Show all",
+        100.0,
+        100.0,
+        &[(100.0, 100.0)]
+    ));
+    assert!(hidden_by_fullscreen(
+        "Hide all",
+        100.0,
+        100.0,
+        &[(100.0, 100.0)]
+    ));
+    assert!(!hidden_by_fullscreen(
+        "Hide all",
+        100.0,
+        100.0,
+        &[(100.0, 99.0)]
+    ));
 
     // The post gate.
     assert!(post_allowed(true, false));
@@ -96,8 +124,16 @@ fn live_keys_and_display_decisions() {
 
 #[test]
 fn network_changed_posts_in_swift_order() {
-    let off = PathSummary { online: false, wifi: false, vpn: false };
-    let on = PathSummary { online: true, wifi: true, vpn: false };
+    let off = PathSummary {
+        online: false,
+        wifi: false,
+        vpn: false,
+    };
+    let on = PathSummary {
+        online: true,
+        wifi: true,
+        vpn: false,
+    };
     let p = network_changed(off, on).unwrap();
     assert_eq!(p.key, "offline");
     assert_eq!(p.symbol, "wifi");
@@ -105,10 +141,22 @@ fn network_changed_posts_in_swift_order() {
     // Same summary: nothing.
     assert!(network_changed(on, on).is_none());
     // VPN outranks wifi when both differ.
-    let vpn = PathSummary { online: true, wifi: false, vpn: true };
+    let vpn = PathSummary {
+        online: true,
+        wifi: false,
+        vpn: true,
+    };
     let p = network_changed(on, vpn).unwrap();
     assert_eq!(p.key, "vpn");
-    let p = network_changed(on, PathSummary { online: true, wifi: false, vpn: false }).unwrap();
+    let p = network_changed(
+        on,
+        PathSummary {
+            online: true,
+            wifi: false,
+            vpn: false,
+        },
+    )
+    .unwrap();
     assert_eq!(p.key, "wifi");
     assert_eq!(p.title, "Wi-Fi off");
 }
@@ -116,8 +164,10 @@ fn network_changed_posts_in_swift_order() {
 #[test]
 fn watcher_posts_match_swift_verbatim() {
     let p = caps_lock_post(true);
-    assert_eq!((p.symbol.as_str(), p.tint.as_str(), p.detail.as_deref()),
-        ("capslock.fill", "#34D399", Some("On")));
+    assert_eq!(
+        (p.symbol.as_str(), p.tint.as_str(), p.detail.as_deref()),
+        ("capslock.fill", "#34D399", Some("On"))
+    );
     assert_eq!(caps_lock_post(false).symbol, "capslock");
 
     // Drives: only external volumes, "6s"-style duration, eject action.
@@ -129,15 +179,24 @@ fn watcher_posts_match_swift_verbatim() {
     assert_eq!(drive_duration(None), 6.0);
     assert_eq!(drive_duration(Some("bogus")), 6.0);
     let p = drive_mounted_post("USB", "file:///Volumes/USB", 6.0);
-    assert_eq!(p.action, Some(ActivityAction::Eject("file:///Volumes/USB".to_string())));
+    assert_eq!(
+        p.action,
+        Some(ActivityAction::Eject("file:///Volumes/USB".to_string()))
+    );
     assert_eq!(p.duration, 6.0);
 
     // Bluetooth: only level changes post; <=20 is the low tier; departed
     // devices drop out of the remembered set.
     let mut last = HashMap::new();
     let devices = vec![
-        BluetoothDevice { name: "Pods".to_string(), level: 15 },
-        BluetoothDevice { name: "Keys".to_string(), level: 80 },
+        BluetoothDevice {
+            name: "Pods".to_string(),
+            level: 15,
+        },
+        BluetoothDevice {
+            name: "Keys".to_string(),
+            level: 80,
+        },
     ];
     let posts = bluetooth_levels_changed(&mut last, &devices);
     assert_eq!(posts.len(), 2);
@@ -159,7 +218,10 @@ fn watcher_posts_match_swift_verbatim() {
     // Non-Bluetooth or the silent first read never announce.
     assert!(output_announce(true, false, Some("x".to_string())).is_none());
     assert!(output_announce(false, true, Some("x".to_string())).is_none());
-    assert_eq!(output_announce(true, true, None).unwrap().title, "Headphones");
+    assert_eq!(
+        output_announce(true, true, None).unwrap().title,
+        "Headphones"
+    );
 }
 
 #[test]
@@ -182,11 +244,17 @@ fn screen_recording_detector_and_center_change() {
     assert_eq!(recorders[0].owner, "QuickTime Player");
 
     // canStop: only our own stream, only while we publicly own one.
-    let rec = Recorder { owner: "x".to_string(), bundle_id: Some("local.droppy".to_string()) };
+    let rec = Recorder {
+        owner: "x".to_string(),
+        bundle_id: Some("local.droppy".to_string()),
+    };
     assert!(!recorder_can_stop(&rec, Some("local.droppy"), false));
     assert!(recorder_can_stop(&rec, Some("local.droppy"), true));
     assert_eq!(recorder_detail(&[], None, false), "");
-    let foreign = Recorder { owner: "y".to_string(), bundle_id: Some("com.other".to_string()) };
+    let foreign = Recorder {
+        owner: "y".to_string(),
+        bundle_id: Some("com.other".to_string()),
+    };
     assert_eq!(
         recorder_detail(&[foreign], Some("local.droppy"), true),
         "Droppy can't stop another app's recording · use its own Stop"
@@ -195,13 +263,19 @@ fn screen_recording_detector_and_center_change() {
     // recordingChanged: same owner set is silent; first recorder's name
     // leads; stoppable decides the action.
     let mut last = HashSet::new();
-    let rs = vec![Recorder { owner: "QuickTime".to_string(), bundle_id: None }];
+    let rs = vec![Recorder {
+        owner: "QuickTime".to_string(),
+        bundle_id: None,
+    }];
     let p = recording_changed(&mut last, &rs, false).unwrap();
     assert_eq!(p.title, "Screen recording · QuickTime");
     assert_eq!(p.action, None);
     // The same owner set is silent — even if stoppability changed.
     assert!(recording_changed(&mut last, &rs, true).is_none());
-    let rs2 = vec![Recorder { owner: "OBS".to_string(), bundle_id: None }];
+    let rs2 = vec![Recorder {
+        owner: "OBS".to_string(),
+        bundle_id: None,
+    }];
     let p = recording_changed(&mut last, &rs2, true).unwrap();
     assert_eq!(p.action, Some(ActivityAction::StopScreenRecording));
 }
@@ -216,14 +290,22 @@ fn wifi_and_brightness_decisions() {
     let p = wifi_read(&r, 0.0, &mut last_name, &mut last_denied).unwrap();
     assert_eq!(p.detail.as_deref(), Some("Connected · Home"));
     assert!(wifi_read(&r, 10.0, &mut last_name, &mut last_denied).is_none());
-    let denied = WifiReadResult::Denied { missing_usage_key: false };
+    let denied = WifiReadResult::Denied {
+        missing_usage_key: false,
+    };
     let p = wifi_read(&denied, 100.0, &mut last_name, &mut last_denied).unwrap();
     assert_eq!(p.title, "Wi-Fi name");
     assert_eq!(p.detail.as_deref(), Some("Location access needed"));
     assert_eq!(p.action, Some(ActivityAction::OpenSettings));
     assert!(wifi_read(&denied, 500.0, &mut last_name, &mut last_denied).is_none());
     assert!(wifi_read(&denied, 800.0, &mut last_name, &mut last_denied).is_some());
-    assert!(wifi_read(&WifiReadResult::Unavailable, 900.0, &mut last_name, &mut last_denied).is_none());
+    assert!(wifi_read(
+        &WifiReadResult::Unavailable,
+        900.0,
+        &mut last_name,
+        &mut last_denied
+    )
+    .is_none());
 
     // Brightness: first read seeds, then only >=0.01 steps post.
     let mut last_b = None;
@@ -245,8 +327,14 @@ fn wifi_and_brightness_decisions() {
 fn audio_device_watch_swaps_and_fails_empty() {
     use std::cell::RefCell;
     let calls: RefCell<Vec<(char, u32, u32)>> = RefCell::new(Vec::new());
-    let mut add = |d: u32, s: u32| { calls.borrow_mut().push(('a', d, s)); 0 };
-    let mut remove = |d: u32, s: u32| { calls.borrow_mut().push(('r', d, s)); 0 };
+    let mut add = |d: u32, s: u32| {
+        calls.borrow_mut().push(('a', d, s));
+        0
+    };
+    let mut remove = |d: u32, s: u32| {
+        calls.borrow_mut().push(('r', d, s));
+        0
+    };
     let mut watch = AudioDeviceWatch::new();
     watch.watch(7, 0x766D7663, &mut add, &mut remove);
     assert_eq!(watch.device(), Some(7));
@@ -255,12 +343,19 @@ fn audio_device_watch_swaps_and_fails_empty() {
     assert_eq!(watch.device(), Some(9));
     assert_eq!(
         *calls.borrow(),
-        vec![('a', 7, 0x766D7663), ('r', 7, 0x766D7663), ('a', 9, 0x766D7663)]
+        vec![
+            ('a', 7, 0x766D7663),
+            ('r', 7, 0x766D7663),
+            ('a', 9, 0x766D7663)
+        ]
     );
 
     // A failed add leaves the watch empty.
     calls.borrow_mut().clear();
-    let mut bad_add = |d: u32, s: u32| { calls.borrow_mut().push(('a', d, s)); -1 };
+    let mut bad_add = |d: u32, s: u32| {
+        calls.borrow_mut().push(('a', d, s));
+        -1
+    };
     watch.watch(11, 0x1, &mut bad_add, &mut remove);
     assert_eq!(watch.device(), None);
     assert_eq!(*calls.borrow(), vec![('r', 9, 0x766D7663), ('a', 11, 0x1)]);
@@ -287,7 +382,10 @@ fn download_filter_and_size_format() {
         "part.crdownload".to_string(),
         "a.txt".to_string(),
     ];
-    assert_eq!(download_new_settled(&before, &after), vec!["a.txt", "new.zip"]);
+    assert_eq!(
+        download_new_settled(&before, &after),
+        vec!["a.txt", "new.zip"]
+    );
 
     assert_eq!(download_size_string(500), "500 B");
     assert_eq!(download_size_string(2048), "2 KB");
@@ -307,7 +405,9 @@ fn nowplaying_poll_and_parse_helpers() {
     assert_eq!(NowPlayingCore::seconds("nonsense"), 0.0);
     assert_eq!(NowPlayingCore::seconds("inf"), 0.0);
 
-    assert!(NowPlayingCore::reports_playing(Some("a|||b|||Playing|||0|||0|||0")));
+    assert!(NowPlayingCore::reports_playing(Some(
+        "a|||b|||Playing|||0|||0|||0"
+    )));
     assert!(!NowPlayingCore::reports_playing(Some("a|||b|||paused")));
     assert!(!NowPlayingCore::reports_playing(Some("a|||b")));
     assert!(!NowPlayingCore::reports_playing(None));
@@ -318,12 +418,28 @@ fn nowplaying_poll_and_parse_helpers() {
     assert_eq!(tracks[1].name, "Next");
 
     let prev = vec![
-        QueuedTrack { id: 1, name: "A".to_string(), artist: "x".to_string() },
-        QueuedTrack { id: 2, name: "B".to_string(), artist: "y".to_string() },
+        QueuedTrack {
+            id: 1,
+            name: "A".to_string(),
+            artist: "x".to_string(),
+        },
+        QueuedTrack {
+            id: 2,
+            name: "B".to_string(),
+            artist: "y".to_string(),
+        },
     ];
     let next = vec![
-        QueuedTrack { id: 1, name: "A".to_string(), artist: "x".to_string() },
-        QueuedTrack { id: 2, name: "CHANGED".to_string(), artist: "y".to_string() },
+        QueuedTrack {
+            id: 1,
+            name: "A".to_string(),
+            artist: "x".to_string(),
+        },
+        QueuedTrack {
+            id: 2,
+            name: "CHANGED".to_string(),
+            artist: "y".to_string(),
+        },
     ];
     let stable = unchanged_positions(&prev, &next);
     assert!(stable.contains(&1) && !stable.contains(&2));
@@ -335,12 +451,20 @@ fn nowplaying_apply_and_clear() {
     // Music: seconds units; a debounce in flight keeps the script's
     // volume out.
     np.volume_task_active = true;
-    np.apply(Some("Song|||Artist|||playing|||30|||120|||50"), "Music", true);
+    np.apply(
+        Some("Song|||Artist|||playing|||30|||120|||50"),
+        "Music",
+        true,
+    );
     assert!(np.is_playing);
     assert_eq!(np.duration, 120.0);
     assert_eq!(np.volume, 0.5); // untouched — task active
     np.volume_task_active = false;
-    np.apply(Some("Song|||Artist|||playing|||30|||120|||80"), "Music", false);
+    np.apply(
+        Some("Song|||Artist|||playing|||30|||120|||80"),
+        "Music",
+        false,
+    );
     assert_eq!(np.volume, 0.8);
     assert_eq!(np.artwork_key.as_deref(), Some("Music|Song|Artist"));
     assert_eq!(np.progress(), 0.25);
@@ -381,8 +505,14 @@ fn nowplaying_source_ordering_and_poll_pick() {
 
     // A playing second app beats a paused first.
     let replies = vec![
-        ("Music".to_string(), Some("S|||A|||paused|||0|||0".to_string())),
-        ("Spotify".to_string(), Some("T|||B|||playing|||0|||0".to_string())),
+        (
+            "Music".to_string(),
+            Some("S|||A|||paused|||0|||0".to_string()),
+        ),
+        (
+            "Spotify".to_string(),
+            Some("T|||B|||playing|||0|||0".to_string()),
+        ),
     ];
     let (app, out) = poll_pick(&replies);
     assert_eq!(app, "Spotify");
@@ -391,8 +521,14 @@ fn nowplaying_source_ordering_and_poll_pick() {
     // Nobody playing: first non-empty (paused) reply wins over later ones.
     let replies = vec![
         ("Music".to_string(), None),
-        ("Spotify".to_string(), Some("T|||B|||paused|||0|||0".to_string())),
-        ("Other".to_string(), Some("X|||Y|||paused|||0|||0".to_string())),
+        (
+            "Spotify".to_string(),
+            Some("T|||B|||paused|||0|||0".to_string()),
+        ),
+        (
+            "Other".to_string(),
+            Some("X|||Y|||paused|||0|||0".to_string()),
+        ),
     ];
     let (app, _) = poll_pick(&replies);
     assert_eq!(app, "Spotify");
@@ -415,11 +551,19 @@ fn nowplaying_commands_and_queue_decisions() {
     assert!(np.seek_script(0.5).is_none());
     assert!(np.set_volume(0.5).is_none());
 
-    np.apply(Some("Song|||Artist|||playing|||30|||120|||50"), "Music", false);
-    assert_eq!(np.command_script("playpause").as_deref(),
-        Some("tell application \"Music\" to playpause"));
-    assert_eq!(np.seek_script(0.5).as_deref(),
-        Some("tell application \"Music\" to set player position to 60"));
+    np.apply(
+        Some("Song|||Artist|||playing|||30|||120|||50"),
+        "Music",
+        false,
+    );
+    assert_eq!(
+        np.command_script("playpause").as_deref(),
+        Some("tell application \"Music\" to playpause")
+    );
+    assert_eq!(
+        np.seek_script(0.5).as_deref(),
+        Some("tell application \"Music\" to set player position to 60")
+    );
     let (vol, pct, script) = np.set_volume(1.4).unwrap();
     assert_eq!(vol, 1.0);
     assert_eq!(pct, 100);
@@ -441,9 +585,14 @@ fn nowplaying_commands_and_queue_decisions() {
     assert!(!np.is_playing);
     assert!(np.command_script("playpause").is_none());
     assert!(np.set_volume(0.2).is_none());
-    assert_eq!(np.browser_detail.as_deref(),
-        Some("YouTube tab · from the tab title · clear split"));
-    assert_eq!(np.up_next_note.as_deref(), Some("Browser tabs don't share what's next"));
+    assert_eq!(
+        np.browser_detail.as_deref(),
+        Some("YouTube tab · from the tab title · clear split")
+    );
+    assert_eq!(
+        np.up_next_note.as_deref(),
+        Some("Browser tabs don't share what's next")
+    );
 
     // refreshQueue: no source → nothing playing; Spotify → honest note;
     // Music → the script.
@@ -456,12 +605,18 @@ fn nowplaying_commands_and_queue_decisions() {
     match np.refresh_queue_decision() {
         QueueDecision::SetQueue { note, detail } => {
             assert_eq!(note, "Spotify doesn't share what's next");
-            assert_eq!(detail.as_deref(), Some(MediaSourceSupport::SPOTIFY_QUEUE_DETAIL));
+            assert_eq!(
+                detail.as_deref(),
+                Some(MediaSourceSupport::SPOTIFY_QUEUE_DETAIL)
+            );
         }
         _ => panic!("expected SetQueue"),
     }
     np.apply(Some("S|||A|||playing|||0|||1|||0"), "Music", false);
-    assert!(matches!(np.refresh_queue_decision(), QueueDecision::RunScript(_)));
+    assert!(matches!(
+        np.refresh_queue_decision(),
+        QueueDecision::RunScript(_)
+    ));
 
     // Replies: shuffle, no output, empty, tracks.
     assert!(matches!(
@@ -481,8 +636,15 @@ fn nowplaying_commands_and_queue_decisions() {
     }
 
     // play() only works for Music.
-    let t = QueuedTrack { id: 3, name: "n".to_string(), artist: "a".to_string() };
-    assert!(np.play_track_script(&t).unwrap().contains("play track 3 of current playlist"));
+    let t = QueuedTrack {
+        id: 3,
+        name: "n".to_string(),
+        artist: "a".to_string(),
+    };
+    assert!(np
+        .play_track_script(&t)
+        .unwrap()
+        .contains("play track 3 of current playlist"));
     np.apply(Some("S|||A|||playing|||0|||1|||0"), "Spotify", false);
     assert!(np.play_track_script(&t).is_none());
 }
@@ -521,10 +683,22 @@ fn nowplaying_watchers_and_poll_adjustment() {
 
 #[test]
 fn media_source_strings_are_verbatim() {
-    assert_eq!(MediaSourceSupport::queue_detail("Spotify"), MediaSourceSupport::SPOTIFY_QUEUE_DETAIL);
-    assert_eq!(MediaSourceSupport::queue_detail("Music"), MediaSourceSupport::GENERIC_QUEUE_DETAIL);
-    assert_eq!(MediaSourceSupport::note("YouTube Music"), Some(MediaSourceSupport::YOUTUBE_MUSIC_NOTE));
-    assert_eq!(MediaSourceSupport::note("youtubemusic"), Some(MediaSourceSupport::YOUTUBE_MUSIC_NOTE));
+    assert_eq!(
+        MediaSourceSupport::queue_detail("Spotify"),
+        MediaSourceSupport::SPOTIFY_QUEUE_DETAIL
+    );
+    assert_eq!(
+        MediaSourceSupport::queue_detail("Music"),
+        MediaSourceSupport::GENERIC_QUEUE_DETAIL
+    );
+    assert_eq!(
+        MediaSourceSupport::note("YouTube Music"),
+        Some(MediaSourceSupport::YOUTUBE_MUSIC_NOTE)
+    );
+    assert_eq!(
+        MediaSourceSupport::note("youtubemusic"),
+        Some(MediaSourceSupport::YOUTUBE_MUSIC_NOTE)
+    );
     assert!(MediaSourceSupport::note("Spotify").is_none());
 }
 
@@ -533,7 +707,12 @@ fn browser_registry_and_scripts() {
     assert!(BrowserRegistry::is_browser_source("Safari"));
     assert!(BrowserRegistry::is_browser_source("Brave"));
     assert!(!BrowserRegistry::is_browser_source("Firefox"));
-    assert_eq!(BrowserRegistry::target_for_bundle_id("com.google.Chrome").unwrap().display_name, "Chrome");
+    assert_eq!(
+        BrowserRegistry::target_for_bundle_id("com.google.Chrome")
+            .unwrap()
+            .display_name,
+        "Chrome"
+    );
     assert!(BrowserRegistry::target_for_bundle_id("org.mozilla.firefox").is_none());
 
     let safari = BrowserRegistry::SAFARI;
@@ -547,7 +726,11 @@ fn browser_registry_and_scripts() {
     assert!(BrowserMetadataParser::probe_script(false, Some("com.brave.Browser")).is_none());
     assert!(BrowserMetadataParser::probe_script(true, Some("com.other")).is_none());
     assert!(BrowserMetadataParser::probe_script(true, None).is_none());
-    assert!(BrowserMetadataParser::probe_script(true, Some("com.brave.Browser")).unwrap().contains("Brave Browser"));
+    assert!(
+        BrowserMetadataParser::probe_script(true, Some("com.brave.Browser"))
+            .unwrap()
+            .contains("Brave Browser")
+    );
 
     // Tab output: needs two non-empty parts; error envelope never parses.
     assert!(BrowserMetadataParser::parse_tab_output(Some("T|||http://x")).is_some());
@@ -559,19 +742,26 @@ fn browser_registry_and_scripts() {
 #[test]
 fn browser_metadata_parse() {
     // Allowlist: only the YouTube hosts, http/https only.
-    assert_eq!(BrowserMetadataParser::site_for("https://music.youtube.com/watch?v=x"), Some("YouTube Music"));
-    assert_eq!(BrowserMetadataParser::site_for("https://youtu.be/x"), Some("YouTube"));
+    assert_eq!(
+        BrowserMetadataParser::site_for("https://music.youtube.com/watch?v=x"),
+        Some("YouTube Music")
+    );
+    assert_eq!(
+        BrowserMetadataParser::site_for("https://youtu.be/x"),
+        Some("YouTube")
+    );
     assert!(BrowserMetadataParser::site_for("https://vimeo.com/x").is_none());
     assert!(BrowserMetadataParser::site_for("ftp://www.youtube.com/x").is_none());
     assert!(BrowserMetadataParser::site_for("not a url").is_none());
 
     // High confidence: "Song · Artist" on YouTube Music.
-    let (title, artist, site, conf) = BrowserMetadataParser::parse(
-        "Midnight City · M83",
-        "https://music.youtube.com/watch?v=1",
-    )
-    .unwrap();
-    assert_eq!((title.as_str(), artist.as_str(), site, conf), ("Midnight City", "M83", "YouTube Music", Confidence::High));
+    let (title, artist, site, conf) =
+        BrowserMetadataParser::parse("Midnight City · M83", "https://music.youtube.com/watch?v=1")
+            .unwrap();
+    assert_eq!(
+        (title.as_str(), artist.as_str(), site, conf),
+        ("Midnight City", "M83", "YouTube Music", Confidence::High)
+    );
 
     // Medium: "Artist - Title - YouTube" with the suffix stripped.
     let (title, artist, _, conf) = BrowserMetadataParser::parse(
@@ -579,7 +769,10 @@ fn browser_metadata_parse() {
         "https://www.youtube.com/watch?v=2",
     )
     .unwrap();
-    assert_eq!((title.as_str(), artist.as_str(), conf), ("Get Lucky", "Daft Punk", Confidence::Medium));
+    assert_eq!(
+        (title.as_str(), artist.as_str(), conf),
+        ("Get Lucky", "Daft Punk", Confidence::Medium)
+    );
 
     // Annotation brackets strip; "feat." is kept.
     let (title, _, _, _) = BrowserMetadataParser::parse(
@@ -608,15 +801,34 @@ fn browser_metadata_parse() {
         site: "YouTube".to_string(),
         confidence: Confidence::Medium,
     };
-    assert_eq!(BrowserMetadataParser::detail(&cand), "YouTube tab · from the tab title · best guess");
+    assert_eq!(
+        BrowserMetadataParser::detail(&cand),
+        "YouTube tab · from the tab title · best guess"
+    );
 
     // Automation codes and copy.
-    assert_eq!(automation_status_for_code(0), BrowserAutomationStatus::Authorized);
-    assert_eq!(automation_status_for_code(-1743), BrowserAutomationStatus::NotDetermined);
-    assert_eq!(automation_status_for_code(-1744), BrowserAutomationStatus::Denied);
-    assert_eq!(automation_status_for_code(42), BrowserAutomationStatus::Unknown);
-    assert!(automation_copy::needs_settings_action(BrowserAutomationStatus::Denied));
-    assert!(!automation_copy::needs_settings_action(BrowserAutomationStatus::Authorized));
+    assert_eq!(
+        automation_status_for_code(0),
+        BrowserAutomationStatus::Authorized
+    );
+    assert_eq!(
+        automation_status_for_code(-1743),
+        BrowserAutomationStatus::NotDetermined
+    );
+    assert_eq!(
+        automation_status_for_code(-1744),
+        BrowserAutomationStatus::Denied
+    );
+    assert_eq!(
+        automation_status_for_code(42),
+        BrowserAutomationStatus::Unknown
+    );
+    assert!(automation_copy::needs_settings_action(
+        BrowserAutomationStatus::Denied
+    ));
+    assert!(!automation_copy::needs_settings_action(
+        BrowserAutomationStatus::Authorized
+    ));
 }
 
 #[test]
@@ -642,7 +854,10 @@ fn battery_and_memory_snapshots() {
         ..b
     };
     assert_eq!(b.status_description(), "Power adapter");
-    let b = BatterySnapshot { level: 10, ..b.clone() };
+    let b = BatterySnapshot {
+        level: 10,
+        ..b.clone()
+    };
     assert_eq!(b.symbol_name(), "battery.0");
     let b = BatterySnapshot { level: 90, ..b };
     assert_eq!(b.symbol_name(), "battery.100");
@@ -650,7 +865,10 @@ fn battery_and_memory_snapshots() {
     let d = BatterySnapshot::default();
     assert_eq!((d.level, d.is_plugged_in), (100, true));
 
-    let m = MemorySnapshot { used_bytes: 1_610_612_736, total_bytes: 8_589_934_592 };
+    let m = MemorySnapshot {
+        used_bytes: 1_610_612_736,
+        total_bytes: 8_589_934_592,
+    };
     assert_eq!(m.formatted(), "1.5 / 8 GB");
     assert!((m.fraction() - 0.1875).abs() < 1e-9);
     assert_eq!(MemorySnapshot::default().fraction(), 0.0);
@@ -663,30 +881,69 @@ fn battery_and_memory_snapshots() {
 fn cpu_delta_and_stats_core() {
     // First read seeds and reports 0; deltas are busy/total; wrap works.
     let mut prev = None;
-    let a = HostCpuLoad { user: 10, system: 10, idle: 80, nice: 0 };
+    let a = HostCpuLoad {
+        user: 10,
+        system: 10,
+        idle: 80,
+        nice: 0,
+    };
     assert_eq!(cpu_usage(&mut prev, a), 0.0);
-    let b = HostCpuLoad { user: 20, system: 20, idle: 160, nice: 0 };
+    let b = HostCpuLoad {
+        user: 20,
+        system: 20,
+        idle: 160,
+        nice: 0,
+    };
     assert_eq!(cpu_usage(&mut prev, b), 0.2);
     // Counter wrap: u32::MAX + small delta.
-    let c = HostCpuLoad { user: u32::MAX - 4, system: 0, idle: 0, nice: 0 };
+    let c = HostCpuLoad {
+        user: u32::MAX - 4,
+        system: 0,
+        idle: 0,
+        nice: 0,
+    };
     let mut prev = Some(c);
-    let d = HostCpuLoad { user: 5, system: 5, idle: 90, nice: 0 };
+    let d = HostCpuLoad {
+        user: 5,
+        system: 5,
+        idle: 90,
+        nice: 0,
+    };
     let usage = cpu_usage(&mut prev, d);
     assert!(usage > 0.0 && usage < 1.0);
 
     // Disk sampler: 30 s cache.
     let mut sampler = DiskSampler::new();
-    assert_eq!(sampler.sample(0.0, || Some((Some(1.0), Some(2.0)))), Some((Some(1.0), Some(2.0))));
-    assert_eq!(sampler.sample(10.0, || Some((Some(9.0), Some(9.0)))), Some((Some(1.0), Some(2.0))));
-    assert_eq!(sampler.sample(31.0, || Some((Some(9.0), Some(9.0)))), Some((Some(9.0), Some(9.0))));
+    assert_eq!(
+        sampler.sample(0.0, || Some((Some(1.0), Some(2.0)))),
+        Some((Some(1.0), Some(2.0)))
+    );
+    assert_eq!(
+        sampler.sample(10.0, || Some((Some(9.0), Some(9.0)))),
+        Some((Some(1.0), Some(2.0)))
+    );
+    assert_eq!(
+        sampler.sample(31.0, || Some((Some(9.0), Some(9.0)))),
+        Some((Some(9.0), Some(9.0)))
+    );
 
     let mut core = StatsCore::new();
     // Sequence guard: out-of-order samples drop.
     let s1 = Sample {
-        battery: BatterySnapshot { is_plugged_in: false, ..Default::default() },
-        memory: MemorySnapshot { used_bytes: 1, total_bytes: 4 },
+        battery: BatterySnapshot {
+            is_plugged_in: false,
+            ..Default::default()
+        },
+        memory: MemorySnapshot {
+            used_bytes: 1,
+            total_bytes: 4,
+        },
         cpu: 0.5,
-        counters: NetworkCounters { received: 1024, sent: 2048, connection: "Wi-Fi".to_string() },
+        counters: NetworkCounters {
+            received: 1024,
+            sent: 2048,
+            connection: "Wi-Fi".to_string(),
+        },
         disk: Some((Some(10.0), Some(100.0))),
         sequence: 1,
         monotonic_time: 100.0,
@@ -697,7 +954,11 @@ fn cpu_delta_and_stats_core() {
     assert!(!core.apply(&s2));
     // Next sample computes rates; counter reset counts as no traffic.
     let s2 = Sample {
-        counters: NetworkCounters { received: 512, sent: 2048, connection: "Wi-Fi".to_string() },
+        counters: NetworkCounters {
+            received: 512,
+            sent: 2048,
+            connection: "Wi-Fi".to_string(),
+        },
         sequence: 2,
         monotonic_time: 101.0,
         ..s1.clone()
@@ -716,10 +977,34 @@ fn cpu_delta_and_stats_core() {
 fn battery_edge_and_hud() {
     let mut core = StatsCore::new();
     // First read seeds without firing.
-    assert_eq!(core.apply_battery(BatterySnapshot { is_plugged_in: true, ..Default::default() }), BatteryApply::Unchanged);
-    assert_eq!(core.apply_battery(BatterySnapshot { is_plugged_in: false, ..Default::default() }), BatteryApply::Unchanged);
-    assert_eq!(core.apply_battery(BatterySnapshot { is_plugged_in: true, ..Default::default() }), BatteryApply::PluggedInEdge);
-    assert_eq!(core.apply_battery(BatterySnapshot { is_plugged_in: true, ..Default::default() }), BatteryApply::Unchanged);
+    assert_eq!(
+        core.apply_battery(BatterySnapshot {
+            is_plugged_in: true,
+            ..Default::default()
+        }),
+        BatteryApply::Unchanged
+    );
+    assert_eq!(
+        core.apply_battery(BatterySnapshot {
+            is_plugged_in: false,
+            ..Default::default()
+        }),
+        BatteryApply::Unchanged
+    );
+    assert_eq!(
+        core.apply_battery(BatterySnapshot {
+            is_plugged_in: true,
+            ..Default::default()
+        }),
+        BatteryApply::PluggedInEdge
+    );
+    assert_eq!(
+        core.apply_battery(BatterySnapshot {
+            is_plugged_in: true,
+            ..Default::default()
+        }),
+        BatteryApply::Unchanged
+    );
 
     // HUD gate + cadence switching.
     assert!(StatsCore::charging_hud_allowed(true));
@@ -757,7 +1042,11 @@ fn notch_cover_math() {
 
     // Only notched screens get a strip; off means empty.
     let notched = (frame, visible, 37.0);
-    let flat = (Rect::new(-1512.0, 0.0, 1512.0, 982.0), Rect::new(-1512.0, 0.0, 1512.0, 982.0), 0.0);
+    let flat = (
+        Rect::new(-1512.0, 0.0, 1512.0, 982.0),
+        Rect::new(-1512.0, 0.0, 1512.0, 982.0),
+        0.0,
+    );
     let frames = cover_frames(true, &[notched, flat], 24.0);
     assert_eq!(frames.len(), 1);
     assert!(cover_frames(false, &[notched], 24.0).is_empty());

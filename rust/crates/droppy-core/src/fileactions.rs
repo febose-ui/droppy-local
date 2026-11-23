@@ -91,7 +91,11 @@ impl QuickAction {
     }
 
     pub fn default_tiles() -> Vec<Self> {
-        vec![QuickAction::Clips, QuickAction::AirDrop, QuickAction::Convert]
+        vec![
+            QuickAction::Clips,
+            QuickAction::AirDrop,
+            QuickAction::Convert,
+        ]
     }
 
     /// `parse(_:)` — nil/absent → defaults; unknown raws dropped; the first

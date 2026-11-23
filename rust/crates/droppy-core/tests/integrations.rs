@@ -380,9 +380,7 @@ fn exchange(port: u16, bytes: &[u8]) -> Vec<u8> {
         .set_read_timeout(Some(Duration::from_secs(5)))
         .unwrap();
     stream.write_all(bytes).unwrap();
-    stream
-        .shutdown(std::net::Shutdown::Write)
-        .unwrap();
+    stream.shutdown(std::net::Shutdown::Write).unwrap();
     let mut reply = Vec::new();
     let mut buf = [0u8; 4096];
     loop {
@@ -430,10 +428,7 @@ fn listener_serves_one_request_then_closes() {
     let listener = McpLoopbackListener::new(live_engine("secret"));
     let port = listener.start().unwrap();
 
-    let reply = exchange(
-        port,
-        &request("initialize", Some("secret"), 1, None),
-    );
+    let reply = exchange(port, &request("initialize", Some("secret"), 1, None));
     let line_end = reply.iter().position(|&b| b == b'\n').unwrap();
     let object: Value = serde_json::from_slice(&reply[..line_end]).unwrap();
     assert_eq!(
@@ -455,7 +450,10 @@ fn listener_serves_one_request_then_closes() {
     stream.write_all(&both).unwrap();
     let mut reply = Vec::new();
     stream.read_to_end(&mut reply).unwrap();
-    let lines: Vec<_> = reply.split(|&b| b == b'\n').filter(|l| !l.is_empty()).collect();
+    let lines: Vec<_> = reply
+        .split(|&b| b == b'\n')
+        .filter(|l| !l.is_empty())
+        .collect();
     assert_eq!(lines.len(), 1, "one request per connection");
     let object: Value = serde_json::from_slice(lines[0]).unwrap();
     assert_eq!(object["id"], json!(2), "the first line answered");
@@ -475,10 +473,7 @@ fn listener_wrong_token_and_oversize_get_error_replies() {
     oversized.extend_from_slice(b"\n");
     let reply = exchange(port, &oversized);
     let object: Value = serde_json::from_slice(&reply[..reply.len() - 1]).unwrap();
-    assert_eq!(
-        object["error"]["message"],
-        json!("Request is too large.")
-    );
+    assert_eq!(object["error"]["message"], json!("Request is too large."));
 }
 
 #[test]
@@ -524,8 +519,11 @@ fn stdio_transport_answers_each_line_once() {
         bytes
     };
     let output = SharedBuf::default();
-    let mut transport =
-        McpStdioTransport::start(std::io::Cursor::new(input), output.clone(), live_engine("secret"));
+    let mut transport = McpStdioTransport::start(
+        std::io::Cursor::new(input),
+        output.clone(),
+        live_engine("secret"),
+    );
     transport.join();
 
     assert_eq!(transport.writes_completed(), 2);
@@ -538,7 +536,11 @@ fn stdio_transport_answers_each_line_once() {
     assert_eq!(lines.len(), 2);
     let mut ids: Vec<i64> = lines
         .iter()
-        .map(|l| serde_json::from_slice::<Value>(l).unwrap()["id"].as_i64().unwrap())
+        .map(|l| {
+            serde_json::from_slice::<Value>(l).unwrap()["id"]
+                .as_i64()
+                .unwrap()
+        })
         .collect();
     ids.sort();
     assert_eq!(ids, [1, 2], "both requests answered exactly once");
@@ -551,8 +553,11 @@ fn stdio_transport_oversized_tail_dispatches_and_write_failures_count() {
     let mut input = vec![b'a'; MAX_REQUEST_BYTES + 16];
     input.push(b'\n');
     let output = SharedBuf::default();
-    let mut transport =
-        McpStdioTransport::start(std::io::Cursor::new(input), output.clone(), live_engine("s"));
+    let mut transport = McpStdioTransport::start(
+        std::io::Cursor::new(input),
+        output.clone(),
+        live_engine("s"),
+    );
     transport.join();
     let raw = output.contents();
     assert_eq!(transport.writes_completed(), 1);
@@ -601,10 +606,16 @@ struct FailingWriter;
 
 impl Write for FailingWriter {
     fn write(&mut self, _buf: &[u8]) -> std::io::Result<usize> {
-        Err(std::io::Error::new(std::io::ErrorKind::BrokenPipe, "closed"))
+        Err(std::io::Error::new(
+            std::io::ErrorKind::BrokenPipe,
+            "closed",
+        ))
     }
     fn flush(&mut self) -> std::io::Result<()> {
-        Err(std::io::Error::new(std::io::ErrorKind::BrokenPipe, "closed"))
+        Err(std::io::Error::new(
+            std::io::ErrorKind::BrokenPipe,
+            "closed",
+        ))
     }
 }
 
@@ -661,7 +672,9 @@ fn server_start_gates_on_the_switch_and_reports_status() {
     let port = server.port().unwrap();
     let token = server.token().unwrap().to_string();
     assert_eq!(token.len(), 64, "32 bytes rendered hex");
-    assert!(token.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+    assert!(token
+        .chars()
+        .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
     assert_eq!(
         server.status_message(),
         Some(format!("Listening on 127.0.0.1:{port}.").as_str())
@@ -706,7 +719,11 @@ fn stdio_session_is_its_own_opt_in() {
     assert!(wait_until(2_000, || !output.contents().is_empty()));
     let raw = output.contents();
     let object: Value = serde_json::from_slice(&raw[..raw.len() - 1]).unwrap();
-    assert_eq!(object["error"]["code"], json!(-32_001), "unknown token denied");
+    assert_eq!(
+        object["error"]["code"],
+        json!(-32_001),
+        "unknown token denied"
+    );
 
     server.stop();
     assert!(!server.is_stdio_session());

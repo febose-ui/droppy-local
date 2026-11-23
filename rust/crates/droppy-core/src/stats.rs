@@ -146,7 +146,9 @@ pub fn read_network_counters() -> NetworkCounters {
             }
             let name = std::ffi::CStr::from_ptr(entry.ifa_name).to_string_lossy();
             let flags = entry.ifa_flags as i32;
-            if !name.starts_with("en") || flags & libc::IFF_UP == 0 || flags & libc::IFF_RUNNING == 0
+            if !name.starts_with("en")
+                || flags & libc::IFF_UP == 0
+                || flags & libc::IFF_RUNNING == 0
             {
                 continue;
             }
@@ -212,7 +214,8 @@ pub fn read_cpu_load() -> Option<HostCpuLoad> {
     unsafe {
         let mut info: libc::host_cpu_load_info = std::mem::zeroed();
         let mut count = (std::mem::size_of::<libc::host_cpu_load_info>()
-            / std::mem::size_of::<libc::integer_t>()) as libc::mach_msg_type_number_t;
+            / std::mem::size_of::<libc::integer_t>())
+            as libc::mach_msg_type_number_t;
         let kr = libc::host_statistics(
             mach_host_self(),
             libc::HOST_CPU_LOAD_INFO,
@@ -241,7 +244,8 @@ pub fn read_memory() -> Option<MemorySnapshot> {
         let page_size = libc::sysconf(libc::_SC_PAGESIZE) as u64;
         let mut stats: libc::vm_statistics64 = std::mem::zeroed();
         let mut count = (std::mem::size_of::<libc::vm_statistics64_data_t>()
-            / std::mem::size_of::<libc::integer_t>()) as libc::mach_msg_type_number_t;
+            / std::mem::size_of::<libc::integer_t>())
+            as libc::mach_msg_type_number_t;
         let kr = libc::host_statistics64(
             host,
             libc::HOST_VM_INFO64,
@@ -516,7 +520,10 @@ impl StatsCore {
             let up = counters.sent.saturating_sub(prev_tx) as f64;
             self.current_download_kbps = down / 1024.0 / elapsed;
             self.current_upload_kbps = up / 1024.0 / elapsed;
-            Self::append(&mut self.network_download_history, self.current_download_kbps);
+            Self::append(
+                &mut self.network_download_history,
+                self.current_download_kbps,
+            );
             Self::append(&mut self.network_upload_history, self.current_upload_kbps);
         }
         self.previous_network = Some((counters.received, counters.sent, sample.monotonic_time));

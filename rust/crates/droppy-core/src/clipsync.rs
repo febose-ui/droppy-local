@@ -104,7 +104,8 @@ pub fn shareable(items: &[crate::clips::ClipboardItem]) -> Vec<SharedClip> {
     items
         .iter()
         .filter(|i| {
-            i.clip_type == crate::clips::ClipType::All || i.clip_type == crate::clips::ClipType::Code
+            i.clip_type == crate::clips::ClipType::All
+                || i.clip_type == crate::clips::ClipType::Code
         })
         .take(MAXIMUM_SHARED)
         .map(|i| SharedClip {
@@ -198,7 +199,11 @@ pub fn finish_merge(
     let merged = (updated != *previous_merged).then_some(updated);
     let seen = (seen != previous_seen).then(|| seen.clone());
     let mut sorted = incoming.to_vec();
-    sorted.sort_by(|a, b| b.date.partial_cmp(&a.date).unwrap_or(std::cmp::Ordering::Equal));
+    sorted.sort_by(|a, b| {
+        b.date
+            .partial_cmp(&a.date)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     MergeOutcome {
         merged,
         seen,

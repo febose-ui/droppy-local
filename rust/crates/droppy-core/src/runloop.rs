@@ -94,8 +94,7 @@ impl WatchdogProbe {
     pub fn pong(&mut self, sent: f64, answered: f64) -> Option<String> {
         self.pending_since = None;
         let stall = answered - sent;
-        (stall >= self.threshold)
-            .then(|| format!("main thread stalled for {:.1}s", stall))
+        (stall >= self.threshold).then(|| format!("main thread stalled for {:.1}s", stall))
     }
 }
 
