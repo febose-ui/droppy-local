@@ -152,10 +152,57 @@ Batch 8 — sync + small services (`clipsync.rs`, `mediascript.rs`,
   check-generation + last-shown dedupe, `screenshotFolder` pref chain,
   ImageDownsampler pixel budget.
 
-Still queued in the loop: `NowPlayingService` (624 lines),
-`LiveActivityCenter`, `NotchCover`, `SystemStatsService`,
-Settings window shells, then the Phase-7/8 AppKit surfaces per the
-table below.
+Batch 9 — media + live + stats (`nowplaying.rs`, `liveact.rs`,
+`stats.rs`, `notch.rs` additions):
+- `nowplaying` — `NowPlayingCore` state machine verbatim: the 30/15/
+  1.5/8 s poll ladder plus the no-source 5 s browser tick, `seconds`
+  comma-decimal parse, `reportsPlaying`, `apply` (5/6-part rows,
+  Spotify ms durations, volume kept out while a debounce is live),
+  `clear_track` (source change cancels volume; failure kept while a
+  source stays), `apply_browser`, `set_queue` with
+  `unchanged_positions` artwork survival, `refresh_queue_decision`/
+  `queue_reply_decision` (Music script, shuffle/empty notes,
+  Spotify's Web-API detail), `set_volume`/`seek`/`command`/
+  `play_track` gates + script text, `ordered_running` +
+  `poll_pick` (first playing wins, first non-empty paused is
+  fallback, all-empty applies the last app's clear).
+- `BrowserMetadataParser` — the 5-host YouTube allowlist, `·`/`•`
+  high-confidence split vs ` - `/`–`/`—` medium, browser-suffix and
+  annotation-bracket stripping (`feat.` kept), the 120-char/generic
+  `valid` gate, `parse_tab_output`, both AppleScript texts,
+  `detail` copy, `BrowserRegistry` (5 targets, no Firefox),
+  `BrowserAutomation` status codes + consent copy,
+  `MediaSourceSupport` verbatim strings.
+- `liveact` — `Activity`/`ActivityKind`/`ActivityAction`, the
+  rank-2 priority + stable `queue_inserting` (cap 4, id dedupe),
+  `LiveRail` (last-shown is `current`, pending-expiry dedupe,
+  eject/stop-recording matching), `LiveActivityKeys` +
+  `settings_enabled` (four new readers default-off), `is_shown`/
+  `hidden_by_fullscreen`/`post_allowed`, `network_changed`
+  (online > vpn > wifi), caps/drive/bluetooth/recording/wifi/
+  brightness/volume/mic/output watcher decisions with verbatim
+  symbols+tints+titles+durations, the wifi 10-minute denied
+  throttle, `AudioDeviceWatch` remove-then-add (failed add leaves
+  empty), `DownloadFilter`/`DownloadSizeFormatter`,
+  `ScreenRecordingDetector` + `canStop`/`detail`,
+  `BluetoothBatteryParser`, `WifiNameCopy`, `location_authorized`.
+- `stats` — `BatterySnapshot` (Swift init defaults, status text,
+  glyph ladder), `MemorySnapshot`, `format_rate`, real readers via
+  libc (`getifaddrs` en* UP+RUNNING → Wi-Fi/Ethernet/Offline,
+  `host_statistics` CPU with wrapping tick deltas,
+  `host_statistics64` memory active+wired+compressed,
+  `hw.memsize`, `machdep.cpu.brand_string` chip name,
+  `CLOCK_MONOTONIC_RAW` for suspend-aware `ContinuousClock`),
+  `DiskSampler` 30 s cache, `StatsCore.apply` (sequence guard,
+  counter-reset-as-zero rates, 30-sample histories, disk/network
+  name), `apply_battery` plugged-edge, `island_open_changed`
+  cadence + refresh, charging-HUD pref gate. Battery read stays an
+  IOKit seam.
+- `notch.rs` — `cover_strip_frame` (max of safeTop / menu-bar gap /
+  statusBar) + `cover_frames` (notched screens only, off ⇒ empty).
+
+Still queued in the loop: `LyricsService`, Settings window shells,
+then the Phase-7/8 AppKit surfaces per the table below.
 - `standardizingPath` covers `~` + trailing slash, not symlink resolution.
 - `hiddenFolders` is read by the bin via `defaults` once per run; the monitor
   in-app would read the plist directly.

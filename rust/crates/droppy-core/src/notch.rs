@@ -223,3 +223,43 @@ pub fn wing_control_rect(compact_frame: Rect, pill_width: f64, pill_height: f64)
         pill_height,
     )
 }
+
+/// `NotchCover.stripFrame` — the black band that hides a physical notch:
+/// `max(safeAreaInsets.top, frame.maxY - visibleFrame.maxY, statusBar
+/// thickness)` tall, flush with the screen's top edge and full-width.
+/// `status_bar` is the `NSStatusBar.system.thickness` seam.
+pub fn cover_strip_frame(
+    screen_frame: Rect,
+    visible_frame: Rect,
+    safe_top: f64,
+    status_bar: f64,
+) -> Rect {
+    let height = safe_top
+        .max(screen_frame.max_y() - visible_frame.max_y())
+        .max(status_bar);
+    Rect::new(
+        screen_frame.min_x(),
+        screen_frame.max_y() - height,
+        screen_frame.w,
+        height,
+    )
+}
+
+/// `NotchCover.apply`'s pure half — `wanted` screens are only those with
+/// a physical notch (`safeAreaInsets.top > 0`); each yields a strip
+/// frame. The shell rebuilds its window set when this differs from
+/// `shownFor`.
+pub fn cover_frames(
+    wanted: bool,
+    screens: &[(Rect, Rect, f64)],
+    status_bar: f64,
+) -> Vec<Rect> {
+    if !wanted {
+        return Vec::new();
+    }
+    screens
+        .iter()
+        .filter(|(_, _, safe_top)| *safe_top > 0.0)
+        .map(|(frame, visible, safe_top)| cover_strip_frame(*frame, *visible, *safe_top, status_bar))
+        .collect()
+}
