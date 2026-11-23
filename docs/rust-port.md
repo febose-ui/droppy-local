@@ -345,6 +345,21 @@ Batch 14 — SecretRedactor + AlwaysAllowRules (`secrets.rs`):
   record, `agents.alwaysAllow.v1` key.
 Coverage: 391 tests green (+6), fmt + clippy -D warnings clean.
 
+Batch 15 — markets + review runtime + capture picks (`markets.rs`,
+`appruntime.rs`, `capture.rs` additions):
+- `markets` — the fixed symbol sets, stock/crypto URL builders,
+  `parse_stock`/`parse_crypto` (finite non-bool numbers only, missing
+  means absent, never guessed), alphabetical publish order, the
+  `settings.droplet.markets` key and 60 s cache.
+- `appruntime` — `IsolatedReview::validate` (DroppyReview-<uuid> name
+  incl. the unhyphenated form, real folder not a symlink, direct child
+  of tmp, seed-file allowlist), preference domain + pasteboard names,
+  `review_defaults` verbatim.
+- `capture` additions — `text_clip_type` (func/import/class ⇒ code),
+  `COPIED_IMAGE_DETAIL`, `copied_file_detail` (group/single), and
+  `group_paths` delegating to `ClipboardItem::group_paths`.
+Coverage: 398 tests green (+7), fmt + clippy -D warnings clean.
+
 Still queued in the loop: Settings window shells,
 then the Phase-7/8 AppKit surfaces per the table below.
 - `standardizingPath` covers `~` + trailing slash, not symlink resolution.

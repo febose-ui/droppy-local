@@ -417,3 +417,33 @@ pub fn screenshot_folder(
 pub const ARTWORK_PIXELS: i32 = 640;
 /// `queuePixels` — Playing Next rows.
 pub const QUEUE_PIXELS: i32 = 96;
+
+// MARK: - ClipboardCaptureReader's picks
+
+use crate::clips::ClipType;
+
+/// The reader's code heuristic — pasted text that looks like code is
+/// filed `.code`.
+pub fn text_clip_type(text: &str) -> ClipType {
+    if text.contains("func ") || text.contains("import ") || text.contains("class ") {
+        ClipType::Code
+    } else {
+        ClipType::All
+    }
+}
+
+/// `ClipboardService.copiedImageDetail` — the literal the item's detail
+/// carries for an image copy.
+pub const COPIED_IMAGE_DETAIL: &str = "Copied image";
+/// File-copy details: "N files" for a group, "Copied file" for one.
+pub fn copied_file_detail(group_count: Option<usize>) -> String {
+    group_count
+        .map(|c| format!("{c} files"))
+        .unwrap_or_else(|| "Copied file".to_string())
+}
+
+/// One repeated path in a copy records once — delegates to
+/// `ClipboardItem::group_paths`, whose contract this is.
+pub fn group_paths(paths: &[String]) -> Option<Vec<String>> {
+    crate::clips::ClipboardItem::group_paths(Some(paths.to_vec()))
+}
