@@ -1,0 +1,9 @@
+[package]
+name = "droppy"
+version = "0.1.0"
+edition = "2021"
+description = "Droppy's Rust CLI: prove the ported engine against the real home."
+
+[dependencies]
+droppy-core = { path = "../droppy-core" }
+serde_json = "1"
