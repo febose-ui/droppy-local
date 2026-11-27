@@ -32,6 +32,7 @@ struct MenuBarPopupView: View {
         .id(l10n.revision)
         .padding(14)
         .frame(width: 360)
+        .fixedSize(horizontal: false, vertical: true)
         .background {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(DroppyUI.window)

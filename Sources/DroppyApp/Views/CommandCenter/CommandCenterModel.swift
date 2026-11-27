@@ -10,6 +10,27 @@ enum CommandCenterStorageKey {
 
 // MARK: - Layout, pages and tiles
 
+/// Height budget for the tile area. The popup used to reserve the maximum
+/// 196 points even for a one-row page, leaving a large black hole before the
+/// stats strip. These pure rules let the board hug small pages while keeping
+/// the same maximum and scroll behavior for full pages.
+enum CommandCenterMetrics {
+    static let maximumTileAreaHeight: CGFloat = 196
+    static let rowPitch: CGFloat = 72
+    static let emptyHeight: CGFloat = 132
+
+    static func tileAreaHeight(tileCount: Int, layout: CommandCenterLayout) -> CGFloat {
+        guard tileCount > 0 else { return emptyHeight }
+        let rows: Int
+        switch layout {
+        case .list: rows = tileCount
+        case .grid: rows = (tileCount + layout.columns - 1) / layout.columns
+        case .focus: rows = 1
+        }
+        return min(maximumTileAreaHeight, CGFloat(rows) * rowPitch + 2)
+    }
+}
+
 /// How the board arranges the tiles on a page.
 enum CommandCenterLayout: String, CaseIterable, Identifiable, Codable, Sendable {
     case list
