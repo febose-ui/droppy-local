@@ -8,15 +8,21 @@ final class AwakeService: ObservableObject {
     static let shared = AwakeService()
 
     @Published private(set) var isActive: Bool = false
+    /// Separate lid-closed assertion: unlike ordinary Stay Awake, this tries
+    /// to keep the system itself awake and is battery-limited.
+    @Published private(set) var isLidClosedActive: Bool = false
+    @Published private(set) var lidAutoOffReason: String?
     private var assertionID: IOPMAssertionID = 0
+    private var lidAssertionID: IOPMAssertionID = 0
+    private var lidSafetyTimer: Timer?
 
     init() {}
 
     deinit {
         let id = assertionID
-        if id != 0 {
-            IOPMAssertionRelease(id)
-        }
+        if id != 0 { IOPMAssertionRelease(id) }
+        let lidID = lidAssertionID
+        if lidID != 0 { IOPMAssertionRelease(lidID) }
     }
 
     /// Toggles the awake assertion state.
@@ -45,6 +51,48 @@ final class AwakeService: ObservableObject {
             releaseAssertion()
             isActive = false
         }
+    }
+
+    /// Safe clamshell mode. The first line of defence is a battery floor;
+    /// there is no public macOS temperature API suitable for a hard thermal
+    /// cut-off, so the UI documents that physical validation stays with the owner.
+    func setLidClosedActive(_ active: Bool, minimumBattery: Int = 25) {
+        if active {
+            guard !isLidClosedActive else { return }
+            let result = IOPMAssertionCreateWithName(
+                kIOPMAssertionTypePreventSystemSleep as CFString,
+                IOPMAssertionLevel(kIOPMAssertionLevelOn),
+                "Droppy lid-closed Stay Awake" as CFString,
+                &lidAssertionID
+            )
+            guard result == kIOReturnSuccess else { return }
+            isLidClosedActive = true
+            lidAutoOffReason = nil
+            let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
+                Task { @MainActor in self?.checkLidSafety(minimumBattery: minimumBattery) }
+            }
+            timer.tolerance = 10
+            RunLoop.main.add(timer, forMode: .common)
+            lidSafetyTimer = timer
+            checkLidSafety(minimumBattery: minimumBattery)
+        } else {
+            guard isLidClosedActive else { return }
+            lidSafetyTimer?.invalidate()
+            lidSafetyTimer = nil
+            if lidAssertionID != 0 {
+                IOPMAssertionRelease(lidAssertionID)
+                lidAssertionID = 0
+            }
+            isLidClosedActive = false
+        }
+    }
+
+    private func checkLidSafety(minimumBattery: Int) {
+        let battery = SystemStatsService.shared.battery
+        guard LidAwakeSafety.shouldAutoDisable(level: battery.level, hasBattery: battery.hasBattery,
+                                               isCharging: battery.isCharging, minimumBattery: minimumBattery) else { return }
+        lidAutoOffReason = L10n.f("Battery below %lld%%", minimumBattery)
+        setLidClosedActive(false)
     }
 
     private func releaseAssertion() {

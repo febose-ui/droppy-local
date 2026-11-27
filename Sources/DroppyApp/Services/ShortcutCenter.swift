@@ -95,7 +95,7 @@ enum ShortcutGroup: String, Identifiable {
 }
 
 enum ShortcutAction: String, CaseIterable, Identifiable {
-    case toggleIsland, shelfNowPlaying, floatingPlayer
+    case toggleIsland, shelfNowPlaying, floatingPlayer, lockNowPlaying
     case callBasket, closeBaskets
     case newBasket, gatherBaskets
     case openClipboard, pauseClipboard, clearClipboard
@@ -108,6 +108,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         case .toggleIsland: L10n.s("Open or close the notch")
         case .shelfNowPlaying: L10n.s("Open Now Playing")
         case .floatingPlayer: L10n.s("Floating player")
+        case .lockNowPlaying: L10n.s("Now Playing lock view")
         case .callBasket: L10n.s("Call the basket")
         case .closeBaskets: L10n.s("Put baskets away")
         case .newBasket: L10n.s("New basket")
@@ -121,7 +122,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
 
     var group: ShortcutGroup {
         switch self {
-        case .toggleIsland, .shelfNowPlaying, .floatingPlayer, .newNote: .shelf
+        case .toggleIsland, .shelfNowPlaying, .floatingPlayer, .lockNowPlaying, .newNote: .shelf
         case .callBasket, .closeBaskets: .basket
         case .newBasket, .gatherBaskets: .multiBasket
         case .openClipboard, .pauseClipboard, .clearClipboard: .clipboard
@@ -132,6 +133,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         switch self {
         case .toggleIsland: KeyCombo(keyCode: kVK_ANSI_D, modifiers: cmdKey | optionKey | controlKey)
         case .floatingPlayer: KeyCombo(keyCode: kVK_ANSI_P, modifiers: cmdKey | optionKey | controlKey)
+        case .lockNowPlaying: KeyCombo(keyCode: kVK_ANSI_L, modifiers: cmdKey | optionKey | controlKey)
         case .openClipboard: KeyCombo(keyCode: kVK_Space, modifiers: cmdKey | optionKey | controlKey)
         default: nil
         }

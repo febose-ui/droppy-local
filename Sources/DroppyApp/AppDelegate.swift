@@ -307,6 +307,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             store.flushNotes()
         }
         AwakeService.shared.setActive(false)
+        AwakeService.shared.setLidClosedActive(false)
         ShortcutCenter.shared.stop()
         LauncherCenter.shared.stop()
         CallMonitor.shared.stop()
@@ -487,6 +488,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .toggleIsland: activeNotchPanel?.toggle()
         case .shelfNowPlaying: activeNotchPanel?.open(at: .shelf(.nowPlaying))
         case .floatingPlayer: floatingPlayerPanel?.toggle()
+        case .lockNowPlaying: NowPlayingLockWindowController.shared.toggle()
         case .callBasket: basket?.callToPointer()
         case .closeBaskets: basket?.putAway()
         case .newBasket: basket?.newAtPointer()

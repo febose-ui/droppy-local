@@ -3578,6 +3578,40 @@
         }
       }
     },
+    "Auto-off below 25% battery when not charging. Thermal behaviour needs physical owner validation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-off below 25% battery when not charging. Thermal behaviour needs physical owner validation."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desliga automaticamente abaixo de 25% de bateria sem carregamento. O comportamento térmico precisa de validação física do dono."
+          }
+        }
+      }
+    },
+    "Auto-off · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-off · %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desligar automaticamente · %@"
+          }
+        }
+      }
+    },
     "Auto-remove": {
       "extractionState": "manual",
       "localizations": {
@@ -3827,6 +3861,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ícones de bateria e ligação numa linha."
+          }
+        }
+      }
+    },
+    "Battery below %lld%%": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Battery below %lld%%"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bateria abaixo de %lld%%"
           }
         }
       }
@@ -10628,6 +10679,23 @@
         }
       }
     },
+    "Install Lyrics in the Droplet Store": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install Lyrics in the Droplet Store"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instala Lyrics na Droplet Store"
+          }
+        }
+      }
+    },
     "Install a new local build to update this app.": {
       "extractionState": "manual",
       "localizations": {
@@ -11460,6 +11528,57 @@
         }
       }
     },
+    "Lid-closed awake": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lid-closed awake"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desperto com tampa fechada"
+          }
+        }
+      }
+    },
+    "Lid-closed awake off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lid-closed awake off"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modo desperto com tampa fechado desligado"
+          }
+        }
+      }
+    },
+    "Lid-closed awake on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lid-closed awake on"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modo desperto com tampa fechado ligado"
+          }
+        }
+      }
+    },
     "Light": {
       "extractionState": "manual",
       "localizations": {
@@ -11963,6 +12082,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ecrã bloqueado — %@"
+          }
+        }
+      }
+    },
+    "Lock-style Now Playing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock-style Now Playing"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now Playing em estilo de bloqueio"
           }
         }
       }
@@ -13645,6 +13781,23 @@
         }
       }
     },
+    "No lyrics for this track": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No lyrics for this track"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem letra para esta faixa"
+          }
+        }
+      }
+    },
     "No markdown notes found in this vault.": {
       "extractionState": "manual",
       "localizations": {
@@ -14576,6 +14729,23 @@
         }
       }
     },
+    "Now Playing lock view": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now Playing lock view"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista Now Playing de bloqueio"
+          }
+        }
+      }
+    },
     "Now playing": {
       "extractionState": "manual",
       "localizations": {
@@ -15165,6 +15335,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir A reproduzir"
+          }
+        }
+      }
+    },
+    "Open Now Playing lock view": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Now Playing lock view"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir vista Now Playing de bloqueio"
           }
         }
       }
@@ -20790,6 +20977,23 @@
         }
       }
     },
+    "Stay awake with lid closed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stay awake with lid closed"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manter desperto com a tampa fechada"
+          }
+        }
+      }
+    },
     "Stay on screen while the screensaver runs.": {
       "extractionState": "manual",
       "localizations": {
@@ -23606,6 +23810,23 @@
         }
       }
     },
+    "Unsynced": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsynced"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não sincronizada"
+          }
+        }
+      }
+    },
     "Unzip": {
       "extractionState": "manual",
       "localizations": {
@@ -25600,6 +25821,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "localizações aspeto disposição tipo filtros títulos origem animação etiquetas favorito foco automático histórico limite entradas fixados duplicados importar privacidade palavras-passe excluídas"
+          }
+        }
+      }
+    },
+    "macOS does not expose the secure lock screen to public APIs. Droppy opens a full-screen Now Playing surface instead.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS does not expose the secure lock screen to public APIs. Droppy opens a full-screen Now Playing surface instead."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O macOS não expõe o ecrã de bloqueio seguro em APIs públicas. Em alternativa, o Droppy abre uma superfície Now Playing em ecrã inteiro."
           }
         }
       }
