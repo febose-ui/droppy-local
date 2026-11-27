@@ -219,4 +219,15 @@ final class CommandCenterTests: XCTestCase {
     func testLaunchNotificationNameIsStable() {
         XCTAssertEqual(Notification.Name.droppyCommandCenterLaunch.rawValue, "droppy.commandCenter.launch")
     }
+
+    func testTileAreaHugsShortPagesAndCapsFullPages() {
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 0, layout: .grid), 132)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 1, layout: .grid), 74)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 2, layout: .grid), 74)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid), 146)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 1, layout: .list), 74)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 2, layout: .list), 146)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .list), 196)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 8, layout: .focus), 74)
+    }
 }

@@ -181,7 +181,7 @@ struct CommandCenterBoard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, 2)
         }
-        .frame(height: 196)
+        .frame(height: CommandCenterMetrics.tileAreaHeight(tileCount: visibleTiles.count, layout: model.configuration.layout))
     }
 
     private var emptyPage: some View {
