@@ -18,6 +18,30 @@ struct LockScreenPane: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         } content: {
+            SCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(L10n.s("Lock-style Now Playing"))
+                        .font(DroppyUI.font(12, .semibold))
+                    Text(L10n.s("macOS does not expose the secure lock screen to public APIs. Droppy opens a full-screen Now Playing surface instead."))
+                        .font(DroppyUI.font(9))
+                        .foregroundStyle(DroppyUI.textSecondary)
+                    HStack {
+                        Button(L10n.s("Open Now Playing lock view")) { NowPlayingLockWindowController.shared.show() }
+                        Spacer()
+                        Toggle(L10n.s("Lid-closed awake"), isOn: Binding(
+                            get: { AwakeService.shared.isLidClosedActive },
+                            set: { AwakeService.shared.setLidClosedActive($0) }
+                        ))
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                    }
+                    Text(L10n.s("Auto-off below 25% battery when not charging. Thermal behaviour needs physical owner validation."))
+                        .font(DroppyUI.font(8))
+                        .foregroundStyle(DroppyUI.textTertiary)
+                }
+                .padding(.vertical, 2)
+            }
+            .padding(.bottom, 12)
             SComingLaterNotice(notice: ComingLater.lockScreen)
                 .padding(.bottom, 18)
             Group {

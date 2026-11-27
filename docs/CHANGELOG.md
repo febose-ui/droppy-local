@@ -1,3 +1,5 @@
+- 2026-11-27 lock-style Now Playing: full-screen media surface, synced lyric click-to-seek, and battery-limited lid-closed stay-awake with honest secure-lockscreen limitations (`docs/qol-05-lock-now-playing-2026-11-27.md`).
+
 - 2026-11-27 sharing: added a clearly-labelled local-only file-link copy path for zipped shares, with the existing 20-item/2 GB limits and no fake expiry or hosted URL (`docs/qol-06-local-share-links-2026-11-27.md`).
 
 - 2026-11-27 Live Activities: two simultaneous activities now split across the notch, one on each side, while the single-activity layout remains unchanged (`docs/qol-04-dual-live-activities-2026-11-27.md`).
