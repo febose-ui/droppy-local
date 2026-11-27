@@ -63,3 +63,18 @@ The initial Basket finding was withdrawn before any fix work: exact string searc
 5. Re-clarify the Lock screen pane around what actually works.
 6. Add a safeguard so Dock and menu bar cannot both be hidden.
 7. Continue down the ranked list only after each fix is tested, documented, installed and inspected.
+
+## Optimisation round 6 update — startup deferral
+
+Startup work was split into the pieces needed for a usable island/menu and
+non-critical background features. Agent polling/hooks, reminders, lyrics, the
+basket, live activities, call monitoring, droplets, Finder services/MCP, Pulse
+and What's New now start about 250ms after the core UI is ready, with yields
+between groups so they do not form one monolithic main-thread block.
+
+Measured `startup-ready` in three release launches after the change:
+**134.5ms, 97.1ms, 96.3ms**. The pre-change instrumented launch on the same
+worktree was over 900ms with services serialised; the original audit baseline
+was **540.6ms**. This is a real perceived-startup improvement, but deferred
+service initialisation still needs deeper reduction; it is interleaved rather
+than eliminated.

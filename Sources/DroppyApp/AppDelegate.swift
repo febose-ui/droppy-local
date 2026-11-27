@@ -83,24 +83,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         agentMenuBarItem.onOpenDroppyMenu = { [weak self] in self?.statusItemClicked() }
         agentMenuBarItem.onOpenSettings = { [weak self] in self?.openSettings() }
         agentMenuBarItem.start(hostItem: statusItem)
-        AgentMonitor.shared.startBackgroundPolling()
-        // bin/agent-hook talks to the notch here: approvals for the Agents page.
-        // Hooked sessions are kept as laps in ~/.notchagent/data.db again (no
-        // Laps page): the session sheet, checkpoints and hand-offs read them.
-        // The overlap watch stays off with its card.
-        if !AppRuntime.isIsolated {
-            AgentHub.shared.attach(LapRecorder())
-            // A git snapshot before each approved command, for "Undo to checkpoint".
-            AgentHub.shared.checkpointer = { repo, label in
-                guard SettingsKey.bool("settings.agents.checkpoints", default: true) else { return nil }
-                return await Task.detached(priority: .userInitiated) { AgentCheckpoints.take(in: repo, label: label) }.value
-            }
-            AgentHub.shared.startServer()
-            startAwayWatch()
-            NoteReminders.shared.openNotes = { [weak self] in self?.activeNotchPanel?.open(at: .page(.notes)) }
-            NoteReminders.shared.start(store: store)
-        }
-        LyricsService.shared.start()
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(screensChanged),
@@ -141,11 +123,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupHotkeys()
         startDisplaySync()
         showIntroIfNeeded()
+        applySettings()
+        settingsObserver = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.applySettings() }
+        }
+        if ProcessInfo.processInfo.environment["DROPPY_OPEN_SETTINGS"] != nil {
+            openSettings()
+        }
+        AppRuntime.recordReviewReady(frames: notchPanels.map(\.frame), startupMilliseconds: (ProcessInfo.processInfo.systemUptime - startupBegan) * 1000)
+        ValidationRecorder.event("startup-ready", fields: ["milliseconds": String((ProcessInfo.processInfo.systemUptime - startupBegan) * 1000)])
+        scheduleDeferredStartupServices()
+        // Review only: opens the shelf and holds it open for a capture.
+        if ProcessInfo.processInfo.environment["DROPPY_OPEN_SHELF"] != nil, let panel = activeNotchPanel {
+            panel.island.lastInteraction = .distantFuture
+            panel.setExpanded(true)
+        }
+    }
+
+    private func scheduleDeferredStartupServices() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            Task { @MainActor in await self?.startDeferredStartupServices() }
+        }
+    }
+
+    private func startDeferredStartupServices() async {
+        AgentMonitor.shared.startBackgroundPolling()
+        // bin/agent-hook talks to the notch here: approvals for the Agents page.
+        // Hooked sessions are kept as laps in ~/.notchagent/data.db again (no
+        // Laps page): the session sheet, checkpoints and hand-offs read them.
+        // The overlap watch stays off with its card.
+        if !AppRuntime.isIsolated {
+            AgentHub.shared.attach(LapRecorder())
+            // A git snapshot before each approved command, for "Undo to checkpoint".
+            AgentHub.shared.checkpointer = { repo, label in
+                guard SettingsKey.bool("settings.agents.checkpoints", default: true) else { return nil }
+                return await Task.detached(priority: .userInitiated) { AgentCheckpoints.take(in: repo, label: label) }.value
+            }
+            AgentHub.shared.startServer()
+            startAwayWatch()
+            NoteReminders.shared.openNotes = { [weak self] in self?.activeNotchPanel?.open(at: .page(.notes)) }
+            NoteReminders.shared.start(store: store)
+        }
+        LyricsService.shared.start()
+        await Task.yield()
         basket = BasketController()
         LiveActivityCenter.shared.start()
+        await Task.yield()
         // Meetings only watches public window titles; it requests no permission.
         CallMonitor.shared.start()
         // All parity droplets are local; their enable keys decide what starts.
+        await Task.yield()
         DropletRegistry.shared.startAll()
         DropletsParityB.startAll()
         // Finder's "Send to Droppy Local Basket" service and the opt-in local
@@ -159,6 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 )
             }
         }
+        await Task.yield()
         MCPServer.shared.startIfEnabled()
         // A client driving the app over pipes opts in once, at launch:
         // `--mcp-stdio` or `DROPPY_MCP_STDIO=1`. The flag itself is the opt-in,
@@ -169,24 +199,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Pulse is opt-in: start() only registers its global key when the owner
         // has turned it on in Settings. It never prompts for Accessibility.
+        await Task.yield()
         LauncherCenter.shared.start()
-        applySettings()
+        basket?.applySettings()
         if !AppRuntime.isIsolated { WhatsNewWindowController.shared.showIfNeeded() }
-        settingsObserver = NotificationCenter.default.addObserver(
-            forName: UserDefaults.didChangeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in self?.applySettings() }
-        }
-        if ProcessInfo.processInfo.environment["DROPPY_OPEN_SETTINGS"] != nil {
-            openSettings()
-        }
-        AppRuntime.recordReviewReady(frames: notchPanels.map(\.frame), startupMilliseconds: (ProcessInfo.processInfo.systemUptime - startupBegan) * 1000)
-        ValidationRecorder.event("startup-ready", fields: ["milliseconds": String((ProcessInfo.processInfo.systemUptime - startupBegan) * 1000)])
-        // Review only: opens the shelf and holds it open for a capture.
-        if ProcessInfo.processInfo.environment["DROPPY_OPEN_SHELF"] != nil, let panel = activeNotchPanel {
-            panel.island.lastInteraction = .distantFuture
-            panel.setExpanded(true)
-        }
     }
 
     /// Pushes the Settings window's choices onto the live app.
