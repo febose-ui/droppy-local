@@ -178,3 +178,13 @@ final class LocalShareLinkTests: XCTestCase {
         XCTAssertTrue(LocalShareLink.expirySummary.contains("no expiry"))
     }
 }
+
+final class ShareQuickActionTests: XCTestCase {
+    func testShareTileIsADefaultAndSurvivesSerialization() {
+        XCTAssertTrue(QuickAction.defaultTiles.contains(.shareLink))
+        let parsed = QuickAction.parse(QuickAction.serialize(QuickAction.defaultTiles))
+        XCTAssertEqual(parsed, QuickAction.defaultTiles)
+        XCTAssertEqual(QuickAction.shareLink.title, "Copy local link")
+        XCTAssertEqual(QuickAction.shareLink.symbol, "link")
+    }
+}
