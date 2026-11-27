@@ -13,6 +13,8 @@ struct IslandClipboardView: View {
     var saveToNotes: ((ClipboardItem) -> Void)?
 
     @State private var copiedID: UUID?
+    @State private var filterInsertion: Edge = .trailing
+    @State private var filterRemoval: Edge = .leading
     @State private var isDropTargeted = false
     @FocusState private var searchFocused: Bool
     @AppStorage("settings.clipboard.layout", store: .droppy) private var layout = "New clipboard"
@@ -40,7 +42,14 @@ struct IslandClipboardView: View {
                 ? L10n.s("Paused \u{00B7} new copies are not recorded")
                 : L10n.f("%lld items \u{00B7} Kept across restarts", clipboard.items.count),
             trailingHeader: { headerControls },
-            card: { cardContent }
+            card: {
+                cardContent
+                    .id(clipboard.selectedFilter)
+                    .transition(.asymmetric(
+                        insertion: .move(edge: filterInsertion).combined(with: .opacity),
+                        removal: .move(edge: filterRemoval).combined(with: .opacity)
+                    ))
+            }
         )
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted, perform: acceptDrop)
         .overlay {
@@ -151,6 +160,10 @@ struct IslandClipboardView: View {
             ForEach(ClipboardItemType.allCases, id: \.self) { type in
                 let isSelected = clipboard.selectedFilter == type
                 Button {
+                    let oldIndex = ClipboardItemType.allCases.firstIndex(of: clipboard.selectedFilter) ?? 0
+                    let newIndex = ClipboardItemType.allCases.firstIndex(of: type) ?? 0
+                    filterInsertion = newIndex >= oldIndex ? .trailing : .leading
+                    filterRemoval = newIndex >= oldIndex ? .leading : .trailing
                     withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
                         clipboard.selectedFilter = type
                     }

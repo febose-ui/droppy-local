@@ -13,6 +13,7 @@ struct NotchHUDView: View {
         case homework
         case notes
         case home
+        case files
         case clipboard
         case shelf
 
@@ -23,6 +24,7 @@ struct NotchHUDView: View {
             case .shelf: "tray.fill"
             case .today: "calendar"
             case .home: "music.note"
+            case .files: "folder.fill"
             case .homework: "checklist"
             case .notes: "note.text"
             case .agents: "sparkles"
@@ -35,6 +37,7 @@ struct NotchHUDView: View {
             case .shelf: "Shelf"
             case .today: "Schedule"
             case .home: "Music"
+            case .files: "Files"
             case .homework: "Homework"
             case .notes: "Notes"
             case .agents: "Agents"
@@ -47,6 +50,7 @@ struct NotchHUDView: View {
             case .shelf: "Shelf"
             case .today: "Schedule"
             case .home: "Now Playing"
+            case .files: "Today's Files"
             case .homework: "Homework & Tasks"
             case .notes: "Notes & To-dos"
             case .agents: "Agents"
@@ -62,6 +66,7 @@ struct NotchHUDView: View {
             case .homework: DroppyUI.amber
             case .notes: Color(hex: "#FBBF24")
             case .home: DroppyUI.accent
+            case .files: Color(hex: "#64D2FF")
             case .clipboard: Color(hex: "#6E8BF2")
             case .shelf: .white.opacity(0.7)
             }
@@ -320,6 +325,8 @@ struct NotchHUDView: View {
             IslandHomeworkView(store: store, calendar: calendar, island: island)
         case .notes:
             IslandNotesView(store: store, island: island)
+        case .files:
+            IslandFilesView(clipboard: .shared, island: island)
         case .clipboard:
             IslandClipboardView(clipboard: .shared, island: island, saveToNotes: { clip in
                 guard let draft = NoteCapture.draft(clip: clip) else { return }
