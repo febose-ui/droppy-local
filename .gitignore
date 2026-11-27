@@ -26,3 +26,6 @@ dist/
 # Marketing-site mirror: re-mirrored from getdroppy.app, not needed by the Swift app
 public/
 backups/
+
+# Personal local-only artwork downloaded for packaging; never commit it.
+local-assets/

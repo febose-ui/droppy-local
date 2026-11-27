@@ -22,7 +22,7 @@ struct GeneralPane: View {
                     SRow(title: L10n.s("Visibility")) {
                         HStack(spacing: 18) {
                             SCheck(L10n.s("Menu bar icon"), key: SettingsKey.menuBarIcon, on: true)
-                            SCheck(L10n.s("Dock icon"), key: SettingsKey.dockIcon)
+                            SCheck(L10n.s("Dock icon"), key: SettingsKey.dockIcon, on: true)
                         }
                     }
                 }
