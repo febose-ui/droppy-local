@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 struct TrayFileTile: View {
     let item: ShelfTrayStore.Item
     @ObservedObject var tray: ShelfTrayStore
+    var isSelected = false
+    var onSelect: (() -> Void)? = nil
     @State private var hovering = false
 
     var body: some View {
@@ -28,11 +30,24 @@ struct TrayFileTile: View {
                 .frame(width: 66)
         }
         .frame(width: 72, height: 78)
+        .background(isSelected ? DroppyUI.accent.opacity(0.22) : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
-            TrayDragSource(url: item.url, onDragEnded: { operation in
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(isSelected ? DroppyUI.accent : .clear, lineWidth: 1.5)
+        }
+        .overlay {
+            TrayDragSource(url: item.url, onClick: onSelect, onDragEnded: { operation in
                 tray.clearAfterDelivery(operation)
             }) {
                 if SettingsKey.bool(SettingsKey.autoRemove, default: false) { tray.removeAfterDrag(item) }
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            if isSelected {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 14))
+                    .foregroundStyle(.white, DroppyUI.accent)
+                    .padding(3)
             }
         }
         .overlay(alignment: .topTrailing) {
