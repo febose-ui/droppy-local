@@ -235,7 +235,7 @@ struct IslandNotesView: View {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
                         let ordered = ordered
-                        VStack(alignment: .leading, spacing: 12) {
+                        LazyVStack(alignment: .leading, spacing: 12) {
                             if ordered.pending.isEmpty, ordered.done.isEmpty {
                                 Text(tagFilter.map { tag in
                                     query.isEmpty ? L10n.f("No notes tagged #%@", tag) : L10n.f("No notes tagged #%@ match", tag)

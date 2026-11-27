@@ -132,7 +132,7 @@ struct IslandClipboardView: View {
                 }
             } else {
                 ScrollView(.vertical, showsIndicators: true) {
-                    VStack(spacing: 4) {
+                    LazyVStack(spacing: 4) {
                         ForEach(clipboard.filteredItems) { item in
                             clipRow(item)
                         }
