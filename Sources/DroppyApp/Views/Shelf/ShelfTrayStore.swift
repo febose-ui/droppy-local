@@ -63,6 +63,8 @@ final class ShelfTrayStore: ObservableObject {
     @Published private(set) var folders: [Folder] = []
     /// On-disk folder paths whose contents stay in the tray through prune.
     @Published private(set) var pinnedFolders: [String] = []
+    /// True while the last manual clear can still be undone.
+    @Published private(set) var canUndoClear = false
 
     /// Per-slot "clear after drop": a delivered drag empties this slot.
     /// Default off, stored beside this store's own items key. The backing value
@@ -93,6 +95,9 @@ final class ShelfTrayStore: ObservableObject {
     private var clearAfterDropKey: String { key + ".clearAfterDrop" }
 
     private var startupSweep: Task<Void, Never>?
+    private var clearUndoItems: [Item] = []
+    private var clearUndoFolders: [Folder] = []
+    private var clearUndoTimer: Timer?
     private let copiesFolder: URL
     private var copyGeneration = UUID()
     private let copyFiles: @Sendable ([URL], URL, Date) async -> [Item]
@@ -322,9 +327,43 @@ final class ShelfTrayStore: ObservableObject {
     /// app to read; the next launch's orphan sweep reclaims them.
     private func clear(deleteCopies: Bool) {
         copyGeneration = UUID()
-        if deleteCopies { items.forEach(deleteCopy) }
+        clearUndoTimer?.invalidate()
+        clearUndoItems = items
+        clearUndoFolders = folders
+        canUndoClear = deleteCopies && !items.isEmpty
+        if deleteCopies, !canUndoClear { items.forEach(deleteCopy) }
         items.removeAll()
         save()
+        guard canUndoClear else { return }
+        let timer = Timer(timeInterval: 20, repeats: false) { [weak self] _ in
+            Task { @MainActor in self?.expireClearUndo() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        clearUndoTimer = timer
+    }
+
+    /// Restores the last manual clear. Private copies were deliberately left
+    /// in place for this window; files added after the clear are kept too.
+    func undoClear() {
+        guard canUndoClear else { return }
+        let restoredIDs = Set(clearUndoItems.map(\.id))
+        items = clearUndoItems + items.filter { !restoredIDs.contains($0.id) }
+        folders = clearUndoFolders
+        clearUndoItems = []
+        clearUndoFolders = []
+        canUndoClear = false
+        clearUndoTimer?.invalidate()
+        clearUndoTimer = nil
+        save()
+    }
+
+    private func expireClearUndo() {
+        let current = Set(items.map(\.id))
+        clearUndoItems.filter { !current.contains($0.id) }.forEach(deleteCopy)
+        clearUndoItems = []
+        clearUndoFolders = []
+        canUndoClear = false
+        clearUndoTimer = nil
     }
 
     /// A drag is a real delivery only for copy or move. A cancelled drag

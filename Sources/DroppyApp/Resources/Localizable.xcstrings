@@ -5572,6 +5572,23 @@
         }
       }
     },
+    "Clear and close · ⌘W": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear and close · ⌘W"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpar e fechar · ⌘W"
+          }
+        }
+      }
+    },
     "Clear completed notes": {
       "extractionState": "manual",
       "localizations": {
@@ -5755,6 +5772,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aspeto da área de transferência"
+          }
+        }
+      }
+    },
+    "Clipboard clear undone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clipboard clear undone"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpeza do Clipboard anulada"
+          }
+        }
+      }
+    },
+    "Clipboard cleared · undo available": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clipboard cleared · undo available"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clipboard limpo · anular disponível"
           }
         }
       }
@@ -6434,6 +6485,23 @@
         }
       }
     },
+    "Continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar"
+          }
+        }
+      }
+    },
     "Convert": {
       "extractionState": "manual",
       "localizations": {
@@ -6721,19 +6789,19 @@
         }
       }
     },
-    "Copy local link · %@ · %@": {
+    "Copy local link · %@ · %@ · ⇧⌘S": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copy local link · %@ · %@"
+            "value": "Copy local link · %@ · %@ · ⇧⌘S"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copiar ligação local · %@ · %@"
+            "value": "Copiar ligação local · %@ · %@ · ⇧⌘S"
           }
         }
       }
@@ -15879,19 +15947,19 @@
         }
       }
     },
-    "Pack": {
+    "Pack · ⇧⌘P": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pack"
+            "value": "Pack · ⇧⌘P"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Empacotar"
+            "value": "Empacotar · ⇧⌘P"
           }
         }
       }
@@ -23148,6 +23216,23 @@
         }
       }
     },
+    "Tray clear undone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tray clear undone"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpeza do tabuleiro anulada"
+          }
+        }
+      }
+    },
     "Trim from (s)": {
       "extractionState": "manual",
       "localizations": {
@@ -23555,6 +23640,40 @@
         }
       }
     },
+    "Undo clear": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo clear"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anular limpeza"
+          }
+        }
+      }
+    },
+    "Undo clear · ⌘Z": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo clear · ⌘Z"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anular limpeza · ⌘Z"
+          }
+        }
+      }
+    },
     "Undo to here": {
       "extractionState": "manual",
       "localizations": {
@@ -23840,6 +23959,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Descomprimir"
+          }
+        }
+      }
+    },
+    "Unzip · ⇧⌘U": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unzip · ⇧⌘U"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extrair · ⇧⌘U"
           }
         }
       }
@@ -24449,6 +24585,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "O que deve fazer?"
+          }
+        }
+      }
+    },
+    "What’s New": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What’s New"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novidades"
+          }
+        }
+      }
+    },
+    "What’s new in Droppy Local": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What’s new in Droppy Local"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novidades no Droppy Local"
           }
         }
       }
@@ -25312,6 +25482,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zip criado"
+          }
+        }
+      }
+    },
+    "Zip · ⇧⌘Z": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zip · ⇧⌘Z"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zip · ⇧⌘Z"
           }
         }
       }

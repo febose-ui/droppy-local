@@ -83,8 +83,17 @@ struct IslandClipboardView: View {
             ) {
                 clipboard.isPaused.toggle()
             }
+            if clipboard.canUndoClear {
+                headerButton("arrow.uturn.backward", tint: DroppyUI.mint, help: L10n.s("Undo clear")) {
+                    clipboard.undoClear()
+                    LiveActivityCenter.shared.announce(L10n.s("Clipboard clear undone"), symbol: "arrow.uturn.backward", tint: "#34D399")
+                }
+            }
             headerButton("trash", tint: DroppyUI.textTertiary, help: L10n.s("Clear history (pinned clips stay)")) {
                 clipboard.clearAll()
+                if clipboard.canUndoClear {
+                    LiveActivityCenter.shared.announce(L10n.s("Clipboard cleared · undo available"), symbol: "arrow.uturn.backward", tint: "#FF9F0A")
+                }
             }
         }
     }
