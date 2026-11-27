@@ -33,4 +33,17 @@ final class MotionPolishTests: XCTestCase {
         XCTAssertEqual(IslandMotion.menuDuration(reduceMotion: true), 0.01)
         XCTAssertGreaterThan(IslandMotion.menuDuration(reduceMotion: false), 0.2)
     }
+
+    func testCompactWingCannotShrinkBelowInitialAllowanceDuringSettling() {
+        XCTAssertEqual(CompactWingSettling.width(measured: nil, fallback: 84, inGrace: true), 84)
+        XCTAssertEqual(CompactWingSettling.width(measured: 44, fallback: 84, inGrace: true), 84)
+        XCTAssertEqual(CompactWingSettling.width(measured: 96, fallback: 84, inGrace: true), 96,
+                       "genuinely wider content may grow immediately")
+        XCTAssertEqual(CompactWingSettling.width(measured: 44, fallback: 84, inGrace: false), 44,
+                       "after settling the pill may hug smaller content")
+    }
+
+    func testPanelFrameUpdatesDoNotForceSynchronousDisplay() {
+        XCTAssertFalse(NotchFrameDisplay.synchronously)
+    }
 }
