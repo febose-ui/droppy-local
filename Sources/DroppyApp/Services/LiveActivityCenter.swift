@@ -80,7 +80,7 @@ final class LiveActivityCenter: ObservableObject {
         watchCapsLock()
         watchDrives()
         watchAudio()
-        watchBrightness()
+        updateBrightnessWatcher()
         updateDownloadWatcher()
         updateBluetoothWatcher()
         updateRecordingWatcher()
@@ -91,19 +91,30 @@ final class LiveActivityCenter: ObservableObject {
 
     private var brightnessTicker: Timer?
     private var lastBrightness: Float?
+    /// Tests can force the availability side; production reads the real symbol once here.
+    var brightnessAvailable = BrightnessReader.available
+    var brightnessWatcherIsActive: Bool { brightnessTicker != nil }
 
     /// The built-in display's brightness, read through DisplayServices (no
     /// public change notification exists, so it's sampled four times a
-    /// second; one cheap call). Without the symbol, nothing is shown.
-    private func watchBrightness() {
-        guard BrightnessReader.available else { return }
-        lastBrightness = BrightnessReader.level()
-        let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
-            onMain { self?.brightnessTick() }
+    /// second; one cheap call). Without the symbol, nothing is shown. The
+    /// polling itself follows the Live Activities switch: gating only `post`
+    /// would still wake the app 240 times a minute after the user turned it off.
+    func updateBrightnessWatcher() {
+        let wanted = brightnessAvailable && LiveActivitySettings.enabled(LiveActivityKeys.brightness, defaults: defaults)
+        if wanted, brightnessTicker == nil {
+            lastBrightness = BrightnessReader.level()
+            let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+                onMain { self?.brightnessTick() }
+            }
+            timer.tolerance = 0.1
+            RunLoop.main.add(timer, forMode: .common)
+            brightnessTicker = timer
+        } else if !wanted, let ticker = brightnessTicker {
+            ticker.invalidate()
+            brightnessTicker = nil
+            lastBrightness = nil
         }
-        timer.tolerance = 0.1
-        RunLoop.main.add(timer, forMode: .common)
-        brightnessTicker = timer
     }
 
     private func brightnessTick() {
@@ -382,6 +393,7 @@ final class LiveActivityCenter: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 self.updateCapsTicker()
+                self.updateBrightnessWatcher()
                 self.updateDownloadWatcher()
                 self.updateBluetoothWatcher()
                 self.updateRecordingWatcher()

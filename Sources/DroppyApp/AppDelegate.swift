@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panelLayout: [DisplayLayout] = []
     private var menuOutsideMonitor: Any?
     private var displaySyncTimer: Timer?
+    private var displaySyncStableChecks = 0
     private let displaySummary = DisplaySummary()
     private lazy var settingsWindow = SettingsWindowController(store: store) { [weak self] in
         self?.activeNotchPanel?.setExpanded(true)
@@ -267,9 +268,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Displays can arrive late or be rearranged without a notification we see.
     /// Reconcile the island set every few seconds so every screen always has one.
     private func startDisplaySync() {
-        let timer = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
+        displaySyncStableChecks = 0
+        scheduleDisplaySync()
+    }
+
+    /// Rebuild the repeating timer only when its cadence changes. The 5 s
+    /// cadence catches a display arriving just after launch; after a stable
+    /// minute a 30 s cadence is enough recovery for the rare missed hotplug
+    /// notification without keeping the idle app on a permanent fast timer.
+    private func scheduleDisplaySync() {
+        let interval = DisplaySyncSchedule.interval(stableChecks: displaySyncStableChecks)
+        if let displaySyncTimer, abs(displaySyncTimer.timeInterval - interval) < 0.01 { return }
+        displaySyncTimer?.invalidate()
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.syncDisplays() }
         }
+        timer.tolerance = DisplaySyncSchedule.tolerance(forInterval: interval)
         RunLoop.main.add(timer, forMode: .common)
         displaySyncTimer = timer
     }
@@ -281,7 +295,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // any display; rebuilding then would close an open island mid-use.
         if DisplayLayout.current() != panelLayout {
             setupNotchPanels()
+            displaySyncStableChecks = 0
+        } else {
+            displaySyncStableChecks += 1
         }
+        scheduleDisplaySync()
     }
 
     /// "While you were gone": once a minute, how long since the last keyboard
@@ -594,6 +612,18 @@ enum OpenLatencyProbe {
 }
 
 /// One display as the islands see it; a change in either value needs a rebuild.
+enum DisplaySyncSchedule {
+    /// Twelve 5-second checks cover the first unstable minute after launch or
+    /// a layout rebuild; afterwards one check every 30 seconds is enough.
+    static func interval(stableChecks: Int) -> TimeInterval {
+        stableChecks >= 12 ? 30 : 5
+    }
+
+    static func tolerance(forInterval interval: TimeInterval) -> TimeInterval {
+        interval >= 30 ? 5 : 1
+    }
+}
+
 struct DisplayLayout: Equatable {
     let id: CGDirectDisplayID
     let frame: NSRect
