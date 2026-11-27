@@ -10,6 +10,7 @@ enum LiveActivityKeys {
     static let screenRecording = "screenRecording"
     static let wifiName = "wifiName"
     static let keyboardBrightness = "keyboardBrightness"
+    static let brightness = "brightness"
 
     /// `post(_:)` takes the short name and adds this prefix, matching the
     /// `SToggleRow` convention in the Live Activities Settings pane.

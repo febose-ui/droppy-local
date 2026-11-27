@@ -193,4 +193,40 @@ final class LiveActivitiesTests: XCTestCase {
             XCTAssertNotEqual(action.localizedLabel, key, "\(key) must not stay English under pt-PT")
         }
     }
+
+    /// Regression: the Live Activities switch used to gate only the visible
+    /// post while the 4 Hz DisplayServices sample ran forever. The watcher
+    /// itself now starts/stops with the setting.
+    func testBrightnessWatcherFollowsItsSettingsSwitch() {
+        let defaults = TestDefaults.make().defaults
+        defer { TestDefaults.removeAll() }
+        let center = LiveActivityCenter()
+        center.defaults = defaults
+        center.brightnessAvailable = true
+
+        center.updateBrightnessWatcher()
+        XCTAssertTrue(center.brightnessWatcherIsActive, "brightness is a legacy default-on alert")
+
+        defaults.set(false, forKey: LiveActivityKeys.full(LiveActivityKeys.brightness))
+        center.updateBrightnessWatcher()
+        XCTAssertFalse(center.brightnessWatcherIsActive, "turning the card off must stop the polling timer")
+
+        defaults.set(true, forKey: LiveActivityKeys.full(LiveActivityKeys.brightness))
+        center.updateBrightnessWatcher()
+        XCTAssertTrue(center.brightnessWatcherIsActive)
+
+        defaults.set(false, forKey: LiveActivityKeys.full(LiveActivityKeys.brightness))
+        center.updateBrightnessWatcher()
+        XCTAssertFalse(center.brightnessWatcherIsActive)
+    }
+
+    func testBrightnessWatcherStaysOffWhenDisplayServicesIsUnavailable() {
+        let defaults = TestDefaults.make().defaults
+        defer { TestDefaults.removeAll() }
+        let center = LiveActivityCenter()
+        center.defaults = defaults
+        center.brightnessAvailable = false
+        center.updateBrightnessWatcher()
+        XCTAssertFalse(center.brightnessWatcherIsActive)
+    }
 }
