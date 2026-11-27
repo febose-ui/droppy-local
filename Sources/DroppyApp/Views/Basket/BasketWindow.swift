@@ -146,6 +146,35 @@ final class BasketPanel: LazyContentPanel {
         }
     }
 
+    /// Opens the floating tray as though it unfolded from the notch. The final
+    /// frame is the ordinary basket frame; only the presentation morph starts
+    /// small beneath the camera. Reduce Motion skips the travel.
+    func presentUnfolding(from notchFrame: NSRect, near point: NSPoint) {
+        model.isTucked = false
+        let final = Self.frame(of: Self.fullSize, centredOn: point)
+        let reduce = IslandMotion.systemReduceMotion
+        if reduce {
+            setFrame(final, display: true)
+            alphaValue = 1
+            orderFrontRegardless()
+            return
+        }
+        let start = NSRect(x: notchFrame.midX - 28, y: notchFrame.minY - 20, width: 56, height: 28)
+        setFrame(start, display: true)
+        alphaValue = 0
+        orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.26
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.18, 0.9, 0.24, 1)
+            animator().setFrame(final, display: true)
+            animator().alphaValue = 1
+        }
+    }
+
+    nonisolated static func unfoldedStartFrame(notchFrame: NSRect) -> NSRect {
+        NSRect(x: notchFrame.midX - 28, y: notchFrame.minY - 20, width: 56, height: 28)
+    }
+
     func dismiss() {
         tuckWorkItem?.cancel()
         orderOut(nil)
@@ -326,6 +355,20 @@ final class BasketController {
         presentBasket()
     }
 
+    /// Presents the primary floating tray by unfolding it from the notch on the
+    /// pointer's display. Shake-created baskets still appear at the pointer.
+    func presentFromNotch() {
+        guard SettingsKey.bool(SettingsKey.basketEnabled, default: true) else { return }
+        let point = NSEvent.mouseLocation
+        let screen = NotchDetector.screen(containing: point) ?? NSScreen.main
+        let notch = screen.map { NotchDetector.geometry(for: $0).compactFrame } ?? NSRect(x: point.x - 100, y: point.y, width: 200, height: 32)
+        let visible = Set(panels.indices.filter { panels[$0].isVisible })
+        let filled = Set(panels.indices.filter { !panels[$0].model.store.items.isEmpty })
+        let slot = BasketSlots.choose(visible: visible, filled: filled, multi: SettingsKey.bool(SettingsKey.basketMulti, default: true))
+        let target = NSPoint(x: notch.midX, y: notch.minY - 120)
+        panels[slot].presentUnfolding(from: notch, near: target)
+    }
+
     func newAtPointer() {
         guard SettingsKey.bool(SettingsKey.basketEnabled, default: true),
               let free = panels.indices.first(where: { !panels[$0].isVisible && panels[$0].model.store.items.isEmpty })
@@ -419,6 +462,8 @@ private struct BasketContent: View {
     @ObservedObject var model: BasketModel
     @ObservedObject var store: ShelfTrayStore
     @State private var isDropTargeted = false
+    @State private var selectedIDs: Set<UUID> = []
+    @State private var actionBusy = false
     /// The folder header currently under the pointer during a file drop.
     @State private var folderDropTarget: String?
 
@@ -462,6 +507,7 @@ private struct BasketContent: View {
     private var full: some View {
         VStack(spacing: 8) {
             header
+            if !selectedItems.isEmpty { selectionActions }
             well
                 .stroke(.white.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [7, 5]))
                 .overlay {
@@ -561,7 +607,11 @@ private struct BasketContent: View {
                         folderHeader(folder, members: section.items.count)
                     }
                     LazyVGrid(columns: columns, spacing: 6) {
-                        ForEach(section.items) { TrayFileTile(item: $0, tray: store) }
+                        ForEach(section.items) { item in
+                            TrayFileTile(item: item, tray: store, isSelected: selectedIDs.contains(item.id)) {
+                                toggleSelection(item)
+                            }
+                        }
                     }
                 }
             }
@@ -569,6 +619,74 @@ private struct BasketContent: View {
             .padding(.horizontal, 4)
         }
         .clipShape(well)
+    }
+
+    private var selectedItems: [ShelfTrayStore.Item] {
+        store.items.filter { selectedIDs.contains($0.id) }
+    }
+
+    private var selectionActions: some View {
+        HStack(spacing: 6) {
+            Text(L10n.f(selectedItems.count == 1 ? "%lld selected" : "%lld selected", selectedItems.count))
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(.white.opacity(0.55))
+            Spacer()
+            trayAction("doc.zipper", L10n.s("Zip")) { perform(.zip) }
+            trayAction("archivebox", L10n.s("Unzip")) { perform(.unzip) }
+            trayAction("folder.badge.plus", L10n.s("Pack")) { perform(.pack) }
+            Button(L10n.s("Clear")) { selectedIDs.removeAll() }
+                .font(.system(size: 9, weight: .semibold))
+                .buttonStyle(DroppyPressStyle())
+        }
+        .padding(.horizontal, 4)
+        .disabled(actionBusy)
+    }
+
+    private func trayAction(_ symbol: String, _ help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 10, weight: .semibold))
+                .frame(width: 22, height: 20)
+                .background(.white.opacity(0.1), in: Capsule())
+        }
+        .buttonStyle(DroppyPressStyle())
+        .help(help)
+        .accessibilityLabel(help)
+    }
+
+    private enum TrayBatchAction { case zip, unzip, pack }
+
+    private func toggleSelection(_ item: ShelfTrayStore.Item) {
+        if selectedIDs.contains(item.id) { selectedIDs.remove(item.id) } else { selectedIDs.insert(item.id) }
+    }
+
+    private func perform(_ action: TrayBatchAction) {
+        let urls = selectedItems.map(\.url)
+        guard !urls.isEmpty, !actionBusy else { return }
+        actionBusy = true
+        Task { @MainActor in
+            defer { actionBusy = false }
+            do {
+                let outputs: [URL]
+                let message: String
+                switch action {
+                case .zip:
+                    outputs = [try await TrayFileActions.zip(urls)]
+                    message = L10n.s("Zip made")
+                case .unzip:
+                    outputs = try await TrayFileActions.unzip(urls)
+                    message = L10n.s("Archive unpacked")
+                case .pack:
+                    outputs = [try TrayFileActions.packIntoFolder(urls)]
+                    message = L10n.s("Packed into a folder")
+                }
+                store.add(outputs)
+                selectedIDs.removeAll()
+                LiveActivityCenter.shared.announce(message, symbol: "checkmark.circle.fill", tint: "#34D399")
+            } catch {
+                LiveActivityCenter.shared.announce(error.localizedDescription, symbol: "exclamationmark.triangle.fill", tint: "#FF9F0A")
+            }
+        }
     }
 
     private let columns = Array(repeating: GridItem(.fixed(72), spacing: 6), count: 3)
