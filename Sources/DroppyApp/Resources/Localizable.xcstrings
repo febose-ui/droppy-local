@@ -3391,6 +3391,23 @@
         }
       }
     },
+    "Archive unpacked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive unpacked"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arquivo extraído"
+          }
+        }
+      }
+    },
     "Arrange command centre": {
       "extractionState": "manual",
       "localizations": {
@@ -3557,6 +3574,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ocultar automaticamente"
+          }
+        }
+      }
+    },
+    "Auto-off below 25% battery when not charging. Thermal behaviour needs physical owner validation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-off below 25% battery when not charging. Thermal behaviour needs physical owner validation."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desliga automaticamente abaixo de 25% de bateria sem carregamento. O comportamento térmico precisa de validação física do dono."
+          }
+        }
+      }
+    },
+    "Auto-off · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-off · %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desligar automaticamente · %@"
           }
         }
       }
@@ -3810,6 +3861,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ícones de bateria e ligação numa linha."
+          }
+        }
+      }
+    },
+    "Battery below %lld%%": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Battery below %lld%%"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bateria abaixo de %lld%%"
           }
         }
       }
@@ -6585,6 +6653,23 @@
         }
       }
     },
+    "Copy %lld files": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy %lld files"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar %lld ficheiros"
+          }
+        }
+      }
+    },
     "Copy Text (OCR)": {
       "extractionState": "manual",
       "localizations": {
@@ -6615,6 +6700,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copiar clip"
+          }
+        }
+      }
+    },
+    "Copy local link": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy local link"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar ligação local"
+          }
+        }
+      }
+    },
+    "Copy local link · %@ · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy local link · %@ · %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar ligação local · %@ · %@"
           }
         }
       }
@@ -7904,6 +8023,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Largue ficheiros aqui"
+          }
+        }
+      }
+    },
+    "Drop files here or on the notch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop files here or on the notch"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Larga ficheiros aqui ou no notch"
           }
         }
       }
@@ -10543,6 +10679,23 @@
         }
       }
     },
+    "Install Lyrics in the Droplet Store": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install Lyrics in the Droplet Store"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instala Lyrics na Droplet Store"
+          }
+        }
+      }
+    },
     "Install a new local build to update this app.": {
       "extractionState": "manual",
       "localizations": {
@@ -11375,6 +11528,57 @@
         }
       }
     },
+    "Lid-closed awake": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lid-closed awake"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desperto com tampa fechada"
+          }
+        }
+      }
+    },
+    "Lid-closed awake off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lid-closed awake off"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modo desperto com tampa fechado desligado"
+          }
+        }
+      }
+    },
+    "Lid-closed awake on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lid-closed awake on"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modo desperto com tampa fechado ligado"
+          }
+        }
+      }
+    },
     "Light": {
       "extractionState": "manual",
       "localizations": {
@@ -11678,6 +11882,40 @@
         }
       }
     },
+    "Local link copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local link copied"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligação local copiada"
+          }
+        }
+      }
+    },
+    "Local only · this Mac · no expiry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local only · this Mac · no expiry"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só local · este Mac · sem expiração"
+          }
+        }
+      }
+    },
     "Local ways into your notch": {
       "extractionState": "manual",
       "localizations": {
@@ -11844,6 +12082,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ecrã bloqueado — %@"
+          }
+        }
+      }
+    },
+    "Lock-style Now Playing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock-style Now Playing"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now Playing em estilo de bloqueio"
           }
         }
       }
@@ -13475,6 +13730,23 @@
         }
       }
     },
+    "No files today": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No files today"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem ficheiros hoje"
+          }
+        }
+      }
+    },
     "No frames were captured. Try again.": {
       "extractionState": "manual",
       "localizations": {
@@ -13505,6 +13777,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sem internet"
+          }
+        }
+      }
+    },
+    "No lyrics for this track": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No lyrics for this track"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem letra para esta faixa"
           }
         }
       }
@@ -14186,6 +14475,23 @@
         }
       }
     },
+    "Nothing dropped today": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing dropped today"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada largado hoje"
+          }
+        }
+      }
+    },
     "Nothing due": {
       "extractionState": "manual",
       "localizations": {
@@ -14419,6 +14725,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "A reproduzir"
+          }
+        }
+      }
+    },
+    "Now Playing lock view": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now Playing lock view"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista Now Playing de bloqueio"
           }
         }
       }
@@ -15016,6 +15339,23 @@
         }
       }
     },
+    "Open Now Playing lock view": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Now Playing lock view"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir vista Now Playing de bloqueio"
+          }
+        }
+      }
+    },
     "Open Pulse": {
       "extractionState": "manual",
       "localizations": {
@@ -15097,6 +15437,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir ficheiro"
+          }
+        }
+      }
+    },
+    "Open floating tray": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open floating tray"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir tabuleiro flutuante"
           }
         }
       }
@@ -15518,6 +15875,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "PDF"
+          }
+        }
+      }
+    },
+    "Pack": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pack"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empacotar"
+          }
+        }
+      }
+    },
+    "Packed into a folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Packed into a folder"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empacotado numa pasta"
           }
         }
       }
@@ -16014,6 +16405,40 @@
         }
       }
     },
+    "Pin %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pin %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixar %@"
+          }
+        }
+      }
+    },
+    "Pin · keep through retention": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pin · keep through retention"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixar · manter durante a retenção"
+          }
+        }
+      }
+    },
     "Pinned entries": {
       "extractionState": "manual",
       "localizations": {
@@ -16303,6 +16728,23 @@
         }
       }
     },
+    "Press Space for Quick Look. Drag to copy this file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press Space for Quick Look. Drag to copy this file."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima Espaço para a Vista rápida. Arraste para copiar este ficheiro."
+          }
+        }
+      }
+    },
     "Press and hold to open the notch.": {
       "extractionState": "manual",
       "localizations": {
@@ -16333,6 +16775,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Premir teclas…"
+          }
+        }
+      }
+    },
+    "Preview %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualizar %@"
           }
         }
       }
@@ -20518,6 +20977,23 @@
         }
       }
     },
+    "Stay awake with lid closed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stay awake with lid closed"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manter desperto com a tampa fechada"
+          }
+        }
+      }
+    },
     "Stay on screen while the screensaver runs.": {
       "extractionState": "manual",
       "localizations": {
@@ -23283,6 +23759,40 @@
         }
       }
     },
+    "Unpin %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unpin %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desafixar %@"
+          }
+        }
+      }
+    },
+    "Unpin · keep through retention": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unpin · keep through retention"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desafixar · manter durante a retenção"
+          }
+        }
+      }
+    },
     "Unstar (S)": {
       "extractionState": "manual",
       "localizations": {
@@ -23300,6 +23810,23 @@
         }
       }
     },
+    "Unsynced": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsynced"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não sincronizada"
+          }
+        }
+      }
+    },
     "Unzip": {
       "extractionState": "manual",
       "localizations": {
@@ -23313,6 +23840,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Descomprimir"
+          }
+        }
+      }
+    },
+    "Up to %lld items · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to %lld items · %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Até %lld itens · %@"
           }
         }
       }
@@ -24755,6 +25299,23 @@
         }
       }
     },
+    "Zip made": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zip made"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zip criado"
+          }
+        }
+      }
+    },
     "Zipped and copied %@.": {
       "extractionState": "manual",
       "localizations": {
@@ -25264,6 +25825,23 @@
         }
       }
     },
+    "macOS does not expose the secure lock screen to public APIs. Droppy opens a full-screen Now Playing surface instead.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS does not expose the secure lock screen to public APIs. Droppy opens a full-screen Now Playing surface instead."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O macOS não expõe o ecrã de bloqueio seguro em APIs públicas. Em alternativa, o Droppy abre uma superfície Now Playing em ecrã inteiro."
+          }
+        }
+      }
+    },
     "macOS has no public API to hide other apps' menu bar icons. These switches affect only Droppy Local.": {
       "extractionState": "manual",
       "localizations": {
@@ -25715,125 +26293,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "⌘Z"
-          }
-        }
-      }
-    },
-    "Unpin · keep through retention": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unpin · keep through retention"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desafixar · manter durante a retenção"
-          }
-        }
-      }
-    },
-    "Pin · keep through retention": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pin · keep through retention"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fixar · manter durante a retenção"
-          }
-        }
-      }
-    },
-    "Unpin %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unpin %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desafixar %@"
-          }
-        }
-      }
-    },
-    "Pin %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pin %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fixar %@"
-          }
-        }
-      }
-    },
-    "Preview %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preview %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pré-visualizar %@"
-          }
-        }
-      }
-    },
-    "Copy %lld files": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy %lld files"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copiar %lld ficheiros"
-          }
-        }
-      }
-    },
-    "Press Space for Quick Look. Drag to copy this file.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Press Space for Quick Look. Drag to copy this file."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prima Espaço para a Vista rápida. Arraste para copiar este ficheiro."
           }
         }
       }
