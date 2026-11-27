@@ -560,7 +560,7 @@ final class NotchPanel: NSPanel {
         NSAnimationContext.runAnimationGroup { context in
             context.duration = animated && isCompact ? 0.22 : 0
             context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            animator().setFrame(targetFrame, display: true)
+            animator().setFrame(targetFrame, display: NotchFrameDisplay.synchronously)
         }
     }
 
@@ -584,4 +584,9 @@ enum CompactWingSettling {
         guard let measured else { return fallback }
         return inGrace ? max(measured, fallback) : measured
     }
+}
+
+
+enum NotchFrameDisplay {
+    static let synchronously = false
 }

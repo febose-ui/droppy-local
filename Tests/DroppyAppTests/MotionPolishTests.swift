@@ -42,4 +42,8 @@ final class MotionPolishTests: XCTestCase {
         XCTAssertEqual(CompactWingSettling.width(measured: 44, fallback: 84, inGrace: false), 44,
                        "after settling the pill may hug smaller content")
     }
+
+    func testPanelFrameUpdatesDoNotForceSynchronousDisplay() {
+        XCTAssertFalse(NotchFrameDisplay.synchronously)
+    }
 }

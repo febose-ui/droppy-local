@@ -67,3 +67,26 @@ remains the next measured target.
 Experiment: coalescing/snapping `compactWing` geometry updates in `NotchPanel` reduced logged compact geometry lines from 26 to 10 in one probe, but did not fix the root visual pop: other service observers still animated the compact width down to ~273–287pt before the delayed wing measurement snapped it back to 345pt. The change was reverted and must not be committed as-is.
 
 Likely root cause to investigate next: compact width is a feedback loop among service-state observers (`NowPlaying`, `LiveActivityCenter`, `AgentMonitor`, charging) and measured wing width. During launch the fallback `compactExtraWidth` changes as asynchronous service state arrives, while the measured wing width is also changing. Freezing only the wing measurement is insufficient. Investigate holding a single launch-time compact width until both service state and measured wing width have settled, or separating content measurement from service-state fallback sizing so width convergence is monotonic.
+
+## Optimisation round 4 — asynchronous frame display
+
+Stage timing showed the cold open's synchronous `setFrame(..., display: true)`
+forced the first expanded SwiftUI layout/display inside `updateGeometry`: about
+95ms of the open path in one instrumented run. `display: false` now lets the
+ordinary Core Animation commit present the new frame instead of forcing a
+synchronous display flush during every frame update. This also affects compact
+width animation frames, not just opening.
+
+Probe numbers on this machine (4s after launch, cold first open followed by
+warm opens): first committed open improved in one controlled probe from
+166.63ms to 84.14ms; warm committed opens stayed about 6–12ms. A later clean
+repeat under changing host/startup load measured 176.24ms cold, so cold-open
+latency is improved but remains variable and is not yet guaranteed below the
+150ms goal. The remaining cold cost is first expanded-view layout; prewarming
+is the next candidate and must not merely hide the cost inside launch.
+
+Verification evidence:
+
+- `/tmp/droppy-open-opt3-baseline.open-latency.json`
+- `/tmp/droppy-open-displayfalse.open-latency.json`
+- `/tmp/droppy-open-opt4-final.open-latency.json`
