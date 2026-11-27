@@ -32,6 +32,8 @@ struct ShelfPanel: View {
     @State private var page: ShelfPage
     @State private var opened: Bool
     @State private var isDropTargeted = false
+    @State private var swipeInsertion: Edge = .trailing
+    @State private var swipeRemoval: Edge = .leading
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var pagerSelection
     @AppStorage("settings.shelf.navigation", store: .droppy) private var showNavigation = true
@@ -196,7 +198,10 @@ struct ShelfPanel: View {
                 } else {
                     currentPage
                         .id(activeNav ?? activePage.rawValue)
-                        .transition(.blurReplace.animation(.easeOut(duration: 0.18)))
+                        .transition(.asymmetric(
+                            insertion: .move(edge: swipeInsertion).combined(with: .opacity),
+                            removal: .move(edge: swipeRemoval).combined(with: .opacity)
+                        ).animation(.easeOut(duration: 0.2)))
                 }
             }
             .frame(width: shapeSize.width, height: shapeSize.height)
@@ -210,6 +215,18 @@ struct ShelfPanel: View {
             }
         }
         .overlay { outline.stroke(.white.opacity(isDropTargeted ? 0.4 : 0.1), lineWidth: 1) }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 28)
+                .onEnded { value in
+                    guard let activeNav,
+                          let tab = NotchHUDView.Tab(rawValue: activeNav),
+                          let swipe = IslandSwipeOrder.target(from: tab, horizontalTranslation: value.translation.width) else { return }
+                    swipeInsertion = IslandSwipeOrder.insertionEdge(swipe.direction)
+                    swipeRemoval = IslandSwipeOrder.removalEdge(swipe.direction)
+                    onInteraction()
+                    onOpenTab?(swipe.tab)
+                }
+        )
         .environment(\.colorScheme, .dark)
     }
 

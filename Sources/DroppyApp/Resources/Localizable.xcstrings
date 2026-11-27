@@ -7942,6 +7942,23 @@
         }
       }
     },
+    "Drop files here or on the notch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop files here or on the notch"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Larga ficheiros aqui ou no notch"
+          }
+        }
+      }
+    },
     "Drop text, a link or a file here to keep it in a note. Star one to keep it on the closed notch.": {
       "extractionState": "manual",
       "localizations": {
@@ -13509,6 +13526,23 @@
         }
       }
     },
+    "No files today": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No files today"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem ficheiros hoje"
+          }
+        }
+      }
+    },
     "No frames were captured. Try again.": {
       "extractionState": "manual",
       "localizations": {
@@ -14216,6 +14250,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Notas…  (“- [ ] item” cria uma linha de lista de verificação)"
+          }
+        }
+      }
+    },
+    "Nothing dropped today": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing dropped today"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada largado hoje"
           }
         }
       }
@@ -15131,6 +15182,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir ficheiro"
+          }
+        }
+      }
+    },
+    "Open floating tray": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open floating tray"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir tabuleiro flutuante"
           }
         }
       }
