@@ -3391,6 +3391,23 @@
         }
       }
     },
+    "Archive unpacked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive unpacked"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arquivo extraído"
+          }
+        }
+      }
+    },
     "Arrange command centre": {
       "extractionState": "manual",
       "localizations": {
@@ -6581,6 +6598,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copiar"
+          }
+        }
+      }
+    },
+    "Copy %lld files": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy %lld files"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar %lld ficheiros"
           }
         }
       }
@@ -15522,6 +15556,40 @@
         }
       }
     },
+    "Pack": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pack"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empacotar"
+          }
+        }
+      }
+    },
+    "Packed into a folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Packed into a folder"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empacotado numa pasta"
+          }
+        }
+      }
+    },
     "Pages": {
       "extractionState": "manual",
       "localizations": {
@@ -16014,6 +16082,40 @@
         }
       }
     },
+    "Pin %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pin %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixar %@"
+          }
+        }
+      }
+    },
+    "Pin · keep through retention": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pin · keep through retention"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixar · manter durante a retenção"
+          }
+        }
+      }
+    },
     "Pinned entries": {
       "extractionState": "manual",
       "localizations": {
@@ -16303,6 +16405,23 @@
         }
       }
     },
+    "Press Space for Quick Look. Drag to copy this file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press Space for Quick Look. Drag to copy this file."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima Espaço para a Vista rápida. Arraste para copiar este ficheiro."
+          }
+        }
+      }
+    },
     "Press and hold to open the notch.": {
       "extractionState": "manual",
       "localizations": {
@@ -16333,6 +16452,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Premir teclas…"
+          }
+        }
+      }
+    },
+    "Preview %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualizar %@"
           }
         }
       }
@@ -23283,6 +23419,40 @@
         }
       }
     },
+    "Unpin %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unpin %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desafixar %@"
+          }
+        }
+      }
+    },
+    "Unpin · keep through retention": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unpin · keep through retention"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desafixar · manter durante a retenção"
+          }
+        }
+      }
+    },
     "Unstar (S)": {
       "extractionState": "manual",
       "localizations": {
@@ -24755,6 +24925,23 @@
         }
       }
     },
+    "Zip made": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zip made"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zip criado"
+          }
+        }
+      }
+    },
     "Zipped and copied %@.": {
       "extractionState": "manual",
       "localizations": {
@@ -25715,125 +25902,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "⌘Z"
-          }
-        }
-      }
-    },
-    "Unpin · keep through retention": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unpin · keep through retention"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desafixar · manter durante a retenção"
-          }
-        }
-      }
-    },
-    "Pin · keep through retention": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pin · keep through retention"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fixar · manter durante a retenção"
-          }
-        }
-      }
-    },
-    "Unpin %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unpin %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desafixar %@"
-          }
-        }
-      }
-    },
-    "Pin %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pin %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fixar %@"
-          }
-        }
-      }
-    },
-    "Preview %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preview %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pré-visualizar %@"
-          }
-        }
-      }
-    },
-    "Copy %lld files": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy %lld files"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copiar %lld ficheiros"
-          }
-        }
-      }
-    },
-    "Press Space for Quick Look. Drag to copy this file.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Press Space for Quick Look. Drag to copy this file."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prima Espaço para a Vista rápida. Arraste para copiar este ficheiro."
           }
         }
       }
