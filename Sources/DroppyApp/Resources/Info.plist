@@ -16,10 +16,12 @@
     <string>Droppy Local</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
+    <key>CFBundleIconFile</key>
+    <string>Droppy.icns</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>1.1.0</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>2</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>NSAppleEventsUsageDescription</key>
@@ -35,7 +37,7 @@
     <key>NSCameraUsageDescription</key>
     <string>Droppy Local uses the camera only for the Camera droplet, and only when you open it.</string>
     <key>LSUIElement</key>
-    <true/>
+    <false/>
     <key>UTExportedTypeDeclarations</key>
     <array>
         <dict>

@@ -1,3 +1,5 @@
+- 2026-11-27 packaging: regular Dock-visible app by default, full generated Droppy.icns with ignored personal official-artwork override and repo fallback, version 1.1.0 (2) (`docs/qol-08-real-app-packaging-2026-11-27.md`).
+
 - 2026-11-27 small wins: post-update What’s New sheet, 20-second undo for clipboard/tray clears, and keyboard shortcuts for tray batch actions (`docs/qol-07-small-wins-2026-11-27.md`).
 
 - 2026-11-27 lock-style Now Playing: full-screen media surface, synced lyric click-to-seek, and battery-limited lid-closed stay-awake with honest secure-lockscreen limitations (`docs/qol-05-lock-now-playing-2026-11-27.md`).

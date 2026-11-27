@@ -631,8 +631,8 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(NowPlayingService.parseQueue("x|||A|||B\n3|||only two\n").isEmpty)
     }
 
-    /// NotchAgent Pass 1: one shelf page (Home), the kept tabs only, and one
-    /// height for every page so switching tabs never resizes the panel.
+    /// NotchAgent Pass 1 plus the QoL Files page: one shelf page (Home), the
+    /// kept tabs, and one height for every page so switching never resizes.
     func testEveryPageSharesOneHeightAndOnlyKeptPagesRemain() {
         XCTAssertEqual(ShelfPage.allCases, [.nowPlaying])
         XCTAssertEqual(NotchHUDView.Tab.allCases.map(\.rawValue), ["agents", "today", "homework", "notes", "home", "files", "clipboard", "shelf"])

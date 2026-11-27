@@ -205,7 +205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             statusItem?.isVisible = menuBarIcon
             agentMenuBarItem.refreshPresentation()
         }
-        let dockIcon = SettingsKey.bool(SettingsKey.dockIcon, default: false)
+        let dockIcon = SettingsKey.bool(SettingsKey.dockIcon, default: true)
         if appliedDockIcon != dockIcon {
             appliedDockIcon = dockIcon
             NSApp.setActivationPolicy(dockIcon ? .regular : .accessory)
