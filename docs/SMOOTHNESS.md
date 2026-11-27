@@ -25,6 +25,43 @@ DROPPY_ISLAND_REVIEW=1 .build/release/DroppyApp
 
 Important evidence logs in `/tmp` may not survive reboot: `/tmp/droppy-round0-island.stdout` was overwritten by a retry and is no longer a valid baseline; `/tmp/droppy-round1-island.stdout` is from an experiment that was reverted.
 
+
+## Optimisation round 3 — compact pill settling fix
+
+Root cause found: the first pill measurement was not stable truth. Battery
+state began as an empty `BatterySnapshot` even though the power-source read is
+sub-millisecond, and calendar facts also arrive asynchronously. The pill
+therefore measured a temporary half-empty fallback, shrank, then expanded as
+real battery/calendar content appeared. Coalescing only the measurement had
+hidden the symptom without removing that content-state cascade.
+
+Fixes on `optimise/03-compact-pill-settling`:
+
+- initialise the battery snapshot synchronously (measured at about 0.067ms per
+  power-source read on this machine), while keeping injected readers for tests;
+- during a 1.5s launch/display-rebuild settling window, allow the measured
+  compact wing to grow beyond the first allowance but never shrink below it;
+- after that window the pill hugs the real measurement normally.
+
+Verification probe:
+
+```text
+before:  width changed repeatedly through launch (roughly 12–15 logged frame
+         changes over ~0.36s in the original baseline; the later reproduction
+         showed 357→279→345 over ~0.8s)
+after:   no compact-width geometry changes before the programmatic open;
+         the first captured line stayed at 347x32 until the island opened
+```
+
+Permanent evidence copies:
+
+- `backups/qol-evidence-20261127/smoothness/compact-before.log`
+- `backups/qol-evidence-20261127/smoothness/compact-battery-only.log`
+- `backups/qol-evidence-20261127/smoothness/compact-after-settling.log`
+
+This fixes the launch width oscillation, not first-open latency. First open
+remains the next measured target.
+
 ## Round 1 experiment, reverted before commit
 
 Experiment: coalescing/snapping `compactWing` geometry updates in `NotchPanel` reduced logged compact geometry lines from 26 to 10 in one probe, but did not fix the root visual pop: other service observers still animated the compact width down to ~273–287pt before the delayed wing measurement snapped it back to 345pt. The change was reverted and must not be committed as-is.

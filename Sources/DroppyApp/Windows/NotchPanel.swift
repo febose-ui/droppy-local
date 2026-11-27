@@ -31,6 +31,8 @@ final class NotchPanel: NSPanel {
     private var holdWorkItem: DispatchWorkItem?
     var isHiddenForApp = false
     private var preferredWidth: CGFloat = 460
+    private let compactWingGraceUntil = Date().addingTimeInterval(CompactWingSettling.launchGrace)
+    private var compactWingGraceWorkItem: DispatchWorkItem?
     private var playerObserver: AnyCancellable?
     private var storeObserver: AnyCancellable?
     private var statsObserver: AnyCancellable?
@@ -112,6 +114,7 @@ final class NotchPanel: NSPanel {
 
         installPointerMonitors()
         schedulePointerTimer(every: Self.idlePointerInterval)
+        scheduleCompactWingGraceEnd()
 
         storeObserver = store.objectWillChange
             .receive(on: RunLoop.main)
@@ -185,6 +188,7 @@ final class NotchPanel: NSPanel {
     /// A rebuilt display layout closes the old panels; their monitors, timer
     /// and App Nap hold go with them.
     override func close() {
+        compactWingGraceWorkItem?.cancel()
         pointerTimer?.invalidate()
         pointerTimer = nil
         pointerMonitors.forEach(NSEvent.removeMonitor)
@@ -473,6 +477,18 @@ final class NotchPanel: NSPanel {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
     }
 
+    private func scheduleCompactWingGraceEnd() {
+        let delay = max(0, compactWingGraceUntil.timeIntervalSinceNow)
+        let item = DispatchWorkItem { [weak self] in
+            Task { @MainActor in
+                guard let self, !self.island.isPanelMounted else { return }
+                self.updateGeometry(animated: true)
+            }
+        }
+        compactWingGraceWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
+    }
+
     private func updateGeometry(animated: Bool) {
         let geometry = NotchDetector.geometry(for: display)
         self.geometry = geometry
@@ -500,7 +516,12 @@ final class NotchPanel: NSPanel {
         let extra = store.compactExtraWidth(hasPhysicalNotch: geometry.hasPhysicalNotch, isPlaying: NowPlayingService.shared.isPlaying, isLive: LiveActivityCenter.shared.isShown(on: display), agentsWorking: AgentMonitor.shared.summary != nil && SettingsKey.bool("settings.live.agents", default: true), approvalPending: !AgentHub.shared.pending.isEmpty)
         // Once the pill has measured its wings it hugs them; the fixed
         // allowance only covers the first frame.
-        let pillSize = CGSize(width: geometry.compactFrame.width + (island.compactWing.map { $0 * 2 } ?? extra),
+        let wing = CompactWingSettling.width(
+            measured: island.compactWing,
+            fallback: extra / 2,
+            inGrace: Date() < compactWingGraceUntil
+        )
+        let pillSize = CGSize(width: geometry.compactFrame.width + wing * 2,
                               height: geometry.compactFrame.height)
         if island.compactSize != pillSize { island.compactSize = pillSize }
 
@@ -552,5 +573,15 @@ final class NotchPanel: NSPanel {
     func refreshGeometry() {
         updateGeometry(animated: false)
         if !isVisible { orderFrontRegardless() }
+    }
+}
+
+
+enum CompactWingSettling {
+    static let launchGrace: TimeInterval = 1.5
+
+    static func width(measured: CGFloat?, fallback: CGFloat, inGrace: Bool) -> CGFloat {
+        guard let measured else { return fallback }
+        return inGrace ? max(measured, fallback) : measured
     }
 }

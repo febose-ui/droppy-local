@@ -68,4 +68,15 @@ final class StatsSamplingTests: XCTestCase {
         XCTAssertEqual(stats.currentDownloadKBps, 1, accuracy: 0.001)
     }
 
+
+    func testInitialBatteryMatchesPowerSourceBeforeFirstAsyncSample() {
+        let stats = SystemStatsService(startPolling: false)
+        XCTAssertEqual(stats.battery, SystemStatsService.readRealBattery())
+    }
+
+    func testInjectedBatteryReaderStillWinsOverThePowerSourceRead() {
+        let injected = BatterySnapshot(hasBattery: true, level: 42, isCharging: true, isPluggedIn: true)
+        let stats = SystemStatsService(batteryReader: { injected }, startPolling: false)
+        XCTAssertEqual(stats.battery, injected)
+    }
 }

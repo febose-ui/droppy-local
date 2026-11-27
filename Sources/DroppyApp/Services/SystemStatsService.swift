@@ -134,7 +134,7 @@ final class SystemStatsService: ObservableObject {
         self.customCpuReader = cpuReader
         self.customMemoryReader = memoryReader
 
-        let initialBattery = batteryReader?() ?? BatterySnapshot()
+        let initialBattery = batteryReader?() ?? Self.readRealBattery()
         let initialMem = memoryReader?() ?? MemorySnapshot()
         self.lastWasPluggedIn = initialBattery.isPluggedIn
 
@@ -366,7 +366,7 @@ final class SystemStatsService: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
     }
 
-    nonisolated private static func readRealBattery() -> BatterySnapshot {
+    nonisolated static func readRealBattery() -> BatterySnapshot {
         guard let snapshot = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let sources = IOPSCopyPowerSourcesList(snapshot)?.takeRetainedValue() as? [CFTypeRef],
               let first = sources.first,
