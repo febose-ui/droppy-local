@@ -527,6 +527,20 @@ private struct BasketContent: View {
             Text(store.items.isEmpty ? L10n.s("Basket") : L10n.f(store.items.count == 1 ? "%lld file" : "%lld files", store.items.count))
                 .font(.system(size: 12, weight: .semibold))
             Spacer()
+            if store.canUndoClear {
+                Button {
+                    store.undoClear()
+                    LiveActivityCenter.shared.announce(L10n.s("Tray clear undone"), symbol: "arrow.uturn.backward", tint: "#34D399")
+                } label: {
+                    Image(systemName: "arrow.uturn.backward")
+                        .font(.system(size: 10, weight: .bold))
+                        .frame(width: 20, height: 20)
+                        .background(.white.opacity(0.12), in: Circle())
+                }
+                .buttonStyle(DroppyPressStyle())
+                .keyboardShortcut("z", modifiers: .command)
+                .help(L10n.s("Undo clear · ⌘Z"))
+            }
             if !store.items.isEmpty {
                 // No chips on an empty slot: a drag or a toggle that does
                 // nothing is not drawn at all.
@@ -541,7 +555,8 @@ private struct BasketContent: View {
                     .contentShape(Circle())
             }
             .buttonStyle(DroppyPressStyle())
-            .help(L10n.s("Clear and close"))
+            .keyboardShortcut("w", modifiers: .command)
+            .help(L10n.s("Clear and close · ⌘W"))
         }
         .foregroundStyle(.white.opacity(0.8))
         .padding(.horizontal, 4)
@@ -631,13 +646,18 @@ private struct BasketContent: View {
                 .font(.system(size: 9, weight: .medium))
                 .foregroundStyle(.white.opacity(0.55))
             Spacer()
-            trayAction("link", L10n.f("Copy local link · %@ · %@", LocalShareLink.limitsSummary, LocalShareLink.expirySummary)) { perform(.share) }
-            trayAction("doc.zipper", L10n.s("Zip")) { perform(.zip) }
-            trayAction("archivebox", L10n.s("Unzip")) { perform(.unzip) }
-            trayAction("folder.badge.plus", L10n.s("Pack")) { perform(.pack) }
+            trayAction("link", L10n.f("Copy local link · %@ · %@ · ⇧⌘S", LocalShareLink.limitsSummary, LocalShareLink.expirySummary)) { perform(.share) }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+            trayAction("doc.zipper", L10n.s("Zip · ⇧⌘Z")) { perform(.zip) }
+                .keyboardShortcut("z", modifiers: [.command, .shift])
+            trayAction("archivebox", L10n.s("Unzip · ⇧⌘U")) { perform(.unzip) }
+                .keyboardShortcut("u", modifiers: [.command, .shift])
+            trayAction("folder.badge.plus", L10n.s("Pack · ⇧⌘P")) { perform(.pack) }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
             Button(L10n.s("Clear")) { selectedIDs.removeAll() }
                 .font(.system(size: 9, weight: .semibold))
                 .buttonStyle(DroppyPressStyle())
+                .keyboardShortcut(.escape, modifiers: [])
         }
         .padding(.horizontal, 4)
         .disabled(actionBusy)

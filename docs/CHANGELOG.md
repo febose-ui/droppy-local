@@ -1,3 +1,5 @@
+- 2026-11-27 small wins: post-update What’s New sheet, 20-second undo for clipboard/tray clears, and keyboard shortcuts for tray batch actions (`docs/qol-07-small-wins-2026-11-27.md`).
+
 - 2026-11-27 lock-style Now Playing: full-screen media surface, synced lyric click-to-seek, and battery-limited lid-closed stay-awake with honest secure-lockscreen limitations (`docs/qol-05-lock-now-playing-2026-11-27.md`).
 
 - 2026-11-27 sharing: added a clearly-labelled local-only file-link copy path for zipped shares, with the existing 20-item/2 GB limits and no fake expiry or hosted URL (`docs/qol-06-local-share-links-2026-11-27.md`).

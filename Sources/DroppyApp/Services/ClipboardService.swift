@@ -112,6 +112,9 @@ public final class ClipboardService: ObservableObject {
     /// True only when an encrypted payload cannot be opened with the current
     /// key. The history stays empty in that state rather than showing guesses.
     @Published public private(set) var historyUnavailable = false
+    /// A short-lived undo window after Clear all. Owned image files are kept
+    /// until the window expires so undo can restore image clips faithfully.
+    @Published public private(set) var canUndoClear = false
 
     private var lastChangeCount: Int = 0
     private var pollTicker: BackgroundTicker?
@@ -150,6 +153,8 @@ public final class ClipboardService: ObservableObject {
     private var pendingRemovals: [PendingRemoval] = []
     private(set) var pendingCaptures = 0
     private let imagesFolder: URL
+    private var clearUndoSnapshot: [ClipboardItem] = []
+    private var clearUndoTimer: Timer?
 
     /// Markers password managers and other apps put on copies that must not be
     /// recorded (http://nspasteboard.org).
@@ -460,14 +465,46 @@ public final class ClipboardService: ObservableObject {
         saveItems()
     }
 
-    /// Clears history but keeps pinned clips.
+    /// Clears history but keeps pinned clips. For a short window the removed
+    /// entries can be restored; their owned images are deleted only after that
+    /// window expires, not at the moment the list disappears.
     public func clearAll() {
         captureGeneration &+= 1
         pendingRemovals.removeAll()
-        items.filter { !$0.isPinned }.forEach(deleteOwnImage)
+        clearUndoTimer?.invalidate()
+        clearUndoSnapshot = items
+        canUndoClear = items.contains { !$0.isPinned }
         items.removeAll { !$0.isPinned }
-        sweepImages()
         saveItems()
+        guard canUndoClear else { return }
+        let timer = Timer(timeInterval: 20, repeats: false) { [weak self] _ in
+            Task { @MainActor in self?.expireClearUndo() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        clearUndoTimer = timer
+    }
+
+    /// Restores the last cleared history. Clips added after the clear stay in
+    /// front of the restored snapshot rather than being lost.
+    public func undoClear() {
+        guard canUndoClear else { return }
+        let oldIDs = Set(clearUndoSnapshot.map(\.id))
+        let additions = items.filter { !oldIDs.contains($0.id) }
+        items = additions + clearUndoSnapshot
+        clearUndoSnapshot = []
+        canUndoClear = false
+        clearUndoTimer?.invalidate()
+        clearUndoTimer = nil
+        saveItems()
+    }
+
+    private func expireClearUndo() {
+        let current = Set(items.map(\.id))
+        clearUndoSnapshot.filter { !current.contains($0.id) }.forEach(deleteOwnImage)
+        clearUndoSnapshot = []
+        canUndoClear = false
+        clearUndoTimer = nil
+        sweepImages()
     }
 
     public func copyToClipboard(_ item: ClipboardItem) {

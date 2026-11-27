@@ -170,6 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // has turned it on in Settings. It never prompts for Accessibility.
         LauncherCenter.shared.start()
         applySettings()
+        if !AppRuntime.isIsolated { WhatsNewWindowController.shared.showIfNeeded() }
         settingsObserver = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
