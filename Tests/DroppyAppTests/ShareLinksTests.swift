@@ -161,3 +161,30 @@ final class ShareLinksTests: XCTestCase {
         controller.dismiss()
     }
 }
+
+final class LocalShareLinkTests: XCTestCase {
+    func testLocalLinkIsAFileURLNeverAHostedURL() {
+        let archive = URL(fileURLWithPath: "/tmp/Droppy Share.zip")
+        let link = LocalShareLink.urlString(for: archive)
+        XCTAssertTrue(link.hasPrefix("file://"))
+        XCTAssertFalse(link.hasPrefix("http://"))
+        XCTAssertFalse(link.hasPrefix("https://"))
+    }
+
+    func testLocalLinkStatesLimitsAndNoExpiry() {
+        XCTAssertTrue(LocalShareLink.limitsSummary.contains("20"))
+        XCTAssertTrue(LocalShareLink.limitsSummary.contains("GB"))
+        XCTAssertTrue(LocalShareLink.expirySummary.contains("Local only"))
+        XCTAssertTrue(LocalShareLink.expirySummary.contains("no expiry"))
+    }
+}
+
+final class ShareQuickActionTests: XCTestCase {
+    func testShareTileIsADefaultAndSurvivesSerialization() {
+        XCTAssertTrue(QuickAction.defaultTiles.contains(.shareLink))
+        let parsed = QuickAction.parse(QuickAction.serialize(QuickAction.defaultTiles))
+        XCTAssertEqual(parsed, QuickAction.defaultTiles)
+        XCTAssertEqual(QuickAction.shareLink.title, "Copy local link")
+        XCTAssertEqual(QuickAction.shareLink.symbol, "link")
+    }
+}

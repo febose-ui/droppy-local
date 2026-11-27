@@ -6653,6 +6653,40 @@
         }
       }
     },
+    "Copy local link": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy local link"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar ligação local"
+          }
+        }
+      }
+    },
+    "Copy local link · %@ · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy local link · %@ · %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar ligação local · %@ · %@"
+          }
+        }
+      }
+    },
     "Copy session token": {
       "extractionState": "manual",
       "localizations": {
@@ -11725,6 +11759,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Catálogo local · sem transferências"
+          }
+        }
+      }
+    },
+    "Local link copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local link copied"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligação local copiada"
+          }
+        }
+      }
+    },
+    "Local only · this Mac · no expiry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local only · this Mac · no expiry"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só local · este Mac · sem expiração"
           }
         }
       }
@@ -23551,6 +23619,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Descomprimir"
+          }
+        }
+      }
+    },
+    "Up to %lld items · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to %lld items · %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Até %lld itens · %@"
           }
         }
       }

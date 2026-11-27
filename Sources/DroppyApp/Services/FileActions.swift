@@ -7,13 +7,14 @@ import Vision
 /// What a Quick Action tile does with the files dropped on it.
 enum QuickAction: String, CaseIterable, Identifiable {
     /// Raw value "tray" kept so tiles saved before the Tray was removed still load.
-    case clips = "tray", airDrop, convert, mail, messages, copy, ocr, reveal, trash, transform
+    case clips = "tray", shareLink, airDrop, convert, mail, messages, copy, ocr, reveal, trash, transform
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .clips: L10n.s("Add to Clips")
+        case .shareLink: L10n.s("Copy local link")
         case .airDrop: L10n.s("AirDrop")
         case .convert: L10n.s("Convert")
         case .mail: L10n.s("Mail")
@@ -29,6 +30,7 @@ enum QuickAction: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .clips: "doc.on.clipboard.fill"
+        case .shareLink: "link"
         case .airDrop: "dot.radiowaves.left.and.right"
         case .convert: "arrow.triangle.2.circlepath"
         case .mail: "envelope.fill"
@@ -43,7 +45,7 @@ enum QuickAction: String, CaseIterable, Identifiable {
 
     static let storageKey = "settings.general.quickTiles"
     static let maximumTiles = 5
-    static let defaultTiles: [QuickAction] = [.clips, .airDrop, .convert]
+    static let defaultTiles: [QuickAction] = [.clips, .shareLink, .airDrop, .convert]
 
     static func parse(_ stored: String?) -> [QuickAction] {
         guard let stored else { return defaultTiles }
@@ -66,6 +68,16 @@ enum FileActions {
         guard !urls.isEmpty else { return }
         switch action {
         case .clips: ClipboardService.shared.addFiles(urls)
+        case .shareLink:
+            Task {
+                let result = await ShareLinks.zipAndCopyLocalLink(urls: urls)
+                switch result {
+                case .success:
+                    LiveActivityCenter.shared.announce(L10n.s("Local link copied"), symbol: "link", tint: "#34D399")
+                case .failure(let message):
+                    LiveActivityCenter.shared.announce(message, symbol: "exclamationmark.triangle.fill", tint: "#FF9F0A")
+                }
+            }
         case .airDrop: NSSharingService(named: .sendViaAirDrop)?.perform(withItems: urls)
         case .mail: NSSharingService(named: .composeEmail)?.perform(withItems: urls)
         case .messages: NSSharingService(named: .composeMessage)?.perform(withItems: urls)

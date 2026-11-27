@@ -65,6 +65,23 @@ enum ShareLinks {
         }
     }
 
+    /// Zips the selection and copies a local-only `file://` link as text.
+    /// This is intentionally not represented as a hosted or LAN link: it opens
+    /// only on this Mac, does not expire, and never touches a server.
+    @MainActor
+    static func zipAndCopyLocalLink(
+        urls: [URL],
+        settings: ShareSettings? = nil,
+        progress: (@MainActor (ShareProgress) -> Void)? = nil
+    ) async -> ShareResult {
+        let result = await zipAndCopy(urls: urls, settings: settings, progress: progress)
+        guard let archive = result.archive else { return result }
+        let board = AppRuntime.clipboard
+        board.clearContents()
+        board.setString(LocalShareLink.urlString(for: archive), forType: .string)
+        return result
+    }
+
     /// Runs the configured uploader and returns whatever it honestly reports.
     /// The default uploader always returns no link and the "Coming later"
     /// reason; this method never invents a URL.

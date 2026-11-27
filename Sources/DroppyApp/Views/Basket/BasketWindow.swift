@@ -631,6 +631,7 @@ private struct BasketContent: View {
                 .font(.system(size: 9, weight: .medium))
                 .foregroundStyle(.white.opacity(0.55))
             Spacer()
+            trayAction("link", L10n.f("Copy local link · %@ · %@", LocalShareLink.limitsSummary, LocalShareLink.expirySummary)) { perform(.share) }
             trayAction("doc.zipper", L10n.s("Zip")) { perform(.zip) }
             trayAction("archivebox", L10n.s("Unzip")) { perform(.unzip) }
             trayAction("folder.badge.plus", L10n.s("Pack")) { perform(.pack) }
@@ -654,7 +655,7 @@ private struct BasketContent: View {
         .accessibilityLabel(help)
     }
 
-    private enum TrayBatchAction { case zip, unzip, pack }
+    private enum TrayBatchAction { case share, zip, unzip, pack }
 
     private func toggleSelection(_ item: ShelfTrayStore.Item) {
         if selectedIDs.contains(item.id) { selectedIDs.remove(item.id) } else { selectedIDs.insert(item.id) }
@@ -670,6 +671,14 @@ private struct BasketContent: View {
                 let outputs: [URL]
                 let message: String
                 switch action {
+                case .share:
+                    let result = await ShareLinks.zipAndCopyLocalLink(urls: urls)
+                    guard let archive = result.archive else {
+                        if case .failure(let failure) = result { throw NSError(domain: "DroppyShare", code: 1, userInfo: [NSLocalizedDescriptionKey: failure]) }
+                        throw TransformError.exportFailed
+                    }
+                    outputs = [archive]
+                    message = L10n.s("Local link copied")
                 case .zip:
                     outputs = [try await TrayFileActions.zip(urls)]
                     message = L10n.s("Zip made")
