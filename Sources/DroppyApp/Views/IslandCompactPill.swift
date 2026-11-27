@@ -57,12 +57,14 @@ struct IslandCompactPill: View {
             let wing = hugWing.map { min(available, $0) } ?? available
             let pinned = store.pinnedNote
             let rail = live.railActivities(on: geometry.screen)
-            let activity = rail.first
+            let dualActivities = DualLiveActivityLayout.split(rail)
+            let activity = dualActivities.left
+            let secondaryActivity = dualActivities.right
             let working = showAgents ? agents.summary : nil
             let approval = hub.pending.first
             let agentsLead = approval == nil && activity == nil && working != nil
             let leftID = approval != nil ? "approval\(approval!.id)"
-                : activity != nil ? "live\(activity!.id)"
+                : activity != nil ? "live\(activity!.id)\(secondaryActivity?.id.uuidString ?? "")"
                 : working != nil ? "agents"
                 : timerPill.isRunning ? "timer"
                 : player.isPlaying ? "music"
@@ -71,7 +73,7 @@ struct IslandCompactPill: View {
                 : (stats.battery.hasBattery ? "battery" : "notes")
             let announcing = approval != nil && approval?.id == announcedApproval
             let rightID = announcing ? "approvalKeys"
-                : activity != nil ? "live\(activity!.id)"
+                : activity != nil ? "live\(activity!.id)\(secondaryActivity?.id.uuidString ?? "")"
                 : agentsLead && player.isPlaying ? "music"
                 : working != nil && timerPill.isRunning ? "timer"
                 : "cal"
@@ -110,11 +112,11 @@ struct IslandCompactPill: View {
                             ? L10n.f("%lld approvals needed, open Agents", hub.pending.count)
                             : L10n.f("%@ needs approval, open Agents", approval.request.agentType.shortName))
                         .help(L10n.f("%@ needs you \u{00B7} open Agents", approval.request.agentType.shortName))
-                    } else if !rail.isEmpty {
-                        // Primary seat plus up to three compact side pills. The
-                        // rail sizes itself so HugWidth still measures this wing
-                        // at its natural width within the closed pill's budget.
-                        LiveActivityRail(activities: rail)
+                    } else if let activity {
+                        // One activity occupies this side of the notch. With two
+                        // simultaneous activities the second is on the right wing;
+                        // with one, this stays exactly the old primary seat.
+                        LiveActivityRail(activities: [activity])
                     } else if let working {
                         // Orbs, how many are working and what the latest is on.
                         // A Menu flattens its label to text, so the orbs sit in a
@@ -254,6 +256,25 @@ struct IslandCompactPill: View {
                             .foregroundStyle(.white.opacity(0.7))
                             .lineLimit(1)
                             .help((AlwaysAllowRule.isShell(approval.request.tool) ? "$ " : "") + approval.request.command)
+                    } else if let secondaryActivity {
+                        HStack(spacing: 4) {
+                            if let tool = secondaryActivity.tool {
+                                AgentToolTile(tool: tool, size: 12)
+                            } else {
+                                Image(systemName: secondaryActivity.symbol)
+                                    .font(.system(size: 8, weight: .bold))
+                                    .foregroundStyle(Color(hex: secondaryActivity.tint))
+                                    .frame(width: 13, height: 13)
+                            }
+                            Text(secondaryActivity.title)
+                                .font(DroppyUI.font(9, .semibold))
+                                .foregroundStyle(.white.opacity(0.88))
+                                .lineLimit(1)
+                                .frame(maxWidth: 96, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel(secondaryActivity.title)
+                        .help(secondaryActivity.detail ?? secondaryActivity.title)
                     } else if let activity {
                         LiveActivityDetail(activity: activity)
                     } else if agentsLead && player.isPlaying {

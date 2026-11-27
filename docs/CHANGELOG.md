@@ -1,3 +1,5 @@
+- 2026-11-27 Live Activities: two simultaneous activities now split across the notch, one on each side, while the single-activity layout remains unchanged (`docs/qol-04-dual-live-activities-2026-11-27.md`).
+
 - 2026-11-27 swipe navigation: Music → Files → Clipboard horizontal swipes, a today-only Files page, directional page slides, and sliding clipboard-category transitions (`docs/qol-03-swipe-navigation-2026-11-27.md`).
 
 - 2026-11-27 floating tray: multi-select in the Basket, Zip/Unzip/Pack actions with copy-safe outputs, and a notch-unfold presentation (`docs/qol-02-floating-tray-2026-11-27.md`).
