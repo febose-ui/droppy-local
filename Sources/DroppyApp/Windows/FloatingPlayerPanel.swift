@@ -95,7 +95,12 @@ final class FloatingPlayerPanel: LazyContentPanel {
     private func resize(to size: PlayerSize) {
         let anchor = frame.origin
         let newSize = size.contentSize
-        setFrame(NSRect(origin: NSPoint(x: anchor.x, y: anchor.y + frame.height - newSize.height), size: newSize), display: true, animate: true)
+        let target = NSRect(origin: NSPoint(x: anchor.x, y: anchor.y + frame.height - newSize.height), size: newSize)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = IslandMotion.menuDuration(reduceMotion: IslandMotion.systemReduceMotion) + 0.08
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1)
+            animator().setFrame(target, display: true)
+        }
         invalidateShadow()
     }
 
@@ -115,11 +120,16 @@ final class FloatingPlayerPanel: LazyContentPanel {
 struct FloatingPlayerView: View {
     @ObservedObject var model: FloatingPlayerModel
     @ObservedObject private var player = NowPlayingService.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
 
     var body: some View {
-        content
-            .frame(width: model.size.contentSize.width, height: model.size.contentSize.height)
+        ZStack {
+            content
+                .id(model.size)
+                .transition(IslandMotion.playerTransition(reduceMotion: reduceMotion))
+        }
+        .frame(width: model.size.contentSize.width, height: model.size.contentSize.height)
             .background {
                 RoundedRectangle(cornerRadius: model.size.cornerRadius, style: .continuous)
                     .fill(Color.black)
@@ -139,7 +149,7 @@ struct FloatingPlayerView: View {
                     .strokeBorder(.white.opacity(0.12), lineWidth: 1)
             }
             .clipShape(RoundedRectangle(cornerRadius: model.size.cornerRadius, style: .continuous))
-            .animation(.spring(response: 0.42, dampingFraction: 0.82), value: model.size)
+            .animation(IslandMotion.playerAnimation(reduceMotion: reduceMotion), value: model.size)
             .contextMenu {
                 ForEach(PlayerSize.allCases) { size in
                     Button(L10n.s(size.title)) { model.size = size }

@@ -535,8 +535,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let screen = buttonWindow.screen ?? NSScreen.main ?? NSScreen.screens[0]
         let x = min(max(buttonRect.midX - size.width / 2, screen.visibleFrame.minX + 10), screen.visibleFrame.maxX - size.width - 10)
         let y = max(screen.visibleFrame.minY + 10, buttonRect.minY - size.height - 8)
-        menuPanel.setFrame(NSRect(origin: NSPoint(x: x, y: y), size: size), display: true)
+        let finalFrame = NSRect(origin: NSPoint(x: x, y: y), size: size)
+        let reduceMotion = IslandMotion.systemReduceMotion
+        menuPanel.alphaValue = reduceMotion ? 1 : 0
+        menuPanel.setFrame(IslandMotion.menuStartFrame(final: finalFrame, reduceMotion: reduceMotion), display: true)
         menuPanel.makeKeyAndOrderFront(nil)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = IslandMotion.menuDuration(reduceMotion: reduceMotion)
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.18, 0.9, 0.24, 1)
+            menuPanel.animator().setFrame(finalFrame, display: true)
+            menuPanel.animator().alphaValue = 1
+        }
 
         if menuOutsideMonitor == nil {
             menuOutsideMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in

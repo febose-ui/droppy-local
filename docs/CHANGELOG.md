@@ -1,3 +1,5 @@
+- 2026-11-27 motion polish: asymmetric notch open/close springs, weightless floating-player resize morphs, springy menu presentation, and explicit Reduce Motion fallbacks (`docs/qol-01-motion-2026-11-27.md`).
+
 # Release notes
 
 ## 2026-11-22 — pass 17: Agents poll reads in parallel

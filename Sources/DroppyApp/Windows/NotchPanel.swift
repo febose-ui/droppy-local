@@ -238,7 +238,8 @@ final class NotchPanel: NSPanel {
 
         unmountWorkItem?.cancel()
         unmountWorkItem = nil
-        let spring = Animation.spring(response: SettingsKey.islandSpringResponse, dampingFraction: 0.8)
+        let timing = IslandMotion.panelTiming(baseResponse: SettingsKey.islandSpringResponse, opening: expanded)
+        let spring = IslandMotion.panelAnimation(timing: timing, reduceMotion: IslandMotion.systemReduceMotion)
         if expanded {
             // Keyboard/menu opens have no mouse event to wake the idle watch.
             // Hold responsiveness through the morph, then back off on unmount.
@@ -285,7 +286,7 @@ final class NotchPanel: NSPanel {
                 onMain { self?.unmountPanel() }
             }
             unmountWorkItem = item
-            DispatchQueue.main.asyncAfter(deadline: .now() + SettingsKey.islandSpringResponse * 1.2, execute: item)
+            DispatchQueue.main.asyncAfter(deadline: .now() + timing.unmountDelay, execute: item)
         }
     }
 

@@ -117,8 +117,7 @@ struct ShelfPanel: View {
     }
 
     private var spring: Animation {
-        reduceMotion ? .linear(duration: 0.01)
-                     : .spring(response: SettingsKey.islandSpringResponse * 0.8, dampingFraction: 0.86)
+        IslandMotion.panelAnimation(baseResponse: SettingsKey.islandSpringResponse * 0.8, opening: true, reduceMotion: reduceMotion)
     }
 
     var body: some View {
@@ -142,12 +141,12 @@ struct ShelfPanel: View {
         }
         .onAppear {
             guard !opened else { return }
-            withAnimation(.spring(response: SettingsKey.islandSpringResponse, dampingFraction: 0.82)) {
+            withAnimation(IslandMotion.panelAnimation(baseResponse: SettingsKey.islandSpringResponse, opening: true, reduceMotion: reduceMotion)) {
                 opened = true
             }
         }
         .onChange(of: isOpen) { _, nowOpen in
-            withAnimation(.spring(response: SettingsKey.islandSpringResponse, dampingFraction: 0.86)) {
+            withAnimation(IslandMotion.panelAnimation(baseResponse: SettingsKey.islandSpringResponse, opening: nowOpen, reduceMotion: reduceMotion)) {
                 opened = nowOpen
             }
         }
@@ -190,9 +189,15 @@ struct ShelfPanel: View {
                 .allowsHitTesting(false)
             }
             ZStack {
-                currentPage
-                    .id(activeNav ?? activePage.rawValue)
-                    .transition(.blurReplace.animation(.easeOut(duration: 0.18)))
+                if reduceMotion {
+                    currentPage
+                        .id(activeNav ?? activePage.rawValue)
+                        .transition(.opacity)
+                } else {
+                    currentPage
+                        .id(activeNav ?? activePage.rawValue)
+                        .transition(.blurReplace.animation(.easeOut(duration: 0.18)))
+                }
             }
             .frame(width: shapeSize.width, height: shapeSize.height)
             .opacity(opened ? 1 : 0)
