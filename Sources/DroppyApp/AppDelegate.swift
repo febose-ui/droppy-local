@@ -3,6 +3,41 @@ import Combine
 import CoreFoundation
 import SwiftUI
 
+/// The Help menu's small set of useful destinations. It is deliberately built
+/// outside `setupMainMenu` so the dead-end regression is testable without
+/// starting the app shell.
+enum HelpMenuPlan {
+    enum Destination: CaseIterable {
+        case shortcuts
+        case whatsNew
+        case troubleshooting
+
+        var title: String {
+            switch self {
+            case .shortcuts: L10n.s("Keyboard Shortcuts…")
+            case .whatsNew: L10n.s("What’s New")
+            case .troubleshooting: L10n.s("Troubleshooting")
+            }
+        }
+
+        var action: Selector {
+            switch self {
+            case .shortcuts: #selector(AppDelegate.openKeyboardShortcuts(_:))
+            case .whatsNew: #selector(AppDelegate.showWhatsNewFromMenu(_:))
+            case .troubleshooting: #selector(AppDelegate.openTroubleshooting(_:))
+            }
+        }
+    }
+
+    static func makeItems(target: AnyObject?) -> [NSMenuItem] {
+        Destination.allCases.map { destination in
+            let item = NSMenuItem(title: destination.title, action: destination.action, keyEquivalent: "")
+            item.target = target
+            return item
+        }
+    }
+}
+
 /// One island per display, a menu bar item, the floating player and a single
 /// Settings window. The island is the app; Settings only opens on request.
 @MainActor
@@ -217,15 +252,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ShortcutCenter.shared.reloadIfChanged()
         applyClipboardStatusItem()
         // Setting isVisible writes to defaults itself, which would land back here.
-        let menuBarIcon = SettingsKey.bool(SettingsKey.menuBarIcon, default: true)
-        if statusItem?.isVisible != menuBarIcon {
-            statusItem?.isVisible = menuBarIcon
+        let visibility = AppVisibilityGuard.resolved(
+            menuBar: SettingsKey.bool(SettingsKey.menuBarIcon, default: true),
+            dock: SettingsKey.bool(SettingsKey.dockIcon, default: true)
+        )
+        if visibility.repaired {
+            UserDefaults.droppy.set(true, forKey: SettingsKey.menuBarIcon)
+        }
+        if statusItem?.isVisible != visibility.menuBar {
+            statusItem?.isVisible = visibility.menuBar
             agentMenuBarItem.refreshPresentation()
         }
-        let dockIcon = SettingsKey.bool(SettingsKey.dockIcon, default: true)
-        if appliedDockIcon != dockIcon {
-            appliedDockIcon = dockIcon
-            NSApp.setActivationPolicy(dockIcon ? .regular : .accessory)
+        if appliedDockIcon != visibility.dock {
+            appliedDockIcon = visibility.dock
+            NSApp.setActivationPolicy(visibility.dock ? .regular : .accessory)
         }
         notchPanels.forEach { $0.applySettings() }
     }
@@ -263,8 +303,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ])
         submenu(L10n.s("View"), [NSMenuItem(title: L10n.s("Toggle Sidebar"), action: #selector(NSSplitViewController.toggleSidebar(_:)), keyEquivalent: "s")])
         submenu(L10n.s("Window"), [NSMenuItem(title: L10n.s("Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"), NSMenuItem(title: L10n.s("Zoom"), action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")])
-        submenu(L10n.s("Help"), [])
+        submenu(L10n.s("Help"), HelpMenuPlan.makeItems(target: self))
         NSApp.mainMenu = main
+    }
+
+    @objc func openKeyboardShortcuts(_ sender: Any? = nil) {
+        openSettingsRoute(.shortcuts)
+    }
+
+    @objc func openTroubleshooting(_ sender: Any? = nil) {
+        openSettingsRoute(.about)
+    }
+
+    @objc func showWhatsNewFromMenu(_ sender: Any? = nil) {
+        WhatsNewWindowController.shared.showCurrentVersion()
+    }
+
+    private func openSettingsRoute(_ route: SettingsRoute) {
+        hideMenu()
+        settingsWindow.show(route)
     }
 
     private func showIntroIfNeeded() {

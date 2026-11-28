@@ -3493,6 +3493,22 @@
         }
       }
     },
+    "At least one stays on so Droppy remains reachable.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At least one stays on so Droppy remains reachable."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pelo menos um permanece ativo para o Droppy continuar acessível."
+          }
+        }
+      }
+    },
     "Audio Control": {
       "extractionState": "manual",
       "localizations": {
@@ -11334,6 +11350,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mantém a frase como texto em vez de uma data limite"
+          }
+        }
+      }
+    },
+    "Keyboard Shortcuts…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keyboard Shortcuts…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atalhos de teclado…"
           }
         }
       }
