@@ -286,6 +286,10 @@ final class CommandCenterTests: XCTestCase {
         XCTAssertTrue(tilesSource.contains("$networkName.removeDuplicates"))
         XCTAssertTrue(tilesSource.contains("$remaining"))
 
+        XCTAssertTrue(
+            boardSource.contains("canopyHitShield"),
+            "dissolved tiles parked under the canopy must not be clickable through the chrome's dead zones"
+        )
         for leaked in ["perfScroll", "PerfScroller", "DROPPY_COMMAND_CENTER", "NSApp.terminate"] {
             XCTAssertFalse(
                 boardSource.contains(leaked),
