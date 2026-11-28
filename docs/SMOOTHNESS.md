@@ -90,3 +90,56 @@ Verification evidence:
 - `/tmp/droppy-open-opt3-baseline.open-latency.json`
 - `/tmp/droppy-open-displayfalse.open-latency.json`
 - `/tmp/droppy-open-opt4-final.open-latency.json`
+
+## Optimisation round 7 — first-open prewarm and lazy droplets
+
+Probe correction first: the open-latency driver documented a 250ms cadence but
+actually posted the next toggle as soon as the previous shortcut was
+acknowledged. A close trigger could therefore land before the first open's
+commit and the nearest-preceding-trigger parser could under-report that cold
+committed sample. The driver now waits for the requested cadence. Round 7
+numbers below use the corrected driver; earlier committed-open numbers should
+be treated as less reliable for the first sample.
+
+Fixes on `optimise/07-startup-warmup`:
+
+- after launch, one island host briefly builds its expanded content invisibly
+  (700ms after launch, for 120ms). It is suppressed from height reporting,
+  cannot be hit-tested, is cancelled by a real open, and only one panel claims
+  the warm-up in a multi-display launch. This warms SwiftUI/font/layout state
+  without using the rejected separate offscreen-window experiment;
+- optional droplets no longer all instantiate/start during deferred startup.
+  The registry starts only droplets whose enable keys are on, while direct
+  store/service lookups still resolve lazily by name or settings key. The
+  parity-B droplets use the same enabled-only launch gate;
+- the probe cadence fix above keeps close/open pairs from corrupting the
+  first committed measurement.
+
+Controlled A/B probe on the same release binary, corrected driver, 8 opens per
+run, first sample kept:
+
+| Prewarm | first open→committed | later committed opens | committed p95 | Result |
+|---|---:|---:|---:|---|
+| off (`DROPPY_ISLAND_PREWARM=0`) | **87.07ms** | 5.06–10.10ms | 60.13ms | first open much slower |
+| on (default) | **44.82ms** | 8.65–9.60ms | 32.49ms | about **49% faster** first commit |
+
+The smaller round-7 controlled launch also recorded `startup-ready` at
+**108.3ms**; a repeat of the exact final binary under ordinary host noise
+recorded **173.1ms**, still well below the 500ms target, with first committed
+open **42.11ms** and warm committed p50 **8.12ms**. Two ~123ms main-run-loop
+turns still occurred inside initial process/launch setup before the island was
+interactive in the quieter run; they are cold application/SwiftUI startup work,
+not a post-ready deferred-service hitch. No additional stall was logged at the
+700ms prewarm point in that run.
+
+Evidence copies:
+
+- `backups/qol-evidence-20261127/smoothness/round7-prewarm-off.open-latency.json`
+- `backups/qol-evidence-20261127/smoothness/round7-prewarm-on.open-latency.json`
+- `backups/qol-evidence-20261127/smoothness/round7-final.open-latency.json`
+
+Caveats: the probe still excludes Darwin-notification transit and WindowServer
+compositing. Only one panel is prewarmed, so a first open on another display
+may retain more cold cost; even the warmed-panel first commit is about 45ms
+rather than the ~9ms warm-open steady state. Both are comfortably under the
+150ms target, but not yet “weightless” in the strictest sense.

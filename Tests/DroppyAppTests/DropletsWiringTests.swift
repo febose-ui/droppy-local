@@ -244,6 +244,17 @@ final class DropletsWiringTests: XCTestCase {
         XCTAssertNil(registry.service(for: "No such droplet"))
     }
 
+    func testStartupDropletSelectionOnlyIncludesEnabledDroplets() {
+        let defaults = TestDefaults.make().defaults
+        XCTAssertTrue(DropletRegistry.enabledDropletKeys(defaults: defaults).isEmpty,
+                      "a fresh install starts no optional droplet service")
+
+        defaults.set(true, forKey: DropletKeys.timer)
+        defaults.set(true, forKey: DropletKeys.emojiPicker)
+        XCTAssertEqual(Set(DropletRegistry.enabledDropletKeys(defaults: defaults)),
+                       Set([DropletKeys.timer, DropletKeys.emojiPicker]))
+    }
+
     // MARK: - Fixture helpers
 
     private func makeTemporaryDirectory(named: String) throws -> URL {

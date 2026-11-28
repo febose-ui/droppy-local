@@ -26,15 +26,15 @@ Rank is impact × confidence × effort, not merely severity. Statuses are update
 | # | Status | Finding | Evidence | Impact | Effort |
 |---:|---|---|---|---|---|
 | 1 | In PR | **Brightness is sampled 4×/sec forever, even when the activity is off.** `watchBrightness()` starts unconditionally whenever DisplayServices is available; it is not gated by `settings.live.brightness` and is not re-evaluated when settings change. | `LiveActivityCenter.swift` timer interval 0.25; `post` is gated but the polling cost is not | High resource | S |
-| 2 | Next | **Launch is just over target.** Startup-ready was 540.6 ms in the installed-app validation log. Startup serially starts panels, hooks, notes reminders, lyrics, live activities, calls, all droplets, services, MCP, Pulse and settings observers before recording ready. | `/tmp/droppy-audit-launch.events.jsonl`; `AppDelegate.applicationDidFinishLaunching` | High | M |
+| 2 | In PR | **Launch is just over target.** Startup-ready was 540.6 ms in the installed-app validation log. Startup serially starts panels, hooks, notes reminders, lyrics, live activities, calls, all droplets, services, MCP, Pulse and settings observers before recording ready. | `/tmp/droppy-audit-launch.events.jsonl`; `AppDelegate.applicationDidFinishLaunching` | High | M |
 | 3 | Next | **Idle/wake cost is still too high in real daily state.** A sample with active agents showed ~2.3% CPU. Confounders include legitimate active agent monitoring, but the unconditional 4 Hz brightness timer, 1 Hz clipboard polling, 5 s display sync, 2 s Caps fallback and 10 s working-agent polling all contribute permanent wakeups. | `top`/`ps` sample plus service timer audit | High | M/L |
 | 4 | In PR | **Command Center/menu has a large empty vertical hole.** The rendered menu is visually polished at top and bottom, but hundreds of points of unused black space separate the first tile row from the footer, making it look unfinished rather than intentionally spacious. | `backups/qol-evidence-20261127/after-snapshots/menu.png` | Medium visual | S/M |
 | 5 | Next | **Lock screen settings are confusing after the QoL feature landed.** The top-right master switch is disabled/coming-later, most lower controls are disabled, while the real working controls (full-screen Now Playing and lid-closed awake) are in one small card at the top. The page hierarchy does not teach what actually works. | `SettingsLockAndShortcutsPanes.swift`; user-facing behavior verified in source | High UX | S/M |
 | 6 | Next | **First run is not an introduction.** `showIntroIfNeeded` only opens the island and closes it six seconds later. There is no explanation of hover, files, clipboard, basket shake, Pulse, Settings, permissions, or the menu bar/Dock presence. Replay intro does the same. | `AppDelegate.showIntroIfNeeded` | High UX | M |
 | 7 | Next | **The Help menu is empty.** The main menu creates a Help menu with no items, a visible dead end in a now Dock-visible app. | `AppDelegate.setupMainMenu` | Medium UX | S |
 | 8 | In PR | **Display sync wakes every 5 seconds forever.** The timer exists because displays can arrive late without a reliable notification, but there is no backoff after a stable layout, so even an idle multi-display session keeps a permanent timer. | `AppDelegate.startDisplaySync` | Medium resource | S/M |
-| 9 | Next | **Classic clipboard list eagerly renders every row.** The default New clipboard grid is lazy, but Classic list uses `VStack` inside `ScrollView`; long histories realize every row and every thumbnail/menu up front. | `IslandClipboardView.swift` | Medium perf | S |
-| 10 | Next | **Notes list eagerly renders every note.** Notes uses `VStack` inside `ScrollView` for pending and done sections, so a long-lived daily database pays full layout cost whenever the page opens or state changes. | `IslandNotesView.swift` | Medium perf | S/M |
+| 9 | In PR | **Classic clipboard list eagerly renders every row.** The default New clipboard grid is lazy, but Classic list uses `VStack` inside `ScrollView`; long histories realize every row and every thumbnail/menu up front. | `IslandClipboardView.swift` | Medium perf | S |
+| 10 | In PR | **Notes list eagerly renders every note.** Notes uses `VStack` inside `ScrollView` for pending and done sections, so a long-lived daily database pays full layout cost whenever the page opens or state changes. | `IslandNotesView.swift` | Medium perf | S/M |
 | 11 | Next | **The installed app's real idle baseline is not yet clean enough to optimize honestly.** Current measurements are confounded by active T3/agent sessions and the audit itself. A controlled measurement needs a quiet period or a fixture that preserves the installed-app surface. | process samples varied 1.7–2.3% during active work | Medium | S |
 | 12 | Next | **External/no-notch display behavior needs a visual pass.** Two island windows exist and geometry uses a no-notch fallback, but CGWindow/AppKit coordinate conversion makes the raw y values easy to misread; there is no current visual evidence that the external display island is positioned and sized as intended. | `CGWindowList` + `NSScreen` frames; no screenshot permission | Medium reliability/visual | M |
 | 13 | Next | **Share-link UX is honest but weak.** Copying a textual `file://` URL is truthful, but it is not as useful as a rich pasteboard item/file promise and gives recipients no graceful instructions when they are not on the same Mac. | `docs/qol-06-local-share-links-2026-11-27.md`, `LocalShareLink.swift` | Medium UX | M |
@@ -58,7 +58,7 @@ The initial Basket finding was withdrawn before any fix work: exact string searc
 
 1. ~~Gate brightness polling by its Live Activity setting and update the watcher when defaults change.~~ In round 1 PR.
 2. ~~Reduce permanent display-sync wakeups without losing late-display recovery.~~ In round 1 PR.
-3. Defer noncritical startup work and establish a cleaner launch/idle measurement.
+3. ~~Defer noncritical startup work and establish a cleaner launch/idle measurement.~~ In round 6/7 PRs.
 4. ~~Fix the Command Center/menu empty layout.~~ In round 2 PR.
 5. Re-clarify the Lock screen pane around what actually works.
 6. Add a safeguard so Dock and menu bar cannot both be hidden.
@@ -78,3 +78,27 @@ worktree was over 900ms with services serialised; the original audit baseline
 was **540.6ms**. This is a real perceived-startup improvement, but deferred
 service initialisation still needs deeper reduction; it is interleaved rather
 than eliminated.
+
+## Optimisation round 7 update — lazy droplets and first-open prewarm
+
+Round 7 reduced two remaining launch/open costs:
+
+- `DropletRegistry.startAll()` and `DropletsParityB.startAll()` now instantiate
+  only enabled optional droplets instead of every shared droplet singleton.
+  Lookup by a store row or settings key still registers the service lazily, so
+  the Store and island surfaces keep working when a droplet is enabled later.
+- One real island host pre-builds its expanded content invisibly shortly after
+  launch. Unlike the rejected separate-offscreen-window experiment, this stays
+  in the real panel hierarchy, cannot receive hits, does not report a height,
+  cancels if the user opens first, and is claimed once per process.
+
+Corrected-probe A/B on one release binary: first open→commit was **87.07ms**
+with prewarm disabled and **44.82ms** with it enabled; later committed opens
+were about **5–10ms** in both runs. Full verification: **842 tests, 1 skipped,
+0 failures** in both debug and release.
+
+Residual launch note: `startup-ready` is now around 100ms, but the first one or
+two main-run-loop turns can still be ~120ms because pre-delegate application
+startup, panel creation and first SwiftUI layout happen before the island is
+interactive. That is below the 500ms launch target but still not literally
+stall-free.

@@ -91,11 +91,11 @@ enum DropletsParityB {
     ]
 
     @MainActor static func startAll() {
-        BatteriesDroplet.shared.start()
-        TeleprompterDroplet.shared.start()
-        TextCaptureDroplet.shared.start()
-        ObsidianDroplet.shared.start()
-        CleanerDroplet.shared.start()
+        if BatteriesDroplet.isEnabled { BatteriesDroplet.shared.start() }
+        if TeleprompterDroplet.isEnabled { TeleprompterDroplet.shared.start() }
+        if TextCaptureDroplet.isEnabled { TextCaptureDroplet.shared.start() }
+        if ObsidianDroplet.isEnabled { ObsidianDroplet.shared.start() }
+        if CleanerDroplet.isEnabled { CleanerDroplet.shared.start() }
     }
 
     @MainActor static func stopAll() {

@@ -97,6 +97,7 @@ struct NotchHUDView: View {
     @AppStorage("settings.shelf.enabled", store: .droppy) private var shelfEnabled = true
     @ObservedObject private var screenshotMonitor = ScreenshotMonitorService.shared
     @State private var lastCalendarRefresh = Date.distantPast
+    @State private var prewarmingExpanded = false
 
     init(store: DroppyStore, island: IslandState, screenModel: IslandScreenModel, onExpand: @escaping (Bool) -> Void, initialTab: Tab = .today, initialClipboard: Bool = false, onContentHeight: ((CGFloat) -> Void)? = nil, onPreferredWidth: ((CGFloat) -> Void)? = nil) {
         self.store = store
@@ -122,14 +123,17 @@ struct NotchHUDView: View {
             if !island.isExpanded {
                 closedIsland
             }
-            if island.isExpanded || island.isPanelMounted {
+            if island.isExpanded || island.isPanelMounted || prewarmingExpanded {
                 expandedPanel
+                    .opacity(prewarmingExpanded && !island.isPanelMounted ? 0 : 1)
+                    .allowsHitTesting(!prewarmingExpanded || island.isPanelMounted)
+                    .id(prewarmingExpanded)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .id(l10n.revision)
         .onPreferenceChange(NotchContentHeightKey.self) { height in
-            guard height > 0 else { return }
+            guard height > 0, !prewarmingExpanded else { return }
             onContentHeight?(height)
         }
         .onAppear {
@@ -142,12 +146,24 @@ struct NotchHUDView: View {
         .task {
             refreshCalendar()
         }
+        .task {
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled, !island.isPanelMounted,
+                  IslandPrewarmPolicy.enabled(environment: ProcessInfo.processInfo.environment),
+                  IslandPrewarmCoordinator.claim(screen: screenModel.screen) else { return }
+            prewarmingExpanded = true
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+            prewarmingExpanded = false
+        }
         .onChange(of: island.isExpanded) { _, expanded in
             if expanded {
+                prewarmingExpanded = false
                 refreshCalendar()
             }
         }
         .onChange(of: island.isPanelMounted) { _, mounted in
+            if mounted { prewarmingExpanded = false }
             // The notch opens on Agents while any agent source is on; with
             // every source off it opens on the shelf, as in the recording.
             if !mounted { tab = Self.openingTab(shelfEnabled: shelfEnabled) }
@@ -342,4 +358,27 @@ struct NotchHUDView: View {
     // MARK: Homework
 
     private var pendingHomework: [CalendarEntry] { store.pendingHomework(store.allHomework(calendar.homework)) }
+}
+
+
+enum IslandPrewarmPolicy {
+    static func enabled(environment: [String: String]) -> Bool {
+        environment["DROPPY_ISLAND_PREWARM"] != "0"
+    }
+}
+
+@MainActor
+enum IslandPrewarmCoordinator {
+    private static var claimed = false
+
+    static func claim(screen: NSScreen) -> Bool {
+        guard !claimed else { return false }
+        let mouse = NSEvent.mouseLocation
+        let preferred = NSScreen.screens.first { NotchPanel.pointerHolds(mouse, frame: $0.frame, margin: 0) }
+            ?? NSScreen.main
+            ?? NSScreen.screens.first
+        guard screen == preferred else { return false }
+        claimed = true
+        return true
+    }
 }
