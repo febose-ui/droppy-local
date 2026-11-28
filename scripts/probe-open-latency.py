@@ -209,13 +209,17 @@ def drive(base, count, interval, poster, log_path):
     max_posts = count * 3 + 10  # tolerate a wrong initial open/close state
     while count_opened(read_events(log_path)) < target and posts < max_posts:
         acknowledged = count_toggles(read_events(log_path))
+        posted_at = time.monotonic()
         post_once(poster)
         posts += 1
-        deadline = time.monotonic() + max(interval + 1.0, 2.0)
+        deadline = posted_at + max(interval + 1.0, 2.0)
         while time.monotonic() < deadline:
             if count_toggles(read_events(log_path)) > acknowledged:
                 break
             time.sleep(0.05)
+        remaining = interval - (time.monotonic() - posted_at)
+        if remaining > 0:
+            time.sleep(remaining)
     return posts
 
 

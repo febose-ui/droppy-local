@@ -155,64 +155,73 @@ final class DropletRegistry {
 
     private var services: [String: any DropletStartable] = [:]
 
+    static func enabledDropletKeys(defaults: UserDefaults) -> [String] {
+        capabilities.filter { defaults.bool(forKey: $0.settingsKey) }.map(\.settingsKey)
+    }
+
     /// Callers sometimes hand a settings key and sometimes a store name (the
     /// store pane knows rows by name). Both resolve to the same service, so a
     /// toggle or open never silently misses its droplet.
     private func serviceKey(for name: String) -> String {
-        services[name] != nil
-            ? name
-            : Self.capabilities.first { $0.storeName == name }?.settingsKey ?? name
+        if Self.capabilities.contains(where: { $0.settingsKey == name }) { return name }
+        return Self.capabilities.first { $0.storeName == name }?.settingsKey ?? name
     }
 
-    private func registerAllIfNeeded() {
-        guard services.isEmpty else { return }
-        services[DropletKeys.timer] = TimerDropletService.shared
-        services[DropletKeys.weather] = WeatherService.shared
-        services[DropletKeys.calculator] = CalculatorDropletService.shared
-        services[DropletKeys.windowSnap] = WindowSnapDropletService.shared
-        services[DropletKeys.voiceTranscribe] = VoiceTranscribeService.shared
-        services[DropletKeys.actionRing] = ActionRingService.shared
-        services[DropletKeys.emojiPicker] = EmojiPickerService.shared
-        services[DropletKeys.translate] = TranslateService.shared
-        services[DropletKeys.cameraMirror] = CameraMirrorService.shared
-        services[DropletKeys.breather] = BreatherService.shared
+    private func registerIfNeeded(_ name: String) -> (any DropletStartable)? {
+        let key = serviceKey(for: name)
+        if let service = services[key] { return service }
+        let service: (any DropletStartable)?
+        switch key {
+        case DropletKeys.timer: service = TimerDropletService.shared
+        case DropletKeys.weather: service = WeatherService.shared
+        case DropletKeys.calculator: service = CalculatorDropletService.shared
+        case DropletKeys.windowSnap: service = WindowSnapDropletService.shared
+        case DropletKeys.voiceTranscribe: service = VoiceTranscribeService.shared
+        case DropletKeys.actionRing: service = ActionRingService.shared
+        case DropletKeys.emojiPicker: service = EmojiPickerService.shared
+        case DropletKeys.translate: service = TranslateService.shared
+        case DropletKeys.cameraMirror: service = CameraMirrorService.shared
+        case DropletKeys.breather: service = BreatherService.shared
+        default: service = nil
+        }
+        guard let service else { return nil }
+        services[key] = service
         DropletSurfaceWiring.install()
+        return service
     }
 
     /// The service behind a settings key or a store name, for a view or a
     /// store row.
     func service(for settingsKey: String) -> (any DropletStartable)? {
-        registerAllIfNeeded()
-        return services[serviceKey(for: settingsKey)]
+        registerIfNeeded(settingsKey)
     }
 
     func startAll() {
-        registerAllIfNeeded()
-        services.values.forEach { $0.start() }
+        for key in Self.enabledDropletKeys(defaults: .droppy) {
+            registerIfNeeded(key)?.start()
+        }
     }
 
     func stopAll() {
-        registerAllIfNeeded()
         services.values.forEach { $0.stop() }
     }
 
     func settingsChangedAll() {
-        registerAllIfNeeded()
+        for key in Self.enabledDropletKeys(defaults: .droppy) {
+            _ = registerIfNeeded(key)
+        }
         services.values.forEach { $0.settingsChanged() }
     }
 
     func settingsChanged(_ settingsKey: String) {
-        registerAllIfNeeded()
-        services[serviceKey(for: settingsKey)]?.settingsChanged()
+        registerIfNeeded(settingsKey)?.settingsChanged()
     }
 
     func start(_ settingsKey: String) {
-        registerAllIfNeeded()
-        services[serviceKey(for: settingsKey)]?.start()
+        registerIfNeeded(settingsKey)?.start()
     }
 
     func stop(_ settingsKey: String) {
-        registerAllIfNeeded()
-        services[serviceKey(for: settingsKey)]?.stop()
+        registerIfNeeded(settingsKey)?.stop()
     }
 }

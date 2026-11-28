@@ -67,4 +67,10 @@ final class OpenLatencyTests: XCTestCase {
         XCTAssertEqual(ValidationRecorder.islandOpenFields(display: 0)["display"], "0")
         XCTAssertEqual(ValidationRecorder.islandOpenFields(display: 12_345)["display"], "12345")
     }
+
+    func testIslandPrewarmDefaultsOnAndZeroOptsOutForMeasurement() {
+        XCTAssertTrue(IslandPrewarmPolicy.enabled(environment: [:]))
+        XCTAssertTrue(IslandPrewarmPolicy.enabled(environment: ["DROPPY_ISLAND_PREWARM": "1"]))
+        XCTAssertFalse(IslandPrewarmPolicy.enabled(environment: ["DROPPY_ISLAND_PREWARM": "0"]))
+    }
 }
