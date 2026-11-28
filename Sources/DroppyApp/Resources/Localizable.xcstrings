@@ -3663,6 +3663,22 @@
         }
       }
     },
+    "Available now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available now"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disponível agora"
+          }
+        }
+      }
+    },
     "Back": {
       "extractionState": "manual",
       "localizations": {
@@ -7586,6 +7602,22 @@
         }
       }
     },
+    "Design preview — coming later": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Design preview — coming later"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualização do design — brevemente"
+          }
+        }
+      }
+    },
     "Details": {
       "extractionState": "manual",
       "localizations": {
@@ -8697,6 +8729,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Todos os ecrãs"
+          }
+        }
+      }
+    },
+    "Everything below is disabled because this build does not draw on the secure lock screen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything below is disabled because this build does not draw on the secure lock screen."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tudo abaixo está desativado porque esta versão não desenha no ecrã bloqueado seguro."
           }
         }
       }
@@ -22398,6 +22446,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Não há API pública para ler a retroiluminação do teclado no macOS, por isso não é oferecido nenhum interruptor."
+          }
+        }
+      }
+    },
+    "These controls work in this build.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These controls work in this build."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estes controlos funcionam nesta versão."
           }
         }
       }
