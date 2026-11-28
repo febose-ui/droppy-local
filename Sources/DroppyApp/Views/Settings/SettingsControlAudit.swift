@@ -30,12 +30,6 @@ enum SettingsControlAudit {
             evidence: "SettingsLockAndShortcutsPanes.swift: SComingLaterNotice + disabled group; no reader for any lock.* key"
         ),
         Control(
-            id: "lockScreen.toolbar",
-            state: .comingLater,
-            reason: "The toolbar switch wrote settings.lock.enabled, which no feature reads; it is now disabled and labelled Coming later.",
-            evidence: "SettingsRootView.swift trailingToolbar .lockScreen case; SettingsKey declares no lock key"
-        ),
-        Control(
             id: "audioControl.systemOutput",
             state: .works,
             reason: "The 'Use' buttons switch the system default output through public Core Audio. The Settings page and the Droplet Store sheet share this one view, so they cannot disagree.",

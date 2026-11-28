@@ -1026,11 +1026,11 @@ final class SettingsTests: XCTestCase {
         }
     }
 
-    /// The lock screen page and its toolbar switch stay Coming later: no reader
-    /// exists for any lock key. Pin that no default is silently read either.
-    func testLockScreenControlsAndToolbarStayComingLater() {
+    /// The lock screen page stays Coming later, while the inert master switch
+    /// stays out of the toolbar rather than looking like a broken control.
+    func testLockScreenControlsStayComingLaterWithoutAnInertToolbarSwitch() {
         XCTAssertEqual(SettingsControlAudit.state(for: "lockScreen.controls"), .comingLater)
-        XCTAssertEqual(SettingsControlAudit.state(for: "lockScreen.toolbar"), .comingLater)
+        XCTAssertNil(SettingsControlAudit.state(for: "lockScreen.toolbar"))
         XCTAssertTrue(ComingLater.lockScreen.detail.contains("SkyLight"))
         let defaults = freshDefaults()
         for key in ["lock.highAlert", "lock.artwork", "lock.awake", "lock.screensaver", "settings.lock.enabled"] {

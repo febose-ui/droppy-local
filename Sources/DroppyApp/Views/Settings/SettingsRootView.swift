@@ -13,7 +13,6 @@ struct SettingsRootView: View {
     @State private var storeScrolled = false
     @AppStorage("settings.shelf.enabled", store: .droppy) private var shelfEnabled = true
     @AppStorage("settings.basket.enabled", store: .droppy) private var basketEnabled = true
-    @AppStorage("settings.lock.enabled", store: .droppy) private var lockEnabled = true
     @AppStorage("settings.shortcuts.filter", store: .droppy) private var shortcutsFilter = "All"
 
     private var sidebarSelection: Binding<SettingsRoute?> {
@@ -184,19 +183,7 @@ struct SettingsRootView: View {
         case .clipboard:
             Toggle(L10n.s("Clipboard"), isOn: Binding(get: { !clipboard.isPaused }, set: { clipboard.isPaused = !$0 }))
                 .labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
-        case .lockScreen:
-            // No feature reads settings.lock.enabled. Keep the switch visible
-            // for parity, but disable it and say plainly that it is Coming
-            // later rather than offering a control that does nothing.
-            Toggle(L10n.s("Lock screen"), isOn: $lockEnabled)
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .padding(.horizontal, 6)
-                .disabled(true)
-                .help(ComingLater.lockScreen.detail)
-                .accessibilityLabel(L10n.f("Lock screen — %@", ComingLater.lockScreen.title))
-                .accessibilityHint(ComingLater.lockScreen.detail)
+        case .lockScreen: EmptyView()
         case .shortcuts:
             Menu {
                 ForEach(["All", "Assigned", "Unassigned"], id: \.self) { option in

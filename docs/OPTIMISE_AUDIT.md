@@ -29,7 +29,7 @@ Rank is impact × confidence × effort, not merely severity. Statuses are update
 | 2 | In PR | **Launch is just over target.** Startup-ready was 540.6 ms in the installed-app validation log. Startup serially starts panels, hooks, notes reminders, lyrics, live activities, calls, all droplets, services, MCP, Pulse and settings observers before recording ready. | `/tmp/droppy-audit-launch.events.jsonl`; `AppDelegate.applicationDidFinishLaunching` | High | M |
 | 3 | Next | **Idle/wake cost is still too high in real daily state.** A sample with active agents showed ~2.3% CPU. Confounders include legitimate active agent monitoring, but the unconditional 4 Hz brightness timer, 1 Hz clipboard polling, 5 s display sync, 2 s Caps fallback and 10 s working-agent polling all contribute permanent wakeups. | `top`/`ps` sample plus service timer audit | High | M/L |
 | 4 | In PR | **Command Center/menu has a large empty vertical hole.** The rendered menu is visually polished at top and bottom, but hundreds of points of unused black space separate the first tile row from the footer, making it look unfinished rather than intentionally spacious. | `backups/qol-evidence-20261127/after-snapshots/menu.png` | Medium visual | S/M |
-| 5 | Next | **Lock screen settings are confusing after the QoL feature landed.** The top-right master switch is disabled/coming-later, most lower controls are disabled, while the real working controls (full-screen Now Playing and lid-closed awake) are in one small card at the top. The page hierarchy does not teach what actually works. | `SettingsLockAndShortcutsPanes.swift`; user-facing behavior verified in source | High UX | S/M |
+| 5 | In PR | **Lock screen settings are confusing after the QoL feature landed.** The top-right master switch is disabled/coming-later, most lower controls are disabled, while the real working controls (full-screen Now Playing and lid-closed awake) are in one small card at the top. The page hierarchy does not teach what actually works. | `SettingsLockAndShortcutsPanes.swift`; user-facing behavior verified in source | High UX | S/M |
 | 6 | Next | **First run is not an introduction.** `showIntroIfNeeded` only opens the island and closes it six seconds later. There is no explanation of hover, files, clipboard, basket shake, Pulse, Settings, permissions, or the menu bar/Dock presence. Replay intro does the same. | `AppDelegate.showIntroIfNeeded` | High UX | M |
 | 7 | Next | **The Help menu is empty.** The main menu creates a Help menu with no items, a visible dead end in a now Dock-visible app. | `AppDelegate.setupMainMenu` | Medium UX | S |
 | 8 | In PR | **Display sync wakes every 5 seconds forever.** The timer exists because displays can arrive late without a reliable notification, but there is no backoff after a stable layout, so even an idle multi-display session keeps a permanent timer. | `AppDelegate.startDisplaySync` | Medium resource | S/M |
@@ -60,7 +60,7 @@ The initial Basket finding was withdrawn before any fix work: exact string searc
 2. ~~Reduce permanent display-sync wakeups without losing late-display recovery.~~ In round 1 PR.
 3. ~~Defer noncritical startup work and establish a cleaner launch/idle measurement.~~ In round 6/7 PRs.
 4. ~~Fix the Command Center/menu empty layout.~~ In round 2 PR.
-5. Re-clarify the Lock screen pane around what actually works.
+5. ~~Re-clarify the Lock screen pane around what actually works.~~ In round 8 PR.
 6. Add a safeguard so Dock and menu bar cannot both be hidden.
 7. Continue down the ranked list only after each fix is tested, documented, installed and inspected.
 
@@ -102,3 +102,17 @@ two main-run-loop turns can still be ~120ms because pre-delegate application
 startup, panel creation and first SwiftUI layout happen before the island is
 interactive. That is below the 500ms launch target but still not literally
 stall-free.
+
+## Optimisation round 8 update — lock settings hierarchy
+
+The Lock screen pane now separates the working implementation from the design
+preview. The working card sits under **Available now**, keeps the real
+full-screen Now Playing button and lid-closed awake toggle, and has proper card
+padding so its copy is not clipped by the rounded card. The inert toolbar
+master switch was removed entirely rather than remaining visible-but-disabled;
+the lower controls remain explicitly grouped under **Design preview — coming
+later** with copy explaining that this build does not draw on the secure lock
+screen. Before/after evidence:
+`backups/qol-evidence-20261127/optimise/lock-settings-before/settings-lockScreen.png`
+and
+`backups/qol-evidence-20261127/optimise/lock-settings-after/settings-lockScreen.png`.
