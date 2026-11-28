@@ -163,7 +163,7 @@ struct CommandCenterBoard: View {
                     .foregroundStyle(selected ? DroppyUI.text : DroppyUI.textSecondary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 26)
-                    .background(selected ? store.accentColor.opacity(0.16) : (usesTranslucentChrome ? Color.clear : DroppyUI.cardSunken),
+                    .background(selected ? store.accentColor.opacity(0.16) : (usesTranslucentChrome ? Color.black.opacity(0.4) : DroppyUI.cardSunken),
                                 in: RoundedRectangle(cornerRadius: 8))
                     .overlay {
                         RoundedRectangle(cornerRadius: 8)
@@ -227,10 +227,8 @@ struct CommandCenterBoard: View {
     @ViewBuilder
     private var scrollableTiles: some View {
         if Self.perfScrollFixtureEnabled {
-            ScrollViewReader { proxy in
-                scrollContent
-                    .onAppear { startPerfScrollIfNeeded(proxy) }
-            }
+            scrollContent
+                .onAppear { startPerfScrollIfNeeded() }
         } else {
             scrollContent
         }
@@ -278,36 +276,33 @@ struct CommandCenterBoard: View {
             .padding(.top, CommandCenterMetrics.pinnedChromeInset)
             .padding(.bottom, 2)
         }
-        .modifier(CommandCenterScrollEdgeEffect(enabled: usesTranslucentChrome))
+        .modifier(CommandCenterScrollFadeMask(surface: chromeSurface))
     }
 
     private static let perfScrollFixtureEnabled = ProcessInfo.processInfo.environment["DROPPY_COMMAND_CENTER_PERF"] != nil
 
     /// Opt-in Instruments fixture: `DROPPY_COMMAND_CENTER_PERF=1` scrolls a
-    /// fixture board without driving the user's pointer or keyboard. The delays
-    /// and scrolling animations exist only behind that environment flag; the
-    /// production board creates no timer or display-link work.
-    private func startPerfScrollIfNeeded(_ proxy: ScrollViewProxy) {
+    /// fixture board without driving the user's pointer or keyboard. SwiftUI's
+    /// `scrollTo` inside `withAnimation` completes almost immediately on macOS
+    /// rather than over the requested duration, so it cannot produce the
+    /// continuous motion a scroll measurement or mid-scroll capture needs. The
+    /// fixture therefore steps the backing scroll view's clip origin once per
+    /// frame instead — the same mechanism real user scrolling drives. All of
+    /// this exists only behind the environment flag; the production board
+    /// creates no timer or display-link work.
+    private func startPerfScrollIfNeeded() {
         guard Self.perfScrollFixtureEnabled,
               !perfScrollStarted,
-              let first = visibleTiles.first,
-              let last = visibleTiles.last,
-              first != last else { return }
+              visibleTiles.count > 1 else { return }
         perfScrollStarted = true
 
         func after(_ delay: TimeInterval, _ work: @escaping @MainActor () -> Void) {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { onMain(work) }
         }
 
-        after(1.0) {
-            withAnimation(.linear(duration: 1.4)) { proxy.scrollTo(last, anchor: .bottom) }
-        }
-        after(2.9) {
-            withAnimation(.linear(duration: 1.4)) { proxy.scrollTo(first, anchor: .top) }
-        }
-        after(4.8) {
-            withAnimation(.linear(duration: 1.4)) { proxy.scrollTo(last, anchor: .bottom) }
-        }
+        after(1.0) { CommandCenterPerfScroller.pass(direction: .down) }
+        after(2.9) { CommandCenterPerfScroller.pass(direction: .up) }
+        after(4.8) { CommandCenterPerfScroller.pass(direction: .down) }
         after(7.2) {
             print("command-center-perf-complete")
             NSApp.terminate(nil)
@@ -372,18 +367,37 @@ private struct CommandCenterPinnedChrome: ViewModifier {
     }
 }
 
-/// macOS 26's native scroll edge treatment. `soft` keeps enough of the moving
-/// tile visible for the glass to refract while obscuring it enough that the
-/// pinned labels and controls remain legible. Older systems simply omit it.
-private struct CommandCenterScrollEdgeEffect: ViewModifier {
-    let enabled: Bool
+/// Deterministic dissolve of the scrolling tiles inside the pinned chrome
+/// zone. The mask is fixed to the viewport rather than the content, so tiles
+/// ghost out as they travel under the glass and return to full opacity before
+/// they exit the canopy — no legible text ever overlaps the pinned controls,
+/// on every supported macOS, while enough shape remains for the translucent
+/// surface to refract the motion. Solid chrome omits the mask entirely: its
+/// canopy is opaque, so the compositing pass would be pure cost.
+private struct CommandCenterScrollFadeMask: ViewModifier {
+    let surface: CommandCenterChromeSurface
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if #available(macOS 26.0, *), enabled {
-            content.scrollEdgeEffectStyle(.soft, for: .top)
+        if CommandCenterScrollFade.applies(to: surface) {
+            content.mask(fadeMask)
         } else {
             content
         }
+    }
+
+    private var fadeMask: some View {
+        VStack(spacing: 0) {
+            LinearGradient(
+                stops: CommandCenterScrollFade.stops.map {
+                    Gradient.Stop(color: Color(white: 1, opacity: $0.opacity), location: $0.location)
+                },
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: CommandCenterScrollFade.height)
+            Color(white: 1, opacity: 1)
+        }
+        .frame(maxHeight: .infinity)
     }
 }

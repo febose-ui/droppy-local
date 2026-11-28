@@ -286,7 +286,11 @@ final class CommandCenterTests: XCTestCase {
         XCTAssertTrue(tilesSource.contains("$networkName.removeDuplicates"))
         XCTAssertTrue(tilesSource.contains("$remaining"))
 
-        XCTAssertTrue(boardSource.contains("if Self.perfScrollFixtureEnabled"), "production scrolling must not carry the fixture's ScrollViewReader bookkeeping")
+        XCTAssertTrue(boardSource.contains("if Self.perfScrollFixtureEnabled"), "the fixture hook must stay isolated from production scrolling")
+        XCTAssertFalse(
+            boardSource.contains("ScrollViewReader"),
+            "scroll anchor bookkeeping is gone entirely: the fixture drives the backing scroll view directly because scrollTo animations complete almost immediately on macOS"
+        )
     }
 
     func testOutputTileMenuKeepsCardChrome() throws {
@@ -337,5 +341,53 @@ final class CommandCenterTests: XCTestCase {
     func testCommandCenterGlassPreferenceKeyIsSettingsOwnedAndStable() {
         XCTAssertEqual(SettingsKey.commandCenterGlass, "settings.commandCenter.glass")
         XCTAssertTrue(SettingsKey.commandCenterGlass.hasPrefix("settings."), "export/import and hard reset include it")
+    }
+
+    func testScrollFadeCurveIsWellFormedAndKeepsControlsLegible() {
+        let stops = CommandCenterScrollFade.stops
+        XCTAssertGreaterThanOrEqual(stops.count, 3, "the dissolve needs a real curve, not a linear ramp")
+        XCTAssertEqual(stops.first?.location, 0)
+        XCTAssertEqual(stops.first?.opacity, 0, "nothing may render at the viewport's clipped top edge")
+        XCTAssertEqual(stops.last?.location, 1)
+        XCTAssertEqual(stops.last?.opacity, 1, "content must be fully opaque by the time it exits the canopy")
+        for (a, b) in zip(stops, stops.dropFirst()) {
+            XCTAssertLessThan(a.location, b.location, "locations must strictly increase")
+            XCTAssertLessThanOrEqual(a.opacity, b.opacity, "the dissolve never brightens on the way up")
+            XCTAssert((0...1).contains(a.opacity))
+        }
+        for stop in stops where stop.location < 0.88 {
+            XCTAssertLessThanOrEqual(
+                stop.opacity, 0.2,
+                "inside the header/pager rows moving tile content must stay a faint ghost, never legible overlapping text"
+            )
+        }
+        XCTAssertEqual(CommandCenterScrollFade.height, CommandCenterMetrics.pinnedChromeInset)
+    }
+
+    func testScrollFadeAppliesOnlyToTranslucentChrome() {
+        XCTAssertTrue(CommandCenterScrollFade.applies(to: .nativeGlass))
+        XCTAssertTrue(CommandCenterScrollFade.applies(to: .material),
+                      "the material fallback on older macOS needs the same legibility guarantee")
+        XCTAssertFalse(CommandCenterScrollFade.applies(to: .solid),
+                       "solid chrome already hides moving tiles; the mask would be pure compositing cost")
+    }
+
+    func testScrollFadeMaskReplacesNonDeterministicSystemEdgeEffect() throws {
+        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        var boardSource = ""
+        for _ in 0..<6 {
+            let candidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterBoard.swift")
+            if FileManager.default.fileExists(atPath: candidate.path) {
+                boardSource = try String(contentsOf: candidate, encoding: .utf8)
+                break
+            }
+            directory = directory.deletingLastPathComponent()
+        }
+        XCTAssertFalse(boardSource.isEmpty, "command board source not found above \(#filePath)")
+        XCTAssertTrue(boardSource.contains("CommandCenterScrollFadeMask"), "the deterministic dissolve must stay wired to the scroll content")
+        XCTAssertFalse(
+            boardSource.contains("scrollEdgeEffectStyle"),
+            "the system edge effect is a compositor effect invisible to bitmap evidence and absent on the material fallback; the mask replaces it"
+        )
     }
 }

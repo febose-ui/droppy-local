@@ -46,6 +46,38 @@ enum CommandCenterMetrics {
     }
 }
 
+/// Progressive opacity curve applied to the scrolling tiles inside the pinned
+/// chrome zone. The system's `.scrollEdgeEffectStyle(.soft)` is a compositor
+/// effect: it does not render into direct view bitmaps, does nothing on the
+/// macOS 14–25 material fallback, and its strength is not ours to tune. This
+/// curve is deterministic instead, so captures and every supported system show
+/// the same thing: tiles dissolve as they travel under the glass, ghosted
+/// enough that pinned labels stay legible yet present enough for the glass to
+/// refract their motion. Locations are fractions of `height`; opacities are
+/// the mask alpha at that point.
+enum CommandCenterScrollFade {
+    static let stops: [(location: CGFloat, opacity: Double)] = [
+        (0.00, 0.00),
+        (0.30, 0.015),
+        (0.55, 0.03),
+        (0.75, 0.05),
+        (0.88, 0.10),
+        (1.00, 1.00)
+    ]
+
+    /// The fade spans exactly the pinned inset: content is fully opaque by the
+    /// time it exits the canopy, and invisible at the viewport's clipped top
+    /// edge, so no hard-clipped glyph is ever visible.
+    static var height: CGFloat { CommandCenterMetrics.pinnedChromeInset }
+
+    /// Solid chrome hides moving tiles behind an opaque canopy already, so the
+    /// mask (and its compositing pass) is only worth its cost when the chrome
+    /// lets content show through.
+    static func applies(to surface: CommandCenterChromeSurface) -> Bool {
+        surface != .solid
+    }
+}
+
 /// Which pinned chrome surface the board can use. Kept as a pure decision so
 /// the accessibility and older-macOS fallbacks are testable without a window.
 enum CommandCenterChromeSurface: Equatable, Sendable {
