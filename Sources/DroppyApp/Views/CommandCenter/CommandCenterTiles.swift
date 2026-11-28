@@ -45,34 +45,39 @@ struct CommandTileFrame<Content: View>: View {
 /// Live transport state from the app's existing player service. The whole card
 /// is the play/pause control, so there is no nested button inside it.
 struct PlaybackCommandTile: View {
-    @ObservedObject private var player = NowPlayingService.shared
+    @State private var trackName = NowPlayingService.shared.trackName
+    @State private var isPlaying = NowPlayingService.shared.isPlaying
+    @State private var source = NowPlayingService.shared.source
 
     var body: some View {
         Button {
-            player.playPause()
+            NowPlayingService.shared.playPause()
         } label: {
             CommandTileFrame(title: L10n.s("Now playing"), symbol: "music.note", tint: DroppyUI.mint) {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(player.trackName)
+                        Text(trackName)
                             .font(DroppyUI.font(11, .medium))
                             .foregroundStyle(DroppyUI.text)
                             .lineLimit(1)
-                        Text(player.isPlaying ? (player.source ?? L10n.s("Playing")) : L10n.s("Paused"))
+                        Text(isPlaying ? (source ?? L10n.s("Playing")) : L10n.s("Paused"))
                             .font(DroppyUI.font(9))
                             .foregroundStyle(DroppyUI.textSecondary)
                             .lineLimit(1)
                     }
                     Spacer(minLength: 2)
-                    Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                    Image(systemName: isPlaying ? "pause.circle.fill" : "play.circle.fill")
                         .font(.system(size: 22))
-                        .foregroundStyle(player.isPlaying ? DroppyUI.mint : DroppyUI.text)
+                        .foregroundStyle(isPlaying ? DroppyUI.mint : DroppyUI.text)
                 }
             }
         }
         .buttonStyle(DroppyPressStyle())
-        .help(player.isPlaying ? L10n.s("Pause") : L10n.s("Play"))
-        .accessibilityLabel(player.isPlaying ? L10n.s("Pause playback") : L10n.s("Play"))
+        .help(isPlaying ? L10n.s("Pause") : L10n.s("Play"))
+        .accessibilityLabel(isPlaying ? L10n.s("Pause playback") : L10n.s("Play"))
+        .onReceive(NowPlayingService.shared.$trackName.removeDuplicates()) { trackName = $0 }
+        .onReceive(NowPlayingService.shared.$isPlaying.removeDuplicates()) { isPlaying = $0 }
+        .onReceive(NowPlayingService.shared.$source.removeDuplicates()) { source = $0 }
     }
 }
 
@@ -81,10 +86,10 @@ struct PlaybackCommandTile: View {
 /// assertion flag, not a guess.
 struct StayAwakeCommandTile: View {
     @ObservedObject var store: DroppyStore
-    @ObservedObject private var awake = AwakeService.shared
+    @State private var awakeIsActive = AwakeService.shared.isActive
 
     private var awakePrimaryText: String {
-        guard awake.isActive else { return L10n.s("Mac may sleep") }
+        guard awakeIsActive else { return L10n.s("Mac may sleep") }
         guard let end = store.stayAwakeEndsAt else { return L10n.s("Display held on") }
         return L10n.f("Until %@", end.formatted(date: .omitted, time: .shortened))
     }
@@ -93,14 +98,14 @@ struct StayAwakeCommandTile: View {
         CommandTileFrame(
             title: L10n.s("Stay awake"),
             symbol: "cup.and.saucer.fill",
-            tint: awake.isActive ? DroppyUI.mint : DroppyUI.textSecondary
+            tint: awakeIsActive ? DroppyUI.mint : DroppyUI.textSecondary
         ) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(awakePrimaryText)
                         .font(DroppyUI.font(11, .medium))
                         .foregroundStyle(DroppyUI.text)
-                    Text(awake.isActive ? L10n.s("Power assertion active") : L10n.s("No assertion"))
+                    Text(awakeIsActive ? L10n.s("Power assertion active") : L10n.s("No assertion"))
                         .font(DroppyUI.font(9))
                 }
                 Spacer(minLength: 2)
@@ -122,16 +127,17 @@ struct StayAwakeCommandTile: View {
                 }
             }
         }
+        .onReceive(AwakeService.shared.$isActive.removeDuplicates()) { awakeIsActive = $0 }
     }
 }
 
 /// Network connection type is public. Bluetooth adapter state is not, so it
 /// is labelled honestly instead of being given a dead switch.
 struct ConnectivityCommandTile: View {
-    @ObservedObject private var stats = SystemStatsService.shared
+    @State private var networkName = SystemStatsService.shared.networkName
 
     private var networkSymbol: String {
-        switch stats.networkName.lowercased() {
+        switch networkName.lowercased() {
         case "wi-fi", "wifi": "wifi"
         case "ethernet": "network"
         default: "wifi.slash"
@@ -144,7 +150,7 @@ struct ConnectivityCommandTile: View {
                 HStack(spacing: 5) {
                     Image(systemName: networkSymbol)
                         .font(.system(size: 11, weight: .semibold))
-                    Text(stats.networkName.isEmpty ? L10n.s("Offline") : stats.networkName)
+                    Text(networkName.isEmpty ? L10n.s("Offline") : networkName)
                         .font(DroppyUI.font(11, .medium))
                         .foregroundStyle(DroppyUI.text)
                 }
@@ -168,6 +174,7 @@ struct ConnectivityCommandTile: View {
                 }
             }
         }
+        .onReceive(SystemStatsService.shared.$networkName.removeDuplicates()) { networkName = $0 }
     }
 }
 
@@ -256,8 +263,7 @@ struct OutputCommandTile: View {
                 }
             }
         }
-        .menuStyle(.borderlessButton)
-        .buttonStyle(DroppyPressStyle())
+        .menuIndicator(.hidden)
         .onAppear { if !loaded { reload() } }
         .help(L10n.s("Choose the system sound output"))
     }
@@ -266,9 +272,9 @@ struct OutputCommandTile: View {
 /// Shows the newest screenshot the app's monitor has seen and can reveal it in
 /// Finder. With no capture yet it reports that it is watching the folder.
 struct ScreenshotCommandTile: View {
-    @ObservedObject private var monitor = ScreenshotMonitorService.shared
+    @State private var latestScreenshot = ScreenshotMonitorService.shared.latestScreenshot
 
-    private var revealURL: URL? { monitor.latestScreenshot?.url }
+    private var revealURL: URL? { latestScreenshot?.url }
 
     var body: some View {
         CommandTileFrame(title: L10n.s("Screenshots"), symbol: "camera.viewfinder", tint: DroppyUI.textSecondary) {
@@ -308,6 +314,7 @@ struct ScreenshotCommandTile: View {
                 }
             }
         }
+        .onReceive(ScreenshotMonitorService.shared.$latestScreenshot) { latestScreenshot = $0 }
     }
 }
 
@@ -340,37 +347,45 @@ struct LauncherCommandTile: View {
 /// countdown already appears on the closed pill. Show that same live countdown
 /// here with a start/pause control, rather than claiming no timer exists.
 struct TimersCommandTile: View {
-    @ObservedObject private var service = TimerDropletService.shared
+    @State private var countdownText = TimerDropletService.shared.countdownText
+    @State private var phase = TimerDropletService.shared.phase
+    @State private var isRunning = TimerDropletService.shared.isRunning
 
     var body: some View {
         CommandTileFrame(
             title: L10n.s("Timers"),
             symbol: "timer",
-            tint: service.isRunning ? DroppyUI.mint : DroppyUI.textSecondary
+            tint: isRunning ? DroppyUI.mint : DroppyUI.textSecondary
         ) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(service.countdownText)
+                    Text(countdownText)
                         .font(DroppyUI.number(15).monospacedDigit())
                         .foregroundStyle(DroppyUI.text)
-                    Text(service.phase.label)
+                    Text(phase.label)
                         .font(DroppyUI.font(9))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 2)
                 Button {
-                    onMain { service.toggle() }
+                    onMain { TimerDropletService.shared.toggle() }
                 } label: {
-                    Image(systemName: service.isRunning ? "pause.circle.fill" : "play.circle.fill")
+                    Image(systemName: isRunning ? "pause.circle.fill" : "play.circle.fill")
                         .font(.system(size: 22))
-                        .foregroundStyle(service.isRunning ? DroppyUI.mint : DroppyUI.text)
+                        .foregroundStyle(isRunning ? DroppyUI.mint : DroppyUI.text)
                 }
                 .buttonStyle(DroppyPressStyle())
-                .help(service.isRunning ? L10n.s("Pause") : L10n.s("Start"))
-                .accessibilityLabel(service.isRunning ? L10n.s("Pause") : L10n.s("Start"))
+                .help(isRunning ? L10n.s("Pause") : L10n.s("Start"))
+                .accessibilityLabel(isRunning ? L10n.s("Pause") : L10n.s("Start"))
             }
         }
+        .onReceive(TimerDropletService.shared.$remaining) { remaining in
+            let text = TimerDropletLogic.format(remaining)
+            if text != countdownText { countdownText = text }
+        }
+        .onReceive(TimerDropletService.shared.$phase.removeDuplicates()) { phase = $0 }
+        .onReceive(TimerDropletService.shared.$isRunning.removeDuplicates()) { isRunning = $0 }
     }
 }
 

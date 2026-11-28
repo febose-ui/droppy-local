@@ -190,101 +190,105 @@ struct CommandCenterBoard: View {
     }
 
     private var pinnedChrome: some View {
-        Group {
-            if #available(macOS 26.0, *), chromeSurface == .nativeGlass {
-                GlassEffectContainer(spacing: 6) {
-                    paddedPinnedRows
+        paddedPinnedRows
+            .accessibilitySortPriority(1)
+            .background {
+                if chromeSurface == .solid {
+                    RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                        .fill(DroppyUI.panel)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                                .strokeBorder(DroppyUI.stroke, lineWidth: 1)
+                        }
                 }
-            } else {
-                paddedPinnedRows
             }
-        }
-        .accessibilitySortPriority(1)
-        .background {
-            if chromeSurface == .solid {
-                RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                    .fill(DroppyUI.panel)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                            .strokeBorder(DroppyUI.stroke, lineWidth: 1)
-                    }
-            }
-        }
     }
-
 
     private var paddedPinnedRows: some View {
         pinnedRows
-            .padding(.top, 4)
-            .padding(.bottom, 6)
+            .padding(.top, CommandCenterMetrics.pinnedChromeTopPadding)
+            .padding(.bottom, CommandCenterMetrics.pinnedChromeBottomPadding)
             .modifier(CommandCenterPinnedChrome(surface: chromeSurface))
     }
 
     private var pinnedRows: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: CommandCenterMetrics.pinnedChromeRowSpacing) {
             header
                 .padding(.horizontal, 6)
                 .frame(maxWidth: .infinity)
+                .frame(height: CommandCenterMetrics.pinnedChromeRowHeight)
             pager
                 .padding(.horizontal, 3)
                 .frame(maxWidth: .infinity)
+                .frame(height: CommandCenterMetrics.pinnedChromeRowHeight)
         }
     }
 
+    @ViewBuilder
     private var scrollableTiles: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.vertical, showsIndicators: false) {
-                Group {
-                    if visibleTiles.isEmpty {
-                        emptyPage
-                    } else {
-                        switch model.configuration.layout {
-                        case .list:
-                            LazyVStack(spacing: 8) {
+        if Self.perfScrollFixtureEnabled {
+            ScrollViewReader { proxy in
+                scrollContent
+                    .onAppear { startPerfScrollIfNeeded(proxy) }
+            }
+        } else {
+            scrollContent
+        }
+    }
+
+    private var scrollContent: some View {
+        ScrollView(.vertical, showsIndicators: false) {
+            Group {
+                if visibleTiles.isEmpty {
+                    emptyPage
+                } else {
+                    switch model.configuration.layout {
+                    case .list:
+                        LazyVStack(spacing: 8) {
+                            ForEach(visibleTiles) { tile in
+                                CommandCenterTileView(tile: tile, store: store)
+                                    .id(tile)
+                            }
+                        }
+                    case .grid:
+                        LazyVGrid(
+                            columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+                            spacing: 8
+                        ) {
+                            ForEach(visibleTiles) { tile in
+                                CommandCenterTileView(tile: tile, store: store)
+                                    .id(tile)
+                            }
+                        }
+                    case .focus:
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            LazyHStack(spacing: 8) {
                                 ForEach(visibleTiles) { tile in
                                     CommandCenterTileView(tile: tile, store: store)
+                                        .frame(width: 228)
                                         .id(tile)
                                 }
                             }
-                        case .grid:
-                            LazyVGrid(
-                                columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
-                                spacing: 8
-                            ) {
-                                ForEach(visibleTiles) { tile in
-                                    CommandCenterTileView(tile: tile, store: store)
-                                        .id(tile)
-                                }
-                            }
-                        case .focus:
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                LazyHStack(spacing: 8) {
-                                    ForEach(visibleTiles) { tile in
-                                        CommandCenterTileView(tile: tile, store: store)
-                                            .frame(width: 228)
-                                            .id(tile)
-                                    }
-                                }
-                                .padding(.bottom, 2)
-                            }
+                            .padding(.bottom, 2)
                         }
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, CommandCenterMetrics.pinnedChromeInset)
-                .padding(.bottom, 2)
             }
-            .onAppear { startPerfScrollIfNeeded(proxy) }
-            .modifier(CommandCenterScrollEdgeEffect(enabled: usesTranslucentChrome))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, CommandCenterMetrics.pinnedChromeInset)
+            .padding(.bottom, 2)
         }
+        .modifier(CommandCenterScrollEdgeEffect(enabled: usesTranslucentChrome))
     }
+
+    private static let perfScrollFixtureEnabled = ProcessInfo.processInfo.environment["DROPPY_COMMAND_CENTER_PERF"] != nil
 
     /// Opt-in Instruments fixture: `DROPPY_COMMAND_CENTER_PERF=1` scrolls a
     /// fixture board without driving the user's pointer or keyboard. The delays
     /// and scrolling animations exist only behind that environment flag; the
     /// production board creates no timer or display-link work.
     private func startPerfScrollIfNeeded(_ proxy: ScrollViewProxy) {
-        guard ProcessInfo.processInfo.environment["DROPPY_COMMAND_CENTER_PERF"] != nil,
+        guard Self.perfScrollFixtureEnabled,
               !perfScrollStarted,
               let first = visibleTiles.first,
               let last = visibleTiles.last,

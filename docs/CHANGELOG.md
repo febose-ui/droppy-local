@@ -1,3 +1,5 @@
+- 2026-11-28 performance: Command Center scrolling exact-fits its pinned glass canopy, avoids production scroll-anchor bookkeeping, narrows tile invalidation to the fields each card actually draws, and restores the Sound output tile’s full card geometry.
+
 - 2026-11-28 performance: brightness updates are event-driven instead of 4 Hz main-thread polling, and the Command Center brightness tile renders from a cached value rather than making a synchronous CoreBrightness XPC while scrolling.
 
 - 2026-11-28 sharing: Copy local link now places one richer pasteboard item on the clipboard: the zip as a real file URL for file-aware targets plus the honest local `file://` URL as text, still explicitly local-only with no hosted-link pretence.

@@ -18,10 +18,14 @@ enum CommandCenterMetrics {
     static let maximumTileAreaHeight: CGFloat = 196
     static let rowPitch: CGFloat = 72
     static let emptyHeight: CGFloat = 132
+    static let pinnedChromeTopPadding: CGFloat = 2
+    static let pinnedChromeBottomPadding: CGFloat = 4
+    static let pinnedChromeRowHeight: CGFloat = 26
+    static let pinnedChromeRowSpacing: CGFloat = 6
     /// Height reserved at the top of the scroll viewport for the pinned
     /// header/page strips. It is content padding, not a safe-area reservation,
     /// so tiles can travel underneath the strips once the user scrolls.
-    static let pinnedChromeInset: CGFloat = 64
+    static let pinnedChromeInset: CGFloat = pinnedChromeTopPadding + pinnedChromeBottomPadding + (pinnedChromeRowHeight * 2) + pinnedChromeRowSpacing
 
     static func tileAreaHeight(tileCount: Int, layout: CommandCenterLayout) -> CGFloat {
         guard tileCount > 0 else { return emptyHeight }

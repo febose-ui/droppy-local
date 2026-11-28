@@ -250,6 +250,66 @@ final class CommandCenterTests: XCTestCase {
             }
         }
         XCTAssertEqual(CommandCenterMetrics.pinnedChromeInset, 64)
+        XCTAssertEqual(
+            CommandCenterMetrics.pinnedChromeTopPadding
+                + CommandCenterMetrics.pinnedChromeBottomPadding
+                + (CommandCenterMetrics.pinnedChromeRowHeight * 2)
+                + CommandCenterMetrics.pinnedChromeRowSpacing,
+            CommandCenterMetrics.pinnedChromeInset,
+            "the fixed chrome rows and padding must exactly fill the scroll inset"
+        )
+    }
+
+    func testScrollingTilesUseNarrowServiceSubscriptions() throws {
+        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        var tilesSource = ""
+        var boardSource = ""
+        for _ in 0..<6 {
+            let tilesCandidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterTiles.swift")
+            let boardCandidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterBoard.swift")
+            if FileManager.default.fileExists(atPath: tilesCandidate.path),
+               FileManager.default.fileExists(atPath: boardCandidate.path) {
+                tilesSource = try String(contentsOf: tilesCandidate, encoding: .utf8)
+                boardSource = try String(contentsOf: boardCandidate, encoding: .utf8)
+                break
+            }
+            directory = directory.deletingLastPathComponent()
+        }
+        XCTAssertFalse(tilesSource.isEmpty, "command tile source not found above \(#filePath)")
+        XCTAssertFalse(boardSource.isEmpty, "command board source not found above \(#filePath)")
+
+        XCTAssertFalse(tilesSource.contains("@ObservedObject private var player = NowPlayingService.shared"))
+        XCTAssertFalse(tilesSource.contains("@ObservedObject private var stats = SystemStatsService.shared"))
+        XCTAssertFalse(tilesSource.contains("@ObservedObject private var monitor = ScreenshotMonitorService.shared"))
+        XCTAssertFalse(tilesSource.contains("@ObservedObject private var service = TimerDropletService.shared"))
+        XCTAssertTrue(tilesSource.contains("$trackName.removeDuplicates"))
+        XCTAssertTrue(tilesSource.contains("$networkName.removeDuplicates"))
+        XCTAssertTrue(tilesSource.contains("$remaining"))
+
+        XCTAssertTrue(boardSource.contains("if Self.perfScrollFixtureEnabled"), "production scrolling must not carry the fixture's ScrollViewReader bookkeeping")
+    }
+
+    func testOutputTileMenuKeepsCardChrome() throws {
+        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        var source = ""
+        for _ in 0..<6 {
+            let candidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterTiles.swift")
+            if FileManager.default.fileExists(atPath: candidate.path) {
+                source = try String(contentsOf: candidate, encoding: .utf8)
+                break
+            }
+            directory = directory.deletingLastPathComponent()
+        }
+        XCTAssertFalse(source.isEmpty, "command tile source not found above \(#filePath)")
+        guard let start = source.range(of: "struct OutputCommandTile"),
+              let end = source.range(of: "struct ScreenshotCommandTile") else {
+            XCTFail("output tile source not found")
+            return
+        }
+        let outputTile = source[start.lowerBound..<end.lowerBound]
+        XCTAssertFalse(outputTile.contains(".menuStyle(.borderlessButton)"), "borderlessButton flattens the card label on macOS")
+        XCTAssertTrue(outputTile.contains(".menuIndicator(.hidden)"))
+        XCTAssertTrue(outputTile.contains("CommandTileFrame"))
     }
 
     func testChromeSurfaceHonoursGlassTransparencyAndOSFallbacks() {
