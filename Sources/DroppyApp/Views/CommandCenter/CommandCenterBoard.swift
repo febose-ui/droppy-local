@@ -23,7 +23,6 @@ struct CommandCenterBoard: View {
     @ObservedObject var store: DroppyStore
     @StateObject private var model = CommandCenterModel()
     @State private var selectedPage: CommandCenterPage = .playback
-    @State private var perfScrollStarted = false
     @AppStorage(SettingsKey.commandCenterGlass, store: .droppy) private var glassEnabled = true
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.commandCenterReduceTransparencyOverride) private var reduceTransparencyOverride
@@ -49,16 +48,9 @@ struct CommandCenterBoard: View {
     private var usesTranslucentChrome: Bool { chromeSurface != .solid }
 
     private var chromeSurface: CommandCenterChromeSurface {
-        let supportsNativeGlass: Bool
-        if #available(macOS 26.0, *) {
-            supportsNativeGlass = true
-        } else {
-            supportsNativeGlass = false
-        }
-        return CommandCenterChromeSurface.choose(
+        .current(
             glassEnabled: glassEnabled,
-            reduceTransparency: reduceTransparencyOverride ?? reduceTransparency,
-            supportsNativeGlass: supportsNativeGlass
+            reduceTransparency: reduceTransparencyOverride ?? reduceTransparency
         )
     }
 
@@ -182,7 +174,7 @@ struct CommandCenterBoard: View {
 
     private var tileArea: some View {
         ZStack(alignment: .top) {
-            scrollableTiles
+            scrollContent
             pinnedChrome
         }
         .frame(height: CommandCenterMetrics.boardHeight(tileCount: visibleTiles.count, layout: model.configuration.layout))
@@ -190,28 +182,6 @@ struct CommandCenterBoard: View {
     }
 
     private var pinnedChrome: some View {
-        paddedPinnedRows
-            .accessibilitySortPriority(1)
-            .background {
-                if chromeSurface == .solid {
-                    RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                        .fill(DroppyUI.panel)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                                .strokeBorder(DroppyUI.stroke, lineWidth: 1)
-                        }
-                }
-            }
-    }
-
-    private var paddedPinnedRows: some View {
-        pinnedRows
-            .padding(.top, CommandCenterMetrics.pinnedChromeTopPadding)
-            .padding(.bottom, CommandCenterMetrics.pinnedChromeBottomPadding)
-            .modifier(CommandCenterPinnedChrome(surface: chromeSurface))
-    }
-
-    private var pinnedRows: some View {
         VStack(spacing: CommandCenterMetrics.pinnedChromeRowSpacing) {
             header
                 .padding(.horizontal, 6)
@@ -222,15 +192,19 @@ struct CommandCenterBoard: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: CommandCenterMetrics.pinnedChromeRowHeight)
         }
-    }
-
-    @ViewBuilder
-    private var scrollableTiles: some View {
-        if Self.perfScrollFixtureEnabled {
-            scrollContent
-                .onAppear { startPerfScrollIfNeeded() }
-        } else {
-            scrollContent
+        .padding(.top, CommandCenterMetrics.pinnedChromeTopPadding)
+        .padding(.bottom, CommandCenterMetrics.pinnedChromeBottomPadding)
+        .modifier(CommandCenterPinnedChrome(surface: chromeSurface))
+        .accessibilitySortPriority(1)
+        .background {
+            if chromeSurface == .solid {
+                RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                    .fill(DroppyUI.panel)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                            .strokeBorder(DroppyUI.stroke, lineWidth: 1)
+                    }
+            }
         }
     }
 
@@ -277,36 +251,6 @@ struct CommandCenterBoard: View {
             .padding(.bottom, 2)
         }
         .modifier(CommandCenterScrollFadeMask(surface: chromeSurface))
-    }
-
-    private static let perfScrollFixtureEnabled = ProcessInfo.processInfo.environment["DROPPY_COMMAND_CENTER_PERF"] != nil
-
-    /// Opt-in Instruments fixture: `DROPPY_COMMAND_CENTER_PERF=1` scrolls a
-    /// fixture board without driving the user's pointer or keyboard. SwiftUI's
-    /// `scrollTo` inside `withAnimation` completes almost immediately on macOS
-    /// rather than over the requested duration, so it cannot produce the
-    /// continuous motion a scroll measurement or mid-scroll capture needs. The
-    /// fixture therefore steps the backing scroll view's clip origin once per
-    /// frame instead — the same mechanism real user scrolling drives. All of
-    /// this exists only behind the environment flag; the production board
-    /// creates no timer or display-link work.
-    private func startPerfScrollIfNeeded() {
-        guard Self.perfScrollFixtureEnabled,
-              !perfScrollStarted,
-              visibleTiles.count > 1 else { return }
-        perfScrollStarted = true
-
-        func after(_ delay: TimeInterval, _ work: @escaping @MainActor () -> Void) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { onMain(work) }
-        }
-
-        after(1.0) { CommandCenterPerfScroller.pass(direction: .down) }
-        after(2.9) { CommandCenterPerfScroller.pass(direction: .up) }
-        after(4.8) { CommandCenterPerfScroller.pass(direction: .down) }
-        after(7.2) {
-            print("command-center-perf-complete")
-            NSApp.terminate(nil)
-        }
     }
 
     private var emptyPage: some View {

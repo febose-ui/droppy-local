@@ -107,6 +107,7 @@ enum CommandCenterPerfReview {
         window.hasShadow = true
         window.orderFrontRegardless()
         self.window = window
+        scheduleScrollPasses()
         if let capturePath = ProcessInfo.processInfo.environment["DROPPY_COMMAND_CENTER_CAPTURE"] {
             for (delay, suffix) in [(0.6, "rest"), (1.8, "midscroll"), (2.7, "scrolled")] {
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
@@ -123,6 +124,24 @@ enum CommandCenterPerfReview {
         print("command-center-perf-ready pid=\(ProcessInfo.processInfo.processIdentifier)")
         app.run()
         return true
+    }
+
+    /// Three continuous passes over the fixture board, timed so the captures
+    /// land at rest, mid-scroll and end scroll. Scheduling lives here in the
+    /// fixture entry point so the production board carries no fixture state;
+    /// `CommandCenterPerfScroller` self-guards if the scroll view is not yet
+    /// scrollable when a pass begins.
+    private static func scheduleScrollPasses() {
+        func after(_ delay: TimeInterval, _ work: @escaping @MainActor () -> Void) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { onMain(work) }
+        }
+        after(1.0) { CommandCenterPerfScroller.pass(direction: .down) }
+        after(2.9) { CommandCenterPerfScroller.pass(direction: .up) }
+        after(4.8) { CommandCenterPerfScroller.pass(direction: .down) }
+        after(7.2) {
+            print("command-center-perf-complete")
+            NSApp.terminate(nil)
+        }
     }
 
     private static func capture<V: View>(_ hosting: NSHostingView<V>, to url: URL) {

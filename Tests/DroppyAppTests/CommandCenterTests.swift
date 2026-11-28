@@ -286,7 +286,12 @@ final class CommandCenterTests: XCTestCase {
         XCTAssertTrue(tilesSource.contains("$networkName.removeDuplicates"))
         XCTAssertTrue(tilesSource.contains("$remaining"))
 
-        XCTAssertTrue(boardSource.contains("if Self.perfScrollFixtureEnabled"), "the fixture hook must stay isolated from production scrolling")
+        for leaked in ["perfScroll", "PerfScroller", "DROPPY_COMMAND_CENTER", "NSApp.terminate"] {
+            XCTAssertFalse(
+                boardSource.contains(leaked),
+                "fixture plumbing (\(leaked)) must live in the perf fixture entry point, not the production board"
+            )
+        }
         XCTAssertFalse(
             boardSource.contains("ScrollViewReader"),
             "scroll anchor bookkeeping is gone entirely: the fixture drives the backing scroll view directly because scrollTo animations complete almost immediately on macOS"

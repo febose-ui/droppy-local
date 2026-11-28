@@ -89,6 +89,17 @@ enum CommandCenterChromeSurface: Equatable, Sendable {
         guard glassEnabled, !reduceTransparency else { return .solid }
         return supportsNativeGlass ? .nativeGlass : .material
     }
+
+    /// The surface for the system the app is running on.
+    static func current(glassEnabled: Bool, reduceTransparency: Bool) -> CommandCenterChromeSurface {
+        var supportsNativeGlass = false
+        if #available(macOS 26.0, *) { supportsNativeGlass = true }
+        return choose(
+            glassEnabled: glassEnabled,
+            reduceTransparency: reduceTransparency,
+            supportsNativeGlass: supportsNativeGlass
+        )
+    }
 }
 
 /// How the board arranges the tiles on a page.
