@@ -1,3 +1,5 @@
+- 2026-11-28 power: Stay Awake became Amphetamine-style with indefinite or timed 15-minute to 4-hour sessions, absolute-end persistence across relaunch, automatic expiry, a Settings → General → Power section, and English/pt-PT localization.
+
 - 2026-11-27 packaging: regular Dock-visible app by default, full generated Droppy.icns with ignored personal official-artwork override and repo fallback, version 1.1.0 (2) (`docs/qol-08-real-app-packaging-2026-11-27.md`).
 
 - 2026-11-27 small wins: post-update What’s New sheet, 20-second undo for clipboard/tray clears, and keyboard shortcuts for tray batch actions (`docs/qol-07-small-wins-2026-11-27.md`).

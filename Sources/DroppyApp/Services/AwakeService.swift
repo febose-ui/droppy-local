@@ -8,12 +8,17 @@ final class AwakeService: ObservableObject {
     static let shared = AwakeService()
 
     @Published private(set) var isActive: Bool = false
+    @Published private(set) var endsAt: Date?
+    /// Bumps once for every timed session that reaches its own end. Owners
+    /// subscribe instead of replacing one shared callback.
+    @Published private(set) var automaticExpiryCount = 0
     /// Separate lid-closed assertion: unlike ordinary Stay Awake, this tries
     /// to keep the system itself awake and is battery-limited.
     @Published private(set) var isLidClosedActive: Bool = false
     @Published private(set) var lidAutoOffReason: String?
     private var assertionID: IOPMAssertionID = 0
     private var lidAssertionID: IOPMAssertionID = 0
+    private var expiryTimer: Timer?
     private var lidSafetyTimer: Timer?
 
     init() {}
@@ -32,25 +37,55 @@ final class AwakeService: ObservableObject {
         return isActive
     }
 
-    /// Sets the awake assertion state.
-    func setActive(_ active: Bool) {
+    /// Sets the awake assertion state. Timed sessions receive an absolute end
+    /// date from their owner, so an app restart resumes the remaining time
+    /// instead of silently starting a fresh full-length session.
+    func setActive(_ active: Bool, endsAt endDate: Date? = nil) {
         if active {
-            guard !isActive else { return }
-            let reason = "Droppy Stay Awake" as CFString
-            let result = IOPMAssertionCreateWithName(
-                kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
-                IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                reason,
-                &assertionID
-            )
-            if result == kIOReturnSuccess {
+            if let endDate, endDate <= Date() {
+                if isActive { setActive(false) }
+                return
+            }
+            if !isActive {
+                let reason = "Droppy Stay Awake" as CFString
+                let result = IOPMAssertionCreateWithName(
+                    kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+                    IOPMAssertionLevel(kIOPMAssertionLevelOn),
+                    reason,
+                    &assertionID
+                )
+                guard result == kIOReturnSuccess else { return }
                 isActive = true
+            }
+            expiryTimer?.invalidate()
+            expiryTimer = nil
+            endsAt = endDate
+            if let endDate {
+                let timer = Timer(fire: endDate, interval: 0, repeats: false) { [weak self] _ in
+                    Task { @MainActor in self?.expireSession() }
+                }
+                timer.tolerance = 5
+                RunLoop.main.add(timer, forMode: .common)
+                expiryTimer = timer
             }
         } else {
             guard isActive else { return }
+            expiryTimer?.invalidate()
+            expiryTimer = nil
+            endsAt = nil
             releaseAssertion()
             isActive = false
         }
+    }
+
+    private func expireSession() {
+        guard isActive else { return }
+        expiryTimer?.invalidate()
+        expiryTimer = nil
+        endsAt = nil
+        releaseAssertion()
+        isActive = false
+        automaticExpiryCount += 1
     }
 
     /// Safe clamshell mode. The first line of defence is a battery floor;

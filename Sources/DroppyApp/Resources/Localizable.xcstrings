@@ -1649,7 +1649,6 @@
       }
     },
     "1 hour": {
-      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1700,7 +1699,6 @@
       }
     },
     "15 minutes": {
-      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1712,6 +1710,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "15 minutos"
+          }
+        }
+      }
+    },
+    "2 hours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 hours"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 horas"
+          }
+        }
+      }
+    },
+    "30 minutes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 minutes"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 minutos"
+          }
+        }
+      }
+    },
+    "4 hours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4 hours"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4 horas"
           }
         }
       }
@@ -5336,6 +5382,22 @@
         }
       }
     },
+    "Choose how long Stay Awake keeps running.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose how long Stay Awake keeps running."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha durante quanto tempo o Stay Awake continua ativo."
+          }
+        }
+      }
+    },
     "Choose the key combinations for this.": {
       "extractionState": "manual",
       "localizations": {
@@ -8378,6 +8440,22 @@
         }
       }
     },
+    "Duration": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duration"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duração"
+          }
+        }
+      }
+    },
     "Dynamic Glass": {
       "extractionState": "manual",
       "localizations": {
@@ -10858,6 +10936,22 @@
         }
       }
     },
+    "Indefinitely": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indefinitely"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indefinidamente"
+          }
+        }
+      }
+    },
     "Install": {
       "extractionState": "manual",
       "localizations": {
@@ -11346,6 +11440,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Manter vários Baskets ao mesmo tempo."
+          }
+        }
+      }
+    },
+    "Keep the display and Mac awake while you work.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep the display and Mac awake while you work."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantenha o ecrã e o Mac ativos enquanto trabalha."
           }
         }
       }
@@ -16951,6 +17061,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Português (Europeu)"
+          }
+        }
+      }
+    },
+    "Power": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Power"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Energia"
           }
         }
       }
@@ -24202,6 +24328,22 @@
         }
       }
     },
+    "Until %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Until %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Até %@"
+          }
+        }
+      }
+    },
     "Unzip": {
       "extractionState": "manual",
       "localizations": {
@@ -26413,6 +26555,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "abrir"
+          }
+        }
+      }
+    },
+    "power stay awake duration sleep launch login visibility menu bar dock icon appearance permissions notch right-click reveal haptic mission control screenshots hide apps file handling auto-remove protect originals quick actions automation text images smart export tracked folders": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "power stay awake duration sleep launch login visibility menu bar dock icon appearance permissions notch right-click reveal haptic mission control screenshots hide apps file handling auto-remove protect originals quick actions automation text images smart export tracked folders"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "energia stay awake manter ativo duração sono arranque início de sessão visibilidade barra de menus ícone do dock aspeto permissões notch clique-direito revelar háptico mission control capturas de ecrã esconder apps gestão de ficheiros remoção automática proteger originais ações rápidas automação texto imagens exportação inteligente pastas observadas"
           }
         }
       }

@@ -15,7 +15,7 @@ enum AppIdentity {
     static let ownedPrefixes = ["settings.", "shelf.", "basket.", "clipboard.", "focus", "island"]
     static let ownedKeys: Set<String> = [
         "accentHex", "homeworkDone.v1", "hoverToExpand", "launchAtLogin", "pinnedNoteID",
-        "showPinnedNote", "soundEnabled", "stayAwakeEnabled", "restMinutes",
+        "showPinnedNote", "soundEnabled", "stayAwakeEnabled", "stayAwakeDurationMinutes", "stayAwakeEndsAt", "restMinutes",
     ]
 
     static func owns(_ key: String) -> Bool {

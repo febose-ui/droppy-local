@@ -135,3 +135,34 @@ permissions/visibility — plus the local-privacy boundary. The panel uses the
 existing `didShowIntro` key so current installs are not interrupted after
 updating; About → Introduction replays the same panel. English and pt-PT
 renders are in `backups/qol-evidence-20261127/optimise/intro-after*/`.
+
+## Optimisation round 11 update — Amphetamine-style Stay Awake
+
+Stay Awake is now a first-class power feature rather than only an indefinite
+assertion hidden in a Command Center tile. The user can choose **Indefinitely**,
+**15 minutes**, **30 minutes**, **1 hour**, **2 hours** or **4 hours** in
+Settings → General → Power or directly on the Stay Awake tile. Timed sessions
+store an absolute end date, so relaunching Droppy resumes only the remaining
+time; if the end passed while the app was away, the preference is off instead
+of silently starting a new session. When the timer expires, the power assertion
+is released and the owning preference is turned off, so the UI and restart
+state agree. The tile also shows the actual end time for a timed session.
+
+The existing lid-closed mode remains deliberately separate and battery-limited.
+Ordinary Stay Awake still uses `PreventUserIdleDisplaySleep`; Apple's power
+assertion documentation states that while display dimming is prevented, the
+system cannot go into idle sleep, matching the feature's visible “display and
+Mac awake” copy.
+
+Installed-app validation also exercised the real power assertion end to end:
+a timed session created `PreventUserIdleDisplaySleep = 1` with
+`pid 73465(DroppyApp) ... "Droppy Stay Awake"`; after its short validation end,
+the assertion count returned to 0, `stayAwakeEnabled` became false and the end
+date was removed. The owner's previously unset Stay Awake keys were restored
+after the probe.
+
+Verification: **851 tests, 1 skipped, 0 failures** in both debug and release.
+English and pt-PT Settings renders:
+`backups/qol-evidence-20261127/optimise/stay-awake-settings/settings-general.png`
+and
+`backups/qol-evidence-20261127/optimise/stay-awake-settings-pt/settings-general.png`.
