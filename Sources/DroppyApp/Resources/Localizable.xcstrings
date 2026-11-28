@@ -11985,6 +11985,23 @@
         }
       }
     },
+    "Liquid glass": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liquid glass"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vidro líquido"
+          }
+        }
+      }
+    },
     "Listening…": {
       "extractionState": "manual",
       "localizations": {

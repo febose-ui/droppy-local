@@ -143,3 +143,26 @@ compositing. Only one panel is prewarmed, so a first open on another display
 may retain more cold cost; even the warmed-panel first commit is about 45ms
 rather than the ~9ms warm-open steady state. Both are comfortably under the
 150ms target, but not yet “weightless” in the strictest sense.
+
+## Command Center Liquid Glass scrolling — 2026-11-28
+
+Branch: `feat/glass-command-center`, stacked on PR #77 (`optimise/02-command-center-fit`). Fixture: `DROPPY_COMMAND_CENTER_PERF=1`, release binary, isolated preferences, all eight tiles placed on one grid page, three programmed vertical scroll passes. Host: MacBook Air, macOS 26.6.1, built-in 60 Hz display (not ProMotion). No real pointer or keyboard input was driven.
+
+### Animation Hitches before/after
+
+Before means the PR #77 board plus the same isolated scroll fixture, without the glass overlay. After means the Liquid Glass implementation.
+
+| Metric over the 1.0–7.0 s scroll window | Before | After |
+|---|---:|---:|
+| Instruments `hitches` rows after 1 s | **1 × 216.7 ms** at 1.016 s | **0** |
+| Frame-lifetime p50 | 16.11 ms | **16.12 ms** |
+| Frame-lifetime p95 | 33.34 ms | **33.33 ms** |
+| Frame-lifetime max | 41.47 ms | **48.52 ms** |
+| Surface swaps in window | 332 (55.3/s) | **353 (58.8/s)** |
+| Frame-start gap p95 | 33.34 ms | **16.79 ms** |
+
+Per-pass after numbers: down 58.9 swaps/s, up 57.8 swaps/s, down 59.4 swaps/s. Median frame lifetime stayed at one 60 Hz display interval. Some glass frames have two/three-interval lifetimes (p95 33.33 ms, max 48.52 ms), but Instruments did not classify any post-startup frame as a hitch. The 120 fps ProMotion target could not be verified on this 60 Hz MacBook Air; the implementation adds no production timer, polling loop or per-frame state write, so refresh-rate scaling is left to the system compositor.
+
+A SwiftUI-template recording was also attempted. Instruments 16.0 / Xcode 26 completed the trace but reported **“Trace file had no SwiftUI data”**, matching the currently broken SwiftUI instrument on macOS 26.6; no SwiftUI lane numbers are available from this toolchain.
+
+Evidence captures are in `docs/evidence/command-center-glass/`; raw Instruments exports remain outside the repository in `/Users/ops/droppy/backups/glass-evidence-20261128/`. The bitmap captures prove layout/scroll position but do not include WindowServer-composited Liquid Glass; literal composited screenshots or video need Screen Recording permission.

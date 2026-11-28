@@ -231,6 +231,8 @@ enum SettingsKey {
     static let clipboardShelfMenu = "settings.clipboard.locationShelf"
     /// In-app language override: "en", "pt-PT", or unset for system.
     static let language = "settings.language"
+    /// Command Center's translucent pinned chrome; true when unset.
+    static let commandCenterGlass = "settings.commandCenter.glass"
 
     /// The `settings.*` key a row stores under. Rows take either the full key or
     /// the short name, so a key is never prefixed twice.

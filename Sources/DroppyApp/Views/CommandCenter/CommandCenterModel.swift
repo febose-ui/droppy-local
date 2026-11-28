@@ -18,6 +18,10 @@ enum CommandCenterMetrics {
     static let maximumTileAreaHeight: CGFloat = 196
     static let rowPitch: CGFloat = 72
     static let emptyHeight: CGFloat = 132
+    /// Height reserved at the top of the scroll viewport for the pinned
+    /// header/page strips. It is content padding, not a safe-area reservation,
+    /// so tiles can travel underneath the strips once the user scrolls.
+    static let pinnedChromeInset: CGFloat = 64
 
     static func tileAreaHeight(tileCount: Int, layout: CommandCenterLayout) -> CGFloat {
         guard tileCount > 0 else { return emptyHeight }
@@ -28,6 +32,26 @@ enum CommandCenterMetrics {
         case .focus: rows = 1
         }
         return min(maximumTileAreaHeight, CGFloat(rows) * rowPitch + 2)
+    }
+
+    /// Total scroll viewport height. Subtracting the pinned inset leaves the
+    /// same visible tile height as before the glass overlay, preserving the
+    /// short-page fit from round 2 while letting content pass underneath it.
+    static func boardHeight(tileCount: Int, layout: CommandCenterLayout) -> CGFloat {
+        tileAreaHeight(tileCount: tileCount, layout: layout) + pinnedChromeInset
+    }
+}
+
+/// Which pinned chrome surface the board can use. Kept as a pure decision so
+/// the accessibility and older-macOS fallbacks are testable without a window.
+enum CommandCenterChromeSurface: Equatable, Sendable {
+    case nativeGlass
+    case material
+    case solid
+
+    static func choose(glassEnabled: Bool, reduceTransparency: Bool, supportsNativeGlass: Bool) -> CommandCenterChromeSurface {
+        guard glassEnabled, !reduceTransparency else { return .solid }
+        return supportsNativeGlass ? .nativeGlass : .material
     }
 }
 

@@ -230,4 +230,45 @@ final class CommandCenterTests: XCTestCase {
         XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .list), 196)
         XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 8, layout: .focus), 74)
     }
+
+    func testPinnedChromeInsetPreservesTheVisibleTileArea() {
+        for layout in CommandCenterLayout.allCases {
+            for count in [0, 1, 2, 3, 8] {
+                XCTAssertEqual(
+                    CommandCenterMetrics.boardHeight(tileCount: count, layout: layout)
+                        - CommandCenterMetrics.pinnedChromeInset,
+                    CommandCenterMetrics.tileAreaHeight(tileCount: count, layout: layout),
+                    "the glass header is overlay content padding, never extra tile clipping"
+                )
+            }
+        }
+        XCTAssertEqual(CommandCenterMetrics.pinnedChromeInset, 64)
+    }
+
+    func testChromeSurfaceHonoursGlassTransparencyAndOSFallbacks() {
+        XCTAssertEqual(
+            CommandCenterChromeSurface.choose(glassEnabled: true, reduceTransparency: false, supportsNativeGlass: true),
+            .nativeGlass
+        )
+        XCTAssertEqual(
+            CommandCenterChromeSurface.choose(glassEnabled: true, reduceTransparency: false, supportsNativeGlass: false),
+            .material,
+            "older macOS keeps the same layout over .ultraThinMaterial"
+        )
+        XCTAssertEqual(
+            CommandCenterChromeSurface.choose(glassEnabled: true, reduceTransparency: true, supportsNativeGlass: true),
+            .solid,
+            "Reduce Transparency never shows moving tiles through the pinned controls"
+        )
+        XCTAssertEqual(
+            CommandCenterChromeSurface.choose(glassEnabled: false, reduceTransparency: false, supportsNativeGlass: true),
+            .solid,
+            "the user's Liquid glass switch is a real opt-out"
+        )
+    }
+
+    func testCommandCenterGlassPreferenceKeyIsSettingsOwnedAndStable() {
+        XCTAssertEqual(SettingsKey.commandCenterGlass, "settings.commandCenter.glass")
+        XCTAssertTrue(SettingsKey.commandCenterGlass.hasPrefix("settings."), "export/import and hard reset include it")
+    }
 }
