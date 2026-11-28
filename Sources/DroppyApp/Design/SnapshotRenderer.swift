@@ -21,6 +21,7 @@ enum SnapshotRenderer {
         let store = DroppyStore(defaults: previewDefaults)
         let accountModel = SettingsModel()
         render(LocalAccountPane().environmentObject(accountModel).preferredColorScheme(.dark), size: CGSize(width: 704, height: 900), to: url.appendingPathComponent("settings-local-account.png"))
+        render(IntroView(openIsland: {}, openSettings: {}), size: CGSize(width: 500, height: 460), to: url.appendingPathComponent("intro-welcome.png"))
         // Due dates relative to now, so the chips read Overdue / Today / Tomorrow on any day.
         let cal = Calendar.current
         let startOfToday = cal.startOfDay(for: Date())

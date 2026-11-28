@@ -8160,6 +8160,22 @@
         }
       }
     },
+    "Drop files on the notch to keep them close, then swipe to Clips for recent text, images and files.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop files on the notch to keep them close, then swipe to Clips for recent text, images and files."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Largue ficheiros no notch para os manter perto e deslize para Clips para texto, imagens e ficheiros recentes."
+          }
+        }
+      }
+    },
     "Drop text, a link or a file here to keep it in a note. Star one to keep it on the closed notch.": {
       "extractionState": "manual",
       "localizations": {
@@ -8782,6 +8798,22 @@
         }
       }
     },
+    "Everything stays on this Mac unless you turn on iCloud clipboard sync or lyrics lookup.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything stays on this Mac unless you turn on iCloud clipboard sync or lyrics lookup."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tudo permanece neste Mac, exceto se ativar a sincronização iCloud do clipboard ou a pesquisa de letras."
+          }
+        }
+      }
+    },
     "Everything there is already saved": {
       "extractionState": "manual",
       "localizations": {
@@ -9033,6 +9065,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ficheiros"
+          }
+        }
+      }
+    },
+    "Files and clipboard": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files and clipboard"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficheiros e clipboard"
           }
         }
       }
@@ -10365,6 +10413,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trabalhos de casa"
+          }
+        }
+      }
+    },
+    "Hover the notch, use its shortcut, or open it from the menu bar or Dock.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hover the notch, use its shortcut, or open it from the menu bar or Dock."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passe o cursor sobre o notch, use o atalho ou abra a partir da barra de menus ou do Dock."
           }
         }
       }
@@ -15538,6 +15602,22 @@
         }
       }
     },
+    "Open Settings from the Droppy menu-bar item or the app menu. Permissions and visibility live there.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings from the Droppy menu-bar item or the app menu. Permissions and visibility live there."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abra as Definições no item do Droppy na barra de menus ou no menu da aplicação. As permissões e a visibilidade estão lá."
+          }
+        }
+      }
+    },
     "Open Sound settings": {
       "extractionState": "manual",
       "localizations": {
@@ -15753,6 +15833,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir o Terminal"
+          }
+        }
+      }
+    },
+    "Open the island": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the island"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir a ilha"
           }
         }
       }
@@ -17109,6 +17205,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Launcher Pulse"
+          }
+        }
+      }
+    },
+    "Pulse quick actions": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulse quick actions"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ações rápidas do Pulse"
           }
         }
       }
@@ -19479,6 +19591,22 @@
         }
       }
     },
+    "Settings and permissions": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings and permissions"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Definições e permissões"
+          }
+        }
+      }
+    },
     "Settings exported": {
       "extractionState": "manual",
       "localizations": {
@@ -19546,6 +19674,22 @@
         }
       }
     },
+    "Shake for a Basket": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shake for a Basket"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agite para um Basket"
+          }
+        }
+      }
+    },
     "Shake sensitivity": {
       "extractionState": "manual",
       "localizations": {
@@ -19559,6 +19703,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sensibilidade à agitação"
+          }
+        }
+      }
+    },
+    "Shake while dragging files to call a small basket that follows your workflow.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shake while dragging files to call a small basket that follows your workflow."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agite enquanto arrasta ficheiros para chamar um pequeno cesto que acompanha o seu fluxo de trabalho."
           }
         }
       }
@@ -24144,6 +24304,22 @@
         }
       }
     },
+    "Use the Pulse shortcut to find apps, files and actions without opening the island.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the Pulse shortcut to find apps, files and actions without opening the island."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use o atalho do Pulse para encontrar aplicações, ficheiros e ações sem abrir a ilha."
+          }
+        }
+      }
+    },
     "Used %@": {
       "extractionState": "manual",
       "localizations": {
@@ -24613,6 +24789,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "O Weather usa a sua localização aproximada para pedir uma previsão local ao Open-Meteo. A localização só é pedida quando liga o Weather, não é guardada e nunca é enviada para outro lado que não o Open-Meteo, como coordenadas."
+          }
+        }
+      }
+    },
+    "Welcome": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Welcome"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bem-vindo"
+          }
+        }
+      }
+    },
+    "Welcome to Droppy Local": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Welcome to Droppy Local"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bem-vindo ao Droppy Local"
           }
         }
       }
@@ -25476,6 +25684,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "A tua ilha"
+          }
+        }
+      }
+    },
+    "Your island for files, clipboard, agents and music.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your island for files, clipboard, agents and music."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A sua ilha para ficheiros, clipboard, agentes e música."
           }
         }
       }
