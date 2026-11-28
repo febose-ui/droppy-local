@@ -37,7 +37,7 @@ Rank is impact × confidence × effort, not merely severity. Statuses are update
 | 10 | In PR | **Notes list eagerly renders every note.** Notes uses `VStack` inside `ScrollView` for pending and done sections, so a long-lived daily database pays full layout cost whenever the page opens or state changes. | `IslandNotesView.swift` | Medium perf | S/M |
 | 11 | Next | **The installed app's real idle baseline is not yet clean enough to optimize honestly.** Current measurements are confounded by active T3/agent sessions and the audit itself. A controlled measurement needs a quiet period or a fixture that preserves the installed-app surface. | process samples varied 1.7–2.3% during active work | Medium | S |
 | 12 | Next | **External/no-notch display behavior needs a visual pass.** Two island windows exist and geometry uses a no-notch fallback, but CGWindow/AppKit coordinate conversion makes the raw y values easy to misread; there is no current visual evidence that the external display island is positioned and sized as intended. | `CGWindowList` + `NSScreen` frames; no screenshot permission | Medium reliability/visual | M |
-| 13 | Next | **Share-link UX is honest but weak.** Copying a textual `file://` URL is truthful, but it is not as useful as a rich pasteboard item/file promise and gives recipients no graceful instructions when they are not on the same Mac. | `docs/qol-06-local-share-links-2026-11-27.md`, `LocalShareLink.swift` | Medium UX | M |
+| 13 | In PR | **Share-link UX is honest but weak.** Copying a textual `file://` URL is truthful, but it is not as useful as a rich pasteboard item/file promise and gives recipients no graceful instructions when they are not on the same Mac. | `docs/qol-06-local-share-links-2026-11-27.md`, `LocalShareLink.swift` | Medium UX | M |
 | 14 | Next | **Update/install recovery remains manual.** The app has no signed update channel, no notarization, and no in-app recovery if a local install is damaged. This is partly an owner decision, so it is not the first autonomous fix. | ad-hoc signed bundle; prior gap analysis | High | owner/L |
 | 15 | In PR | **Dock and menu bar can both be hidden at once.** The two visibility switches are independent and no guard keeps one visible, so a user can make the running app visually unreachable even though it is still running. | `AppDelegate.applySettings`; `SettingsGeneralPane` rows | High UX | S |
 
@@ -166,3 +166,19 @@ English and pt-PT Settings renders:
 `backups/qol-evidence-20261127/optimise/stay-awake-settings/settings-general.png`
 and
 `backups/qol-evidence-20261127/optimise/stay-awake-settings-pt/settings-general.png`.
+
+## Optimisation round 12 update — richer local share links
+
+Copying a local share link no longer replaces the zip with only plain text. The
+pasteboard now carries one item with two complementary flavors: the archive as
+a real file URL for Finder and file-aware targets, and the honest `file://` URL
+as text for editors, chat fields and terminals. The local-link path also skips
+the intermediate archive-only clipboard write, so the action produces one final
+pasteboard state rather than two rapid overwrite states.
+
+This does not pretend to be a hosted or LAN link. The UI still says local only,
+this Mac, no expiry, and recipients on another Mac get no magical connectivity.
+What improved is paste behavior on this Mac: file-aware destinations can receive
+the zip itself while text destinations still receive the explicit local URL.
+
+Verification: **852 tests, 1 skipped, 0 failures** in both debug and release.

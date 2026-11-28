@@ -171,6 +171,22 @@ final class LocalShareLinkTests: XCTestCase {
         XCTAssertFalse(link.hasPrefix("https://"))
     }
 
+    @MainActor
+    func testLocalLinkPasteboardCarriesArchiveFileAndTextFlavors() {
+        let name = NSPasteboard.Name("DroppyShareLinkTests-\(UUID().uuidString)")
+        let board = NSPasteboard(name: name)
+        let archive = URL(fileURLWithPath: "/tmp/Droppy Share.zip")
+
+        ShareLinks.putLocalLinkOnClipboard(archive, board: board)
+
+        let objects = board.readObjects(forClasses: [NSURL.self], options: nil) as? [URL] ?? []
+        XCTAssertEqual(objects, [archive])
+        XCTAssertEqual(board.string(forType: .string), archive.absoluteString)
+        XCTAssertEqual(board.pasteboardItems?.count, 1)
+        XCTAssertTrue(board.pasteboardItems?.first?.types.contains(.fileURL) == true)
+        XCTAssertTrue(board.pasteboardItems?.first?.types.contains(.string) == true)
+    }
+
     func testLocalLinkStatesLimitsAndNoExpiry() {
         XCTAssertTrue(LocalShareLink.limitsSummary.contains("20"))
         XCTAssertTrue(LocalShareLink.limitsSummary.contains("GB"))

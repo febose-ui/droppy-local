@@ -1,8 +1,8 @@
 import Foundation
 
-/// Presentation facts for Droppy's local-only share link. The link is the
-/// archive's file URL copied as text; it is useful on this Mac only and has no
-/// server-side expiry because there is no server.
+/// Presentation facts for Droppy's local-only share link. The pasteboard carries
+/// the archive as a file URL plus the same `file://` URL as text; both are useful
+/// on this Mac only and have no server-side expiry because there is no server.
 enum LocalShareLink {
     static func urlString(for archive: URL) -> String { archive.absoluteString }
 

@@ -26,13 +26,16 @@ enum ShareResult: Sendable, Equatable {
 /// `ShareUploading` and is unconfigured in this build.
 @MainActor
 enum ShareLinks {
-    /// Validates, archives, and copies the archive to the app's clipboard.
+    /// Validates, archives, and normally copies the archive to the app's clipboard.
+    /// `copyArchive` is false only when the caller immediately replaces that
+    /// flavor with a richer pasteboard item, avoiding two clipboard writes.
     /// Progress is delivered on the main actor; errors are returned, never
     /// hidden behind a fake success.
     @MainActor
     static func zipAndCopy(
         urls: [URL],
         settings: ShareSettings? = nil,
+        copyArchive: Bool = true,
         progress: (@MainActor (ShareProgress) -> Void)? = nil
     ) async -> ShareResult {
         let settings = settings ?? .live
@@ -54,7 +57,7 @@ enum ShareLinks {
         do {
             try await LocalZipArchiver.createArchive(for: validation.accepted, at: destination)
             progress?(.copying)
-            putOnClipboard(destination)
+            if copyArchive { putOnClipboard(destination) }
             progress?(.finished(destination))
             return .success(destination)
         } catch {
@@ -74,11 +77,9 @@ enum ShareLinks {
         settings: ShareSettings? = nil,
         progress: (@MainActor (ShareProgress) -> Void)? = nil
     ) async -> ShareResult {
-        let result = await zipAndCopy(urls: urls, settings: settings, progress: progress)
+        let result = await zipAndCopy(urls: urls, settings: settings, copyArchive: false, progress: progress)
         guard let archive = result.archive else { return result }
-        let board = AppRuntime.clipboard
-        board.clearContents()
-        board.setString(LocalShareLink.urlString(for: archive), forType: .string)
+        putLocalLinkOnClipboard(archive, board: AppRuntime.clipboard)
         return result
     }
 
@@ -94,6 +95,15 @@ enum ShareLinks {
                 continuation.resume(returning: result)
             }
         }
+    }
+
+    /// Copies both pasteboard flavors a local link needs: file-aware targets
+    /// receive the archive itself, while text targets receive the honest
+    /// `file://` URL. Neither flavor implies a hosted link.
+    static func putLocalLinkOnClipboard(_ archive: URL, board: NSPasteboard) {
+        board.clearContents()
+        board.writeObjects([archive as NSURL])
+        board.setString(LocalShareLink.urlString(for: archive), forType: .string)
     }
 
     /// The archive goes onto the app's pasteboard as a file URL. Using
