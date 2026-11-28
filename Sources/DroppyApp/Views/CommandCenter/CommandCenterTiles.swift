@@ -26,6 +26,8 @@ struct CommandTileFrame<Content: View>: View {
                     Text(badge)
                         .font(DroppyUI.font(8, .semibold))
                         .foregroundStyle(DroppyUI.textTertiary)
+                        .lineLimit(1)
+                        .fixedSize()
                         .padding(.horizontal, 5)
                         .padding(.vertical, 2)
                         .background(Color.white.opacity(0.06), in: Capsule())
@@ -189,8 +191,7 @@ struct BrightnessCommandTile: View {
         CommandTileFrame(
             title: L10n.s("Brightness"),
             symbol: "sun.max.fill",
-            tint: DroppyUI.amber,
-            badge: L10n.s("read-only")
+            tint: DroppyUI.amber
         ) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {

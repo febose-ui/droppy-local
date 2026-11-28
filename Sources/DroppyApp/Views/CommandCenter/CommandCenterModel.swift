@@ -58,10 +58,11 @@ enum CommandCenterMetrics {
 enum CommandCenterScrollFade {
     static let stops: [(location: CGFloat, opacity: Double)] = [
         (0.00, 0.00),
-        (0.30, 0.015),
-        (0.55, 0.03),
-        (0.75, 0.05),
-        (0.88, 0.10),
+        (0.30, 0.008),
+        (0.55, 0.015),
+        (0.75, 0.03),
+        (0.88, 0.06),
+        (0.94, 0.14),
         (1.00, 1.00)
     ]
 
