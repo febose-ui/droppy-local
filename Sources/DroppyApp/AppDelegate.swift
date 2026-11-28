@@ -57,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var displaySyncStableChecks = 0
     private let displaySummary = DisplaySummary()
     private lazy var settingsWindow = SettingsWindowController(store: store) { [weak self] in
-        self?.activeNotchPanel?.setExpanded(true)
+        self?.showIntro()
     }
     private var settingsObserver: NSObjectProtocol?
     private var appliedDockIcon: Bool?
@@ -325,17 +325,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showIntroIfNeeded() {
-        let key = "didShowIntro"
-        guard !UserDefaults.droppy.bool(forKey: key) else { return }
-        UserDefaults.droppy.set(true, forKey: key)
-        activeNotchPanel?.setExpanded(true)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
-            // Leave it open if the user is already using it.
-            guard let panel = self?.activeNotchPanel,
-                  !NotchPanel.pointerHolds(NSEvent.mouseLocation, frame: panel.frame),
-                  !panel.island.isEditingText else { return }
-            panel.setExpanded(false)
-        }
+        guard IntroCenter.shouldShow() else { return }
+        IntroCenter.markShown()
+        showIntro()
+    }
+
+    private func showIntro() {
+        IntroWindowController.shared.show(
+            openIsland: { [weak self] in self?.activeNotchPanel?.setExpanded(true) },
+            openSettings: { [weak self] in self?.openSettingsRoute(.general) }
+        )
     }
 
     /// Displays can arrive late or be rearranged without a notification we see.

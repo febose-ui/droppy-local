@@ -30,7 +30,7 @@ Rank is impact × confidence × effort, not merely severity. Statuses are update
 | 3 | Next | **Idle/wake cost is still too high in real daily state.** A sample with active agents showed ~2.3% CPU. Confounders include legitimate active agent monitoring, but the unconditional 4 Hz brightness timer, 1 Hz clipboard polling, 5 s display sync, 2 s Caps fallback and 10 s working-agent polling all contribute permanent wakeups. | `top`/`ps` sample plus service timer audit | High | M/L |
 | 4 | In PR | **Command Center/menu has a large empty vertical hole.** The rendered menu is visually polished at top and bottom, but hundreds of points of unused black space separate the first tile row from the footer, making it look unfinished rather than intentionally spacious. | `backups/qol-evidence-20261127/after-snapshots/menu.png` | Medium visual | S/M |
 | 5 | In PR | **Lock screen settings are confusing after the QoL feature landed.** The top-right master switch is disabled/coming-later, most lower controls are disabled, while the real working controls (full-screen Now Playing and lid-closed awake) are in one small card at the top. The page hierarchy does not teach what actually works. | `SettingsLockAndShortcutsPanes.swift`; user-facing behavior verified in source | High UX | S/M |
-| 6 | Next | **First run is not an introduction.** `showIntroIfNeeded` only opens the island and closes it six seconds later. There is no explanation of hover, files, clipboard, basket shake, Pulse, Settings, permissions, or the menu bar/Dock presence. Replay intro does the same. | `AppDelegate.showIntroIfNeeded` | High UX | M |
+| 6 | In PR | **First run is not an introduction.** `showIntroIfNeeded` only opens the island and closes it six seconds later. There is no explanation of hover, files, clipboard, basket shake, Pulse, Settings, permissions, or the menu bar/Dock presence. Replay intro does the same. | `AppDelegate.showIntroIfNeeded` | High UX | M |
 | 7 | In PR | **The Help menu is empty.** The main menu creates a Help menu with no items, a visible dead end in a now Dock-visible app. | `AppDelegate.setupMainMenu` | Medium UX | S |
 | 8 | In PR | **Display sync wakes every 5 seconds forever.** The timer exists because displays can arrive late without a reliable notification, but there is no backoff after a stable layout, so even an idle multi-display session keeps a permanent timer. | `AppDelegate.startDisplaySync` | Medium resource | S/M |
 | 9 | In PR | **Classic clipboard list eagerly renders every row.** The default New clipboard grid is lazy, but Classic list uses `VStack` inside `ScrollView`; long histories realize every row and every thumbnail/menu up front. | `IslandClipboardView.swift` | Medium perf | S |
@@ -125,3 +125,13 @@ visibility can still be chosen independently, but the settings checkboxes refuse
 to turn off the last visible entry point, and the live app repairs externally
 written both-off preferences by restoring the lightweight menu bar item. The
 visibility row now tells the user why one surface stays on.
+
+## Optimisation round 10 update — first-run introduction
+
+First run now opens a concise welcome panel instead of silently opening and
+closing the island with no explanation. It teaches the five core daily paths —
+opening the island, files/clipboard, shaking for a Basket, Pulse, and Settings
+permissions/visibility — plus the local-privacy boundary. The panel uses the
+existing `didShowIntro` key so current installs are not interrupted after
+updating; About → Introduction replays the same panel. English and pt-PT
+renders are in `backups/qol-evidence-20261127/optimise/intro-after*/`.
