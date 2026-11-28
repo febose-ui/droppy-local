@@ -24,6 +24,7 @@ struct CommandCenterBoard: View {
     @StateObject private var model = CommandCenterModel()
     @State private var selectedPage: CommandCenterPage = .playback
     @State private var perfScrollStarted = false
+    @Namespace private var glassNamespace
     @AppStorage(SettingsKey.commandCenterGlass, store: .droppy) private var glassEnabled = true
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.commandCenterReduceTransparencyOverride) private var reduceTransparencyOverride
@@ -201,6 +202,7 @@ struct CommandCenterBoard: View {
         }
         .padding(.top, 4)
         .padding(.bottom, 6)
+        .accessibilitySortPriority(1)
         .background {
             if chromeSurface == .solid {
                 RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
@@ -218,11 +220,11 @@ struct CommandCenterBoard: View {
             header
                 .padding(.horizontal, 6)
                 .frame(maxWidth: .infinity)
-                .modifier(CommandCenterPinnedStrip(surface: chromeSurface))
+                .modifier(CommandCenterPinnedStrip(surface: chromeSurface, namespace: glassNamespace))
             pager
                 .padding(.horizontal, 3)
                 .frame(maxWidth: .infinity)
-                .modifier(CommandCenterPinnedStrip(surface: chromeSurface))
+                .modifier(CommandCenterPinnedStrip(surface: chromeSurface, namespace: glassNamespace))
         }
     }
 
@@ -333,6 +335,7 @@ struct CommandCenterBoard: View {
 @MainActor
 private struct CommandCenterPinnedStrip: ViewModifier {
     let surface: CommandCenterChromeSurface
+    let namespace: Namespace.ID
 
     @ViewBuilder
     func body(content: Content) -> some View {
@@ -341,6 +344,7 @@ private struct CommandCenterPinnedStrip: ViewModifier {
             if #available(macOS 26.0, *) {
                 content
                     .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .glassEffectUnion(id: "pinnedChrome", namespace: namespace)
             } else {
                 materialStrip(content)
             }
