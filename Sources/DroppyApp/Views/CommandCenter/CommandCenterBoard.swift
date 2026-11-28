@@ -24,7 +24,6 @@ struct CommandCenterBoard: View {
     @StateObject private var model = CommandCenterModel()
     @State private var selectedPage: CommandCenterPage = .playback
     @State private var perfScrollStarted = false
-    @Namespace private var glassNamespace
     @AppStorage(SettingsKey.commandCenterGlass, store: .droppy) private var glassEnabled = true
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.commandCenterReduceTransparencyOverride) private var reduceTransparencyOverride
@@ -194,14 +193,12 @@ struct CommandCenterBoard: View {
         Group {
             if #available(macOS 26.0, *), chromeSurface == .nativeGlass {
                 GlassEffectContainer(spacing: 6) {
-                    pinnedRows
+                    paddedPinnedRows
                 }
             } else {
-                pinnedRows
+                paddedPinnedRows
             }
         }
-        .padding(.top, 4)
-        .padding(.bottom, 6)
         .accessibilitySortPriority(1)
         .background {
             if chromeSurface == .solid {
@@ -215,16 +212,22 @@ struct CommandCenterBoard: View {
         }
     }
 
+
+    private var paddedPinnedRows: some View {
+        pinnedRows
+            .padding(.top, 4)
+            .padding(.bottom, 6)
+            .modifier(CommandCenterPinnedChrome(surface: chromeSurface))
+    }
+
     private var pinnedRows: some View {
         VStack(spacing: 6) {
             header
                 .padding(.horizontal, 6)
                 .frame(maxWidth: .infinity)
-                .modifier(CommandCenterPinnedStrip(surface: chromeSurface, namespace: glassNamespace))
             pager
                 .padding(.horizontal, 3)
                 .frame(maxWidth: .infinity)
-                .modifier(CommandCenterPinnedStrip(surface: chromeSurface, namespace: glassNamespace))
         }
     }
 
@@ -328,14 +331,14 @@ struct CommandCenterBoard: View {
     }
 }
 
-/// One pinned strip over the scrolling tiles. Native glass is used only where
-/// macOS 26 provides it; older systems get a material strip with exactly the
-/// same layout, and Reduce Transparency (or the user's opt-out) gets a solid
-/// strip so moving content never shows through.
+/// One continuous pinned canopy over the scrolling tiles. Native glass is used
+/// only where macOS 26 provides it; older systems get a material canopy with
+/// exactly the same layout, and Reduce Transparency (or the user's opt-out)
+/// gets the solid canopy applied by `pinnedChrome` so moving content never
+/// shows through.
 @MainActor
-private struct CommandCenterPinnedStrip: ViewModifier {
+private struct CommandCenterPinnedChrome: ViewModifier {
     let surface: CommandCenterChromeSurface
-    let namespace: Namespace.ID
 
     @ViewBuilder
     func body(content: Content) -> some View {
@@ -343,8 +346,7 @@ private struct CommandCenterPinnedStrip: ViewModifier {
         case .nativeGlass:
             if #available(macOS 26.0, *) {
                 content
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .glassEffectUnion(id: "pinnedChrome", namespace: namespace)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
             } else {
                 materialStrip(content)
             }
@@ -352,20 +354,15 @@ private struct CommandCenterPinnedStrip: ViewModifier {
             materialStrip(content)
         case .solid:
             content
-                .background(DroppyUI.panel, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(DroppyUI.stroke, lineWidth: 1)
-                }
         }
     }
 
     @ViewBuilder
     private func materialStrip<Content: View>(_ content: Content) -> some View {
         content
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
                     .strokeBorder(DroppyUI.stroke, lineWidth: 1)
             }
     }
