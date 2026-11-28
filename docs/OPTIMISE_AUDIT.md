@@ -154,6 +154,13 @@ assertion documentation states that while display dimming is prevented, the
 system cannot go into idle sleep, matching the feature's visible “display and
 Mac awake” copy.
 
+Installed-app validation also exercised the real power assertion end to end:
+a timed session created `PreventUserIdleDisplaySleep = 1` with
+`pid 73465(DroppyApp) ... "Droppy Stay Awake"`; after its short validation end,
+the assertion count returned to 0, `stayAwakeEnabled` became false and the end
+date was removed. The owner's previously unset Stay Awake keys were restored
+after the probe.
+
 Verification: **851 tests, 1 skipped, 0 failures** in both debug and release.
 English and pt-PT Settings renders:
 `backups/qol-evidence-20261127/optimise/stay-awake-settings/settings-general.png`
