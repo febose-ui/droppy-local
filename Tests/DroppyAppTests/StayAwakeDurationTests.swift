@@ -46,7 +46,7 @@ final class StayAwakeDurationTests: XCTestCase {
     }
 
     @MainActor
-    func testAutomaticExpiryTurnsOffOwningStorePreference() async {
+    func testAutomaticExpiryTurnsOffOwningStorePreference() {
         let (name, defaults) = TestDefaults.make()
         defer { defaults.removePersistentDomain(forName: name) }
         let store = DroppyStore(defaults: defaults)
@@ -54,10 +54,9 @@ final class StayAwakeDurationTests: XCTestCase {
         AwakeService.shared.setActive(true, endsAt: Date().addingTimeInterval(0.05))
         store.stayAwakeEnabled = true
         AwakeService.shared.setActive(true, endsAt: Date().addingTimeInterval(0.05))
-        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
         let deadline = Date().addingTimeInterval(1)
         while store.stayAwakeEnabled && Date() < deadline {
-            await Task.yield()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.01))
         }
         XCTAssertFalse(AwakeService.shared.isActive)
         XCTAssertFalse(store.stayAwakeEnabled)
