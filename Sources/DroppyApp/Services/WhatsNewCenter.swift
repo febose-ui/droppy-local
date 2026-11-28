@@ -24,12 +24,20 @@ final class WhatsNewWindowController {
     private var panel: NSPanel?
 
     func showIfNeeded() {
-        let version = WhatsNewCenter.versionString(
+        let version = currentVersion()
+        guard WhatsNewCenter.shouldShow(current: version, seen: UserDefaults.droppy.string(forKey: WhatsNewCenter.seenKey)) else { return }
+        show(version: version)
+    }
+
+    func showCurrentVersion() {
+        show(version: currentVersion())
+    }
+
+    private func currentVersion() -> String {
+        WhatsNewCenter.versionString(
             shortVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
             build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
         )
-        guard WhatsNewCenter.shouldShow(current: version, seen: UserDefaults.droppy.string(forKey: WhatsNewCenter.seenKey)) else { return }
-        show(version: version)
     }
 
     func show(version: String) {

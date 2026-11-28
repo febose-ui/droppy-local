@@ -7,6 +7,38 @@ var shortcutsHelp: String { L10n.s("Choose the key combinations for this.") }
 
 // MARK: - General
 
+private struct VisibilityChecks: View {
+    @AppStorage(SettingsKey.menuBarIcon, store: .droppy) private var menuBarIcon = true
+    @AppStorage(SettingsKey.dockIcon, store: .droppy) private var dockIcon = true
+
+    var body: some View {
+        HStack(spacing: 18) {
+            Toggle(L10n.s("Menu bar icon"), isOn: menuBarBinding)
+                .toggleStyle(.checkbox)
+                .font(.system(size: 13))
+            Toggle(L10n.s("Dock icon"), isOn: dockBinding)
+                .toggleStyle(.checkbox)
+                .font(.system(size: 13))
+        }
+    }
+
+    private var menuBarBinding: Binding<Bool> {
+        Binding(get: { menuBarIcon }, set: { value in
+            if value || AppVisibilityGuard.mayDisable(.menuBar, menuBar: menuBarIcon, dock: dockIcon) {
+                menuBarIcon = value
+            }
+        })
+    }
+
+    private var dockBinding: Binding<Bool> {
+        Binding(get: { dockIcon }, set: { value in
+            if value || AppVisibilityGuard.mayDisable(.dock, menuBar: menuBarIcon, dock: dockIcon) {
+                dockIcon = value
+            }
+        })
+    }
+}
+
 struct GeneralPane: View {
     @ObservedObject var store: DroppyStore
     @EnvironmentObject private var model: SettingsModel
@@ -19,11 +51,8 @@ struct GeneralPane: View {
             SSection(title: L10n.s("Startup")) {
                 SCard {
                     SRow(title: L10n.s("Launch at login"), help: L10n.s("Start Droppy when you log in.")) { SSwitch(isOn: $store.launchAtLogin) }
-                    SRow(title: L10n.s("Visibility")) {
-                        HStack(spacing: 18) {
-                            SCheck(L10n.s("Menu bar icon"), key: SettingsKey.menuBarIcon, on: true)
-                            SCheck(L10n.s("Dock icon"), key: SettingsKey.dockIcon, on: true)
-                        }
+                    SRow(title: L10n.s("Visibility"), subtitle: L10n.s("At least one stays on so Droppy remains reachable.")) {
+                        VisibilityChecks()
                     }
                 }
             }

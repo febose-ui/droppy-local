@@ -31,7 +31,7 @@ Rank is impact × confidence × effort, not merely severity. Statuses are update
 | 4 | In PR | **Command Center/menu has a large empty vertical hole.** The rendered menu is visually polished at top and bottom, but hundreds of points of unused black space separate the first tile row from the footer, making it look unfinished rather than intentionally spacious. | `backups/qol-evidence-20261127/after-snapshots/menu.png` | Medium visual | S/M |
 | 5 | In PR | **Lock screen settings are confusing after the QoL feature landed.** The top-right master switch is disabled/coming-later, most lower controls are disabled, while the real working controls (full-screen Now Playing and lid-closed awake) are in one small card at the top. The page hierarchy does not teach what actually works. | `SettingsLockAndShortcutsPanes.swift`; user-facing behavior verified in source | High UX | S/M |
 | 6 | Next | **First run is not an introduction.** `showIntroIfNeeded` only opens the island and closes it six seconds later. There is no explanation of hover, files, clipboard, basket shake, Pulse, Settings, permissions, or the menu bar/Dock presence. Replay intro does the same. | `AppDelegate.showIntroIfNeeded` | High UX | M |
-| 7 | Next | **The Help menu is empty.** The main menu creates a Help menu with no items, a visible dead end in a now Dock-visible app. | `AppDelegate.setupMainMenu` | Medium UX | S |
+| 7 | In PR | **The Help menu is empty.** The main menu creates a Help menu with no items, a visible dead end in a now Dock-visible app. | `AppDelegate.setupMainMenu` | Medium UX | S |
 | 8 | In PR | **Display sync wakes every 5 seconds forever.** The timer exists because displays can arrive late without a reliable notification, but there is no backoff after a stable layout, so even an idle multi-display session keeps a permanent timer. | `AppDelegate.startDisplaySync` | Medium resource | S/M |
 | 9 | In PR | **Classic clipboard list eagerly renders every row.** The default New clipboard grid is lazy, but Classic list uses `VStack` inside `ScrollView`; long histories realize every row and every thumbnail/menu up front. | `IslandClipboardView.swift` | Medium perf | S |
 | 10 | In PR | **Notes list eagerly renders every note.** Notes uses `VStack` inside `ScrollView` for pending and done sections, so a long-lived daily database pays full layout cost whenever the page opens or state changes. | `IslandNotesView.swift` | Medium perf | S/M |
@@ -39,7 +39,7 @@ Rank is impact × confidence × effort, not merely severity. Statuses are update
 | 12 | Next | **External/no-notch display behavior needs a visual pass.** Two island windows exist and geometry uses a no-notch fallback, but CGWindow/AppKit coordinate conversion makes the raw y values easy to misread; there is no current visual evidence that the external display island is positioned and sized as intended. | `CGWindowList` + `NSScreen` frames; no screenshot permission | Medium reliability/visual | M |
 | 13 | Next | **Share-link UX is honest but weak.** Copying a textual `file://` URL is truthful, but it is not as useful as a rich pasteboard item/file promise and gives recipients no graceful instructions when they are not on the same Mac. | `docs/qol-06-local-share-links-2026-11-27.md`, `LocalShareLink.swift` | Medium UX | M |
 | 14 | Next | **Update/install recovery remains manual.** The app has no signed update channel, no notarization, and no in-app recovery if a local install is damaged. This is partly an owner decision, so it is not the first autonomous fix. | ad-hoc signed bundle; prior gap analysis | High | owner/L |
-| 15 | Next | **Dock and menu bar can both be hidden at once.** The two visibility switches are independent and no guard keeps one visible, so a user can make the running app visually unreachable even though it is still running. | `AppDelegate.applySettings`; `SettingsGeneralPane` rows | High UX | S |
+| 15 | In PR | **Dock and menu bar can both be hidden at once.** The two visibility switches are independent and no guard keeps one visible, so a user can make the running app visually unreachable even though it is still running. | `AppDelegate.applySettings`; `SettingsGeneralPane` rows | High UX | S |
 
 ## Correction during verification
 
@@ -61,7 +61,7 @@ The initial Basket finding was withdrawn before any fix work: exact string searc
 3. ~~Defer noncritical startup work and establish a cleaner launch/idle measurement.~~ In round 6/7 PRs.
 4. ~~Fix the Command Center/menu empty layout.~~ In round 2 PR.
 5. ~~Re-clarify the Lock screen pane around what actually works.~~ In round 8 PR.
-6. Add a safeguard so Dock and menu bar cannot both be hidden.
+6. ~~Add a safeguard so Dock and menu bar cannot both be hidden.~~ In round 9 PR.
 7. Continue down the ranked list only after each fix is tested, documented, installed and inspected.
 
 ## Optimisation round 6 update — startup deferral
@@ -116,3 +116,12 @@ screen. Before/after evidence:
 `backups/qol-evidence-20261127/optimise/lock-settings-before/settings-lockScreen.png`
 and
 `backups/qol-evidence-20261127/optimise/lock-settings-after/settings-lockScreen.png`.
+
+## Optimisation round 9 update — Help and reachability safeguards
+
+The Dock-visible app no longer ships an empty Help menu: it now leads to
+Keyboard Shortcuts, What’s New and Troubleshooting. Dock and menu bar
+visibility can still be chosen independently, but the settings checkboxes refuse
+to turn off the last visible entry point, and the live app repairs externally
+written both-off preferences by restoring the lightweight menu bar item. The
+visibility row now tells the user why one surface stays on.
