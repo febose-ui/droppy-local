@@ -1,4 +1,19 @@
+import AppKit
 import SwiftUI
+
+/// Review-only override for Reduce Transparency. Production leaves this unset
+/// and reads the real accessibility environment; the isolated glass fixture can
+/// inject `true` without changing the owner's system accessibility settings.
+struct CommandCenterReduceTransparencyOverrideKey: EnvironmentKey {
+    static let defaultValue: Bool? = nil
+}
+
+extension EnvironmentValues {
+    var commandCenterReduceTransparencyOverride: Bool? {
+        get { self[CommandCenterReduceTransparencyOverrideKey.self] }
+        set { self[CommandCenterReduceTransparencyOverrideKey.self] = newValue }
+    }
+}
 
 /// The menu-bar tile board: a layout switcher, a page pager and the tiles for
 /// the selected page. Everything is driven by the persisted
@@ -8,22 +23,43 @@ struct CommandCenterBoard: View {
     @ObservedObject var store: DroppyStore
     @StateObject private var model = CommandCenterModel()
     @State private var selectedPage: CommandCenterPage = .playback
+    @State private var perfScrollStarted = false
+    @AppStorage(SettingsKey.commandCenterGlass, store: .droppy) private var glassEnabled = true
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.commandCenterReduceTransparencyOverride) private var reduceTransparencyOverride
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var visibleTiles: [CommandTileID] {
         model.configuration.tiles(on: selectedPage)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            header
-            pager
-            tileArea
-        }
-        .onChange(of: model.configuration.pageOrder) { _, order in
-            if !order.contains(selectedPage), let first = order.first {
-                selectedPage = first
+        tileArea
+            .onChange(of: model.configuration.pageOrder) { _, order in
+                if !order.contains(selectedPage), let first = order.first {
+                    selectedPage = first
+                }
             }
+    }
+
+    private var layoutAnimation: Animation? {
+        reduceMotion ? nil : .easeOut(duration: 0.16)
+    }
+
+    private var usesTranslucentChrome: Bool { chromeSurface != .solid }
+
+    private var chromeSurface: CommandCenterChromeSurface {
+        let supportsNativeGlass: Bool
+        if #available(macOS 26.0, *) {
+            supportsNativeGlass = true
+        } else {
+            supportsNativeGlass = false
         }
+        return CommandCenterChromeSurface.choose(
+            glassEnabled: glassEnabled,
+            reduceTransparency: reduceTransparencyOverride ?? reduceTransparency,
+            supportsNativeGlass: supportsNativeGlass
+        )
     }
 
     // MARK: Header
@@ -39,7 +75,7 @@ struct CommandCenterBoard: View {
                 ForEach(CommandCenterLayout.allCases) { layout in
                     let selected = model.configuration.layout == layout
                     Button {
-                        withAnimation(.easeOut(duration: 0.16)) { model.setLayout(layout) }
+                        withAnimation(layoutAnimation) { model.setLayout(layout) }
                     } label: {
                         Image(systemName: layout.symbol)
                             .font(.system(size: 11, weight: .semibold))
@@ -55,7 +91,7 @@ struct CommandCenterBoard: View {
                 }
             }
             .padding(2)
-            .background(DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: 9))
+            .background(usesTranslucentChrome ? Color.white.opacity(0.055) : DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: 9))
 
             arrangeMenu
         }
@@ -89,8 +125,9 @@ struct CommandCenterBoard: View {
                 }
             }
             Section(L10n.s("Board")) {
+                Toggle(L10n.s("Liquid glass"), isOn: $glassEnabled)
                 Button(L10n.s("Reset board")) {
-                    withAnimation(.easeOut(duration: 0.16)) {
+                    withAnimation(layoutAnimation) {
                         model.reset()
                         selectedPage = CommandCenterPage.playback
                     }
@@ -115,7 +152,7 @@ struct CommandCenterBoard: View {
             ForEach(model.configuration.pageOrder, id: \.self) { page in
                 let selected = selectedPage == page
                 Button {
-                    withAnimation(.easeOut(duration: 0.16)) { selectedPage = page }
+                    withAnimation(layoutAnimation) { selectedPage = page }
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: page.symbol)
@@ -126,7 +163,7 @@ struct CommandCenterBoard: View {
                     .foregroundStyle(selected ? DroppyUI.text : DroppyUI.textSecondary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 26)
-                    .background(selected ? store.accentColor.opacity(0.16) : DroppyUI.cardSunken,
+                    .background(selected ? store.accentColor.opacity(0.16) : (usesTranslucentChrome ? Color.clear : DroppyUI.cardSunken),
                                 in: RoundedRectangle(cornerRadius: 8))
                     .overlay {
                         RoundedRectangle(cornerRadius: 8)
@@ -144,44 +181,128 @@ struct CommandCenterBoard: View {
     // MARK: Tiles
 
     private var tileArea: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            Group {
-                if visibleTiles.isEmpty {
-                    emptyPage
-                } else {
-                    switch model.configuration.layout {
-                    case .list:
-                        VStack(spacing: 8) {
-                            ForEach(visibleTiles) { tile in
-                                CommandCenterTileView(tile: tile, store: store)
-                            }
-                        }
-                    case .grid:
-                        LazyVGrid(
-                            columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
-                            spacing: 8
-                        ) {
-                            ForEach(visibleTiles) { tile in
-                                CommandCenterTileView(tile: tile, store: store)
-                            }
-                        }
-                    case .focus:
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
+        ZStack(alignment: .top) {
+            scrollableTiles
+            pinnedChrome
+        }
+        .frame(height: CommandCenterMetrics.boardHeight(tileCount: visibleTiles.count, layout: model.configuration.layout))
+        .clipped()
+    }
+
+    private var pinnedChrome: some View {
+        Group {
+            if #available(macOS 26.0, *), chromeSurface == .nativeGlass {
+                GlassEffectContainer(spacing: 6) {
+                    pinnedRows
+                }
+            } else {
+                pinnedRows
+            }
+        }
+        .padding(.top, 4)
+        .padding(.bottom, 6)
+        .background {
+            if chromeSurface == .solid {
+                RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                    .fill(DroppyUI.panel)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                            .strokeBorder(DroppyUI.stroke, lineWidth: 1)
+                    }
+            }
+        }
+    }
+
+    private var pinnedRows: some View {
+        VStack(spacing: 6) {
+            header
+                .padding(.horizontal, 6)
+                .frame(maxWidth: .infinity)
+                .modifier(CommandCenterPinnedStrip(surface: chromeSurface))
+            pager
+                .padding(.horizontal, 3)
+                .frame(maxWidth: .infinity)
+                .modifier(CommandCenterPinnedStrip(surface: chromeSurface))
+        }
+    }
+
+    private var scrollableTiles: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.vertical, showsIndicators: false) {
+                Group {
+                    if visibleTiles.isEmpty {
+                        emptyPage
+                    } else {
+                        switch model.configuration.layout {
+                        case .list:
+                            LazyVStack(spacing: 8) {
                                 ForEach(visibleTiles) { tile in
                                     CommandCenterTileView(tile: tile, store: store)
-                                        .frame(width: 228)
+                                        .id(tile)
                                 }
                             }
-                            .padding(.bottom, 2)
+                        case .grid:
+                            LazyVGrid(
+                                columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+                                spacing: 8
+                            ) {
+                                ForEach(visibleTiles) { tile in
+                                    CommandCenterTileView(tile: tile, store: store)
+                                        .id(tile)
+                                }
+                            }
+                        case .focus:
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                LazyHStack(spacing: 8) {
+                                    ForEach(visibleTiles) { tile in
+                                        CommandCenterTileView(tile: tile, store: store)
+                                            .frame(width: 228)
+                                            .id(tile)
+                                    }
+                                }
+                                .padding(.bottom, 2)
+                            }
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, CommandCenterMetrics.pinnedChromeInset)
+                .padding(.bottom, 2)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.bottom, 2)
+            .onAppear { startPerfScrollIfNeeded(proxy) }
+            .modifier(CommandCenterScrollEdgeEffect(enabled: usesTranslucentChrome))
         }
-        .frame(height: CommandCenterMetrics.tileAreaHeight(tileCount: visibleTiles.count, layout: model.configuration.layout))
+    }
+
+    /// Opt-in Instruments fixture: `DROPPY_COMMAND_CENTER_PERF=1` scrolls a
+    /// fixture board without driving the user's pointer or keyboard. The delays
+    /// and scrolling animations exist only behind that environment flag; the
+    /// production board creates no timer or display-link work.
+    private func startPerfScrollIfNeeded(_ proxy: ScrollViewProxy) {
+        guard ProcessInfo.processInfo.environment["DROPPY_COMMAND_CENTER_PERF"] != nil,
+              !perfScrollStarted,
+              let first = visibleTiles.first,
+              let last = visibleTiles.last,
+              first != last else { return }
+        perfScrollStarted = true
+
+        func after(_ delay: TimeInterval, _ work: @escaping @MainActor () -> Void) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { onMain(work) }
+        }
+
+        after(1.0) {
+            withAnimation(.linear(duration: 1.4)) { proxy.scrollTo(last, anchor: .bottom) }
+        }
+        after(2.9) {
+            withAnimation(.linear(duration: 1.4)) { proxy.scrollTo(first, anchor: .top) }
+        }
+        after(4.8) {
+            withAnimation(.linear(duration: 1.4)) { proxy.scrollTo(last, anchor: .bottom) }
+        }
+        after(7.2) {
+            print("command-center-perf-complete")
+            NSApp.terminate(nil)
+        }
     }
 
     private var emptyPage: some View {
@@ -202,5 +323,62 @@ struct CommandCenterBoard: View {
             .foregroundStyle(store.accentColor)
         }
         .frame(maxWidth: .infinity, minHeight: 120)
+    }
+}
+
+/// One pinned strip over the scrolling tiles. Native glass is used only where
+/// macOS 26 provides it; older systems get a material strip with exactly the
+/// same layout, and Reduce Transparency (or the user's opt-out) gets a solid
+/// strip so moving content never shows through.
+@MainActor
+private struct CommandCenterPinnedStrip: ViewModifier {
+    let surface: CommandCenterChromeSurface
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        switch surface {
+        case .nativeGlass:
+            if #available(macOS 26.0, *) {
+                content
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            } else {
+                materialStrip(content)
+            }
+        case .material:
+            materialStrip(content)
+        case .solid:
+            content
+                .background(DroppyUI.panel, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(DroppyUI.stroke, lineWidth: 1)
+                }
+        }
+    }
+
+    @ViewBuilder
+    private func materialStrip<Content: View>(_ content: Content) -> some View {
+        content
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(DroppyUI.stroke, lineWidth: 1)
+            }
+    }
+}
+
+/// macOS 26's native scroll edge treatment. `soft` keeps enough of the moving
+/// tile visible for the glass to refract while obscuring it enough that the
+/// pinned labels and controls remain legible. Older systems simply omit it.
+private struct CommandCenterScrollEdgeEffect: ViewModifier {
+    let enabled: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *), enabled {
+            content.scrollEdgeEffectStyle(.soft, for: .top)
+        } else {
+            content
+        }
     }
 }
