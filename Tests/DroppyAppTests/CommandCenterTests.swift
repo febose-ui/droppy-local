@@ -216,6 +216,13 @@ final class CommandCenterTests: XCTestCase {
         }
     }
 
+    func testBrightnessStateCachesEventValuesForTheTile() {
+        let state = BrightnessState()
+        XCTAssertNil(state.level)
+        state.noteLevel(0.42)
+        XCTAssertEqual(state.level, Float(0.42))
+    }
+
     func testLaunchNotificationNameIsStable() {
         XCTAssertEqual(Notification.Name.droppyCommandCenterLaunch.rawValue, "droppy.commandCenter.launch")
     }

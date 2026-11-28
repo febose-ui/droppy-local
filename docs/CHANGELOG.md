@@ -1,3 +1,5 @@
+- 2026-11-28 performance: brightness updates are event-driven instead of 4 Hz main-thread polling, and the Command Center brightness tile renders from a cached value rather than making a synchronous CoreBrightness XPC while scrolling.
+
 - 2026-11-28 sharing: Copy local link now places one richer pasteboard item on the clipboard: the zip as a real file URL for file-aware targets plus the honest local `file://` URL as text, still explicitly local-only with no hosted-link pretence.
 
 - 2026-11-28 power: Stay Awake became Amphetamine-style with indefinite or timed 15-minute to 4-hour sessions, absolute-end persistence across relaunch, automatic expiry, a Settings → General → Power section, and English/pt-PT localization.

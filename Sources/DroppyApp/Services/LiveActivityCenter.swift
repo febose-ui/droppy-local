@@ -90,28 +90,39 @@ final class LiveActivityCenter: ObservableObject {
     // MARK: Brightness
 
     private var brightnessTicker: Timer?
+    private var brightnessEventsRegistered = false
     private var lastBrightness: Float?
-    /// Tests can force the availability side; production reads the real symbol once here.
+    /// Tests can force the availability side; production derives it without a brightness XPC.
     var brightnessAvailable = BrightnessReader.available
-    var brightnessWatcherIsActive: Bool { brightnessTicker != nil }
+    var brightnessWatcherIsActive: Bool { brightnessEventsRegistered || brightnessTicker != nil }
 
-    /// The built-in display's brightness, read through DisplayServices (no
-    /// public change notification exists, so it's sampled four times a
-    /// second; one cheap call). Without the symbol, nothing is shown. The
-    /// polling itself follows the Live Activities switch: gating only `post`
-    /// would still wake the app 240 times a minute after the user turned it off.
+    /// The built-in display's brightness. macOS has no public change
+    /// notification, but the same DisplayServices framework already used for
+    /// reading exposes a private registration callback. Prefer that push API;
+    /// the old timer remains only as a fallback for systems where registration
+    /// is unavailable. The watcher itself still starts/stops with the Live
+    /// Activities switch.
     func updateBrightnessWatcher() {
         let wanted = brightnessAvailable && LiveActivitySettings.enabled(LiveActivityKeys.brightness, defaults: defaults)
-        if wanted, brightnessTicker == nil {
-            lastBrightness = BrightnessReader.level()
-            let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
-                onMain { self?.brightnessTick() }
+        let active = brightnessEventsRegistered || brightnessTicker != nil
+        if wanted, !active {
+            lastBrightness = nil
+            if BrightnessReader.registerForBrightnessChanges() {
+                brightnessEventsRegistered = true
+            } else {
+                let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
+                    onMain { self?.brightnessTick() }
+                }
+                timer.tolerance = 0.25
+                RunLoop.main.add(timer, forMode: .common)
+                brightnessTicker = timer
             }
-            timer.tolerance = 0.1
-            RunLoop.main.add(timer, forMode: .common)
-            brightnessTicker = timer
-        } else if !wanted, let ticker = brightnessTicker {
-            ticker.invalidate()
+        } else if !wanted, active {
+            if brightnessEventsRegistered {
+                BrightnessReader.unregisterForBrightnessChanges()
+                brightnessEventsRegistered = false
+            }
+            brightnessTicker?.invalidate()
             brightnessTicker = nil
             lastBrightness = nil
         }
@@ -119,6 +130,11 @@ final class LiveActivityCenter: ObservableObject {
 
     private func brightnessTick() {
         guard let level = BrightnessReader.level() else { return }
+        brightnessDidChange(level)
+    }
+
+    fileprivate func brightnessDidChange(_ level: Float) {
+        BrightnessState.shared.noteLevel(level)
         defer { lastBrightness = level }
         guard let last = lastBrightness, abs(level - last) >= 0.01 else { return }
         post("brightness", symbol: level < 0.05 ? "sun.min.fill" : "sun.max.fill", tint: "#FFD60A", title: L10n.s("Brightness"), level: Double(level), duration: 1.4)
@@ -553,24 +569,88 @@ enum NotchFocus {
     }
 }
 
+/// Shared display-brightness value for command tiles. Reading DisplayServices
+/// is a synchronous XPC, so views never perform it in `body`; the one cold
+/// read is detached and later changes arrive through the registered watcher.
+@MainActor
+final class BrightnessState: ObservableObject {
+    static let shared = BrightnessState()
+
+    @Published private(set) var level: Float?
+    private var loadInFlight = false
+
+    func ensureLoaded() {
+        guard level == nil, !loadInFlight else { return }
+        loadInFlight = true
+        let display = BrightnessReader.displayID
+        Task.detached(priority: .utility) {
+            let level = BrightnessReader.level(display: display)
+            await MainActor.run {
+                if self.level == nil { self.level = level }
+                self.loadInFlight = false
+            }
+        }
+    }
+
+    func noteLevel(_ level: Float) {
+        self.level = level
+    }
+}
+
 /// Reads the main built-in display's brightness (0…1) from the private
 /// DisplayServices framework, loaded at run time; nil when unavailable.
 enum BrightnessReader {
     private typealias Getter = @convention(c) (UInt32, UnsafeMutablePointer<Float>) -> Int32
-    private static let getter: Getter? = {
+    private typealias ChangeHandler = @convention(c) (UnsafeMutableRawPointer?, UInt32, UnsafeMutableRawPointer?, UnsafeRawPointer?, UnsafeRawPointer?) -> Void
+    private typealias CanChange = @convention(c) (UInt32) -> Int32
+    private typealias Register = @convention(c) (UInt32, UInt32, ChangeHandler) -> Int32
+    private typealias Unregister = @convention(c) (UInt32, UInt32) -> Int32
+
+    private static func symbol<T>(_ name: String, as type: T.Type) -> T? {
         guard let handle = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY),
-              let symbol = dlsym(handle, "DisplayServicesGetBrightness") else { return nil }
-        return unsafeBitCast(symbol, to: Getter.self)
-    }()
+              let symbol = dlsym(handle, name) else { return nil }
+        return unsafeBitCast(symbol, to: T.self)
+    }
 
-    static var available: Bool { getter != nil && level() != nil }
+    private static let getter: Getter? = symbol("DisplayServicesGetBrightness", as: Getter.self)
+    private static let canChange: CanChange? = symbol("DisplayServicesCanChangeBrightness", as: CanChange.self)
+    private static let register: Register? = symbol("DisplayServicesRegisterForBrightnessChangeNotifications", as: Register.self)
+    private static let unregister: Unregister? = symbol("DisplayServicesUnregisterForBrightnessChangeNotifications", as: Unregister.self)
 
-    static func level() -> Float? {
-        guard let getter else { return nil }
-        let display = (NSScreen.screens.first { $0.localizedName.lowercased().contains("built-in") }?
+    private static let changeHandler: ChangeHandler = { _, display, _, _, _ in
+        guard let level = BrightnessReader.level(display: display) else { return }
+        onMain { LiveActivityCenter.shared.brightnessDidChange(level) }
+    }
+
+    /// Capability only: unlike a brightness read, this must not make the
+    /// CoreBrightness XPC that used to run once at launch. Where the older
+    /// capability symbol is absent, keep the legacy optimistic behaviour and
+    /// let an actual read decide.
+    static var available: Bool {
+        guard getter != nil else { return false }
+        if let canChange { return canChange(displayID) != 0 }
+        return true
+    }
+
+    static var displayID: UInt32 {
+        (NSScreen.screens.first { $0.localizedName.lowercased().contains("built-in") }?
             .deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? CGMainDisplayID()
+    }
+
+    static func level(display: UInt32? = nil) -> Float? {
+        guard let getter else { return nil }
         var value: Float = 0
-        return getter(display, &value) == 0 ? max(0, min(1, value)) : nil
+        return getter(display ?? displayID, &value) == 0 ? max(0, min(1, value)) : nil
+    }
+
+    static func registerForBrightnessChanges() -> Bool {
+        guard let canChange, canChange(displayID) != 0, let register else { return false }
+        return register(displayID, displayID, changeHandler) == 0
+    }
+
+    static func unregisterForBrightnessChanges() {
+        guard let unregister else { return }
+        _ = unregister(displayID, displayID)
     }
 }
 

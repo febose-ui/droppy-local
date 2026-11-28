@@ -174,7 +174,9 @@ struct ConnectivityCommandTile: View {
 /// Brightness is read through the app's existing guarded DisplayServices
 /// reader. There is no public setter, so the tile is a read-only gauge.
 struct BrightnessCommandTile: View {
-    private var level: Float? { BrightnessReader.level() }
+    @ObservedObject private var brightness = BrightnessState.shared
+
+    private var level: Float? { brightness.level }
 
     var body: some View {
         CommandTileFrame(
@@ -203,6 +205,7 @@ struct BrightnessCommandTile: View {
                     .foregroundStyle(DroppyUI.textTertiary)
             }
         }
+        .task { brightness.ensureLoaded() }
     }
 }
 

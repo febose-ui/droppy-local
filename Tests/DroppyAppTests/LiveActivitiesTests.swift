@@ -195,8 +195,8 @@ final class LiveActivitiesTests: XCTestCase {
     }
 
     /// Regression: the Live Activities switch used to gate only the visible
-    /// post while the 4 Hz DisplayServices sample ran forever. The watcher
-    /// itself now starts/stops with the setting.
+    /// post while the DisplayServices sample ran forever. The watcher itself
+    /// now starts/stops with the setting, preferring push notifications over polling.
     func testBrightnessWatcherFollowsItsSettingsSwitch() {
         let defaults = TestDefaults.make().defaults
         defer { TestDefaults.removeAll() }
@@ -209,7 +209,7 @@ final class LiveActivitiesTests: XCTestCase {
 
         defaults.set(false, forKey: LiveActivityKeys.full(LiveActivityKeys.brightness))
         center.updateBrightnessWatcher()
-        XCTAssertFalse(center.brightnessWatcherIsActive, "turning the card off must stop the polling timer")
+        XCTAssertFalse(center.brightnessWatcherIsActive, "turning the card off must stop the watcher")
 
         defaults.set(true, forKey: LiveActivityKeys.full(LiveActivityKeys.brightness))
         center.updateBrightnessWatcher()
