@@ -83,6 +83,12 @@ struct StayAwakeCommandTile: View {
     @ObservedObject var store: DroppyStore
     @ObservedObject private var awake = AwakeService.shared
 
+    private var awakePrimaryText: String {
+        guard awake.isActive else { return L10n.s("Mac may sleep") }
+        guard let end = store.stayAwakeEndsAt else { return L10n.s("Display held on") }
+        return L10n.f("Until %@", end.formatted(date: .omitted, time: .shortened))
+    }
+
     var body: some View {
         CommandTileFrame(
             title: L10n.s("Stay awake"),
@@ -91,18 +97,29 @@ struct StayAwakeCommandTile: View {
         ) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(awake.isActive ? L10n.s("Display held on") : L10n.s("Mac may sleep"))
+                    Text(awakePrimaryText)
                         .font(DroppyUI.font(11, .medium))
                         .foregroundStyle(DroppyUI.text)
                     Text(awake.isActive ? L10n.s("Power assertion active") : L10n.s("No assertion"))
                         .font(DroppyUI.font(9))
                 }
                 Spacer(minLength: 2)
-                Toggle(L10n.s("Stay awake"), isOn: $store.stayAwakeEnabled)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
-                    .tint(store.accentColor)
+                VStack(alignment: .trailing, spacing: 3) {
+                    Toggle(L10n.s("Stay awake"), isOn: $store.stayAwakeEnabled)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                        .tint(store.accentColor)
+                    Menu {
+                        ForEach(StayAwakeDuration.allCases) { duration in
+                            Button(duration.title) { store.stayAwakeDurationMinutes = duration.minutes }
+                        }
+                    } label: {
+                        Text(StayAwakeDuration(minutes: store.stayAwakeDurationMinutes).title)
+                            .font(DroppyUI.font(8, .medium))
+                    }
+                    .menuStyle(.borderlessButton)
+                }
             }
         }
     }

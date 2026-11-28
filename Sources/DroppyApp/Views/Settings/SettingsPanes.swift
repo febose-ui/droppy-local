@@ -56,6 +56,23 @@ struct GeneralPane: View {
                     }
                 }
             }
+            SSection(title: L10n.s("Power")) {
+                SCard {
+                    SRow(title: L10n.s("Stay awake"), subtitle: L10n.s("Keep the display and Mac awake while you work.")) {
+                        SSwitch(isOn: $store.stayAwakeEnabled)
+                    }
+                    SRow(title: L10n.s("Duration"), help: L10n.s("Choose how long Stay Awake keeps running.")) {
+                        Menu {
+                            ForEach(StayAwakeDuration.allCases) { duration in
+                                Button(duration.title) { store.stayAwakeDurationMinutes = duration.minutes }
+                            }
+                        } label: {
+                            Text(StayAwakeDuration(minutes: store.stayAwakeDurationMinutes).title)
+                                .font(.system(size: 13))
+                        }
+                    }
+                }
+            }
             SSection(title: L10n.s("Language")) {
                 SCard {
                     SRow(title: L10n.s("App language"), help: L10n.s("Applies to the island, Settings and menus. Uses your system language by default.")) {

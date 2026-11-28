@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Foundation
 import SwiftUI
 
@@ -46,7 +47,34 @@ final class DroppyStore: ObservableObject {
     @Published var stayAwakeEnabled: Bool {
         didSet {
             defaults.set(stayAwakeEnabled, forKey: "stayAwakeEnabled")
-            AwakeService.shared.setActive(stayAwakeEnabled)
+            if stayAwakeEnabled {
+                stayAwakeEndsAt = StayAwakeDuration(minutes: stayAwakeDurationMinutes).endDate()
+                AwakeService.shared.setActive(true, endsAt: stayAwakeEndsAt)
+            } else {
+                stayAwakeEndsAt = nil
+                AwakeService.shared.setActive(false)
+            }
+        }
+    }
+    /// Minutes for an Amphetamine-style timed session; zero means indefinite.
+    @Published var stayAwakeDurationMinutes: Int {
+        didSet {
+            defaults.set(stayAwakeDurationMinutes, forKey: "stayAwakeDurationMinutes")
+            if stayAwakeEnabled {
+                stayAwakeEndsAt = StayAwakeDuration(minutes: stayAwakeDurationMinutes).endDate()
+                AwakeService.shared.setActive(true, endsAt: stayAwakeEndsAt)
+            }
+        }
+    }
+    /// Absolute end of the current timed session. Indefinite sessions have no
+    /// end; persisting the date lets a relaunch resume only the remaining time.
+    @Published private(set) var stayAwakeEndsAt: Date? {
+        didSet {
+            if let stayAwakeEndsAt {
+                defaults.set(stayAwakeEndsAt, forKey: "stayAwakeEndsAt")
+            } else {
+                defaults.removeObject(forKey: "stayAwakeEndsAt")
+            }
         }
     }
     @Published var launchAtLogin: Bool {
@@ -155,6 +183,7 @@ final class DroppyStore: ObservableObject {
     }
 
     private let defaults: UserDefaults
+    private var awakeExpiryCancellable: AnyCancellable?
 
     var accentColor: Color { DroppyPalette.color(accentHex) }
 
@@ -166,6 +195,8 @@ final class DroppyStore: ObservableObject {
         showPinnedNote = defaults.object(forKey: "showPinnedNote") as? Bool ?? true
         hoverToExpand = defaults.object(forKey: "hoverToExpand") as? Bool ?? true
         stayAwakeEnabled = defaults.object(forKey: "stayAwakeEnabled") as? Bool ?? false
+        stayAwakeDurationMinutes = defaults.object(forKey: "stayAwakeDurationMinutes") as? Int ?? 0
+        stayAwakeEndsAt = defaults.object(forKey: "stayAwakeEndsAt") as? Date
         launchAtLogin = defaults.object(forKey: "launchAtLogin") as? Bool ?? false
         pinnedNoteID = defaults.string(forKey: "pinnedNoteID").flatMap(UUID.init(uuidString:))
         completedHomework = Set(defaults.stringArray(forKey: "homeworkDone.v1") ?? [])
@@ -191,8 +222,26 @@ final class DroppyStore: ObservableObject {
         }
 
         if stayAwakeEnabled {
-            AwakeService.shared.setActive(true)
+            let duration = StayAwakeDuration(minutes: stayAwakeDurationMinutes)
+            if duration.minutes > 0, let end = stayAwakeEndsAt, end <= Date() {
+                stayAwakeEnabled = false
+            } else {
+                if duration.minutes > 0, stayAwakeEndsAt == nil {
+                    stayAwakeEndsAt = duration.endDate()
+                }
+                if duration.minutes == 0, stayAwakeEndsAt != nil {
+                    stayAwakeEndsAt = nil
+                }
+                AwakeService.shared.setActive(true, endsAt: stayAwakeEndsAt)
+            }
         }
+        awakeExpiryCancellable = AwakeService.shared.$automaticExpiryCount
+            .dropFirst()
+            .sink { [weak self] _ in
+                // `automaticExpiryCount` is only published inside AwakeService's
+                // MainActor expiry path, so this emission is already isolated.
+                MainActor.assumeIsolated { self?.stayAwakeEnabled = false }
+            }
         // The system's login-item list is the truth: the user can remove Droppy
         // in System Settings, and the stored flag would otherwise disagree.
         let loginService = LaunchAtLoginService.shared
