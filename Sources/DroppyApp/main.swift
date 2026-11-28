@@ -40,7 +40,7 @@ MainActor.assumeIsolated {
     if SnapshotRenderer.runIfRequested() {
         exit(0)
     }
-    if SettingsReview.runIfRequested() || NotesKeyReview.runIfRequested() || ShelfReview.runIfRequested() || BasketReview.runIfRequested() || IslandReview.runIfRequested() {
+    if CommandCenterPerfReview.runIfRequested() || SettingsReview.runIfRequested() || NotesKeyReview.runIfRequested() || ShelfReview.runIfRequested() || BasketReview.runIfRequested() || IslandReview.runIfRequested() {
         exit(0)
     }
 
