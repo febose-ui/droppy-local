@@ -10,6 +10,7 @@ final class MainRunLoopMonitor {
     private let log = OSLog(subsystem: AppIdentity.bundleID, category: "MainRunLoop")
     private var observer: CFRunLoopObserver?
     private var began: TimeInterval?
+    private var beganWallClock: TimeInterval?
     let threshold: TimeInterval
     private let onStall: (TimeInterval) -> Void
 
@@ -22,9 +23,18 @@ final class MainRunLoopMonitor {
         self.onStall = onStall
     }
 
+    nonisolated static func stallValidationFields(duration: TimeInterval, began: TimeInterval, ended: TimeInterval) -> [String: String] {
+        [
+            "durationMilliseconds": String(duration * 1000),
+            "began": String(began),
+            "ended": String(ended),
+        ]
+    }
+
     func start() {
         guard observer == nil else { return }
         began = ProcessInfo.processInfo.systemUptime
+        beganWallClock = Date().timeIntervalSince1970
         let activities = CFRunLoopActivity.afterWaiting.rawValue | CFRunLoopActivity.beforeWaiting.rawValue
         observer = CFRunLoopObserverCreateWithHandler(nil, activities, true, 0) { [weak self] _, activity in
             onMain { self?.observed(activity) }
@@ -39,15 +49,27 @@ final class MainRunLoopMonitor {
         if let observer { CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .commonModes) }
         observer = nil
         began = nil
+        beganWallClock = nil
     }
 
     private func observed(_ activity: CFRunLoopActivity) {
         let now = ProcessInfo.processInfo.systemUptime
-        if activity == .afterWaiting { began = now; return }
-        guard let began else { return }
+        let wallNow = Date().timeIntervalSince1970
+        if activity == .afterWaiting {
+            began = now
+            beganWallClock = wallNow
+            return
+        }
+        guard let began, let beganWallClock else { return }
         self.began = nil
+        self.beganWallClock = nil
         let elapsed = now - began
         if elapsed >= threshold {
+            ValidationRecorder.event("main-run-loop-turn", fields: Self.stallValidationFields(
+                duration: elapsed,
+                began: beganWallClock,
+                ended: wallNow
+            ))
             os_signpost(.event, log: log, name: "Main thread stall", "%.1f ms", elapsed * 1000)
             onStall(elapsed)
         }
