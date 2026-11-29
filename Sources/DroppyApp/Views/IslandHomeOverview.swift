@@ -523,9 +523,28 @@ struct HomeAgenda: View {
                 CapsText(L10n.s("Later today"), tint: DroppyUI.textTertiary, size: 9.5)
                     .padding(.bottom, 2)
                 if left.isEmpty {
-                    Text(L10n.s("Nothing else on today"))
-                        .font(DroppyUI.font(11))
-                        .foregroundStyle(DroppyUI.textSecondary)
+                    // Fill the fixed-height area with a quiet empty state. Before
+                    // this, one small line sat at the top and left the rest of Home
+                    // reading as an accidental black void.
+                    HStack(spacing: 8) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(DroppyUI.mint.opacity(0.85))
+                            .accessibilityHidden(true)
+                        Text(L10n.s("Nothing else on today"))
+                            .font(DroppyUI.font(11, .medium))
+                            .foregroundStyle(DroppyUI.textSecondary)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.055), lineWidth: 1)
+                    }
                 } else {
                     ForEach(left.prefix(3)) { entry in
                         HStack(spacing: DroppyUI.Space.s + 2) {
@@ -548,7 +567,7 @@ struct HomeAgenda: View {
                     }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .padding(.top, 2)
         }
     }
