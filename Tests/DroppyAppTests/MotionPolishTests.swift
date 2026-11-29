@@ -117,6 +117,19 @@ final class MotionPolishTests: XCTestCase {
         XCTAssertEqual(isolated.size, frame.size)
     }
 
+    func testFontGlyphPrewarmStaysOnABackgroundThread() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let source = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Design/DroppyDesign.swift"))
+        XCTAssertTrue(source.contains("DispatchQueue.global(qos: .userInitiated).async"),
+                      "font metadata warm-up must not join the first launch run-loop turn")
+        XCTAssertTrue(source.contains("CTLineDraw"),
+                      "registration alone does not warm the glyph-drawing metadata path")
+        DroppyFonts.prewarmRendering()
+    }
+
     func testMenuAndStatusItemConstructionIsDeferredPastFirstFrame() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
