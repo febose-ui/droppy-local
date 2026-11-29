@@ -87,6 +87,15 @@ enum HomeworkBoard {
         pending.filter { $0.start < now }.count
     }
 
+    /// The page header's small subtitle. When overdue work is present the red
+    /// trailing pill already carries that count, so repeating it plus the done
+    /// count crowds the fixed-width header into an unreadable truncation.
+    static func headerSubtitle(pending: Int, overdue: Int, done: Int) -> String {
+        var parts = [L10n.f("%lld to do", pending)]
+        if overdue == 0 { parts.append(L10n.f("%lld done", done)) }
+        return parts.joined(separator: " \u{00B7} ")
+    }
+
     /// Pending work still to come before the end of tomorrow. Overdue work is
     /// left out: it is counted as overdue, never as "due soon".
     static func dueSoonCount(_ pending: [CalendarEntry], now: Date, calendar: Calendar = .current) -> Int {

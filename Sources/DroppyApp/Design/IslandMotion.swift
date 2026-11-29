@@ -50,19 +50,21 @@ enum IslandMotion {
             )
     }
 
-    /// Menu presentation timing in seconds for AppKit frame/alpha animation.
+    /// Menu presentation timing in seconds. The floating player still uses it
+    /// for AppKit frame animation; the menu popup uses the SwiftUI animation
+    /// below so its window never has to resize through the presentation.
     static func menuDuration(reduceMotion: Bool) -> TimeInterval { reduceMotion ? 0.01 : 0.24 }
     static func menuStartScale(reduceMotion: Bool) -> CGFloat { reduceMotion ? 1 : 0.965 }
+    static func menuStartOpacity(reduceMotion: Bool) -> Double { reduceMotion ? 1 : 0 }
 
-    /// A small top-centred shrink for the menu's first frame. Scaling around
-    /// its top edge makes it grow out of the menu bar rather than slide across
-    /// the screen. Pure for tests.
-    static func menuStartFrame(final: NSRect, reduceMotion: Bool) -> NSRect {
-        let scale = menuStartScale(reduceMotion: reduceMotion)
-        guard scale < 1 else { return final }
-        let size = NSSize(width: final.width * scale, height: final.height * scale)
-        return NSRect(x: final.midX - size.width / 2, y: final.maxY - size.height,
-                      width: size.width, height: size.height)
+    /// The menu popup's compositor-scale presentation. Scaling the SwiftUI
+    /// content inside an already final-sized transparent window keeps presentation
+    /// out of the layout path: AppKit does not resize the window and SwiftUI does
+    /// not relayout the whole menu once per animation frame.
+    static func menuPresentationAnimation(reduceMotion: Bool) -> Animation {
+        reduceMotion
+            ? .linear(duration: menuDuration(reduceMotion: true))
+            : .timingCurve(0.18, 0.9, 0.24, 1, duration: menuDuration(reduceMotion: false))
     }
 
 }

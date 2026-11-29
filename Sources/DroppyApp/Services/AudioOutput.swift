@@ -36,6 +36,19 @@ enum AudioOutput {
         await Task.detached(priority: .userInitiated) { (devices(), currentDevice()) }.value
     }
 
+    /// The current output device, read on a utility task. Tooltips and view
+    /// bodies must use this rather than `currentDevice()`: Core Audio property
+    /// reads are synchronous IPC and can occasionally cost many frames.
+    static func currentDeviceOffMain() async -> Device? {
+        await Task.detached(priority: .utility) { currentDevice() }.value
+    }
+
+    /// Switches the default output off the caller's actor for the same reason.
+    @discardableResult
+    static func setDefaultOffMain(_ id: AudioDeviceID) async -> Bool {
+        await Task.detached(priority: .userInitiated) { setDefault(id) }.value
+    }
+
     static func devices() -> [Device] {
         var address = globalAddress(kAudioHardwarePropertyDevices)
         var size: UInt32 = 0
@@ -52,6 +65,17 @@ enum AudioOutput {
         var address = globalAddress(kAudioHardwarePropertyDefaultOutputDevice)
         let size = UInt32(MemoryLayout<AudioDeviceID>.size)
         return AudioObjectSetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, size, &deviceID) == noErr
+    }
+
+    /// A short label for narrow tiles. The menu keeps the full Core Audio
+    /// name; only generic built-in suffixes are elided because they carry no
+    /// distinguishing information there.
+    static func compactName(name: String, transport: UInt32) -> String {
+        if transport == kAudioDeviceTransportTypeBuiltIn, name.hasSuffix(" Speakers") {
+            return String(name.dropLast(" Speakers".count))
+        }
+        if transport == kAudioDeviceTransportTypeBuiltIn, name == "External Headphones" { return "Headphones" }
+        return name
     }
 
     /// The glyph for a device: what it is by name first, then how it connects.

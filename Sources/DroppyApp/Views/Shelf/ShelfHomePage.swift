@@ -185,7 +185,9 @@ struct ShelfHomePage: View {
         Menu {
             ForEach(outputs) { device in
                 Button {
-                    if AudioOutput.setDefault(device.id) { output = device }
+                    Task {
+                        if await AudioOutput.setDefaultOffMain(device.id) { output = device }
+                    }
                 } label: {
                     Label(device.name, systemImage: device.id == output?.id ? "checkmark" : device.symbol)
                 }

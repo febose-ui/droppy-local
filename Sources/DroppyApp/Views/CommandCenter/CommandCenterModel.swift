@@ -18,6 +18,14 @@ enum CommandCenterMetrics {
     static let maximumTileAreaHeight: CGFloat = 196
     static let rowPitch: CGFloat = 72
     static let emptyHeight: CGFloat = 132
+    static let pinnedChromeTopPadding: CGFloat = 2
+    static let pinnedChromeBottomPadding: CGFloat = 4
+    static let pinnedChromeRowHeight: CGFloat = 26
+    static let pinnedChromeRowSpacing: CGFloat = 6
+    /// Height reserved at the top of the scroll viewport for the pinned
+    /// header/page strips. It is content padding, not a safe-area reservation,
+    /// so tiles can travel underneath the strips once the user scrolls.
+    static let pinnedChromeInset: CGFloat = pinnedChromeTopPadding + pinnedChromeBottomPadding + (pinnedChromeRowHeight * 2) + pinnedChromeRowSpacing
 
     static func tileAreaHeight(tileCount: Int, layout: CommandCenterLayout) -> CGFloat {
         guard tileCount > 0 else { return emptyHeight }
@@ -28,6 +36,70 @@ enum CommandCenterMetrics {
         case .focus: rows = 1
         }
         return min(maximumTileAreaHeight, CGFloat(rows) * rowPitch + 2)
+    }
+
+    /// Total scroll viewport height. Subtracting the pinned inset leaves the
+    /// same visible tile height as before the glass overlay, preserving the
+    /// short-page fit from round 2 while letting content pass underneath it.
+    static func boardHeight(tileCount: Int, layout: CommandCenterLayout) -> CGFloat {
+        tileAreaHeight(tileCount: tileCount, layout: layout) + pinnedChromeInset
+    }
+}
+
+/// Progressive opacity curve applied to the scrolling tiles inside the pinned
+/// chrome zone. The system's `.scrollEdgeEffectStyle(.soft)` is a compositor
+/// effect: it does not render into direct view bitmaps, does nothing on the
+/// macOS 14–25 material fallback, and its strength is not ours to tune. This
+/// curve is deterministic instead, so captures and every supported system show
+/// the same thing: tiles dissolve as they travel under the glass, ghosted
+/// enough that pinned labels stay legible yet present enough for the glass to
+/// refract their motion. Locations are fractions of `height`; opacities are
+/// the mask alpha at that point.
+enum CommandCenterScrollFade {
+    static let stops: [(location: CGFloat, opacity: Double)] = [
+        (0.00, 0.00),
+        (0.30, 0.008),
+        (0.55, 0.015),
+        (0.75, 0.03),
+        (0.88, 0.06),
+        (0.94, 0.14),
+        (1.00, 1.00)
+    ]
+
+    /// The fade spans exactly the pinned inset: content is fully opaque by the
+    /// time it exits the canopy, and invisible at the viewport's clipped top
+    /// edge, so no hard-clipped glyph is ever visible.
+    static var height: CGFloat { CommandCenterMetrics.pinnedChromeInset }
+
+    /// Solid chrome hides moving tiles behind an opaque canopy already, so the
+    /// mask (and its compositing pass) is only worth its cost when the chrome
+    /// lets content show through.
+    static func applies(to surface: CommandCenterChromeSurface) -> Bool {
+        surface != .solid
+    }
+}
+
+/// Which pinned chrome surface the board can use. Kept as a pure decision so
+/// the accessibility and older-macOS fallbacks are testable without a window.
+enum CommandCenterChromeSurface: Equatable, Sendable {
+    case nativeGlass
+    case material
+    case solid
+
+    static func choose(glassEnabled: Bool, reduceTransparency: Bool, supportsNativeGlass: Bool) -> CommandCenterChromeSurface {
+        guard glassEnabled, !reduceTransparency else { return .solid }
+        return supportsNativeGlass ? .nativeGlass : .material
+    }
+
+    /// The surface for the system the app is running on.
+    static func current(glassEnabled: Bool, reduceTransparency: Bool) -> CommandCenterChromeSurface {
+        var supportsNativeGlass = false
+        if #available(macOS 26.0, *) { supportsNativeGlass = true }
+        return choose(
+            glassEnabled: glassEnabled,
+            reduceTransparency: reduceTransparency,
+            supportsNativeGlass: supportsNativeGlass
+        )
     }
 }
 
@@ -172,7 +244,7 @@ extension CommandTileID {
         case .output:
             .init(status: .live, label: "Live · system audio devices", isInteractive: true)
         case .screenshot:
-            .init(status: .live, label: "Live · watches the screenshot folder", isInteractive: true)
+            .init(status: .live, label: "Live after opt-in · watches the screenshot folder", isInteractive: true)
         case .launcher:
             .init(status: .live, label: "Posts a Pulse open request", isInteractive: true)
         case .timers:

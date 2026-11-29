@@ -13,6 +13,13 @@ final class HangInstrumentationTests: XCTestCase {
         super.tearDown()
     }
 
+    func testRunLoopTurnValidationFieldsCarryWallClockRange() {
+        let fields = MainRunLoopMonitor.stallValidationFields(duration: 0.125, began: 100.25, ended: 100.375)
+        XCTAssertEqual(fields["began"], "100.25")
+        XCTAssertEqual(fields["ended"], "100.375")
+        XCTAssertEqual(fields["durationMilliseconds"], "125.0")
+    }
+
     func testCaptureKeyIsOptInAndDocumented() {
         XCTAssertEqual(HangCapturePolicy.key, "settings.diagnostics.hangStacks")
         XCTAssertEqual(HangCapturePolicy.logFileName, "hang-stacks.log")

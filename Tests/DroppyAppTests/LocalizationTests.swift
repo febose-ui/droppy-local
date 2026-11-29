@@ -100,6 +100,22 @@ final class LocalizationTests: XCTestCase {
         }
     }
 
+    func testEnglishCatalogEntriesAreSourceKeys() throws {
+        let catalog = try loadCatalog()
+        for (key, entry) in catalog.strings {
+            if let english = entry.localizations["en"]?.stringUnit.value {
+                XCTAssertEqual(english, key, "English source text must remain the catalog key for: \(key)")
+            }
+        }
+    }
+
+    func testEnglishLocaleFastPathCoversRegionalEnglish() {
+        XCTAssertTrue(L10n.isEnglishLocale("en"))
+        XCTAssertTrue(L10n.isEnglishLocale("en-US"))
+        XCTAssertTrue(L10n.isEnglishLocale("en_GB"))
+        XCTAssertFalse(L10n.isEnglishLocale("pt-PT"))
+    }
+
     /// `L10n` resolves the shipped catalog: pt-PT value under override, English
     /// fallback on the key, never blank.
     func testResolverServesCatalogAndFallsBack() throws {
@@ -152,8 +168,10 @@ final class LocalizationTests: XCTestCase {
             let text = try String(contentsOf: file, encoding: .utf8)
             for match in pattern.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
                 guard let range = Range(match.range(at: 1), in: text) else { continue }
-                // Swift's \u{00B7} is the same key as a literal · in the catalog.
+                // Swift escapes are the same key as their runtime characters in
+                // the catalog: \u{00B7} is · and \n is a real newline.
                 var key = String(text[range])
+                key = key.replacingOccurrences(of: "\\n", with: "\n")
                 key = key.replacingOccurrences(of: "\\u{", with: "§")
                 while let start = key.range(of: "§"),
                       let end = key.range(of: "}", range: start.upperBound..<key.endIndex),

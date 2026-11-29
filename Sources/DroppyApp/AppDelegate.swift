@@ -68,6 +68,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private let agentMenuBarItem = AgentMenuBarItem()
 
+    /// The first busy turn already lays out the island. Menu construction and
+    /// status-item insertion are useful only after that first frame; keeping
+    /// them out of the launch path slices one long startup turn into small ones.
+    nonisolated static let deferredMenuAndStatusDelay: TimeInterval = 0.05
+
     /// In /Applications or ~/Applications, not a build folder.
     static func isInstalledCopy(_ url: URL) -> Bool {
         let folder = url.deletingLastPathComponent().standardizedFileURL.path
@@ -107,17 +112,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // defaults domain) before any view draws.
         L10n.applyOverride(UserDefaults.droppy.string(forKey: SettingsKey.language))
         let startupBegan = ProcessInfo.processInfo.systemUptime
-        let menuBegan = startupBegan
-        setupMainMenu()
-        ValidationRecorder.event("startup-menu-ready", fields: ["milliseconds": String((ProcessInfo.processInfo.systemUptime - menuBegan) * 1000)])
+        var phaseBegan = startupBegan
+        func startupPhase(_ name: String) {
+            let now = ProcessInfo.processInfo.systemUptime
+            ValidationRecorder.event("startup-phase", fields: [
+                "phase": name,
+                "milliseconds": String((now - phaseBegan) * 1000),
+            ])
+            phaseBegan = now
+        }
+        scheduleDeferredMenuAndStatusItem()
+        startupPhase("menu-status-scheduled")
         setupPanels()
+        startupPhase("panels")
         // The agents show on the pill and in the menu bar, so they are read
         // for the whole app, not only while their page is open.
         agentMenuBarItem.onOpenAgents = { [weak self] in self?.openAgents() }
-        if !AppRuntime.isIsolated { setupStatusItem() }
         agentMenuBarItem.onOpenDroppyMenu = { [weak self] in self?.statusItemClicked() }
         agentMenuBarItem.onOpenSettings = { [weak self] in self?.openSettings() }
-        agentMenuBarItem.start(hostItem: statusItem)
+        startupPhase("agent-menu-callbacks")
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(screensChanged),
@@ -155,10 +168,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Debug-only, cross-process open trigger. In a normal or isolated launch
         // this is a no-op; see OpenLatencyProbe for the gate.
         installOpenProbe()
+        startupPhase("observers-probe")
         setupHotkeys()
+        startupPhase("hotkeys")
         startDisplaySync()
         showIntroIfNeeded()
+        startupPhase("display-intro")
         applySettings()
+        startupPhase("apply-settings")
         settingsObserver = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -170,10 +187,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppRuntime.recordReviewReady(frames: notchPanels.map(\.frame), startupMilliseconds: (ProcessInfo.processInfo.systemUptime - startupBegan) * 1000)
         ValidationRecorder.event("startup-ready", fields: ["milliseconds": String((ProcessInfo.processInfo.systemUptime - startupBegan) * 1000)])
         scheduleDeferredStartupServices()
+        startupPhase("deferred-scheduled")
         // Review only: opens the shelf and holds it open for a capture.
         if ProcessInfo.processInfo.environment["DROPPY_OPEN_SHELF"] != nil, let panel = activeNotchPanel {
             panel.island.lastInteraction = .distantFuture
             panel.setExpanded(true)
+        }
+    }
+
+    private func scheduleDeferredMenuAndStatusItem() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.deferredMenuAndStatusDelay) { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                var phaseBegan = ProcessInfo.processInfo.systemUptime
+                self.setupMainMenu()
+                ValidationRecorder.event("deferred-startup-phase", fields: [
+                    "phase": "main-menu",
+                    "milliseconds": String((ProcessInfo.processInfo.systemUptime - phaseBegan) * 1000),
+                ])
+                phaseBegan = ProcessInfo.processInfo.systemUptime
+                if !AppRuntime.isIsolated { self.setupStatusItem() }
+                self.agentMenuBarItem.start(hostItem: self.statusItem)
+                ValidationRecorder.event("deferred-startup-phase", fields: [
+                    "phase": "status-item",
+                    "milliseconds": String((ProcessInfo.processInfo.systemUptime - phaseBegan) * 1000),
+                ])
+            }
         }
     }
 
@@ -184,6 +223,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func startDeferredStartupServices() async {
+        var phaseBegan = ProcessInfo.processInfo.systemUptime
+        func deferredPhase(_ name: String) {
+            let now = ProcessInfo.processInfo.systemUptime
+            ValidationRecorder.event("deferred-startup-phase", fields: [
+                "phase": name,
+                "milliseconds": String((now - phaseBegan) * 1000),
+            ])
+            phaseBegan = now
+        }
         AgentMonitor.shared.startBackgroundPolling()
         // bin/agent-hook talks to the notch here: approvals for the Agents page.
         // Hooked sessions are kept as laps in ~/.notchagent/data.db again (no
@@ -201,17 +249,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NoteReminders.shared.openNotes = { [weak self] in self?.activeNotchPanel?.open(at: .page(.notes)) }
             NoteReminders.shared.start(store: store)
         }
+        deferredPhase("agents")
         LyricsService.shared.start()
         await Task.yield()
+        deferredPhase("lyrics")
         basket = BasketController()
+        await Task.yield()
+        deferredPhase("basket-controller")
         LiveActivityCenter.shared.start()
         await Task.yield()
+        deferredPhase("basket-live-activity")
         // Meetings only watches public window titles; it requests no permission.
         CallMonitor.shared.start()
         // All parity droplets are local; their enable keys decide what starts.
         await Task.yield()
+        deferredPhase("call-monitor")
         DropletRegistry.shared.startAll()
         DropletsParityB.startAll()
+        deferredPhase("droplets")
         // Finder's "Send to Droppy Local Basket" service and the opt-in local
         // MCP server. The server is off by default and every write asks here.
         NSRegisterServicesProvider(DroppyServiceProvider(), DroppyServiceProvider.portName)
@@ -224,6 +279,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         await Task.yield()
+        deferredPhase("services-provider")
         MCPServer.shared.startIfEnabled()
         // A client driving the app over pipes opts in once, at launch:
         // `--mcp-stdio` or `DROPPY_MCP_STDIO=1`. The flag itself is the opt-in,
@@ -232,12 +288,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                     environment: ProcessInfo.processInfo.environment) {
             MCPServer.shared.startStdioSession()
         }
+        deferredPhase("mcp")
         // Pulse is opt-in: start() only registers its global key when the owner
         // has turned it on in Settings. It never prompts for Accessibility.
         await Task.yield()
         LauncherCenter.shared.start()
         basket?.applySettings()
         if !AppRuntime.isIsolated { WhatsNewWindowController.shared.showIfNeeded() }
+        deferredPhase("launcher-settings")
     }
 
     /// Pushes the Settings window's choices onto the live app.
@@ -248,6 +306,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotchCover.shared.apply()
         ClipboardSync.shared.apply()
         LyricsService.shared.settingsChanged()
+        ScreenshotMonitorService.shared.applySettings()
         TrackedFolders.shared.applySettings()
         ShortcutCenter.shared.reloadIfChanged()
         applyClipboardStatusItem()
@@ -447,22 +506,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// One island per display, rebuilt when displays are added or removed.
     private func setupNotchPanels() {
+        var phaseBegan = ProcessInfo.processInfo.systemUptime
+        func panelPhase(_ name: String) {
+            guard ValidationRecorder.isEnabled else { return }
+            let now = ProcessInfo.processInfo.systemUptime
+            ValidationRecorder.event("panel-startup-phase", fields: [
+                "phase": name,
+                "milliseconds": String((now - phaseBegan) * 1000),
+            ])
+            phaseBegan = now
+        }
         for panel in notchPanels {
             panel.orderOut(nil)
             panel.close()
         }
         notchPanels = IslandDisplays.screens().map { NotchPanel(store: store, screen: $0) }
+        panelPhase("notch-panel-init")
         panelChoice = IslandDisplays.choice
         notchPanels.forEach { $0.applySettings() }
+        panelPhase("notch-apply-settings")
         panelLayout = DisplayLayout.current()
         displaySummary.count = NSScreen.screens.count
+        panelPhase("display-layout")
     }
 
     private func setupPanels() {
+        var phaseBegan = ProcessInfo.processInfo.systemUptime
+        func panelPhase(_ name: String) {
+            guard ValidationRecorder.isEnabled else { return }
+            let now = ProcessInfo.processInfo.systemUptime
+            ValidationRecorder.event("panel-startup-phase", fields: [
+                "phase": name,
+                "milliseconds": String((now - phaseBegan) * 1000),
+            ])
+            phaseBegan = now
+        }
         setupNotchPanels()
+        panelPhase("notch-panels-total")
         floatingPlayerPanel = FloatingPlayerPanel()
+        panelPhase("floating-player")
 
-        let panel = LazyContentPanel(
+        let panel = CommandCenterMenuPanel(
             contentRect: NSRect(x: 0, y: 0, width: 360, height: 510),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
@@ -494,6 +578,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )) }
         menuPanel = panel
+        panelPhase("menu-panel")
     }
 
     private func setupStatusItem() {
@@ -629,16 +714,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let x = min(max(buttonRect.midX - size.width / 2, screen.visibleFrame.minX + 10), screen.visibleFrame.maxX - size.width - 10)
         let y = max(screen.visibleFrame.minY + 10, buttonRect.minY - size.height - 8)
         let finalFrame = NSRect(origin: NSPoint(x: x, y: y), size: size)
-        let reduceMotion = IslandMotion.systemReduceMotion
-        menuPanel.alphaValue = reduceMotion ? 1 : 0
-        menuPanel.setFrame(IslandMotion.menuStartFrame(final: finalFrame, reduceMotion: reduceMotion), display: true)
+        // The window is final-sized before it appears. MenuBarPopupView scales
+        // and fades its SwiftUI content inside it, so presentation never forces
+        // a full-window layout pass on every frame the way the old animated
+        // window resize did.
+        menuPanel.alphaValue = 1
+        menuPanel.setFrame(finalFrame, display: false)
         menuPanel.makeKeyAndOrderFront(nil)
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = IslandMotion.menuDuration(reduceMotion: reduceMotion)
-            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.18, 0.9, 0.24, 1)
-            menuPanel.animator().setFrame(finalFrame, display: true)
-            menuPanel.animator().alphaValue = 1
-        }
 
         if menuOutsideMonitor == nil {
             menuOutsideMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in

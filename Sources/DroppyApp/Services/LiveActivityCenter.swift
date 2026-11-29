@@ -3,6 +3,68 @@ import Combine
 import CoreAudio
 import Network
 
+/// One consistent read of the audio hardware the Live Activities watcher
+/// cares about. Core Audio property access is synchronous IPC, so these are
+/// plain nonisolated functions which the main-actor center only calls inside
+/// detached work.
+struct LiveAudioSnapshot: Sendable {
+    var outputID: AudioObjectID
+    var outputName: String?
+    var outputIsBluetooth: Bool
+    var outputVolume: Float?
+    var inputID: AudioObjectID
+    var inputIsRunning: Bool
+}
+
+enum LiveAudioHardware {
+    static let volumeSelector: AudioObjectPropertySelector = 0x766D_7663 /* 'vmvc', virtual main volume */
+
+    static func snapshot() -> LiveAudioSnapshot {
+        let output = AudioOutput.currentDevice()
+        let outputID = output?.id ?? AudioObjectID(kAudioObjectUnknown)
+        let inputID = defaultInputDevice()
+        return LiveAudioSnapshot(
+            outputID: outputID,
+            outputName: output?.name,
+            outputIsBluetooth: output.map {
+                $0.transport == kAudioDeviceTransportTypeBluetooth || $0.transport == kAudioDeviceTransportTypeBluetoothLE
+            } ?? false,
+            outputVolume: volume(of: outputID),
+            inputID: inputID,
+            inputIsRunning: inputID == AudioObjectID(kAudioObjectUnknown) ? false : isRunning(inputID)
+        )
+    }
+
+    static func volume(of device: AudioObjectID) -> Float? {
+        var value: Float32 = 0
+        var size = UInt32(MemoryLayout<Float32>.size)
+        var property = address(volumeSelector, scope: kAudioDevicePropertyScopeOutput)
+        guard AudioObjectGetPropertyData(device, &property, 0, nil, &size, &value) == noErr else { return nil }
+        return value
+    }
+
+    static func isRunning(_ device: AudioObjectID) -> Bool {
+        var running: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        var property = address(kAudioDevicePropertyDeviceIsRunningSomewhere)
+        AudioObjectGetPropertyData(device, &property, 0, nil, &size, &running)
+        return running != 0
+    }
+
+    private static func defaultInputDevice() -> AudioObjectID {
+        var device = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        var property = address(kAudioHardwarePropertyDefaultInputDevice)
+        AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &property, 0, nil, &size, &device)
+        return device
+    }
+
+    private static func address(_ selector: AudioObjectPropertySelector,
+                                scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> AudioObjectPropertyAddress {
+        AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+    }
+}
+
 /// Short-lived messages shown on the closed notch. Everything here comes from
 /// public system APIs, so nothing needs a permission the app doesn't have.
 @MainActor
@@ -50,6 +112,10 @@ final class LiveActivityCenter: ObservableObject {
     private let inputWatch = AudioDeviceWatch()
     private var lastVolume: Float?
     private var micRunning = false
+    private var audioSnapshotGeneration: UInt64 = 0
+    private var audioAnnouncementPending = false
+    private var volumeReadGeneration: UInt64 = 0
+    private var micReadGeneration: UInt64 = 0
     private var isStarted = false
 
     // New opt-in readers. Each one is started only while its key is on and is
@@ -76,42 +142,69 @@ final class LiveActivityCenter: ObservableObject {
         // Remember the launch value so a key already on never triggers a
         // permission prompt; only a user switching it on later does.
         wifiKeyWasOn = LiveActivitySettings.enabled(LiveActivityKeys.wifiName, defaults: defaults)
+        var began = ProcessInfo.processInfo.systemUptime
+        func phase(_ name: String) {
+            guard ValidationRecorder.isEnabled else { return }
+            let now = ProcessInfo.processInfo.systemUptime
+            ValidationRecorder.event("live-activity-start-phase", fields: ["phase": name, "milliseconds": String((now - began) * 1000)])
+            began = now
+        }
         watchNetwork()
+        phase("network")
         watchCapsLock()
+        phase("caps-lock")
         watchDrives()
+        phase("drives")
         watchAudio()
+        phase("audio")
         updateBrightnessWatcher()
+        phase("brightness")
         updateDownloadWatcher()
+        phase("downloads")
         updateBluetoothWatcher()
+        phase("bluetooth")
         updateRecordingWatcher()
+        phase("recording")
         updateWifiWatcher()
+        phase("wifi")
     }
 
     // MARK: Brightness
 
     private var brightnessTicker: Timer?
+    private var brightnessEventsRegistered = false
     private var lastBrightness: Float?
-    /// Tests can force the availability side; production reads the real symbol once here.
+    /// Tests can force the availability side; production derives it without a brightness XPC.
     var brightnessAvailable = BrightnessReader.available
-    var brightnessWatcherIsActive: Bool { brightnessTicker != nil }
+    var brightnessWatcherIsActive: Bool { brightnessEventsRegistered || brightnessTicker != nil }
 
-    /// The built-in display's brightness, read through DisplayServices (no
-    /// public change notification exists, so it's sampled four times a
-    /// second; one cheap call). Without the symbol, nothing is shown. The
-    /// polling itself follows the Live Activities switch: gating only `post`
-    /// would still wake the app 240 times a minute after the user turned it off.
+    /// The built-in display's brightness. macOS has no public change
+    /// notification, but the same DisplayServices framework already used for
+    /// reading exposes a private registration callback. Prefer that push API;
+    /// the old timer remains only as a fallback for systems where registration
+    /// is unavailable. The watcher itself still starts/stops with the Live
+    /// Activities switch.
     func updateBrightnessWatcher() {
         let wanted = brightnessAvailable && LiveActivitySettings.enabled(LiveActivityKeys.brightness, defaults: defaults)
-        if wanted, brightnessTicker == nil {
-            lastBrightness = BrightnessReader.level()
-            let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
-                onMain { self?.brightnessTick() }
+        let active = brightnessEventsRegistered || brightnessTicker != nil
+        if wanted, !active {
+            lastBrightness = nil
+            if BrightnessReader.registerForBrightnessChanges() {
+                brightnessEventsRegistered = true
+            } else {
+                let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
+                    onMain { self?.brightnessTick() }
+                }
+                timer.tolerance = 0.25
+                RunLoop.main.add(timer, forMode: .common)
+                brightnessTicker = timer
             }
-            timer.tolerance = 0.1
-            RunLoop.main.add(timer, forMode: .common)
-            brightnessTicker = timer
-        } else if !wanted, let ticker = brightnessTicker {
-            ticker.invalidate()
+        } else if !wanted, active {
+            if brightnessEventsRegistered {
+                BrightnessReader.unregisterForBrightnessChanges()
+                brightnessEventsRegistered = false
+            }
+            brightnessTicker?.invalidate()
             brightnessTicker = nil
             lastBrightness = nil
         }
@@ -119,6 +212,11 @@ final class LiveActivityCenter: ObservableObject {
 
     private func brightnessTick() {
         guard let level = BrightnessReader.level() else { return }
+        brightnessDidChange(level)
+    }
+
+    fileprivate func brightnessDidChange(_ level: Float) {
+        BrightnessState.shared.noteLevel(level)
         defer { lastBrightness = level }
         guard let last = lastBrightness, abs(level - last) >= 0.01 else { return }
         post("brightness", symbol: level < 0.05 ? "sun.min.fill" : "sun.max.fill", tint: "#FFD60A", title: L10n.s("Brightness"), level: Double(level), duration: 1.4)
@@ -456,89 +554,103 @@ final class LiveActivityCenter: ObservableObject {
     }
 
     private func watchAudio() {
-        let queue = DispatchQueue.main
-        var output = address(kAudioHardwarePropertyDefaultOutputDevice)
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &output, queue) { [weak self] _, _ in
-            onMain { self?.outputChanged(announce: true) }
+        Task.detached(priority: .utility) { [weak self] in
+            let queue = DispatchQueue.main
+            var output = AudioObjectPropertyAddress(
+                mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &output, queue) { [weak self] _, _ in
+                onMain { self?.refreshAudio(announceOutput: true) }
+            }
+            var input = AudioObjectPropertyAddress(
+                mSelector: kAudioHardwarePropertyDefaultInputDevice,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &input, queue) { [weak self] _, _ in
+                onMain { self?.refreshAudio(announceOutput: false) }
+            }
+            await self?.refreshAudio(announceOutput: false)
         }
-        var input = address(kAudioHardwarePropertyDefaultInputDevice)
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &input, queue) { [weak self] _, _ in
-            onMain { self?.inputChanged() }
+    }
+
+    /// Reads the output/input state as one detached snapshot, then applies it
+    /// on the main actor. Core Audio property reads are synchronous IPC: they
+    /// are usually sub-millisecond here, but a measured cold read on this Mac
+    /// once took 73 ms, so they must never sit in startup, view rendering or a
+    /// device-change callback on the main thread.
+    private func refreshAudio(announceOutput: Bool) {
+        audioSnapshotGeneration &+= 1
+        audioAnnouncementPending = audioAnnouncementPending || announceOutput
+        let generation = audioSnapshotGeneration
+        Task { [weak self] in
+            let snapshot = await Task.detached(priority: .utility) { LiveAudioHardware.snapshot() }.value
+            self?.applyAudioSnapshot(snapshot, generation: generation)
         }
-        outputChanged(announce: false)
-        inputChanged()
     }
 
-    private func defaultDevice(_ selector: AudioObjectPropertySelector) -> AudioObjectID {
-        var device = AudioObjectID(kAudioObjectUnknown)
-        var size = UInt32(MemoryLayout<AudioObjectID>.size)
-        var property = address(selector)
-        AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &property, 0, nil, &size, &device)
-        return device
-    }
+    private func applyAudioSnapshot(_ snapshot: LiveAudioSnapshot, generation: UInt64) {
+        guard generation == audioSnapshotGeneration else { return }
+        let shouldAnnounce = audioAnnouncementPending
+        audioAnnouncementPending = false
 
-    private func outputChanged(announce: Bool) {
-        let device = defaultDevice(kAudioHardwarePropertyDefaultOutputDevice)
-        guard device != outputDevice else { return }
-        outputDevice = device
-        lastVolume = volume(of: device)
-        let watched = device
-        outputWatch.watch(device, address(0x766D_7663 /* 'vmvc', virtual main volume */, scope: kAudioDevicePropertyScopeOutput)) { [weak self] _, _ in
-            onMain { self?.volumeChanged(on: watched) }
+        if snapshot.outputID != outputDevice {
+            outputDevice = snapshot.outputID
+            lastVolume = snapshot.outputVolume
+            let watched = snapshot.outputID
+            outputWatch.watch(snapshot.outputID, address(LiveAudioHardware.volumeSelector, scope: kAudioDevicePropertyScopeOutput)) { [weak self] _, _ in
+                onMain { self?.volumeChanged(on: watched) }
+            }
+            if shouldAnnounce, snapshot.outputIsBluetooth {
+                let name = snapshot.outputName ?? L10n.s("Headphones")
+                post("airpods", symbol: name.localizedCaseInsensitiveContains("airpods") ? "airpods" : "headphones", tint: "#FFFFFF", title: name, detail: L10n.s("Connected"))
+            }
         }
-        guard announce, isBluetooth(device) else { return }
-        let name = AudioOutput.currentDeviceName() ?? L10n.s("Headphones")
-        post("airpods", symbol: name.localizedCaseInsensitiveContains("airpods") ? "airpods" : "headphones", tint: "#FFFFFF", title: name, detail: L10n.s("Connected"))
-    }
 
-    private func isBluetooth(_ device: AudioObjectID) -> Bool {
-        var transport: UInt32 = 0
-        var size = UInt32(MemoryLayout<UInt32>.size)
-        var property = address(kAudioDevicePropertyTransportType)
-        AudioObjectGetPropertyData(device, &property, 0, nil, &size, &transport)
-        return transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE
-    }
-
-    private func volume(of device: AudioObjectID) -> Float? {
-        var value: Float32 = 0
-        var size = UInt32(MemoryLayout<Float32>.size)
-        var property = address(0x766D_7663, scope: kAudioDevicePropertyScopeOutput)
-        guard AudioObjectGetPropertyData(device, &property, 0, nil, &size, &value) == noErr else { return nil }
-        return value
+        guard snapshot.inputID != inputDevice, snapshot.inputID != AudioObjectID(kAudioObjectUnknown) else { return }
+        inputDevice = snapshot.inputID
+        micRunning = snapshot.inputIsRunning
+        let watchedInput = snapshot.inputID
+        inputWatch.watch(snapshot.inputID, address(kAudioDevicePropertyDeviceIsRunningSomewhere)) { [weak self] _, _ in
+            onMain { self?.micChanged(on: watchedInput) }
+        }
     }
 
     private func volumeChanged(on device: AudioObjectID) {
-        guard device == outputDevice, let level = volume(of: device), level != lastVolume else { return }
+        guard device == outputDevice else { return }
+        volumeReadGeneration &+= 1
+        let generation = volumeReadGeneration
+        Task { [weak self] in
+            let level = await Task.detached(priority: .utility) { LiveAudioHardware.volume(of: device) }.value
+            self?.applyVolume(level, on: device, generation: generation)
+        }
+    }
+
+    private func applyVolume(_ level: Float?, on device: AudioObjectID, generation: UInt64) {
+        guard generation == volumeReadGeneration, device == outputDevice,
+              let level, level != lastVolume else { return }
         lastVolume = level
         post("volume", symbol: level == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill", tint: "#FFFFFF", title: L10n.s("Volume"), level: Double(level), duration: 1.4)
     }
 
-    private func inputChanged() {
-        let device = defaultDevice(kAudioHardwarePropertyDefaultInputDevice)
-        guard device != inputDevice, device != AudioObjectID(kAudioObjectUnknown) else { return }
-        inputDevice = device
-        micRunning = isRunning(device)
-        let watched = device
-        inputWatch.watch(device, address(kAudioDevicePropertyDeviceIsRunningSomewhere)) { [weak self] _, _ in
-            onMain { self?.micChanged(on: watched) }
+    private func micChanged(on device: AudioObjectID) {
+        guard device == inputDevice else { return }
+        micReadGeneration &+= 1
+        let generation = micReadGeneration
+        Task { [weak self] in
+            let running = await Task.detached(priority: .utility) { LiveAudioHardware.isRunning(device) }.value
+            self?.applyMicRunning(running, on: device, generation: generation)
         }
     }
 
-    private func isRunning(_ device: AudioObjectID) -> Bool {
-        var running: UInt32 = 0
-        var size = UInt32(MemoryLayout<UInt32>.size)
-        var property = address(kAudioDevicePropertyDeviceIsRunningSomewhere)
-        AudioObjectGetPropertyData(device, &property, 0, nil, &size, &running)
-        return running != 0
-    }
-
-    private func micChanged(on device: AudioObjectID) {
-        guard device == inputDevice else { return }
-        let running = isRunning(device)
-        guard running != micRunning else { return }
+    private func applyMicRunning(_ running: Bool, on device: AudioObjectID, generation: UInt64) {
+        guard generation == micReadGeneration, device == inputDevice, running != micRunning else { return }
         micRunning = running
         post("recording", symbol: running ? "mic.fill" : "mic.slash.fill", tint: running ? "#FF9F0A" : "#8E8E93", title: L10n.s("Microphone"), detail: running ? L10n.s("In use") : L10n.s("Off"))
     }
+
 }
 
 /// Whether every island is closed, for messages that only matter then.
@@ -553,24 +665,88 @@ enum NotchFocus {
     }
 }
 
+/// Shared display-brightness value for command tiles. Reading DisplayServices
+/// is a synchronous XPC, so views never perform it in `body`; the one cold
+/// read is detached and later changes arrive through the registered watcher.
+@MainActor
+final class BrightnessState: ObservableObject {
+    static let shared = BrightnessState()
+
+    @Published private(set) var level: Float?
+    private var loadInFlight = false
+
+    func ensureLoaded() {
+        guard level == nil, !loadInFlight else { return }
+        loadInFlight = true
+        let display = BrightnessReader.displayID
+        Task.detached(priority: .utility) {
+            let level = BrightnessReader.level(display: display)
+            await MainActor.run {
+                if self.level == nil { self.level = level }
+                self.loadInFlight = false
+            }
+        }
+    }
+
+    func noteLevel(_ level: Float) {
+        self.level = level
+    }
+}
+
 /// Reads the main built-in display's brightness (0…1) from the private
 /// DisplayServices framework, loaded at run time; nil when unavailable.
 enum BrightnessReader {
     private typealias Getter = @convention(c) (UInt32, UnsafeMutablePointer<Float>) -> Int32
-    private static let getter: Getter? = {
+    private typealias ChangeHandler = @convention(c) (UnsafeMutableRawPointer?, UInt32, UnsafeMutableRawPointer?, UnsafeRawPointer?, UnsafeRawPointer?) -> Void
+    private typealias CanChange = @convention(c) (UInt32) -> Int32
+    private typealias Register = @convention(c) (UInt32, UInt32, ChangeHandler) -> Int32
+    private typealias Unregister = @convention(c) (UInt32, UInt32) -> Int32
+
+    private static func symbol<T>(_ name: String, as type: T.Type) -> T? {
         guard let handle = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY),
-              let symbol = dlsym(handle, "DisplayServicesGetBrightness") else { return nil }
-        return unsafeBitCast(symbol, to: Getter.self)
-    }()
+              let symbol = dlsym(handle, name) else { return nil }
+        return unsafeBitCast(symbol, to: T.self)
+    }
 
-    static var available: Bool { getter != nil && level() != nil }
+    private static let getter: Getter? = symbol("DisplayServicesGetBrightness", as: Getter.self)
+    private static let canChange: CanChange? = symbol("DisplayServicesCanChangeBrightness", as: CanChange.self)
+    private static let register: Register? = symbol("DisplayServicesRegisterForBrightnessChangeNotifications", as: Register.self)
+    private static let unregister: Unregister? = symbol("DisplayServicesUnregisterForBrightnessChangeNotifications", as: Unregister.self)
 
-    static func level() -> Float? {
-        guard let getter else { return nil }
-        let display = (NSScreen.screens.first { $0.localizedName.lowercased().contains("built-in") }?
+    private static let changeHandler: ChangeHandler = { _, display, _, _, _ in
+        guard let level = BrightnessReader.level(display: display) else { return }
+        onMain { LiveActivityCenter.shared.brightnessDidChange(level) }
+    }
+
+    /// Capability only: unlike a brightness read, this must not make the
+    /// CoreBrightness XPC that used to run once at launch. Where the older
+    /// capability symbol is absent, keep the legacy optimistic behaviour and
+    /// let an actual read decide.
+    static var available: Bool {
+        guard getter != nil else { return false }
+        if let canChange { return canChange(displayID) != 0 }
+        return true
+    }
+
+    static var displayID: UInt32 {
+        (NSScreen.screens.first { $0.localizedName.lowercased().contains("built-in") }?
             .deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? CGMainDisplayID()
+    }
+
+    static func level(display: UInt32? = nil) -> Float? {
+        guard let getter else { return nil }
         var value: Float = 0
-        return getter(display, &value) == 0 ? max(0, min(1, value)) : nil
+        return getter(display ?? displayID, &value) == 0 ? max(0, min(1, value)) : nil
+    }
+
+    static func registerForBrightnessChanges() -> Bool {
+        guard let canChange, canChange(displayID) != 0, let register else { return false }
+        return register(displayID, displayID, changeHandler) == 0
+    }
+
+    static func unregisterForBrightnessChanges() {
+        guard let unregister else { return }
+        _ = unregister(displayID, displayID)
     }
 }
 

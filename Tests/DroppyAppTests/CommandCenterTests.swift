@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import XCTest
 @testable import DroppyApp
@@ -216,6 +217,13 @@ final class CommandCenterTests: XCTestCase {
         }
     }
 
+    func testBrightnessStateCachesEventValuesForTheTile() {
+        let state = BrightnessState()
+        XCTAssertNil(state.level)
+        state.noteLevel(0.42)
+        XCTAssertEqual(state.level, Float(0.42))
+    }
+
     func testLaunchNotificationNameIsStable() {
         XCTAssertEqual(Notification.Name.droppyCommandCenterLaunch.rawValue, "droppy.commandCenter.launch")
     }
@@ -229,5 +237,351 @@ final class CommandCenterTests: XCTestCase {
         XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 2, layout: .list), 146)
         XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .list), 196)
         XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 8, layout: .focus), 74)
+    }
+
+    func testPinnedChromeInsetPreservesTheVisibleTileArea() {
+        for layout in CommandCenterLayout.allCases {
+            for count in [0, 1, 2, 3, 8] {
+                XCTAssertEqual(
+                    CommandCenterMetrics.boardHeight(tileCount: count, layout: layout)
+                        - CommandCenterMetrics.pinnedChromeInset,
+                    CommandCenterMetrics.tileAreaHeight(tileCount: count, layout: layout),
+                    "the glass header is overlay content padding, never extra tile clipping"
+                )
+            }
+        }
+        XCTAssertEqual(CommandCenterMetrics.pinnedChromeInset, 64)
+        XCTAssertEqual(
+            CommandCenterMetrics.pinnedChromeTopPadding
+                + CommandCenterMetrics.pinnedChromeBottomPadding
+                + (CommandCenterMetrics.pinnedChromeRowHeight * 2)
+                + CommandCenterMetrics.pinnedChromeRowSpacing,
+            CommandCenterMetrics.pinnedChromeInset,
+            "the fixed chrome rows and padding must exactly fill the scroll inset"
+        )
+    }
+
+    func testScrollingTilesUseNarrowServiceSubscriptions() throws {
+        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        var tilesSource = ""
+        var boardSource = ""
+        for _ in 0..<6 {
+            let tilesCandidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterTiles.swift")
+            let boardCandidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterBoard.swift")
+            if FileManager.default.fileExists(atPath: tilesCandidate.path),
+               FileManager.default.fileExists(atPath: boardCandidate.path) {
+                tilesSource = try String(contentsOf: tilesCandidate, encoding: .utf8)
+                boardSource = try String(contentsOf: boardCandidate, encoding: .utf8)
+                break
+            }
+            directory = directory.deletingLastPathComponent()
+        }
+        XCTAssertFalse(tilesSource.isEmpty, "command tile source not found above \(#filePath)")
+        XCTAssertFalse(boardSource.isEmpty, "command board source not found above \(#filePath)")
+
+        XCTAssertFalse(tilesSource.contains("@ObservedObject private var player = NowPlayingService.shared"))
+        XCTAssertFalse(tilesSource.contains("@ObservedObject private var stats = SystemStatsService.shared"))
+        XCTAssertFalse(tilesSource.contains("@ObservedObject private var monitor = ScreenshotMonitorService.shared"))
+        XCTAssertFalse(tilesSource.contains("@ObservedObject private var service = TimerDropletService.shared"))
+        XCTAssertTrue(tilesSource.contains("$trackName.removeDuplicates"))
+        XCTAssertTrue(tilesSource.contains("$networkName.removeDuplicates"))
+        XCTAssertTrue(tilesSource.contains("$remaining"))
+
+        XCTAssertTrue(
+            boardSource.contains("canopyHitShield"),
+            "dissolved tiles parked under the canopy must not be clickable through the chrome's dead zones"
+        )
+        for leaked in ["perfScroll", "PerfScroller", "DROPPY_COMMAND_CENTER", "NSApp.terminate"] {
+            XCTAssertFalse(
+                boardSource.contains(leaked),
+                "fixture plumbing (\(leaked)) must live in the perf fixture entry point, not the production board"
+            )
+        }
+        XCTAssertFalse(
+            boardSource.contains("ScrollViewReader"),
+            "scroll anchor bookkeeping is gone entirely: the fixture drives the backing scroll view directly because scrollTo animations complete almost immediately on macOS"
+        )
+    }
+
+    /// Regression: the canopy dead-zone shield must keep absorbing clicks that
+    /// would otherwise reach invisible tiles, but it must not make scrolling
+    /// feel dead over the pinned header. The original scroll event is forwarded
+    /// to the underlying scroll view, so native momentum and rubber-banding are
+    /// preserved instead of reimplemented.
+    func testCanopyShieldHitsButForwardsOriginalScrollEvents() throws {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 300, height: 200),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 200))
+        window.contentView = root
+
+        let scrollView = NSScrollView(frame: root.bounds)
+        scrollView.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 600))
+        root.addSubview(scrollView)
+
+        let shield = CommandCenterCanopyHitShieldView(frame: NSRect(x: 0, y: 120, width: 300, height: 80))
+        root.addSubview(shield)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+
+        XCTAssertTrue(shield.hitTest(NSPoint(x: 30, y: 130)) === shield,
+                      "the shield still absorbs dead-zone clicks instead of letting them reach ghosted tiles")
+        XCTAssertNil(shield.hitTest(NSPoint(x: 30, y: 20)),
+                     "the shield must not block the uncovered tile area")
+
+        guard let cgEvent = CGEvent(
+            scrollWheelEvent2Source: nil,
+            units: .pixel,
+            wheelCount: 1,
+            wheel1: 40,
+            wheel2: 0,
+            wheel3: 0
+        ), let event = NSEvent(cgEvent: cgEvent) else {
+            XCTFail("could not construct an unposted scroll-wheel event object")
+            return
+        }
+        shield.scrollWheel(with: event)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+
+        XCTAssertGreaterThan(scrollView.contentView.bounds.origin.y, 0,
+                             "the shield forwards the scroll event to the real scroll view underneath")
+    }
+
+    /// Regression: the canopy controls are siblings of the tile scroll view,
+    /// so ordinary responder routing makes even scrolls over buttons dead. The
+    /// menu panel therefore routes scrolls by canopy geometry before normal
+    /// hit-testing; clicks are unchanged and still hit the controls/shield.
+    func testMenuPanelRoutesCanopyScrollsWithoutWeakeningClicks() throws {
+        let panel = CommandCenterMenuPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 300, height: 200),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 200))
+        panel.contentView = root
+
+        let scrollView = NSScrollView(frame: root.bounds)
+        scrollView.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 600))
+        root.addSubview(scrollView)
+
+        let shield = CommandCenterCanopyHitShieldView(frame: NSRect(x: 0, y: 120, width: 300, height: 80))
+        root.addSubview(shield)
+        let control = NSButton(frame: NSRect(x: 100, y: 130, width: 90, height: 30))
+        control.title = "Pager"
+        root.addSubview(control)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+
+        guard let cgEvent = CGEvent(
+            scrollWheelEvent2Source: nil,
+            units: .pixel,
+            wheelCount: 1,
+            wheel1: 40,
+            wheel2: 0,
+            wheel3: 0
+        ), let event = NSEvent(cgEvent: cgEvent) else {
+            XCTFail("could not construct an unposted scroll-wheel event object")
+            return
+        }
+
+        XCTAssertTrue(panel.forwardCanopyScroll(event, at: NSPoint(x: 120, y: 140)),
+                      "a scroll whose point is over canopy chrome/control geometry should be accepted")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertGreaterThan(scrollView.contentView.bounds.origin.y, 0,
+                             "panel-level routing reaches the real tile scroll view even where a control would otherwise be the hit view")
+
+        scrollView.contentView.scroll(to: .zero)
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+
+        // Exercise the real `sendEvent` path with a synthetic windowless event.
+        // CoreGraphics uses top-left screen coordinates; the nil-window NSEvent
+        // exposes bottom-left screen coordinates, which the panel converts into
+        // its own coordinate space before applying canopy geometry.
+        guard let primaryHeight = NSScreen.screens.first?.frame.height,
+              let routedCGEvent = CGEvent(
+                  scrollWheelEvent2Source: nil,
+                  units: .pixel,
+                  wheelCount: 1,
+                  wheel1: 40,
+                  wheel2: 0,
+                  wheel3: 0
+              ) else {
+            XCTFail("could not construct a windowless panel-routed scroll event")
+            return
+        }
+        let windowPoint = NSPoint(x: 120, y: 140)
+        let screenPoint = panel.convertToScreen(NSRect(origin: windowPoint, size: .zero)).origin
+        routedCGEvent.location = CGPoint(x: screenPoint.x, y: primaryHeight - screenPoint.y)
+        guard let routedEvent = NSEvent(cgEvent: routedCGEvent) else {
+            XCTFail("could not wrap the routed scroll event")
+            return
+        }
+        panel.sendEvent(routedEvent)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertGreaterThan(scrollView.contentView.bounds.origin.y, 0,
+                             "the real sendEvent path converts screen coordinates and forwards canopy scrolls")
+
+        scrollView.contentView.scroll(to: .zero)
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+        XCTAssertFalse(panel.forwardCanopyScroll(event, at: NSPoint(x: 30, y: 20)),
+                       "scrolls below the canopy must follow ordinary hit-testing in the tile area")
+        XCTAssertEqual(scrollView.contentView.bounds.origin.y, 0, accuracy: 0.001,
+                       "outside-canopy scrolls are not intercepted or swallowed")
+        XCTAssertTrue(shield.hitTest(NSPoint(x: 30, y: 130)) === shield,
+                      "click shielding remains in place underneath the interactive chrome")
+
+        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        var source = ""
+        for _ in 0..<6 {
+            let candidate = directory.appendingPathComponent("Sources/DroppyApp/AppDelegate.swift")
+            if FileManager.default.fileExists(atPath: candidate.path) {
+                source = try String(contentsOf: candidate, encoding: .utf8)
+                break
+            }
+            directory = directory.deletingLastPathComponent()
+        }
+        XCTAssertTrue(source.contains("CommandCenterMenuPanel("),
+                      "the real menu popup must use the canopy-scroll-aware panel")
+    }
+
+    func testOutputTileMenuKeepsCardChrome() throws {
+        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        var source = ""
+        for _ in 0..<6 {
+            let candidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterTiles.swift")
+            if FileManager.default.fileExists(atPath: candidate.path) {
+                source = try String(contentsOf: candidate, encoding: .utf8)
+                break
+            }
+            directory = directory.deletingLastPathComponent()
+        }
+        XCTAssertFalse(source.isEmpty, "command tile source not found above \(#filePath)")
+        guard let start = source.range(of: "struct OutputCommandTile"),
+              let end = source.range(of: "struct ScreenshotCommandTile") else {
+            XCTFail("output tile source not found")
+            return
+        }
+        let outputTile = source[start.lowerBound..<end.lowerBound]
+        XCTAssertFalse(outputTile.contains(".menuStyle(.borderlessButton)"), "borderlessButton flattens the card label on macOS")
+        XCTAssertTrue(outputTile.contains(".menuIndicator(.hidden)"))
+        XCTAssertTrue(outputTile.contains("CommandTileFrame"))
+    }
+
+    func testChromeSurfaceHonoursGlassTransparencyAndOSFallbacks() {
+        XCTAssertEqual(
+            CommandCenterChromeSurface.choose(glassEnabled: true, reduceTransparency: false, supportsNativeGlass: true),
+            .nativeGlass
+        )
+        XCTAssertEqual(
+            CommandCenterChromeSurface.choose(glassEnabled: true, reduceTransparency: false, supportsNativeGlass: false),
+            .material,
+            "older macOS keeps the same layout over .ultraThinMaterial"
+        )
+        XCTAssertEqual(
+            CommandCenterChromeSurface.choose(glassEnabled: true, reduceTransparency: true, supportsNativeGlass: true),
+            .solid,
+            "Reduce Transparency never shows moving tiles through the pinned controls"
+        )
+        XCTAssertEqual(
+            CommandCenterChromeSurface.choose(glassEnabled: false, reduceTransparency: false, supportsNativeGlass: true),
+            .solid,
+            "the user's Liquid glass switch is a real opt-out"
+        )
+    }
+
+    func testCommandCenterGlassPreferenceKeyIsSettingsOwnedAndStable() {
+        XCTAssertEqual(SettingsKey.commandCenterGlass, "settings.commandCenter.glass")
+        XCTAssertTrue(SettingsKey.commandCenterGlass.hasPrefix("settings."), "export/import and hard reset include it")
+    }
+
+    func testScrollFadeCurveIsWellFormedAndKeepsControlsLegible() {
+        let stops = CommandCenterScrollFade.stops
+        XCTAssertGreaterThanOrEqual(stops.count, 3, "the dissolve needs a real curve, not a linear ramp")
+        XCTAssertEqual(stops.first?.location, 0)
+        XCTAssertEqual(stops.first?.opacity, 0, "nothing may render at the viewport's clipped top edge")
+        XCTAssertEqual(stops.last?.location, 1)
+        XCTAssertEqual(stops.last?.opacity, 1, "content must be fully opaque by the time it exits the canopy")
+        for (a, b) in zip(stops, stops.dropFirst()) {
+            XCTAssertLessThan(a.location, b.location, "locations must strictly increase")
+            XCTAssertLessThanOrEqual(a.opacity, b.opacity, "the dissolve never brightens on the way up")
+            XCTAssert((0...1).contains(a.opacity))
+        }
+        for stop in stops where stop.location < 0.88 {
+            XCTAssertLessThanOrEqual(
+                stop.opacity, 0.2,
+                "inside the header/pager rows moving tile content must stay a faint ghost, never legible overlapping text"
+            )
+        }
+        XCTAssertEqual(CommandCenterScrollFade.height, CommandCenterMetrics.pinnedChromeInset)
+    }
+
+    func testScreenshotTileUsesCompactStateHeadline() {
+        XCTAssertEqual(ScreenshotCommandTile.stateHeadline(watchingEnabled: false), L10n.s("Off"))
+        XCTAssertEqual(ScreenshotCommandTile.stateHeadline(watchingEnabled: true), L10n.s("On"))
+        XCTAssertLessThanOrEqual(ScreenshotCommandTile.stateHeadline(watchingEnabled: false).count, 3,
+                                 "the half-width tile has two action controls; the state headline must not truncate")
+        XCTAssertLessThanOrEqual(ScreenshotCommandTile.stateHeadline(watchingEnabled: true).count, 3)
+    }
+
+    func testCommandCenterIconButtonsHaveRealHitTargets() throws {
+        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        var source = ""
+        for _ in 0..<6 {
+            let candidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterTiles.swift")
+            if FileManager.default.fileExists(atPath: candidate.path) {
+                source = try String(contentsOf: candidate, encoding: .utf8)
+                break
+            }
+            directory = directory.deletingLastPathComponent()
+        }
+        XCTAssertFalse(source.isEmpty)
+        guard let meetings = source.range(of: "Image(systemName: \"video\")"),
+              let timer = source.range(of: "TimerDropletService.shared.toggle()") else {
+            XCTFail("command-center icon controls not found")
+            return
+        }
+        XCTAssertTrue(source[meetings.lowerBound..<(source.index(meetings.upperBound, offsetBy: 260, limitedBy: source.endIndex) ?? source.endIndex)].contains(".frame(width: 28, height: 28)"),
+                      "the tiny Meetings glyph must not be the whole click target")
+        XCTAssertTrue(source[timer.lowerBound..<(source.index(timer.upperBound, offsetBy: 330, limitedBy: source.endIndex) ?? source.endIndex)].contains(".frame(width: 28, height: 28)"),
+                      "the timer play/pause glyph must have a real click target")
+    }
+
+    func testScreenshotTileExplainsFolderPermissionBeforeOptIn() {
+        XCTAssertTrue(ScreenshotCommandTile.offDetail.contains("screenshot folder"))
+        XCTAssertTrue(ScreenshotCommandTile.offDetail.contains("permission"))
+        XCTAssertEqual(ScreenshotCommandTile.offDetail.filter { $0 == "\n" }.count, 1,
+                       "the half-width tile explains the prompt in two full-width lines, not a narrow wrapping column")
+        XCTAssertLessThanOrEqual(ScreenshotCommandTile.offDetail.split(separator: "\n").map(\.count).max() ?? 0, 27)
+    }
+
+    func testScrollFadeAppliesOnlyToTranslucentChrome() {
+        XCTAssertTrue(CommandCenterScrollFade.applies(to: .nativeGlass))
+        XCTAssertTrue(CommandCenterScrollFade.applies(to: .material),
+                      "the material fallback on older macOS needs the same legibility guarantee")
+        XCTAssertFalse(CommandCenterScrollFade.applies(to: .solid),
+                       "solid chrome already hides moving tiles; the mask would be pure compositing cost")
+    }
+
+    func testScrollFadeMaskReplacesNonDeterministicSystemEdgeEffect() throws {
+        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        var boardSource = ""
+        for _ in 0..<6 {
+            let candidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterBoard.swift")
+            if FileManager.default.fileExists(atPath: candidate.path) {
+                boardSource = try String(contentsOf: candidate, encoding: .utf8)
+                break
+            }
+            directory = directory.deletingLastPathComponent()
+        }
+        XCTAssertFalse(boardSource.isEmpty, "command board source not found above \(#filePath)")
+        XCTAssertTrue(boardSource.contains("CommandCenterScrollFadeMask"), "the deterministic dissolve must stay wired to the scroll content")
+        XCTAssertFalse(
+            boardSource.contains("scrollEdgeEffectStyle"),
+            "the system edge effect is a compositor effect invisible to bitmap evidence and absent on the material fallback; the mask replaces it"
+        )
     }
 }

@@ -31,8 +31,12 @@ final class NotchPanel: NSPanel {
     private var holdWorkItem: DispatchWorkItem?
     var isHiddenForApp = false
     private var preferredWidth: CGFloat = 460
+    private let compactWingLaunchFloor: CGFloat
     private let compactWingGraceUntil = Date().addingTimeInterval(CompactWingSettling.launchGrace)
+    private let compactLaunchAnimationSuppressedUntil = Date().addingTimeInterval(CompactWingSettling.launchAnimationSuppression)
     private var compactWingGraceWorkItem: DispatchWorkItem?
+    private var compactFrameAnimationActive = false
+    private var compactFrameAnimationGeneration = 0
     private var playerObserver: AnyCancellable?
     private var storeObserver: AnyCancellable?
     private var statsObserver: AnyCancellable?
@@ -44,20 +48,80 @@ final class NotchPanel: NSPanel {
     /// Room for `ScreenshotHUDView` (64pt tall plus its shadow) below the notch.
     static let screenshotHUDSize = NSSize(width: 480, height: 86)
 
+    /// AppKit realizes a borderless window on integral pixel coverage: a
+    /// target such as x=561.5, width=347 can come back as x=561, width=348.
+    /// Compare that realized coverage rather than the raw requested width, or
+    /// the first update re-sets an unattainable frame and pays a synchronous
+    /// WindowServer round trip during startup.
+    nonisolated static func realizedFrameCoverage(_ rect: NSRect) -> NSRect {
+        let minX = rect.minX.rounded(.down)
+        let minY = rect.minY.rounded(.down)
+        let maxX = rect.maxX.rounded(.up)
+        let maxY = rect.maxY.rounded(.up)
+        return NSRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+    }
+
+    nonisolated static func frameNeedsUpdate(_ current: NSRect, _ target: NSRect) -> Bool {
+        let currentCoverage = realizedFrameCoverage(current)
+        let targetCoverage = realizedFrameCoverage(target)
+        return abs(currentCoverage.origin.x - targetCoverage.origin.x) > 0.51
+            || abs(currentCoverage.origin.y - targetCoverage.origin.y) > 0.51
+            || abs(currentCoverage.width - targetCoverage.width) > 0.51
+            || abs(currentCoverage.height - targetCoverage.height) > 0.51
+    }
+
+    nonisolated static func compactFrame(baseFrame: NSRect, wing: CGFloat, isolated: Bool) -> NSRect {
+        let width = baseFrame.width + wing * 2
+        var frame = NSRect(
+            x: baseFrame.midX - width / 2,
+            y: baseFrame.minY,
+            width: width,
+            height: baseFrame.height
+        )
+        if isolated { frame.origin = NSPoint(x: -10000, y: -10000) }
+        return frame
+    }
+
     init(store: DroppyStore, screen: NSScreen) {
+        var phaseBegan = ProcessInfo.processInfo.systemUptime
+        let initialGeometry = NotchDetector.geometry(for: screen)
+        let initialExtra = store.compactExtraWidth(
+            hasPhysicalNotch: initialGeometry.hasPhysicalNotch,
+            isPlaying: NowPlayingService.shared.isPlaying,
+            isLive: LiveActivityCenter.shared.isShown(on: screen),
+            agentsWorking: AgentMonitor.shared.summary != nil && SettingsKey.bool("settings.live.agents", default: true),
+            approvalPending: !AgentHub.shared.pending.isEmpty
+        )
+        let initialFrame = Self.compactFrame(
+            baseFrame: initialGeometry.compactFrame,
+            wing: initialExtra / 2,
+            isolated: AppRuntime.isIsolated
+        )
+        self.compactWingLaunchFloor = initialExtra / 2
         self.store = store
         self.display = screen
-        self.geometry = NotchDetector.geometry(for: screen)
+        self.geometry = initialGeometry
         self.screenModel = IslandScreenModel(screen: screen)
         self.measuredHeight = Self.restingHeight(shelfEnabled: true, current: 480)
         self.reportedHeight = measuredHeight
 
         super.init(
-            contentRect: .zero,
+            contentRect: initialFrame,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
-            defer: false
+            defer: true
         )
+
+        func initPhase(_ name: String) {
+            guard ValidationRecorder.isEnabled else { return }
+            let now = ProcessInfo.processInfo.systemUptime
+            ValidationRecorder.event("notch-init-phase", fields: [
+                "phase": name,
+                "milliseconds": String((now - phaseBegan) * 1000),
+            ])
+            phaseBegan = now
+        }
+        initPhase("window-init")
 
         backgroundColor = .clear
         isOpaque = false
@@ -70,6 +134,7 @@ final class NotchPanel: NSPanel {
         acceptsMouseMovedEvents = true
         isReleasedWhenClosed = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        initPhase("window-config")
 
         island.makeKey = { [weak self] in self?.makeKey() }
 
@@ -93,6 +158,7 @@ final class NotchPanel: NSPanel {
         let container = NSView()
         container.addSubview(hostingView)
         contentView = container
+        initPhase("hosting-view")
 
         NotificationCenter.default.addObserver(
             self,
@@ -101,20 +167,24 @@ final class NotchPanel: NSPanel {
             object: nil
         )
 
-        updateGeometry(animated: false)
+        alphaValue = 0
         orderFrontRegardless()
+        initPhase("order-front")
+        updateGeometry(animated: false)
+        initPhase("initial-geometry")
 
         // Fade the pill in on launch so it doesn't pop over the notch.
-        alphaValue = 0
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.4
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             animator().alphaValue = 1
         }
+        initPhase("launch-fade")
 
         installPointerMonitors()
         schedulePointerTimer(every: Self.idlePointerInterval)
         scheduleCompactWingGraceEnd()
+        initPhase("pointer-monitors")
 
         storeObserver = store.objectWillChange
             .receive(on: RunLoop.main)
@@ -183,6 +253,7 @@ final class NotchPanel: NSPanel {
                 guard let self, !self.island.isPanelMounted else { return }
                 self.updateGeometry(animated: true)
             }
+        initPhase("observers")
     }
 
     /// A rebuilt display layout closes the old panels; their monitors, timer
@@ -490,7 +561,18 @@ final class NotchPanel: NSPanel {
     }
 
     private func updateGeometry(animated: Bool) {
+        var phaseBegan = ProcessInfo.processInfo.systemUptime
+        func geometryPhase(_ name: String) {
+            guard ValidationRecorder.isEnabled else { return }
+            let now = ProcessInfo.processInfo.systemUptime
+            ValidationRecorder.event("notch-geometry-phase", fields: [
+                "phase": name,
+                "milliseconds": String((now - phaseBegan) * 1000),
+            ])
+            phaseBegan = now
+        }
         let geometry = NotchDetector.geometry(for: display)
+        geometryPhase("detector")
         self.geometry = geometry
         if screenModel.screen !== display { screenModel.screen = display }
 
@@ -514,11 +596,13 @@ final class NotchPanel: NSPanel {
         // The compact pill always reaches past the notch so its content can sit on
         // either side of the camera housing, rather than underneath it.
         let extra = store.compactExtraWidth(hasPhysicalNotch: geometry.hasPhysicalNotch, isPlaying: NowPlayingService.shared.isPlaying, isLive: LiveActivityCenter.shared.isShown(on: display), agentsWorking: AgentMonitor.shared.summary != nil && SettingsKey.bool("settings.live.agents", default: true), approvalPending: !AgentHub.shared.pending.isEmpty)
+        geometryPhase("service-extra")
         // Once the pill has measured its wings it hugs them; the fixed
         // allowance only covers the first frame.
         let wing = CompactWingSettling.width(
             measured: island.compactWing,
             fallback: extra / 2,
+            launchFloor: compactWingLaunchFloor,
             inGrace: Date() < compactWingGraceUntil
         )
         let pillSize = CGSize(width: geometry.compactFrame.width + wing * 2,
@@ -535,16 +619,24 @@ final class NotchPanel: NSPanel {
                 height: size.height
             )
         } else if isCompact {
-            targetFrame = NSRect(
-                x: targetFrame.midX - pillSize.width / 2,
-                y: targetFrame.minY,
-                width: pillSize.width,
-                height: pillSize.height
-            )
+            targetFrame = Self.compactFrame(baseFrame: geometry.compactFrame, wing: wing, isolated: false)
         }
 
         if AppRuntime.isIsolated { targetFrame.origin = NSPoint(x: -10000, y: -10000) }
-        guard !NSEqualRects(frame, targetFrame) else { return }
+        if ValidationRecorder.isEnabled {
+            ValidationRecorder.event("notch-geometry-target", fields: [
+                "frame": NSStringFromRect(frame),
+                "target": NSStringFromRect(targetFrame),
+                "compact": isCompact ? "1" : "0",
+                "fallbackWing": String(describing: extra / 2),
+                "launchFloorWing": String(describing: compactWingLaunchFloor),
+                "measuredWing": island.compactWing.map { String(describing: $0) } ?? "none",
+                "wing": String(describing: wing),
+                "agentsWorking": (AgentMonitor.shared.summary != nil && SettingsKey.bool("settings.live.agents", default: true)) ? "1" : "0",
+            ])
+        }
+        geometryPhase("target-frame")
+        guard Self.frameNeedsUpdate(frame, targetFrame) else { return }
 
         if isCompact {
             guardFrame = nil
@@ -557,11 +649,33 @@ final class NotchPanel: NSPanel {
         // Only the pill's own width ever animates. The open and close morph is
         // SwiftUI inside a window already at its final size, so nothing can
         // land late and overwrite a newer frame.
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = animated && isCompact ? 0.22 : 0
-            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            animator().setFrame(targetFrame, display: NotchFrameDisplay.synchronously)
+        switch NotchFrameAnimationPolicy.path(animated: animated, isCompact: isCompact, compactAnimationActive: compactFrameAnimationActive, suppressForLaunchSettling: Date() < compactLaunchAnimationSuppressedUntil) {
+        case .animateCompact:
+            compactFrameAnimationGeneration += 1
+            compactFrameAnimationActive = true
+            let generation = compactFrameAnimationGeneration
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.22
+                context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                animator().setFrame(targetFrame, display: NotchFrameDisplay.synchronously)
+            }
+            let finishItem = DispatchWorkItem { [weak self] in
+                guard let self, self.compactFrameAnimationGeneration == generation else { return }
+                self.compactFrameAnimationActive = false
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.23, execute: finishItem)
+        case .cancelCompactAnimation:
+            compactFrameAnimationGeneration += 1
+            compactFrameAnimationActive = false
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0
+                context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                animator().setFrame(targetFrame, display: NotchFrameDisplay.synchronously)
+            }
+        case .direct:
+            setFrame(targetFrame, display: NotchFrameDisplay.synchronously)
         }
+        geometryPhase("set-frame")
     }
 
     @objc private func screenParametersDidChange() {
@@ -579,10 +693,34 @@ final class NotchPanel: NSPanel {
 
 enum CompactWingSettling {
     static let launchGrace: TimeInterval = 1.5
+    /// Width changes caused by first measurements are correctness settling,
+    /// not a user-facing state change. Keep them off the animated window-frame
+    /// path; ordinary later changes still animate.
+    static let launchAnimationSuppression: TimeInterval = 1.9
 
-    static func width(measured: CGFloat?, fallback: CGFloat, inGrace: Bool) -> CGFloat {
+    /// The first service-state allowance is a floor while the first SwiftUI
+    /// measurements arrive, so a half-populated clock cannot shrink the pill
+    /// and immediately grow it again. Later service-state guesses are not a
+    /// growth trigger, though: once content is measured, only a genuinely
+    /// wider measurement may resize the window during the grace period.
+    static func width(measured: CGFloat?, fallback: CGFloat, launchFloor: CGFloat, inGrace: Bool) -> CGFloat {
         guard let measured else { return fallback }
-        return inGrace ? max(measured, fallback) : measured
+        guard inGrace else { return measured }
+        return max(measured, launchFloor)
+    }
+}
+
+
+enum NotchFrameAnimationPolicy {
+    enum Path {
+        case animateCompact
+        case cancelCompactAnimation
+        case direct
+    }
+
+    static func path(animated: Bool, isCompact: Bool, compactAnimationActive: Bool, suppressForLaunchSettling: Bool = false) -> Path {
+        if animated && isCompact && !suppressForLaunchSettling { return .animateCompact }
+        return compactAnimationActive ? .cancelCompactAnimation : .direct
     }
 }
 

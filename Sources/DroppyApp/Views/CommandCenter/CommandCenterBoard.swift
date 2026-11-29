@@ -1,4 +1,19 @@
+import AppKit
 import SwiftUI
+
+/// Review-only override for Reduce Transparency. Production leaves this unset
+/// and reads the real accessibility environment; the isolated glass fixture can
+/// inject `true` without changing the owner's system accessibility settings.
+struct CommandCenterReduceTransparencyOverrideKey: EnvironmentKey {
+    static let defaultValue: Bool? = nil
+}
+
+extension EnvironmentValues {
+    var commandCenterReduceTransparencyOverride: Bool? {
+        get { self[CommandCenterReduceTransparencyOverrideKey.self] }
+        set { self[CommandCenterReduceTransparencyOverrideKey.self] = newValue }
+    }
+}
 
 /// The menu-bar tile board: a layout switcher, a page pager and the tiles for
 /// the selected page. Everything is driven by the persisted
@@ -8,22 +23,35 @@ struct CommandCenterBoard: View {
     @ObservedObject var store: DroppyStore
     @StateObject private var model = CommandCenterModel()
     @State private var selectedPage: CommandCenterPage = .playback
+    @AppStorage(SettingsKey.commandCenterGlass, store: .droppy) private var glassEnabled = true
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.commandCenterReduceTransparencyOverride) private var reduceTransparencyOverride
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var visibleTiles: [CommandTileID] {
         model.configuration.tiles(on: selectedPage)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            header
-            pager
-            tileArea
-        }
-        .onChange(of: model.configuration.pageOrder) { _, order in
-            if !order.contains(selectedPage), let first = order.first {
-                selectedPage = first
+        tileArea
+            .onChange(of: model.configuration.pageOrder) { _, order in
+                if !order.contains(selectedPage), let first = order.first {
+                    selectedPage = first
+                }
             }
-        }
+    }
+
+    private var layoutAnimation: Animation? {
+        reduceMotion ? nil : .easeOut(duration: 0.16)
+    }
+
+    private var usesTranslucentChrome: Bool { chromeSurface != .solid }
+
+    private var chromeSurface: CommandCenterChromeSurface {
+        .current(
+            glassEnabled: glassEnabled,
+            reduceTransparency: reduceTransparencyOverride ?? reduceTransparency
+        )
     }
 
     // MARK: Header
@@ -39,7 +67,7 @@ struct CommandCenterBoard: View {
                 ForEach(CommandCenterLayout.allCases) { layout in
                     let selected = model.configuration.layout == layout
                     Button {
-                        withAnimation(.easeOut(duration: 0.16)) { model.setLayout(layout) }
+                        withAnimation(layoutAnimation) { model.setLayout(layout) }
                     } label: {
                         Image(systemName: layout.symbol)
                             .font(.system(size: 11, weight: .semibold))
@@ -55,7 +83,7 @@ struct CommandCenterBoard: View {
                 }
             }
             .padding(2)
-            .background(DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: 9))
+            .background(usesTranslucentChrome ? Color.white.opacity(0.055) : DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: 9))
 
             arrangeMenu
         }
@@ -89,8 +117,9 @@ struct CommandCenterBoard: View {
                 }
             }
             Section(L10n.s("Board")) {
+                Toggle(L10n.s("Liquid glass"), isOn: $glassEnabled)
                 Button(L10n.s("Reset board")) {
-                    withAnimation(.easeOut(duration: 0.16)) {
+                    withAnimation(layoutAnimation) {
                         model.reset()
                         selectedPage = CommandCenterPage.playback
                     }
@@ -115,7 +144,7 @@ struct CommandCenterBoard: View {
             ForEach(model.configuration.pageOrder, id: \.self) { page in
                 let selected = selectedPage == page
                 Button {
-                    withAnimation(.easeOut(duration: 0.16)) { selectedPage = page }
+                    withAnimation(layoutAnimation) { selectedPage = page }
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: page.symbol)
@@ -126,7 +155,7 @@ struct CommandCenterBoard: View {
                     .foregroundStyle(selected ? DroppyUI.text : DroppyUI.textSecondary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 26)
-                    .background(selected ? store.accentColor.opacity(0.16) : DroppyUI.cardSunken,
+                    .background(selected ? store.accentColor.opacity(0.16) : (usesTranslucentChrome ? Color.black.opacity(0.4) : DroppyUI.cardSunken),
                                 in: RoundedRectangle(cornerRadius: 8))
                     .overlay {
                         RoundedRectangle(cornerRadius: 8)
@@ -144,6 +173,61 @@ struct CommandCenterBoard: View {
     // MARK: Tiles
 
     private var tileArea: some View {
+        ZStack(alignment: .top) {
+            scrollContent
+            canopyHitShield
+            pinnedChrome
+        }
+        .frame(height: CommandCenterMetrics.boardHeight(tileCount: visibleTiles.count, layout: model.configuration.layout))
+        .clipped()
+    }
+
+    /// Tiles parked under the canopy are dissolved to near-invisibility but
+    /// remain hit-testable through the chrome's dead zones (the header spacer,
+    /// the gaps around controls), because non-interactive backgrounds do not
+    /// absorb clicks. This transparent shield sits between the scrolling
+    /// content and the chrome so a click in those gaps can never toggle a tile
+    /// the user cannot see. It is a sibling of the chrome rather than a gesture
+    /// on it, so the buttons, pager and menu inside the chrome are hit first
+    /// exactly as before. Scroll-wheel events are not swallowed anywhere in
+    /// the canopy: `CommandCenterMenuPanel` recognises the shield's geometry
+    /// before ordinary hit-testing and forwards the original event to the
+    /// underlying scroll view, even when the pointer is over a button or pill.
+    private var canopyHitShield: some View {
+        CommandCenterCanopyHitShield()
+            .frame(maxWidth: .infinity)
+            .frame(height: CommandCenterMetrics.pinnedChromeInset)
+            .accessibilityHidden(true)
+    }
+
+    private var pinnedChrome: some View {
+        VStack(spacing: CommandCenterMetrics.pinnedChromeRowSpacing) {
+            header
+                .padding(.horizontal, 6)
+                .frame(maxWidth: .infinity)
+                .frame(height: CommandCenterMetrics.pinnedChromeRowHeight)
+            pager
+                .padding(.horizontal, 3)
+                .frame(maxWidth: .infinity)
+                .frame(height: CommandCenterMetrics.pinnedChromeRowHeight)
+        }
+        .padding(.top, CommandCenterMetrics.pinnedChromeTopPadding)
+        .padding(.bottom, CommandCenterMetrics.pinnedChromeBottomPadding)
+        .modifier(CommandCenterPinnedChrome(surface: chromeSurface))
+        .accessibilitySortPriority(1)
+        .background {
+            if chromeSurface == .solid {
+                RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                    .fill(DroppyUI.panel)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                            .strokeBorder(DroppyUI.stroke, lineWidth: 1)
+                    }
+            }
+        }
+    }
+
+    private var scrollContent: some View {
         ScrollView(.vertical, showsIndicators: false) {
             Group {
                 if visibleTiles.isEmpty {
@@ -151,9 +235,10 @@ struct CommandCenterBoard: View {
                 } else {
                     switch model.configuration.layout {
                     case .list:
-                        VStack(spacing: 8) {
+                        LazyVStack(spacing: 8) {
                             ForEach(visibleTiles) { tile in
                                 CommandCenterTileView(tile: tile, store: store)
+                                    .id(tile)
                             }
                         }
                     case .grid:
@@ -163,14 +248,16 @@ struct CommandCenterBoard: View {
                         ) {
                             ForEach(visibleTiles) { tile in
                                 CommandCenterTileView(tile: tile, store: store)
+                                    .id(tile)
                             }
                         }
                     case .focus:
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
+                            LazyHStack(spacing: 8) {
                                 ForEach(visibleTiles) { tile in
                                     CommandCenterTileView(tile: tile, store: store)
                                         .frame(width: 228)
+                                        .id(tile)
                                 }
                             }
                             .padding(.bottom, 2)
@@ -179,9 +266,10 @@ struct CommandCenterBoard: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, CommandCenterMetrics.pinnedChromeInset)
             .padding(.bottom, 2)
         }
-        .frame(height: CommandCenterMetrics.tileAreaHeight(tileCount: visibleTiles.count, layout: model.configuration.layout))
+        .modifier(CommandCenterScrollFadeMask(surface: chromeSurface))
     }
 
     private var emptyPage: some View {
@@ -202,5 +290,77 @@ struct CommandCenterBoard: View {
             .foregroundStyle(store.accentColor)
         }
         .frame(maxWidth: .infinity, minHeight: 120)
+    }
+}
+
+/// One continuous pinned canopy over the scrolling tiles. Native glass is used
+/// only where macOS 26 provides it; older systems get a material canopy with
+/// exactly the same layout, and Reduce Transparency (or the user's opt-out)
+/// gets the solid canopy applied by `pinnedChrome` so moving content never
+/// shows through.
+@MainActor
+private struct CommandCenterPinnedChrome: ViewModifier {
+    let surface: CommandCenterChromeSurface
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        switch surface {
+        case .nativeGlass:
+            if #available(macOS 26.0, *) {
+                content
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
+            } else {
+                materialStrip(content)
+            }
+        case .material:
+            materialStrip(content)
+        case .solid:
+            content
+        }
+    }
+
+    @ViewBuilder
+    private func materialStrip<Content: View>(_ content: Content) -> some View {
+        content
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                    .strokeBorder(DroppyUI.stroke, lineWidth: 1)
+            }
+    }
+}
+
+/// Deterministic dissolve of the scrolling tiles inside the pinned chrome
+/// zone. The mask is fixed to the viewport rather than the content, so tiles
+/// ghost out as they travel under the glass and return to full opacity before
+/// they exit the canopy — no legible text ever overlaps the pinned controls,
+/// on every supported macOS, while enough shape remains for the translucent
+/// surface to refract the motion. Solid chrome omits the mask entirely: its
+/// canopy is opaque, so the compositing pass would be pure cost.
+private struct CommandCenterScrollFadeMask: ViewModifier {
+    let surface: CommandCenterChromeSurface
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if CommandCenterScrollFade.applies(to: surface) {
+            content.mask(fadeMask)
+        } else {
+            content
+        }
+    }
+
+    private var fadeMask: some View {
+        VStack(spacing: 0) {
+            LinearGradient(
+                stops: CommandCenterScrollFade.stops.map {
+                    Gradient.Stop(color: Color(white: 1, opacity: $0.opacity), location: $0.location)
+                },
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: CommandCenterScrollFade.height)
+            Color(white: 1, opacity: 1)
+        }
+        .frame(maxHeight: .infinity)
     }
 }

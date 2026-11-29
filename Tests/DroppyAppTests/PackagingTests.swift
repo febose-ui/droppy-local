@@ -37,4 +37,19 @@ final class PackagingTests: XCTestCase {
         XCTAssertTrue(text.contains("512x512@2x:1024"))
         XCTAssertTrue(text.contains("Droppy.icns"))
     }
+
+    func testBundledFontsAreUncompressedSfntFiles() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        for name in ["inter-latin", "inter-tight-latin"] {
+            let font = root.appendingPathComponent("Sources/DroppyApp/Resources/Fonts/\(name).ttf")
+            XCTAssertTrue(FileManager.default.fileExists(atPath: font.path), "\(name).ttf missing")
+            let data = try Data(contentsOf: font)
+            XCTAssertEqual(data.prefix(4), Data([0x00, 0x01, 0x00, 0x00]), "\(name) must already be an sfnt font")
+            XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("Sources/DroppyApp/Resources/Fonts/\(name).woff2").path),
+                           "WOFF2 decoding must not ship in the first-render path")
+        }
+    }
 }

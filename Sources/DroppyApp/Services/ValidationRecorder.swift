@@ -13,16 +13,18 @@ enum ValidationRecorder {
     static let islandOpenCommittedEvent = "island-open-committed"
     static let openTriggerEvent = "open-trigger"
 
+    private static let logBase: String? = {
+        guard let base = ProcessInfo.processInfo.environment["DROPPY_VALIDATION_LOG"], !base.isEmpty else { return nil }
+        return base
+    }()
+
     /// True only when an opt-in validation log is configured. Callers can gate
     /// even the cost of *scheduling* follow-up work on this; `event` still
     /// no-ops on its own, so ordinary launches perform no extra work at all.
-    static var isEnabled: Bool {
-        guard let base = ProcessInfo.processInfo.environment["DROPPY_VALIDATION_LOG"], !base.isEmpty else { return false }
-        return true
-    }
+    static var isEnabled: Bool { logBase != nil }
 
     static func event(_ name: String, fields: [String: String] = [:]) {
-        guard isEnabled, let base = ProcessInfo.processInfo.environment["DROPPY_VALIDATION_LOG"], !base.isEmpty else { return }
+        guard let base = logBase else { return }
         append(name, fields: fields, to: URL(fileURLWithPath: base + ".events.jsonl"))
     }
 

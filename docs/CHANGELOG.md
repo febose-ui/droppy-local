@@ -1,3 +1,13 @@
+- 2026-11-29 smoothness/UI: Core Audio hardware reads and output switches no longer block the main thread, Home’s empty agenda fills its fixed-height area with an intentional quiet state, and note/homework/music controls have real hit targets while hidden hover menus no longer intercept clicks.
+
+- 2026-11-29 smoothness: Command Center scrolling now works across the whole pinned glass canopy — including over its controls — with native momentum/rubber-banding while clicks remain blocked from invisible tiles, and the menu popup opens with a compositor-scale SwiftUI morph instead of resizing its window frame every animation frame.
+
+- 2026-11-28 polish: Command Center tiles now dissolve to a faint ghost as they scroll under the pinned glass header — no legible text ever overlaps the controls — with the same deterministic treatment on the older-macOS material fallback and darker pager chip backing for legibility.
+
+- 2026-11-28 performance: Command Center scrolling exact-fits its pinned glass canopy, avoids production scroll-anchor bookkeeping, narrows tile invalidation to the fields each card actually draws, and restores the Sound output tile’s full card geometry.
+
+- 2026-11-28 performance: brightness updates are event-driven instead of 4 Hz main-thread polling, and the Command Center brightness tile renders from a cached value rather than making a synchronous CoreBrightness XPC while scrolling.
+
 - 2026-11-28 sharing: Copy local link now places one richer pasteboard item on the clipboard: the zip as a real file URL for file-aware targets plus the honest local `file://` URL as text, still explicitly local-only with no hosted-link pretence.
 
 - 2026-11-28 power: Stay Awake became Amphetamine-style with indefinite or timed 15-minute to 4-hour sessions, absolute-end persistence across relaunch, automatic expiry, a Settings → General → Power section, and English/pt-PT localization.

@@ -8708,6 +8708,23 @@
         }
       }
     },
+    "Enable watching": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable watching"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativar observação"
+          }
+        }
+      }
+    },
     "Encrypt history": {
       "localizations": {
         "en": {
@@ -11985,6 +12002,23 @@
         }
       }
     },
+    "Liquid glass": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liquid glass"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vidro líquido"
+          }
+        }
+      }
+    },
     "Listening…": {
       "extractionState": "manual",
       "localizations": {
@@ -13696,6 +13730,23 @@
         }
       }
     },
+    "New captures": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New captures"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novas capturas"
+          }
+        }
+      }
+    },
     "New captures appear here": {
       "extractionState": "manual",
       "localizations": {
@@ -15013,6 +15064,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ainda nada"
+          }
+        }
+      }
+    },
+    "Notice new screenshots": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notice new screenshots"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisar sobre novas capturas de ecrã"
           }
         }
       }
@@ -19347,6 +19415,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Captura de ecrã"
+          }
+        }
+      }
+    },
+    "Screenshot watching is off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshot watching is off"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A observação de capturas de ecrã está desativada"
           }
         }
       }
@@ -23869,6 +23954,23 @@
         }
       }
     },
+    "Turn on to notice new captures": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on to notice new captures"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ative para detetar novas capturas"
+          }
+        }
+      }
+    },
     "Type above and press Return. Add a time in plain words, like “call mum tomorrow 5pm”, “fri” or “in 2h”, and it becomes the due date.": {
       "extractionState": "manual",
       "localizations": {
@@ -24881,6 +24983,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quer executar %@"
+          }
+        }
+      }
+    },
+    "Watch screenshot folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watch screenshot folder"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Observar a pasta de capturas de ecrã"
+          }
+        }
+      }
+    },
+    "Watch screenshot folder\nmacOS may ask permission": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watch screenshot folder\nmacOS may ask permission"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vigiar a pasta de capturas\no macOS pode pedir permissão"
+          }
+        }
+      }
+    },
+    "Watch the folder where macOS saves screenshots (usually Desktop) and show new captures in the notch. When you turn this on, macOS may ask permission to access that folder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watch the folder where macOS saves screenshots (usually Desktop) and show new captures in the notch. When you turn this on, macOS may ask permission to access that folder."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vigia a pasta onde o macOS guarda as capturas de ecrã (normalmente o ambiente de trabalho) e mostra as novas capturas na ilha. Quando ativares esta opção, o macOS pode pedir permissão para aceder a essa pasta."
+          }
+        }
+      }
+    },
+    "Watch the folder where macOS saves screenshots and show new captures in the notch. Droppy only asks for folder access after you turn this on.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watch the folder where macOS saves screenshots and show new captures in the notch. Droppy only asks for folder access after you turn this on."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Observa a pasta onde o macOS guarda capturas de ecrã e mostra as novas capturas no notch. O Droppy só pede acesso à pasta depois de ativar esta opção."
+          }
+        }
+      }
+    },
+    "Watch the screenshot folder; macOS may ask permission.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watch the screenshot folder; macOS may ask permission."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vigiar a pasta de capturas de ecrã; o macOS pode pedir permissão."
           }
         }
       }
@@ -26572,6 +26759,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "energia stay awake manter ativo duração sono arranque início de sessão visibilidade barra de menus ícone do dock aspeto permissões notch clique-direito revelar háptico mission control capturas de ecrã esconder apps gestão de ficheiros remoção automática proteger originais ações rápidas automação texto imagens exportação inteligente pastas observadas"
+          }
+        }
+      }
+    },
+    "power stay awake duration sleep launch login visibility menu bar dock icon appearance permissions notch right-click reveal haptic mission control screenshots watch folder hide apps file handling auto-remove protect originals quick actions automation text images smart export tracked folders": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "power stay awake duration sleep launch login visibility menu bar dock icon appearance permissions notch right-click reveal haptic mission control screenshots watch folder hide apps file handling auto-remove protect originals quick actions automation text images smart export tracked folders"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "energia stay awake manter ativo duração sono arranque início de sessão visibilidade barra de menus ícone do dock aspeto permissões notch clique-direito revelar háptico mission control capturas de ecrã observar pasta esconder apps gestão de ficheiros remoção automática proteger originais ações rápidas automação texto imagens exportação inteligente pastas observadas"
           }
         }
       }

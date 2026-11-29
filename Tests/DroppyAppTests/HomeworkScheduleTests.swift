@@ -31,6 +31,17 @@ final class HomeworkScheduleTests: XCTestCase {
                       calendarName: "School", colorHex: nil, location: nil, category: "canvas-homework")
     }
 
+    func testHeaderSubtitleDropsDuplicatedCountsWhenOverduePillIsShown() {
+        XCTAssertEqual(
+            HomeworkBoard.headerSubtitle(pending: 10, overdue: 9, done: 0),
+            L10n.f("%lld to do", 10)
+        )
+        XCTAssertEqual(
+            HomeworkBoard.headerSubtitle(pending: 3, overdue: 0, done: 2),
+            L10n.f("%lld to do", 3) + " \u{00B7} " + L10n.f("%lld done", 2)
+        )
+    }
+
     func testBucketsSplitOverdueTodayTomorrowWeekAndLater() {
         let now = wednesday
         XCTAssertEqual(HomeworkBoard.bucket(at(0, 9), now: now, calendar: cal), .overdue)

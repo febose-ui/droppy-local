@@ -95,7 +95,7 @@ enum DroppyUI {
 /// Inter and Inter Tight, bundled from getdroppy.app and registered for this
 /// process at launch. Falls back to the system font if they can't load.
 enum DroppyFonts {
-    enum Family: String {
+    enum Family: String, CaseIterable {
         case inter = "Inter"
         case interTight = "Inter Tight"
     }
@@ -109,8 +109,57 @@ enum DroppyFonts {
         guard !registered else { return }
         registered = true
         for file in ["inter-latin", "inter-tight-latin"] {
-            guard let url = DropletArtwork.resourceURL(named: file, extension: "woff2", subdirectory: "Fonts") else { continue }
+            guard let url = DropletArtwork.resourceURL(named: file, extension: "ttf", subdirectory: "Fonts") else { continue }
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+    }
+
+    static func prewarmRegistration() {
+        DispatchQueue.global(qos: .userInitiated).async {
+            register()
+            prewarmRendering()
+        }
+    }
+
+    /// Drawing representative glyphs makes Core Text open the font registry
+    /// and query font metadata. On this Mac those first queries cost
+    /// milliseconds inside the first SwiftUI text backing-store draw; doing a
+    /// tiny draw here keeps that one-time work off the launch run loop.
+    static func prewarmRendering() {
+        register()
+        var pixels = [UInt8](repeating: 0, count: 160 * 32 * 4)
+        guard let context = CGContext(
+            data: &pixels,
+            width: 160,
+            height: 32,
+            bitsPerComponent: 8,
+            bytesPerRow: 160 * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return }
+        let wght = 0x7767_6874 // 'wght'
+        for family in Family.allCases {
+            for axis in [600.0] {
+                for size in [11.0] as [CGFloat] {
+                    let attributes: [CFString: Any] = [
+                        kCTFontFamilyNameAttribute: family.rawValue,
+                        kCTFontVariationAttribute: [NSNumber(value: wght): NSNumber(value: axis)],
+                    ]
+                    let descriptor = CTFontDescriptorCreateWithAttributes(attributes as CFDictionary)
+                    let font = CTFontCreateWithFontDescriptor(descriptor, size, nil)
+                    let string = CFAttributedStringCreate(
+                        nil,
+                        "09:41 Agile island" as CFString,
+                        [kCTFontAttributeName: font] as CFDictionary
+                    )
+                    guard let string else { continue }
+                    let line = CTLineCreateWithAttributedString(string)
+                    context.saveGState()
+                    context.textPosition = .zero
+                    CTLineDraw(line, context)
+                    context.restoreGState()
+                }
+            }
         }
     }
 

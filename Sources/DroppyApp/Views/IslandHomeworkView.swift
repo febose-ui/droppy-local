@@ -29,7 +29,7 @@ struct IslandHomeworkView: View {
                 icon: "checklist",
                 iconTint: DroppyUI.amber,
                 title: L10n.s("Homework"),
-                subtitle: subtitle(pending: pending.count, overdue: overdue, done: done.count),
+                subtitle: HomeworkBoard.headerSubtitle(pending: pending.count, overdue: overdue, done: done.count),
                 trailingHeader: {
                     HStack(spacing: 6) {
                         if overdue > 0 { TagPill(text: L10n.f("%lld overdue", overdue), tint: DroppyUI.test) }
@@ -52,13 +52,6 @@ struct IslandHomeworkView: View {
             )
         }
         .task { await revision.refresh() }
-    }
-
-    private func subtitle(pending: Int, overdue: Int, done: Int) -> String {
-        var parts = [L10n.f("%lld to do", pending)]
-        if overdue > 0 { parts.append(L10n.f("%lld overdue", overdue)) }
-        parts.append(L10n.f("%lld done", done))
-        return parts.joined(separator: " \u{00B7} ")
     }
 
     /// A compact toggle beside the existing counts — no new section, no height
@@ -239,6 +232,8 @@ struct IslandHomeworkView: View {
                     .font(.system(size: 15))
                     .foregroundStyle(isDone ? DroppyUI.mint : .white.opacity(0.4))
                     .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(DroppyPressStyle())
             .accessibilityLabel(IslandAccessibility.doneToggle(isDone: isDone, subject: item.homeworkDisplayTitle))
