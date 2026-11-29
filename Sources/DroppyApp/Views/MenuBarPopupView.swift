@@ -15,6 +15,8 @@ struct MenuBarPopupView: View {
     @ObservedObject private var shortcuts = ShortcutCenter.shared
     @ObservedObject private var stats = SystemStatsService.shared
     @ObservedObject private var l10n = L10n.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var presented = false
     let onShowNotch: () -> Void
     let onQuit: () -> Void
     var onOpenSettings: () -> Void = {}
@@ -39,6 +41,13 @@ struct MenuBarPopupView: View {
         }
         .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(DroppyUI.strokeStrong, lineWidth: 1) }
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .scaleEffect(presented ? 1 : IslandMotion.menuStartScale(reduceMotion: reduceMotion), anchor: .top)
+        .opacity(presented ? 1 : IslandMotion.menuStartOpacity(reduceMotion: reduceMotion))
+        .onAppear {
+            withAnimation(IslandMotion.menuPresentationAnimation(reduceMotion: reduceMotion)) {
+                presented = true
+            }
+        }
         .preferredColorScheme(.dark)
     }
 

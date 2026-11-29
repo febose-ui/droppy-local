@@ -185,19 +185,17 @@ struct CommandCenterBoard: View {
     /// Tiles parked under the canopy are dissolved to near-invisibility but
     /// remain hit-testable through the chrome's dead zones (the header spacer,
     /// the gaps around controls), because non-interactive backgrounds do not
-    /// absorb clicks. This nearly invisible shield sits between the scrolling
+    /// absorb clicks. This transparent shield sits between the scrolling
     /// content and the chrome so a click in those gaps can never toggle a tile
     /// the user cannot see. It is a sibling of the chrome rather than a gesture
     /// on it, so the buttons, pager and menu inside the chrome are hit first
-    /// exactly as before. Cost: wheel scrolling over the canopy itself does
-    /// not scroll the tiles — the same thing that already happens over every
-    /// button and pill inside it, so the practical loss is nil.
+    /// exactly as before. Scroll-wheel events are not swallowed: the shield
+    /// forwards the original event to the underlying scroll view, keeping the
+    /// canopy's dead zones safe without making the board feel stiff.
     private var canopyHitShield: some View {
-        Color.black.opacity(0.0001)
+        CommandCenterCanopyHitShield()
             .frame(maxWidth: .infinity)
             .frame(height: CommandCenterMetrics.pinnedChromeInset)
-            .contentShape(Rectangle())
-            .onTapGesture { }
             .accessibilityHidden(true)
     }
 

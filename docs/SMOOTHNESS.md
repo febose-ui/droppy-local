@@ -213,3 +213,12 @@ Performance check: the release binary was sampled for six seconds at 1 ms interv
 The same measurement taken with the earlier jump-scrolling fixture (1,811/1,814 idle) was retired: it measured a mostly idle main thread punctuated by jump frames rather than sustained scrolling.
 
 Evidence captures in `docs/evidence/command-center-glass/` were regenerated from the final release binary and now show the dissolve directly: mid-scroll the pinned labels and pills are legible with only faint ghost shapes behind them, while glass-off and Reduce Transparency show the unchanged opaque canopy. The exact tree passed **861 tests, 1 skipped, 0 failures** in both debug and release.
+
+## Command Center canopy scrolling and menu presentation — 2026-11-29
+
+Two remaining menu-board motion costs were removed:
+
+- The transparent canopy hit shield still stops clicks reaching dissolved tiles parked underneath the pinned chrome, but it no longer swallows scrolling in the chrome's dead zones. It forwards the original `NSEvent` to the backing `NSScrollView`, preserving AppKit's native precision scrolling, momentum and rubber-banding instead of reimplementing deltas. The regression test constructs an unposted scroll event object and verifies both that the shield remains hit-testable inside the canopy and that the underlying clip view actually scrolls.
+- Menu popup presentation no longer animates the `NSWindow` frame. The window is final-sized before it appears, while `MenuBarPopupView` performs the same small top-anchored grow/fade inside SwiftUI. Window-frame animation forced the whole menu through layout on every presentation frame; scale/opacity are compositor-style visual changes and do not change layout. Reduce Motion starts fully visible rather than substituting a fade. The floating player's separate frame animation is unchanged.
+
+Validation: focused CommandCenter+Motion tests **32/32**; full debug suite **863 tests, 1 skipped, 0 failures**; full release suite **863 tests, 1 skipped, 0 failures**. Isolated release fixtures completed all three continuous-scroll passes and regenerated the glass-on rest/mid/end, glass-off and Reduce Transparency captures in `docs/evidence/command-center-glass/`; raw fixture logs and capture copies are in `/Users/ops/droppy/backups/command-center-smoothness-20261129/`. No new frame-rate number is claimed: the scrolling path itself is unchanged, the fixture drives the scroll view directly rather than through the shield, and there is no existing automated way to open the real menu without driving input.

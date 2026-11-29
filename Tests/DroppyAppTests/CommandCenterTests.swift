@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import XCTest
 @testable import DroppyApp
@@ -300,6 +301,52 @@ final class CommandCenterTests: XCTestCase {
             boardSource.contains("ScrollViewReader"),
             "scroll anchor bookkeeping is gone entirely: the fixture drives the backing scroll view directly because scrollTo animations complete almost immediately on macOS"
         )
+    }
+
+    /// Regression: the canopy dead-zone shield must keep absorbing clicks that
+    /// would otherwise reach invisible tiles, but it must not make scrolling
+    /// feel dead over the pinned header. The original scroll event is forwarded
+    /// to the underlying scroll view, so native momentum and rubber-banding are
+    /// preserved instead of reimplemented.
+    func testCanopyShieldHitsButForwardsOriginalScrollEvents() throws {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 300, height: 200),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 200))
+        window.contentView = root
+
+        let scrollView = NSScrollView(frame: root.bounds)
+        scrollView.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 600))
+        root.addSubview(scrollView)
+
+        let shield = CommandCenterCanopyHitShieldView(frame: NSRect(x: 0, y: 120, width: 300, height: 80))
+        root.addSubview(shield)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+
+        XCTAssertTrue(shield.hitTest(NSPoint(x: 30, y: 130)) === shield,
+                      "the shield still absorbs dead-zone clicks instead of letting them reach ghosted tiles")
+        XCTAssertNil(shield.hitTest(NSPoint(x: 30, y: 20)),
+                     "the shield must not block the uncovered tile area")
+
+        guard let cgEvent = CGEvent(
+            scrollWheelEvent2Source: nil,
+            units: .pixel,
+            wheelCount: 1,
+            wheel1: 40,
+            wheel2: 0,
+            wheel3: 0
+        ), let event = NSEvent(cgEvent: cgEvent) else {
+            XCTFail("could not construct an unposted scroll-wheel event object")
+            return
+        }
+        shield.scrollWheel(with: event)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+
+        XCTAssertGreaterThan(scrollView.contentView.bounds.origin.y, 0,
+                             "the shield forwards the scroll event to the real scroll view underneath")
     }
 
     func testOutputTileMenuKeepsCardChrome() throws {

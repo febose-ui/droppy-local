@@ -21,17 +21,51 @@ final class MotionPolishTests: XCTestCase {
         XCTAssertGreaterThan(timing.unmountDelay, 0)
     }
 
-    func testMenuMorphStartsSmallAtTheTopCentre() {
-        let final = NSRect(x: 100, y: 200, width: 360, height: 500)
-        let start = IslandMotion.menuStartFrame(final: final, reduceMotion: false)
-        XCTAssertEqual(start.midX, final.midX, accuracy: 0.001)
-        XCTAssertEqual(start.maxY, final.maxY, accuracy: 0.001)
-        XCTAssertLessThan(start.width, final.width)
-        XCTAssertLessThan(start.height, final.height)
-
-        XCTAssertEqual(IslandMotion.menuStartFrame(final: final, reduceMotion: true), final)
+    func testMenuMorphStartsSmallAndHonoursReduceMotion() {
+        XCTAssertLessThan(IslandMotion.menuStartScale(reduceMotion: false), 1)
+        XCTAssertEqual(IslandMotion.menuStartScale(reduceMotion: true), 1)
+        XCTAssertEqual(IslandMotion.menuStartOpacity(reduceMotion: false), 0)
+        XCTAssertEqual(IslandMotion.menuStartOpacity(reduceMotion: true), 1,
+                       "Reduce Motion must not replace the removed resize with a fade")
         XCTAssertEqual(IslandMotion.menuDuration(reduceMotion: true), 0.01)
         XCTAssertGreaterThan(IslandMotion.menuDuration(reduceMotion: false), 0.2)
+    }
+
+    /// The menu popup must keep the notch-panel rule's spirit: the transparent
+    /// window is final-sized before display and SwiftUI performs the morph. An
+    /// animated `NSWindow` resize forces the whole menu through layout on every
+    /// presentation frame, which is exactly the cost this polish pass removes.
+    func testMenuPresentationDoesNotAnimateTheWindowFrame() throws {
+        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        var appSource = ""
+        var popupSource = ""
+        for _ in 0..<6 {
+            let appCandidate = directory.appendingPathComponent("Sources/DroppyApp/AppDelegate.swift")
+            let popupCandidate = directory.appendingPathComponent("Sources/DroppyApp/Views/MenuBarPopupView.swift")
+            if FileManager.default.fileExists(atPath: appCandidate.path),
+               FileManager.default.fileExists(atPath: popupCandidate.path) {
+                appSource = try String(contentsOf: appCandidate, encoding: .utf8)
+                popupSource = try String(contentsOf: popupCandidate, encoding: .utf8)
+                break
+            }
+            directory = directory.deletingLastPathComponent()
+        }
+        XCTAssertFalse(appSource.isEmpty, "AppDelegate source not found above \(#filePath)")
+        XCTAssertFalse(popupSource.isEmpty, "menu popup source not found above \(#filePath)")
+        guard let showStart = appSource.range(of: "    private func showMenu() {"),
+              let showEnd = appSource.range(of: "    private func hideMenu()", range: showStart.upperBound..<appSource.endIndex) else {
+            XCTFail("showMenu implementation not found")
+            return
+        }
+        let showMenu = appSource[showStart.lowerBound..<showEnd.lowerBound]
+        XCTAssertTrue(showMenu.contains("setFrame(finalFrame, display: false)"),
+                      "the menu window must be final-sized without forcing synchronous display")
+        XCTAssertFalse(showMenu.contains("animator().setFrame"),
+                       "presentation must not resize the menu window frame")
+        XCTAssertTrue(popupSource.contains(".scaleEffect(presented ? 1 : IslandMotion.menuStartScale"),
+                      "the visible morph is a compositor scale inside the final-sized window")
+        XCTAssertTrue(popupSource.contains(".opacity(presented ? 1 : IslandMotion.menuStartOpacity"),
+                      "the visible morph keeps its fade inside SwiftUI")
     }
 
     func testCompactWingCannotShrinkBelowInitialAllowanceDuringSettling() {
