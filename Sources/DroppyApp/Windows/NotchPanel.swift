@@ -612,7 +612,7 @@ final class NotchPanel: NSPanel {
             ])
         }
         geometryPhase("target-frame")
-        guard !Self.frameNeedsUpdate(frame, targetFrame) else { return }
+        guard Self.frameNeedsUpdate(frame, targetFrame) else { return }
 
         if isCompact {
             guardFrame = nil

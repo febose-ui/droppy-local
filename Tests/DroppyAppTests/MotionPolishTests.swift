@@ -88,6 +88,17 @@ final class MotionPolishTests: XCTestCase {
         XCTAssertEqual(NotchFrameAnimationPolicy.path(animated: false, isCompact: false, compactAnimationActive: true), .cancelCompactAnimation)
     }
 
+    func testGeometryUpdateRunsWhenTargetDiffersAndSkipsOnlyAMatchingFrame() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let source = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Windows/NotchPanel.swift"))
+        XCTAssertTrue(source.contains("guard Self.frameNeedsUpdate(frame, targetFrame) else { return }"),
+                      "a different target frame must reach setFrame; inverting this guard leaves the island stuck closed")
+        XCTAssertFalse(source.contains("guard !Self.frameNeedsUpdate(frame, targetFrame)"))
+    }
+
     func testInitialCompactFrameIsFinalSizedBeforeTheWindowExists() {
         let base = NSRect(x: 100, y: 900, width: 200, height: 32)
         let frame = NotchPanel.compactFrame(baseFrame: base, wing: 40, isolated: false)
