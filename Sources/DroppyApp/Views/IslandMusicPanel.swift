@@ -199,7 +199,7 @@ struct IslandMusicPanel: View {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .medium))
                 .foregroundStyle(.white.opacity(0.82))
-                .frame(width: 22, height: 22)
+                .frame(width: 28, height: 28)
                 .background(Color.white.opacity(0.06), in: Circle())
         }
         .buttonStyle(DroppyPressStyle())

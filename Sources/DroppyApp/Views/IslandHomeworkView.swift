@@ -239,6 +239,8 @@ struct IslandHomeworkView: View {
                     .font(.system(size: 15))
                     .foregroundStyle(isDone ? DroppyUI.mint : .white.opacity(0.4))
                     .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(DroppyPressStyle())
             .accessibilityLabel(IslandAccessibility.doneToggle(isDone: isDone, subject: item.homeworkDisplayTitle))

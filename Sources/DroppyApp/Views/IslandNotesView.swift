@@ -800,6 +800,8 @@ struct NoteRow: View {
                     .font(.system(size: 16))
                     .foregroundStyle(note.isCompleted ? Color(hex: "#5FD49A") : .white.opacity(hovering ? 0.5 : 0.3))
                     .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(DroppyPressStyle())
             .accessibilityLabel(IslandAccessibility.doneToggle(isDone: note.isCompleted,
@@ -829,7 +831,8 @@ struct NoteRow: View {
                         .font(.system(size: 12))
                         .foregroundStyle(note.isImportant ? DroppyUI.amber : .white.opacity(0.4))
                         .contentTransition(.symbolEffect(.replace))
-                        .frame(width: 22, height: 22)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityLabel(IslandAccessibility.starToggle(isStarred: note.isImportant,
@@ -838,7 +841,10 @@ struct NoteRow: View {
                 .help(note.isImportant ? L10n.s("Unstar (S)") : L10n.s("Star (S)"))
             }
 
-            menu.opacity(showsControls ? 1 : 0)
+            menu
+                .opacity(showsControls ? 1 : 0)
+                .allowsHitTesting(showsControls)
+                .accessibilityHidden(!showsControls)
         }
         .padding(.vertical, 9)
         .padding(.horizontal, 10)
