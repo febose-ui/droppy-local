@@ -86,6 +86,8 @@ final class MotionPolishTests: XCTestCase {
 
     func testStillFrameUpdatesBypassAnimationUnlessCancellingACompactAnimation() {
         XCTAssertEqual(NotchFrameAnimationPolicy.path(animated: true, isCompact: true, compactAnimationActive: false), .animateCompact)
+        XCTAssertEqual(NotchFrameAnimationPolicy.path(animated: true, isCompact: true, compactAnimationActive: false, suppressForLaunchSettling: true), .direct,
+                     "first launch measurement settling must not pay the animated window-frame path")
         XCTAssertEqual(NotchFrameAnimationPolicy.path(animated: true, isCompact: false, compactAnimationActive: false), .direct)
         XCTAssertEqual(NotchFrameAnimationPolicy.path(animated: false, isCompact: true, compactAnimationActive: false), .direct)
         XCTAssertEqual(NotchFrameAnimationPolicy.path(animated: false, isCompact: false, compactAnimationActive: true), .cancelCompactAnimation)

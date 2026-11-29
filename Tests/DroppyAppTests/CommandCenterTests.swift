@@ -527,6 +527,29 @@ final class CommandCenterTests: XCTestCase {
         XCTAssertLessThanOrEqual(ScreenshotCommandTile.stateHeadline(watchingEnabled: true).count, 3)
     }
 
+    func testCommandCenterIconButtonsHaveRealHitTargets() throws {
+        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        var source = ""
+        for _ in 0..<6 {
+            let candidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterTiles.swift")
+            if FileManager.default.fileExists(atPath: candidate.path) {
+                source = try String(contentsOf: candidate, encoding: .utf8)
+                break
+            }
+            directory = directory.deletingLastPathComponent()
+        }
+        XCTAssertFalse(source.isEmpty)
+        guard let meetings = source.range(of: "Image(systemName: \"video\")"),
+              let timer = source.range(of: "TimerDropletService.shared.toggle()") else {
+            XCTFail("command-center icon controls not found")
+            return
+        }
+        XCTAssertTrue(source[meetings.lowerBound..<(source.index(meetings.upperBound, offsetBy: 260, limitedBy: source.endIndex) ?? source.endIndex)].contains(".frame(width: 28, height: 28)"),
+                      "the tiny Meetings glyph must not be the whole click target")
+        XCTAssertTrue(source[timer.lowerBound..<(source.index(timer.upperBound, offsetBy: 330, limitedBy: source.endIndex) ?? source.endIndex)].contains(".frame(width: 28, height: 28)"),
+                      "the timer play/pause glyph must have a real click target")
+    }
+
     func testScreenshotTileExplainsFolderPermissionBeforeOptIn() {
         XCTAssertTrue(ScreenshotCommandTile.offDetail.contains("screenshot folder"))
         XCTAssertTrue(ScreenshotCommandTile.offDetail.contains("permission"))

@@ -169,6 +169,9 @@ struct ConnectivityCommandTile: View {
                         Image(systemName: "video")
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(DroppyUI.textSecondary)
+                            .frame(width: 28, height: 28)
+                            .background(Color.white.opacity(0.07), in: Circle())
+                            .contentShape(Circle())
                     }
                     .buttonStyle(DroppyPressStyle())
                     .help(L10n.s("Open Meetings"))
@@ -255,7 +258,7 @@ struct OutputCommandTile: View {
                 HStack(spacing: 6) {
                     Image(systemName: current?.symbol ?? "speaker.wave.2")
                         .font(.system(size: 12, weight: .semibold))
-                    Text(current?.name ?? (loaded ? L10n.s("No output device") : L10n.s("Reading devices…")))
+                    Text(current.map { AudioOutput.compactName(name: $0.name, transport: $0.transport) } ?? (loaded ? L10n.s("No output device") : L10n.s("Reading devices…")))
                         .font(DroppyUI.font(11, .medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
@@ -421,6 +424,8 @@ struct TimersCommandTile: View {
                     Image(systemName: isRunning ? "pause.circle.fill" : "play.circle.fill")
                         .font(.system(size: 22))
                         .foregroundStyle(isRunning ? DroppyUI.mint : DroppyUI.text)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Circle())
                 }
                 .buttonStyle(DroppyPressStyle())
                 .help(isRunning ? L10n.s("Pause") : L10n.s("Start"))

@@ -132,7 +132,7 @@ and cannot be proven under the lane's verification rules.
   `isFloatingPanel = false`, so the island still sits above the menu bar.
 - **Pager order and one-height invariant.** `NotchHUDView.Tab` declaration order
   remains the pager order, and every kept page uses `ShelfMetrics.pageHeight`
-  (existing test `testEveryPageSharesOneHeightAndOnlyKeptPagesRemain`).
+  (existing test `testEveryPageSharesOneHeightAndCurrentPagesRemain`).
 - **Dead code noted, not a defect.** `AgentPillOrbs` (`IslandCompactPill.swift:419`)
   has no call sites; `WorkingAgentIcons` superseded it. Harmless.
 - **Catalog integrity** (`LocalizationTests`): 1492 keys, 0 missing/empty pt-PT,

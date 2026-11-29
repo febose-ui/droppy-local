@@ -33,6 +33,7 @@ final class NotchPanel: NSPanel {
     private var preferredWidth: CGFloat = 460
     private let compactWingLaunchFloor: CGFloat
     private let compactWingGraceUntil = Date().addingTimeInterval(CompactWingSettling.launchGrace)
+    private let compactLaunchAnimationSuppressedUntil = Date().addingTimeInterval(CompactWingSettling.launchAnimationSuppression)
     private var compactWingGraceWorkItem: DispatchWorkItem?
     private var compactFrameAnimationActive = false
     private var compactFrameAnimationGeneration = 0
@@ -648,7 +649,7 @@ final class NotchPanel: NSPanel {
         // Only the pill's own width ever animates. The open and close morph is
         // SwiftUI inside a window already at its final size, so nothing can
         // land late and overwrite a newer frame.
-        switch NotchFrameAnimationPolicy.path(animated: animated, isCompact: isCompact, compactAnimationActive: compactFrameAnimationActive) {
+        switch NotchFrameAnimationPolicy.path(animated: animated, isCompact: isCompact, compactAnimationActive: compactFrameAnimationActive, suppressForLaunchSettling: Date() < compactLaunchAnimationSuppressedUntil) {
         case .animateCompact:
             compactFrameAnimationGeneration += 1
             compactFrameAnimationActive = true
@@ -692,6 +693,10 @@ final class NotchPanel: NSPanel {
 
 enum CompactWingSettling {
     static let launchGrace: TimeInterval = 1.5
+    /// Width changes caused by first measurements are correctness settling,
+    /// not a user-facing state change. Keep them off the animated window-frame
+    /// path; ordinary later changes still animate.
+    static let launchAnimationSuppression: TimeInterval = 1.9
 
     /// The first service-state allowance is a floor while the first SwiftUI
     /// measurements arrive, so a half-populated clock cannot shrink the pill
@@ -713,8 +718,8 @@ enum NotchFrameAnimationPolicy {
         case direct
     }
 
-    static func path(animated: Bool, isCompact: Bool, compactAnimationActive: Bool) -> Path {
-        if animated && isCompact { return .animateCompact }
+    static func path(animated: Bool, isCompact: Bool, compactAnimationActive: Bool, suppressForLaunchSettling: Bool = false) -> Path {
+        if animated && isCompact && !suppressForLaunchSettling { return .animateCompact }
         return compactAnimationActive ? .cancelCompactAnimation : .direct
     }
 }

@@ -67,6 +67,17 @@ enum AudioOutput {
         return AudioObjectSetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, size, &deviceID) == noErr
     }
 
+    /// A short label for narrow tiles. The menu keeps the full Core Audio
+    /// name; only generic built-in suffixes are elided because they carry no
+    /// distinguishing information there.
+    static func compactName(name: String, transport: UInt32) -> String {
+        if transport == kAudioDeviceTransportTypeBuiltIn, name.hasSuffix(" Speakers") {
+            return String(name.dropLast(" Speakers".count))
+        }
+        if transport == kAudioDeviceTransportTypeBuiltIn, name == "External Headphones" { return "Headphones" }
+        return name
+    }
+
     /// The glyph for a device: what it is by name first, then how it connects.
     static func symbol(name: String, transport: UInt32) -> String {
         let lowered = name.lowercased()

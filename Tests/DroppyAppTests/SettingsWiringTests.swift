@@ -239,4 +239,23 @@ final class SettingsWiringTests: XCTestCase {
         XCTAssertFalse(defaults.bool(forKey: DropletKeys.timer))
         XCTAssertEqual(notified, [DropletKeys.timer, DropletKeys.timer])
     }
+    func testScreenshotWatchingStatesPermissionVisiblyInSettings() throws {
+        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        var source = ""
+        for _ in 0..<6 {
+            let candidate = directory.appendingPathComponent("Sources/DroppyApp/Views/Settings/SettingsPanes.swift")
+            if FileManager.default.fileExists(atPath: candidate.path) {
+                source = try String(contentsOf: candidate, encoding: .utf8)
+                break
+            }
+            directory = directory.deletingLastPathComponent()
+        }
+        guard let row = source.split(separator: "\n").first(where: { $0.contains("Notice new screenshots") }) else {
+            XCTFail("screenshot settings row not found")
+            return
+        }
+        XCTAssertTrue(row.contains("subtitle:"), "the permission consequence must be visible before the owner opens help")
+        XCTAssertTrue(row.contains("macOS may ask permission"))
+    }
+
 }

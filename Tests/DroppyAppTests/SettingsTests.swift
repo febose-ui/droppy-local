@@ -633,7 +633,7 @@ final class SettingsTests: XCTestCase {
 
     /// NotchAgent Pass 1 plus the QoL Files page: one shelf page (Home), the
     /// kept tabs, and one height for every page so switching never resizes.
-    func testEveryPageSharesOneHeightAndOnlyKeptPagesRemain() {
+    func testEveryPageSharesOneHeightAndCurrentPagesRemain() {
         XCTAssertEqual(ShelfPage.allCases, [.nowPlaying])
         XCTAssertEqual(NotchHUDView.Tab.allCases.map(\.rawValue), ["agents", "today", "homework", "notes", "home", "files", "clipboard", "shelf"])
         for inset: CGFloat in [12, 30, 32, 38] {
@@ -645,6 +645,16 @@ final class SettingsTests: XCTestCase {
         XCTAssertLessThanOrEqual(homeWithOneRow, ShelfMetrics.pageHeight(topInset: 12))
         XCTAssertEqual(QuickAction(rawValue: "tray"), .clips, "tiles saved before the Tray was removed still load")
         XCTAssertFalse(ShortcutAction.allCases.map(\.rawValue).contains("shelfTray"))
+    }
+
+    func testOutputTileCompactsOnlyGenericBuiltInNames() {
+        XCTAssertEqual(AudioOutput.compactName(name: "MacBook Air Speakers", transport: kAudioDeviceTransportTypeBuiltIn), "MacBook Air")
+        XCTAssertEqual(AudioOutput.compactName(name: "External Headphones", transport: kAudioDeviceTransportTypeBuiltIn), "Headphones")
+        XCTAssertEqual(AudioOutput.compactName(name: "Kitchen Speakers", transport: kAudioDeviceTransportTypeAirPlay), "Kitchen Speakers",
+                       "named remote speakers keep their distinguishing words")
+        XCTAssertEqual(AudioOutput.compactName(name: "Sam's AirPods Pro", transport: kAudioDeviceTransportTypeBluetooth), "Sam's AirPods Pro")
+        XCTAssertEqual(AudioOutput.compactName(name: "External Headphones", transport: kAudioDeviceTransportTypeBluetooth), "External Headphones",
+                       "a remote device that happens to use the generic name keeps it")
     }
 
     func testOutputGlyphFollowsTheDevice() {
