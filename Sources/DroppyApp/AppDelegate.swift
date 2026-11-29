@@ -68,6 +68,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private let agentMenuBarItem = AgentMenuBarItem()
 
+    /// The first busy turn already lays out the island. Menu construction and
+    /// status-item insertion are useful only after that first frame; keeping
+    /// them out of the launch path slices one long startup turn into small ones.
+    static let deferredMenuAndStatusDelay: TimeInterval = 0.05
+
     /// In /Applications or ~/Applications, not a build folder.
     static func isInstalledCopy(_ url: URL) -> Bool {
         let folder = url.deletingLastPathComponent().standardizedFileURL.path
@@ -116,19 +121,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ])
             phaseBegan = now
         }
-        setupMainMenu()
-        ValidationRecorder.event("startup-menu-ready", fields: ["milliseconds": String((ProcessInfo.processInfo.systemUptime - startupBegan) * 1000)])
-        startupPhase("main-menu")
+        scheduleDeferredMenuAndStatusItem()
+        startupPhase("menu-status-scheduled")
         setupPanels()
         startupPhase("panels")
         // The agents show on the pill and in the menu bar, so they are read
         // for the whole app, not only while their page is open.
         agentMenuBarItem.onOpenAgents = { [weak self] in self?.openAgents() }
-        if !AppRuntime.isIsolated { setupStatusItem() }
-        startupPhase("status-item")
         agentMenuBarItem.onOpenDroppyMenu = { [weak self] in self?.statusItemClicked() }
         agentMenuBarItem.onOpenSettings = { [weak self] in self?.openSettings() }
-        agentMenuBarItem.start(hostItem: statusItem)
+        startupPhase("agent-menu-callbacks")
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(screensChanged),
@@ -190,6 +192,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if ProcessInfo.processInfo.environment["DROPPY_OPEN_SHELF"] != nil, let panel = activeNotchPanel {
             panel.island.lastInteraction = .distantFuture
             panel.setExpanded(true)
+        }
+    }
+
+    private func scheduleDeferredMenuAndStatusItem() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.deferredMenuAndStatusDelay) { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                var phaseBegan = ProcessInfo.processInfo.systemUptime
+                self.setupMainMenu()
+                ValidationRecorder.event("deferred-startup-phase", fields: [
+                    "phase": "main-menu",
+                    "milliseconds": String((ProcessInfo.processInfo.systemUptime - phaseBegan) * 1000),
+                ])
+                phaseBegan = ProcessInfo.processInfo.systemUptime
+                if !AppRuntime.isIsolated { self.setupStatusItem() }
+                self.agentMenuBarItem.start(hostItem: self.statusItem)
+                ValidationRecorder.event("deferred-startup-phase", fields: [
+                    "phase": "status-item",
+                    "milliseconds": String((ProcessInfo.processInfo.systemUptime - phaseBegan) * 1000),
+                ])
+            }
         }
     }
 

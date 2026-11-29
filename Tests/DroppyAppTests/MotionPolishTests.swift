@@ -117,6 +117,29 @@ final class MotionPolishTests: XCTestCase {
         XCTAssertEqual(isolated.size, frame.size)
     }
 
+    func testMenuAndStatusItemConstructionIsDeferredPastFirstFrame() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let source = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/AppDelegate.swift"))
+        guard let finishStart = source.range(of: "    func applicationDidFinishLaunching"),
+              let finishEnd = source.range(of: "    private func scheduleDeferredMenuAndStatusItem", range: finishStart.upperBound..<source.endIndex) else {
+            XCTFail("applicationDidFinishLaunching implementation not found")
+            return
+        }
+        let launch = source[finishStart.lowerBound..<finishEnd.lowerBound]
+        XCTAssertLessThan(launch.range(of: "scheduleDeferredMenuAndStatusItem()")!.lowerBound,
+                          launch.range(of: "setupPanels()")!.lowerBound,
+                          "the deferral must be armed before the island paints, so its timer lands after the first frame")
+        XCTAssertFalse(launch.contains("setupMainMenu()"),
+                       "menu construction must not join the first startup turn")
+        XCTAssertFalse(launch.contains("setupStatusItem()"),
+                       "status-item insertion must not join the first startup turn")
+        XCTAssertLessThan(AppDelegate.deferredMenuAndStatusDelay, 0.1)
+        XCTAssertGreaterThan(AppDelegate.deferredMenuAndStatusDelay, 0)
+    }
+
     func testFloatingPlayerAndBasketDoNotAnimateWindowFrames() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
