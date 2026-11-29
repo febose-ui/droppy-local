@@ -91,6 +91,8 @@ enum BasketSlots {
 final class BasketModel: ObservableObject {
     @Published var store: ShelfTrayStore
     @Published var isTucked = false
+    @Published var presentationScale: CGFloat = 1
+    @Published var presentationOpacity: Double = 1
 
     var onClose: () -> Void = {}
     var onEmptied: () -> Void = {}
@@ -137,6 +139,8 @@ final class BasketPanel: LazyContentPanel {
 
     func present(near point: NSPoint) {
         model.isTucked = false
+        model.presentationScale = 1
+        model.presentationOpacity = 1
         setFrame(Self.frame(of: Self.fullSize, centredOn: point), display: true)
         if !isVisible { alphaValue = 0 }
         orderFrontRegardless()
@@ -152,28 +156,20 @@ final class BasketPanel: LazyContentPanel {
     func presentUnfolding(from notchFrame: NSRect, near point: NSPoint) {
         model.isTucked = false
         let final = Self.frame(of: Self.fullSize, centredOn: point)
+        setFrame(final, display: true)
+        alphaValue = 1
         let reduce = IslandMotion.systemReduceMotion
-        if reduce {
-            setFrame(final, display: true)
-            alphaValue = 1
-            orderFrontRegardless()
-            return
-        }
-        let start = NSRect(x: notchFrame.midX - 28, y: notchFrame.minY - 20, width: 56, height: 28)
-        setFrame(start, display: true)
-        alphaValue = 0
+        model.presentationScale = reduce ? 1 : Self.unfoldedPresentationScale
+        model.presentationOpacity = reduce ? 1 : 0
         orderFrontRegardless()
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.26
-            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.18, 0.9, 0.24, 1)
-            animator().setFrame(final, display: true)
-            animator().alphaValue = 1
+        guard !reduce else { return }
+        withAnimation(.timingCurve(0.18, 0.9, 0.24, 1, duration: 0.26)) {
+            model.presentationScale = 1
+            model.presentationOpacity = 1
         }
     }
 
-    nonisolated static func unfoldedStartFrame(notchFrame: NSRect) -> NSRect {
-        NSRect(x: notchFrame.midX - 28, y: notchFrame.minY - 20, width: 56, height: 28)
-    }
+    nonisolated static var unfoldedPresentationScale: CGFloat { 0.22 }
 
     func dismiss() {
         tuckWorkItem?.cancel()
@@ -207,10 +203,7 @@ final class BasketPanel: LazyContentPanel {
         let centre = NSPoint(x: frame.midX, y: frame.midY)
         model.isTucked = tucked
         let target = Self.frame(of: tucked ? Self.tuckedSize : Self.fullSize, centredOn: centre)
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.18
-            animator().setFrame(target, display: true)
-        }
+        setFrame(target, display: true)
     }
 
     /// The screen containing the point, picked with the inclusive
@@ -242,7 +235,7 @@ final class BasketPanel: LazyContentPanel {
 @MainActor
 final class BasketController {
     private let ownStores: [ShelfTrayStore]
-    private var panels: [BasketPanel] = []
+    private var panels: [BasketPanel?]
     private let dragBoard = AppRuntime.dragBoard
     private let defaults: UserDefaults
     private var lastChange: Int
@@ -264,25 +257,37 @@ final class BasketController {
             ShelfTrayStore(defaults: defaults, key: BasketSlots.storeKey(forSlot: $0),
                            copiesFolderName: BasketSlots.copiesFolderName(forSlot: $0))
         }
-        panels = ownStores.enumerated().map { [unowned self] index, _ in
-            let model = BasketModel(store: self.store(forSlot: index))
-            let panel = BasketPanel(model: model)
-            model.onClose = { [weak panel] in
-                guard let panel else { return }
-                panel.model.store.clear()
-                panel.dismiss()
-            }
-            model.onEmptied = { [weak self, weak panel] in
-                guard let self, let panel, self.dragTimer == nil else { return }
-                panel.dismiss()
-            }
-            return panel
-        }
+        panels = Array(repeating: nil, count: BasketSlots.maximum)
         Self.active = self
     }
 
     private func store(forSlot slot: Int) -> ShelfTrayStore {
         ownStores[slot]
+    }
+
+    private func panel(forSlot slot: Int) -> BasketPanel {
+        if let panel = panels[slot] { return panel }
+        let model = BasketModel(store: store(forSlot: slot))
+        let panel = BasketPanel(model: model)
+        model.onClose = { [weak panel] in
+            guard let panel else { return }
+            panel.model.store.clear()
+            panel.dismiss()
+        }
+        model.onEmptied = { [weak self, weak panel] in
+            guard let self, let panel, self.dragTimer == nil else { return }
+            panel.dismiss()
+        }
+        panels[slot] = panel
+        return panel
+    }
+
+    private var createdPanels: [BasketPanel] {
+        panels.compactMap { $0 }
+    }
+
+    var createdPanelCount: Int {
+        createdPanels.count
     }
 
     /// The domain this controller's stores persist to. A delivery for another
@@ -294,13 +299,14 @@ final class BasketController {
     /// put them: a visible empty basket, then a parked one, then a free one.
     @discardableResult
     func deliver(_ files: [URL]) -> BasketDelivery.Result {
-        let visible = Set(panels.indices.filter { panels[$0].isVisible })
+        let visible = Set(panels.indices.filter { panels[$0]?.isVisible == true })
         let filled = Set(ownStores.indices.filter { !ownStores[$0].items.isEmpty })
         return BasketDelivery.deliver(files, into: ownStores, visible: visible, filled: filled, defaults: defaults)
     }
 
     func applySettings() {
-        for (slot, panel) in panels.enumerated() {
+        for slot in panels.indices {
+            guard let panel = panels[slot] else { continue }
             let store = store(forSlot: slot)
             if panel.model.store !== store { panel.model.store = store }
         }
@@ -336,7 +342,7 @@ final class BasketController {
             dragMonitors.forEach(NSEvent.removeMonitor)
             dragMonitors.removeAll()
             endDrag()
-            panels.forEach { $0.dismiss() }
+            createdPanels.forEach { $0.dismiss() }
         }
     }
 
@@ -362,36 +368,36 @@ final class BasketController {
         let point = NSEvent.mouseLocation
         let screen = NotchDetector.screen(containing: point) ?? NSScreen.main
         let notch = screen.map { NotchDetector.geometry(for: $0).compactFrame } ?? NSRect(x: point.x - 100, y: point.y, width: 200, height: 32)
-        let visible = Set(panels.indices.filter { panels[$0].isVisible })
-        let filled = Set(panels.indices.filter { !panels[$0].model.store.items.isEmpty })
+        let visible = Set(panels.indices.filter { panels[$0]?.isVisible == true })
+        let filled = Set(ownStores.indices.filter { !ownStores[$0].items.isEmpty })
         let slot = BasketSlots.choose(visible: visible, filled: filled, multi: SettingsKey.bool(SettingsKey.basketMulti, default: true))
         let target = NSPoint(x: notch.midX, y: notch.minY - 120)
-        panels[slot].presentUnfolding(from: notch, near: target)
+        panel(forSlot: slot).presentUnfolding(from: notch, near: target)
     }
 
     func newAtPointer() {
         guard SettingsKey.bool(SettingsKey.basketEnabled, default: true),
-              let free = panels.indices.first(where: { !panels[$0].isVisible && panels[$0].model.store.items.isEmpty })
+              let free = panels.indices.first(where: { panels[$0]?.isVisible != true && ownStores[$0].items.isEmpty })
         else { return }
-        panels[free].present(near: NSEvent.mouseLocation)
+        panel(forSlot: free).present(near: NSEvent.mouseLocation)
     }
 
     func gatherAtPointer() {
         let point = NSEvent.mouseLocation
-        for (index, panel) in panels.filter(\.isVisible).enumerated() {
+        for (index, panel) in createdPanels.filter(\.isVisible).enumerated() {
             panel.present(near: NSPoint(x: point.x + CGFloat(index) * 28, y: point.y - CGFloat(index) * 28))
         }
     }
 
     func putAway() {
-        panels.forEach { $0.dismiss() }
+        createdPanels.forEach { $0.dismiss() }
     }
 
     private func beginDrag() {
         FileDragState.shared.isDragging = true
         detector.reset()
         detector.minimumTravel = ShakeDetector.travel(forSensitivity: Int(SettingsKey.double(SettingsKey.basketShake, default: 2)))
-        if SettingsKey.bool(SettingsKey.basketInstant, default: false), !panels.contains(where: \.isVisible) {
+        if SettingsKey.bool(SettingsKey.basketInstant, default: false), !createdPanels.contains(where: \.isVisible) {
             presentBasket()
         }
         let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
@@ -420,7 +426,7 @@ final class BasketController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
             Task { @MainActor in
                 guard let self, self.dragTimer == nil else { return }
-                for panel in self.panels where panel.isVisible {
+                for panel in self.createdPanels where panel.isVisible {
                     if panel.model.store.items.isEmpty { panel.dismiss() } else { panel.scheduleTuck() }
                 }
             }
@@ -432,17 +438,17 @@ final class BasketController {
         // Inclusive edges, same rule as the island's pointer tests — a panel
         // parked against the screen's top edge still counts as under the
         // pointer, so we don't open a second basket on top of it.
-        guard !panels.contains(where: {
+        guard !createdPanels.contains(where: {
             $0.isVisible && NotchPanel.pointerHolds(point, frame: $0.frame, margin: 0)
         }) else { return }
-        let visible = Set(panels.indices.filter { panels[$0].isVisible })
-        let filled = Set(panels.indices.filter { !panels[$0].model.store.items.isEmpty })
+        let visible = Set(panels.indices.filter { panels[$0]?.isVisible == true })
+        let filled = Set(ownStores.indices.filter { !ownStores[$0].items.isEmpty })
         let slot = BasketSlots.choose(
             visible: visible,
             filled: filled,
             multi: SettingsKey.bool(SettingsKey.basketMulti, default: true)
         )
-        panels[slot].present(near: point)
+        panel(forSlot: slot).present(near: point)
     }
 }
 
@@ -475,6 +481,8 @@ private struct BasketContent: View {
             if model.isTucked { tucked } else { full }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .scaleEffect(model.presentationScale, anchor: .top)
+        .opacity(model.presentationOpacity)
         .background(Color.black, in: shape)
         .overlay { shape.strokeBorder(.white.opacity(isDropTargeted ? 0.4 : 0.1), lineWidth: 1) }
         .contentShape(shape)

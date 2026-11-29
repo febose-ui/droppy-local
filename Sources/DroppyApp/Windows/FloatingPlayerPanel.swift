@@ -96,11 +96,7 @@ final class FloatingPlayerPanel: LazyContentPanel {
         let anchor = frame.origin
         let newSize = size.contentSize
         let target = NSRect(origin: NSPoint(x: anchor.x, y: anchor.y + frame.height - newSize.height), size: newSize)
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = IslandMotion.menuDuration(reduceMotion: IslandMotion.systemReduceMotion) + 0.08
-            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1)
-            animator().setFrame(target, display: true)
-        }
+        setFrame(target, display: true)
         invalidateShadow()
     }
 

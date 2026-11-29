@@ -44,6 +44,9 @@ MainActor.assumeIsolated {
         exit(0)
     }
 
+    DroppyFonts.prewarmRegistration()
+    L10n.prewarmCatalog()
+
     let application = NSApplication.shared
     let applicationDelegate = AppDelegate()
 

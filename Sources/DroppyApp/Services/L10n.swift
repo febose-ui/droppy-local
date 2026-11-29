@@ -43,11 +43,21 @@ final class L10n: ObservableObject {
     static private(set) var overrideLocale: String? =
         normalize(UserDefaults.droppy.string(forKey: SettingsKey.language))
 
+    static func isEnglishLocale(_ locale: String) -> Bool {
+        locale == "en" || locale.hasPrefix("en-") || locale.hasPrefix("en_")
+    }
+
+    static func prewarmCatalog() {
+        guard !isEnglishLocale(activeLocale) else { return }
+        DispatchQueue.global(qos: .userInitiated).async { _ = catalog }
+    }
+
     /// Translate a catalog key. Falls back en → the key itself, so a missing
     /// entry degrades to English, never to a blank string.
     static func s(_ key: String) -> String {
-        let entry = catalog[key] ?? [:]
         let locale = activeLocale
+        if isEnglishLocale(locale) { return key }
+        let entry = catalog[key] ?? [:]
         if let v = entry[locale], !v.isEmpty { return v }
         // Allow "pt" lookups to satisfy a "pt-PT" request and vice versa.
         if locale.hasPrefix("pt"), let v = entry.first(where: { $0.key.hasPrefix("pt") })?.value, !v.isEmpty { return v }
@@ -67,6 +77,7 @@ final class L10n: ObservableObject {
     static func applyOverride(_ code: String?) {
         let normalized = normalize(code)
         overrideLocale = normalized
+        prewarmCatalog()
         let defaults = UserDefaults.droppy
         if let normalized {
             defaults.set(normalized, forKey: SettingsKey.language)

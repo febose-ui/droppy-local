@@ -100,6 +100,22 @@ final class LocalizationTests: XCTestCase {
         }
     }
 
+    func testEnglishCatalogEntriesAreSourceKeys() throws {
+        let catalog = try loadCatalog()
+        for (key, entry) in catalog.strings {
+            if let english = entry.localizations["en"]?.stringUnit.value {
+                XCTAssertEqual(english, key, "English source text must remain the catalog key for: \(key)")
+            }
+        }
+    }
+
+    func testEnglishLocaleFastPathCoversRegionalEnglish() {
+        XCTAssertTrue(L10n.isEnglishLocale("en"))
+        XCTAssertTrue(L10n.isEnglishLocale("en-US"))
+        XCTAssertTrue(L10n.isEnglishLocale("en_GB"))
+        XCTAssertFalse(L10n.isEnglishLocale("pt-PT"))
+    }
+
     /// `L10n` resolves the shipped catalog: pt-PT value under override, English
     /// fallback on the key, never blank.
     func testResolverServesCatalogAndFallsBack() throws {

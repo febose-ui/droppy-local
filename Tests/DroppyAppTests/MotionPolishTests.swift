@@ -80,4 +80,38 @@ final class MotionPolishTests: XCTestCase {
     func testPanelFrameUpdatesDoNotForceSynchronousDisplay() {
         XCTAssertFalse(NotchFrameDisplay.synchronously)
     }
+
+    func testStillFrameUpdatesBypassAnimationUnlessCancellingACompactAnimation() {
+        XCTAssertEqual(NotchFrameAnimationPolicy.path(animated: true, isCompact: true, compactAnimationActive: false), .animateCompact)
+        XCTAssertEqual(NotchFrameAnimationPolicy.path(animated: true, isCompact: false, compactAnimationActive: false), .direct)
+        XCTAssertEqual(NotchFrameAnimationPolicy.path(animated: false, isCompact: true, compactAnimationActive: false), .direct)
+        XCTAssertEqual(NotchFrameAnimationPolicy.path(animated: false, isCompact: false, compactAnimationActive: true), .cancelCompactAnimation)
+    }
+
+    func testInitialCompactFrameIsFinalSizedBeforeTheWindowExists() {
+        let base = NSRect(x: 100, y: 900, width: 200, height: 32)
+        let frame = NotchPanel.compactFrame(baseFrame: base, wing: 40, isolated: false)
+        XCTAssertEqual(frame, NSRect(x: 60, y: 900, width: 280, height: 32))
+
+        let target = NSRect(x: 561.5, y: 900, width: 347, height: 32)
+        let realized = NSRect(x: 561, y: 900, width: 347, height: 32)
+        XCTAssertFalse(NotchPanel.frameNeedsUpdate(realized, target), "AppKit realizes the half-point origin as an integral point; chasing it causes the first resize")
+        XCTAssertTrue(NotchPanel.frameNeedsUpdate(NSRect(x: 560, y: 900, width: 347, height: 32), target))
+
+        let isolated = NotchPanel.compactFrame(baseFrame: base, wing: 40, isolated: true)
+        XCTAssertEqual(isolated.origin, NSPoint(x: -10000, y: -10000))
+        XCTAssertEqual(isolated.size, frame.size)
+    }
+
+    func testFloatingPlayerAndBasketDoNotAnimateWindowFrames() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let player = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Windows/FloatingPlayerPanel.swift"))
+        let basket = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Views/Basket/BasketWindow.swift"))
+        XCTAssertFalse(player.contains("animator().setFrame"))
+        XCTAssertFalse(basket.contains("animator().setFrame"))
+        XCTAssertTrue(basket.contains("presentationScale"))
+    }
 }

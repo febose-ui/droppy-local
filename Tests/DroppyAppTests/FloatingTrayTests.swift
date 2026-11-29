@@ -43,12 +43,8 @@ final class FloatingTrayTests: XCTestCase {
         }
     }
 
-    func testUnfoldingStartsSmallUnderTheNotch() {
-        let notch = NSRect(x: 600, y: 900, width: 220, height: 38)
-        let start = BasketPanel.unfoldedStartFrame(notchFrame: notch)
-        XCTAssertEqual(start.midX, notch.midX, accuracy: 0.001)
-        XCTAssertLessThan(start.width, BasketPanel.fullSize.width)
-        XCTAssertLessThan(start.height, BasketPanel.fullSize.height)
-        XCTAssertLessThan(start.minY, notch.minY)
+    func testUnfoldingStartsAsASmallSwiftUIMorph() {
+        XCTAssertEqual(BasketPanel.unfoldedPresentationScale, 0.22, accuracy: 0.0001)
+        XCTAssertLessThan(BasketPanel.unfoldedPresentationScale, 1)
     }
 }

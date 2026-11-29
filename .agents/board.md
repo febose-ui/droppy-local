@@ -46,6 +46,11 @@
 | Devin (pass 16, worktree `/Users/ops/droppy-pass16`) | 2026-11-22 18:57 | `Sources/DroppyApp/Design/DroppyDesign.swift`, `Sources/DroppyApp/Services/ClipboardService.swift`, `Sources/DroppyApp/Views/Shelf/ShelfTrayStore.swift`, `Sources/DroppyApp/Windows/NotchPanel.swift`, `Tests/DroppyAppTests/AgentStoreReaderTests.swift`, `docs/pass16-nov22.md`, `docs/CHANGELOG.md`, `.agents/board.md` | Pass 16: nicer — drop-catch haptic tick. Solo. Done — claim released. |
 | Devin (pass 15, worktree `/Users/ops/droppy-pass15`) | 2026-11-22 18:47 | `Sources/DroppyApp/Services/AgentMonitor.swift`, `Tests/DroppyAppTests/AgentStoreReaderTests.swift`, `docs/pass15-nov22.md`, `docs/CHANGELOG.md`, `.agents/board.md` | Pass 15: make-it-better follow-up on the pass 14 tree — T3 read cost on a 4.7 GB projection db. Solo, no subagents. Done — claim released. |
 
+## Handoff — 2026-11-29 11:04
+
+- PR #88 startup/motion pass: root-caused startup stalls to first-notch corrective realization, WOFF2 font decode/catalog work, synchronous Pulse app scanning and Core Audio listener registration; removed floating-player/Basket window-frame resize animation and made Basket panels lazy. Full debug/release suites: 877 tests, 1 skipped, 0 failures each; final bundle strict signature valid and installed.
+- Open: continue exercising the installed app for the next motion/hit-target/glass/layout defects; physical output switching, trackpad/menu/VoiceOver/composited-glass/ProMotion checks still need the owner. Claim released.
+
 ## Step 2 feature plan (2026-11-18, written before implementation)
 
 - **F1 — Basket: drag every file out at once, plus "clear after drop".**

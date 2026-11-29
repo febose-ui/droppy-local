@@ -56,14 +56,18 @@ final class LauncherCenter: ObservableObject {
     private let hotKeys = LauncherHotKeyCenter()
     private let defaults: UserDefaults
     private let fileSearch = LauncherFileSearch()
+    private let appRecordsLoader: @Sendable () -> [LauncherAppRecord]
     private var searchTask: Task<Void, Never>?
     private var searchGeneration = 0
     private var appCache: [LauncherAppRecord] = []
+    private var appRefreshGeneration = 0
     private var isRecordingHotkey = false
     private lazy var panel = LauncherPanel(center: self)
 
-    init(defaults: UserDefaults = .droppy) {
+    init(defaults: UserDefaults = .droppy,
+         appRecordsLoader: @escaping @Sendable () -> [LauncherAppRecord] = { LauncherSources.discoverApps() }) {
         self.defaults = defaults
+        self.appRecordsLoader = appRecordsLoader
         loadPreferences()
     }
 
@@ -81,6 +85,7 @@ final class LauncherCenter: ObservableObject {
         fileSearch.cancel()
         searchTask?.cancel()
         searchTask = nil
+        appRefreshGeneration += 1
         close()
     }
 
@@ -256,7 +261,17 @@ final class LauncherCenter: ObservableObject {
     }
 
     func refreshApps() {
-        appCache = LauncherSources.discoverApps()
+        appRefreshGeneration += 1
+        let generation = appRefreshGeneration
+        let loader = appRecordsLoader
+        let discovery = Task.detached(priority: .utility) { loader() }
+        Task { [weak self] in
+            let records = await discovery.value
+            guard let self, self.appRefreshGeneration == generation else { return }
+            self.appCache = records
+            let activeQuery = self.query.trimmingCharacters(in: .whitespacesAndNewlines)
+            if self.isOpen, !activeQuery.isEmpty { self.setQuery(self.query) }
+        }
     }
 
     var flatItems: [LauncherItem] { sections.flatMap(\.items) }

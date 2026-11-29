@@ -13,6 +13,11 @@ final class BasketFeatureTests: XCTestCase {
 
     // MARK: - Per-slot flag
 
+    func testControllerDoesNotCreateHiddenPanelsAtStartup() {
+        let controller = BasketController(defaults: TestDefaults.make().defaults)
+        XCTAssertEqual(controller.createdPanelCount, 0)
+    }
+
     func testClearAfterDropDefaultsOffAndRoundTripsPerSlot() throws {
         let (_, copies) = try makeFolders()
         let slot0 = "basket.slot0.v1"

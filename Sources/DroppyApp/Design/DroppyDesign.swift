@@ -109,9 +109,13 @@ enum DroppyFonts {
         guard !registered else { return }
         registered = true
         for file in ["inter-latin", "inter-tight-latin"] {
-            guard let url = DropletArtwork.resourceURL(named: file, extension: "woff2", subdirectory: "Fonts") else { continue }
+            guard let url = DropletArtwork.resourceURL(named: file, extension: "ttf", subdirectory: "Fonts") else { continue }
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
+    }
+
+    static func prewarmRegistration() {
+        DispatchQueue.global(qos: .userInitiated).async { register() }
     }
 
     static func font(_ family: Family, size: CGFloat, weight: Font.Weight) -> Font {

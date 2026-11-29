@@ -142,15 +142,31 @@ final class LiveActivityCenter: ObservableObject {
         // Remember the launch value so a key already on never triggers a
         // permission prompt; only a user switching it on later does.
         wifiKeyWasOn = LiveActivitySettings.enabled(LiveActivityKeys.wifiName, defaults: defaults)
+        var began = ProcessInfo.processInfo.systemUptime
+        func phase(_ name: String) {
+            guard ValidationRecorder.isEnabled else { return }
+            let now = ProcessInfo.processInfo.systemUptime
+            ValidationRecorder.event("live-activity-start-phase", fields: ["phase": name, "milliseconds": String((now - began) * 1000)])
+            began = now
+        }
         watchNetwork()
+        phase("network")
         watchCapsLock()
+        phase("caps-lock")
         watchDrives()
+        phase("drives")
         watchAudio()
+        phase("audio")
         updateBrightnessWatcher()
+        phase("brightness")
         updateDownloadWatcher()
+        phase("downloads")
         updateBluetoothWatcher()
+        phase("bluetooth")
         updateRecordingWatcher()
+        phase("recording")
         updateWifiWatcher()
+        phase("wifi")
     }
 
     // MARK: Brightness
@@ -538,16 +554,26 @@ final class LiveActivityCenter: ObservableObject {
     }
 
     private func watchAudio() {
-        let queue = DispatchQueue.main
-        var output = address(kAudioHardwarePropertyDefaultOutputDevice)
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &output, queue) { [weak self] _, _ in
-            onMain { self?.refreshAudio(announceOutput: true) }
+        Task.detached(priority: .utility) { [weak self] in
+            let queue = DispatchQueue.main
+            var output = AudioObjectPropertyAddress(
+                mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &output, queue) { [weak self] _, _ in
+                onMain { self?.refreshAudio(announceOutput: true) }
+            }
+            var input = AudioObjectPropertyAddress(
+                mSelector: kAudioHardwarePropertyDefaultInputDevice,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &input, queue) { [weak self] _, _ in
+                onMain { self?.refreshAudio(announceOutput: false) }
+            }
+            await self?.refreshAudio(announceOutput: false)
         }
-        var input = address(kAudioHardwarePropertyDefaultInputDevice)
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &input, queue) { [weak self] _, _ in
-            onMain { self?.refreshAudio(announceOutput: false) }
-        }
-        refreshAudio(announceOutput: false)
     }
 
     /// Reads the output/input state as one detached snapshot, then applies it

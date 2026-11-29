@@ -318,6 +318,20 @@ final class LauncherTests: XCTestCase {
         XCTAssertTrue(hits.contains { $0.payload == .app(path: target.path) })
     }
 
+    func testRefreshingAppsDoesNotWaitForColdDiscovery() {
+        let center = LauncherCenter(
+            defaults: TestDefaults.make("PulseAsyncApps").defaults,
+            appRecordsLoader: {
+                usleep(500_000)
+                return []
+            }
+        )
+        let start = ContinuousClock.now
+        center.refreshApps()
+        XCTAssertLessThan(ContinuousClock.now - start, .milliseconds(100),
+                          "cold /Applications bundle metadata must load off the main actor")
+    }
+
     func testSettingsCandidatesCoverEveryRealPane() {
         let candidates = LauncherSources.settingsCandidates(routes: SettingsRoute.allCases)
         XCTAssertEqual(candidates.count, SettingsRoute.allCases.count)
