@@ -280,14 +280,18 @@ struct ScreenshotCommandTile: View {
 
     private var revealURL: URL? { latestScreenshot?.url }
 
+    static func stateHeadline(watchingEnabled: Bool) -> String {
+        watchingEnabled ? L10n.s("On") : L10n.s("Off")
+    }
+
     private var headline: String {
         if let url = revealURL { return url.lastPathComponent }
-        return watchingEnabled ? L10n.s("Watching your screenshot folder") : L10n.s("Screenshot watching is off")
+        return Self.stateHeadline(watchingEnabled: watchingEnabled)
     }
 
     private var detail: String {
         if revealURL != nil { return L10n.s("Last capture") }
-        return watchingEnabled ? L10n.s("New captures appear here") : L10n.s("Turn on to notice new captures")
+        return watchingEnabled ? L10n.s("New captures") : L10n.s("Enable watching")
     }
 
     var body: some View {
@@ -309,6 +313,9 @@ struct ScreenshotCommandTile: View {
                         Image(systemName: "eye")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(DroppyUI.textSecondary)
+                            .frame(width: 28, height: 28)
+                            .background(Color.white.opacity(0.07), in: Circle())
+                            .contentShape(Circle())
                     }
                     .buttonStyle(DroppyPressStyle())
                     .help(L10n.s("Watch screenshot folder"))
@@ -322,6 +329,9 @@ struct ScreenshotCommandTile: View {
                     Image(systemName: "record.circle")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(DroppyUI.textSecondary)
+                        .frame(width: 28, height: 28)
+                        .background(Color.white.opacity(0.07), in: Circle())
+                        .contentShape(Circle())
                 }
                 .buttonStyle(DroppyPressStyle())
                 .help(L10n.s("Open Capture Studio"))
@@ -333,6 +343,9 @@ struct ScreenshotCommandTile: View {
                         Image(systemName: "folder")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(DroppyUI.textSecondary)
+                            .frame(width: 28, height: 28)
+                            .background(Color.white.opacity(0.07), in: Circle())
+                            .contentShape(Circle())
                     }
                     .buttonStyle(DroppyPressStyle())
                     .help(L10n.s("Reveal in Finder"))

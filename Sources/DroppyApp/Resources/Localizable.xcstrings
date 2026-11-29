@@ -8674,6 +8674,23 @@
         }
       }
     },
+    "Enable watching": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable watching"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativar observação"
+          }
+        }
+      }
+    },
     "Enable Pulse": {
       "extractionState": "manual",
       "localizations": {
@@ -13709,6 +13726,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nova captura"
+          }
+        }
+      }
+    },
+    "New captures": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New captures"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novas capturas"
           }
         }
       }

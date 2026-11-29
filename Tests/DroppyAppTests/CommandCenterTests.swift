@@ -519,6 +519,14 @@ final class CommandCenterTests: XCTestCase {
         XCTAssertEqual(CommandCenterScrollFade.height, CommandCenterMetrics.pinnedChromeInset)
     }
 
+    func testScreenshotTileUsesCompactStateHeadline() {
+        XCTAssertEqual(ScreenshotCommandTile.stateHeadline(watchingEnabled: false), L10n.s("Off"))
+        XCTAssertEqual(ScreenshotCommandTile.stateHeadline(watchingEnabled: true), L10n.s("On"))
+        XCTAssertLessThanOrEqual(ScreenshotCommandTile.stateHeadline(watchingEnabled: false).count, 3,
+                                 "the half-width tile has two action controls; the state headline must not truncate")
+        XCTAssertLessThanOrEqual(ScreenshotCommandTile.stateHeadline(watchingEnabled: true).count, 3)
+    }
+
     func testScrollFadeAppliesOnlyToTranslucentChrome() {
         XCTAssertTrue(CommandCenterScrollFade.applies(to: .nativeGlass))
         XCTAssertTrue(CommandCenterScrollFade.applies(to: .material),
