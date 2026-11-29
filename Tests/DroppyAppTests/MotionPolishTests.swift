@@ -105,9 +105,12 @@ final class MotionPolishTests: XCTestCase {
         XCTAssertEqual(frame, NSRect(x: 60, y: 900, width: 280, height: 32))
 
         let target = NSRect(x: 561.5, y: 900, width: 347, height: 32)
-        let realized = NSRect(x: 561, y: 900, width: 347, height: 32)
-        XCTAssertFalse(NotchPanel.frameNeedsUpdate(realized, target), "AppKit realizes the half-point origin as an integral point; chasing it causes the first resize")
+        let realizedWidened = NSRect(x: 561, y: 900, width: 348, height: 32)
+        XCTAssertFalse(NotchPanel.frameNeedsUpdate(realizedWidened, target),
+                       "AppKit realizes x=561.5 width=347 as x=561 width=348; chasing that coverage causes the first resize")
         XCTAssertTrue(NotchPanel.frameNeedsUpdate(NSRect(x: 560, y: 900, width: 347, height: 32), target))
+        XCTAssertTrue(NotchPanel.frameNeedsUpdate(NSRect(x: 561.5, y: 900, width: 349, height: 32), target),
+                      "real width changes must still reach the window")
 
         let isolated = NotchPanel.compactFrame(baseFrame: base, wing: 40, isolated: true)
         XCTAssertEqual(isolated.origin, NSPoint(x: -10000, y: -10000))

@@ -46,11 +46,26 @@ final class NotchPanel: NSPanel {
     /// Room for `ScreenshotHUDView` (64pt tall plus its shadow) below the notch.
     static let screenshotHUDSize = NSSize(width: 480, height: 86)
 
+    /// AppKit realizes a borderless window on integral pixel coverage: a
+    /// target such as x=561.5, width=347 can come back as x=561, width=348.
+    /// Compare that realized coverage rather than the raw requested width, or
+    /// the first update re-sets an unattainable frame and pays a synchronous
+    /// WindowServer round trip during startup.
+    nonisolated static func realizedFrameCoverage(_ rect: NSRect) -> NSRect {
+        let minX = rect.minX.rounded(.down)
+        let minY = rect.minY.rounded(.down)
+        let maxX = rect.maxX.rounded(.up)
+        let maxY = rect.maxY.rounded(.up)
+        return NSRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+    }
+
     nonisolated static func frameNeedsUpdate(_ current: NSRect, _ target: NSRect) -> Bool {
-        abs(current.origin.x - target.origin.x) > 0.51
-            || abs(current.origin.y - target.origin.y) > 0.51
-            || abs(current.width - target.width) > 0.51
-            || abs(current.height - target.height) > 0.51
+        let currentCoverage = realizedFrameCoverage(current)
+        let targetCoverage = realizedFrameCoverage(target)
+        return abs(currentCoverage.origin.x - targetCoverage.origin.x) > 0.51
+            || abs(currentCoverage.origin.y - targetCoverage.origin.y) > 0.51
+            || abs(currentCoverage.width - targetCoverage.width) > 0.51
+            || abs(currentCoverage.height - targetCoverage.height) > 0.51
     }
 
     nonisolated static func compactFrame(baseFrame: NSRect, wing: CGFloat, isolated: Bool) -> NSRect {
