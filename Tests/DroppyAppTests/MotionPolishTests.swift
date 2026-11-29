@@ -68,13 +68,16 @@ final class MotionPolishTests: XCTestCase {
                       "the visible morph keeps its fade inside SwiftUI")
     }
 
-    func testCompactWingCannotShrinkBelowInitialAllowanceDuringSettling() {
-        XCTAssertEqual(CompactWingSettling.width(measured: nil, fallback: 84, inGrace: true), 84)
-        XCTAssertEqual(CompactWingSettling.width(measured: 44, fallback: 84, inGrace: true), 84)
-        XCTAssertEqual(CompactWingSettling.width(measured: 96, fallback: 84, inGrace: true), 96,
-                       "genuinely wider content may grow immediately")
-        XCTAssertEqual(CompactWingSettling.width(measured: 44, fallback: 84, inGrace: false), 44,
-                       "after settling the pill may hug smaller content")
+    func testCompactWingUsesLaunchFloorWithoutFollowingStaleFallbackGrowth() {
+        XCTAssertEqual(CompactWingSettling.width(measured: nil, fallback: 84, launchFloor: 84, inGrace: true), 84)
+        XCTAssertEqual(CompactWingSettling.width(measured: 44, fallback: 84, launchFloor: 84, inGrace: true), 84,
+                       "a half-populated first measurement must not shrink below the launch floor")
+        XCTAssertEqual(CompactWingSettling.width(measured: 44, fallback: 160, launchFloor: 84, inGrace: true), 84,
+                       "a stale service-state fallback must not expand the pill beyond its measured content")
+        XCTAssertEqual(CompactWingSettling.width(measured: 96, fallback: 160, launchFloor: 84, inGrace: true), 96,
+                       "genuinely wider measured content may grow immediately")
+        XCTAssertEqual(CompactWingSettling.width(measured: 44, fallback: 160, launchFloor: 84, inGrace: false), 44,
+                       "after settling the pill hugs its measured content")
     }
 
     func testPanelFrameUpdatesDoNotForceSynchronousDisplay() {
@@ -162,6 +165,10 @@ final class MotionPolishTests: XCTestCase {
         let basket = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Views/Basket/BasketWindow.swift"))
         XCTAssertFalse(player.contains("animator().setFrame"))
         XCTAssertFalse(basket.contains("animator().setFrame"))
+        XCTAssertFalse(player.contains("display: true"),
+                       "final-sized player frame updates must not force synchronous display")
+        XCTAssertFalse(basket.contains("display: true"),
+                       "final-sized Basket frame updates must not force synchronous display")
         XCTAssertTrue(basket.contains("presentationScale"))
     }
 }

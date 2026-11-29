@@ -172,14 +172,15 @@ final class DroppyStore: ObservableObject {
     func compactExtraWidth(hasPhysicalNotch: Bool, isPlaying: Bool, isLive: Bool = false, agentsWorking: Bool = false, approvalPending: Bool = false) -> CGFloat {
         if approvalPending { return 320 }
         if isLive { return hasPhysicalNotch ? 240 : 180 }
-        // Agents lead the pill; music moves to the right wing.
-        if agentsWorking { return 320 }
+        // Agents lead the pill as compact icons and a count; the task text is
+        // only in the tooltip/menu now, so this reserve is much smaller than
+        // the approval/note text allowance. Music moves to the right wing.
+        if agentsWorking { return 200 }
         if isPlaying { return hasPhysicalNotch ? 168 : 96 }
         if SystemStatsService.shared.isChargingHUDActive {
             return hasPhysicalNotch ? 240 : 180
         }
-        // A working agent's task needs the same room as a pinned note.
-        return pinnedNote != nil || agentsWorking ? 320 : (hasPhysicalNotch ? 168 : 96)
+        return pinnedNote != nil ? 320 : (hasPhysicalNotch ? 168 : 96)
     }
 
     private let defaults: UserDefaults

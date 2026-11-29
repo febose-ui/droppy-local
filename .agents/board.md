@@ -34,6 +34,7 @@
 
 | Agent | Claimed at | Files | Work |
 | --- | --- | --- | --- |
+| Devin (solo, T3 thread) | 2026-11-29 13:43 | Worktree `/Users/ops/droppy-wt-glass`, branch `feat/glass-command-center-integrated`; `/Applications/Droppy Local.app` install/backup; `docs/SMOOTHNESS.md`, `.agents/board.md`; UI/service files touched by the current smoothness pass | PR #88 continuation: post-startup turn investigation, full UI surface pass, screenshot opt-in copy. Solo, no subagents. |
 | Lead + 5 Hy4 Flash subagents (`opencode-go/hy4-flash-free`) | 2026-11-21 | All areas 1–14; see `docs/PARITY_PLAN_2026-11-21.md` | Commercial-parity program. Subagents write code+tests only in worktrees with disjoint files; lead reviews, builds/tests sequentially, commits, opens one PR per area, installs every 3 areas. Board updated after each merge. |
 | Devin (lead, T3 thread) + 5 Hy4 Flash delegates | 2026-11-21 22:58 | `docs/quality/**`, `docs/PARITY_PLAN_2026-11-21.md`, `Resources/Localizable.xcstrings`, `Services/Droplets/TextCapture.swift` + capture views, i18n extraction across `Views/**`/`Services/**` (delegates own disjoint lists), `scripts/`, `/Applications/Droppy Local.app` | Post-parity pass: verify 14 areas, finish localization pt-PT + marquee, perf regression check, re-ship release. Delegates write in worktrees; lead merges, runs all builds/tests, installs. |
 | Devin (solo, T3 thread) | 2026-11-22 09:33 | Worktree `/Users/ops/droppy-pass4`, branch `pass4/plan-2026-11-22` | **Released 11:10** — pass 4 done, PR #51 open unmerged; see handoff at bottom. |
@@ -45,6 +46,7 @@
 | Devin (pass 14, worktree `/Users/ops/droppy-pass14`) | 2026-11-22 18:23 | Files claimed per phase — Agents (`Services/AgentMonitor.swift`, `Services/Agents/**`, `Services/AgentMenuBarItem.swift`, `Views/AgentLaunchSheet.swift`, `Views/AgentSessionSheet.swift`), Schedule/Study (`Services/Calendar*`, `Services/Study*`, `Sources/DroppyApp/Services/**Meeting*`, `Views/IslandTodayView.swift`), system services, island chrome, FileActions, theme, i18n, `docs/pass14-nov22.md`, `docs/CHANGELOG.md`, `.agents/board.md` | Pass 14: 9-phase daily-use hardening marathon on the pass 13 tree (branch `pass14/plan-2026-11-22`). Solo, no subagents. Done — claim released. |
 | Devin (pass 16, worktree `/Users/ops/droppy-pass16`) | 2026-11-22 18:57 | `Sources/DroppyApp/Design/DroppyDesign.swift`, `Sources/DroppyApp/Services/ClipboardService.swift`, `Sources/DroppyApp/Views/Shelf/ShelfTrayStore.swift`, `Sources/DroppyApp/Windows/NotchPanel.swift`, `Tests/DroppyAppTests/AgentStoreReaderTests.swift`, `docs/pass16-nov22.md`, `docs/CHANGELOG.md`, `.agents/board.md` | Pass 16: nicer — drop-catch haptic tick. Solo. Done — claim released. |
 | Devin (pass 15, worktree `/Users/ops/droppy-pass15`) | 2026-11-22 18:47 | `Sources/DroppyApp/Services/AgentMonitor.swift`, `Tests/DroppyAppTests/AgentStoreReaderTests.swift`, `docs/pass15-nov22.md`, `docs/CHANGELOG.md`, `.agents/board.md` | Pass 15: make-it-better follow-up on the pass 14 tree — T3 read cost on a 4.7 GB projection db. Solo, no subagents. Done — claim released. |
+| Devin (solo, T3 thread) | 2026-11-29 11:11 | Worktree `/Users/ops/droppy-wt-glass`, branch `feat/glass-command-center-integrated`; `/Applications/Droppy Local.app` install/backup; `docs/SMOOTHNESS.md`, `.agents/board.md` | **Released 13:15** — PR #88 continuation complete through head `c97fd91`; see handoff at bottom. Solo, no subagents. |
 
 ## Handoff — 2026-11-29 11:04
 
@@ -724,3 +726,29 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 - Verified locally: debug and release **869 tests, 1 skipped, 0 failures** each, zero release warnings, `git diff --check` clean, release bundle strict signature valid. Fresh UI snapshots reviewed in `/tmp/droppy-ui-final/` (`notch-home`, `notch-shelf-home`, `notch-notes`, `notch-homework`).
 - Installed `/Applications/Droppy Local.app` after a normal quit; backup kept only at `/Users/ops/droppy/backups/Droppy-Local-before-smoothness-20261129-091527.app`. Installed binary matches build, strict signature valid, icon present, agent hook executable, `/tmp/notchagent.sock` `srw-------`/0600, pid 66873. Two startup run-loop turns still logged (0.245 s/0.136 s) versus longer historical stalls; not root-caused, so do not claim startup is fixed.
 - Open/owner validation: real output-device/headphone switching, physical trackpad canopy scrolling, real menu-open feel, VoiceOver/keyboard ordering, composited Liquid Glass, ProMotion/thermal behaviour, PR #87/#88 merge-path decision. Floating-player and Basket window-frame resize animations remain known leads but were not changed in this pass.
+
+### 2026-11-29 12:00 — same session — PR #88 head `3a3ac03`
+- Shipped explicit screenshot-folder opt-in (`16c3f1a`) and screenshot tile layout/hit-target fix (`3a3ac03`); installed strict-signed build, only backup `/Users/ops/droppy/backups/Droppy-Local-before-tile-hit-targets-20261129-115737.app`.
+- Open: startup busy turns still root-cause unknown; broader UI surface pass incomplete. Keep claim active.
+
+### 2026-11-29 12:01 — same session — startup regression evidence
+- PR #88 head `3a3ac03`, installed. Warm/cold installed launches now log worse busy turns: 0.363/0.398s first launch, 0.202s warm, validation launch 0.217/0.267s. Before `16c3f1a`, `99c031a` validation launches were 58/66/56ms startup-ready with 102–118ms turns. Need root-cause next; do not claim startup fixed.
+- Latest validation tail shows deferred phases all under ~2.6ms, so the stall is before/around initial panel/menu/status display, not deferred services. Validation log path `/tmp/droppyval-6HEG/events.ndjson.events.jsonl`.
+- UI pass evidence roots: snapshots `/tmp/droppy-ui-snapshots-20261129`; before tile `/tmp/droppy-cc-captures-20261129/glass.png`; after tile `/tmp/droppy-cc-after-tilefix-final/glass.png`.
+- Claim remains active for this worktree/branch, installed app work, docs/SMOOTHNESS.md, board.
+
+### 2026-11-29 12:32 — same session — PR #88 head `392f6f6`
+- Critical fix installed: inverted `NotchPanel.updateGeometry` guard had left the real island stuck at 348×32; release review now opens/reopens 460×491 and unmounts 345×32. Homework header truncation fixed. 882/882 debug+release green; installed strict-signed. Backup `/Users/ops/droppy/backups/Droppy-Local-before-notch-frame-fix-20261129-123047.app`.
+- Open: startup busy-turn root cause; rest of UI surface pass. Claim remains active.
+
+
+### 2026-11-29 13:14 — Devin (PR #88 smoothness/UI continuation complete; claim released)
+- Final head `c97fd91` pushed to PR #88. New fixes after `392f6f6`: integral notch frame coverage (`9f50f20`, removed a 35.679 ms corrective startup setFrame), deferred menu/status-item construction (`ccef05c`, removed about 25 ms from the first launch turn), and background Core Text glyph-metadata prewarm (`c97fd91`, removed the sampled `CopyLanguageProperties` first-draw cost).
+- Final local proof: debug and release **884 tests, 1 skipped, 0 failures** each; zero release warnings; `git diff --check` clean; bundle and strict codesign passed. Installed `/Applications/Droppy Local.app`; executable sha256 `036b85b527bbd248b7f45b83f6b3aecb0d9349183b8ad8b8ac01641fa75c0f16`; only backup `/Users/ops/droppy/backups/Droppy-Local-before-final-startup-20261129-131226.app`; socket `srw-------`/0600.
+- Final installed startup `startup-ready`: **27.442 / 30.001 / 26.820 ms**. First two launches had no ≥100 ms turn; third had one **102.343 ms** turn about 736 ms after startup-ready with no validation events inside. That later intermittent turn remains unresolved; do not claim all stalls fixed. Owner-only sensory/hardware validation and PR #87/#88 path decision remain.
+
+
+### Handoff — 2026-11-29 14:31 — glass smoothness/UI pass
+- Fixed compact-pill startup width churn (stale agent fallback vs measured wing), removed synchronous display forcing in floating player/Basket final frame updates, clarified screenshot folder permission copy in Settings and the Command Center tile, and fixed the tile narrow wrapping layout.
+- Verified locally: debug and release 885 tests, 1 skipped, 0 failures; no warning lines in either suite log; release build warnings 0; `git diff --check` clean; bundle and strict codesign passed; installed hash matches bundle.
+- Evidence: `/tmp/droppy-installed-final5-20261129` (five startups, no >100 ms turns), `/tmp/droppy-ui-final-20261129`, `/tmp/droppy-cc-final-20261129`, `/tmp/droppy-settings-final-20261129`. Backup: `/Users/ops/droppy/backups/Droppy-Local-before-smoothness-ui-20261129-1426.app`.

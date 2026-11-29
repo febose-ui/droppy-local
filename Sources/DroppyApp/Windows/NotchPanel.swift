@@ -31,6 +31,7 @@ final class NotchPanel: NSPanel {
     private var holdWorkItem: DispatchWorkItem?
     var isHiddenForApp = false
     private var preferredWidth: CGFloat = 460
+    private let compactWingLaunchFloor: CGFloat
     private let compactWingGraceUntil = Date().addingTimeInterval(CompactWingSettling.launchGrace)
     private var compactWingGraceWorkItem: DispatchWorkItem?
     private var compactFrameAnimationActive = false
@@ -95,6 +96,7 @@ final class NotchPanel: NSPanel {
             wing: initialExtra / 2,
             isolated: AppRuntime.isIsolated
         )
+        self.compactWingLaunchFloor = initialExtra / 2
         self.store = store
         self.display = screen
         self.geometry = initialGeometry
@@ -599,6 +601,7 @@ final class NotchPanel: NSPanel {
         let wing = CompactWingSettling.width(
             measured: island.compactWing,
             fallback: extra / 2,
+            launchFloor: compactWingLaunchFloor,
             inGrace: Date() < compactWingGraceUntil
         )
         let pillSize = CGSize(width: geometry.compactFrame.width + wing * 2,
@@ -624,6 +627,11 @@ final class NotchPanel: NSPanel {
                 "frame": NSStringFromRect(frame),
                 "target": NSStringFromRect(targetFrame),
                 "compact": isCompact ? "1" : "0",
+                "fallbackWing": String(describing: extra / 2),
+                "launchFloorWing": String(describing: compactWingLaunchFloor),
+                "measuredWing": island.compactWing.map { String(describing: $0) } ?? "none",
+                "wing": String(describing: wing),
+                "agentsWorking": (AgentMonitor.shared.summary != nil && SettingsKey.bool("settings.live.agents", default: true)) ? "1" : "0",
             ])
         }
         geometryPhase("target-frame")
@@ -685,9 +693,15 @@ final class NotchPanel: NSPanel {
 enum CompactWingSettling {
     static let launchGrace: TimeInterval = 1.5
 
-    static func width(measured: CGFloat?, fallback: CGFloat, inGrace: Bool) -> CGFloat {
+    /// The first service-state allowance is a floor while the first SwiftUI
+    /// measurements arrive, so a half-populated clock cannot shrink the pill
+    /// and immediately grow it again. Later service-state guesses are not a
+    /// growth trigger, though: once content is measured, only a genuinely
+    /// wider measurement may resize the window during the grace period.
+    static func width(measured: CGFloat?, fallback: CGFloat, launchFloor: CGFloat, inGrace: Bool) -> CGFloat {
         guard let measured else { return fallback }
-        return inGrace ? max(measured, fallback) : measured
+        guard inGrace else { return measured }
+        return max(measured, launchFloor)
     }
 }
 

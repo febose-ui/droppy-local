@@ -284,6 +284,10 @@ struct ScreenshotCommandTile: View {
         watchingEnabled ? L10n.s("On") : L10n.s("Off")
     }
 
+    static var offDetail: String {
+        L10n.s("Watch screenshot folder\nmacOS may ask permission")
+    }
+
     private var headline: String {
         if let url = revealURL { return url.lastPathComponent }
         return Self.stateHeadline(watchingEnabled: watchingEnabled)
@@ -291,12 +295,12 @@ struct ScreenshotCommandTile: View {
 
     private var detail: String {
         if revealURL != nil { return L10n.s("Last capture") }
-        return watchingEnabled ? L10n.s("New captures") : L10n.s("Enable watching")
+        return watchingEnabled ? L10n.s("New captures") : Self.offDetail
     }
 
     var body: some View {
         CommandTileFrame(title: L10n.s("Screenshots"), symbol: "camera.viewfinder", tint: DroppyUI.textSecondary) {
-            HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 6) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(headline)
                         .font(DroppyUI.font(11, .medium))
@@ -304,8 +308,10 @@ struct ScreenshotCommandTile: View {
                         .lineLimit(1)
                     Text(detail)
                         .font(DroppyUI.font(9))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 2)
+                HStack(spacing: 6) {
+                    Spacer(minLength: 2)
                 if !watchingEnabled {
                     Button {
                         ScreenshotMonitorService.shared.setFolderWatching(true)
@@ -318,8 +324,8 @@ struct ScreenshotCommandTile: View {
                             .contentShape(Circle())
                     }
                     .buttonStyle(DroppyPressStyle())
-                    .help(L10n.s("Watch screenshot folder"))
-                    .accessibilityLabel(L10n.s("Watch screenshot folder"))
+                    .help(L10n.s("Watch the screenshot folder; macOS may ask permission."))
+                    .accessibilityLabel(L10n.s("Watch the screenshot folder; macOS may ask permission."))
                 }
                 Button {
                     // Screen Recording is requested only when this opens and
@@ -350,6 +356,7 @@ struct ScreenshotCommandTile: View {
                     .buttonStyle(DroppyPressStyle())
                     .help(L10n.s("Reveal in Finder"))
                     .accessibilityLabel(L10n.s("Reveal screenshot in Finder"))
+                }
                 }
             }
         }

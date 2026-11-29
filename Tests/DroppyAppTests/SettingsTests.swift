@@ -837,9 +837,13 @@ final class SettingsTests: XCTestCase {
         let store = DroppyStore(defaults: freshDefaults())
         store.notes = []
         let plain = store.compactExtraWidth(hasPhysicalNotch: true, isPlaying: false)
+        let plainStandard = store.compactExtraWidth(hasPhysicalNotch: false, isPlaying: false)
+        XCTAssertEqual(store.compactExtraWidth(hasPhysicalNotch: true, isPlaying: false, agentsWorking: true), 200,
+                       "working agents are compact icons and a count, not a task-length text wing")
+        XCTAssertGreaterThan(store.compactExtraWidth(hasPhysicalNotch: false, isPlaying: false, agentsWorking: true), plainStandard)
         XCTAssertGreaterThan(store.compactExtraWidth(hasPhysicalNotch: true, isPlaying: false, agentsWorking: true), plain)
         // Agents lead the pill (NotchAgent pass 2); music moves to the right wing,
-        // so working agents keep the wide wing while music plays.
+        // so working agents keep the same compact allowance while music plays.
         XCTAssertEqual(store.compactExtraWidth(hasPhysicalNotch: true, isPlaying: true, agentsWorking: true),
                        store.compactExtraWidth(hasPhysicalNotch: true, isPlaying: false, agentsWorking: true))
         // A waiting approval outranks everything, Live Activities included.

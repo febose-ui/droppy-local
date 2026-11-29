@@ -96,7 +96,7 @@ final class FloatingPlayerPanel: LazyContentPanel {
         let anchor = frame.origin
         let newSize = size.contentSize
         let target = NSRect(origin: NSPoint(x: anchor.x, y: anchor.y + frame.height - newSize.height), size: newSize)
-        setFrame(target, display: true)
+        setFrame(target, display: false)
         invalidateShadow()
     }
 
@@ -109,7 +109,7 @@ final class FloatingPlayerPanel: LazyContentPanel {
             y: visible.minY + 24,
             width: size.width,
             height: size.height
-        ), display: true)
+        ), display: false)
     }
 }
 

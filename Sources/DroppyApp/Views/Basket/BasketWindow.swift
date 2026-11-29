@@ -141,7 +141,7 @@ final class BasketPanel: LazyContentPanel {
         model.isTucked = false
         model.presentationScale = 1
         model.presentationOpacity = 1
-        setFrame(Self.frame(of: Self.fullSize, centredOn: point), display: true)
+        setFrame(Self.frame(of: Self.fullSize, centredOn: point), display: false)
         if !isVisible { alphaValue = 0 }
         orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { context in
@@ -156,7 +156,7 @@ final class BasketPanel: LazyContentPanel {
     func presentUnfolding(from notchFrame: NSRect, near point: NSPoint) {
         model.isTucked = false
         let final = Self.frame(of: Self.fullSize, centredOn: point)
-        setFrame(final, display: true)
+        setFrame(final, display: false)
         alphaValue = 1
         let reduce = IslandMotion.systemReduceMotion
         model.presentationScale = reduce ? 1 : Self.unfoldedPresentationScale
@@ -203,7 +203,7 @@ final class BasketPanel: LazyContentPanel {
         let centre = NSPoint(x: frame.midX, y: frame.midY)
         model.isTucked = tucked
         let target = Self.frame(of: tucked ? Self.tuckedSize : Self.fullSize, centredOn: centre)
-        setFrame(target, display: true)
+        setFrame(target, display: false)
     }
 
     /// The screen containing the point, picked with the inclusive
@@ -807,7 +807,7 @@ enum BasketReview {
         model.isTucked = mode == "tucked"
         let panel = BasketPanel(model: model)
         panel.level = .normal
-        panel.setFrame(NSRect(origin: NSPoint(x: 40, y: 40), size: mode == "tucked" ? BasketPanel.tuckedSize : BasketPanel.fullSize), display: true)
+        panel.setFrame(NSRect(origin: NSPoint(x: 40, y: 40), size: mode == "tucked" ? BasketPanel.tuckedSize : BasketPanel.fullSize), display: false)
         panel.orderBack(nil)
         withExtendedLifetime(panel) { app.run() }
         return true

@@ -71,7 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The first busy turn already lays out the island. Menu construction and
     /// status-item insertion are useful only after that first frame; keeping
     /// them out of the launch path slices one long startup turn into small ones.
-    static let deferredMenuAndStatusDelay: TimeInterval = 0.05
+    nonisolated static let deferredMenuAndStatusDelay: TimeInterval = 0.05
 
     /// In /Applications or ~/Applications, not a build folder.
     static func isInstalledCopy(_ url: URL) -> Bool {

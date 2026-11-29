@@ -527,6 +527,14 @@ final class CommandCenterTests: XCTestCase {
         XCTAssertLessThanOrEqual(ScreenshotCommandTile.stateHeadline(watchingEnabled: true).count, 3)
     }
 
+    func testScreenshotTileExplainsFolderPermissionBeforeOptIn() {
+        XCTAssertTrue(ScreenshotCommandTile.offDetail.contains("screenshot folder"))
+        XCTAssertTrue(ScreenshotCommandTile.offDetail.contains("permission"))
+        XCTAssertEqual(ScreenshotCommandTile.offDetail.filter { $0 == "\n" }.count, 1,
+                       "the half-width tile explains the prompt in two full-width lines, not a narrow wrapping column")
+        XCTAssertLessThanOrEqual(ScreenshotCommandTile.offDetail.split(separator: "\n").map(\.count).max() ?? 0, 27)
+    }
+
     func testScrollFadeAppliesOnlyToTranslucentChrome() {
         XCTAssertTrue(CommandCenterScrollFade.applies(to: .nativeGlass))
         XCTAssertTrue(CommandCenterScrollFade.applies(to: .material),
