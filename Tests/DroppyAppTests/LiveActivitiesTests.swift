@@ -229,4 +229,67 @@ final class LiveActivitiesTests: XCTestCase {
         center.updateBrightnessWatcher()
         XCTAssertFalse(center.brightnessWatcherIsActive)
     }
+
+    /// Regression: Core Audio property reads are synchronous IPC. They are
+    /// normally cheap, but a measured read on this Mac spiked to 73 ms; on the
+    /// main actor that is several dropped frames at 60 Hz and even more at
+    /// 120 Hz. Device-change and volume/mic callbacks therefore only schedule
+    /// detached snapshots; view tooltips and output switching use the same
+    /// off-main helpers.
+    func testCoreAudioHardwareWorkStaysOffTheMainActor() throws {
+        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        var centerSource = ""
+        var musicSource = ""
+        var pickerSource = ""
+        for _ in 0..<6 {
+            let center = directory.appendingPathComponent("Sources/DroppyApp/Services/LiveActivityCenter.swift")
+            let music = directory.appendingPathComponent("Sources/DroppyApp/Views/IslandMusicPanel.swift")
+            let picker = directory.appendingPathComponent("Sources/DroppyApp/Services/Media/OutputPickerSheet.swift")
+            if FileManager.default.fileExists(atPath: center.path),
+               FileManager.default.fileExists(atPath: music.path),
+               FileManager.default.fileExists(atPath: picker.path) {
+                centerSource = try String(contentsOf: center, encoding: .utf8)
+                musicSource = try String(contentsOf: music, encoding: .utf8)
+                pickerSource = try String(contentsOf: picker, encoding: .utf8)
+                break
+            }
+            directory = directory.deletingLastPathComponent()
+        }
+        XCTAssertFalse(centerSource.isEmpty, "LiveActivityCenter source not found")
+        XCTAssertFalse(musicSource.isEmpty, "IslandMusicPanel source not found")
+        XCTAssertFalse(pickerSource.isEmpty, "OutputPickerSheet source not found")
+
+        func body(of signature: String, in source: String, file: StaticString = #filePath, line: UInt = #line) -> String? {
+            guard let start = source.range(of: signature) else { return nil }
+            var depth = 0
+            var started = false
+            var end = start.upperBound
+            while end < source.endIndex {
+                let ch = source[end]
+                if ch == "{" { depth += 1; started = true }
+                if ch == "}" {
+                    depth -= 1
+                    if started && depth == 0 {
+                        return String(source[start.lowerBound...end])
+                    }
+                }
+                end = source.index(after: end)
+            }
+            return nil
+        }
+
+        for signature in ["private func refreshAudio(announceOutput: Bool)",
+                          "private func volumeChanged(on device: AudioObjectID)",
+                          "private func micChanged(on device: AudioObjectID)"] {
+            let body = try XCTUnwrap(body(of: signature, in: centerSource), "missing \(signature)")
+            XCTAssertTrue(body.contains("Task.detached"), "\(signature) must read Core Audio off the main actor")
+            XCTAssertFalse(body.contains("AudioObjectGetPropertyData"), "\(signature) must not read hardware synchronously on the main actor")
+        }
+        XCTAssertFalse(musicSource.contains("AudioOutput.currentDeviceName()"),
+                       "view bodies must not perform a synchronous Core Audio read for a tooltip")
+        XCTAssertTrue(musicSource.contains("AudioOutput.currentDeviceOffMain()"))
+        XCTAssertTrue(pickerSource.contains("AudioOutput.setDefaultOffMain"))
+        XCTAssertFalse(pickerSource.contains("AudioOutput.setDefault(id)"),
+                       "switching outputs is a synchronous Core Audio write and must be detached")
+    }
 }

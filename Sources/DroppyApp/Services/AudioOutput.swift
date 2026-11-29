@@ -36,6 +36,19 @@ enum AudioOutput {
         await Task.detached(priority: .userInitiated) { (devices(), currentDevice()) }.value
     }
 
+    /// The current output device, read on a utility task. Tooltips and view
+    /// bodies must use this rather than `currentDevice()`: Core Audio property
+    /// reads are synchronous IPC and can occasionally cost many frames.
+    static func currentDeviceOffMain() async -> Device? {
+        await Task.detached(priority: .utility) { currentDevice() }.value
+    }
+
+    /// Switches the default output off the caller's actor for the same reason.
+    @discardableResult
+    static func setDefaultOffMain(_ id: AudioDeviceID) async -> Bool {
+        await Task.detached(priority: .userInitiated) { setDefault(id) }.value
+    }
+
     static func devices() -> [Device] {
         var address = globalAddress(kAudioHardwarePropertyDevices)
         var size: UInt32 = 0

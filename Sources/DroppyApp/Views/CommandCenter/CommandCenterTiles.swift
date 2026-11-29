@@ -242,7 +242,9 @@ struct OutputCommandTile: View {
             } else {
                 ForEach(devices) { device in
                     Button {
-                        if AudioOutput.setDefault(device.id) { reload() }
+                        Task {
+                            if await AudioOutput.setDefaultOffMain(device.id) { reload() }
+                        }
                     } label: {
                         Label(device.name, systemImage: device.symbol)
                     }

@@ -13,6 +13,8 @@ struct IslandMusicPanel: View {
     /// The system output picker is an overlay inside the island, not a sheet
     /// that would cover the menu bar. The AirPlay button opens it.
     @State private var showsOutputPicker = false
+    /// Loaded off-main: even a single Core Audio property read is synchronous IPC.
+    @State private var outputName: String?
 
     var body: some View {
         ZStack {
@@ -91,7 +93,7 @@ struct IslandMusicPanel: View {
                                 compactIcon("airplayaudio", size: 11, label: L10n.s("Choose audio output")) {
                                     showsOutputPicker = true
                                 }
-                                .help(L10n.f("Playing on %@ \u{00B7} pick an output here", AudioOutput.currentDeviceName() ?? L10n.s("this Mac")))
+                                .help(L10n.f("Playing on %@ · pick an output here", outputName ?? L10n.s("this Mac")))
                             }
                         }
 
@@ -168,9 +170,18 @@ struct IslandMusicPanel: View {
             if showsOutputPicker {
                 OutputPickerSheet(onClose: {
                     withAnimation(.snappy(duration: 0.2)) { showsOutputPicker = false }
+                    refreshOutputName()
                 })
                 .transition(.opacity.combined(with: .scale(scale: 0.98)))
             }
+        }
+        .task { refreshOutputName() }
+    }
+
+    private func refreshOutputName() {
+        Task {
+            let device = await AudioOutput.currentDeviceOffMain()
+            outputName = device?.name
         }
     }
 

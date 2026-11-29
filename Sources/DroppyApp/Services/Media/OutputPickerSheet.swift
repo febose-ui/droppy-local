@@ -81,9 +81,9 @@ struct OutputPickerSheet: View {
         let isCurrent = device.id == currentID
         return Button {
             let id = device.id
-            onMain {
-                if AudioOutput.setDefault(id) { currentID = id }
-                onClose()
+            onClose()
+            Task {
+                if await AudioOutput.setDefaultOffMain(id) { currentID = id }
             }
         } label: {
             HStack(spacing: 8) {

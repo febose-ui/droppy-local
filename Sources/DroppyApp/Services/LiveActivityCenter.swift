@@ -3,6 +3,68 @@ import Combine
 import CoreAudio
 import Network
 
+/// One consistent read of the audio hardware the Live Activities watcher
+/// cares about. Core Audio property access is synchronous IPC, so these are
+/// plain nonisolated functions which the main-actor center only calls inside
+/// detached work.
+struct LiveAudioSnapshot: Sendable {
+    var outputID: AudioObjectID
+    var outputName: String?
+    var outputIsBluetooth: Bool
+    var outputVolume: Float?
+    var inputID: AudioObjectID
+    var inputIsRunning: Bool
+}
+
+enum LiveAudioHardware {
+    static let volumeSelector: AudioObjectPropertySelector = 0x766D_7663 /* 'vmvc', virtual main volume */
+
+    static func snapshot() -> LiveAudioSnapshot {
+        let output = AudioOutput.currentDevice()
+        let outputID = output?.id ?? AudioObjectID(kAudioObjectUnknown)
+        let inputID = defaultInputDevice()
+        return LiveAudioSnapshot(
+            outputID: outputID,
+            outputName: output?.name,
+            outputIsBluetooth: output.map {
+                $0.transport == kAudioDeviceTransportTypeBluetooth || $0.transport == kAudioDeviceTransportTypeBluetoothLE
+            } ?? false,
+            outputVolume: volume(of: outputID),
+            inputID: inputID,
+            inputIsRunning: inputID == AudioObjectID(kAudioObjectUnknown) ? false : isRunning(inputID)
+        )
+    }
+
+    static func volume(of device: AudioObjectID) -> Float? {
+        var value: Float32 = 0
+        var size = UInt32(MemoryLayout<Float32>.size)
+        var property = address(volumeSelector, scope: kAudioDevicePropertyScopeOutput)
+        guard AudioObjectGetPropertyData(device, &property, 0, nil, &size, &value) == noErr else { return nil }
+        return value
+    }
+
+    static func isRunning(_ device: AudioObjectID) -> Bool {
+        var running: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        var property = address(kAudioDevicePropertyDeviceIsRunningSomewhere)
+        AudioObjectGetPropertyData(device, &property, 0, nil, &size, &running)
+        return running != 0
+    }
+
+    private static func defaultInputDevice() -> AudioObjectID {
+        var device = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        var property = address(kAudioHardwarePropertyDefaultInputDevice)
+        AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &property, 0, nil, &size, &device)
+        return device
+    }
+
+    private static func address(_ selector: AudioObjectPropertySelector,
+                                scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> AudioObjectPropertyAddress {
+        AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+    }
+}
+
 /// Short-lived messages shown on the closed notch. Everything here comes from
 /// public system APIs, so nothing needs a permission the app doesn't have.
 @MainActor
@@ -50,6 +112,10 @@ final class LiveActivityCenter: ObservableObject {
     private let inputWatch = AudioDeviceWatch()
     private var lastVolume: Float?
     private var micRunning = false
+    private var audioSnapshotGeneration: UInt64 = 0
+    private var audioAnnouncementPending = false
+    private var volumeReadGeneration: UInt64 = 0
+    private var micReadGeneration: UInt64 = 0
     private var isStarted = false
 
     // New opt-in readers. Each one is started only while its key is on and is
@@ -475,86 +541,90 @@ final class LiveActivityCenter: ObservableObject {
         let queue = DispatchQueue.main
         var output = address(kAudioHardwarePropertyDefaultOutputDevice)
         AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &output, queue) { [weak self] _, _ in
-            onMain { self?.outputChanged(announce: true) }
+            onMain { self?.refreshAudio(announceOutput: true) }
         }
         var input = address(kAudioHardwarePropertyDefaultInputDevice)
         AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &input, queue) { [weak self] _, _ in
-            onMain { self?.inputChanged() }
+            onMain { self?.refreshAudio(announceOutput: false) }
         }
-        outputChanged(announce: false)
-        inputChanged()
+        refreshAudio(announceOutput: false)
     }
 
-    private func defaultDevice(_ selector: AudioObjectPropertySelector) -> AudioObjectID {
-        var device = AudioObjectID(kAudioObjectUnknown)
-        var size = UInt32(MemoryLayout<AudioObjectID>.size)
-        var property = address(selector)
-        AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &property, 0, nil, &size, &device)
-        return device
-    }
-
-    private func outputChanged(announce: Bool) {
-        let device = defaultDevice(kAudioHardwarePropertyDefaultOutputDevice)
-        guard device != outputDevice else { return }
-        outputDevice = device
-        lastVolume = volume(of: device)
-        let watched = device
-        outputWatch.watch(device, address(0x766D_7663 /* 'vmvc', virtual main volume */, scope: kAudioDevicePropertyScopeOutput)) { [weak self] _, _ in
-            onMain { self?.volumeChanged(on: watched) }
+    /// Reads the output/input state as one detached snapshot, then applies it
+    /// on the main actor. Core Audio property reads are synchronous IPC: they
+    /// are usually sub-millisecond here, but a measured cold read on this Mac
+    /// once took 73 ms, so they must never sit in startup, view rendering or a
+    /// device-change callback on the main thread.
+    private func refreshAudio(announceOutput: Bool) {
+        audioSnapshotGeneration &+= 1
+        audioAnnouncementPending = audioAnnouncementPending || announceOutput
+        let generation = audioSnapshotGeneration
+        Task { [weak self] in
+            let snapshot = await Task.detached(priority: .utility) { LiveAudioHardware.snapshot() }.value
+            self?.applyAudioSnapshot(snapshot, generation: generation)
         }
-        guard announce, isBluetooth(device) else { return }
-        let name = AudioOutput.currentDeviceName() ?? L10n.s("Headphones")
-        post("airpods", symbol: name.localizedCaseInsensitiveContains("airpods") ? "airpods" : "headphones", tint: "#FFFFFF", title: name, detail: L10n.s("Connected"))
     }
 
-    private func isBluetooth(_ device: AudioObjectID) -> Bool {
-        var transport: UInt32 = 0
-        var size = UInt32(MemoryLayout<UInt32>.size)
-        var property = address(kAudioDevicePropertyTransportType)
-        AudioObjectGetPropertyData(device, &property, 0, nil, &size, &transport)
-        return transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE
-    }
+    private func applyAudioSnapshot(_ snapshot: LiveAudioSnapshot, generation: UInt64) {
+        guard generation == audioSnapshotGeneration else { return }
+        let shouldAnnounce = audioAnnouncementPending
+        audioAnnouncementPending = false
 
-    private func volume(of device: AudioObjectID) -> Float? {
-        var value: Float32 = 0
-        var size = UInt32(MemoryLayout<Float32>.size)
-        var property = address(0x766D_7663, scope: kAudioDevicePropertyScopeOutput)
-        guard AudioObjectGetPropertyData(device, &property, 0, nil, &size, &value) == noErr else { return nil }
-        return value
+        if snapshot.outputID != outputDevice {
+            outputDevice = snapshot.outputID
+            lastVolume = snapshot.outputVolume
+            let watched = snapshot.outputID
+            outputWatch.watch(snapshot.outputID, address(LiveAudioHardware.volumeSelector, scope: kAudioDevicePropertyScopeOutput)) { [weak self] _, _ in
+                onMain { self?.volumeChanged(on: watched) }
+            }
+            if shouldAnnounce, snapshot.outputIsBluetooth {
+                let name = snapshot.outputName ?? L10n.s("Headphones")
+                post("airpods", symbol: name.localizedCaseInsensitiveContains("airpods") ? "airpods" : "headphones", tint: "#FFFFFF", title: name, detail: L10n.s("Connected"))
+            }
+        }
+
+        guard snapshot.inputID != inputDevice, snapshot.inputID != AudioObjectID(kAudioObjectUnknown) else { return }
+        inputDevice = snapshot.inputID
+        micRunning = snapshot.inputIsRunning
+        let watchedInput = snapshot.inputID
+        inputWatch.watch(snapshot.inputID, address(kAudioDevicePropertyDeviceIsRunningSomewhere)) { [weak self] _, _ in
+            onMain { self?.micChanged(on: watchedInput) }
+        }
     }
 
     private func volumeChanged(on device: AudioObjectID) {
-        guard device == outputDevice, let level = volume(of: device), level != lastVolume else { return }
+        guard device == outputDevice else { return }
+        volumeReadGeneration &+= 1
+        let generation = volumeReadGeneration
+        Task { [weak self] in
+            let level = await Task.detached(priority: .utility) { LiveAudioHardware.volume(of: device) }.value
+            self?.applyVolume(level, on: device, generation: generation)
+        }
+    }
+
+    private func applyVolume(_ level: Float?, on device: AudioObjectID, generation: UInt64) {
+        guard generation == volumeReadGeneration, device == outputDevice,
+              let level, level != lastVolume else { return }
         lastVolume = level
         post("volume", symbol: level == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill", tint: "#FFFFFF", title: L10n.s("Volume"), level: Double(level), duration: 1.4)
     }
 
-    private func inputChanged() {
-        let device = defaultDevice(kAudioHardwarePropertyDefaultInputDevice)
-        guard device != inputDevice, device != AudioObjectID(kAudioObjectUnknown) else { return }
-        inputDevice = device
-        micRunning = isRunning(device)
-        let watched = device
-        inputWatch.watch(device, address(kAudioDevicePropertyDeviceIsRunningSomewhere)) { [weak self] _, _ in
-            onMain { self?.micChanged(on: watched) }
+    private func micChanged(on device: AudioObjectID) {
+        guard device == inputDevice else { return }
+        micReadGeneration &+= 1
+        let generation = micReadGeneration
+        Task { [weak self] in
+            let running = await Task.detached(priority: .utility) { LiveAudioHardware.isRunning(device) }.value
+            self?.applyMicRunning(running, on: device, generation: generation)
         }
     }
 
-    private func isRunning(_ device: AudioObjectID) -> Bool {
-        var running: UInt32 = 0
-        var size = UInt32(MemoryLayout<UInt32>.size)
-        var property = address(kAudioDevicePropertyDeviceIsRunningSomewhere)
-        AudioObjectGetPropertyData(device, &property, 0, nil, &size, &running)
-        return running != 0
-    }
-
-    private func micChanged(on device: AudioObjectID) {
-        guard device == inputDevice else { return }
-        let running = isRunning(device)
-        guard running != micRunning else { return }
+    private func applyMicRunning(_ running: Bool, on device: AudioObjectID, generation: UInt64) {
+        guard generation == micReadGeneration, device == inputDevice, running != micRunning else { return }
         micRunning = running
         post("recording", symbol: running ? "mic.fill" : "mic.slash.fill", tint: running ? "#FF9F0A" : "#8E8E93", title: L10n.s("Microphone"), detail: running ? L10n.s("In use") : L10n.s("Off"))
     }
+
 }
 
 /// Whether every island is closed, for messages that only matter then.
