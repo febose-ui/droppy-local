@@ -1,4 +1,4 @@
-- 2026-11-29 smoothness: Command Center scrolling now passes through the pinned glass canopy’s dead zones with native momentum/rubber-banding while clicks remain blocked from invisible tiles, and the menu popup opens with a compositor-scale SwiftUI morph instead of resizing its window frame every animation frame.
+- 2026-11-29 smoothness: Command Center scrolling now works across the whole pinned glass canopy — including over its controls — with native momentum/rubber-banding while clicks remain blocked from invisible tiles, and the menu popup opens with a compositor-scale SwiftUI morph instead of resizing its window frame every animation frame.
 
 - 2026-11-28 polish: Command Center tiles now dissolve to a faint ghost as they scroll under the pinned glass header — no legible text ever overlaps the controls — with the same deterministic treatment on the older-macOS material fallback and darker pager chip backing for legibility.
 

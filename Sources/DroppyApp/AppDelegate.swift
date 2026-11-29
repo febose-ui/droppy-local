@@ -462,7 +462,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupNotchPanels()
         floatingPlayerPanel = FloatingPlayerPanel()
 
-        let panel = LazyContentPanel(
+        let panel = CommandCenterMenuPanel(
             contentRect: NSRect(x: 0, y: 0, width: 360, height: 510),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,

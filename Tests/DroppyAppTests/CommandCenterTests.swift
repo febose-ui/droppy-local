@@ -349,6 +349,105 @@ final class CommandCenterTests: XCTestCase {
                              "the shield forwards the scroll event to the real scroll view underneath")
     }
 
+    /// Regression: the canopy controls are siblings of the tile scroll view,
+    /// so ordinary responder routing makes even scrolls over buttons dead. The
+    /// menu panel therefore routes scrolls by canopy geometry before normal
+    /// hit-testing; clicks are unchanged and still hit the controls/shield.
+    func testMenuPanelRoutesCanopyScrollsWithoutWeakeningClicks() throws {
+        let panel = CommandCenterMenuPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 300, height: 200),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 200))
+        panel.contentView = root
+
+        let scrollView = NSScrollView(frame: root.bounds)
+        scrollView.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 600))
+        root.addSubview(scrollView)
+
+        let shield = CommandCenterCanopyHitShieldView(frame: NSRect(x: 0, y: 120, width: 300, height: 80))
+        root.addSubview(shield)
+        let control = NSButton(frame: NSRect(x: 100, y: 130, width: 90, height: 30))
+        control.title = "Pager"
+        root.addSubview(control)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+
+        guard let cgEvent = CGEvent(
+            scrollWheelEvent2Source: nil,
+            units: .pixel,
+            wheelCount: 1,
+            wheel1: 40,
+            wheel2: 0,
+            wheel3: 0
+        ), let event = NSEvent(cgEvent: cgEvent) else {
+            XCTFail("could not construct an unposted scroll-wheel event object")
+            return
+        }
+
+        XCTAssertTrue(panel.forwardCanopyScroll(event, at: NSPoint(x: 120, y: 140)),
+                      "a scroll whose point is over canopy chrome/control geometry should be accepted")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertGreaterThan(scrollView.contentView.bounds.origin.y, 0,
+                             "panel-level routing reaches the real tile scroll view even where a control would otherwise be the hit view")
+
+        scrollView.contentView.scroll(to: .zero)
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+
+        // Exercise the real `sendEvent` path with a synthetic windowless event.
+        // CoreGraphics uses top-left screen coordinates; the nil-window NSEvent
+        // exposes bottom-left screen coordinates, which the panel converts into
+        // its own coordinate space before applying canopy geometry.
+        guard let primaryHeight = NSScreen.screens.first?.frame.height,
+              let routedCGEvent = CGEvent(
+                  scrollWheelEvent2Source: nil,
+                  units: .pixel,
+                  wheelCount: 1,
+                  wheel1: 40,
+                  wheel2: 0,
+                  wheel3: 0
+              ) else {
+            XCTFail("could not construct a windowless panel-routed scroll event")
+            return
+        }
+        let windowPoint = NSPoint(x: 120, y: 140)
+        let screenPoint = panel.convertToScreen(NSRect(origin: windowPoint, size: .zero)).origin
+        routedCGEvent.location = CGPoint(x: screenPoint.x, y: primaryHeight - screenPoint.y)
+        guard let routedEvent = NSEvent(cgEvent: routedCGEvent) else {
+            XCTFail("could not wrap the routed scroll event")
+            return
+        }
+        panel.sendEvent(routedEvent)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertGreaterThan(scrollView.contentView.bounds.origin.y, 0,
+                             "the real sendEvent path converts screen coordinates and forwards canopy scrolls")
+
+        scrollView.contentView.scroll(to: .zero)
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+        XCTAssertFalse(panel.forwardCanopyScroll(event, at: NSPoint(x: 30, y: 20)),
+                       "scrolls below the canopy must follow ordinary hit-testing in the tile area")
+        XCTAssertEqual(scrollView.contentView.bounds.origin.y, 0, accuracy: 0.001,
+                       "outside-canopy scrolls are not intercepted or swallowed")
+        XCTAssertTrue(shield.hitTest(NSPoint(x: 30, y: 130)) === shield,
+                      "click shielding remains in place underneath the interactive chrome")
+
+        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        var source = ""
+        for _ in 0..<6 {
+            let candidate = directory.appendingPathComponent("Sources/DroppyApp/AppDelegate.swift")
+            if FileManager.default.fileExists(atPath: candidate.path) {
+                source = try String(contentsOf: candidate, encoding: .utf8)
+                break
+            }
+            directory = directory.deletingLastPathComponent()
+        }
+        XCTAssertTrue(source.contains("CommandCenterMenuPanel("),
+                      "the real menu popup must use the canopy-scroll-aware panel")
+    }
+
     func testOutputTileMenuKeepsCardChrome() throws {
         var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         var source = ""

@@ -189,9 +189,10 @@ struct CommandCenterBoard: View {
     /// content and the chrome so a click in those gaps can never toggle a tile
     /// the user cannot see. It is a sibling of the chrome rather than a gesture
     /// on it, so the buttons, pager and menu inside the chrome are hit first
-    /// exactly as before. Scroll-wheel events are not swallowed: the shield
-    /// forwards the original event to the underlying scroll view, keeping the
-    /// canopy's dead zones safe without making the board feel stiff.
+    /// exactly as before. Scroll-wheel events are not swallowed anywhere in
+    /// the canopy: `CommandCenterMenuPanel` recognises the shield's geometry
+    /// before ordinary hit-testing and forwards the original event to the
+    /// underlying scroll view, even when the pointer is over a button or pill.
     private var canopyHitShield: some View {
         CommandCenterCanopyHitShield()
             .frame(maxWidth: .infinity)

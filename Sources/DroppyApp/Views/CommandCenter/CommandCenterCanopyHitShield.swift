@@ -25,8 +25,17 @@ final class CommandCenterCanopyHitShieldView: NSView {
     }
 
     override func scrollWheel(with event: NSEvent) {
-        guard let target = targetScrollView() else { return }
+        forwardScroll(event)
+    }
+
+    /// Hands the original event to the real scroll view. Returns whether a
+    /// vertically scrollable target existed, so panel-level routing does not
+    /// swallow an event when the board is already unable to scroll.
+    @discardableResult
+    func forwardScroll(_ event: NSEvent) -> Bool {
+        guard let target = targetScrollView() else { return false }
         target.scrollWheel(with: event)
+        return true
     }
 
     private func targetScrollView() -> NSScrollView? {
