@@ -125,6 +125,7 @@ struct GeneralPane: View {
             SSection(title: L10n.s("Automation"), trailingSpace: 0) {
                 SCard {
                     SToggleRow(L10n.s("Copy text from images"), key: "general.autoOCR", help: L10n.s("When Droppy reads text from an image, copy it to the clipboard straight away."))
+                    SToggleRow(L10n.s("Notice new screenshots"), key: SettingsKey.watchScreenshots, help: L10n.s("Watch the folder where macOS saves screenshots and show new captures in the notch. Droppy only asks for folder access after you turn this on."))
                     SToggleRow(L10n.s("Smart Export"), key: SettingsKey.smartExport, help: L10n.s("Save converted files to a folder you choose."))
                     if smartExport {
                         SRow(title: L10n.s("Export folder"), help: L10n.s("Converted files go here.")) {

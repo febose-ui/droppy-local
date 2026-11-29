@@ -244,7 +244,7 @@ extension CommandTileID {
         case .output:
             .init(status: .live, label: "Live · system audio devices", isInteractive: true)
         case .screenshot:
-            .init(status: .live, label: "Live · watches the screenshot folder", isInteractive: true)
+            .init(status: .live, label: "Live after opt-in · watches the screenshot folder", isInteractive: true)
         case .launcher:
             .init(status: .live, label: "Posts a Pulse open request", isInteractive: true)
         case .timers:

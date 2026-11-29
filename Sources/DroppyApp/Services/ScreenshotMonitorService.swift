@@ -21,6 +21,13 @@ public struct ScreenshotItem: Identifiable, Equatable {
     }
 }
 
+/// Explicit owner consent for watching the screenshot folder. macOS can
+/// prompt for Desktop access the first time this is turned on; launching
+/// the app must never create that prompt by itself.
+enum ScreenshotMonitorSettings {
+    static let watchFolderKey = "settings.screenshots.watchFolder"
+}
+
 @MainActor
 public final class ScreenshotMonitorService: ObservableObject {
     public static let shared = ScreenshotMonitorService()
@@ -28,13 +35,21 @@ public final class ScreenshotMonitorService: ObservableObject {
     @Published public private(set) var latestScreenshot: ScreenshotItem?
     @Published public var isHUDVisible: Bool = false
     @Published public private(set) var isExtractingText: Bool = false
+    @Published public private(set) var isFolderWatchingEnabled = false
+    @Published public private(set) var isWatchingFolder = false
     /// Short note shown in the HUD after an annotated image is saved.
     @Published public private(set) var annotationNotice: String?
 
+    private let defaults: UserDefaults
+    private let folderProvider: () -> URL?
+    private let openFolder: @Sendable (String) -> Int32
     private var source: DispatchSourceFileSystemObject?
     private var desktopFolderURL: URL?
     private var lastShownURL: URL?
     private var dismissWorkItem: DispatchWorkItem?
+    /// TCC can hold an open while its prompt is up. Track it so repeated
+    /// settings application cannot pile up duplicate opens behind one prompt.
+    private var folderOpenInFlight = false
     /// A folder can emit several writes for one screenshot. Only the newest
     /// check may announce, so an older decode finishing later is discarded.
     private var screenshotCheckGeneration: UInt64 = 0
@@ -48,8 +63,14 @@ public final class ScreenshotMonitorService: ObservableObject {
         didSet { if !isHovered, isHUDVisible { scheduleDismiss() } }
     }
 
-    public init(startMonitoring: Bool = true) {
-        if startMonitoring { self.startMonitoring() }
+    public init(startMonitoring: Bool = true,
+                defaults: UserDefaults = .droppy,
+                folderProvider: (() -> URL?)? = nil,
+                openFolder: (@Sendable (String) -> Int32)? = nil) {
+        self.defaults = defaults
+        self.folderProvider = folderProvider ?? { Self.screenshotFolder() }
+        self.openFolder = openFolder ?? { open($0, O_EVTONLY) }
+        if startMonitoring { applySettings() }
     }
 
     deinit {
@@ -204,22 +225,64 @@ public final class ScreenshotMonitorService: ObservableObject {
         return FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
     }
 
-    private func startMonitoring() {
-        guard let desktopURL = Self.screenshotFolder() else { return }
-        self.desktopFolderURL = desktopURL
+    nonisolated static func shouldWatchFolder(defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: ScreenshotMonitorSettings.watchFolderKey) as? Bool ?? false
+    }
 
-        // open() on a protected folder blocks until the user answers macOS's
-        // access prompt, and an ad-hoc signed rebuild is asked again each time.
-        // Off the main thread, so the island still appears in the meantime.
+    /// Applies the explicit setting. Launch only watches the folder when the
+    /// owner has already turned the feature on; a fresh or reset install does
+    /// not touch Desktop at all.
+    public func applySettings() {
+        let enabled = Self.shouldWatchFolder(defaults: defaults)
+        isFolderWatchingEnabled = enabled
+        if enabled {
+            startMonitoring()
+        } else {
+            stopMonitoring()
+        }
+    }
+
+    /// The tile and Settings row both use this single entry point, so turning
+    /// the feature on is always an explicit user action.
+    public func setFolderWatching(_ enabled: Bool) {
+        defaults.set(enabled, forKey: ScreenshotMonitorSettings.watchFolderKey)
+        applySettings()
+    }
+
+    private func startMonitoring() {
+        guard source == nil, !folderOpenInFlight, let folderURL = folderProvider() else { return }
+        desktopFolderURL = folderURL
+        folderOpenInFlight = true
+        let opener = openFolder
+
+        // open() on a protected folder can block until the owner answers the
+        // access prompt. That prompt is now reachable only after the explicit
+        // opt-in above, and the blocking call itself stays off the main thread.
         Task.detached(priority: .utility) { [weak self] in
-            let fd = open(desktopURL.path, O_EVTONLY)
-            guard fd >= 0 else { return }
+            let fd = opener(folderURL.path)
             guard let self else {
-                close(fd)
+                if fd >= 0 { close(fd) }
                 return
             }
-            await self.watch(fileDescriptor: fd)
+            await self.finishFolderOpen(fileDescriptor: fd)
         }
+    }
+
+    private func finishFolderOpen(fileDescriptor fd: Int32) {
+        folderOpenInFlight = false
+        guard fd >= 0, isFolderWatchingEnabled, source == nil else {
+            if fd >= 0 { close(fd) }
+            return
+        }
+        watch(fileDescriptor: fd)
+    }
+
+    private func stopMonitoring() {
+        screenshotCheckGeneration &+= 1
+        source?.cancel()
+        source = nil
+        desktopFolderURL = nil
+        isWatchingFolder = false
     }
 
     private func watch(fileDescriptor fd: Int32) {
@@ -233,7 +296,8 @@ public final class ScreenshotMonitorService: ObservableObject {
             close(fd)
         }
         s.resume()
-        self.source = s
+        source = s
+        isWatchingFolder = true
     }
 
     /// Enumeration, metadata and image decoding are disk work. A large

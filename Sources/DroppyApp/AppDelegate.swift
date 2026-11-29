@@ -283,6 +283,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotchCover.shared.apply()
         ClipboardSync.shared.apply()
         LyricsService.shared.settingsChanged()
+        ScreenshotMonitorService.shared.applySettings()
         TrackedFolders.shared.applySettings()
         ShortcutCenter.shared.reloadIfChanged()
         applyClipboardStatusItem()

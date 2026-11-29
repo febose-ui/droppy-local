@@ -93,7 +93,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
     var keywords: String {
         switch self {
         case .account: "profile local account name delete sync icloud"
-        case .general: "power stay awake duration sleep launch login visibility menu bar dock icon appearance permissions notch right-click reveal haptic mission control screenshots hide apps file handling auto-remove protect originals quick actions automation text images smart export tracked folders"
+        case .general: "power stay awake duration sleep launch login visibility menu bar dock icon appearance permissions notch right-click reveal haptic mission control screenshots watch folder hide apps file handling auto-remove protect originals quick actions automation text images smart export tracked folders"
         case .store: "droplets install community plugins local handbook repository"
         case .dropletsParity: "droplets timer weather calculator window snap voice transcribe ring emoji translate camera breather batteries teleprompter text capture obsidian cleaner"
         case .integrations: "integrations finder services url scheme shortcuts alfred mcp server loopback claude codex cursor approval"
@@ -227,6 +227,7 @@ enum SettingsKey {
     static let smartExport = "settings.general.smartExport"
     static let smartExportFolder = "settings.general.smartExportFolder"
     static let trackedFolderList = "settings.general.trackedFolderList"
+    static let watchScreenshots = ScreenshotMonitorSettings.watchFolderKey
     static let clipboardMenuBar = "settings.clipboard.locationMenuBar"
     static let clipboardShelfMenu = "settings.clipboard.locationShelf"
     /// In-app language override: "en", "pt-PT", or unset for system.

@@ -273,24 +273,47 @@ struct OutputCommandTile: View {
 }
 
 /// Shows the newest screenshot the app's monitor has seen and can reveal it in
-/// Finder. With no capture yet it reports that it is watching the folder.
+/// Finder. Folder watching is off until the owner explicitly turns it on.
 struct ScreenshotCommandTile: View {
     @State private var latestScreenshot = ScreenshotMonitorService.shared.latestScreenshot
+    @State private var watchingEnabled = ScreenshotMonitorService.shared.isFolderWatchingEnabled
 
     private var revealURL: URL? { latestScreenshot?.url }
+
+    private var headline: String {
+        if let url = revealURL { return url.lastPathComponent }
+        return watchingEnabled ? L10n.s("Watching your screenshot folder") : L10n.s("Screenshot watching is off")
+    }
+
+    private var detail: String {
+        if revealURL != nil { return L10n.s("Last capture") }
+        return watchingEnabled ? L10n.s("New captures appear here") : L10n.s("Turn on to notice new captures")
+    }
 
     var body: some View {
         CommandTileFrame(title: L10n.s("Screenshots"), symbol: "camera.viewfinder", tint: DroppyUI.textSecondary) {
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(revealURL?.lastPathComponent ?? L10n.s("Watching your screenshot folder"))
+                    Text(headline)
                         .font(DroppyUI.font(11, .medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
-                    Text(revealURL == nil ? L10n.s("New captures appear here") : L10n.s("Last capture"))
+                    Text(detail)
                         .font(DroppyUI.font(9))
                 }
                 Spacer(minLength: 2)
+                if !watchingEnabled {
+                    Button {
+                        ScreenshotMonitorService.shared.setFolderWatching(true)
+                    } label: {
+                        Image(systemName: "eye")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(DroppyUI.textSecondary)
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .help(L10n.s("Watch screenshot folder"))
+                    .accessibilityLabel(L10n.s("Watch screenshot folder"))
+                }
                 Button {
                     // Screen Recording is requested only when this opens and
                     // the owner presses Start inside the capture studio.
@@ -318,6 +341,7 @@ struct ScreenshotCommandTile: View {
             }
         }
         .onReceive(ScreenshotMonitorService.shared.$latestScreenshot) { latestScreenshot = $0 }
+        .onReceive(ScreenshotMonitorService.shared.$isFolderWatchingEnabled) { watchingEnabled = $0 }
     }
 }
 
