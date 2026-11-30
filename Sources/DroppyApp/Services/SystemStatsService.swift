@@ -3,6 +3,7 @@ import IOKit.ps
 import Darwin
 import MachO
 import SwiftUI
+import SystemConfiguration
 
 public struct BatterySnapshot: Equatable, Sendable {
     public var hasBattery: Bool
@@ -98,8 +99,8 @@ final class SystemStatsService: ObservableObject {
     @Published public private(set) var currentUploadKBps: Double = 0
     @Published public private(set) var diskFreeGB: Double = 0
     @Published public private(set) var diskTotalGB: Double = 0
-    /// The active connection type ("Wi-Fi", "Ethernet"), or "Offline". The
-    /// Wi-Fi network name needs Location permission, so it is not read.
+    /// The active connection type ("Wi-Fi", "Ethernet", "Connected"), or
+    /// "Offline". The Wi-Fi network name needs Location permission, so it is not read.
     @Published public private(set) var networkName: String = "Offline"
     /// "Apple M2", "Intel Core i7" and so on, read once from sysctl.
     let chipName: String = SystemStatsService.readChipName()
@@ -178,6 +179,8 @@ final class SystemStatsService: ObservableObject {
         var lastDiskRead = Date.distantPast
         var disk: (free: Double?, total: Double?)?
         var sequence: UInt64 = 0
+        var networkInterfaceTypesByBSDName: [String: NetworkInterfaceMedium] = [:]
+        var networkInterfaceNamesLookedUp: Set<String> = []
 
         func sample() -> Sample {
             let now = Date()
@@ -187,10 +190,27 @@ final class SystemStatsService: ObservableObject {
                 disk = (values?.volumeAvailableCapacityForImportantUsage.map { Double($0) / 1_000_000_000 },
                         values?.volumeTotalCapacity.map { Double($0) / 1_000_000_000 })
             }
+            let byteCounters = readNetworkByteCounters()
+            let interfaceTypes = networkInterfaceTypes(for: byteCounters.activeNames)
+            let counters = NetworkCounters(
+                received: byteCounters.received,
+                sent: byteCounters.sent,
+                connection: networkConnectionLabel(activeNames: byteCounters.activeNames, typesByBSDName: interfaceTypes)
+            )
             sequence += 1
             return Sample(battery: readRealBattery(), memory: readRealMemory(),
-                          cpu: readRealCPU(previous: &previousCpu), counters: readNetworkCounters(),
+                          cpu: readRealCPU(previous: &previousCpu), counters: counters,
                           disk: disk, at: now, sequence: sequence)
+        }
+
+        private func networkInterfaceTypes(for activeNames: [String]) -> [String: NetworkInterfaceMedium] {
+            let unseenNames = activeNames.filter {
+                networkInterfaceTypesByBSDName[$0] == nil && !networkInterfaceNamesLookedUp.contains($0)
+            }
+            guard !unseenNames.isEmpty else { return networkInterfaceTypesByBSDName }
+            networkInterfaceTypesByBSDName = readNetworkInterfaceTypes()
+            networkInterfaceNamesLookedUp.formUnion(unseenNames)
+            return networkInterfaceTypesByBSDName
         }
     }
 
@@ -302,14 +322,44 @@ final class SystemStatsService: ObservableObject {
         var connection = "Offline"
     }
 
+    enum NetworkInterfaceMedium: Sendable, Equatable {
+        case ethernet
+        case wifi
+        case other
+    }
+
+    nonisolated static func networkConnectionLabel(
+        activeNames: [String],
+        typesByBSDName: [String: NetworkInterfaceMedium]
+    ) -> String {
+        guard !activeNames.isEmpty else { return "Offline" }
+        var hasEthernet = false
+        var hasWiFi = false
+        for name in activeNames {
+            switch typesByBSDName[name] {
+            case .ethernet: hasEthernet = true
+            case .wifi: hasWiFi = true
+            case .other, nil: break
+            }
+        }
+        if hasEthernet { return "Ethernet" }
+        if hasWiFi { return "Wi-Fi" }
+        return "Connected"
+    }
+
+    private struct NetworkByteCounters: Sendable {
+        var received: UInt64 = 0
+        var sent: UInt64 = 0
+        var activeNames: [String] = []
+    }
+
     /// Byte counters summed over the physical interfaces that are up (en*),
     /// skipping loopback, VPN tunnels and bridges so traffic isn't counted twice.
-    nonisolated private static func readNetworkCounters() -> NetworkCounters {
-        var result = NetworkCounters()
+    nonisolated private static func readNetworkByteCounters() -> NetworkByteCounters {
+        var result = NetworkByteCounters()
         var head: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&head) == 0, let first = head else { return result }
         defer { freeifaddrs(head) }
-        var activeNames: [String] = []
         for pointer in sequence(first: first, next: { $0.pointee.ifa_next }) {
             let entry = pointer.pointee
             guard let addr = entry.ifa_addr, addr.pointee.sa_family == UInt8(AF_LINK),
@@ -319,13 +369,27 @@ final class SystemStatsService: ObservableObject {
             guard name.hasPrefix("en"), flags & IFF_UP != 0, flags & IFF_RUNNING != 0 else { continue }
             result.received &+= UInt64(data.pointee.ifi_ibytes)
             result.sent &+= UInt64(data.pointee.ifi_obytes)
-            if data.pointee.ifi_ibytes > 0 || data.pointee.ifi_obytes > 0 { activeNames.append(name) }
+            if data.pointee.ifi_ibytes > 0 || data.pointee.ifi_obytes > 0 { result.activeNames.append(name) }
         }
-        // en0 is the built-in Wi-Fi on every Mac laptop and Apple silicon desktop.
-        if activeNames.contains("en0") {
-            result.connection = "Wi-Fi"
-        } else if !activeNames.isEmpty {
-            result.connection = "Ethernet"
+        return result
+    }
+
+    nonisolated private static func readNetworkInterfaceTypes() -> [String: NetworkInterfaceMedium] {
+        var result: [String: NetworkInterfaceMedium] = [:]
+        let interfaces = SCNetworkInterfaceCopyAll()
+        for index in 0..<CFArrayGetCount(interfaces) {
+            guard let value = CFArrayGetValueAtIndex(interfaces, index) else { continue }
+            let interface = Unmanaged<SCNetworkInterface>.fromOpaque(value).takeUnretainedValue()
+            guard let bsdName = SCNetworkInterfaceGetBSDName(interface) as? String, !bsdName.isEmpty,
+                  let type = SCNetworkInterfaceGetInterfaceType(interface) as? String,
+                  result[bsdName] == nil else { continue }
+            if type == (kSCNetworkInterfaceTypeEthernet as String) {
+                result[bsdName] = .ethernet
+            } else if type == (kSCNetworkInterfaceTypeIEEE80211 as String) {
+                result[bsdName] = .wifi
+            } else {
+                result[bsdName] = .other
+            }
         }
         return result
     }

@@ -31,6 +31,9 @@ enum NoteDateParser {
         (["wednesday", "wed"], 4), (["thursday", "thurs", "thur", "thu"], 5), (["friday", "fri"], 6), (["saturday", "sat"], 7),
     ]
     private static let months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+    /// Gregorian leap days can sit eight years apart across a non-leap century
+    /// (2096 to 2104); every other Gregorian month/day recurs yearly.
+    private static let yearlessMonthDayLookaheadYears = 8
 
     static func parse(_ text: String, now: Date = Date(), calendar: Calendar = .current) -> Match? {
         let ns = text as NSString
@@ -99,11 +102,7 @@ enum NoteDateParser {
             let first = group(m, 1) ?? "", second = group(m, 2) ?? ""
             let (dayText, monthText) = Int(first) != nil ? (first, second) : (second, first)
             guard let dayNumber = Int(dayText), let month = months.firstIndex(where: { monthText.hasPrefix($0) }) else { continue }
-            var parts = calendar.dateComponents([.year], from: today)
-            parts.month = month + 1
-            parts.day = dayNumber
-            guard var date = calendar.date(from: parts), calendar.component(.day, from: date) == dayNumber else { continue }
-            if date < today { date = calendar.date(byAdding: .year, value: 1, to: date) ?? date }
+            guard let date = nextMonthDay(day: dayNumber, month: month + 1, onOrAfter: today, calendar: calendar) else { continue }
             days.append(Piece(range: m.range, day: date))
         }
         // "5pm", "5:30 pm", "17:00", "at 9", "noon", "midnight"
@@ -167,6 +166,24 @@ enum NoteDateParser {
             if let r = Range(range, in: title) { title.replaceSubrange(r, with: " ") }
         }
         return Match(title: tidy(title), dueAt: due, hasTime: hasTime, phrase: phrase)
+    }
+
+    /// The next month/day that really exists in `calendar`, without leniently
+    /// normalizing impossible dates such as February 30 into a neighbouring month.
+    private static func nextMonthDay(day: Int, month: Int, onOrAfter today: Date, calendar: Calendar) -> Date? {
+        guard let firstYear = calendar.dateComponents([.year], from: today).year else { return nil }
+        for offset in 0...yearlessMonthDayLookaheadYears {
+            let year = firstYear + offset
+            var parts = DateComponents()
+            parts.year = year
+            parts.month = month
+            parts.day = day
+            guard let candidate = calendar.date(from: parts) else { continue }
+            let roundTrip = calendar.dateComponents([.year, .month, .day], from: candidate)
+            guard roundTrip.year == year, roundTrip.month == month, roundTrip.day == day else { continue }
+            if candidate >= today { return candidate }
+        }
+        return nil
     }
 
     private static func longestLast(_ pieces: [Piece]) -> Piece? {

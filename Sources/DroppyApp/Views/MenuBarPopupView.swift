@@ -6,9 +6,9 @@ final class DisplaySummary: ObservableObject {
 }
 
 /// The menu-bar popup is now the home of the Command Center tile board. The
-/// three callbacks supplied by AppDelegate are unchanged, so setupPanels()
-/// keeps compiling; appearance and preferences live in the Settings window and
-/// stay one click away through the gear.
+/// three callbacks supplied by AppDelegate are unchanged, so the lazy menu
+/// panel keeps the same presentation contract; appearance and preferences
+/// live in the Settings window and stay one click away through the gear.
 struct MenuBarPopupView: View {
     @ObservedObject var store: DroppyStore
     @ObservedObject var displays: DisplaySummary

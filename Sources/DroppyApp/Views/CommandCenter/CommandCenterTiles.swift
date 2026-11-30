@@ -141,8 +141,17 @@ struct ConnectivityCommandTile: View {
     private var networkSymbol: String {
         switch networkName.lowercased() {
         case "wi-fi", "wifi": "wifi"
-        case "ethernet": "network"
+        case "ethernet", "connected": "network"
         default: "wifi.slash"
+        }
+    }
+
+    private var localizedNetworkName: String {
+        switch networkName {
+        case "Wi-Fi": L10n.s("Wi-Fi")
+        case "Ethernet": L10n.s("Ethernet")
+        case "Connected": L10n.s("Connected")
+        default: L10n.s("Offline")
         }
     }
 
@@ -152,7 +161,7 @@ struct ConnectivityCommandTile: View {
                 HStack(spacing: 5) {
                     Image(systemName: networkSymbol)
                         .font(.system(size: 11, weight: .semibold))
-                    Text(networkName.isEmpty ? L10n.s("Offline") : networkName)
+                    Text(localizedNetworkName)
                         .font(DroppyUI.font(11, .medium))
                         .foregroundStyle(DroppyUI.text)
                 }

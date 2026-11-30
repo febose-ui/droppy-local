@@ -93,6 +93,106 @@ final class Pass4Tests: XCTestCase {
         XCTAssertEqual(stores[1].items.count, 1)
     }
 
+    /// With no running controller, one batch offering the same file twice is
+    /// one accepted input and one parked file. A mixed batch still skips a
+    /// preexisting path, keeps first-seen input order, and a failed-copy
+    /// placeholder in another slot never blocks the retry.
+    func testPersistedFallbackCountsUniqueAcceptedInputURLs() throws {
+        let duplicateDomain = TestDefaults.make().defaults
+        let duplicateFolder = try makeDeliveryFolder()
+        let same = try makeFile(named: "same.txt", in: duplicateFolder)
+
+        let duplicate = BasketDelivery.add([same, same], defaults: duplicateDomain)
+        XCTAssertEqual(duplicate.slot, 0)
+        XCTAssertEqual(duplicate.added, 1, "duplicate input URLs count once")
+        XCTAssertEqual(BasketDelivery.persistedItems(slot: 0, in: duplicateDomain).map(\.path), [same.path],
+                       "duplicate input URLs park once")
+
+        let mixedDomain = TestDefaults.make().defaults
+        let mixedFolder = try makeDeliveryFolder()
+        let preexisting = try makeFile(named: "preexisting.txt", in: mixedFolder)
+        let firstNew = try makeFile(named: "first-new.txt", in: mixedFolder)
+        let secondNew = try makeFile(named: "second-new.txt", in: mixedFolder)
+        ShelfTrayStore(defaults: mixedDomain,
+                       key: BasketSlots.storeKey(forSlot: 2),
+                       copiesFolderName: BasketSlots.copiesFolderName(forSlot: 2)).add([preexisting])
+
+        let mixed = BasketDelivery.add([preexisting, firstNew, secondNew, firstNew], defaults: mixedDomain)
+        XCTAssertEqual(mixed.slot, 2)
+        XCTAssertEqual(mixed.added, 2, "preexisting and duplicate input URLs are not accepted again")
+        XCTAssertEqual(BasketDelivery.persistedItems(slot: 2, in: mixedDomain).map(\.path),
+                       [firstNew.path, secondNew.path, preexisting.path],
+                       "accepted input keeps its first-seen order ahead of the parked file")
+
+        let retryDomain = TestDefaults.make().defaults
+        let retryFolder = try makeDeliveryFolder()
+        let anchor = try makeFile(named: "anchor.txt", in: retryFolder)
+        let retry = try makeFile(named: "retry.txt", in: retryFolder)
+        ShelfTrayStore(defaults: retryDomain,
+                       key: BasketSlots.storeKey(forSlot: 0),
+                       copiesFolderName: BasketSlots.copiesFolderName(forSlot: 0)).add([anchor])
+        retryDomain.set(try JSONEncoder().encode([ShelfTrayStore.Item(path: retry.path, copyFailed: true)]),
+                        forKey: BasketSlots.storeKey(forSlot: 1))
+
+        let retryResult = BasketDelivery.add([retry, retry], defaults: retryDomain)
+        XCTAssertEqual(retryResult.slot, 0)
+        XCTAssertEqual(retryResult.added, 1, "a cross-slot failed-copy placeholder leaves the retry acceptable")
+        XCTAssertEqual(BasketDelivery.persistedItems(slot: 0, in: retryDomain).map(\.path),
+                       [retry.path, anchor.path])
+        XCTAssertEqual(BasketDelivery.persistedItems(slot: 1, in: retryDomain).first?.copyFailed, true,
+                       "the unrelated placeholder is not rewritten by a delivery into another slot")
+    }
+
+    /// Through the running controller's stores the same input contract holds:
+    /// count unique accepted URLs in first-seen order, while failed-copy
+    /// placeholders remain retryable across slots.
+    func testRunningStoreDeliveryCountsUniqueAcceptedInputURLs() throws {
+        let duplicateDomain = TestDefaults.make().defaults
+        let duplicateFolder = try makeDeliveryFolder()
+        let same = try makeFile(named: "same.txt", in: duplicateFolder)
+        let duplicateStores = makeStores(defaults: duplicateDomain)
+
+        let duplicate = BasketDelivery.deliver([same, same], into: duplicateStores,
+                                               visible: [0], filled: [], defaults: duplicateDomain)
+        XCTAssertEqual(duplicate.slot, 0)
+        XCTAssertEqual(duplicate.added, 1, "duplicate input URLs count once")
+        XCTAssertEqual(duplicateStores[0].items.map(\.path), [same.path],
+                       "duplicate input URLs park once")
+
+        let mixedDomain = TestDefaults.make().defaults
+        let mixedFolder = try makeDeliveryFolder()
+        let preexisting = try makeFile(named: "preexisting.txt", in: mixedFolder)
+        let firstNew = try makeFile(named: "first-new.txt", in: mixedFolder)
+        let secondNew = try makeFile(named: "second-new.txt", in: mixedFolder)
+        let mixedStores = makeStores(defaults: mixedDomain)
+        mixedStores[1].add([preexisting])
+
+        let mixed = BasketDelivery.deliver([preexisting, firstNew, secondNew, firstNew], into: mixedStores,
+                                           visible: [0], filled: [1], defaults: mixedDomain)
+        XCTAssertEqual(mixed.slot, 0)
+        XCTAssertEqual(mixed.added, 2, "preexisting and duplicate input URLs are not accepted again")
+        XCTAssertEqual(mixedStores[0].items.map(\.path), [firstNew.path, secondNew.path],
+                       "accepted input keeps its first-seen order")
+        XCTAssertEqual(mixedStores[1].items.map(\.path), [preexisting.path])
+
+        let retryDomain = TestDefaults.make().defaults
+        let retryFolder = try makeDeliveryFolder()
+        let anchor = try makeFile(named: "anchor.txt", in: retryFolder)
+        let retry = try makeFile(named: "retry.txt", in: retryFolder)
+        retryDomain.set(try JSONEncoder().encode([ShelfTrayStore.Item(path: retry.path, copyFailed: true)]),
+                        forKey: BasketSlots.storeKey(forSlot: 1))
+        let retryStores = makeStores(defaults: retryDomain)
+        retryStores[0].add([anchor])
+
+        let retryResult = BasketDelivery.deliver([retry, retry], into: retryStores,
+                                                 visible: [], filled: [0, 1], defaults: retryDomain)
+        XCTAssertEqual(retryResult.slot, 0)
+        XCTAssertEqual(retryResult.added, 1, "a cross-slot failed-copy placeholder leaves the retry acceptable")
+        XCTAssertEqual(retryStores[0].items.map(\.path), [retry.path, anchor.path])
+        XCTAssertEqual(retryStores[1].items.first?.copyFailed, true,
+                       "the unrelated placeholder is not rewritten by a delivery into another slot")
+    }
+
     /// `tray.list` reports the union of every slot, newest first.
     func testBasketItemsUnionsEverySlotNewestFirst() throws {
         let domain = TestDefaults.make().defaults
@@ -353,6 +453,28 @@ final class Pass4Tests: XCTestCase {
     // MARK: - Helpers
 
     private static var fileCounter = 0
+
+    private func makeDeliveryFolder() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pass4-delivery-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        return folder
+    }
+
+    private func makeFile(named name: String, in folder: URL) throws -> URL {
+        let url = folder.appendingPathComponent(name)
+        try Data("pass4".utf8).write(to: url)
+        return url
+    }
+
+    private func makeStores(defaults: UserDefaults) -> [ShelfTrayStore] {
+        (0..<BasketSlots.maximum).map {
+            ShelfTrayStore(defaults: defaults,
+                           key: BasketSlots.storeKey(forSlot: $0),
+                           copiesFolderName: BasketSlots.copiesFolderName(forSlot: $0))
+        }
+    }
 
     @discardableResult
     private func makeFile() throws -> URL {

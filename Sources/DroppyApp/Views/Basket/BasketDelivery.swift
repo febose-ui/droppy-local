@@ -7,8 +7,10 @@ import Foundation
 /// removed in the Pass 1 declutter, so the accepted files vanished.
 @MainActor
 enum BasketDelivery {
-    /// The slot a delivery landed in (-1 when nothing was taken) and how
-    /// many files were actually parked after deduping.
+    /// The slot a delivery landed in (-1 when nothing was taken) and how many
+    /// unique input URLs were accepted for parking. `added` is an input-count
+    /// contract: it is not the number of successful asynchronous Protect
+    /// originals copies, nor the number of files a directory later expands into.
     typealias Result = (slot: Int, added: Int)
 
     /// Delivers `files` through `stores` — the running controller's own, so
@@ -22,7 +24,7 @@ enum BasketDelivery {
         guard !stores.isEmpty else { return (-1, 0) }
         let slot = min(BasketSlots.choose(visible: visible, filled: filled,
                                           multi: multi(in: defaults)), stores.count - 1)
-        let fresh = files.filter { !parkedPaths(in: stores).contains($0.path) }
+        let fresh = uniqueAccepted(files, parkedPaths: parkedPaths(in: stores))
         guard !fresh.isEmpty else { return (slot, 0) }
         stores[slot].add(fresh)
         return (slot, fresh.count)
@@ -38,7 +40,7 @@ enum BasketDelivery {
            controller.deliveryDomain === defaults {
             return controller.deliver(files)
         }
-        let fresh = files.filter { !parkedPaths(in: defaults).contains($0.path) }
+        let fresh = uniqueAccepted(files, parkedPaths: parkedPaths(in: defaults))
         guard !fresh.isEmpty else { return (-1, 0) }
         let slot = deliverySlot(in: defaults)
         ShelfTrayStore(defaults: defaults,
@@ -77,6 +79,16 @@ enum BasketDelivery {
                 .filter { !$0.copyFailed }
                 .map { $0.source ?? $0.path })
         }
+    }
+
+    /// Accepts the first occurrence of each input path that is not already
+    /// parked, in passed order. The parked set is seeded once, then every path
+    /// is inserted as it is considered, so a repeated URL later in the same
+    /// batch is not counted or handed to the store again. Identity stays the
+    /// exact `$0.path` the stores dedupe on — no standardization or resolution.
+    private static func uniqueAccepted(_ files: [URL], parkedPaths: Set<String>) -> [URL] {
+        var known = parkedPaths
+        return files.filter { known.insert($0.path).inserted }
     }
 
     static func persistedItems(slot: Int, in defaults: UserDefaults) -> [ShelfTrayStore.Item] {

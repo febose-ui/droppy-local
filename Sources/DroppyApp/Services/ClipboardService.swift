@@ -221,16 +221,21 @@ public final class ClipboardService: ObservableObject {
         if selectedFilter != .all {
             result = result.filter { $0.type == selectedFilter }
         }
-        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         if !q.isEmpty {
             result = result.filter {
-                $0.text.lowercased().contains(q)
-                    || ($0.filePaths?.contains { $0.lowercased().contains(q) } ?? false)
-                    || ($0.detail?.lowercased().contains(q) ?? false)
-                    || ($0.tag?.lowercased().contains(q) ?? false)
+                Self.searchText($0.text, contains: q)
+                    || ($0.filePaths?.contains { Self.searchText($0, contains: q) } ?? false)
+                    || ($0.detail.map { Self.searchText($0, contains: q) } ?? false)
+                    || ($0.tag.map { Self.searchText($0, contains: q) } ?? false)
             }
         }
         return Self.ordered(result, pinnedFirst: defaults.string(forKey: "settings.clipboard.pinnedOrder") != "After favorites")
+    }
+
+    nonisolated static func searchText(_ text: String, contains query: String) -> Bool {
+        text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive],
+                   locale: Locale(identifier: "en_US_POSIX")) != nil
     }
 
     /// Pinned and favorite clips lead, otherwise newest first, as they arrive.

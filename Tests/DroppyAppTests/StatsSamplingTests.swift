@@ -68,6 +68,46 @@ final class StatsSamplingTests: XCTestCase {
         XCTAssertEqual(stats.currentDownloadKBps, 1, accuracy: 0.001)
     }
 
+    func testNetworkLabelUsesInterfaceMediumRatherThanBSDName() {
+        XCTAssertEqual(
+            SystemStatsService.networkConnectionLabel(activeNames: ["en0"], typesByBSDName: ["en0": .ethernet]),
+            "Ethernet"
+        )
+        XCTAssertEqual(
+            SystemStatsService.networkConnectionLabel(activeNames: ["en2"], typesByBSDName: ["en2": .wifi]),
+            "Wi-Fi"
+        )
+    }
+
+    func testNetworkLabelStaysOfflineWithoutActiveInterfaces() {
+        XCTAssertEqual(
+            SystemStatsService.networkConnectionLabel(activeNames: [], typesByBSDName: ["en0": .wifi]),
+            "Offline"
+        )
+    }
+
+    func testNetworkLabelDoesNotGuessWhenInterfaceMediumIsUnknown() {
+        XCTAssertEqual(
+            SystemStatsService.networkConnectionLabel(activeNames: ["en0"], typesByBSDName: [:]),
+            "Connected"
+        )
+        XCTAssertEqual(
+            SystemStatsService.networkConnectionLabel(activeNames: ["en3"], typesByBSDName: ["en3": .other]),
+            "Connected"
+        )
+    }
+
+    func testNetworkLabelGivesEthernetDeterministicPrecedenceOverWiFi() {
+        let types: [String: SystemStatsService.NetworkInterfaceMedium] = ["en0": .wifi, "en1": .ethernet]
+        XCTAssertEqual(
+            SystemStatsService.networkConnectionLabel(activeNames: ["en0", "en1"], typesByBSDName: types),
+            "Ethernet"
+        )
+        XCTAssertEqual(
+            SystemStatsService.networkConnectionLabel(activeNames: ["en1", "en0"], typesByBSDName: types),
+            "Ethernet"
+        )
+    }
 
     func testInitialBatteryMatchesPowerSourceBeforeFirstAsyncSample() {
         let stats = SystemStatsService(startPolling: false)

@@ -52,7 +52,7 @@ final class MotionPolishTests: XCTestCase {
         }
         XCTAssertFalse(appSource.isEmpty, "AppDelegate source not found above \(#filePath)")
         XCTAssertFalse(popupSource.isEmpty, "menu popup source not found above \(#filePath)")
-        guard let showStart = appSource.range(of: "    private func showMenu() {"),
+        guard let showStart = appSource.range(of: "    private func showMenu("),
               let showEnd = appSource.range(of: "    private func hideMenu()", range: showStart.upperBound..<appSource.endIndex) else {
             XCTFail("showMenu implementation not found")
             return
@@ -66,6 +66,69 @@ final class MotionPolishTests: XCTestCase {
                       "the visible morph is a compositor scale inside the final-sized window")
         XCTAssertTrue(popupSource.contains(".opacity(presented ? 1 : IslandMotion.menuStartOpacity"),
                       "the visible morph keeps its fade inside SwiftUI")
+    }
+
+    @MainActor
+    func testOptionalPanelLifecycleBuildsEachPanelOnceAtFirstUse() {
+        final class FakeFloatingPanel {}
+        final class FakeMenuPanel { var isVisible = false }
+
+        var floatingBuilds = 0
+        var menuBuilds = 0
+        let lifecycle = OptionalPanelLifecycle(
+            makeFloatingPanel: {
+                floatingBuilds += 1
+                return FakeFloatingPanel()
+            },
+            makeMenuPanel: {
+                menuBuilds += 1
+                return FakeMenuPanel()
+            },
+            isMenuVisible: { (panel: FakeMenuPanel) in panel.isVisible }
+        )
+
+        XCTAssertEqual(floatingBuilds, 0, "launch does not build the floating player")
+        XCTAssertEqual(menuBuilds, 0, "launch does not build Command Center")
+
+        var hideCount = 0
+        lifecycle.hideMenuIfPresent { _ in hideCount += 1 }
+        XCTAssertEqual(hideCount, 0)
+        XCTAssertEqual(menuBuilds, 0, "hiding an absent menu must not build it")
+
+        let player = lifecycle.floatingPanelForUse()
+        XCTAssertEqual(floatingBuilds, 1)
+        XCTAssertEqual(menuBuilds, 0)
+        XCTAssertTrue(player === lifecycle.floatingPanelForUse())
+        XCTAssertEqual(floatingBuilds, 1, "repeated player opens reuse the first panel")
+
+        guard case .show(let menu) = lifecycle.menuRequest() else {
+            XCTFail("first status click must request Command Center")
+            return
+        }
+        XCTAssertEqual(menuBuilds, 1)
+        XCTAssertEqual(floatingBuilds, 1)
+
+        menu.isVisible = true
+        guard case .hide(let hidden) = lifecycle.menuRequest() else {
+            XCTFail("a second status click while visible must toggle Command Center closed")
+            return
+        }
+        XCTAssertTrue(hidden === menu)
+
+        menu.isVisible = false
+        guard case .show(let reopened) = lifecycle.menuRequest() else {
+            XCTFail("a hidden menu must open again")
+            return
+        }
+        XCTAssertTrue(reopened === menu)
+        XCTAssertEqual(menuBuilds, 1, "repeated menu opens reuse the first panel")
+
+        lifecycle.hideMenuIfPresent { panel in
+            XCTAssertTrue(panel === menu)
+            hideCount += 1
+        }
+        XCTAssertEqual(hideCount, 1)
+        XCTAssertEqual(menuBuilds, 1)
     }
 
     func testCompactWingUsesLaunchFloorWithoutFollowingStaleFallbackGrowth() {
@@ -156,6 +219,28 @@ final class MotionPolishTests: XCTestCase {
                        "status-item insertion must not join the first startup turn")
         XCTAssertLessThan(AppDelegate.deferredMenuAndStatusDelay, 0.1)
         XCTAssertGreaterThan(AppDelegate.deferredMenuAndStatusDelay, 0)
+    }
+
+    func testOptionalPanelsStayOutOfStartupPanelConstruction() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let source = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/AppDelegate.swift"))
+        guard let setupStart = source.range(of: "    private func setupPanels() {"),
+              let setupEnd = source.range(of: "    private static func makeCommandCenterMenuPanel", range: setupStart.upperBound..<source.endIndex) else {
+            XCTFail("setupPanels implementation not found")
+            return
+        }
+        let setup = source[setupStart.lowerBound..<setupEnd.lowerBound]
+        XCTAssertTrue(setup.contains("setupNotchPanels()"),
+                      "notch panels remain part of launch")
+        XCTAssertFalse(setup.contains("FloatingPlayerPanel("),
+                       "the floating player must wait for its shortcut")
+        XCTAssertFalse(setup.contains("CommandCenterMenuPanel("),
+                       "Command Center must wait for the status item")
+        XCTAssertFalse(setup.contains("optionalPanels."),
+                       "startup must not touch even the lazy optional-panel lifecycle")
     }
 
     func testFloatingPlayerAndBasketDoNotAnimateWindowFrames() throws {

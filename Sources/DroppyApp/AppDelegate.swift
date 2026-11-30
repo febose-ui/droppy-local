@@ -38,6 +38,56 @@ enum HelpMenuPlan {
     }
 }
 
+@MainActor
+final class OptionalPanelLifecycle<FloatingPanel: AnyObject, MenuPanel: AnyObject> {
+    enum MenuRequest {
+        case show(MenuPanel)
+        case hide(MenuPanel)
+    }
+
+    private let makeFloatingPanel: @MainActor () -> FloatingPanel
+    private let makeMenuPanel: @MainActor () -> MenuPanel
+    private let isMenuVisible: @MainActor (MenuPanel) -> Bool
+    private var floatingPanel: FloatingPanel?
+    private var menuPanel: MenuPanel?
+
+    init(
+        makeFloatingPanel: @escaping @MainActor () -> FloatingPanel,
+        makeMenuPanel: @escaping @MainActor () -> MenuPanel,
+        isMenuVisible: @escaping @MainActor (MenuPanel) -> Bool
+    ) {
+        self.makeFloatingPanel = makeFloatingPanel
+        self.makeMenuPanel = makeMenuPanel
+        self.isMenuVisible = isMenuVisible
+    }
+
+    func floatingPanelForUse() -> FloatingPanel {
+        if let floatingPanel { return floatingPanel }
+        let panel = makeFloatingPanel()
+        floatingPanel = panel
+        return panel
+    }
+
+    func menuRequest() -> MenuRequest {
+        if let menuPanel, isMenuVisible(menuPanel) {
+            return .hide(menuPanel)
+        }
+        return .show(menuPanelForUse())
+    }
+
+    func hideMenuIfPresent(_ hide: @MainActor (MenuPanel) -> Void) {
+        guard let menuPanel else { return }
+        hide(menuPanel)
+    }
+
+    private func menuPanelForUse() -> MenuPanel {
+        if let menuPanel { return menuPanel }
+        let panel = makeMenuPanel()
+        menuPanel = panel
+        return panel
+    }
+}
+
 /// One island per display, a menu bar item, the floating player and a single
 /// Settings window. The island is the app; Settings only opens on request.
 @MainActor
@@ -47,8 +97,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var clipboardStatusItem: NSStatusItem?
     private var iconObserver: AnyCancellable?
     private var notchPanels: [NotchPanel] = []
-    private var floatingPlayerPanel: FloatingPlayerPanel?
-    private var menuPanel: LazyContentPanel?
+    private lazy var optionalPanels = OptionalPanelLifecycle(
+        makeFloatingPanel: { FloatingPlayerPanel() },
+        makeMenuPanel: { AppDelegate.makeCommandCenterMenuPanel() },
+        isMenuVisible: { $0.isVisible }
+    )
     private var basket: BasketController?
     /// Display IDs and frames the current islands were built for.
     private var panelLayout: [DisplayLayout] = []
@@ -543,9 +596,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         setupNotchPanels()
         panelPhase("notch-panels-total")
-        floatingPlayerPanel = FloatingPlayerPanel()
-        panelPhase("floating-player")
+    }
 
+    private static func makeCommandCenterMenuPanel() -> CommandCenterMenuPanel {
         let panel = CommandCenterMenuPanel(
             contentRect: NSRect(x: 0, y: 0, width: 360, height: 510),
             styleMask: [.borderless, .nonactivatingPanel],
@@ -560,9 +613,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.level = .popUpMenu
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        // Built when the menu opens and dropped when it closes.
+        return panel
+    }
+
+    private func installMenuContentIfNeeded(_ panel: CommandCenterMenuPanel) {
+        guard panel.makeContent == nil else { return }
         let store = self.store
         let displays = displaySummary
+        // Built when the menu opens and dropped when it closes.
         panel.makeContent = { [weak self] in NSHostingView(rootView: MenuBarPopupView(
             store: store,
             displays: displays,
@@ -577,8 +635,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.openSettings()
             }
         )) }
-        menuPanel = panel
-        panelPhase("menu-panel")
     }
 
     private func setupStatusItem() {
@@ -663,7 +719,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch action {
         case .toggleIsland: activeNotchPanel?.toggle()
         case .shelfNowPlaying: activeNotchPanel?.open(at: .shelf(.nowPlaying))
-        case .floatingPlayer: floatingPlayerPanel?.toggle()
+        case .floatingPlayer: optionalPanels.floatingPanelForUse().toggle()
         case .lockNowPlaying: NowPlayingLockWindowController.shared.toggle()
         case .callBasket: basket?.callToPointer()
         case .closeBaskets: basket?.putAway()
@@ -697,16 +753,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func statusItemClicked() {
-        guard let menuPanel else { return }
-        if menuPanel.isVisible {
+        switch optionalPanels.menuRequest() {
+        case .hide:
             hideMenu()
-            return
+        case .show(let panel):
+            showMenu(panel)
         }
-        showMenu()
     }
 
-    private func showMenu() {
-        guard let menuPanel, let button = statusItem?.button, let buttonWindow = button.window else { return }
+    private func showMenu(_ menuPanel: CommandCenterMenuPanel) {
+        guard let button = statusItem?.button, let buttonWindow = button.window else { return }
+        installMenuContentIfNeeded(menuPanel)
         let buttonRect = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
         menuPanel.mountContent()
         let size = NSSize(width: 360, height: ceil(menuPanel.contentView?.fittingSize.height ?? 510))
@@ -730,7 +787,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func hideMenu() {
-        menuPanel?.orderOut(nil)
+        optionalPanels.hideMenuIfPresent { $0.orderOut(nil) }
         if let menuOutsideMonitor {
             NSEvent.removeMonitor(menuOutsideMonitor)
             self.menuOutsideMonitor = nil

@@ -444,8 +444,18 @@ final class NoteDateTests: XCTestCase {
         calendar.date(from: DateComponents(year: y, month: mo, day: d, hour: h, minute: mi))!
     }
 
-    private func parse(_ text: String) -> NoteDateParser.Match? {
-        NoteDateParser.parse(text, now: now, calendar: calendar)
+    private func assertDue(_ due: Date, year: Int, month: Int, day: Int, hour: Int = 0, minute: Int = 0,
+                           file: StaticString = #filePath, line: UInt = #line) {
+        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: due)
+        XCTAssertEqual(parts.year, year, file: file, line: line)
+        XCTAssertEqual(parts.month, month, file: file, line: line)
+        XCTAssertEqual(parts.day, day, file: file, line: line)
+        XCTAssertEqual(parts.hour, hour, file: file, line: line)
+        XCTAssertEqual(parts.minute, minute, file: file, line: line)
+    }
+
+    private func parse(_ text: String, now customNow: Date? = nil) -> NoteDateParser.Match? {
+        NoteDateParser.parse(text, now: customNow ?? now, calendar: calendar)
     }
 
     func testThePhrasesFromTheBrief() throws {
@@ -487,6 +497,47 @@ final class NoteDateTests: XCTestCase {
         XCTAssertEqual(parse("plan next week")?.dueAt, date(2026, 11, 16))
         XCTAssertEqual(parse("water plants in 3 days")?.dueAt, date(2026, 11, 14))
         XCTAssertEqual(parse("Ship it, on Saturday")?.title, "Ship it")
+    }
+
+    func testYearlessFebruary29InANonLeapYearFindsTheNextRealLeapDay() throws {
+        let plain = try XCTUnwrap(parse("leap party feb 29"))
+        XCTAssertEqual(plain.title, "leap party")
+        XCTAssertEqual(plain.dueAt, date(2028, 2, 29), "2026 and 2027 have no February 29")
+        assertDue(plain.dueAt, year: 2028, month: 2, day: 29)
+        XCTAssertFalse(plain.hasTime)
+    }
+
+    func testYearlessFebruary29AfterLeapDayRollsToTheNextRealLeapDay() throws {
+        let afterLeapDay = date(2024, 3, 1, 14, 30)
+        let timed = try XCTUnwrap(parse("leap dinner feb 29 at 5pm", now: afterLeapDay))
+        XCTAssertEqual(timed.title, "leap dinner")
+        XCTAssertEqual(timed.dueAt, date(2028, 2, 29, 17), "a past leap day rolls to the next real one, not February 28")
+        assertDue(timed.dueAt, year: 2028, month: 2, day: 29, hour: 17)
+        XCTAssertTrue(timed.hasTime)
+        XCTAssertEqual(timed.phrase, "feb 29 at 5pm")
+    }
+
+    func testFebruary29OnTheDayItselfStaysOnThatDay() throws {
+        let morning = date(2024, 2, 29, 9, 30)
+        let match = try XCTUnwrap(parse("leap lunch feb 29 at noon", now: morning))
+        XCTAssertEqual(match.title, "leap lunch")
+        XCTAssertEqual(match.dueAt, date(2024, 2, 29, 12))
+        assertDue(match.dueAt, year: 2024, month: 2, day: 29, hour: 12)
+        XCTAssertTrue(match.hasTime)
+    }
+
+    func testFebruary29LookaheadCrossesANonLeapCentury() throws {
+        let afterLeapDay = date(2096, 3, 1, 14, 30)
+        let match = try XCTUnwrap(parse("century leap feb 29", now: afterLeapDay))
+        XCTAssertEqual(match.title, "century leap")
+        XCTAssertEqual(match.dueAt, date(2104, 2, 29), "2100 is not a Gregorian leap year")
+        assertDue(match.dueAt, year: 2104, month: 2, day: 29)
+        XCTAssertFalse(match.hasTime)
+    }
+
+    func testFebruary30IsNotNormalizedIntoAnotherDate() {
+        XCTAssertNil(parse("impossible feb 30"))
+        XCTAssertNil(parse("impossible 30 feb"))
     }
 
     func testOrdinaryWordsStayWords() {
