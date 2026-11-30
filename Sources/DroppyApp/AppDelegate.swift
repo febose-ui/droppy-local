@@ -88,6 +88,21 @@ final class OptionalPanelLifecycle<FloatingPanel: AnyObject, MenuPanel: AnyObjec
     }
 }
 
+/// Whether a mouse-down in this process is on one of Droppy's own windows
+/// outside the menu popup. Clicks in other applications arrive through the
+/// global monitor. The local check names concrete top-level windows rather than
+/// hiding for every unknown window because SwiftUI menus open in separate
+/// windows while Command Center's arrange menu is being used.
+enum MenuOutsideClick {
+    static func shouldHide(eventWindow: AnyObject?, menuWindow: AnyObject) -> Bool {
+        guard let eventWindow, eventWindow !== menuWindow else { return false }
+        return eventWindow is NotchPanel
+            || eventWindow is SettingsWindow
+            || eventWindow is FloatingPlayerPanel
+            || eventWindow is BasketPanel
+    }
+}
+
 /// One island per display, a menu bar item, the floating player and a single
 /// Settings window. The island is the app; Settings only opens on request.
 @MainActor
@@ -105,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var basket: BasketController?
     /// Display IDs and frames the current islands were built for.
     private var panelLayout: [DisplayLayout] = []
-    private var menuOutsideMonitor: Any?
+    private var menuOutsideMonitors: [Any] = []
     private var displaySyncTimer: Timer?
     private var displaySyncStableChecks = 0
     private let displaySummary = DisplaySummary()
@@ -524,7 +539,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ClipboardService.shared.clearAll()
         }
         if let settingsObserver { NotificationCenter.default.removeObserver(settingsObserver) }
-        if let menuOutsideMonitor { NSEvent.removeMonitor(menuOutsideMonitor) }
+        for monitor in menuOutsideMonitors { NSEvent.removeMonitor(monitor) }
+        menuOutsideMonitors.removeAll()
         displaySyncTimer?.invalidate()
         NotificationCenter.default.removeObserver(self)
     }
@@ -779,19 +795,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuPanel.setFrame(finalFrame, display: false)
         menuPanel.makeKeyAndOrderFront(nil)
 
-        if menuOutsideMonitor == nil {
-            menuOutsideMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+        if menuOutsideMonitors.isEmpty {
+            let mask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+            var monitors: [Any] = []
+            if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] _ in
                 Task { @MainActor in self?.hideMenu() }
+            }) {
+                monitors.append(global)
             }
+            // A global monitor never sees clicks inside Droppy itself. The
+            // local one closes the menu when the owner clicks the island or
+            // Settings, while preserving clicks on the menu panel.
+            if let local = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self, weak menuPanel] event in
+                if let menuPanel, MenuOutsideClick.shouldHide(eventWindow: event.window, menuWindow: menuPanel) {
+                    Task { @MainActor in self?.hideMenu() }
+                }
+                return event
+            }) {
+                monitors.append(local)
+            }
+            menuOutsideMonitors = monitors
         }
     }
 
     private func hideMenu() {
         optionalPanels.hideMenuIfPresent { $0.orderOut(nil) }
-        if let menuOutsideMonitor {
-            NSEvent.removeMonitor(menuOutsideMonitor)
-            self.menuOutsideMonitor = nil
-        }
+        for monitor in menuOutsideMonitors { NSEvent.removeMonitor(monitor) }
+        menuOutsideMonitors.removeAll()
     }
 }
 

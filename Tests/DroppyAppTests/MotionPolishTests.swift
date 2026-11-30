@@ -69,6 +69,25 @@ final class MotionPolishTests: XCTestCase {
     }
 
     @MainActor
+    func testMenuOutsideClickKeepsMenuClicksButDismissesOtherLocalWindows() {
+        let menu = NSObject()
+        let settings = SettingsWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        XCTAssertFalse(MenuOutsideClick.shouldHide(eventWindow: menu, menuWindow: menu),
+                       "a click inside Command Center must not dismiss it before the button receives it")
+        XCTAssertTrue(MenuOutsideClick.shouldHide(eventWindow: settings, menuWindow: menu),
+                      "a click in Settings is outside the menu")
+        XCTAssertFalse(MenuOutsideClick.shouldHide(eventWindow: NSObject(), menuWindow: menu),
+                       "an unknown auxiliary window, such as a SwiftUI menu popup, must not close the board")
+        XCTAssertFalse(MenuOutsideClick.shouldHide(eventWindow: nil, menuWindow: menu),
+                      "a local mouse-down without a window is not enough to prove an outside click")
+    }
+
+    @MainActor
     func testOptionalPanelLifecycleBuildsEachPanelOnceAtFirstUse() {
         final class FakeFloatingPanel {}
         final class FakeMenuPanel { var isVisible = false }

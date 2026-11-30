@@ -526,6 +526,23 @@ final class NoteDateTests: XCTestCase {
         XCTAssertTrue(match.hasTime)
     }
 
+    func testYearlessMonthDayWithAPassedTimeRollsToTheNextRealOccurrence() throws {
+        let afternoon = date(2026, 11, 11, 14, 30)
+        let ordinary = try XCTUnwrap(parse("renew licence nov 11 at 9", now: afternoon))
+        XCTAssertEqual(ordinary.title, "renew licence")
+        XCTAssertEqual(ordinary.dueAt, date(2027, 11, 11, 9),
+                       "this year's 09:00 has already gone, so the yearless date means next year's")
+        XCTAssertTrue(ordinary.hasTime)
+
+        let leapAfternoon = date(2024, 2, 29, 13, 30)
+        let leap = try XCTUnwrap(parse("leap breakfast feb 29 at 9", now: leapAfternoon))
+        XCTAssertEqual(leap.title, "leap breakfast")
+        XCTAssertEqual(leap.dueAt, date(2028, 2, 29, 9),
+                       "a passed leap-day time must land on the next real leap day")
+        assertDue(leap.dueAt, year: 2028, month: 2, day: 29, hour: 9)
+        XCTAssertTrue(leap.hasTime)
+    }
+
     func testFebruary29LookaheadCrossesANonLeapCentury() throws {
         let afterLeapDay = date(2096, 3, 1, 14, 30)
         let match = try XCTUnwrap(parse("century leap feb 29", now: afterLeapDay))

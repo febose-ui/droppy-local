@@ -24,6 +24,9 @@ enum NoteDateParser {
         var bareHour = false
         /// A bare weekday that's today: if its time has already gone, it means next week's.
         var rollsWeekly = false
+        /// A yearless calendar date, kept so a same-day time that has already
+        /// gone can move to the next real occurrence rather than becoming overdue.
+        var monthDay: (day: Int, month: Int)?
     }
 
     private static let weekdays: [(names: [String], weekday: Int)] = [
@@ -103,7 +106,7 @@ enum NoteDateParser {
             let (dayText, monthText) = Int(first) != nil ? (first, second) : (second, first)
             guard let dayNumber = Int(dayText), let month = months.firstIndex(where: { monthText.hasPrefix($0) }) else { continue }
             guard let date = nextMonthDay(day: dayNumber, month: month + 1, onOrAfter: today, calendar: calendar) else { continue }
-            days.append(Piece(range: m.range, day: date))
+            days.append(Piece(range: m.range, day: date, monthDay: (day: dayNumber, month: month + 1)))
         }
         // "5pm", "5:30 pm", "17:00", "at 9", "noon", "midnight"
         for m in matches(#"\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b"#) {
@@ -143,7 +146,14 @@ enum NoteDateParser {
                 // means 20:30 / 23:00, not a time that has already gone by.
                 if day?.hour == 20, time?.bareHour == true, hour < 12 { hour += 12 }
                 var timed = calendar.date(bySettingHour: hour, minute: time?.minute ?? 0, second: 0, of: base) ?? base
-                if day?.rollsWeekly == true, timed <= now { timed = calendar.date(byAdding: .day, value: 7, to: timed) ?? timed }
+                if day?.rollsWeekly == true, timed <= now {
+                    timed = calendar.date(byAdding: .day, value: 7, to: timed) ?? timed
+                } else if timed <= now,
+                          let monthDay = day?.monthDay,
+                          let tomorrow = calendar.date(byAdding: .day, value: 1, to: today),
+                          let rolledBase = nextMonthDay(day: monthDay.day, month: monthDay.month, onOrAfter: tomorrow, calendar: calendar) {
+                    timed = calendar.date(bySettingHour: hour, minute: time?.minute ?? 0, second: 0, of: rolledBase) ?? rolledBase
+                }
                 due = timed
                 hasTime = true
             } else {
