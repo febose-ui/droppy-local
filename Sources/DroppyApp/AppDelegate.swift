@@ -650,6 +650,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let store = self.store
         let displays = displaySummary
         let presentation = panel.presentation
+        panel.onEscape = { [weak self] in self?.hideMenu() }
         // Built when the menu opens and dropped when it closes.
         panel.makeContent = { [weak self] in NSHostingView(rootView: MenuBarPopupView(
             store: store,
@@ -800,11 +801,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let wasMounted = menuPanel.isContentMounted
         let buttonRect = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
         menuPanel.mountContent()
-        if wasMounted {
-            withAnimation(IslandMotion.menuPresentationAnimation(reduceMotion: IslandMotion.systemReduceMotion)) {
-                menuPanel.presentation.presented = true
-            }
-        }
         let size = NSSize(width: 360, height: ceil(menuPanel.contentView?.fittingSize.height ?? 510))
         let screen = buttonWindow.screen ?? NSScreen.main ?? NSScreen.screens[0]
         let x = min(max(buttonRect.midX - size.width / 2, screen.visibleFrame.minX + 10), screen.visibleFrame.maxX - size.width - 10)
@@ -817,6 +813,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuPanel.alphaValue = 1
         menuPanel.setFrame(finalFrame, display: false)
         menuPanel.makeKeyAndOrderFront(nil)
+        if wasMounted {
+            // A mid-dismissal reopen already has a view tree, so there is no
+            // `onAppear` to drive it. Start the reversal only once the panel is
+            // visible again; otherwise the first frames are spent offscreen.
+            withAnimation(IslandMotion.menuPresentationAnimation(reduceMotion: IslandMotion.systemReduceMotion)) {
+                menuPanel.presentation.presented = true
+            }
+        }
 
         if menuOutsideMonitors.isEmpty {
             let mask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
@@ -850,7 +854,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let plan = MenuDismissalPlan.make(isVisible: panel.isVisible, isDismissing: panel.presentation.isDismissing)
             guard plan.schedulesCompletion else { return }
             let reduceMotion = IslandMotion.systemReduceMotion
-            let duration = IslandMotion.menuDismissalDuration(reduceMotion: reduceMotion)
+            let duration = IslandMotion.menuDismissalUnmountDelay(reduceMotion: reduceMotion)
             if plan.beginsMorph {
                 panel.presentation.isDismissing = true
                 withAnimation(IslandMotion.menuDismissalAnimation(reduceMotion: reduceMotion)) {

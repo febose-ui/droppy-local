@@ -43,6 +43,7 @@ struct MenuBarPopupView: View {
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .scaleEffect(presentation.presented ? 1 : IslandMotion.menuStartScale(reduceMotion: reduceMotion), anchor: .top)
         .opacity(presentation.presented ? 1 : IslandMotion.menuStartOpacity(reduceMotion: reduceMotion))
+        .offset(y: presentation.presented ? 0 : IslandMotion.menuHiddenYOffset(reduceMotion: reduceMotion))
         .onAppear {
             withAnimation(IslandMotion.menuPresentationAnimation(reduceMotion: reduceMotion)) {
                 presentation.presented = true

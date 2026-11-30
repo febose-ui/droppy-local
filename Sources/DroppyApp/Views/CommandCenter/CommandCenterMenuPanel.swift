@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 
 /// Presentation state shared by AppKit's panel lifecycle and the SwiftUI
@@ -17,7 +18,22 @@ final class CommandCenterPresentation: ObservableObject {
 /// scrolling or weakening the transparent dead-zone click shield.
 final class CommandCenterMenuPanel: LazyContentPanel {
     let presentation = CommandCenterPresentation()
+    /// AppDelegate owns the animated dismissal; the panel only forwards the
+    /// key equivalent so Escape feels like every other transient macOS menu.
+    var onEscape: (() -> Void)?
     private weak var cachedCanopyShield: CommandCenterCanopyHitShieldView?
+
+    static func shouldHandleEscape(keyCode: Int, modifierFlags: NSEvent.ModifierFlags) -> Bool {
+        keyCode == kVK_Escape && modifierFlags.intersection([.command, .option, .control]).isEmpty
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if Self.shouldHandleEscape(keyCode: Int(event.keyCode), modifierFlags: event.modifierFlags), let onEscape {
+            onEscape()
+        } else {
+            super.keyDown(with: event)
+        }
+    }
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .scrollWheel,

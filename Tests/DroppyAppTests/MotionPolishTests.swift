@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import XCTest
 @testable import DroppyApp
 
@@ -38,9 +39,49 @@ final class MotionPolishTests: XCTestCase {
         XCTAssertGreaterThan(IslandMotion.menuDismissalDuration(reduceMotion: false), 0.1,
                              "a normal dismissal remains visible long enough to read as a fade/scale")
         XCTAssertEqual(IslandMotion.menuDismissalDuration(reduceMotion: true), 0.01)
+        XCTAssertEqual(IslandMotion.menuDismissalUnmountDelay(reduceMotion: true), 0.01)
+        XCTAssertEqual(IslandMotion.menuDismissalUnmountDelay(reduceMotion: false)
+                       - IslandMotion.menuDismissalDuration(reduceMotion: false),
+                       1.0 / 60.0, accuracy: 0.0001,
+                       "the window must outlive the final compositor frame rather than clipping the exit")
+        XCTAssertLessThan(IslandMotion.menuHiddenYOffset(reduceMotion: false), 0,
+                          "the hidden menu starts slightly toward the menu bar so the morph has direction")
+        XCTAssertEqual(IslandMotion.menuHiddenYOffset(reduceMotion: true), 0)
         let presentation = CommandCenterPresentation()
         XCTAssertFalse(presentation.presented)
         XCTAssertFalse(presentation.isDismissing)
+    }
+
+    @MainActor
+    func testEscapeInCommandCenterRequestsAnimatedDismissal() {
+        let panel = CommandCenterMenuPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 300, height: 200),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        var escapes = 0
+        panel.onEscape = { escapes += 1 }
+        let event = NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: panel.windowNumber,
+            context: nil,
+            characters: "\u{1b}",
+            charactersIgnoringModifiers: "\u{1b}",
+            isARepeat: false,
+            keyCode: UInt16(kVK_Escape)
+        )
+        XCTAssertNotNil(event)
+        if let event { panel.keyDown(with: event) }
+        XCTAssertEqual(escapes, 1)
+        XCTAssertTrue(CommandCenterMenuPanel.shouldHandleEscape(keyCode: kVK_Escape, modifierFlags: [.shift]),
+                      "shift does not change Escape's meaning")
+        XCTAssertFalse(CommandCenterMenuPanel.shouldHandleEscape(keyCode: kVK_Escape, modifierFlags: [.command]),
+                       "command equivalents must keep reaching their menu items")
+        XCTAssertFalse(CommandCenterMenuPanel.shouldHandleEscape(keyCode: kVK_Return, modifierFlags: []))
     }
 
     func testRepeatedMenuDismissalStillSchedulesTheFinalClose() {
@@ -88,8 +129,12 @@ final class MotionPolishTests: XCTestCase {
                       "the visible morph is a compositor scale inside the final-sized window")
         XCTAssertTrue(popupSource.contains(".opacity(presentation.presented ? 1 : IslandMotion.menuStartOpacity"),
                       "the visible morph keeps its fade inside SwiftUI")
+        XCTAssertTrue(popupSource.contains(".offset(y: presentation.presented ? 0 : IslandMotion.menuHiddenYOffset"),
+                      "the directional drift stays in the compositor rather than moving the window")
         XCTAssertTrue(appSource.contains("IslandMotion.menuDismissalAnimation"),
                       "dismissal animates the same compositor morph instead of cutting away")
+        XCTAssertTrue(appSource.contains("IslandMotion.menuDismissalUnmountDelay"),
+                      "unmounting waits one extra frame so the compositor is not clipped at the end")
         XCTAssertTrue(appSource.contains("DispatchQueue.main.asyncAfter(deadline: .now() + duration)"),
                       "the panel unmounts only after the dismissal morph has time to play")
     }

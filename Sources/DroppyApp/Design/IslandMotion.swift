@@ -57,8 +57,19 @@ enum IslandMotion {
     /// Dismissal is shorter than arrival: the menu leaves promptly, but not as
     /// a hard cut, so an outside click feels continuous rather than flickering.
     static func menuDismissalDuration(reduceMotion: Bool) -> TimeInterval { reduceMotion ? 0.01 : 0.16 }
+    /// Unmounting exactly when the transaction is scheduled can cut off its
+    /// final compositor frame, because the animation starts on the next frame
+    /// rather than at the moment `hideMenu` runs. One 60 Hz frame of slack is
+    /// invisible once the menu has faded out, but lets the morph truly finish.
+    static func menuDismissalUnmountDelay(reduceMotion: Bool) -> TimeInterval {
+        menuDismissalDuration(reduceMotion: reduceMotion) + (reduceMotion ? 0 : 1.0 / 60.0)
+    }
     static func menuStartScale(reduceMotion: Bool) -> CGFloat { reduceMotion ? 1 : 0.965 }
     static func menuStartOpacity(reduceMotion: Bool) -> Double { reduceMotion ? 1 : 0 }
+    /// A small upward drift makes the popup feel attached to the menu bar:
+    /// it settles down into place on arrival and lifts back out when leaving.
+    /// This is still a compositor transform, not a window-frame animation.
+    static func menuHiddenYOffset(reduceMotion: Bool) -> CGFloat { reduceMotion ? 0 : -7 }
 
     /// The menu popup's compositor-scale presentation. Scaling the SwiftUI
     /// content inside an already final-sized transparent window keeps presentation
