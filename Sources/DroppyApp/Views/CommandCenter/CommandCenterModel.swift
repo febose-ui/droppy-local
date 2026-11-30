@@ -15,6 +15,9 @@ enum CommandCenterStorageKey {
 /// stats strip. These pure rules let the board hug small pages while keeping
 /// the same maximum and scroll behavior for full pages.
 enum CommandCenterMetrics {
+    /// The board's own layout/page morph. Menu resizing waits for this only
+    /// when shrinking; growing can reserve the final transparent window at once.
+    static let layoutAnimationDuration: TimeInterval = 0.16
     static let maximumTileAreaHeight: CGFloat = 196
     static let rowPitch: CGFloat = 72
     static let emptyHeight: CGFloat = 132

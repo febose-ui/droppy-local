@@ -94,6 +94,30 @@ final class MotionPolishTests: XCTestCase {
                        MenuDismissalPlan(beginsMorph: false, schedulesCompletion: false))
     }
 
+    func testMenuContentResizePreservesTheMenuBarAnchorAndScreenLimit() {
+        let frame = NSRect(x: 100, y: 200, width: 360, height: 400)
+        XCTAssertEqual(MenuContentResize.overhead(windowHeight: 400, boardHeight: 138), 262)
+        XCTAssertEqual(MenuContentResize.targetHeight(overhead: 262, boardHeight: 210), 472)
+        let resized = MenuContentResize.framePreservingTop(currentFrame: frame, targetHeight: 472, minimumY: 10)
+        XCTAssertEqual(resized.maxY, frame.maxY, accuracy: 0.0001,
+                       "the top edge stays attached under the menu bar while height changes")
+        XCTAssertEqual(resized.minY, frame.maxY - 472, accuracy: 0.0001)
+        XCTAssertEqual(resized.width, frame.width)
+        let clamped = MenuContentResize.framePreservingTop(currentFrame: frame, targetHeight: 900, minimumY: 20)
+        XCTAssertEqual(clamped.minY, 20, accuracy: 0.0001,
+                       "a tall board never grows through the bottom of the visible screen")
+    }
+
+    func testMenuContentResizeWaitsOnlyWhenShrinkingPastTheContentMorph() {
+        XCTAssertEqual(MenuContentResize.resizeDelay(targetHeight: 470, currentHeight: 400, reduceMotion: false), 0,
+                       "growing can reserve transparent space immediately")
+        XCTAssertEqual(MenuContentResize.resizeDelay(targetHeight: 400, currentHeight: 400, reduceMotion: false), 0)
+        XCTAssertEqual(MenuContentResize.resizeDelay(targetHeight: 328, currentHeight: 400, reduceMotion: false),
+                       CommandCenterMetrics.layoutAnimationDuration + (1.0 / 60.0), accuracy: 0.0001,
+                       "shrinking waits for the content morph plus one compositor frame so nothing clips")
+        XCTAssertEqual(MenuContentResize.resizeDelay(targetHeight: 328, currentHeight: 400, reduceMotion: true), 0)
+    }
+
     /// The menu popup must keep the notch-panel rule's spirit: the transparent
     /// window is final-sized before display and SwiftUI performs the morph. An
     /// animated `NSWindow` resize forces the whole menu through layout on every
@@ -131,6 +155,14 @@ final class MotionPolishTests: XCTestCase {
                       "the visible morph keeps its fade inside SwiftUI")
         XCTAssertTrue(popupSource.contains(".offset(y: presentation.presented ? 0 : IslandMotion.menuHiddenYOffset"),
                       "the directional drift stays in the compositor rather than moving the window")
+        XCTAssertTrue(popupSource.contains(".frame(maxHeight: .infinity, alignment: .top)"),
+                      "during a height morph the visual card stays attached to the menu bar rather than floating in transparent slack")
+        XCTAssertTrue(popupSource.contains("CommandCenterBoard(store: store, onBoardHeightChange:"),
+                      "the board reports page/layout height changes to the panel owner")
+        XCTAssertTrue(appSource.contains("menuBoardHeightChanged"),
+                      "the panel owner follows board height changes after presentation")
+        XCTAssertTrue(appSource.contains("MenuContentResize.framePreservingTop"),
+                      "post-presentation resizing preserves the menu-bar anchor instead of animating the frame")
         XCTAssertTrue(appSource.contains("IslandMotion.menuDismissalAnimation"),
                       "dismissal animates the same compositor morph instead of cutting away")
         XCTAssertTrue(appSource.contains("IslandMotion.menuDismissalUnmountDelay"),

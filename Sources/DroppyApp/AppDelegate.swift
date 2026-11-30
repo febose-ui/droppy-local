@@ -115,6 +115,31 @@ struct MenuDismissalPlan: Equatable {
     }
 }
 
+/// Frame math for Command Center height changes after it is open. The window
+/// itself never animates: growing reserves the final transparent area at once,
+/// while shrinking waits for SwiftUI's shorter content morph so nothing clips.
+enum MenuContentResize {
+    static func overhead(windowHeight: CGFloat, boardHeight: CGFloat) -> CGFloat {
+        max(0, windowHeight - boardHeight)
+    }
+
+    static func targetHeight(overhead: CGFloat, boardHeight: CGFloat) -> CGFloat {
+        overhead + boardHeight
+    }
+
+    static func resizeDelay(targetHeight: CGFloat, currentHeight: CGFloat, reduceMotion: Bool) -> TimeInterval {
+        guard targetHeight < currentHeight - 0.5, !reduceMotion else { return 0 }
+        return CommandCenterMetrics.layoutAnimationDuration + (1.0 / 60.0)
+    }
+
+    static func framePreservingTop(currentFrame: NSRect, targetHeight: CGFloat, minimumY: CGFloat) -> NSRect {
+        let top = currentFrame.maxY
+        let available = max(1, top - minimumY)
+        let height = min(max(1, targetHeight), available)
+        return NSRect(x: currentFrame.minX, y: top - height, width: currentFrame.width, height: height)
+    }
+}
+
 /// One island per display, a menu bar item, the floating player and a single
 /// Settings window. The island is the app; Settings only opens on request.
 @MainActor
@@ -134,6 +159,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panelLayout: [DisplayLayout] = []
     private var menuOutsideMonitors: [Any] = []
     private var menuDismissalGeneration: UInt64 = 0
+    private var menuContentOverhead: CGFloat?
+    private var menuContentResizeGeneration: UInt64 = 0
     private var displaySyncTimer: Timer?
     private var displaySyncStableChecks = 0
     private let displaySummary = DisplaySummary()
@@ -652,7 +679,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let presentation = panel.presentation
         panel.onEscape = { [weak self] in self?.hideMenu() }
         // Built when the menu opens and dropped when it closes.
-        panel.makeContent = { [weak self] in NSHostingView(rootView: MenuBarPopupView(
+        panel.makeContent = { [weak self, weak panel] in NSHostingView(rootView: MenuBarPopupView(
             store: store,
             displays: displays,
             presentation: presentation,
@@ -665,6 +692,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             onOpenSettings: { [weak self] in
                 self?.openSettings()
+            },
+            onBoardHeightChange: { [weak self, weak panel] height in
+                guard let self, let panel else { return }
+                self.menuBoardHeightChanged(height, panel: panel)
             }
         )) }
     }
@@ -802,6 +833,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let buttonRect = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
         menuPanel.mountContent()
         let size = NSSize(width: 360, height: ceil(menuPanel.contentView?.fittingSize.height ?? 510))
+        menuContentResizeGeneration &+= 1
+        if !wasMounted {
+            let configuration = CommandCenterConfiguration.load()
+            let initialBoardHeight = CommandCenterMetrics.boardHeight(
+                tileCount: configuration.tiles(on: .playback).count,
+                layout: configuration.layout
+            )
+            menuContentOverhead = MenuContentResize.overhead(windowHeight: size.height, boardHeight: initialBoardHeight)
+        }
         let screen = buttonWindow.screen ?? NSScreen.main ?? NSScreen.screens[0]
         let x = min(max(buttonRect.midX - size.width / 2, screen.visibleFrame.minX + 10), screen.visibleFrame.maxX - size.width - 10)
         let y = max(screen.visibleFrame.minY + 10, buttonRect.minY - size.height - 8)
@@ -845,7 +885,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func menuBoardHeightChanged(_ boardHeight: CGFloat, panel: CommandCenterMenuPanel) {
+        guard panel.isVisible else { return }
+        if menuContentOverhead == nil {
+            menuContentOverhead = MenuContentResize.overhead(windowHeight: panel.frame.height, boardHeight: boardHeight)
+        }
+        guard let overhead = menuContentOverhead else { return }
+        let targetHeight = MenuContentResize.targetHeight(overhead: overhead, boardHeight: boardHeight)
+        guard abs(targetHeight - panel.frame.height) > 0.5 else { return }
+
+        let reduceMotion = IslandMotion.systemReduceMotion
+        let delay = MenuContentResize.resizeDelay(
+            targetHeight: targetHeight,
+            currentHeight: panel.frame.height,
+            reduceMotion: reduceMotion
+        )
+        let screenMinimumY = (panel.screen ?? NSScreen.main ?? NSScreen.screens.first)?.visibleFrame.minY
+        let minimumY = (screenMinimumY ?? 0) + 10
+        // A real board-height change supersedes any pending shrink even when the
+        // new target already matches the window (for example large → small →
+        // large again before the first delayed shrink lands).
+        menuContentResizeGeneration &+= 1
+        let generation = menuContentResizeGeneration
+
+        let targetFrame = MenuContentResize.framePreservingTop(
+            currentFrame: panel.frame,
+            targetHeight: targetHeight,
+            minimumY: minimumY
+        )
+        guard targetFrame.height != panel.frame.height else { return }
+
+        if delay == 0 {
+            panel.setFrame(targetFrame, display: false)
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak panel] in
+                guard let self, let panel, panel.isVisible,
+                      self.menuContentResizeGeneration == generation else { return }
+                panel.setFrame(targetFrame, display: false)
+            }
+        }
+    }
+
     private func hideMenu() {
+        menuContentResizeGeneration &+= 1
         for monitor in menuOutsideMonitors { NSEvent.removeMonitor(monitor) }
         menuOutsideMonitors.removeAll()
         menuDismissalGeneration &+= 1

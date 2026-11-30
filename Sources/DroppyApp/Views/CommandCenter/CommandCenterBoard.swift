@@ -21,6 +21,7 @@ extension EnvironmentValues {
 @MainActor
 struct CommandCenterBoard: View {
     @ObservedObject var store: DroppyStore
+    var onBoardHeightChange: ((CGFloat) -> Void)? = nil
     @StateObject private var model = CommandCenterModel()
     @State private var selectedPage: CommandCenterPage = .playback
     @AppStorage(SettingsKey.commandCenterGlass, store: .droppy) private var glassEnabled = true
@@ -32,8 +33,16 @@ struct CommandCenterBoard: View {
         model.configuration.tiles(on: selectedPage)
     }
 
+    private var boardHeight: CGFloat {
+        CommandCenterMetrics.boardHeight(tileCount: visibleTiles.count, layout: model.configuration.layout)
+    }
+
     var body: some View {
         tileArea
+            .onAppear { onBoardHeightChange?(boardHeight) }
+            .onChange(of: boardHeight) { _, height in
+                onBoardHeightChange?(height)
+            }
             .onChange(of: model.configuration.pageOrder) { _, order in
                 if !order.contains(selectedPage), let first = order.first {
                     selectedPage = first
@@ -42,7 +51,7 @@ struct CommandCenterBoard: View {
     }
 
     private var layoutAnimation: Animation? {
-        reduceMotion ? nil : .easeOut(duration: 0.16)
+        reduceMotion ? nil : .easeOut(duration: CommandCenterMetrics.layoutAnimationDuration)
     }
 
     private var usesTranslucentChrome: Bool { chromeSurface != .solid }
@@ -178,7 +187,7 @@ struct CommandCenterBoard: View {
             canopyHitShield
             pinnedChrome
         }
-        .frame(height: CommandCenterMetrics.boardHeight(tileCount: visibleTiles.count, layout: model.configuration.layout))
+        .frame(height: boardHeight)
         .clipped()
     }
 

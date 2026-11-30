@@ -20,12 +20,13 @@ struct MenuBarPopupView: View {
     let onShowNotch: () -> Void
     let onQuit: () -> Void
     var onOpenSettings: () -> Void = {}
+    var onBoardHeightChange: ((CGFloat) -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
             preview
-            CommandCenterBoard(store: store)
+            CommandCenterBoard(store: store, onBoardHeightChange: onBoardHeightChange)
             statsStrip
             footer
         }
@@ -44,6 +45,10 @@ struct MenuBarPopupView: View {
         .scaleEffect(presentation.presented ? 1 : IslandMotion.menuStartScale(reduceMotion: reduceMotion), anchor: .top)
         .opacity(presentation.presented ? 1 : IslandMotion.menuStartOpacity(reduceMotion: reduceMotion))
         .offset(y: presentation.presented ? 0 : IslandMotion.menuHiddenYOffset(reduceMotion: reduceMotion))
+        // The hosting view is always the window's size. While a page morph is
+        // shorter than that final size, keep the visual card attached to the
+        // menu bar instead of letting SwiftUI centre it in the transparent slack.
+        .frame(maxHeight: .infinity, alignment: .top)
         .onAppear {
             withAnimation(IslandMotion.menuPresentationAnimation(reduceMotion: reduceMotion)) {
                 presentation.presented = true
