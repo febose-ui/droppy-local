@@ -828,6 +828,12 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(AgentActivityReader.uniqueSessions([provider, t3, independent]).map(\.id), ["t3-thread", "codex-other"])
     }
 
+    func testAgentMenuBarPresenceIsOptInSoDroppyKeepsOneCleanStatusItem() {
+        XCTAssertEqual(AgentMenuBarItem.enabledKey, "settings.agents.menuBarItem")
+        XCTAssertFalse(AgentMenuBarItem.enabledByDefault,
+                       "agent activity belongs in the island unless the owner explicitly asks for menu-bar presence")
+    }
+
     func testAgentMenuReadsWell() {
         let long = agent("a", working: true, task: String(repeating: "word ", count: 30), activity: "Running a command")
         let title = AgentMenuBarItem.title(for: long)

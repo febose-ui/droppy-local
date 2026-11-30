@@ -7,6 +7,10 @@ import Combine
 @MainActor
 final class AgentMenuBarItem: NSObject {
     static let enabledKey = "settings.agents.menuBarItem"
+    /// Agents already live in the island. A second menu-bar presence is
+    /// opt-in: otherwise the primary Droppy item gains a bare working count
+    /// that reads as duplicate Droppy icons in a crowded menu bar.
+    static let enabledByDefault = false
 
     var onOpenAgents: () -> Void = {}
     var onOpenDroppyMenu: () -> Void = {}
@@ -25,7 +29,7 @@ final class AgentMenuBarItem: NSObject {
             preferencesObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
                 onMain {
                     guard let self else { return }
-                    guard self.appliedEnabled != SettingsKey.bool(Self.enabledKey, default: true) || self.appliedShowsTask != SettingsKey.bool("settings.agents.taskInMenuBar", default: false) else { return }
+                    guard self.appliedEnabled != SettingsKey.bool(Self.enabledKey, default: Self.enabledByDefault) || self.appliedShowsTask != SettingsKey.bool("settings.agents.taskInMenuBar", default: false) else { return }
                     self.update(self.shown)
                 }
             }
@@ -38,7 +42,7 @@ final class AgentMenuBarItem: NSObject {
 
     private func update(_ sessions: [AgentSession]) {
         shown = sessions
-        appliedEnabled = SettingsKey.bool(Self.enabledKey, default: true)
+        appliedEnabled = SettingsKey.bool(Self.enabledKey, default: Self.enabledByDefault)
         guard !sessions.isEmpty, appliedEnabled else {
             releaseItem()
             return
