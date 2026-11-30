@@ -103,6 +103,18 @@ enum MenuOutsideClick {
     }
 }
 
+struct MenuDismissalPlan: Equatable {
+    var beginsMorph: Bool
+    var schedulesCompletion: Bool
+
+    /// A repeated dismiss while the short exit is already playing must still
+    /// replace the pending completion. Otherwise the first completion is
+    /// generation-invalidated and the menu can remain visible forever.
+    static func make(isVisible: Bool, isDismissing: Bool) -> MenuDismissalPlan {
+        MenuDismissalPlan(beginsMorph: isVisible && !isDismissing, schedulesCompletion: isVisible)
+    }
+}
+
 /// One island per display, a menu bar item, the floating player and a single
 /// Settings window. The island is the app; Settings only opens on request.
 @MainActor
@@ -115,12 +127,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var optionalPanels = OptionalPanelLifecycle(
         makeFloatingPanel: { FloatingPlayerPanel() },
         makeMenuPanel: { AppDelegate.makeCommandCenterMenuPanel() },
-        isMenuVisible: { $0.isVisible }
+        isMenuVisible: { $0.isVisible && !$0.presentation.isDismissing }
     )
     private var basket: BasketController?
     /// Display IDs and frames the current islands were built for.
     private var panelLayout: [DisplayLayout] = []
     private var menuOutsideMonitors: [Any] = []
+    private var menuDismissalGeneration: UInt64 = 0
     private var displaySyncTimer: Timer?
     private var displaySyncStableChecks = 0
     private let displaySummary = DisplaySummary()
@@ -636,10 +649,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard panel.makeContent == nil else { return }
         let store = self.store
         let displays = displaySummary
+        let presentation = panel.presentation
         // Built when the menu opens and dropped when it closes.
         panel.makeContent = { [weak self] in NSHostingView(rootView: MenuBarPopupView(
             store: store,
             displays: displays,
+            presentation: presentation,
             onShowNotch: { [weak self] in
                 self?.hideMenu()
                 self?.activeNotchPanel?.setExpanded(true)
@@ -780,8 +795,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showMenu(_ menuPanel: CommandCenterMenuPanel) {
         guard let button = statusItem?.button, let buttonWindow = button.window else { return }
         installMenuContentIfNeeded(menuPanel)
+        menuDismissalGeneration &+= 1
+        menuPanel.presentation.isDismissing = false
+        let wasMounted = menuPanel.isContentMounted
         let buttonRect = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
         menuPanel.mountContent()
+        if wasMounted {
+            withAnimation(IslandMotion.menuPresentationAnimation(reduceMotion: IslandMotion.systemReduceMotion)) {
+                menuPanel.presentation.presented = true
+            }
+        }
         let size = NSSize(width: 360, height: ceil(menuPanel.contentView?.fittingSize.height ?? 510))
         let screen = buttonWindow.screen ?? NSScreen.main ?? NSScreen.screens[0]
         let x = min(max(buttonRect.midX - size.width / 2, screen.visibleFrame.minX + 10), screen.visibleFrame.maxX - size.width - 10)
@@ -819,9 +842,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func hideMenu() {
-        optionalPanels.hideMenuIfPresent { $0.orderOut(nil) }
         for monitor in menuOutsideMonitors { NSEvent.removeMonitor(monitor) }
         menuOutsideMonitors.removeAll()
+        menuDismissalGeneration &+= 1
+        let generation = menuDismissalGeneration
+        optionalPanels.hideMenuIfPresent { panel in
+            let plan = MenuDismissalPlan.make(isVisible: panel.isVisible, isDismissing: panel.presentation.isDismissing)
+            guard plan.schedulesCompletion else { return }
+            let reduceMotion = IslandMotion.systemReduceMotion
+            let duration = IslandMotion.menuDismissalDuration(reduceMotion: reduceMotion)
+            if plan.beginsMorph {
+                panel.presentation.isDismissing = true
+                withAnimation(IslandMotion.menuDismissalAnimation(reduceMotion: reduceMotion)) {
+                    panel.presentation.presented = false
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak self, weak panel] in
+                guard let self, let panel, self.menuDismissalGeneration == generation else { return }
+                panel.orderOut(nil)
+                panel.presentation.isDismissing = false
+            }
+        }
     }
 }
 

@@ -54,6 +54,9 @@ enum IslandMotion {
     /// for AppKit frame animation; the menu popup uses the SwiftUI animation
     /// below so its window never has to resize through the presentation.
     static func menuDuration(reduceMotion: Bool) -> TimeInterval { reduceMotion ? 0.01 : 0.24 }
+    /// Dismissal is shorter than arrival: the menu leaves promptly, but not as
+    /// a hard cut, so an outside click feels continuous rather than flickering.
+    static func menuDismissalDuration(reduceMotion: Bool) -> TimeInterval { reduceMotion ? 0.01 : 0.16 }
     static func menuStartScale(reduceMotion: Bool) -> CGFloat { reduceMotion ? 1 : 0.965 }
     static func menuStartOpacity(reduceMotion: Bool) -> Double { reduceMotion ? 1 : 0 }
 
@@ -65,6 +68,15 @@ enum IslandMotion {
         reduceMotion
             ? .linear(duration: menuDuration(reduceMotion: true))
             : .timingCurve(0.18, 0.9, 0.24, 1, duration: menuDuration(reduceMotion: false))
+    }
+
+    /// Ease into the exit rather than mirroring the springy arrival. The same
+    /// compositor scale/opacity properties are animated, so closing stays out
+    /// of the window layout path exactly like opening does.
+    static func menuDismissalAnimation(reduceMotion: Bool) -> Animation {
+        reduceMotion
+            ? .linear(duration: menuDismissalDuration(reduceMotion: true))
+            : .timingCurve(0.45, 0, 0.8, 0.4, duration: menuDismissalDuration(reduceMotion: false))
     }
 
 }

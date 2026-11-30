@@ -1,4 +1,13 @@
 import AppKit
+import SwiftUI
+
+/// Presentation state shared by AppKit's panel lifecycle and the SwiftUI
+/// content. It survives unmounting so each open starts hidden and a close can
+/// play before the panel's content is dropped.
+final class CommandCenterPresentation: ObservableObject {
+    @Published var presented = false
+    @Published var isDismissing = false
+}
 
 /// The menu popup panel owns Command Center-specific scroll routing because
 /// the pinned chrome is a sibling overlay, not a child of the tile scroll view.
@@ -7,6 +16,7 @@ import AppKit
 /// behaviour of controls inside a native scroll view without reimplementing
 /// scrolling or weakening the transparent dead-zone click shield.
 final class CommandCenterMenuPanel: LazyContentPanel {
+    let presentation = CommandCenterPresentation()
     private weak var cachedCanopyShield: CommandCenterCanopyHitShieldView?
 
     override func sendEvent(_ event: NSEvent) {

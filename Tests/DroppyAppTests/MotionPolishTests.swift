@@ -31,6 +31,28 @@ final class MotionPolishTests: XCTestCase {
         XCTAssertGreaterThan(IslandMotion.menuDuration(reduceMotion: false), 0.2)
     }
 
+    func testMenuDismissalIsPromptButNotAHardCut() {
+        XCTAssertLessThan(IslandMotion.menuDismissalDuration(reduceMotion: false),
+                          IslandMotion.menuDuration(reduceMotion: false),
+                          "leaving should be quicker than arriving")
+        XCTAssertGreaterThan(IslandMotion.menuDismissalDuration(reduceMotion: false), 0.1,
+                             "a normal dismissal remains visible long enough to read as a fade/scale")
+        XCTAssertEqual(IslandMotion.menuDismissalDuration(reduceMotion: true), 0.01)
+        let presentation = CommandCenterPresentation()
+        XCTAssertFalse(presentation.presented)
+        XCTAssertFalse(presentation.isDismissing)
+    }
+
+    func testRepeatedMenuDismissalStillSchedulesTheFinalClose() {
+        XCTAssertEqual(MenuDismissalPlan.make(isVisible: true, isDismissing: false),
+                       MenuDismissalPlan(beginsMorph: true, schedulesCompletion: true))
+        XCTAssertEqual(MenuDismissalPlan.make(isVisible: true, isDismissing: true),
+                       MenuDismissalPlan(beginsMorph: false, schedulesCompletion: true),
+                       "a second dismiss during the exit morph must replace the pending close, not invalidate it")
+        XCTAssertEqual(MenuDismissalPlan.make(isVisible: false, isDismissing: false),
+                       MenuDismissalPlan(beginsMorph: false, schedulesCompletion: false))
+    }
+
     /// The menu popup must keep the notch-panel rule's spirit: the transparent
     /// window is final-sized before display and SwiftUI performs the morph. An
     /// animated `NSWindow` resize forces the whole menu through layout on every
@@ -62,10 +84,14 @@ final class MotionPolishTests: XCTestCase {
                       "the menu window must be final-sized without forcing synchronous display")
         XCTAssertFalse(showMenu.contains("animator().setFrame"),
                        "presentation must not resize the menu window frame")
-        XCTAssertTrue(popupSource.contains(".scaleEffect(presented ? 1 : IslandMotion.menuStartScale"),
+        XCTAssertTrue(popupSource.contains(".scaleEffect(presentation.presented ? 1 : IslandMotion.menuStartScale"),
                       "the visible morph is a compositor scale inside the final-sized window")
-        XCTAssertTrue(popupSource.contains(".opacity(presented ? 1 : IslandMotion.menuStartOpacity"),
+        XCTAssertTrue(popupSource.contains(".opacity(presentation.presented ? 1 : IslandMotion.menuStartOpacity"),
                       "the visible morph keeps its fade inside SwiftUI")
+        XCTAssertTrue(appSource.contains("IslandMotion.menuDismissalAnimation"),
+                      "dismissal animates the same compositor morph instead of cutting away")
+        XCTAssertTrue(appSource.contains("DispatchQueue.main.asyncAfter(deadline: .now() + duration)"),
+                      "the panel unmounts only after the dismissal morph has time to play")
     }
 
     @MainActor
