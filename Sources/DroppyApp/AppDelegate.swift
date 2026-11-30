@@ -366,7 +366,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Setting isVisible writes to defaults itself, which would land back here.
         let visibility = AppVisibilityGuard.resolved(
             menuBar: SettingsKey.bool(SettingsKey.menuBarIcon, default: true),
-            dock: SettingsKey.bool(SettingsKey.dockIcon, default: true)
+            dock: SettingsKey.bool(SettingsKey.dockIcon, default: AppVisibilityGuard.dockIconVisibleByDefault)
         )
         if visibility.repaired {
             UserDefaults.droppy.set(true, forKey: SettingsKey.menuBarIcon)

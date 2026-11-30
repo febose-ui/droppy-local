@@ -4,6 +4,10 @@ import Foundation
 /// hard to discover, so Dock and menu bar visibility are allowed individually
 /// but never both off at once.
 enum AppVisibilityGuard {
+    /// Droppy is a notch/menu-bar app first: a fresh install stays out of the
+    /// Dock, while the menu bar item remains the visible way back in.
+    static let dockIconVisibleByDefault = false
+
     enum Surface {
         case menuBar
         case dock

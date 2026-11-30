@@ -9,7 +9,7 @@ var shortcutsHelp: String { L10n.s("Choose the key combinations for this.") }
 
 private struct VisibilityChecks: View {
     @AppStorage(SettingsKey.menuBarIcon, store: .droppy) private var menuBarIcon = true
-    @AppStorage(SettingsKey.dockIcon, store: .droppy) private var dockIcon = true
+    @AppStorage(SettingsKey.dockIcon, store: .droppy) private var dockIcon = AppVisibilityGuard.dockIconVisibleByDefault
 
     var body: some View {
         HStack(spacing: 18) {

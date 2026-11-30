@@ -21,6 +21,18 @@ final class AppShellTests: XCTestCase {
         XCTAssertFalse(unchanged.repaired)
     }
 
+    func testFreshInstallKeepsDroppyOutOfTheDockWithMenuBarRecovery() {
+        let (_, defaults) = TestDefaults.make()
+        let visibility = AppVisibilityGuard.resolved(
+            menuBar: SettingsKey.bool(SettingsKey.menuBarIcon, default: true),
+            dock: SettingsKey.bool(SettingsKey.dockIcon, default: AppVisibilityGuard.dockIconVisibleByDefault)
+        )
+        XCTAssertTrue(visibility.menuBar, "the menu bar item remains the visible way back into Droppy")
+        XCTAssertFalse(visibility.dock, "a fresh install must not put Droppy in the Dock")
+        XCTAssertFalse(visibility.repaired)
+        XCTAssertNil(defaults.object(forKey: SettingsKey.menuBarIcon), "the recovery path needs no written preference")
+    }
+
     func testHelpMenuHasReachableDestinations() {
         let target = NSObject()
         let items = HelpMenuPlan.makeItems(target: target)
