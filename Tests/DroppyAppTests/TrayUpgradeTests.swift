@@ -329,9 +329,9 @@ final class TrayUpgradeTests: XCTestCase {
         XCTAssertFalse(store.items(inFolder: outerID).map(\.path).contains(nested.path))
     }
 
-    /// Pinning outlives retention, not a missing file: a pinned item whose
-    /// file is gone leaves on the next prune (PR #38).
-    func testPinnedItemLeavesOnceItsFileIsGone() throws {
+    /// A pinned direct reference whose file is gone now stays as a recoverable
+    /// missing row instead of being pruned away.
+    func testPinnedDirectItemStaysOnceItsFileIsGone() throws {
         let (_, defaults) = TestDefaults.make()
         let root = try tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -345,6 +345,7 @@ final class TrayUpgradeTests: XCTestCase {
 
         try FileManager.default.removeItem(at: kept)
         store.prune()
-        XCTAssertTrue(store.items.isEmpty, "a pin outlives retention, not a missing file")
+        XCTAssertEqual(store.items.map(\.id), [item.id], "a pinned direct reference stays recoverable")
+        XCTAssertEqual(store.items.first?.path, kept.path)
     }
 }

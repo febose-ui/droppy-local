@@ -10,11 +10,15 @@ struct TrayFileTile: View {
     var onSelect: (() -> Void)? = nil
     @State private var hovering = false
 
+    private var missing: Bool { item.isMissing() }
+    private var canRelink: Bool { tray.canRelink(item) }
+
     var body: some View {
         VStack(spacing: 4) {
             Image(nsImage: NSWorkspace.shared.icon(forFile: item.path))
                 .resizable()
                 .frame(width: 44, height: 44)
+                .opacity(missing ? 0.45 : 1)
                 .overlay(alignment: .topLeading) {
                     if item.copyFailed {
                         Image(systemName: "exclamationmark.triangle.fill")
@@ -24,10 +28,18 @@ struct TrayFileTile: View {
                 }
             Text(item.name)
                 .font(.system(size: 9, weight: .medium))
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(.white.opacity(missing ? 0.45 : 0.8))
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(width: 66)
+            if missing {
+                Text(L10n.s("Missing"))
+                    .font(.system(size: 7, weight: .bold))
+                    .foregroundStyle(DroppyUI.amber)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1)
+                    .background(DroppyUI.amber.opacity(0.12), in: Capsule())
+            }
         }
         .frame(width: 72, height: 78)
         .background(isSelected ? DroppyUI.accent.opacity(0.22) : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -38,7 +50,7 @@ struct TrayFileTile: View {
         .overlay {
             TrayDragSource(url: item.url, onClick: onSelect, onDragEnded: { operation in
                 tray.clearAfterDelivery(operation)
-            }) {
+            }, fileAvailable: !missing) {
                 if SettingsKey.bool(SettingsKey.autoRemove, default: false) { tray.removeAfterDrag(item) }
             }
         }
@@ -53,6 +65,16 @@ struct TrayFileTile: View {
         .overlay(alignment: .topTrailing) {
             if hovering || item.pinned {
                 HStack(spacing: 4) {
+                    if canRelink {
+                        Button { locateFile() } label: {
+                            Image(systemName: "magnifyingglass")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.white.opacity(0.9))
+                        }
+                        .buttonStyle(DroppyPressStyle())
+                        .help(L10n.s("Locate File…"))
+                        .accessibilityLabel(L10n.s("Locate File…"))
+                    }
                     Button { tray.togglePin(id: item.id) } label: {
                         Image(systemName: item.pinned ? "pin.fill" : "pin")
                             .font(.system(size: 11))
@@ -75,6 +97,10 @@ struct TrayFileTile: View {
         }
         .onHover { hovering = $0 }
         .contextMenu {
+            if canRelink {
+                Button(L10n.s("Locate File…")) { locateFile() }
+                Divider()
+            }
             Button(item.pinned ? L10n.s("Unpin") : L10n.s("Pin")) { tray.togglePin(id: item.id) }
             if let folderID = item.folderID,
                let folder = tray.folders.first(where: { $0.id == folderID }),
@@ -86,14 +112,34 @@ struct TrayFileTile: View {
             }
             Divider()
             Button(L10n.s("Quick Look")) { FilePreviewWindow.shared.show(item.url) }
+                .disabled(missing)
             ShareLink(item: item.url) { Label(L10n.s("Share…"), systemImage: "square.and.arrow.up") }
+                .disabled(missing)
             Button(L10n.s("Share with Droppy…")) { SharePanelController.shared.show(urls: [item.url]) }
+                .disabled(missing)
             Divider()
             Button(L10n.s("Remove from Basket"), role: .destructive) { tray.remove(item) }
         }
-        .help(item.copyFailed
-              ? Text(L10n.f("Couldn’t make a private copy of %@", item.name))
-              : Text(item.path))
+        .help(missing
+              ? Text(L10n.s("This file is missing. Choose Locate File… from the menu."))
+              : item.copyFailed
+                ? Text(L10n.f("Couldn’t make a private copy of %@", item.name))
+                : Text(item.path))
+    }
+
+    private func locateFile() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.title = L10n.s("Locate File")
+        panel.prompt = L10n.s("Locate File")
+        let parent = item.url.deletingLastPathComponent()
+        if FileManager.default.fileExists(atPath: parent.path) { panel.directoryURL = parent }
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 2)
+        NSApp.activate()
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        tray.relink(id: item.id, to: url)
     }
 }
 
@@ -110,6 +156,7 @@ struct TrayDragSource: NSViewRepresentable {
     /// destination chose (`.none` when cancelled). Optional so every existing
     /// caller keeps its current behaviour untouched.
     var onDragEnded: ((NSDragOperation) -> Void)? = nil
+    var fileAvailable = true
     let onDelivered: () -> Void
 
     func makeNSView(context: Context) -> SourceView { SourceView() }
@@ -118,11 +165,18 @@ struct TrayDragSource: NSViewRepresentable {
         view.url = url
         view.additionalURLs = additionalURLs
         view.onClick = onClick
+        view.fileAvailable = fileAvailable
         view.setAccessibilityRole(.button)
-        view.setAccessibilityLabel(additionalURLs.isEmpty
-                                   ? L10n.f("Preview %@", url.lastPathComponent)
-                                   : L10n.f("Copy %lld files", additionalURLs.count + 1))
-        view.setAccessibilityHelp(L10n.s("Press Space for Quick Look. Drag to copy this file."))
+        if additionalURLs.isEmpty {
+            view.setAccessibilityLabel(fileAvailable
+                                       ? L10n.f("Preview %@", url.lastPathComponent)
+                                       : L10n.f("Missing file %@", url.lastPathComponent))
+        } else {
+            view.setAccessibilityLabel(L10n.f("Copy %lld files", additionalURLs.count + 1))
+        }
+        view.setAccessibilityHelp(fileAvailable
+                                  ? L10n.s("Press Space for Quick Look. Drag to copy this file.")
+                                  : L10n.s("This file is missing. Choose Locate File… from the menu."))
         view.onDelivered = onDelivered
         view.onDragEnded = onDragEnded
     }
@@ -131,6 +185,7 @@ struct TrayDragSource: NSViewRepresentable {
         var url: URL?
         var additionalURLs: [URL] = []
         var onClick: (() -> Void)?
+        var fileAvailable = true
         var onDelivered: (() -> Void)?
         var onDragEnded: ((NSDragOperation) -> Void)?
         private var mouseDown: NSEvent?
@@ -158,18 +213,18 @@ struct TrayDragSource: NSViewRepresentable {
         }
         override func keyDown(with event: NSEvent) {
             if event.keyCode == 36, let onClick { onClick() }
-            else if event.keyCode == 49, let url { FilePreviewWindow.shared.show(url) }
+            else if event.keyCode == 49, let url, fileAvailable { FilePreviewWindow.shared.show(url) }
             else { super.keyDown(with: event) }
         }
         override func accessibilityPerformPress() -> Bool {
             if let onClick { onClick(); return true }
-            guard let url else { return false }
+            guard let url, fileAvailable else { return false }
             FilePreviewWindow.shared.show(url)
             return true
         }
 
         override func mouseDragged(with event: NSEvent) {
-            guard let start = mouseDown, let url,
+            guard fileAvailable, let start = mouseDown, let url,
                   hypot(event.locationInWindow.x - start.locationInWindow.x,
                         event.locationInWindow.y - start.locationInWindow.y) > 3 else { return }
             mouseDown = nil

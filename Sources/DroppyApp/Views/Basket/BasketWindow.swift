@@ -648,6 +648,10 @@ private struct BasketContent: View {
         store.items.filter { selectedIDs.contains($0.id) }
     }
 
+    private var selectionHasMissing: Bool {
+        selectedItems.contains { $0.isMissing() }
+    }
+
     private var selectionActions: some View {
         HStack(spacing: 6) {
             Text(L10n.f(selectedItems.count == 1 ? "%lld selected" : "%lld selected", selectedItems.count))
@@ -656,19 +660,23 @@ private struct BasketContent: View {
             Spacer()
             trayAction("link", L10n.f("Copy local link · %@ · %@ · ⇧⌘S", LocalShareLink.limitsSummary, LocalShareLink.expirySummary)) { perform(.share) }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
+                .disabled(actionBusy || selectionHasMissing)
             trayAction("doc.zipper", L10n.s("Zip · ⇧⌘Z")) { perform(.zip) }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
+                .disabled(actionBusy || selectionHasMissing)
             trayAction("archivebox", L10n.s("Unzip · ⇧⌘U")) { perform(.unzip) }
                 .keyboardShortcut("u", modifiers: [.command, .shift])
+                .disabled(actionBusy || selectionHasMissing)
             trayAction("folder.badge.plus", L10n.s("Pack · ⇧⌘P")) { perform(.pack) }
                 .keyboardShortcut("p", modifiers: [.command, .shift])
+                .disabled(actionBusy || selectionHasMissing)
             Button(L10n.s("Clear")) { selectedIDs.removeAll() }
                 .font(.system(size: 9, weight: .semibold))
                 .buttonStyle(DroppyPressStyle())
                 .keyboardShortcut(.escape, modifiers: [])
+                .disabled(actionBusy)
         }
         .padding(.horizontal, 4)
-        .disabled(actionBusy)
     }
 
     private func trayAction(_ symbol: String, _ help: String, action: @escaping () -> Void) -> some View {
@@ -690,8 +698,9 @@ private struct BasketContent: View {
     }
 
     private func perform(_ action: TrayBatchAction) {
-        let urls = selectedItems.map(\.url)
-        guard !urls.isEmpty, !actionBusy else { return }
+        let selected = selectedItems
+        let urls = selected.map(\.url)
+        guard !urls.isEmpty, !actionBusy, !selected.contains(where: { $0.isMissing() }) else { return }
         actionBusy = true
         Task { @MainActor in
             defer { actionBusy = false }
