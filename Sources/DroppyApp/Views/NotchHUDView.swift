@@ -12,7 +12,6 @@ struct NotchHUDView: View {
         case today
         case homework
         case notes
-        case home
         case files
         case clipboard
         case shelf
@@ -23,7 +22,6 @@ struct NotchHUDView: View {
             switch self {
             case .shelf: "tray.fill"
             case .today: "calendar"
-            case .home: "music.note"
             case .files: "folder.fill"
             case .homework: "checklist"
             case .notes: "note.text"
@@ -36,7 +34,6 @@ struct NotchHUDView: View {
             switch self {
             case .shelf: "Shelf"
             case .today: "Schedule"
-            case .home: "Music"
             case .files: "Files"
             case .homework: "Homework"
             case .notes: "Notes"
@@ -49,7 +46,6 @@ struct NotchHUDView: View {
             switch self {
             case .shelf: "Shelf"
             case .today: "Schedule"
-            case .home: "Now Playing"
             case .files: "Today's Files"
             case .homework: "Homework & Tasks"
             case .notes: "Notes & To-dos"
@@ -65,7 +61,6 @@ struct NotchHUDView: View {
             case .today: Color(hex: "#5B8DEF")
             case .homework: DroppyUI.amber
             case .notes: Color(hex: "#FBBF24")
-            case .home: DroppyUI.accent
             case .files: Color(hex: "#64D2FF")
             case .clipboard: Color(hex: "#6E8BF2")
             case .shelf: .white.opacity(0.7)
@@ -139,9 +134,12 @@ struct NotchHUDView: View {
         .onAppear {
             onPreferredWidth?(460)
         }
-        .onChange(of: tab) { _, _ in
+        .onChange(of: tab) { _, new in
             onPreferredWidth?(460)
             island.lastInteraction = Date()
+            // The school pages read the timetable, so landing on one checks it
+            // for news rather than showing what the last poll left.
+            if island.isExpanded, new == .homework || new == .today { refreshCalendar() }
         }
         .task {
             refreshCalendar()
@@ -187,16 +185,23 @@ struct NotchHUDView: View {
         .onChange(of: shelfEnabled) { _, enabled in
             if !enabled, tab == .shelf { tab = .today }
         }
-        .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in
-            // The timetable read spawns sqlite3, so the collapsed pill (which only
-            // shows the next entry) refreshes far less often than the open panel.
-            if island.isExpanded || Date().timeIntervalSince(lastCalendarRefresh) > 300 {
+        .onReceive(Timer.publish(every: Self.calendarPollSeconds, on: .main, in: .common).autoconnect()) { _ in
+            // A poll only stats the timetable's files (`TimetableSource`); sqlite3
+            // runs when StudyEnhanced actually wrote something, so homework shows
+            // up within seconds of being added. The collapsed pill, which only
+            // shows the next entry, polls less often than the open panel.
+            if island.isExpanded || Date().timeIntervalSince(lastCalendarRefresh) > Self.closedCalendarPollSeconds {
                 refreshCalendar()
             }
         }
     }
 
     // MARK: Compact pill — content lives on either side of the notch
+
+    /// How often the open island checks the timetable for changes (cheap: a file stat).
+    static let calendarPollSeconds: TimeInterval = 5
+    /// How stale the collapsed pill's next-entry may get before it checks.
+    static let closedCalendarPollSeconds: TimeInterval = 60
 
     private func refreshCalendar() {
         lastCalendarRefresh = Date()
@@ -240,8 +245,8 @@ struct NotchHUDView: View {
 
     // MARK: Small panel
 
-    /// Everything open is one shape with one page control. The Music page is
-    /// reached from Now Playing's artwork, unless the shelf is off.
+    /// Everything open is one shape with one page control. Music is the shelf's
+    /// one page; with the shelf off there is no Music page.
     private var expandedPanel: some View {
         let page = tab == .shelf && !shelfEnabled ? Tab.today : tab
         return ShelfPanel(
@@ -255,10 +260,8 @@ struct NotchHUDView: View {
             activeNav: page == .shelf ? nil : page.rawValue,
             schoolPage: page == .shelf ? nil : AnyView(panelBody(for: page)),
             showsShelfPages: shelfEnabled,
-            highlightsNowPlaying: shelfEnabled && page == .home,
             finish: store.finish,
             onShowShelf: { if tab != .shelf { select(.shelf) } },
-            onOpenMusic: { select(.home) },
             onOpenTab: { select($0) },
             store: store,
             startsOpen: !island.isPanelMounted,
@@ -288,7 +291,7 @@ struct NotchHUDView: View {
 
     private var navItems: [IslandNavItem] {
         Tab.allCases
-            .filter { $0 != .shelf && ($0 != .home || !shelfEnabled) && (!Self.agentTabs.contains($0) || !agentsLead) }
+            .filter { $0 != .shelf && (!Self.agentTabs.contains($0) || !agentsLead) }
             .map(navItem)
     }
 
@@ -330,13 +333,6 @@ struct NotchHUDView: View {
             })
         case .agents:
             IslandAgentsView(island: island)
-        case .home:
-            IslandMusicPanel(accent: store.accentColor, store: store, open: { target in
-                withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
-                    self.tab = target
-                }
-                island.lastInteraction = Date()
-            })
         case .homework:
             IslandHomeworkView(store: store, calendar: calendar, island: island)
         case .notes:

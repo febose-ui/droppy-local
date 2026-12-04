@@ -53,8 +53,12 @@ struct IslandDayList: View {
     @ObservedObject var calendar: CalendarService
     let day: Date
     let now: Date
+    /// The chip on show, owned by the page so it survives stepping to another day.
+    @Binding var filter: ScheduleCategory?
+    /// Asks the page to move to another day ("Next school day", "Tomorrow").
+    var jump: (Date) -> Void = { _ in }
 
-    @State private var filter: ScheduleCategory?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Smallest row that still fits a time, a subject and a room.
     private static let minRowHeight: CGFloat = 34
@@ -98,9 +102,41 @@ struct IslandDayList: View {
             Text(L10n.f("No schedule for %@", day.formatted(.dateTime.weekday(.wide))))
                 .font(DroppyUI.font(11, .semibold))
                 .foregroundStyle(.white)
+            if let next = calendar.nextSchoolDay(after: day) { nextDayButton(next) }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// A free day says where school resumes, one tap away, rather than leaving
+    /// the page empty and the chevrons to find it. Tutor Time registration
+    /// doesn't count as the day's start.
+    private func nextDayButton(_ next: (day: Date, entries: [CalendarEntry])) -> some View {
+        let first = next.entries.first { $0.category != "sch-tutor-time" } ?? next.entries[0]
+        let name = Self.dayName(next.day, relativeTo: day)
+        return Button { jump(next.day) } label: {
+            HStack(spacing: 5) {
+                Text(L10n.f("Next: %@ \u{00B7} from %@", name, islandShortTime(first.start)))
+                    .font(DroppyUI.font(10.5, .semibold))
+                Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold))
+            }
+            .foregroundStyle(.white.opacity(0.85))
+            .padding(.horizontal, 10)
+            .frame(height: 24)
+            .background(Color.white.opacity(0.08), in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(DroppyPressStyle())
+        .padding(.top, 4)
+        .accessibilityLabel(L10n.f("Go to %@", name))
+    }
+
+    /// "Tomorrow" when `date` is the day after `reference`, else the weekday.
+    static func dayName(_ date: Date, relativeTo reference: Date, calendar: Calendar = .current) -> String {
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: reference), calendar.isDate(date, inSameDayAs: tomorrow) {
+            return L10n.s("Tomorrow")
+        }
+        return date.formatted(.dateTime.weekday(.wide))
     }
 
     // MARK: Notes due
@@ -168,7 +204,50 @@ struct IslandDayList: View {
                 }
             }
             .frame(height: 44)
+        } else if Calendar.current.isDate(day, inSameDayAs: now),
+                  calendar.events(on: day).contains(where: { !$0.isHomeworkDeadline && !$0.isAllDay && $0.category != "sch-tutor-time" }),
+                  let next = calendar.nextSchoolDay(after: day) {
+            // Every lesson is over: say so, and offer what comes next.
+            doneStrip(next)
         }
+    }
+
+    /// "Done for today", then the first thing tomorrow (or Monday): a tap goes there.
+    private func doneStrip(_ next: (day: Date, entries: [CalendarEntry])) -> some View {
+        let first = next.entries.first { $0.category != "sch-tutor-time" } ?? next.entries[0]
+        let name = Self.dayName(next.day, relativeTo: day)
+        return Button { jump(next.day) } label: {
+            HStack(spacing: 8) {
+                RoundedRectangle(cornerRadius: 1.5).fill(DroppyUI.mint).frame(width: 3)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.s("Done for today").uppercased())
+                        .font(.system(size: 9, weight: .bold))
+                        .tracking(0.6)
+                        .foregroundStyle(DroppyUI.mint)
+                    Text(first.title)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Text(L10n.f("%@ \u{00B7} %@", name, islandShortTime(first.start)))
+                        .font(.system(size: 10.5))
+                        .monospacedDigit()
+                        .foregroundStyle(DroppyUI.textSecondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(DroppyUI.textTertiary)
+            }
+            .padding(.vertical, 5)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(DroppyPressStyle())
+        .frame(height: 44)
+        .accessibilityLabel(L10n.f("Go to %@", name))
     }
 
     private func progress(_ event: CalendarEntry) -> Double {
@@ -215,6 +294,9 @@ struct IslandDayList: View {
                                 }
                         }
                         .frame(height: 3)
+                        // The clock ticks every 30s; the bar glides to its new
+                        // length instead of stepping.
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.6), value: progress)
                     }
                 }
             }
@@ -238,7 +320,7 @@ struct IslandDayList: View {
     private func chip(_ title: String, count: Int, tint: Color, value: ScheduleCategory?, active: ScheduleCategory?) -> some View {
         let isOn = active == value
         return Button {
-            withAnimation(.easeOut(duration: 0.14)) { filter = value }
+            withAnimation(reduceMotion ? nil : ListMotion.spring) { filter = value }
         } label: {
             HStack(spacing: 4) {
                 Text(title).foregroundStyle(isOn ? .white : .white.opacity(0.55))
@@ -269,29 +351,45 @@ struct IslandDayList: View {
             let rowHeight = min(Self.maxRowHeight, max(Self.minRowHeight, fitted))
             let upcoming = nextUp()
 
-            ScrollView(.vertical, showsIndicators: true) {
-                VStack(alignment: .leading, spacing: Self.sectionGap) {
-                    ForEach(groups, id: \.category) { group in
-                        VStack(alignment: .leading, spacing: spacing) {
-                            if showsHeaders {
-                                Text(group.category.title)
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(tint(group.category))
-                                    .frame(height: Self.headerHeight)
-                            }
-                            ForEach(group.entries) { event in
-                                eventRow(event, isNext: event.id == upcoming?.id, height: rowHeight)
+            ScrollViewReader { scroll in
+                ScrollView(.vertical, showsIndicators: true) {
+                    VStack(alignment: .leading, spacing: Self.sectionGap) {
+                        ForEach(groups, id: \.category) { group in
+                            VStack(alignment: .leading, spacing: spacing) {
+                                if showsHeaders {
+                                    Text(group.category.title)
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(tint(group.category))
+                                        .frame(height: Self.headerHeight)
+                                        .transition(ListMotion.fade)
+                                }
+                                ForEach(group.entries) { event in
+                                    eventRow(event, isNext: event.id == upcoming?.id, height: rowHeight)
+                                        .id(event.id)
+                                        .transition(ListMotion.row)
+                                }
                             }
                         }
                     }
+                    .padding(.horizontal, Self.highlightInset)
+                    // A lesson added, moved or removed by a refresh, or a chip
+                    // narrowing the day, eases rows in and out rather than popping.
+                    .listMotion(value: groups.flatMap { $0.entries.map(\.id) } + [showsHeaders ? "headers" : "flat"])
                 }
-                .padding(.horizontal, Self.highlightInset)
+                // Widened so the highlight isn't clipped, while rows scrolling up still are.
+                .padding(.horizontal, -Self.highlightInset)
+                // Rows stretch to fill the page when they fit; fade only when
+                // they don't, so a full-height last row isn't dimmed.
+                .bottomScrollFade(fitted < Self.minRowHeight ? 22 : 0)
+                // A long day opens at the lesson you're in or about to be in,
+                // not at 08:30 with the afternoon out of sight.
+                .task(id: upcoming?.id) {
+                    guard fitted < Self.minRowHeight, let id = upcoming?.id else { return }
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) {
+                        scroll.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.12))
+                    }
+                }
             }
-            // Widened so the highlight isn't clipped, while rows scrolling up still are.
-            .padding(.horizontal, -Self.highlightInset)
-            // Rows stretch to fill the page when they fit; fade only when
-            // they don't, so a full-height last row isn't dimmed.
-            .bottomScrollFade(fitted < Self.minRowHeight ? 22 : 0)
         }
     }
 
@@ -393,6 +491,10 @@ struct IslandDayList: View {
         )
         .padding(.horizontal, isNext ? -Self.highlightInset : 0)
         .opacity(isOver ? 0.5 : 1)
+        // The highlight and the dimming fade as the clock moves a lesson from
+        // next to now to over, instead of switching on a tick.
+        .animation(reduceMotion ? nil : ListMotion.quick, value: isNext)
+        .animation(reduceMotion ? nil : ListMotion.quick, value: isOver)
     }
 
     private func timeLabel(_ event: CalendarEntry, isDeadline: Bool) -> String {

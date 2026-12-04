@@ -631,18 +631,25 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(NowPlayingService.parseQueue("x|||A|||B\n3|||only two\n").isEmpty)
     }
 
-    /// NotchAgent Pass 1 plus the QoL Files page: one shelf page (Home), the
-    /// kept tabs, and one height for every page so switching never resizes.
+    /// NotchAgent Pass 1, the QoL Files page and pass 23: one shelf page (Music:
+    /// Home was folded into it), the kept tabs, and one height for every page so
+    /// switching never resizes the panel.
     func testEveryPageSharesOneHeightAndCurrentPagesRemain() {
         XCTAssertEqual(ShelfPage.allCases, [.nowPlaying])
-        XCTAssertEqual(NotchHUDView.Tab.allCases.map(\.rawValue), ["agents", "today", "homework", "notes", "home", "files", "clipboard", "shelf"])
+        XCTAssertEqual(ShelfPage.nowPlaying.symbol, "music.note")
+        XCTAssertEqual(NotchHUDView.Tab.allCases.map(\.rawValue), ["agents", "today", "homework", "notes", "files", "clipboard", "shelf"])
         for inset: CGFloat in [12, 30, 32, 38] {
             XCTAssertEqual(ShelfMetrics.pageHeight(topInset: inset), ShelfMetrics.schoolHeight(topInset: inset))
         }
-        // Home's player and day strip plus at least one Playing Next row fit even
-        // without a notch; longer queues scroll inside instead of growing the page.
-        let homeWithOneRow = ShelfMetrics.homeTop + 48 + 10 + 14 + 6 + 32 + 22 + 60 + 12 + 22 + HomeQueueState.rowHeight
-        XCTAssertLessThanOrEqual(homeWithOneRow, ShelfMetrics.pageHeight(topInset: 12))
+        // The Music page's player, scrubber, controls and volume ruler plus at
+        // least one Playing Next row fit even without a notch; longer queues
+        // scroll inside instead of growing the page.
+        let musicWithOneRow = ShelfMetrics.musicTop + 64 + 12 + 18 + 6 + 32 + 12 + 1 + 10 + 54 + 12 + 22 + HomeQueueState.rowHeight + 22
+        XCTAssertLessThanOrEqual(musicWithOneRow, ShelfMetrics.pageHeight(topInset: 12))
+        // Queue closed: the larger artwork and the controls at the foot fit with
+        // room left for a two-line lyric (about 40 pt) between them.
+        let musicClosed = ShelfMetrics.musicTop + 134 + 40 + 18 + 6 + 32 + 12 + 1 + 10 + 54 + 22
+        XCTAssertLessThanOrEqual(musicClosed, ShelfMetrics.pageHeight(topInset: 12))
         XCTAssertEqual(QuickAction(rawValue: "tray"), .clips, "tiles saved before the Tray was removed still load")
         XCTAssertFalse(ShortcutAction.allCases.map(\.rawValue).contains("shelfTray"))
     }

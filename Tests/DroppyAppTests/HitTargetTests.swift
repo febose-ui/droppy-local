@@ -30,11 +30,13 @@ final class HitTargetTests: XCTestCase {
     }
 
     func testMusicSecondaryControlsDoNotRequirePixelHunting() throws {
-        let music = try source("Sources/DroppyApp/Views/IslandMusicPanel.swift")
-        XCTAssertTrue(music.contains(".frame(width: 28, height: 28)"),
-                      "previous/next/output buttons must be at least 28 pt")
-        XCTAssertFalse(music.contains(".frame(width: 22, height: 22)\n                .background(Color.white.opacity(0.06), in: Circle())"),
-                       "the old 22 pt compact control frame must not return")
+        // The Music page (pass 23) replaced the old panel's 28 pt circles with
+        // 38 x 32 transport buttons and 34 x 32 queue / output buttons.
+        let music = try source("Sources/DroppyApp/Views/Shelf/ShelfMusicPage.swift")
+        XCTAssertTrue(music.contains(".frame(width: 38, height: 32)"), "previous/play/next must be at least 28 pt")
+        XCTAssertTrue(music.contains(".frame(width: 34, height: 32)"), "queue and output buttons must be at least 28 pt")
+        XCTAssertFalse(music.contains(".frame(width: 22, height: 22)"), "a 22 pt control frame must not return")
+        XCTAssertTrue(music.contains(".frame(height: 18)"), "the scrubber needs an 18 pt hit target")
     }
 
     func testInvisibleNoteMenuDoesNotInterceptClicksOrVoiceOver() throws {

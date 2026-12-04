@@ -14,6 +14,7 @@ struct IslandHomeworkView: View {
     @State private var showTonight = false
     @State private var hovered: String?
     @FocusState private var composing: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -66,6 +67,8 @@ struct IslandHomeworkView: View {
             Text(L10n.f("Tonight %lld", count))
                 .font(DroppyUI.font(9.5, .semibold))
                 .foregroundStyle(DroppyUI.amber)
+                .lineLimit(1)
+                .fixedSize()
                 .padding(.horizontal, 7)
                 .padding(.vertical, 3)
                 .background(DroppyUI.amber.opacity(showTonight ? 0.28 : 0.14), in: Capsule())
@@ -154,9 +157,13 @@ struct IslandHomeworkView: View {
                             .padding(.vertical, 6)
                     }
                     ForEach(HomeworkBoard.groups(pending, now: now), id: \.bucket) { group in
-                        sectionHeader(group.bucket.title, count: group.items.count,
+                        sectionHeader(L10n.s(group.bucket.title), count: group.items.count,
                                       tint: group.bucket == .overdue ? DroppyUI.test : DroppyUI.textSecondary)
-                        ForEach(group.items) { row($0, now: now, overdue: group.bucket == .overdue) }
+                            .transition(ListMotion.fade)
+                        ForEach(group.items) {
+                            row($0, now: now, overdue: group.bucket == .overdue)
+                                .transition(ListMotion.row)
+                        }
                     }
                     if !done.isEmpty {
                         Button {
@@ -176,11 +183,20 @@ struct IslandHomeworkView: View {
                         .accessibilityValue(showDone ? L10n.s("Expanded") : L10n.s("Collapsed"))
                         .padding(.top, 8)
                         if showDone {
-                            ForEach(done.sorted { $0.start > $1.start }) { row($0, now: now, overdue: false) }
+                            ForEach(done.sorted { $0.start > $1.start }) {
+                                row($0, now: now, overdue: false)
+                                    .transition(ListMotion.row)
+                            }
                         }
                     }
                 }
                 .padding(.bottom, 12)
+                // Homework that arrives from a refresh, a tick or a deleted
+                // task slides in or out instead of popping; the key is the
+                // list's identity, so typing in the composer never triggers it.
+                .listMotion(value: HomeworkListKey(
+                    pending: pending.map(\.id), done: showDone ? done.map(\.id) : [], doneCount: done.count, showDone: showDone
+                ))
             }
             .frame(maxHeight: .infinity)
             .bottomScrollFade()
@@ -198,7 +214,16 @@ struct IslandHomeworkView: View {
         HStack(spacing: 5) {
             Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(tint)
             Text("\(count)").font(.system(size: 11)).monospacedDigit().foregroundStyle(DroppyUI.textTertiary)
+                .contentTransition(.numericText())
         }
+    }
+
+    /// What the list animates on: which rows there are and in what order.
+    private struct HomeworkListKey: Equatable {
+        let pending: [String]
+        let done: [String]
+        let doneCount: Int
+        let showDone: Bool
     }
 
     /// A test says what to revise when StudyEnhanced knows the subject.
@@ -300,6 +325,7 @@ struct IslandHomeworkView: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder((overdue ? DroppyUI.test : color).opacity(overdue ? 0.24 : 0.1), lineWidth: 1)
         }
+        .animation(reduceMotion ? nil : ListMotion.quick, value: hovered == item.id)
         .contentShape(Rectangle())
         .onHover { hovered = $0 ? item.id : (hovered == item.id ? nil : hovered) }
         .contextMenu {

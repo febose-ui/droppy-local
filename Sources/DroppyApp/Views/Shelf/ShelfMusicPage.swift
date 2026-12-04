@@ -3,7 +3,7 @@ import SwiftUI
 import Combine
 import UniformTypeIdentifiers
 
-/// Whether Home is showing Playing Next, and how many tracks it lists. Kept
+/// Whether the Music page is showing Playing Next, and how many tracks it lists. Kept
 /// apart from the player so the panel resizes without observing every poll.
 @MainActor
 final class HomeQueueState: ObservableObject {
@@ -16,52 +16,84 @@ final class HomeQueueState: ObservableObject {
 
 }
 
-/// The first page, laid out like Droppy's Now Playing: artwork and waveform,
-/// the scrubber, then queue, transport and output on one row. Under it sits the
-/// day (lesson, homework, agents), with Playing Next under it while the queue is open.
-struct ShelfHomePage: View {
+/// The island's one music page, laid out like Droppy's Now Playing: artwork,
+/// title and waveform, the scrubber, then queue, transport and output on one
+/// row, and the volume ruler. Playing Next opens under it; with the queue
+/// closed the room goes to the lyric being sung. Everything about the music is
+/// here: there is no separate Home or second Music page.
+struct ShelfMusicPage: View {
     let accent: Color
-    let store: DroppyStore?
-    var onOpenMusic: () -> Void = {}
-    var onOpen: (NotchHUDView.Tab) -> Void = { _ in }
     @ObservedObject private var player = NowPlayingService.shared
+    @ObservedObject private var lyrics = LyricsService.shared
     @ObservedObject private var queue = HomeQueueState.shared
     /// Read off the main actor in `.task`: a `@State` default is evaluated on
     /// every re-init of this view, and each Core Audio property read is IPC.
     @State private var output: AudioOutput.Device?
     @State private var outputs: [AudioOutput.Device] = []
+    /// The system output picker is an overlay inside the island, not a sheet
+    /// that would cover the menu bar.
+    @State private var showsOutputPicker = false
+    /// Where the scrubber is being dragged to, so the bar and the times follow
+    /// the pointer live; the seek itself happens on release.
+    @State private var scrub: Double?
+    @State private var hoversScrubber = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Artwork steps down while Playing Next is open, to leave it the room.
+    private var artworkSize: CGFloat { queue.isOpen ? 64 : 134 }
+    private var tint: Color { player.artworkTint ?? accent }
 
     var body: some View {
-        VStack(spacing: 0) {
-            playerRow
-            progressRow.padding(.top, 10)
-            controlRow.padding(.top, 6)
-            Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5).padding(.top, 12).padding(.bottom, 10)
-            if let store {
-                HomeDayStrip(store: store, onOpen: onOpen, showsSecondRow: !queue.isOpen)
-                    .padding(.top, 2)
-                // The page keeps the shared height, so use the room below the
-                // strip for the rest of the day rather than leaving a void.
-                // Playing Next takes this space when the queue is open.
-                if !queue.isOpen {
-                    HomeAgenda()
-                        .padding(.top, DroppyUI.Space.l)
+        ZStack {
+            // The artwork's colour lights the top of the page, so each track
+            // gives it a mood; it fades between tracks and dims when paused.
+            RadialGradient(colors: [tint.opacity(player.isPlaying ? 0.26 : 0.12), .clear],
+                           center: .topLeading, startRadius: 4, endRadius: 330)
+                .allowsHitTesting(false)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.7), value: tint)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.5), value: player.isPlaying)
+
+            VStack(spacing: 0) {
+                playerRow
+                // The scrubber, controls and volume keep one place in the stack
+                // so they glide when the queue opens. Closed, they sit at the
+                // foot of the page and the room above them is the lyric's (or
+                // plain breathing space); open, they follow the player and
+                // Playing Next takes the room beneath.
+                if queue.isOpen {
+                    Spacer(minLength: 12)
+                } else {
+                    VStack(spacing: 10) {
+                        if player.errorMessage != nil { MediaRecoveryRow(player: player) }
+                        notes
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .transition(.opacity)
+                }
+                transport
+                if queue.isOpen {
+                    if player.errorMessage != nil {
+                        MediaRecoveryRow(player: player).padding(.top, 10)
+                    }
+                    PlayingNextList(player: player)
+                        .padding(.top, 12)
+                        .frame(maxHeight: .infinity, alignment: .top)
                         .transition(.opacity)
                 }
             }
-            // The page is as tall as every other, so Playing Next sits under
-            // the day instead of replacing it.
-            if queue.isOpen {
-                PlayingNextList(player: player)
-                    .padding(.top, 12)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .transition(.opacity)
+            .padding(.top, ShelfMetrics.musicTop)
+            .padding(.bottom, 22)
+            .padding(.horizontal, ShelfMetrics.schoolInset)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+
+            if showsOutputPicker {
+                OutputPickerSheet(onClose: {
+                    withAnimation(.snappy(duration: 0.2)) { showsOutputPicker = false }
+                })
+                .transition(.opacity.combined(with: .scale(scale: 0.98)))
             }
-            Spacer(minLength: 0)
         }
-        .padding(.top, ShelfMetrics.homeTop)
-        .padding(.horizontal, ShelfMetrics.schoolInset)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.86), value: queue.isOpen)
         .onChange(of: player.trackName) { _, _ in
             if queue.isOpen { player.refreshQueue() }
         }
@@ -72,51 +104,134 @@ struct ShelfHomePage: View {
         }
     }
 
-    private var playerRow: some View {
-        HStack(spacing: 12) {
-            Button(action: onOpenMusic) {
-                ArtworkTile(cornerRadius: 10)
-                    .frame(width: 48, height: 48)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            }
-            .buttonStyle(DroppyPressStyle())
-            .accessibilityLabel(L10n.s("Open volume and output"))
-            .help(L10n.s("Volume and output"))
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(player.trackName)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                Text(player.artistName)
-                    .font(.system(size: 13))
-                    .foregroundStyle(.white.opacity(0.55))
-                    .lineLimit(1)
-            }
-
-            Spacer(minLength: 6)
-
-            HomeWaveform(isPlaying: player.isPlaying, tint: player.artworkTint ?? accent)
-                .frame(width: 26, height: 16)
-                .padding(.bottom, 16)
+    /// Scrubber, transport and volume: the part of the page that doesn't change.
+    private var transport: some View {
+        VStack(spacing: 0) {
+            progressRow
+            controlRow.padding(.top, 6)
+            Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5).padding(.top, 12).padding(.bottom, 10)
+            IslandVolumeSlider(player: player, tint: .white.opacity(0.85))
         }
     }
 
+    private var playerRow: some View {
+        HStack(alignment: .top, spacing: 14) {
+            ArtworkTile(cornerRadius: 14)
+                .frame(width: artworkSize, height: artworkSize)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .shadow(color: tint.opacity(0.5), radius: 12, y: 4)
+                // Paused, the artwork settles back a little, as in Music itself.
+                .scaleEffect(player.isPlaying || reduceMotion ? 1 : 0.94)
+                .opacity(player.isPlaying ? 1 : 0.82)
+                .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8), value: player.isPlaying)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(player.trackName)
+                    .font(.system(size: queue.isOpen ? 15 : 19, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                Text(player.artistName)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .lineLimit(1)
+                Text(sourceLine)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(DroppyUI.textTertiary)
+                    .lineLimit(1)
+                    .padding(.top, 3)
+            }
+            // A new track slides its words in rather than swapping them.
+            .id(player.trackName)
+            .transition(.opacity.combined(with: .offset(y: 5)))
+            // Centred beside the artwork, whatever size it is.
+            .frame(height: artworkSize)
+
+            Spacer(minLength: 6)
+
+            HomeWaveform(isPlaying: player.isPlaying, tint: tint)
+                .frame(width: 26, height: 16)
+                .padding(.top, 4)
+        }
+        .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.86), value: player.trackName)
+    }
+
+    /// Where it's playing, or that nothing is: "Playing in Spotify", "Paused · Music".
+    private var sourceLine: String {
+        guard let source = player.source else { return L10n.s("Apple Music & Spotify") }
+        return player.isPlaying ? L10n.f("Playing in %@", source) : L10n.f("Paused \u{00B7} %@", source)
+    }
+
+    /// The lyric being sung, with what's known about where the queue and the
+    /// track come from. Nothing here is drawn when there is nothing to say.
+    @ViewBuilder
+    private var notes: some View {
+        VStack(spacing: 6) {
+            if let line = lyrics.line(at: player.elapsed) {
+                VStack(spacing: 3) {
+                    Text(line)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Color(hex: 0xEC4899).opacity(0.9))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .id(line)
+                        .transition(.opacity)
+                    if lyrics.isApproximate {
+                        // Plain lyrics have no timestamps; say so rather than
+                        // passing an estimate off as synced.
+                        Text(LyricsService.unsyncedLabel)
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(.white.opacity(0.4))
+                    }
+                }
+                .animation(.easeInOut(duration: 0.25), value: line)
+            }
+            // A browser tab title is a best-effort read, never a verified Now
+            // Playing state, and a true queue isn't always available: say so.
+            if let detail = player.browserDetail { caption(detail) }
+            if let detail = player.queueDetail { caption(detail) }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text)
+            .font(DroppyUI.font(9))
+            .foregroundStyle(DroppyUI.textTertiary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// A bar 18 pt tall to hit, 5 pt (8 under the pointer or a drag) to look
+    /// at. Dragging moves it and the times live; letting go seeks.
     private var progressRow: some View {
-        HStack(spacing: 8) {
-            Text(islandClock(player.elapsed))
+        let shown = scrub ?? player.progress
+        let elapsed = scrub.map { $0 * player.duration } ?? player.elapsed
+        let active = hoversScrubber || scrub != nil
+        return HStack(spacing: 8) {
+            Text(islandClock(elapsed))
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.16))
-                    Capsule().fill(.white.opacity(0.85))
-                        .frame(width: max(5, proxy.size.width * player.progress))
+                    Capsule().fill(.white.opacity(active ? 0.22 : 0.16))
+                    Capsule().fill(.white.opacity(active ? 1 : 0.85))
+                        .frame(width: max(5, proxy.size.width * shown))
                 }
+                .frame(height: active ? 8 : 5)
+                .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0).onEnded { value in
-                    player.seek(toFraction: value.location.x / max(1, proxy.size.width))
-                })
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { scrub = MusicScrub.fraction(x: $0.location.x, width: proxy.size.width) }
+                        .onEnded { value in
+                            player.seek(toFraction: MusicScrub.fraction(x: value.location.x, width: proxy.size.width))
+                            scrub = nil
+                        }
+                )
+                .onHover { hoversScrubber = $0 }
             }
-            .frame(height: 5)
+            .frame(height: 18)
+            // Between polls the bar glides rather than stepping once a second.
+            .animation(reduceMotion || scrub != nil ? nil : .linear(duration: 0.9), value: player.progress)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: active)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(L10n.s("Playback position"))
             .accessibilityValue(L10n.f("%lld percent", Int(player.progress * 100)))
@@ -134,7 +249,7 @@ struct ShelfHomePage: View {
                 player.seek(toFraction: IslandAccessibility.seekFraction(current: player.progress, forward: true))
                 return .handled
             }
-            Text("-" + islandClock(max(0, player.duration - player.elapsed)))
+            Text("-" + islandClock(max(0, player.duration - elapsed)))
         }
         .font(.system(size: 11))
         .monospacedDigit()
@@ -193,7 +308,9 @@ struct ShelfHomePage: View {
                 }
             }
             Divider()
-            Button(L10n.s("Volume…"), action: onOpenMusic)
+            Button(L10n.s("Choose audio output")) {
+                withAnimation(.snappy(duration: 0.2)) { showsOutputPicker = true }
+            }
         } label: {
             Image(systemName: output?.symbol ?? "laptopcomputer")
                 .font(.system(size: 14, weight: .medium))
@@ -269,7 +386,7 @@ struct PlayingNextList: View {
                     .foregroundStyle(.white.opacity(0.55))
                     .frame(height: 16)
                     .padding(.bottom, 6)
-                // Takes the room Home has left and scrolls past it, so the
+                // Takes the room the page has left and scrolls past it, so the
                 // page never grows (every page is one height).
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 0) {
@@ -323,155 +440,12 @@ struct PlayingNextList: View {
     }
 }
 
-/// Lesson, homework and agents on Home. Each one opens its full page.
-struct HomeDayStrip: View {
-    @ObservedObject var store: DroppyStore
-    let onOpen: (NotchHUDView.Tab) -> Void
-    /// Playing Next needs the page's remaining height, so the extra row steps
-    /// aside while the queue is open (otherwise the last tracks get clipped).
-    var showsSecondRow = true
-    @ObservedObject private var calendar = CalendarService.shared
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: DroppyUI.Space.l) {
-            TimelineView(.periodic(from: .now, by: 30)) { context in
-                HStack(alignment: .top, spacing: 14) {
-                    lesson(at: context.date)
-                    homework
-                    HomeAgentsBlock { onOpen(.agents) }
-                }
-            }
-            // A second row fills the rest of the shared page height with the
-            // parts of Droppy the top row doesn't cover.
-            if showsSecondRow {
-                HStack(alignment: .top, spacing: 14) {
-                    HomeNotesBlock(store: store) { onOpen(.notes) }
-                    HomeClipsBlock { onOpen(.clipboard) }
-                    HomeMacBlock()
-                }
-            }
-        }
-    }
-
-    private func lesson(at now: Date) -> some View {
-        // The Schedule page's Now / Next: no tutor time, deadlines or all-day entries.
-        let slots = calendar.nowAndNext(on: now, now: now)
-        let next = slots.current ?? slots.next
-        return HomeBlock(
-            label: next.map { $0.start <= now ? L10n.s("Now") : L10n.s("Next") } ?? L10n.s("Today"),
-            tint: next == nil ? nil : Color(hex: 0x3B82F6),
-            value: next?.title ?? L10n.s("No more lessons"),
-            detail: next.map { L10n.f("%@ – %@", islandShortTime($0.start), islandShortTime($0.end)) } ?? L10n.s("See your day")
-        ) { onOpen(.today) }
-    }
-
-    private var homework: some View {
-        let pending = store.pendingHomework(store.allHomework(calendar.homework))
-        return HomeBlock(
-            label: L10n.s("Homework"),
-            tint: pending.isEmpty ? nil : DroppyUI.amber,
-            value: pending.isEmpty ? L10n.s("All done") : L10n.f("%lld to do", pending.count),
-            detail: pending.first?.homeworkDisplayTitle ?? L10n.s("Nothing due")
-        ) { onOpen(.homework) }
-    }
-}
-
-/// Apart from the strip so agent polls only redraw this.
-struct HomeAgentsBlock: View {
-    let action: () -> Void
-    @ObservedObject private var monitor = AgentMonitor.shared
-    @ObservedObject private var hub = AgentHub.shared
-
-    var body: some View {
-        let working = monitor.sessions.filter(\.isWorking)
-        if let waiting = hub.pending.first {
-            HomeBlock(label: L10n.s("Agents"), tint: DroppyUI.amber, value: L10n.f("Approve %@", waiting.request.tool),
-                      detail: L10n.f("%@ is waiting", waiting.request.agentType.shortName), action: action)
-        } else {
-            HomeBlock(label: L10n.s("Agents"), tint: working.isEmpty ? nil : AgentDisplayState.running.tint,
-                      value: working.isEmpty ? L10n.s("None running") : L10n.f("%lld running", working.count),
-                      detail: working.first?.task ?? L10n.s("Claude Code, Codex, T3"), action: action)
-        }
-    }
-}
-
-/// Notes left and the one due soonest, isolated so a store write redraws one block.
-struct HomeNotesBlock: View {
-    @ObservedObject var store: DroppyStore
-    let action: () -> Void
-
-    var body: some View {
-        let pending = NoteDue.ordered(store.notes).pending
-        let overdue = pending.contains { NoteDue.isOverdue($0) }
-        HomeBlock(label: L10n.s("Notes"), tint: overdue ? DroppyUI.test : (pending.isEmpty ? DroppyUI.mint : DroppyUI.amber),
-                  value: pending.isEmpty ? L10n.s("All done") : L10n.f("%lld to do", pending.count),
-                  detail: pending.first?.text.components(separatedBy: .newlines).first ?? L10n.s("Add one in Notes"),
-                  action: action)
-    }
-}
-
-/// How many clips are kept, isolated from the player's row.
-struct HomeClipsBlock: View {
-    @ObservedObject private var clipboard = HomeClipsSource.service
-    let action: () -> Void
-
-    var body: some View {
-        let latest = clipboard.items.first
-        HomeBlock(label: L10n.s("Clips"), tint: DroppyUI.accent,
-                  value: clipboard.items.isEmpty ? L10n.s("None yet")
-                      : L10n.f("%lld %@", clipboard.items.count, clipboard.items.count == 1 ? L10n.s("clip") : L10n.s("clips")),
-                  detail: latest.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: .newlines).first ?? "" }
-                      ?? L10n.s("Copy something"),
-                  action: action)
-    }
-}
-
-/// Battery, CPU and memory. No page behind it, so it isn't drawn as a button.
-struct HomeMacBlock: View {
-    @ObservedObject private var stats = SystemStatsService.shared
-
-    var body: some View {
-        let cpu = L10n.f("CPU %lld%%", Int((stats.cpuUsageFraction * 100).rounded()))
-        let memory = String(format: "%.1f GB", Double(stats.memory.usedBytes) / 1_073_741_824)
-        HomeBlock(label: L10n.s("Mac"), tint: stats.battery.hasBattery && stats.battery.level <= 20 ? DroppyUI.test : nil,
-                  value: stats.battery.hasBattery ? (stats.battery.isCharging ? L10n.f("%lld%% · charging", stats.battery.level) : L10n.f("%lld%%", stats.battery.level)) : cpu,
-                  detail: stats.battery.hasBattery ? L10n.f("%@ · %@", cpu, memory) : memory)
-    }
-}
-
-struct HomeBlock: View {
-    let label: String
-    let tint: Color?
-    let value: String
-    let detail: String
-    var action: (() -> Void)? = nil
-
-    var body: some View {
-        if let action {
-            Button(action: action) { content }
-                .buttonStyle(DroppyPressStyle())
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(L10n.f("%@, %@, %@", label, value, detail))
-                .accessibilityHint(L10n.f("Opens %@", label))
-        } else {
-            content
-        }
-    }
-
-    private var content: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            CapsText(label, tint: tint ?? .white.opacity(0.5), size: 9.5)
-            Text(value)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.white)
-                .monospacedDigit()
-                .lineLimit(1)
-            Text(detail)
-                .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.55))
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
+/// The scrubber's arithmetic, kept apart so it can be tested: a pointer
+/// position along the bar is a fraction of the track, never outside 0...1 even
+/// when the drag leaves the bar.
+enum MusicScrub {
+    static func fraction(x: CGFloat, width: CGFloat) -> Double {
+        guard width > 0, x.isFinite else { return 0 }
+        return Double(min(1, max(0, x / width)))
     }
 }

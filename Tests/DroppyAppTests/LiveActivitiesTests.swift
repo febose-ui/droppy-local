@@ -243,7 +243,7 @@ final class LiveActivitiesTests: XCTestCase {
         var pickerSource = ""
         for _ in 0..<6 {
             let center = directory.appendingPathComponent("Sources/DroppyApp/Services/LiveActivityCenter.swift")
-            let music = directory.appendingPathComponent("Sources/DroppyApp/Views/IslandMusicPanel.swift")
+            let music = directory.appendingPathComponent("Sources/DroppyApp/Views/Shelf/ShelfMusicPage.swift")
             let picker = directory.appendingPathComponent("Sources/DroppyApp/Services/Media/OutputPickerSheet.swift")
             if FileManager.default.fileExists(atPath: center.path),
                FileManager.default.fileExists(atPath: music.path),
@@ -256,7 +256,7 @@ final class LiveActivitiesTests: XCTestCase {
             directory = directory.deletingLastPathComponent()
         }
         XCTAssertFalse(centerSource.isEmpty, "LiveActivityCenter source not found")
-        XCTAssertFalse(musicSource.isEmpty, "IslandMusicPanel source not found")
+        XCTAssertFalse(musicSource.isEmpty, "ShelfMusicPage source not found")
         XCTAssertFalse(pickerSource.isEmpty, "OutputPickerSheet source not found")
 
         func body(of signature: String, in source: String, file: StaticString = #filePath, line: UInt = #line) -> String? {
@@ -287,7 +287,7 @@ final class LiveActivitiesTests: XCTestCase {
         }
         XCTAssertFalse(musicSource.contains("AudioOutput.currentDeviceName()"),
                        "view bodies must not perform a synchronous Core Audio read for a tooltip")
-        XCTAssertTrue(musicSource.contains("AudioOutput.currentDeviceOffMain()"))
+        XCTAssertTrue(musicSource.contains("AudioOutput.snapshotOffMain()"), "the Music page reads the output off the main actor")
         XCTAssertTrue(pickerSource.contains("AudioOutput.setDefaultOffMain"))
         XCTAssertFalse(pickerSource.contains("AudioOutput.setDefault(id)"),
                        "switching outputs is a synchronous Core Audio write and must be detached")

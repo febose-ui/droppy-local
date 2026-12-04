@@ -100,7 +100,7 @@ struct IslandFilesView: View {
 
 /// Order and direction for the compact three-page horizontal swipe journey.
 enum IslandSwipeOrder {
-    static let tabs: [NotchHUDView.Tab] = [.home, .files, .clipboard]
+    static let tabs: [NotchHUDView.Tab] = [.shelf, .files, .clipboard]
 
     enum Direction { case forward, backward }
 

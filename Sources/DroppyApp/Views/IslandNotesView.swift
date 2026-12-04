@@ -26,6 +26,9 @@ struct IslandNotesView: View {
     @State private var query = ""
     @State private var tagFilter: String?
     @State private var searchShown = false
+    /// The Done list shows its latest few until asked for the rest.
+    @State private var doneExpanded = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     static let searchThreshold = 8
     private var showsSearch: Bool { store.notes.count >= Self.searchThreshold || searchShown || tagFilter != nil || !query.isEmpty }
     static let noteDragType = UTType(exportedAs: "local.febose.droppy.note")
@@ -245,10 +248,14 @@ struct IslandNotesView: View {
                                     .frame(maxWidth: .infinity)
                                     .padding(.top, 24)
                             }
-                            section(L10n.s("To do"), ordered.pending)
-                            section(L10n.s("Done"), ordered.done, trailing: { clearDoneButton })
+                            pendingSections(ordered.pending)
+                            doneSection(ordered.done)
                         }
                         .padding(.bottom, 6)
+                        // A note added from Clips or a reminder, or one that
+                        // lands in another group as its due date passes, eases
+                        // in and out; typing and opening a note don't change ids.
+                        .listMotion(value: ordered.pending.map(\.id) + shownDone(ordered.done).map(\.id))
                         .background {
                             // A click on the empty part of the page closes the open note.
                             Color.clear.contentShape(Rectangle()).onTapGesture { if let open = expandedID { collapse(open) } }
@@ -309,17 +316,79 @@ struct IslandNotesView: View {
         }
     }
 
+    /// "To do", or, once the notes are due at different times, Overdue / Today /
+    /// Upcoming / Anytime. A short list of undated notes keeps its plain "To do".
+    @ViewBuilder
+    private func pendingSections(_ pending: [IslandNote]) -> some View {
+        let groups = NoteDue.groups(pending)
+        if groups.count > 1 {
+            ForEach(groups, id: \.group) { entry in
+                section(Self.title(for: entry.group), entry.notes, tint: Self.tint(for: entry.group))
+            }
+        } else {
+            section(L10n.s("To do"), pending)
+        }
+    }
+
+    static func title(for group: NoteDue.Group) -> String {
+        switch group {
+        case .overdue: L10n.s("Overdue")
+        case .today: L10n.s("Today")
+        case .upcoming: L10n.s("Upcoming")
+        case .anytime: L10n.s("Anytime")
+        }
+    }
+
+    static func tint(for group: NoteDue.Group) -> Color {
+        switch group {
+        case .overdue: Color(hex: "#FF6B6B")
+        case .today: DroppyUI.amber
+        case .upcoming, .anytime: .white.opacity(0.45)
+        }
+    }
+
+    /// Everything while searching, filtering or short; otherwise the latest few.
+    private var showsAllDone: Bool { doneExpanded || !query.isEmpty || tagFilter != nil }
+
+    private func shownDone(_ done: [IslandNote]) -> [IslandNote] {
+        showsAllDone || done.count <= NoteDue.doneShownByDefault ? done : Array(done.prefix(NoteDue.doneShownByDefault))
+    }
+
+    @ViewBuilder
+    private func doneSection(_ done: [IslandNote]) -> some View {
+        let hidden = done.count - shownDone(done).count
+        let collapsible = query.isEmpty && tagFilter == nil && done.count > NoteDue.doneShownByDefault
+        section(L10n.s("Done"), shownDone(done), total: done.count, trailing: {
+            HStack(spacing: 10) {
+                if collapsible {
+                    Button {
+                        withAnimation(ListMotion.animation(reduceMotion: reduceMotion)) { doneExpanded.toggle() }
+                    } label: {
+                        Text(hidden > 0 ? L10n.f("Show %lld more", hidden) : L10n.s("Show less"))
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.5))
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .accessibilityValue(doneExpanded ? L10n.s("Expanded") : L10n.s("Collapsed"))
+                }
+                clearDoneButton
+            }
+        })
+    }
+
     @ViewBuilder
     private func section<Trailing: View>(_ title: String, _ notes: [IslandNote],
+                                         tint: Color = .white.opacity(0.45), total: Int? = nil,
                                          @ViewBuilder trailing: () -> Trailing = { EmptyView() }) -> some View {
         if !notes.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Text(title)
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.45))
-                    Text("\(notes.count)")
+                        .foregroundStyle(tint)
+                    Text("\(total ?? notes.count)")
                         .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                        .contentTransition(.numericText())
                         .foregroundStyle(.white.opacity(0.35))
                         .padding(.horizontal, 5)
                         .frame(height: 15)
@@ -372,8 +441,10 @@ struct IslandNotesView: View {
                         }
                     }
                     .id(note.id)
+                    .transition(ListMotion.row)
                 }
             }
+            .transition(ListMotion.fade)
         }
     }
 
@@ -549,7 +620,7 @@ struct IslandNotesView: View {
 
     /// Note changes animate their rows in and out; typing stays instant.
     private func mutate(_ change: () -> Void) {
-        withAnimation(.easeOut(duration: 0.15), change)
+        withAnimation(ListMotion.animation(reduceMotion: reduceMotion), change)
     }
 
     private func addNote() {
@@ -638,7 +709,9 @@ struct IslandNotesView: View {
     // MARK: Keyboard
 
     /// Rows in the order they're drawn.
-    private var visibleOrder: [IslandNote] { let o = ordered; return o.pending + o.done }
+    /// The notes on screen, top to bottom: arrow keys must not step into Done
+    /// notes the list is hiding.
+    private var visibleOrder: [IslandNote] { let o = ordered; return o.pending + shownDone(o.done) }
 
     private func focusComposer() {
         if let open = expandedID, !collapse(open) { return }

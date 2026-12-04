@@ -2,17 +2,18 @@ import XCTest
 @testable import DroppyApp
 
 final class SwipeNavigationTests: XCTestCase {
+    /// Music is the shelf's one page, so the journey starts at the shelf tab.
     func testSwipeOrderIsMusicFilesThenClipboard() {
-        XCTAssertEqual(IslandSwipeOrder.tabs, [.home, .files, .clipboard])
+        XCTAssertEqual(IslandSwipeOrder.tabs, [.shelf, .files, .clipboard])
     }
 
     func testHorizontalSwipeMovesOnlyWithinTheThreePageJourney() {
-        XCTAssertEqual(IslandSwipeOrder.target(from: .home, horizontalTranslation: -60)?.tab, .files)
+        XCTAssertEqual(IslandSwipeOrder.target(from: .shelf, horizontalTranslation: -60)?.tab, .files)
         XCTAssertEqual(IslandSwipeOrder.target(from: .files, horizontalTranslation: -60)?.tab, .clipboard)
         XCTAssertNil(IslandSwipeOrder.target(from: .clipboard, horizontalTranslation: -60))
         XCTAssertEqual(IslandSwipeOrder.target(from: .clipboard, horizontalTranslation: 60)?.tab, .files)
-        XCTAssertEqual(IslandSwipeOrder.target(from: .files, horizontalTranslation: 60)?.tab, .home)
-        XCTAssertNil(IslandSwipeOrder.target(from: .home, horizontalTranslation: 60))
+        XCTAssertEqual(IslandSwipeOrder.target(from: .files, horizontalTranslation: 60)?.tab, .shelf)
+        XCTAssertNil(IslandSwipeOrder.target(from: .shelf, horizontalTranslation: 60))
         XCTAssertNil(IslandSwipeOrder.target(from: .agents, horizontalTranslation: -100))
         XCTAssertNil(IslandSwipeOrder.target(from: .files, horizontalTranslation: 20))
     }
