@@ -396,22 +396,23 @@ final class TrayUpgradeTests: XCTestCase {
                      "a path another entry holds is never claimed")
     }
 
-    /// Pinning outlives retention, not a missing file: a pinned item whose
-    /// file is gone leaves on the next prune (PR #38).
-    func testPinnedItemLeavesOnceItsFileIsGone() throws {
+    /// A pinned managed copy is not a direct reference: when its private
+    /// copy file is gone the entry still leaves on prune.
+    func testPinnedManagedCopyLeavesOnceItsFileIsGone() throws {
         let (_, defaults) = TestDefaults.make()
         let root = try tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
-        let kept = try file("keep.txt", in: root)
+        let source = try file("source.txt", in: root)
+        let copyDir = try directory("TrayCopies", in: root)
+        let goneCopy = copyDir.appendingPathComponent("gone-copy.txt")
 
-        let store = self.store(defaults, root: root)
-        store.add([kept])
-        let item = try XCTUnwrap(store.items.first)
-        store.togglePin(id: item.id)
-        XCTAssertTrue(store.items.first?.pinned == true)
+        defaults.set(try JSONEncoder().encode([
+            ShelfTrayStore.Item(path: goneCopy.path, source: source.path, pinned: true),
+        ]), forKey: "shelf.tray.v1")
+        defaults.set("Forever", forKey: ShelfTrayStore.retentionKey)
 
-        try FileManager.default.removeItem(at: kept)
-        store.prune()
-        XCTAssertTrue(store.items.isEmpty, "a pin outlives retention, not a missing file")
+        let tray = self.store(defaults, root: root)
+        XCTAssertTrue(tray.items.isEmpty,
+                      "a managed copy is never kept as a missing direct reference")
     }
 }

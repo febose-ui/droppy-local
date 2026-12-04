@@ -26,6 +26,15 @@ final class ShelfTrayStore: ObservableObject {
 
         var url: URL { URL(fileURLWithPath: path) }
         var name: String { url.lastPathComponent }
+        /// A direct reference points at the user's file; a private copy
+        /// (`source` set) is managed by the store and never repointed.
+        var isDirectReference: Bool { source == nil }
+
+        /// True while the recorded path does not resolve. Managed copies
+        /// count as missing too — they just are not relink candidates.
+        func isMissing(fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> Bool {
+            !fileExists(path)
+        }
 
         init(id: UUID = UUID(), path: String, added: Date = Date(), source: String? = nil, copyFailed: Bool = false,
              pinned: Bool = false, folderID: String? = nil, fileID: String? = nil) {
@@ -352,6 +361,64 @@ final class ShelfTrayStore: ObservableObject {
         clear(deleteCopies: false)
     }
 
+    /// Manual recovery for a pinned direct reference whose file was moved
+    /// out of its recorded folder: the automatic relink only scans the
+    /// original parent, so a cross-folder move leaves the entry missing
+    /// until the user points at the file with Locate File. Only pinned
+    /// direct references qualify — unpinned missing entries are pruned and
+    /// managed private copies are never repointed.
+    func canRelink(_ item: Item, fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> Bool {
+        item.pinned && item.isDirectReference && item.isMissing(fileExists: fileExists)
+    }
+
+    /// Repoints a missing pinned entry at a user-picked file, in place:
+    /// id, pin, order, added date and folder membership are untouched and
+    /// nothing is copied, moved or deleted. Rejects vanished targets,
+    /// directories, paths inside the managed copies folder and any path or
+    /// identity another entry already holds, so a wrong pick can never
+    /// overwrite a different entry; the row simply stays Missing for a
+    /// retry or removal.
+    @discardableResult
+    func relink(id: UUID, to url: URL) -> Bool {
+        guard let index = items.firstIndex(where: { $0.id == id }), url.isFileURL else { return false }
+        let item = items[index]
+        guard canRelink(item) else { return false }
+        let target = url.standardizedFileURL
+        let path = target.path
+        guard FileManager.default.fileExists(atPath: path),
+              !Self.isDirectory(target),
+              !isInsideCopiesFolder(target) else { return false }
+        // A recorded identity must match: a Finder move keeps the file ID,
+        // a different file does not. Entries saved before fileID existed
+        // cannot be verified and take the user's explicit choice — every
+        // other guard still applies, and the identity is filled in below.
+        if let fileID = item.fileID, Self.fileIdentifier(for: target) != fileID {
+            ValidationRecorder.event("tray-relink-rejected", fields: ["reason": "identity"])
+            return false
+        }
+        let duplicate = items.contains { other in
+            guard other.id != item.id else { return false }
+            return other.path == path || (other.source ?? other.path) == path
+        }
+        guard !duplicate else { return false }
+        items[index].path = path
+        items[index].fileID = Self.fileIdentifier(for: target) ?? item.fileID
+        ValidationRecorder.event("tray-relinked")
+        save()
+        return true
+    }
+
+    private func isInsideCopiesFolder(_ url: URL) -> Bool {
+        let roots = [copiesFolder.standardizedFileURL.path,
+                     copiesFolder.resolvingSymlinksInPath().standardizedFileURL.path]
+        let paths = [url.standardizedFileURL.path,
+                     url.resolvingSymlinksInPath().standardizedFileURL.path]
+        return roots.contains { root in
+            let prefix = root.hasSuffix("/") ? root : root + "/"
+            return paths.contains { $0.hasPrefix(prefix) }
+        }
+    }
+
     /// Files a "Drag all" session carries: distinct by path, still on disk,
     /// never failed-copy placeholders. Store order is kept so the drag is stable.
     func massDragURLs(fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> [URL] {
@@ -548,8 +615,12 @@ final class ShelfTrayStore: ObservableObject {
         }
         if relinked { save() }
         let kept = items.filter { item in
-            // A pin outlives retention, not a missing file.
-            guard FileManager.default.fileExists(atPath: item.path) else { return false }
+            guard FileManager.default.fileExists(atPath: item.path) else {
+                // A pinned direct reference stays, marked missing, until
+                // Locate File reconnects it or the user removes it.
+                // Unpinned entries and managed copies still leave.
+                return item.pinned && item.isDirectReference
+            }
             // Pinned files and files inside a pinned folder outlive retention,
             // and their private copies are left on disk as well.
             if item.pinned || isUnderPinnedFolder(item.path) { return true }

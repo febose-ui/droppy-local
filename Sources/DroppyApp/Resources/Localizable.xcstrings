@@ -25837,6 +25837,74 @@
           }
         }
       }
+    },
+    "Locate File": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locate File"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Localizar ficheiro"
+          }
+        }
+      }
+    },
+    "Locate File…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locate File…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Localizar ficheiro…"
+          }
+        }
+      }
+    },
+    "Missing file %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing file %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficheiro em falta: %@"
+          }
+        }
+      }
+    },
+    "This file is missing. Choose Locate File… from the menu.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file is missing. Choose Locate File… from the menu."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este ficheiro está em falta. Escolha Localizar ficheiro… no menu."
+          }
+        }
+      }
     }
   },
   "version": "1"

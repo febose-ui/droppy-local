@@ -127,6 +127,204 @@ final class BasketFeatureTests: XCTestCase {
                       "the destination may still be reading the delivered copy")
     }
 
+    // MARK: - Pinned missing-file relink
+
+    /// A pinned direct reference moved to another folder survives prune and
+    /// reopen as a Missing row, then Locate File's relink repoints it in
+    /// place — same id, pin, order, added date and folder membership.
+    func testPinnedDirectMissingFileSurvivesPruneAndRelinksInPlace() throws {
+        let (root, copies) = try makeFolders()
+        let original = root.appendingPathComponent("report.txt")
+        let movedDir = root.appendingPathComponent("Elsewhere", isDirectory: true)
+        let moved = movedDir.appendingPathComponent("report.txt")
+        let anchor = root.appendingPathComponent("anchor.txt")
+        try Data("report".utf8).write(to: original)
+        try Data("anchor".utf8).write(to: anchor)
+        try FileManager.default.createDirectory(at: movedDir, withIntermediateDirectories: true)
+        let defaults = TestDefaults.make().defaults
+        let key = "basket.slot0.v1"
+        let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                   key: key, copiesFolderName: "BasketCopies0")
+        let group = root.appendingPathComponent("Group", isDirectory: true)
+        try FileManager.default.createDirectory(at: group, withIntermediateDirectories: true)
+
+        store.add([group])
+        let folderID = try XCTUnwrap(store.folders.first?.id)
+        store.add([original, anchor], intoFolder: folderID)
+        XCTAssertEqual(store.items.map(\.path), [original.path, anchor.path])
+        XCTAssertEqual(store.items.first?.folderID, folderID)
+        let pinnedID = try XCTUnwrap(store.items.first?.id)
+        let anchorID = try XCTUnwrap(store.items.last?.id)
+        let added = try XCTUnwrap(store.items.first?.added)
+        store.togglePin(id: pinnedID)
+
+        // A cross-folder move is beyond the automatic parent-directory scan.
+        try FileManager.default.moveItem(at: original, to: moved)
+        store.prune()
+        XCTAssertEqual(store.items.map(\.id), [pinnedID, anchorID], "the pinned row keeps its place")
+        XCTAssertEqual(store.items.map(\.path), [original.path, anchor.path])
+        XCTAssertTrue(store.items[0].isMissing(), "the row reports itself missing")
+        XCTAssertTrue(store.canRelink(store.items[0]))
+        XCTAssertEqual(store.massDragURLs().map(\.path), [anchor.path],
+                       "the unavailable path is never offered to a drag")
+
+        let reopened = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                      key: key, copiesFolderName: "BasketCopies0")
+        XCTAssertEqual(reopened.items.map(\.id), [pinnedID, anchorID], "startup pruning keeps the pinned missing row")
+        XCTAssertEqual(reopened.items.map(\.path), [original.path, anchor.path])
+        XCTAssertEqual(reopened.massDragURLs().map(\.path), [anchor.path])
+
+        XCTAssertTrue(reopened.relink(id: pinnedID, to: moved))
+        XCTAssertEqual(reopened.items.count, 2)
+        XCTAssertEqual(reopened.items.map(\.id), [pinnedID, anchorID], "relinking updates in place")
+        XCTAssertEqual(reopened.items.map(\.path), [moved.path, anchor.path])
+        XCTAssertEqual(reopened.items.first?.added, added)
+        XCTAssertTrue(reopened.items.first?.pinned == true)
+        XCTAssertEqual(reopened.items.first?.folderID, folderID)
+        XCTAssertNil(reopened.items.first?.source)
+        XCTAssertEqual(reopened.items.filter { $0.path == moved.path }.count, 1,
+                       "exactly one row carries the new valid URL")
+        XCTAssertEqual(try Data(contentsOf: moved), Data("report".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: original.path))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: copies.path), [],
+                       "relinking never makes or removes a private copy")
+
+        let relinked = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                      key: key, copiesFolderName: "BasketCopies0")
+        XCTAssertEqual(relinked.items.map(\.id), [pinnedID, anchorID])
+        XCTAssertEqual(relinked.items.map(\.path), [moved.path, anchor.path])
+        XCTAssertEqual(relinked.items.filter { $0.path == moved.path }.count, 1)
+        XCTAssertEqual(relinked.massDragURLs().map(\.path), [moved.path, anchor.path])
+    }
+
+    /// Vanished targets, directories, occupied paths, store-owned copy
+    /// paths and — because the drop recorded the file's identity — any
+    /// file that is not the moved original are all rejected without
+    /// touching the row.
+    func testRelinkRejectsInvalidTargetsWithoutChangingTheRow() throws {
+        let (root, copies) = try makeFolders()
+        let original = root.appendingPathComponent("original.txt")
+        let movedDir = root.appendingPathComponent("Elsewhere", isDirectory: true)
+        let moved = movedDir.appendingPathComponent("original.txt")
+        let other = root.appendingPathComponent("other.txt")
+        let absent = root.appendingPathComponent("absent.txt")
+        let directory = root.appendingPathComponent("directory", isDirectory: true)
+        let ownedDirectory = copies.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let ownedCopy = ownedDirectory.appendingPathComponent("owned.txt")
+        // A byte-copy of the original: same name and contents, different file.
+        let impostor = movedDir.appendingPathComponent("impostor.txt")
+        try Data("original".utf8).write(to: original)
+        try Data("other".utf8).write(to: other)
+        try FileManager.default.createDirectory(at: movedDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: ownedDirectory, withIntermediateDirectories: true)
+        try Data("owned".utf8).write(to: ownedCopy)
+        try Data("original".utf8).write(to: impostor)
+        let defaults = TestDefaults.make().defaults
+        let key = "basket.slot0.v1"
+        let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                   key: key, copiesFolderName: "BasketCopies0")
+        store.add([original, other])
+        let pinnedID = try XCTUnwrap(store.items.first?.id)
+        store.togglePin(id: pinnedID)
+        try FileManager.default.moveItem(at: original, to: moved)
+        store.prune()
+        let before = store.items
+
+        for target in [absent, directory, other, ownedCopy, impostor] {
+            XCTAssertFalse(store.relink(id: pinnedID, to: target), "target must be rejected: \(target.path)")
+            XCTAssertEqual(store.items, before)
+        }
+
+        let reopened = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                      key: key, copiesFolderName: "BasketCopies0")
+        XCTAssertEqual(reopened.items, before, "a rejected selection is never persisted")
+
+        // The real moved file still relinks: identity matches across folders.
+        XCTAssertTrue(reopened.relink(id: pinnedID, to: moved))
+        XCTAssertEqual(reopened.items.first { $0.id == pinnedID }?.path, moved.path)
+    }
+
+    /// Entries saved before fileID existed cannot verify identity: the
+    /// user's explicit pick is accepted, every other guard still applies,
+    /// and the identity is filled in so future renames auto-relink.
+    func testLegacyMissingEntryRelinksWithoutIdentityAndStaysMissingOnCancel() throws {
+        let (root, copies) = try makeFolders()
+        let original = root.appendingPathComponent("legacy.txt")
+        let movedDir = root.appendingPathComponent("Elsewhere", isDirectory: true)
+        let moved = movedDir.appendingPathComponent("legacy.txt")
+        try Data("legacy".utf8).write(to: original)
+        try FileManager.default.createDirectory(at: movedDir, withIntermediateDirectories: true)
+        let defaults = TestDefaults.make().defaults
+        let key = "basket.slot0.v1"
+        // No fileID: the shape of a tray saved before identity tracking.
+        defaults.set(try JSONEncoder().encode([
+            ShelfTrayStore.Item(path: original.path, pinned: true),
+        ]), forKey: key)
+        defaults.set("Forever", forKey: ShelfTrayStore.retentionKey)
+
+        let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                   key: key, copiesFolderName: "BasketCopies0")
+        let item = try XCTUnwrap(store.items.first)
+        XCTAssertNil(item.fileID)
+
+        try FileManager.default.moveItem(at: original, to: moved)
+        store.prune()
+        XCTAssertEqual(store.items.count, 1, "the pinned missing row survives")
+        XCTAssertTrue(store.items[0].isMissing())
+
+        // A cancelled picker never reaches relink: the row is untouched.
+        XCTAssertEqual(store.items, [item])
+
+        XCTAssertTrue(store.relink(id: item.id, to: moved))
+        XCTAssertEqual(store.items.first?.path, moved.path)
+        XCTAssertNotNil(store.items.first?.fileID, "the identity is recorded for next time")
+
+        // And now a wrong-file pick is rejected by that recorded identity.
+        let other = root.appendingPathComponent("other.txt")
+        try Data("other".utf8).write(to: other)
+        // Move out of the recorded parent so the automatic scan can't see it.
+        try FileManager.default.moveItem(at: moved, to: root.appendingPathComponent("gone.txt"))
+        store.prune()
+        XCTAssertTrue(store.items[0].isMissing())
+        XCTAssertFalse(store.relink(id: item.id, to: other),
+                       "a different file is rejected once identity is known")
+        XCTAssertTrue(store.items[0].isMissing(), "the row stays Missing for a retry or removal")
+    }
+
+    /// Relink is only for pinned direct references: unpinned missing rows
+    /// are pruned before anyone can pick, and managed copies never qualify.
+    func testRelinkRefusesUnpinnedAndManagedCopyRows() throws {
+        let (root, copies) = try makeFolders()
+        let file = root.appendingPathComponent("a.txt")
+        let target = root.appendingPathComponent("b.txt")
+        try Data("a".utf8).write(to: file)
+        try Data("b".utf8).write(to: target)
+        let defaults = TestDefaults.make().defaults
+        let key = "basket.slot0.v1"
+
+        // Unpinned missing entry: prune drops it, so there is nothing to relink.
+        let unpinned = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                      key: key, copiesFolderName: "BasketCopies0")
+        unpinned.add([file])
+        let unpinnedID = try XCTUnwrap(unpinned.items.first?.id)
+        try FileManager.default.removeItem(at: file)
+        unpinned.prune()
+        XCTAssertTrue(unpinned.items.isEmpty)
+        XCTAssertFalse(unpinned.relink(id: unpinnedID, to: target))
+
+        // A pinned managed copy is not a direct reference either, even
+        // while its recorded path is missing.
+        let goneCopy = root.appendingPathComponent("gone-copy.txt").path
+        let managed = ShelfTrayStore.Item(path: goneCopy, source: file.path, pinned: true)
+        defaults.set(try JSONEncoder().encode([managed]), forKey: "basket.slot1.v1")
+        defaults.set("Forever", forKey: ShelfTrayStore.retentionKey)
+        let managedStore = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                          key: "basket.slot1.v1", copiesFolderName: "BasketCopies1")
+        XCTAssertTrue(managed.isMissing())
+        XCTAssertFalse(managedStore.canRelink(managed))
+    }
+
     // MARK: - Helpers
 
     private func makeFolders() throws -> (URL, URL) {
