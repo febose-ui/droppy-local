@@ -253,6 +253,35 @@ enum NoteDue {
         return (pending, done)
     }
 
+    /// When a pending note is due, in the order the page lists the groups.
+    enum Group: CaseIterable, Hashable {
+        case overdue, today, upcoming, anytime
+    }
+
+    static func group(_ note: IslandNote, now: Date = Date(), calendar: Calendar = .current) -> Group {
+        switch urgency(note, now: now, calendar: calendar) {
+        case .overdue: .overdue
+        case .today: .today
+        case .soon, .later: .upcoming
+        case nil: .anytime
+        }
+    }
+
+    /// Pending notes (already in `ordered` order) split by when they are due.
+    /// Groups with nothing in them are left out. The split keeps each note's
+    /// place, so reading the groups top to bottom gives `ordered`'s order back.
+    static func groups(_ pending: [IslandNote], now: Date = Date(), calendar: Calendar = .current) -> [(group: Group, notes: [IslandNote])] {
+        let tagged = pending.map { ($0, group($0, now: now, calendar: calendar)) }
+        return Group.allCases.compactMap { group in
+            let notes = tagged.filter { $0.1 == group }.map(\.0)
+            return notes.isEmpty ? nil : (group, notes)
+        }
+    }
+
+    /// How many finished notes show before "Show N more": a long Done list
+    /// would otherwise bury the page. Searching or filtering shows them all.
+    static let doneShownByDefault = 3
+
     /// Which notes can be dragged among each other: undated pending notes,
     /// starred and plain apart. Dated ones follow their dates, finished ones their finish time.
     static func reorderGroup(_ note: IslandNote) -> Int? {

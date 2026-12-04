@@ -76,15 +76,6 @@ enum SnapshotRenderer {
         let t = agentsNow
         island.isExpanded = true
         // Clips renders from fixtures further down, so the live copy history never reaches a PNG.
-        // Home's Clips tile reads fixtures too, never the real history.
-        let homeClipsDomain = AppRuntime.review?.root.appendingPathComponent("DroppyApp.SnapshotHomeClips").path ?? "DroppyApp.SnapshotHomeClips"
-        let homeClipsDefaults = UserDefaults(suiteName: homeClipsDomain)!
-        homeClipsDefaults.removePersistentDomain(forName: homeClipsDomain)
-        defer { homeClipsDefaults.removePersistentDomain(forName: homeClipsDomain) }
-        let homeClips = ClipboardService(startMonitoring: false, defaults: homeClipsDefaults)
-        addClipFixtures(to: homeClips)
-        HomeClipsSource.service = homeClips
-        defer { HomeClipsSource.service = .shared }
 
         for tab in NotchHUDView.Tab.allCases where tab != .clipboard {
             render(
@@ -98,7 +89,7 @@ enum SnapshotRenderer {
         render(
             NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .shelf),
             size: notchSize(),
-            to: url.appendingPathComponent("notch-shelf-home.png")
+            to: url.appendingPathComponent("notch-shelf-music.png")
         )
         // Playing Next, from a fixed queue so no real player is asked.
         NowPlayingService.shared.seedQueueForPreview([
@@ -508,6 +499,36 @@ enum SnapshotRenderer {
                 .background(IslandBackground(finish: store.finish, cornerRadius: 24)),
             size: CGSize(width: 460, height: 420),
             to: url.appendingPathComponent("today-after-school.png")
+        )
+
+        // After the last lesson of a school day: "Done for today" and what
+        // tomorrow starts with, one tap away (today's lessons are placed just
+        // behind the clock so they have ended at any time of day).
+        let doneCalendar = CalendarService()
+        if let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: today)) {
+            let dayStart = Calendar.current.startOfDay(for: today)
+            let earlier = max(dayStart.addingTimeInterval(60), today.addingTimeInterval(-2 * 3600))
+            let later = max(dayStart.addingTimeInterval(120), today.addingTimeInterval(-1 * 3600))
+            var slots: [(String, Date, TimeInterval, String, String, String)] = [
+                ("Maths", earlier, 1800, "Z2.10", "#8B5CF6", "sch-maths"),
+                ("Geography", later, 1500, "Z2.04", "#32D74B", "sch-geography"),
+            ]
+            if let first = Calendar.current.date(bySettingHour: 8, minute: 30, second: 0, of: tomorrow) {
+                slots.append(("Computer Science", first, 3600, "Z2.09", "#0A84FF", "sch-computer-science"))
+            }
+            doneCalendar.seedForPreview(slots.enumerated().map { index, slot in
+                CalendarEntry(
+                    id: "done-\(index)", title: slot.0, start: slot.1, end: slot.1.addingTimeInterval(slot.2),
+                    isAllDay: false, calendarName: "School", colorHex: slot.4, location: slot.3, category: slot.5
+                )
+            })
+        }
+        render(
+            IslandTodayView(store: store, calendar: doneCalendar, open: { _ in })
+                .padding(18)
+                .background(IslandBackground(finish: store.finish, cornerRadius: 24)),
+            size: CGSize(width: 460, height: 420),
+            to: url.appendingPathComponent("today-done-for-today.png")
         )
 
         if let review = store.notes.first(where: { $0.text.hasPrefix("Review") }) {

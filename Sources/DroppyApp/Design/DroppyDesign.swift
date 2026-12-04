@@ -559,6 +559,10 @@ struct TagPill: View {
             }
             Text(text).font(DroppyUI.font(9.5, .semibold))
         }
+        // A pill is one line: in a crowded header "9 overdue" used to wrap onto
+        // two lines and stretch the capsule instead of the subtitle giving way.
+        .lineLimit(1)
+        .fixedSize(horizontal: true, vertical: false)
         .foregroundStyle(tint)
         .padding(.horizontal, 7)
         .padding(.vertical, 3)

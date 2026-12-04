@@ -1,5 +1,17 @@
 # Release notes
 
+## 2026-12-04 — pass 23: Home is gone, Music is the one page
+
+The pager's Home page (the player with a day strip, agenda and overview widgets) and the separate Music tab behind it are now one Music page: artwork, title and source, scrubber, queue / transport / output, the volume ruler and Playing Next or the current lyric. The greeting, day strip, agenda, overview grid and editable widget layout are removed. Older `tab=home` links and the Apple Music / Spotify integrations open Music. The page lights up in the artwork's colour, slides in each new track, settles its artwork when paused, and has a larger scrubber that follows the pointer while dragging.
+
+Verification: **803 tests, 1 skipped, 0 failures** in debug and release on a clean checkout of this branch (818 on the working tree that also held the uncommitted pass 18–21 work), zero warnings; release bundle and strict signature clean. Full writeup in `docs/pass23-dec04.md`.
+
+## 2026-12-04 — pass 22: homework updates live, smoother lists, Schedule and Notes polish
+
+Homework now follows StudyEnhanced within seconds: the timetable source watches the store's file stamps and rereads only when something was written, and the refresh throttles that used to hold new homework back for up to a minute (longer while the island was closed) now yield to a fresh read. Lists on Homework, Schedule and Notes animate rows in and out instead of popping, days slide in from the side you stepped toward, and Reduce Motion turns it all off. Schedule offers "Next: Tomorrow" on a free day, a "Done for today" strip after the last lesson, and opens a long day at the current lesson. Notes group To do by Overdue / Today / Upcoming / Anytime and fold a long Done list to the latest three. A crowded Homework header no longer wraps its chips.
+
+Verification: **831 tests, 1 skipped, 0 failures** in debug and release on the working tree that also held the uncommitted pass 18–21 work, zero warnings; release bundle and strict signature clean. Full writeup in `docs/pass22-dec04.md`.
+
 ## 2026-11-22 — pass 17: Agents poll reads in parallel
 
 A focused optimisation on `pass16/plan-2026-11-22` (branch `pass17/plan-2026-11-22`): the Agents poll no longer stacks every provider's `sqlite3` subprocess one after another. Enabled store reads plus the T3 run feed now run under one `concurrentPerform` — the poll costs the slowest single read (~0.35 s on this host's 4.7 GB `statev2.sqlite`) instead of the sum. Shared caches moved behind one `NSLock`-guarded box; the slow subprocess stays outside the lock. Merge order and dedup unchanged; new fixture test proves a Devin session and a T3 run both survive the parallel merge.

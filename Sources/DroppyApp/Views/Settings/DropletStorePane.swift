@@ -49,7 +49,7 @@ struct DropletItem: Identifiable {
         switch name {
         case "Calendar": return .page(.today)
         case "Agents": return .page(.agents)
-        case "Apple Music Integration", "Spotify Integration": return .page(.home)
+        case "Apple Music Integration", "Spotify Integration": return .page(.shelf)
         case "Notes": return .page(.notes)
         case "Converter", "OCR": return .pane(.converter)
         case "Lyrics": return .toggle(key: LyricsService.enabledKey, note: L10n.s("Lines come from lrclib.net, which is sent the song and artist"))

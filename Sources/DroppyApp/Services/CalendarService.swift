@@ -28,6 +28,10 @@ final class CalendarService: ObservableObject {
     /// "Later today" still ask for *today* — they must not go blank.
     private var fullTodayEntries: [CalendarEntry] = []
     @Published private(set) var homework: [CalendarEntry] = []
+    /// The week after today, whatever range the Schedule is browsing, so "next
+    /// school day" and tomorrow's first lesson are known on a Friday evening or
+    /// a weekend. Timetable only: EventKit isn't queried a second time for it.
+    @Published private(set) var lookahead: [CalendarEntry] = []
     @Published private(set) var accessGranted = false
     @Published private(set) var accessDenied = false
     @Published private(set) var loadedRange: DateInterval?
@@ -41,6 +45,9 @@ final class CalendarService: ObservableObject {
     private var requestedRange: DateInterval?
     private var accessRequest: Task<Bool, Never>?
     private var lastRefresh: Date?
+    /// The timetable read (`TimetableSource.generation`) the published lists
+    /// came from; a newer read lifts the 20s skip in `load`.
+    private var publishedGeneration = -1
     private var previewMode = false
 
     /// Test seam: awaited after a refresh has fetched its data but before it
@@ -115,12 +122,19 @@ final class CalendarService: ObservableObject {
     }
 
     /// The next day after `date` (within a week) that has anything timetabled.
+    /// Looks at the browsed range *and* the days just ahead of today, so a
+    /// Friday evening or a weekend still finds Monday although the Schedule
+    /// only loaded that week.
     func nextSchoolDay(after date: Date) -> (day: Date, entries: [CalendarEntry])? {
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: date)
+        var seen = Set<String>()
+        let pool = (monthEntries + lookahead).filter {
+            !$0.isAllDay && $0.category != "canvas-homework" && seen.insert($0.id).inserted
+        }
         for offset in 1...7 {
             guard let day = calendar.date(byAdding: .day, value: offset, to: start) else { continue }
-            let entries = school(on: day)
+            let entries = pool.filter { $0.occurs(on: day, calendar: calendar) }.sorted { $0.start < $1.start }
             if !entries.isEmpty { return (day, entries) }
         }
         return nil
@@ -151,8 +165,14 @@ final class CalendarService: ObservableObject {
         // EventKit, but it must still invalidate an older in-flight load:
         // otherwise that stale request lands after the user has returned and
         // replaces the range they are looking at.
+        // The 20s skip yields to a changed timetable: homework StudyEnhanced
+        // just wrote must not wait out the throttle. Asking the source to look
+        // first (a file stat unless something moved) means a change is seen
+        // here even when nothing else has read the timetable since.
+        await timetable.reloadIfNeeded()
+        let generation = await timetable.generation
         if let loadedRange, loadedRange.start == start, loadedRange.end == end,
-           let lastRefresh, Date().timeIntervalSince(lastRefresh) < 20 {
+           let lastRefresh, Date().timeIntervalSince(lastRefresh) < 20, generation == publishedGeneration {
             return
         }
 
@@ -162,14 +182,18 @@ final class CalendarService: ObservableObject {
         let rangeEvents: [CalendarEntry]
         let todayEvents: [CalendarEntry]
         let assignments: [CalendarEntry]
+        let ahead: [CalendarEntry]
         if await timetable.available {
             rangeEvents = await timetable.events(from: start, to: end)
             todayEvents = await timetable.events(from: today, to: tomorrow)
             assignments = await timetable.upcomingHomework()
+            let weekAhead = Calendar.current.date(byAdding: .day, value: 8, to: today) ?? tomorrow
+            ahead = await timetable.events(from: tomorrow, to: weekAhead)
         } else {
             rangeEvents = await eventReader.events(from: start, to: end)
             todayEvents = await eventReader.events(from: today, to: tomorrow)
             assignments = []
+            ahead = []
         }
         if let beforePublish { await beforePublish() }
         guard ticket == requestID, !previewMode, !Task.isCancelled else { return }
@@ -178,10 +202,12 @@ final class CalendarService: ObservableObject {
         // requested, so Home stays correct after the Schedule browses elsewhere.
         if fullTodayEntries != todayEvents { fullTodayEntries = todayEvents }
         if homework != assignments { homework = assignments }
+        if lookahead != ahead { lookahead = ahead }
         let compact = todayEvents.filter { !$0.isAllDay && $0.category != "canvas-homework" }
         if entries != compact { entries = compact }
         loadedRange = DateInterval(start: start, end: end)
         lastRefresh = Date()
+        publishedGeneration = generation
     }
 
     /// Fills the service with sample events for offscreen design snapshots.

@@ -34,7 +34,10 @@ enum DroppyURLRouteError: Error, Equatable {
 /// service: the caller acts on the returned command on the main actor.
 enum DroppyURLRouter {
     static let scheme = IntegrationServiceConfiguration.urlScheme
-    static let allowedTabs: Set<String> = ["agents", "today", "homework", "notes", "home", "clipboard", "shelf"]
+    static let allowedTabs: Set<String> = ["agents", "today", "homework", "notes", "home", "music", "clipboard", "shelf"]
+    /// Home and Music are one page now (the shelf's Music page); links written
+    /// for either still open it.
+    static let tabAliases: [String: String] = ["home": "shelf", "music": "shelf"]
 
     private static let maxURLCharacters = 8_192
     private static let maxTextCharacters = 4_000
@@ -76,7 +79,7 @@ enum DroppyURLRouter {
             let values = items.filter { $0.name == "tab" }.compactMap(\.value)
             guard values.count == 1, let tab = values.first else { return .failure(.duplicateValue("tab")) }
             guard allowedTabs.contains(tab) else { return .failure(.invalidTab) }
-            return .success(.openPage(tab: tab))
+            return .success(.openPage(tab: tabAliases[tab] ?? tab))
 
         case ("add", "/tray"):
             guard keys == ["url"] else {
