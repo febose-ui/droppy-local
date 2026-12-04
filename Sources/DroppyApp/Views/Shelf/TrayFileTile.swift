@@ -7,6 +7,9 @@ struct TrayFileTile: View {
     let item: ShelfTrayStore.Item
     @ObservedObject var tray: ShelfTrayStore
     @State private var hovering = false
+    /// Actionable feedback from the last Locate File attempt; the entry
+    /// stays Missing underneath so the same button retries or Remove goes.
+    @State private var locateError: String?
 
     private var missing: Bool { item.isMissing() }
     private var canRelink: Bool { tray.canRelink(item) }
@@ -30,7 +33,14 @@ struct TrayFileTile: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(width: 66)
-            if missing {
+            if let locateError {
+                Text(locateError)
+                    .font(.system(size: 7, weight: .semibold))
+                    .foregroundStyle(Color(hex: "#FF453A"))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .frame(width: 66)
+            } else if missing {
                 Text(L10n.s("Missing"))
                     .font(.system(size: 7, weight: .bold))
                     .foregroundStyle(DroppyUI.amber)
@@ -105,28 +115,28 @@ struct TrayFileTile: View {
             Divider()
             Button(L10n.s("Remove from Basket"), role: .destructive) { tray.remove(item) }
         }
-        .help(missing
-              ? Text(L10n.s("This file is missing. Choose Locate File… from the menu."))
+        .help(Text(locateError ?? (missing
+              ? L10n.s("This file is missing. Choose Locate File… from the menu.")
               : item.copyFailed
-                ? Text(L10n.f("Couldn’t make a private copy of %@", item.name))
-                : Text(item.path))
+                ? L10n.f("Couldn’t make a private copy of %@", item.name)
+                : item.path)))
+        .task(id: locateError) {
+            guard locateError != nil else { return }
+            try? await Task.sleep(for: .seconds(6))
+            locateError = nil
+        }
     }
 
-    /// The native picker is the only relink path: cancel leaves the entry
-    /// Missing, and a rejected pick keeps it Missing for a retry or removal.
+    /// One Locate File attempt through the injectable flow: cancel is
+    /// silent, a refused pick explains itself on the tile and keeps the
+    /// entry Missing, and a good pick clears the error and restores the
+    /// tile's normal actions.
     private func locateFile() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.title = L10n.s("Locate File")
-        panel.prompt = L10n.s("Locate File")
-        let parent = item.url.deletingLastPathComponent()
-        if FileManager.default.fileExists(atPath: parent.path) { panel.directoryURL = parent }
-        panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 2)
-        NSApp.activate()
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        tray.relink(id: item.id, to: url)
+        switch TrayRelinkFlow.run(item: item, in: tray, pick: { TrayRelinkFlow.pickFile(for: $0) }) {
+        case .silent: break
+        case .cleared: locateError = nil
+        case .message(let text): locateError = text
+        }
     }
 }
 

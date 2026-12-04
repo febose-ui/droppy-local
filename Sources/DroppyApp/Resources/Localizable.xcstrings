@@ -25905,6 +25905,91 @@
           }
         }
       }
+    },
+    "That isn't the missing file. Try the original again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That isn't the missing file. Try the original again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse não é o ficheiro em falta. Tente novamente o original."
+          }
+        }
+      }
+    },
+    "That file is no longer available. Try again or remove the entry.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That file is no longer available. Try again or remove the entry."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse ficheiro já não está disponível. Tente novamente ou remova a entrada."
+          }
+        }
+      }
+    },
+    "That file is already in the tray.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That file is already in the tray."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse ficheiro já está na bandeja."
+          }
+        }
+      }
+    },
+    "Choose a file, not a folder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a file, not a folder."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha um ficheiro, não uma pasta."
+          }
+        }
+      }
+    },
+    "This entry can't be relinked.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This entry can't be relinked."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta entrada não pode ser religada."
+          }
+        }
+      }
     }
   },
   "version": "1"

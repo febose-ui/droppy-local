@@ -174,7 +174,7 @@ final class BasketFeatureTests: XCTestCase {
         XCTAssertEqual(reopened.items.map(\.path), [original.path, anchor.path])
         XCTAssertEqual(reopened.massDragURLs().map(\.path), [anchor.path])
 
-        XCTAssertTrue(reopened.relink(id: pinnedID, to: moved))
+        XCTAssertEqual(reopened.relink(id: pinnedID, to: moved), .linked)
         XCTAssertEqual(reopened.items.count, 2)
         XCTAssertEqual(reopened.items.map(\.id), [pinnedID, anchorID], "relinking updates in place")
         XCTAssertEqual(reopened.items.map(\.path), [moved.path, anchor.path])
@@ -209,16 +209,13 @@ final class BasketFeatureTests: XCTestCase {
         let other = root.appendingPathComponent("other.txt")
         let absent = root.appendingPathComponent("absent.txt")
         let directory = root.appendingPathComponent("directory", isDirectory: true)
-        let ownedDirectory = copies.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let ownedCopy = ownedDirectory.appendingPathComponent("owned.txt")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         // A byte-copy of the original: same name and contents, different file.
         let impostor = movedDir.appendingPathComponent("impostor.txt")
         try Data("original".utf8).write(to: original)
         try Data("other".utf8).write(to: other)
         try FileManager.default.createDirectory(at: movedDir, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: ownedDirectory, withIntermediateDirectories: true)
-        try Data("owned".utf8).write(to: ownedCopy)
         try Data("original".utf8).write(to: impostor)
         let defaults = TestDefaults.make().defaults
         let key = "basket.slot0.v1"
@@ -231,8 +228,24 @@ final class BasketFeatureTests: XCTestCase {
         store.prune()
         let before = store.items
 
-        for target in [absent, directory, other, ownedCopy, impostor] {
-            XCTAssertFalse(store.relink(id: pinnedID, to: target), "target must be rejected: \(target.path)")
+        // prune() sweeps unlisted files out of the copies folder, so the
+        // store-owned copy path is created only now, for the refusal check.
+        let ownedDirectory = copies.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let ownedCopy = ownedDirectory.appendingPathComponent("owned.txt")
+        try FileManager.default.createDirectory(at: ownedDirectory, withIntermediateDirectories: true)
+        try Data("owned".utf8).write(to: ownedCopy)
+
+        // Each refusal names its reason; the identity check runs before the
+        // duplicate check, so `other` and `impostor` report wrongFile.
+        let expected: [(URL, ShelfTrayStore.RelinkResult)] = [
+            (absent, .vanished),
+            (directory, .notAFile),
+            (other, .wrongFile),
+            (ownedCopy, .notAFile),
+            (impostor, .wrongFile),
+        ]
+        for (target, reason) in expected {
+            XCTAssertEqual(store.relink(id: pinnedID, to: target), reason, "target: \(target.path)")
             XCTAssertEqual(store.items, before)
         }
 
@@ -241,7 +254,7 @@ final class BasketFeatureTests: XCTestCase {
         XCTAssertEqual(reopened.items, before, "a rejected selection is never persisted")
 
         // The real moved file still relinks: identity matches across folders.
-        XCTAssertTrue(reopened.relink(id: pinnedID, to: moved))
+        XCTAssertEqual(reopened.relink(id: pinnedID, to: moved), .linked)
         XCTAssertEqual(reopened.items.first { $0.id == pinnedID }?.path, moved.path)
     }
 
@@ -276,7 +289,7 @@ final class BasketFeatureTests: XCTestCase {
         // A cancelled picker never reaches relink: the row is untouched.
         XCTAssertEqual(store.items, [item])
 
-        XCTAssertTrue(store.relink(id: item.id, to: moved))
+        XCTAssertEqual(store.relink(id: item.id, to: moved), .linked)
         XCTAssertEqual(store.items.first?.path, moved.path)
         XCTAssertNotNil(store.items.first?.fileID, "the identity is recorded for next time")
 
@@ -287,9 +300,107 @@ final class BasketFeatureTests: XCTestCase {
         try FileManager.default.moveItem(at: moved, to: root.appendingPathComponent("gone.txt"))
         store.prune()
         XCTAssertTrue(store.items[0].isMissing())
-        XCTAssertFalse(store.relink(id: item.id, to: other),
+        XCTAssertEqual(store.relink(id: item.id, to: other), .wrongFile,
                        "a different file is rejected once identity is known")
         XCTAssertTrue(store.items[0].isMissing(), "the row stays Missing for a retry or removal")
+    }
+
+    // MARK: - Locate File feedback flow
+
+    /// The tile's Locate File path with an injected picker: cancel is
+    /// silent, a wrong pick explains itself, and a wrong→correct retry
+    /// clears the error and restores the row.
+    func testLocateFileFlowCancelWrongThenCorrectRetry() throws {
+        let (root, copies) = try makeFolders()
+        let original = root.appendingPathComponent("flow.txt")
+        let movedDir = root.appendingPathComponent("Elsewhere", isDirectory: true)
+        let moved = movedDir.appendingPathComponent("flow.txt")
+        let wrong = root.appendingPathComponent("wrong.txt")
+        try Data("flow".utf8).write(to: original)
+        try Data("wrong".utf8).write(to: wrong)
+        try FileManager.default.createDirectory(at: movedDir, withIntermediateDirectories: true)
+        let defaults = TestDefaults.make().defaults
+        let key = "basket.slot0.v1"
+        let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                   key: key, copiesFolderName: "BasketCopies0")
+        store.add([original])
+        let item = try XCTUnwrap(store.items.first)
+        store.togglePin(id: item.id)
+        try FileManager.default.moveItem(at: original, to: moved)
+        store.prune()
+        let missing = try XCTUnwrap(store.items.first)
+        XCTAssertTrue(missing.isMissing())
+
+        // Cancel: silent, and the store is never touched.
+        var picks = 0
+        let cancelled = TrayRelinkFlow.run(item: missing, in: store) { _ in
+            picks += 1
+            return nil
+        }
+        XCTAssertEqual(cancelled, .silent)
+        XCTAssertEqual(picks, 1)
+        XCTAssertTrue(store.items[0].isMissing(), "cancel leaves the exact row alone")
+
+        // Wrong file: an actionable message, row preserved.
+        let refused = TrayRelinkFlow.run(item: missing, in: store) { _ in wrong }
+        guard case .message(let wrongText) = refused else {
+            return XCTFail("a wrong pick must explain itself, got \(refused)")
+        }
+        XCTAssertFalse(wrongText.isEmpty)
+        XCTAssertTrue(store.items[0].isMissing())
+        XCTAssertEqual(store.items[0].id, item.id)
+
+        // Retry with the real file: cleared, row relinked in place.
+        let linked = TrayRelinkFlow.run(item: missing, in: store) { _ in moved }
+        XCTAssertEqual(linked, .cleared)
+        XCTAssertEqual(store.items.first?.path, moved.path)
+        XCTAssertFalse(store.items[0].isMissing())
+        XCTAssertTrue(store.canRelink(store.items[0]) == false, "a linked row is no longer a relink candidate")
+    }
+
+    /// Vanished, directory and wrong-identity picks each get their own
+    /// message; every refusal preserves the missing row.
+    func testLocateFileFlowDistinctFailureMessages() throws {
+        let (root, copies) = try makeFolders()
+        let original = root.appendingPathComponent("distinct.txt")
+        let sibling = root.appendingPathComponent("sibling.txt")
+        let folder = root.appendingPathComponent("folder", isDirectory: true)
+        try Data("distinct".utf8).write(to: original)
+        try Data("sibling".utf8).write(to: sibling)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let defaults = TestDefaults.make().defaults
+        let key = "basket.slot0.v1"
+        let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                   key: key, copiesFolderName: "BasketCopies0")
+        store.add([original, sibling])
+        let pinnedID = try XCTUnwrap(store.items.first?.id)
+        store.togglePin(id: pinnedID)
+        // Move the pinned file out of the recorded parent.
+        let movedDir = root.appendingPathComponent("Elsewhere", isDirectory: true)
+        try FileManager.default.createDirectory(at: movedDir, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: original, to: movedDir.appendingPathComponent("distinct.txt"))
+        store.prune()
+        let missing = try XCTUnwrap(store.items.first { $0.id == pinnedID })
+
+        func message(for target: URL) -> String {
+            guard case .message(let text) = TrayRelinkFlow.run(item: missing, in: store, pick: { _ in target })
+            else { XCTFail("expected a message for \(target.path)"); return "" }
+            return text
+        }
+
+        // A pick that vanished between choosing and linking.
+        let stalePick = root.appendingPathComponent("picked-then-deleted.txt")
+        try Data("x".utf8).write(to: stalePick)
+        try FileManager.default.removeItem(at: stalePick)
+        XCTAssertFalse(message(for: stalePick).isEmpty)
+
+        // A directory is not a file.
+        XCTAssertFalse(message(for: folder).isEmpty)
+
+        // The sibling file is a different file: identity rejects it.
+        XCTAssertFalse(message(for: sibling).isEmpty)
+        XCTAssertTrue(store.items.contains { $0.id == pinnedID && $0.isMissing() },
+                      "every refusal preserves the missing row")
     }
 
     /// Relink is only for pinned direct references: unpinned missing rows
@@ -311,7 +422,7 @@ final class BasketFeatureTests: XCTestCase {
         try FileManager.default.removeItem(at: file)
         unpinned.prune()
         XCTAssertTrue(unpinned.items.isEmpty)
-        XCTAssertFalse(unpinned.relink(id: unpinnedID, to: target))
+        XCTAssertEqual(unpinned.relink(id: unpinnedID, to: target), .notEligible)
 
         // A pinned managed copy is not a direct reference either, even
         // while its recorded path is missing.

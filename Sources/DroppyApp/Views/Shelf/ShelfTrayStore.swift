@@ -371,41 +371,52 @@ final class ShelfTrayStore: ObservableObject {
         item.pinned && item.isDirectReference && item.isMissing(fileExists: fileExists)
     }
 
+    /// Why a Locate File pick was refused. The tile maps each case to
+    /// actionable localized feedback; the row itself is never touched.
+    enum RelinkResult: Equatable {
+        case linked
+        /// Not pinned, not a direct reference, or no longer missing.
+        case notEligible
+        /// The picked file vanished between picking and linking.
+        case vanished
+        /// A directory or a path inside the managed copies folder.
+        case notAFile
+        /// The recorded file identity does not match the pick.
+        case wrongFile
+        /// The path or identity is already held by another entry.
+        case alreadyInTray
+    }
+
     /// Repoints a missing pinned entry at a user-picked file, in place:
     /// id, pin, order, added date and folder membership are untouched and
-    /// nothing is copied, moved or deleted. Rejects vanished targets,
-    /// directories, paths inside the managed copies folder and any path or
-    /// identity another entry already holds, so a wrong pick can never
-    /// overwrite a different entry; the row simply stays Missing for a
-    /// retry or removal.
+    /// nothing is copied, moved or deleted.
     @discardableResult
-    func relink(id: UUID, to url: URL) -> Bool {
-        guard let index = items.firstIndex(where: { $0.id == id }), url.isFileURL else { return false }
+    func relink(id: UUID, to url: URL) -> RelinkResult {
+        guard let index = items.firstIndex(where: { $0.id == id }), url.isFileURL else { return .notEligible }
         let item = items[index]
-        guard canRelink(item) else { return false }
+        guard canRelink(item) else { return .notEligible }
         let target = url.standardizedFileURL
         let path = target.path
-        guard FileManager.default.fileExists(atPath: path),
-              !Self.isDirectory(target),
-              !isInsideCopiesFolder(target) else { return false }
+        guard FileManager.default.fileExists(atPath: path) else { return .vanished }
+        guard !Self.isDirectory(target), !isInsideCopiesFolder(target) else { return .notAFile }
         // A recorded identity must match: a Finder move keeps the file ID,
         // a different file does not. Entries saved before fileID existed
         // cannot be verified and take the user's explicit choice — every
         // other guard still applies, and the identity is filled in below.
         if let fileID = item.fileID, Self.fileIdentifier(for: target) != fileID {
             ValidationRecorder.event("tray-relink-rejected", fields: ["reason": "identity"])
-            return false
+            return .wrongFile
         }
         let duplicate = items.contains { other in
             guard other.id != item.id else { return false }
             return other.path == path || (other.source ?? other.path) == path
         }
-        guard !duplicate else { return false }
+        guard !duplicate else { return .alreadyInTray }
         items[index].path = path
         items[index].fileID = Self.fileIdentifier(for: target) ?? item.fileID
         ValidationRecorder.event("tray-relinked")
         save()
-        return true
+        return .linked
     }
 
     private func isInsideCopiesFolder(_ url: URL) -> Bool {
