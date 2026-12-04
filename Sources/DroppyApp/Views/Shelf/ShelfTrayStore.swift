@@ -30,10 +30,17 @@ final class ShelfTrayStore: ObservableObject {
         /// (`source` set) is managed by the store and never repointed.
         var isDirectReference: Bool { source == nil }
 
-        /// True while the recorded path does not resolve. Managed copies
-        /// count as missing too — they just are not relink candidates.
+        /// True while the recorded path does not resolve to *this* file.
+        /// Managed copies count as missing too — they just are not relink
+        /// candidates. A pinned direct reference with a recorded identity
+        /// is stricter: a different file now sitting at the old path is a
+        /// replacement, not this entry, so open/drag/Quick Look stay off
+        /// and Locate File is offered. Everything else keeps plain
+        /// path-existence semantics.
         func isMissing(fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> Bool {
-            !fileExists(path)
+            guard fileExists(path) else { return true }
+            guard pinned, isDirectReference, let fileID else { return false }
+            return ShelfTrayStore.fileIdentifier(for: url) != fileID
         }
 
         init(id: UUID = UUID(), path: String, added: Date = Date(), source: String? = nil, copyFailed: Bool = false,
@@ -435,7 +442,7 @@ final class ShelfTrayStore: ObservableObject {
     func massDragURLs(fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> [URL] {
         var seen = Set<String>()
         var urls: [URL] = []
-        for item in items where !item.copyFailed && fileExists(item.path) && seen.insert(item.path).inserted {
+        for item in items where !item.copyFailed && !item.isMissing(fileExists: fileExists) && seen.insert(item.path).inserted {
             urls.append(item.url)
         }
         return urls
@@ -615,10 +622,17 @@ final class ShelfTrayStore: ObservableObject {
         var occupied = Set(items.lazy.filter {
             FileManager.default.fileExists(atPath: $0.path)
         }.map(\.path))
-        for index in items.indices
-        where items[index].fileID != nil
-            && !FileManager.default.fileExists(atPath: items[index].path) {
-            guard let found = Self.relocatedPath(for: items[index], occupiedPaths: occupied) else { continue }
+        for index in items.indices where items[index].fileID != nil {
+            let item = items[index]
+            let pathGone = !FileManager.default.fileExists(atPath: item.path)
+            // Path replacement: the recorded path still resolves, but the
+            // occupant is not the recorded file. Only a pinned direct
+            // reference is verified this way; every other entry keeps the
+            // path-existence policy.
+            let replaced = !pathGone && item.pinned && item.isDirectReference
+                && Self.fileIdentifier(for: item.url) != item.fileID
+            guard pathGone || replaced else { continue }
+            guard let found = Self.relocatedPath(for: item, occupiedPaths: occupied) else { continue }
             occupied.remove(items[index].path)
             occupied.insert(found)
             items[index].path = found

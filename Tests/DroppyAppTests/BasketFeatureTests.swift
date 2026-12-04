@@ -436,6 +436,130 @@ final class BasketFeatureTests: XCTestCase {
         XCTAssertFalse(managedStore.canRelink(managed))
     }
 
+    // MARK: - Path replacement
+
+    /// The original moves away and a *different* file takes its old path.
+    /// Path existence alone would call the row healthy and hand the
+    /// impostor to open/drag; with a recorded identity the row reports
+    /// Missing, stays out of batch drags, refuses the impostor pick, and
+    /// Locate File reconnects the real file — which then opens its own
+    /// bytes after reopen.
+    func testPinnedFileReplacedAtOldPathIsMissingUntilRelinked() throws {
+        let (root, copies) = try makeFolders()
+        let original = root.appendingPathComponent("swap.txt")
+        let movedDir = root.appendingPathComponent("Elsewhere", isDirectory: true)
+        let moved = movedDir.appendingPathComponent("swap.txt")
+        try Data("real-bytes".utf8).write(to: original)
+        try FileManager.default.createDirectory(at: movedDir, withIntermediateDirectories: true)
+        let defaults = TestDefaults.make().defaults
+        let key = "basket.slot0.v1"
+        let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                   key: key, copiesFolderName: "BasketCopies0")
+        store.add([original])
+        let itemID = try XCTUnwrap(store.items.first?.id)
+        let added = try XCTUnwrap(store.items.first?.added)
+        store.togglePin(id: itemID)
+
+        // The original leaves, and an impostor with different bytes takes
+        // the recorded path before the next prune/reopen.
+        try FileManager.default.moveItem(at: original, to: moved)
+        try Data("impostor-bytes".utf8).write(to: original)
+        store.prune()
+
+        let reopened = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                      key: key, copiesFolderName: "BasketCopies0")
+        let row = try XCTUnwrap(reopened.items.first { $0.id == itemID },
+                                "the pinned row survives the replacement")
+        XCTAssertEqual(row.path, original.path, "the row keeps its recorded path until Locate File")
+        XCTAssertEqual(row.added, added)
+        XCTAssertTrue(row.pinned == true)
+        XCTAssertTrue(row.isMissing(), "a same-path impostor is not this file")
+        XCTAssertTrue(reopened.canRelink(row))
+        XCTAssertTrue(reopened.massDragURLs().isEmpty,
+                      "the impostor is never offered to a batch drag")
+
+        // Picking the impostor itself is refused with feedback; the row
+        // is byte-for-byte intact.
+        let before = reopened.items
+        guard case .message = TrayRelinkFlow.run(item: row, in: reopened, pick: { _ in original })
+        else { return XCTFail("the impostor pick must explain itself") }
+        XCTAssertEqual(reopened.items, before)
+
+        // The real file relinks; after reopen it opens its own bytes.
+        XCTAssertEqual(TrayRelinkFlow.run(item: row, in: reopened, pick: { _ in moved }), .cleared)
+        let relinked = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                      key: key, copiesFolderName: "BasketCopies0")
+        let linked = try XCTUnwrap(relinked.items.first { $0.id == itemID })
+        XCTAssertEqual(linked.path, moved.path)
+        XCTAssertEqual(try Data(contentsOf: linked.url), Data("real-bytes".utf8))
+        XCTAssertFalse(linked.isMissing())
+        XCTAssertEqual(try Data(contentsOf: original), Data("impostor-bytes".utf8),
+                       "the impostor file itself is never touched")
+        XCTAssertEqual(relinked.massDragURLs().map(\.path), [moved.path])
+    }
+
+    /// Same-directory auto-follow still works when an impostor sits on the
+    /// recorded path: the parent scan matches identity, so the renamed
+    /// original is claimed and the impostor is not.
+    func testPinnedFileRenamedInPlaceWithImpostorAtOldPathAutoFollows() throws {
+        let (root, copies) = try makeFolders()
+        let original = root.appendingPathComponent("keep.txt")
+        let renamed = root.appendingPathComponent("keep-renamed.txt")
+        try Data("real".utf8).write(to: original)
+        let defaults = TestDefaults.make().defaults
+        let key = "basket.slot0.v1"
+        let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                   key: key, copiesFolderName: "BasketCopies0")
+        store.add([original])
+        let itemID = try XCTUnwrap(store.items.first?.id)
+        store.togglePin(id: itemID)
+
+        try FileManager.default.moveItem(at: original, to: renamed)
+        try Data("impostor".utf8).write(to: original)
+        store.prune()
+
+        let row = try XCTUnwrap(store.items.first { $0.id == itemID })
+        XCTAssertEqual(row.path, renamed.path, "identity finds the rename beside the impostor")
+        XCTAssertFalse(row.isMissing())
+        XCTAssertEqual(try Data(contentsOf: row.url), Data("real".utf8))
+    }
+
+    /// The stricter check is scoped to pinned direct references with a
+    /// recorded identity: unpinned and legacy entries keep plain
+    /// path-existence semantics.
+    func testPathReplacementCheckIsScopedToPinnedIdentifiedEntries() throws {
+        let (root, copies) = try makeFolders()
+        let pinnedFile = root.appendingPathComponent("pinned.txt")
+        let looseFile = root.appendingPathComponent("loose.txt")
+        try Data("pinned".utf8).write(to: pinnedFile)
+        try Data("loose".utf8).write(to: looseFile)
+        let defaults = TestDefaults.make().defaults
+        let key = "basket.slot0.v1"
+        let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                   key: key, copiesFolderName: "BasketCopies0")
+        store.add([pinnedFile, looseFile])
+        let pinnedID = try XCTUnwrap(store.items.first?.id)
+        store.togglePin(id: pinnedID)
+
+        // Move both originals away and replace both paths.
+        let away = root.appendingPathComponent("Away", isDirectory: true)
+        try FileManager.default.createDirectory(at: away, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: pinnedFile, to: away.appendingPathComponent("pinned.txt"))
+        try FileManager.default.moveItem(at: looseFile, to: away.appendingPathComponent("loose.txt"))
+        try Data("new".utf8).write(to: pinnedFile)
+        try Data("new".utf8).write(to: looseFile)
+        store.prune()
+
+        let pinned = try XCTUnwrap(store.items.first { $0.id == pinnedID })
+        let loose = try XCTUnwrap(store.items.first { $0.id != pinnedID })
+        XCTAssertTrue(pinned.isMissing(), "the pinned row is verified by identity")
+        XCTAssertFalse(loose.isMissing(), "an unpinned row keeps path-existence semantics")
+
+        // A legacy row (no recorded identity) is likewise unchanged.
+        let legacy = ShelfTrayStore.Item(path: looseFile.path)
+        XCTAssertFalse(legacy.isMissing())
+    }
+
     // MARK: - Helpers
 
     private func makeFolders() throws -> (URL, URL) {
