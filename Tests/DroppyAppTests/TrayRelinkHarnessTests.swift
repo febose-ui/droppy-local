@@ -21,6 +21,11 @@ import XCTest
 @MainActor
 final class TrayRelinkHarnessTests: XCTestCase {
 
+    override func tearDown() {
+        TestDefaults.removeAll()
+        super.tearDown()
+    }
+
     /// The scripted end-to-end scenario through the injectable picker:
     /// two pinned files with distinct bytes, the first moved away, then
     /// (1) a pick of the already-pinned second file is refused with both
@@ -223,9 +228,9 @@ final class TrayRelinkHarnessTests: XCTestCase {
     /// The share boundary: state is constructed while the pinned file is
     /// valid, then the file moves and its old path is replaced before the
     /// share action is invoked. The injected presentation must receive
-    /// exactly the current verified URL — the live path for healthy and
-    /// relinked rows — and never the stale/replaced one. Quick Look,
-    /// Share with Droppy and drag previews share the same resolver.
+    /// exactly the current verified URL — once — for healthy and relinked
+    /// rows, and never the stale/replaced one. Quick Look, Share with
+    /// Droppy and drag previews share the same resolver.
     func testSharePresentationReceivesOnlyVerifiedURL() throws {
         let (root, copies) = try makeFolders()
         let original = root.appendingPathComponent("share.txt")
@@ -234,27 +239,30 @@ final class TrayRelinkHarnessTests: XCTestCase {
         try Data("share-bytes".utf8).write(to: original)
         try FileManager.default.createDirectory(at: movedDir, withIntermediateDirectories: true)
 
-        let (_, defaults) = TestDefaults.make("DroppyHarnessShare.\(UUID().uuidString)")
-        let key = "basket.slot0.v1"
-        let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
-                                   key: key, copiesFolderName: "BasketCopies0")
+        let store = makeStore(copies, "DroppyHarnessShare")
         store.add([original])
         let itemID = try XCTUnwrap(store.items.first?.id)
         store.togglePin(id: itemID)
         // The rendered snapshot the menu was built from.
         let rendered = try XCTUnwrap(store.items.first)
-        let anchor = NSView()
+        let (window, anchor) = offscreenAnchor(for: itemID)
+        defer { window.close() }
         var presented: [URL] = []
+        let capture: (URL, NSView) -> Void = { url, view in
+            XCTAssertTrue(view === anchor, "presents only from this row's own surface")
+            presented.append(url)
+        }
 
-        // Healthy: the picker receives the verified URL.
-        TrayShare.share(item: rendered, in: store, anchor: anchor) { url, _ in presented.append(url) }
+        // Healthy: the picker receives the verified URL, once.
+        XCTAssertEqual(TrayShare.share(item: rendered, in: store, anchor: anchor, present: capture), .presented)
         XCTAssertEqual(presented.map(\.path), [original.path])
 
         // Move the file away and replace the old path with different
         // bytes — the rendered item still points at the old path.
         try FileManager.default.moveItem(at: original, to: moved)
         try Data("impostor".utf8).write(to: original)
-        TrayShare.share(item: rendered, in: store, anchor: anchor) { url, _ in presented.append(url) }
+        let outcome = TrayShare.share(item: rendered, in: store, anchor: anchor, present: capture)
+        XCTAssertEqual(outcome, .blocked(.missing(canRelink: true)))
         XCTAssertEqual(presented.map(\.path), [original.path],
                        "a stale/replaced path is never presented")
         XCTAssertNil(TrayShare.verifiedURL(for: rendered, in: store),
@@ -264,14 +272,179 @@ final class TrayRelinkHarnessTests: XCTestCase {
         // though the rendered snapshot still holds the old one.
         let row = try XCTUnwrap(store.items.first { $0.id == itemID })
         XCTAssertEqual(TrayRelinkFlow.run(item: row, in: store, pick: { _ in moved }), .cleared)
-        TrayShare.share(item: rendered, in: store, anchor: anchor) { url, _ in presented.append(url) }
+        XCTAssertEqual(TrayShare.share(item: rendered, in: store, anchor: anchor, present: capture), .presented)
         XCTAssertEqual(presented.map(\.path), [original.path, moved.path],
-                       "a relinked row shares its current verified path")
+                       "a relinked row shares its current verified path, once")
 
         // Row removed entirely: nothing is presented.
         store.remove(try XCTUnwrap(store.items.first))
-        TrayShare.share(item: rendered, in: store, anchor: anchor) { url, _ in presented.append(url) }
+        XCTAssertEqual(TrayShare.share(item: rendered, in: store, anchor: anchor, present: capture),
+                       .blocked(.removed))
         XCTAssertEqual(presented.count, 2)
+    }
+
+    /// The menu opens while the pinned file is healthy; Finder then moves it
+    /// before Share is chosen. Share must say why (Locate File) instead of
+    /// doing nothing, keep the pin and row exactly as they were, and never
+    /// present. Detached, hidden and unrelated anchors present nothing and
+    /// have no visible surface for feedback. Neighbours: Quick Look and
+    /// drag resolve the same way, and recover after a relink.
+    func testBlockedShareExplainsAndNeverPresents() throws {
+        let (root, copies) = try makeFolders()
+        let original = root.appendingPathComponent("blocked.txt")
+        let loose = root.appendingPathComponent("loose.txt")
+        let movedDir = root.appendingPathComponent("Elsewhere", isDirectory: true)
+        let moved = movedDir.appendingPathComponent("blocked.txt")
+        try Data("blocked-bytes".utf8).write(to: original)
+        try Data("loose-bytes".utf8).write(to: loose)
+        try FileManager.default.createDirectory(at: movedDir, withIntermediateDirectories: true)
+
+        let store = makeStore(copies, "DroppyHarnessBlocked")
+        store.add([original, loose])
+        let pinnedID = try XCTUnwrap(store.items.first { $0.path == original.path }?.id)
+        let looseID = try XCTUnwrap(store.items.first { $0.path == loose.path }?.id)
+        store.togglePin(id: pinnedID)
+        let menuSnapshot = try XCTUnwrap(store.items.first { $0.id == pinnedID })
+        let looseSnapshot = try XCTUnwrap(store.items.first { $0.id == looseID })
+        let (window, anchor) = offscreenAnchor(for: pinnedID)
+        defer { window.close() }
+        var presented: [URL] = []
+        let capture: (URL, NSView) -> Void = { url, _ in presented.append(url) }
+
+        // The tile's own drag surface, armed exactly like TrayFileTile.
+        anchor.url = original
+        anchor.fileAvailable = true
+        anchor.urlProvider = { TrayShare.verifiedURL(for: menuSnapshot, in: store).map { [$0] } ?? [] }
+        XCTAssertEqual(anchor.actionURLs().map(\.path), [original.path])
+
+        // Moved after the menu opened (no impostor this time).
+        try FileManager.default.moveItem(at: original, to: moved)
+        let before = store.items
+        let outcome = TrayShare.share(item: menuSnapshot, in: store, anchor: anchor, present: capture)
+        XCTAssertEqual(outcome, .blocked(.missing(canRelink: true)))
+        XCTAssertEqual(outcome.feedback, L10n.s("This file is missing. Choose Locate File… from the menu."))
+        XCTAssertTrue(TrayShare.canShowFeedback(on: anchor), "the tile is on screen, so feedback shows")
+        XCTAssertTrue(presented.isEmpty)
+        XCTAssertEqual(store.items, before, "share never touches the row")
+        XCTAssertEqual(store.items.first { $0.id == pinnedID }?.pinned, true, "the pin stays")
+        XCTAssertTrue(store.canRelink(try XCTUnwrap(store.items.first { $0.id == pinnedID })),
+                      "Locate File remains the recovery")
+        // Neighbours resolve the same way: no Quick Look URL, no drag.
+        XCTAssertEqual(TrayShare.resolve(menuSnapshot, in: store), .failure(.missing(canRelink: true)))
+        XCTAssertEqual(anchor.actionURLs(), [])
+
+        // An unpinned missing row has no Locate File: a plain message.
+        let (looseWindow, looseAnchor) = offscreenAnchor(for: looseID)
+        defer { looseWindow.close() }
+        try FileManager.default.removeItem(at: loose)
+        let looseOutcome = TrayShare.share(item: looseSnapshot, in: store, anchor: looseAnchor, present: capture)
+        XCTAssertEqual(looseOutcome, .blocked(.missing(canRelink: false)))
+        XCTAssertEqual(looseOutcome.feedback, L10n.s("This file is no longer available."))
+
+        // Relink, then check every anchor failure with a healthy file.
+        let row = try XCTUnwrap(store.items.first { $0.id == pinnedID })
+        XCTAssertEqual(TrayRelinkFlow.run(item: row, in: store, pick: { _ in moved }), .cleared)
+
+        let detached = TrayDragSource.SourceView()
+        detached.representedItemID = pinnedID
+        XCTAssertEqual(TrayShare.share(item: menuSnapshot, in: store, anchor: detached, present: capture),
+                       .blocked(.anchorUnavailable))
+        XCTAssertEqual(TrayShare.share(item: menuSnapshot, in: store, anchor: nil, present: capture),
+                       .blocked(.anchorUnavailable), "the weak anchor box already emptied")
+        XCTAssertFalse(TrayShare.canShowFeedback(on: detached), "no visible surface for feedback")
+
+        // Another row's surface, on screen: never borrowed.
+        XCTAssertEqual(TrayShare.share(item: menuSnapshot, in: store, anchor: looseAnchor, present: capture),
+                       .blocked(.anchorUnavailable))
+
+        // The tile's window was hidden (island collapsed) after the menu opened.
+        window.orderOut(nil)
+        XCTAssertEqual(TrayShare.share(item: menuSnapshot, in: store, anchor: anchor, present: capture),
+                       .blocked(.anchorUnavailable))
+        XCTAssertFalse(TrayShare.canShowFeedback(on: anchor))
+        window.orderFrontRegardless()
+
+        // Removed from its window (tile unmounted).
+        let unmounted = anchor.superview
+        anchor.removeFromSuperview()
+        XCTAssertEqual(TrayShare.share(item: menuSnapshot, in: store, anchor: anchor, present: capture),
+                       .blocked(.anchorUnavailable))
+        XCTAssertTrue(presented.isEmpty, "no blocked case presents anything")
+        unmounted?.addSubview(anchor)
+
+        // Back on screen and relinked: exactly one presentation of the
+        // moved path; Quick Look and drag get the same path.
+        XCTAssertEqual(TrayShare.share(item: menuSnapshot, in: store, anchor: anchor, present: capture), .presented)
+        XCTAssertEqual(presented.map(\.path), [moved.path])
+        XCTAssertEqual(TrayShare.verifiedURL(for: menuSnapshot, in: store)?.path, moved.path)
+        XCTAssertEqual(anchor.actionURLs().map(\.path), [moved.path])
+        XCTAssertEqual(store.items.first { $0.id == pinnedID }?.pinned, true)
+    }
+
+    /// Opt-in smoke for the real `NSSharingServicePicker`: shows it from an
+    /// invisible off-screen window, waits until AppKit asks for services
+    /// (the picker opened), then closes it. Nothing is shared. Run with:
+    ///
+    ///     DROPPY_LIVE_SHARE=1 swift test --filter TrayRelinkHarnessTests/testLiveSharePickerOpensAndCloses
+    func testLiveSharePickerOpensAndCloses() throws {
+        guard ProcessInfo.processInfo.environment["DROPPY_LIVE_SHARE"] == "1" else {
+            throw XCTSkip("native share picker smoke; set DROPPY_LIVE_SHARE=1")
+        }
+        let (root, copies) = try makeFolders()
+        let file = root.appendingPathComponent("smoke.txt")
+        try Data("smoke".utf8).write(to: file)
+        let store = makeStore(copies, "DroppyHarnessSmoke")
+        store.add([file])
+        let item = try XCTUnwrap(store.items.first)
+        let (window, anchor) = offscreenAnchor(for: item.id)
+        defer { window.close() }
+
+        final class Probe: NSObject, NSSharingServicePickerDelegate {
+            var asked = false
+            func sharingServicePicker(_ picker: NSSharingServicePicker, sharingServicesForItems items: [Any],
+                                      proposedSharingServices proposed: [NSSharingService]) -> [NSSharingService] {
+                asked = true
+                return proposed
+            }
+            func sharingServicePicker(_ picker: NSSharingServicePicker, didChoose service: NSSharingService?) {}
+        }
+        let probe = Probe()
+        var picker: NSSharingServicePicker?
+        let outcome = TrayShare.share(item: item, in: store, anchor: anchor) { url, view in
+            let p = NSSharingServicePicker(items: [url])
+            p.delegate = probe
+            picker = p
+            let close = Timer(timeInterval: 1.0, repeats: false) { _ in p.close() }
+            RunLoop.main.add(close, forMode: .common)
+            p.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
+        }
+        XCTAssertEqual(outcome, .presented)
+        RunLoop.main.run(until: Date().addingTimeInterval(2))
+        picker?.close()
+        print("live share smoke: picker asked for services = \(probe.asked)")
+        XCTAssertTrue(probe.asked, "the native picker opened")
+    }
+
+    private func makeStore(_ copies: URL, _ domain: String) -> ShelfTrayStore {
+        let (_, defaults) = TestDefaults.make("\(domain).\(UUID().uuidString)")
+        return ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                              key: "basket.slot0.v1", copiesFolderName: "BasketCopies0")
+    }
+
+    /// A real, ordered-in window far off screen, fully transparent and
+    /// ignoring the mouse: anchor visibility checks run for real while
+    /// nothing appears or takes input.
+    private func offscreenAnchor(for id: UUID) -> (NSWindow, TrayDragSource.SourceView) {
+        let window = NSWindow(contentRect: NSRect(x: -30000, y: -30000, width: 80, height: 80),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        let view = TrayDragSource.SourceView(frame: NSRect(x: 0, y: 0, width: 72, height: 78))
+        view.representedItemID = id
+        window.contentView?.addSubview(view)
+        window.orderFrontRegardless()
+        return (window, view)
     }
 
     private func makeFolders() throws -> (URL, URL) {

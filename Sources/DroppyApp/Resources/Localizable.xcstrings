@@ -25906,6 +25906,57 @@
         }
       }
     },
+    "This file is no longer available.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file is no longer available."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este ficheiro já não está disponível."
+          }
+        }
+      }
+    },
+    "This file was removed from the Basket.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file was removed from the Basket."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este ficheiro foi removido do Basket."
+          }
+        }
+      }
+    },
+    "Couldn't open Share here. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't open Share here. Try again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível abrir Partilhar aqui. Tente novamente."
+          }
+        }
+      }
+    },
     "That isn't the missing file. Try the original again.": {
       "extractionState": "manual",
       "localizations": {

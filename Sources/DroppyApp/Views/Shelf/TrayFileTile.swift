@@ -7,8 +7,9 @@ struct TrayFileTile: View {
     let item: ShelfTrayStore.Item
     @ObservedObject var tray: ShelfTrayStore
     @State private var hovering = false
-    /// Actionable feedback from the last Locate File attempt; the entry
-    /// stays Missing underneath so the same button retries or Remove goes.
+    /// Actionable feedback from the last Locate File attempt or a blocked
+    /// Share/Quick Look; the entry stays Missing underneath so Locate File
+    /// retries or Remove goes.
     @State private var locateError: String?
     /// The tile's drag surface, captured once so the share picker can
     /// anchor to it.
@@ -63,7 +64,7 @@ struct TrayFileTile: View {
             urlProvider: {
                 TrayShare.verifiedURL(for: item, in: tray).map { [$0] } ?? []
             },
-            onSourceView: { sourceBox.view = $0 }) {
+            onSourceView: { sourceBox.view = $0 }, itemID: item.id) {
                 if SettingsKey.bool(SettingsKey.autoRemove, default: false) { tray.removeAfterDrag(item) }
             }
         }
@@ -121,7 +122,7 @@ struct TrayFileTile: View {
             }
             Divider()
             Button(L10n.s("Quick Look")) {
-                guard let url = TrayShare.verifiedURL(for: item, in: tray) else { return }
+                guard let url = verifiedOrExplain() else { return }
                 FilePreviewWindow.shared.show(url)
             }
                 .disabled(gone)
@@ -132,7 +133,7 @@ struct TrayFileTile: View {
             }
                 .disabled(gone)
             Button(L10n.s("Share with Droppy…")) {
-                guard let url = TrayShare.verifiedURL(for: item, in: tray) else { return }
+                guard let url = verifiedOrExplain() else { return }
                 SharePanelController.shared.show(urls: [url])
             }
                 .disabled(gone)
@@ -152,10 +153,25 @@ struct TrayFileTile: View {
     }
 
     /// System share through the standard picker, resolved and verified at
-    /// tap time and anchored to this tile's drag surface.
+    /// tap time and anchored to this tile's drag surface. A blocked share (file moved since the menu opened, row gone, anchor
+    /// detached) explains itself on the tile — only while the tile is on
+    /// screen to show it — and never touches the row or its pin.
     private func shareSystem() {
-        guard let anchor = sourceBox.view else { return }
-        TrayShare.share(item: item, in: tray, anchor: anchor)
+        show(TrayShare.share(item: item, in: tray, anchor: sourceBox.view).feedback)
+    }
+
+    /// The live verified URL for Quick Look / Share with Droppy, or nil
+    /// after explaining on the tile why nothing opened.
+    private func verifiedOrExplain() -> URL? {
+        switch TrayShare.resolve(item, in: tray) {
+        case .success(let url): return url
+        case .failure(let reason): show(TrayShare.feedback(for: reason)); return nil
+        }
+    }
+
+    private func show(_ feedback: String?) {
+        guard let feedback, TrayShare.canShowFeedback(on: sourceBox.view) else { return }
+        locateError = feedback
     }
 
     /// One Locate File attempt through the injectable flow: cancel is
@@ -195,6 +211,9 @@ struct TrayDragSource: NSViewRepresentable {
     /// Called once with the backing view so transient UI (the share
     /// picker) can anchor to the tile itself.
     var onSourceView: ((SourceView) -> Void)? = nil
+    /// The tray row this surface acts for, so transient UI never anchors
+    /// to a view armed for a different row.
+    var itemID: UUID? = nil
     let onDelivered: () -> Void
 
     /// A stable box the tile keeps in @State: the representable fires
@@ -206,6 +225,7 @@ struct TrayDragSource: NSViewRepresentable {
 
     func makeNSView(context: Context) -> SourceView {
         let view = SourceView()
+        view.representedItemID = itemID
         onSourceView?(view)
         return view
     }
@@ -216,6 +236,7 @@ struct TrayDragSource: NSViewRepresentable {
         view.onClick = onClick
         view.fileAvailable = fileAvailable
         view.urlProvider = urlProvider
+        view.representedItemID = itemID
         view.setAccessibilityRole(.button)
         if additionalURLs.isEmpty {
             view.setAccessibilityLabel(fileAvailable
@@ -237,6 +258,7 @@ struct TrayDragSource: NSViewRepresentable {
         var onClick: (() -> Void)?
         var fileAvailable = true
         var urlProvider: (() -> [URL])?
+        var representedItemID: UUID?
         var onDelivered: (() -> Void)?
         var onDragEnded: ((NSDragOperation) -> Void)?
         private var mouseDown: NSEvent?
