@@ -17,6 +17,8 @@ enum ClipShare {
         case removed
         /// The card's anchor is gone, hidden, or belongs to another clip.
         case anchorUnavailable
+        /// The clip's files verified, but the OS refused the AirDrop handoff.
+        case nearbyUnavailable
     }
 
     enum Outcome: Equatable {
@@ -53,16 +55,39 @@ enum ClipShare {
         picker.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
     }
 
-    /// The existing Clips message for a blocked file action.
-    static func announce(_ reason: Blocked) {
+    /// Nearby share (AirDrop): looks the clip up by id, verifies every file's
+    /// identity live on disk (all-or-none for groups), and hands off to AirDrop.
+    /// Returns `.blocked(.nearbyUnavailable)` when the files are valid but the
+    /// OS refuses AirDrop, so the caller can show actionable feedback without
+    /// marking the clip Missing or claiming transfer success on handoff.
+    @discardableResult
+    static func shareNearby(
+        _ menuItem: ClipboardItem,
+        in clipboard: ClipboardService,
+        perform: @MainActor ([URL]) -> Bool = { NearbyShare.share($0) }
+    ) -> Outcome {
+        switch resolve(menuItem, in: clipboard) {
+        case .failure(let reason): return .blocked(reason)
+        case .success(let urls): return perform(urls) ? .presented : .blocked(.nearbyUnavailable)
+        }
+    }
+
+    /// The Clips message for a blocked file action.
+    static func feedback(for reason: Blocked) -> (title: String, symbol: String, tint: String) {
         switch reason {
         case .missing, .removed:
-            LiveActivityCenter.shared.announce(L10n.s("A file is missing. Check its location in Finder."),
-                                               symbol: "doc.badge.ellipsis", tint: "#FF9F0A")
+            return (L10n.s("A file is missing. Check its location in Finder."), "doc.badge.ellipsis", "#FF9F0A")
         case .anchorUnavailable:
-            LiveActivityCenter.shared.announce(L10n.s("Couldn't open Share here. Try again."),
-                                               symbol: "square.and.arrow.up", tint: "#FF9F0A")
+            return (L10n.s("Couldn't open Share here. Try again."), "square.and.arrow.up", "#FF9F0A")
+        case .nearbyUnavailable:
+            return (L10n.s("AirDrop isn't available right now. Check Wi-Fi and Bluetooth, then try again."),
+                    "wifi.exclamationmark", "#FF9F0A")
         }
+    }
+
+    static func announce(_ reason: Blocked) {
+        let msg = feedback(for: reason)
+        LiveActivityCenter.shared.announce(msg.title, symbol: msg.symbol, tint: msg.tint)
     }
 
     /// In a visible window, not hidden, and armed for this clip.

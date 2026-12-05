@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 @testable import DroppyApp
 
@@ -124,6 +125,146 @@ final class ClipShareTests: XCTestCase {
         XCTAssertTrue(anchors.view(for: fx.item.id) === view)
         view.clipID = UUID()   // the view was reused for another clip
         XCTAssertNil(anchors.view(for: fx.item.id))
+    }
+
+    // MARK: - Nearby share refusal, retry, and replaced-group gating
+
+    /// Reproduces the silent-discard bug (red before the fix) and verifies
+    /// actionable refusal feedback, retry once available, no false Missing
+    /// badge, and no false success claim after handoff.
+    func testNearbyShareRefusalShowsActionableFeedbackPreservesRetryAndNeverMarksFileMissing() async throws {
+        let fx = try await fixture(["report.txt"])
+        let availability = ClipAvailabilityStore(
+            probe: fx.service.fileProbe,
+            ttl: 300,
+            currentItems: { [weak service = fx.service] in service?.items ?? [] }
+        )
+        XCTAssertTrue(availability.scheduleCheckIfNeeded(for: fx.item))
+        for _ in 0..<200 where availability.status(for: fx.item) != .available {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(availability.status(for: fx.item), .available)
+
+        var passiveChecks = 0
+        var allowShare = false
+        var shareCalls: [[URL]] = []
+        let nearby = ClipNearbyCapability(
+            check: {
+                passiveChecks += 1
+                return true
+            },
+            perform: { urls in
+                shareCalls.append(urls)
+                return allowShare
+            }
+        )
+        var announcements: [(title: String, symbol: String, tint: String)] = []
+        let view = IslandClipboardView(
+            clipboard: fx.service,
+            island: IslandState(),
+            availability: availability,
+            nearbyCapability: nearby,
+            layoutOverride: "New clipboard",
+            showSourceOverride: false,
+            announceFeedback: { announcements.append(($0, $1, $2)) }
+        )
+        let hosting = NSHostingView(rootView: view.padding(18).environment(\.colorScheme, .dark))
+        let size = CGSize(width: 460, height: IslandPageMetrics.totalHeight + 36)
+        hosting.frame = NSRect(origin: .zero, size: size)
+        let hostWindow = NSWindow(
+            contentRect: NSRect(x: -30000, y: -30000, width: size.width, height: size.height),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        hostWindow.isReleasedWhenClosed = false
+        hostWindow.alphaValue = 0
+        hostWindow.ignoresMouseEvents = true
+        hostWindow.contentView = hosting
+        hostWindow.orderFrontRegardless()
+        windows.append(hostWindow)
+        hosting.layoutSubtreeIfNeeded()
+        hostWindow.displayIfNeeded()
+
+        XCTAssertEqual(passiveChecks, 1, "passive capability checked once with zero URLs")
+        XCTAssertEqual(shareCalls, [], "render never invokes NearbyShare.share")
+
+        // 1. OS refuses AirDrop handoff for a valid, verified file.
+        view.performNearbyShare(fx.item)
+        XCTAssertEqual(shareCalls, [fx.files], "verified file was handed to the share bridge once")
+        XCTAssertEqual(announcements.count, 1, "refusal must show specific in-app feedback instead of silently doing nothing")
+        let refusalTitle = announcements.first?.title ?? ""
+        XCTAssertNotEqual(refusalTitle, L10n.s("A file is missing. Check its location in Finder."),
+                          "AirDrop refusal feedback must be distinct from missing/replaced file feedback")
+        XCTAssertTrue(refusalTitle.localizedCaseInsensitiveContains("AirDrop"),
+                      "refusal feedback should specifically name AirDrop")
+        XCTAssertEqual(availability.status(for: fx.item), .available,
+                       "AirDrop refusal must never mark a valid file Missing")
+        XCTAssertTrue(nearby.isAvailable, "menu action stays retryable after a transient OS refusal")
+        XCTAssertEqual(fx.board.string(forType: .string), "keep fixture", "clipboard untouched")
+
+        // 2. Retry once AirDrop becomes available again: accepted, no false success claim.
+        allowShare = true
+        view.performNearbyShare(fx.item)
+        XCTAssertEqual(shareCalls, [fx.files, fx.files], "retry hands the freshly verified file to AirDrop")
+        XCTAssertEqual(announcements.count, 1, "accepting handoff must not emit a fake transfer-success announcement")
+        XCTAssertEqual(availability.status(for: fx.item), .available)
+
+        // Direct ClipShare.shareNearby outcomes distinguish OS refusal from missing/removed.
+        XCTAssertEqual(ClipShare.shareNearby(fx.item, in: fx.service, perform: { _ in false }),
+                       .blocked(.nearbyUnavailable))
+        XCTAssertEqual(ClipShare.shareNearby(fx.item, in: fx.service, perform: { _ in true }),
+                       .presented)
+    }
+
+    /// Fresh per-file identity check & all-or-none group behavior run ahead of
+    /// any AirDrop share call, even when passive availability was cached `.available`.
+    func testNearbyShareRefusesReplacedGroupAndRemovedClipBeforeCallingAirDropBridge() async throws {
+        let fx = try await fixture(["a.txt", "b.txt", "c.txt"])
+        let availability = ClipAvailabilityStore(
+            probe: fx.service.fileProbe,
+            ttl: 300,
+            currentItems: { [weak service = fx.service] in service?.items ?? [] }
+        )
+        XCTAssertTrue(availability.scheduleCheckIfNeeded(for: fx.item))
+        for _ in 0..<200 where availability.status(for: fx.item) != .available {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(availability.status(for: fx.item), .available)
+
+        var shareCalls: [[URL]] = []
+        let nearby = ClipNearbyCapability(
+            check: { true },
+            perform: { urls in
+                shareCalls.append(urls)
+                return true
+            }
+        )
+        var announcements: [String] = []
+        let view = IslandClipboardView(
+            clipboard: fx.service,
+            island: IslandState(),
+            availability: availability,
+            nearbyCapability: nearby,
+            layoutOverride: "New clipboard",
+            showSourceOverride: false,
+            announceFeedback: { title, _, _ in announcements.append(title) }
+        )
+
+        // Replace one member of the group while passive cache still reports `.available`.
+        try replace(fx.files[1], in: fx.dir)
+        XCTAssertEqual(availability.status(for: fx.item), .available, "precondition: stale cached .available")
+
+        view.performNearbyShare(fx.item)
+        XCTAssertEqual(shareCalls, [], "all-or-none group identity check blocks AirDrop before any share call")
+        XCTAssertEqual(announcements, [L10n.s("A file is missing. Check its location in Finder.")])
+        XCTAssertEqual(availability.status(for: fx.item), .missing, "verified missing failure updates passive badge")
+        XCTAssertEqual(fx.board.string(forType: .string), "keep fixture")
+
+        // Removed clip is also refused before any AirDrop call.
+        fx.service.removeItem(fx.item)
+        view.performNearbyShare(fx.item)
+        XCTAssertEqual(shareCalls, [], "removed clip never reaches AirDrop")
+        XCTAssertEqual(announcements.count, 2)
+        XCTAssertEqual(announcements.last, L10n.s("A file is missing. Check its location in Finder."))
     }
 
     // MARK: - Live picker (opt-in)

@@ -17,6 +17,8 @@ struct IslandClipboardView: View {
     /// Test-only override for the Source app icon setting so tests never touch
     /// `UserDefaults.droppy`.
     var showSourceOverride: Bool?
+    /// Injectable announcement sink (defaults to `LiveActivityCenter.shared.announce`).
+    var announceFeedback: (@MainActor (String, String, String) -> Void)?
 
     @State private var copiedID: UUID?
     /// Card views Share… anchors to, found again by clip id when chosen.
@@ -40,7 +42,7 @@ struct IslandClipboardView: View {
 
     private static let tint = Color(hex: 0x06B6D4)
 
-    init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil, saveToNotes: ((ClipboardItem) -> Void)? = nil, availability: ClipAvailabilityStore? = nil, sourceIcons: ClipSourceIconCache? = nil, nearbyCapability: ClipNearbyCapability? = nil, layoutOverride: String? = nil, showSourceOverride: Bool? = nil) {
+    init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil, saveToNotes: ((ClipboardItem) -> Void)? = nil, availability: ClipAvailabilityStore? = nil, sourceIcons: ClipSourceIconCache? = nil, nearbyCapability: ClipNearbyCapability? = nil, layoutOverride: String? = nil, showSourceOverride: Bool? = nil, announceFeedback: (@MainActor (String, String, String) -> Void)? = nil) {
         _clipboard = ObservedObject(wrappedValue: clipboard)
         _availability = StateObject(wrappedValue: availability ?? ClipAvailabilityStore(
             probe: clipboard.fileProbe,
@@ -53,6 +55,7 @@ struct IslandClipboardView: View {
         self.saveToNotes = saveToNotes
         self.layoutOverride = layoutOverride
         self.showSourceOverride = showSourceOverride
+        self.announceFeedback = announceFeedback
     }
 
     var body: some View {
@@ -472,7 +475,7 @@ struct IslandClipboardView: View {
             Button { share(item) } label: { Label(L10n.s("Share…"), systemImage: "square.and.arrow.up") }
             Button(L10n.s("Share with Droppy…")) { withVerifiedFiles(item) { SharePanelController.shared.show(urls: $0) } }
             if !urls.isEmpty, nearbyCapability.isAvailable {
-                Button(L10n.s("Nearby share")) { withVerifiedFiles(item) { _ = NearbyShare.share($0) } }
+                Button(L10n.s("Nearby share")) { performNearbyShare(item) }
             }
             Divider()
         }
@@ -648,6 +651,31 @@ struct IslandClipboardView: View {
             if reason == .missing, let live = clipboard.items.first(where: { $0.id == item.id }) {
                 availability.markMissingIfCurrent(live)
             }
+            emitFeedback(reason)
+        }
+    }
+
+    /// Nearby share menu action: verifies every file live on disk first, hands
+    /// off to AirDrop, and surfaces actionable feedback if the OS refuses
+    /// without marking a valid clip Missing or claiming transfer success.
+    func performNearbyShare(_ item: ClipboardItem) {
+        switch ClipShare.shareNearby(item, in: clipboard, perform: { nearbyCapability.share($0) }) {
+        case .presented:
+            // OS accepted the handoff; do not claim transfer success.
+            break
+        case .blocked(let reason):
+            if reason == .missing, let live = clipboard.items.first(where: { $0.id == item.id }) {
+                availability.markMissingIfCurrent(live)
+            }
+            emitFeedback(reason)
+        }
+    }
+
+    private func emitFeedback(_ reason: ClipShare.Blocked) {
+        if let announceFeedback {
+            let msg = ClipShare.feedback(for: reason)
+            announceFeedback(msg.title, msg.symbol, msg.tint)
+        } else {
             ClipShare.announce(reason)
         }
     }
@@ -659,7 +687,7 @@ struct IslandClipboardView: View {
             if reason == .missing, let live = clipboard.items.first(where: { $0.id == item.id }) {
                 availability.markMissingIfCurrent(live)
             }
-            ClipShare.announce(reason)
+            emitFeedback(reason)
         }
     }
 

@@ -2579,6 +2579,23 @@
         }
       }
     },
+    "AirDrop isn't available right now. Check Wi-Fi and Bluetooth, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AirDrop isn't available right now. Check Wi-Fi and Bluetooth, then try again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O AirDrop não está disponível agora. Verifique o Wi-Fi e o Bluetooth e tente novamente."
+          }
+        }
+      }
+    },
     "AirPods & headphones": {
       "extractionState": "manual",
       "localizations": {
