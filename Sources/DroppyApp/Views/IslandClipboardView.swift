@@ -13,6 +13,8 @@ struct IslandClipboardView: View {
     var saveToNotes: ((ClipboardItem) -> Void)?
 
     @State private var copiedID: UUID?
+    /// Card views Share… anchors to, found again by clip id when chosen.
+    @State private var shareAnchors = ClipShare.Anchors()
     @State private var isDropTargeted = false
     @FocusState private var searchFocused: Bool
     @AppStorage("settings.clipboard.layout", store: .droppy) private var layout = "New clipboard"
@@ -254,6 +256,7 @@ struct IslandClipboardView: View {
                 shape.strokeBorder(copied ? .white.opacity(0.9) : .white.opacity(item.isPinned ? 0.34 : 0.1), lineWidth: copied ? 2 : 1)
             }
             .clipShape(shape)
+            .background { shareAnchor(item) }
             .contentShape(shape)
             .onTapGesture { copy(item) }
             .onDrag { dragProvider(for: item) }
@@ -413,18 +416,21 @@ struct IslandClipboardView: View {
             Divider()
         }
         // File actions only while every file is still the one copied; each
-        // button checks again when chosen, since the menu can stay open.
+        // button looks the clip up again and re-checks when chosen, since
+        // the menu can stay open while files move.
         if item.type == .files || item.type == .images, let urls = item.verifiedFileURLs {
             if urls.count > 1 {
                 Menu(L10n.s("Quick Look")) {
                     ForEach(urls.indices, id: \.self) { index in
-                        Button(urls[index].lastPathComponent) { withVerifiedFiles(item) { FilePreviewWindow.shared.show($0[index]) } }
+                        Button(urls[index].lastPathComponent) {
+                            withVerifiedFiles(item) { if index < $0.count { FilePreviewWindow.shared.show($0[index]) } }
+                        }
                     }
                 }
             } else {
                 Button(L10n.s("Quick Look")) { withVerifiedFiles(item) { FilePreviewWindow.shared.show($0[0]) } }
             }
-            ShareLink(items: urls) { Label(L10n.s("Share…"), systemImage: "square.and.arrow.up") }
+            Button { share(item) } label: { Label(L10n.s("Share…"), systemImage: "square.and.arrow.up") }
             Button(L10n.s("Share with Droppy…")) { withVerifiedFiles(item) { SharePanelController.shared.show(urls: $0) } }
             if NearbyShare.canShare(urls) {
                 Button(L10n.s("Nearby share")) { withVerifiedFiles(item) { _ = NearbyShare.share($0) } }
@@ -501,6 +507,7 @@ struct IslandClipboardView: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
         .modifier(HoverRowStyle(base: item.isPinned ? 0.07 : 0.035))
+        .background { shareAnchor(item) }
         .contentShape(Rectangle())
         .onTapGesture { copy(item) }
         .onDrag { dragProvider(for: item) }
@@ -575,13 +582,27 @@ struct IslandClipboardView: View {
         }
     }
 
-    /// Runs a file action only if the clip's files are still the ones copied.
+    /// Runs a file action only if the clip is still in Clips and its files
+    /// are still the ones copied, checked now rather than when the menu opened.
     private func withVerifiedFiles(_ item: ClipboardItem, _ action: ([URL]) -> Void) {
-        guard let urls = item.verifiedFileURLs else {
-            LiveActivityCenter.shared.announce(L10n.s("A file is missing. Check its location in Finder."), symbol: "doc.badge.ellipsis", tint: "#FF9F0A")
-            return
+        switch ClipShare.resolve(item, in: clipboard) {
+        case .success(let urls): action(urls)
+        case .failure(let reason): ClipShare.announce(reason)
         }
-        action(urls)
+    }
+
+    /// Share…: the system picker for the clip's current, verified files,
+    /// anchored to its card; otherwise the usual missing-file message.
+    private func share(_ item: ClipboardItem) {
+        if case .blocked(let reason) = ClipShare.share(item, in: clipboard, anchor: shareAnchors.view(for: item.id)) {
+            ClipShare.announce(reason)
+        }
+    }
+
+    @ViewBuilder private func shareAnchor(_ item: ClipboardItem) -> some View {
+        if item.type == .files || item.type == .images {
+            ClipShare.Anchor(clipID: item.id, anchors: shareAnchors)
+        }
     }
 
     /// Files dropped anywhere on the page become clips. Other kinds of drop are refused.
