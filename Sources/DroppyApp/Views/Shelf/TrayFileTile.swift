@@ -10,6 +10,9 @@ struct TrayFileTile: View {
     /// Actionable feedback from the last Locate File attempt; the entry
     /// stays Missing underneath so the same button retries or Remove goes.
     @State private var locateError: String?
+    /// The tile's drag surface, captured once so the share picker can
+    /// anchor to it.
+    @State private var sourceBox = TrayDragSource.SourceViewBox()
 
     private var missing: Bool { item.isMissing() }
     private var canRelink: Bool { tray.canRelink(item) }
@@ -58,10 +61,9 @@ struct TrayFileTile: View {
             // been relinked (fresh path) or its file replaced on disk since
             // this tile last rendered.
             urlProvider: {
-                guard let live = tray.items.first(where: { $0.id == item.id }),
-                      !live.isMissing() else { return [] }
-                return [live.url]
-            }) {
+                TrayShare.verifiedURL(for: item, in: tray).map { [$0] } ?? []
+            },
+            onSourceView: { sourceBox.view = $0 }) {
                 if SettingsKey.bool(SettingsKey.autoRemove, default: false) { tray.removeAfterDrag(item) }
             }
         }
@@ -119,15 +121,19 @@ struct TrayFileTile: View {
             }
             Divider()
             Button(L10n.s("Quick Look")) {
-                guard !item.isMissing() else { return }
-                FilePreviewWindow.shared.show(item.url)
+                guard let url = TrayShare.verifiedURL(for: item, in: tray) else { return }
+                FilePreviewWindow.shared.show(url)
             }
                 .disabled(gone)
-            ShareLink(item: item.url) { Label(L10n.s("Share…"), systemImage: "square.and.arrow.up") }
+            Button {
+                shareSystem()
+            } label: {
+                Label(L10n.s("Share…"), systemImage: "square.and.arrow.up")
+            }
                 .disabled(gone)
             Button(L10n.s("Share with Droppy…")) {
-                guard !item.isMissing() else { return }
-                SharePanelController.shared.show(urls: [item.url])
+                guard let url = TrayShare.verifiedURL(for: item, in: tray) else { return }
+                SharePanelController.shared.show(urls: [url])
             }
                 .disabled(gone)
             Divider()
@@ -143,6 +149,13 @@ struct TrayFileTile: View {
             try? await Task.sleep(for: .seconds(6))
             locateError = nil
         }
+    }
+
+    /// System share through the standard picker, resolved and verified at
+    /// tap time and anchored to this tile's drag surface.
+    private func shareSystem() {
+        guard let anchor = sourceBox.view else { return }
+        TrayShare.share(item: item, in: tray, anchor: anchor)
     }
 
     /// One Locate File attempt through the injectable flow: cancel is
@@ -179,9 +192,23 @@ struct TrayDragSource: NSViewRepresentable {
     /// replaced on disk after the tile rendered must not be dispatched.
     /// An empty result means "nothing may be dispatched".
     var urlProvider: (() -> [URL])? = nil
+    /// Called once with the backing view so transient UI (the share
+    /// picker) can anchor to the tile itself.
+    var onSourceView: ((SourceView) -> Void)? = nil
     let onDelivered: () -> Void
 
-    func makeNSView(context: Context) -> SourceView { SourceView() }
+    /// A stable box the tile keeps in @State: the representable fires
+    /// `onSourceView` once, and storing the view here must not itself
+    /// trigger view updates.
+    final class SourceViewBox {
+        weak var view: SourceView?
+    }
+
+    func makeNSView(context: Context) -> SourceView {
+        let view = SourceView()
+        onSourceView?(view)
+        return view
+    }
 
     func updateNSView(_ view: SourceView, context: Context) {
         view.url = url

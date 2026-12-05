@@ -220,6 +220,60 @@ final class TrayRelinkHarnessTests: XCTestCase {
         XCTAssertEqual(plain.actionURLs().map(\.path), [moved.path])
     }
 
+    /// The share boundary: state is constructed while the pinned file is
+    /// valid, then the file moves and its old path is replaced before the
+    /// share action is invoked. The injected presentation must receive
+    /// exactly the current verified URL — the live path for healthy and
+    /// relinked rows — and never the stale/replaced one. Quick Look,
+    /// Share with Droppy and drag previews share the same resolver.
+    func testSharePresentationReceivesOnlyVerifiedURL() throws {
+        let (root, copies) = try makeFolders()
+        let original = root.appendingPathComponent("share.txt")
+        let movedDir = root.appendingPathComponent("Elsewhere", isDirectory: true)
+        let moved = movedDir.appendingPathComponent("share.txt")
+        try Data("share-bytes".utf8).write(to: original)
+        try FileManager.default.createDirectory(at: movedDir, withIntermediateDirectories: true)
+
+        let (_, defaults) = TestDefaults.make("DroppyHarnessShare.\(UUID().uuidString)")
+        let key = "basket.slot0.v1"
+        let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                   key: key, copiesFolderName: "BasketCopies0")
+        store.add([original])
+        let itemID = try XCTUnwrap(store.items.first?.id)
+        store.togglePin(id: itemID)
+        // The rendered snapshot the menu was built from.
+        let rendered = try XCTUnwrap(store.items.first)
+        let anchor = NSView()
+        var presented: [URL] = []
+
+        // Healthy: the picker receives the verified URL.
+        TrayShare.share(item: rendered, in: store, anchor: anchor) { url, _ in presented.append(url) }
+        XCTAssertEqual(presented.map(\.path), [original.path])
+
+        // Move the file away and replace the old path with different
+        // bytes — the rendered item still points at the old path.
+        try FileManager.default.moveItem(at: original, to: moved)
+        try Data("impostor".utf8).write(to: original)
+        TrayShare.share(item: rendered, in: store, anchor: anchor) { url, _ in presented.append(url) }
+        XCTAssertEqual(presented.map(\.path), [original.path],
+                       "a stale/replaced path is never presented")
+        XCTAssertNil(TrayShare.verifiedURL(for: rendered, in: store),
+                     "the shared resolver also gates Quick Look and Share with Droppy")
+
+        // Relink the real file: the next share gets the fresh path even
+        // though the rendered snapshot still holds the old one.
+        let row = try XCTUnwrap(store.items.first { $0.id == itemID })
+        XCTAssertEqual(TrayRelinkFlow.run(item: row, in: store, pick: { _ in moved }), .cleared)
+        TrayShare.share(item: rendered, in: store, anchor: anchor) { url, _ in presented.append(url) }
+        XCTAssertEqual(presented.map(\.path), [original.path, moved.path],
+                       "a relinked row shares its current verified path")
+
+        // Row removed entirely: nothing is presented.
+        store.remove(try XCTUnwrap(store.items.first))
+        TrayShare.share(item: rendered, in: store, anchor: anchor) { url, _ in presented.append(url) }
+        XCTAssertEqual(presented.count, 2)
+    }
+
     private func makeFolders() throws -> (URL, URL) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let copies = root.appendingPathComponent("copies", isDirectory: true)
