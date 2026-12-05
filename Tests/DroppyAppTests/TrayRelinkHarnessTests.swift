@@ -164,6 +164,62 @@ final class TrayRelinkHarnessTests: XCTestCase {
         print("live harness: all three panels behaved as expected")
     }
 
+    /// The action boundary itself: a SourceView armed while the file was
+    /// valid must not dispatch the old path after the file is moved and
+    /// replaced — `actionURLs()` re-verifies through the provider. Healthy
+    /// and correctly relinked files still dispatch.
+    func testActionTimeGuardRejectsStaleDispatch() throws {
+        let (root, copies) = try makeFolders()
+        let original = root.appendingPathComponent("guard.txt")
+        let movedDir = root.appendingPathComponent("Elsewhere", isDirectory: true)
+        let moved = movedDir.appendingPathComponent("guard.txt")
+        try Data("real".utf8).write(to: original)
+        try FileManager.default.createDirectory(at: movedDir, withIntermediateDirectories: true)
+
+        let (_, defaults) = TestDefaults.make("DroppyHarnessGuard.\(UUID().uuidString)")
+        let key = "basket.slot0.v1"
+        let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                   key: key, copiesFolderName: "BasketCopies0")
+        store.add([original])
+        let itemID = try XCTUnwrap(store.items.first?.id)
+        store.togglePin(id: itemID)
+
+        // Arm the view exactly like the tile does: render-time snapshot of
+        // the then-valid file plus the fresh provider.
+        let view = TrayDragSource.SourceView()
+        view.fileAvailable = true
+        view.url = original
+        view.urlProvider = {
+            guard let live = store.items.first(where: { $0.id == itemID }),
+                  !live.isMissing() else { return [] }
+            return [live.url]
+        }
+        XCTAssertEqual(view.actionURLs().map(\.path), [original.path],
+                       "a healthy file dispatches while armed")
+
+        // Finder moves the original away and drops different bytes at the
+        // recorded path. The render-time snapshot still says available.
+        try FileManager.default.moveItem(at: original, to: moved)
+        try Data("impostor".utf8).write(to: original)
+        XCTAssertEqual(view.actionURLs(), [],
+                       "the stale snapshot must not dispatch the impostor path")
+
+        // Locate File reconnects the real file; the same armed view now
+        // dispatches the fresh path — no re-render required.
+        let row = try XCTUnwrap(store.items.first { $0.id == itemID })
+        XCTAssertEqual(TrayRelinkFlow.run(item: row, in: store, pick: { _ in moved }), .cleared)
+        XCTAssertEqual(view.actionURLs().map(\.path), [moved.path],
+                       "a correctly relinked file dispatches its new path")
+
+        // Provider-less callers keep the old contract: fileAvailable gates.
+        let plain = TrayDragSource.SourceView()
+        plain.url = moved
+        plain.fileAvailable = false
+        XCTAssertEqual(plain.actionURLs(), [])
+        plain.fileAvailable = true
+        XCTAssertEqual(plain.actionURLs().map(\.path), [moved.path])
+    }
+
     private func makeFolders() throws -> (URL, URL) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let copies = root.appendingPathComponent("copies", isDirectory: true)

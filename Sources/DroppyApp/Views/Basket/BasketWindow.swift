@@ -521,7 +521,11 @@ private struct BasketContent: View {
             TrayDragSource(
                 url: urls[0],
                 additionalURLs: Array(urls.dropFirst()),
-                onDragEnded: { operation in store.clearAfterDelivery(operation) }
+                onDragEnded: { operation in store.clearAfterDelivery(operation) },
+                // Re-run the fresh per-item checks at gesture time: files
+                // moved or replaced since the header rendered drop out of
+                // the drag instead of dispatching a stale path.
+                urlProvider: { store.massDragURLs() }
             ) {
                 if SettingsKey.bool(SettingsKey.autoRemove, default: false) {
                     let paths = Set(urls.map(\.path))

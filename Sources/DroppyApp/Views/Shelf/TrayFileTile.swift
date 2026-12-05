@@ -53,7 +53,15 @@ struct TrayFileTile: View {
         .overlay {
             TrayDragSource(url: item.url, onDragEnded: { operation in
                 tray.clearAfterDelivery(operation)
-            }, fileAvailable: !missing) {
+            }, fileAvailable: !missing,
+            // Re-resolve through the store at gesture time: the row may have
+            // been relinked (fresh path) or its file replaced on disk since
+            // this tile last rendered.
+            urlProvider: {
+                guard let live = tray.items.first(where: { $0.id == item.id }),
+                      !live.isMissing() else { return [] }
+                return [live.url]
+            }) {
                 if SettingsKey.bool(SettingsKey.autoRemove, default: false) { tray.removeAfterDrag(item) }
             }
         }
@@ -92,7 +100,11 @@ struct TrayFileTile: View {
         }
         .onHover { hovering = $0 }
         .contextMenu {
-            if canRelink {
+            // Re-check at menu time: `missing`/`canRelink` were computed when
+            // the tile last rendered and can be stale if Finder changed the
+            // file since.
+            let gone = item.isMissing()
+            if tray.canRelink(item) {
                 Button(L10n.s("Locate File…")) { locateFile() }
                 Divider()
             }
@@ -106,12 +118,18 @@ struct TrayFileTile: View {
                 Button(L10n.s("Keep folder")) { tray.togglePinnedFolder(folder.path) }
             }
             Divider()
-            Button(L10n.s("Quick Look")) { FilePreviewWindow.shared.show(item.url) }
-                .disabled(missing)
+            Button(L10n.s("Quick Look")) {
+                guard !item.isMissing() else { return }
+                FilePreviewWindow.shared.show(item.url)
+            }
+                .disabled(gone)
             ShareLink(item: item.url) { Label(L10n.s("Share…"), systemImage: "square.and.arrow.up") }
-                .disabled(missing)
-            Button(L10n.s("Share with Droppy…")) { SharePanelController.shared.show(urls: [item.url]) }
-                .disabled(missing)
+                .disabled(gone)
+            Button(L10n.s("Share with Droppy…")) {
+                guard !item.isMissing() else { return }
+                SharePanelController.shared.show(urls: [item.url])
+            }
+                .disabled(gone)
             Divider()
             Button(L10n.s("Remove from Basket"), role: .destructive) { tray.remove(item) }
         }
@@ -155,6 +173,12 @@ struct TrayDragSource: NSViewRepresentable {
     var onDragEnded: ((NSDragOperation) -> Void)? = nil
     /// False while the recorded file is missing: no drag, no Quick Look.
     var fileAvailable = true
+    /// Fresh URL resolution at action time. When set, drag/Quick Look and
+    /// accessibility actions ask it *now* instead of trusting the
+    /// render-time `url`/`additionalURLs` snapshot — a file moved or
+    /// replaced on disk after the tile rendered must not be dispatched.
+    /// An empty result means "nothing may be dispatched".
+    var urlProvider: (() -> [URL])? = nil
     let onDelivered: () -> Void
 
     func makeNSView(context: Context) -> SourceView { SourceView() }
@@ -164,6 +188,7 @@ struct TrayDragSource: NSViewRepresentable {
         view.additionalURLs = additionalURLs
         view.onClick = onClick
         view.fileAvailable = fileAvailable
+        view.urlProvider = urlProvider
         view.setAccessibilityRole(.button)
         if additionalURLs.isEmpty {
             view.setAccessibilityLabel(fileAvailable
@@ -184,12 +209,22 @@ struct TrayDragSource: NSViewRepresentable {
         var additionalURLs: [URL] = []
         var onClick: (() -> Void)?
         var fileAvailable = true
+        var urlProvider: (() -> [URL])?
         var onDelivered: (() -> Void)?
         var onDragEnded: ((NSDragOperation) -> Void)?
         private var mouseDown: NSEvent?
         /// The island can collapse mid-drag; stay alive to hear how it ended.
         private var keepAlive: SourceView?
 
+        /// The URLs an action may dispatch right now. A provider re-verifies
+        /// availability (and path) at the moment of the gesture instead of
+        /// trusting what the tile looked like when it last rendered; without
+        /// one, the render-time `fileAvailable`/URLs decide as before.
+        func actionURLs() -> [URL] {
+            if let urlProvider { return urlProvider() }
+            guard fileAvailable, let url else { return [] }
+            return [url] + additionalURLs
+        }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override var acceptsFirstResponder: Bool { true }
         override var needsPanelToBecomeKey: Bool { true }
@@ -211,23 +246,24 @@ struct TrayDragSource: NSViewRepresentable {
         }
         override func keyDown(with event: NSEvent) {
             if event.keyCode == 36, let onClick { onClick() }
-            else if event.keyCode == 49, let url, fileAvailable { FilePreviewWindow.shared.show(url) }
+            else if event.keyCode == 49, let url = actionURLs().first { FilePreviewWindow.shared.show(url) }
             else { super.keyDown(with: event) }
         }
         override func accessibilityPerformPress() -> Bool {
             if let onClick { onClick(); return true }
-            guard let url, fileAvailable else { return false }
+            guard let url = actionURLs().first else { return false }
             FilePreviewWindow.shared.show(url)
             return true
         }
 
         override func mouseDragged(with event: NSEvent) {
-            guard fileAvailable, let start = mouseDown, let url,
+            let urls = actionURLs()
+            guard let start = mouseDown, !urls.isEmpty,
                   hypot(event.locationInWindow.x - start.locationInWindow.x,
                         event.locationInWindow.y - start.locationInWindow.y) > 3 else { return }
             mouseDown = nil
-            let items = Self.draggingItems(urls: [url] + additionalURLs, bounds: bounds,
-                image: NSWorkspace.shared.icon(forFile: url.path))
+            let items = Self.draggingItems(urls: urls, bounds: bounds,
+                image: NSWorkspace.shared.icon(forFile: urls[0].path))
             keepAlive = self
             TrayDragSource.activeDrags += 1
             let session = beginDraggingSession(with: items, event: event, source: self)
