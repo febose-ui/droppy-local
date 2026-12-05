@@ -1,0 +1,173 @@
+import AppKit
+import XCTest
+@testable import DroppyApp
+
+/// Isolated harness for the Locate File picker path. Everything runs
+/// against a throwaway UserDefaults domain (TestDefaults) and a temporary
+/// folder — no Droppy entry point, no real `local.febose.droppy` writes,
+/// no hooks, sockets or menu registration.
+///
+/// `testScriptedPickerScenario` is fully deterministic: the picker is a
+/// closure, so it runs in every `swift test`.
+///
+/// `testLivePickerScenario` exercises the *real* `TrayRelinkFlow.pickFile`
+/// NSOpenPanel adapter. It only runs when `DROPPY_LIVE_PICKER=1` is set,
+/// because it needs a human to click the panels — agents must not
+/// automate the panel or drive the installed app. Run it with:
+///
+///     DROPPY_LIVE_PICKER=1 swift test --filter TrayRelinkHarnessTests/testLivePickerScenario
+///
+/// It prints each step; Cancel anywhere aborts that step as `.silent`.
+@MainActor
+final class TrayRelinkHarnessTests: XCTestCase {
+
+    /// The scripted end-to-end scenario through the injectable picker:
+    /// two pinned files with distinct bytes, the first moved away, then
+    /// (1) a pick of the already-pinned second file is refused with both
+    /// rows intact, (2) a reopen + cancelled picker stays silent and the
+    /// retry remains available, (3) a pick of the moved first file links
+    /// it — same pinned id after a store reopen, serving its own bytes.
+    func testScriptedPickerScenario() throws {
+        let (root, copies) = try makeFolders()
+        let first = root.appendingPathComponent("first.txt")
+        let second = root.appendingPathComponent("second.txt")
+        let movedDir = root.appendingPathComponent("Elsewhere", isDirectory: true)
+        let movedFirst = movedDir.appendingPathComponent("first.txt")
+        try Data("alpha-bytes".utf8).write(to: first)
+        try Data("beta-bytes".utf8).write(to: second)
+        try FileManager.default.createDirectory(at: movedDir, withIntermediateDirectories: true)
+
+        let (_, defaults) = TestDefaults.make("DroppyHarness.\(UUID().uuidString)")
+        let key = "basket.slot0.v1"
+        let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                   key: key, copiesFolderName: "BasketCopies0")
+        store.add([first, second])
+        let firstID = try XCTUnwrap(store.items.first?.id)
+        let secondID = try XCTUnwrap(store.items.last?.id)
+        store.togglePin(id: firstID)
+        store.togglePin(id: secondID)
+
+        // The first file moves across folders; the row survives as Missing.
+        try FileManager.default.moveItem(at: first, to: movedFirst)
+        store.prune()
+        XCTAssertTrue(store.items.first { $0.id == firstID }?.isMissing() == true)
+
+        // Step 1: choose the already-pinned second file — refused, and
+        // both rows are exactly as they were.
+        let firstRow = try XCTUnwrap(store.items.first { $0.id == firstID })
+        let before = store.items
+        guard case .message = TrayRelinkFlow.run(item: firstRow, in: store, pick: { _ in second })
+        else { return XCTFail("picking the other pinned file must be refused with feedback") }
+        XCTAssertEqual(store.items, before, "a refused pick leaves every row intact")
+        XCTAssertTrue(store.items.first { $0.id == firstID }?.isMissing() == true)
+        XCTAssertTrue(store.items.first { $0.id == secondID }?.isMissing() == false)
+
+        // Step 2: reopen the store, then cancel the picker — silent, and
+        // the row is still a relink candidate for a retry.
+        let reopened = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                      key: key, copiesFolderName: "BasketCopies0")
+        let missingRow = try XCTUnwrap(reopened.items.first { $0.id == firstID })
+        XCTAssertEqual(TrayRelinkFlow.run(item: missingRow, in: reopened, pick: { _ in nil }), .silent)
+        XCTAssertTrue(reopened.items.first { $0.id == firstID }?.isMissing() == true)
+        XCTAssertTrue(reopened.canRelink(try XCTUnwrap(reopened.items.first { $0.id == firstID })),
+                      "a cancelled picker leaves Locate File available")
+
+        // Step 3: choose the moved first file — cleared, and after a
+        // store reopen the same pinned id serves the original bytes.
+        XCTAssertEqual(TrayRelinkFlow.run(item: missingRow, in: reopened, pick: { _ in movedFirst }),
+                       .cleared)
+        let relinked = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                      key: key, copiesFolderName: "BasketCopies0")
+        let linked = try XCTUnwrap(relinked.items.first { $0.id == firstID })
+        XCTAssertEqual(linked.path, movedFirst.path)
+        XCTAssertTrue(linked.pinned == true)
+        XCTAssertFalse(linked.isMissing())
+        XCTAssertEqual(try Data(contentsOf: linked.url), Data("alpha-bytes".utf8))
+        // The second row was never touched.
+        let untouched = try XCTUnwrap(relinked.items.first { $0.id == secondID })
+        XCTAssertEqual(untouched.path, second.path)
+        XCTAssertEqual(try Data(contentsOf: untouched.url), Data("beta-bytes".utf8))
+    }
+
+    /// The same scenario against the real `TrayRelinkFlow.pickFile`
+    /// NSOpenPanel. Human-driven: three panels appear in sequence —
+    /// pick `second.txt` (expect refusal), reopen state then Cancel
+    /// (expect silent), then pick the moved `first.txt` (expect link).
+    /// The console prints PASS/FAIL per step. Requires
+    /// `DROPPY_LIVE_PICKER=1`; skipped otherwise.
+    func testLivePickerScenario() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["DROPPY_LIVE_PICKER"] == "1",
+                          "live NSOpenPanel harness — run manually with DROPPY_LIVE_PICKER=1")
+
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        app.finishLaunching()
+
+        let (root, copies) = try makeFolders()
+        let first = root.appendingPathComponent("first.txt")
+        let second = root.appendingPathComponent("second.txt")
+        let movedDir = root.appendingPathComponent("Elsewhere", isDirectory: true)
+        let movedFirst = movedDir.appendingPathComponent("first.txt")
+        try Data("alpha-bytes".utf8).write(to: first)
+        try Data("beta-bytes".utf8).write(to: second)
+        try FileManager.default.createDirectory(at: movedDir, withIntermediateDirectories: true)
+
+        let (_, defaults) = TestDefaults.make("DroppyHarnessLive.\(UUID().uuidString)")
+        let key = "basket.slot0.v1"
+        let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                   key: key, copiesFolderName: "BasketCopies0")
+        store.add([first, second])
+        let firstID = try XCTUnwrap(store.items.first?.id)
+        let secondID = try XCTUnwrap(store.items.last?.id)
+        store.togglePin(id: firstID)
+        store.togglePin(id: secondID)
+        try FileManager.default.moveItem(at: first, to: movedFirst)
+        store.prune()
+
+        print("""
+        \n=== Droppy live picker harness ===
+        Panel 1: choose \(second.path)  → expect refusal (wrong file)
+        Panel 2: press Cancel           → expect silent
+        Panel 3: choose \(movedFirst.path) → expect link
+        Fixture root: \(root.path)
+        ================================
+        """)
+
+        let firstRow = try XCTUnwrap(store.items.first { $0.id == firstID })
+        let refused = TrayRelinkFlow.run(item: firstRow, in: store,
+                                       pick: { TrayRelinkFlow.pickFile(for: $0) })
+        guard case .message(let refuseText) = refused else {
+            return XCTFail("panel 1 should refuse the other pinned file, got \(refused)")
+        }
+        print("panel 1 refusal: \(refuseText)")
+        XCTAssertEqual(store.items.filter { $0.id == secondID }.count, 1)
+        XCTAssertTrue(store.items.first { $0.id == firstID }?.isMissing() == true)
+
+        // Reopen, then cancel: silent and the retry remains.
+        let reopened = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                      key: key, copiesFolderName: "BasketCopies0")
+        let missingRow = try XCTUnwrap(reopened.items.first { $0.id == firstID })
+        let cancelled = TrayRelinkFlow.run(item: missingRow, in: reopened,
+                                         pick: { TrayRelinkFlow.pickFile(for: $0) })
+        XCTAssertEqual(cancelled, .silent, "panel 2 should be a cancel")
+        XCTAssertTrue(reopened.canRelink(try XCTUnwrap(reopened.items.first { $0.id == firstID })))
+
+        // Correct pick: link, then reopen and verify id + bytes.
+        let linked = TrayRelinkFlow.run(item: missingRow, in: reopened,
+                                      pick: { TrayRelinkFlow.pickFile(for: $0) })
+        XCTAssertEqual(linked, .cleared, "panel 3 should link the moved file")
+        let relinked = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
+                                      key: key, copiesFolderName: "BasketCopies0")
+        let row = try XCTUnwrap(relinked.items.first { $0.id == firstID })
+        XCTAssertEqual(row.path, movedFirst.path)
+        XCTAssertEqual(try Data(contentsOf: row.url), Data("alpha-bytes".utf8))
+        print("live harness: all three panels behaved as expected")
+    }
+
+    private func makeFolders() throws -> (URL, URL) {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let copies = root.appendingPathComponent("copies", isDirectory: true)
+        try FileManager.default.createDirectory(at: copies, withIntermediateDirectories: true)
+        return (root, copies)
+    }
+}

@@ -739,3 +739,9 @@ Each feature: its own branch off main, one PR, regression tests, lead-run debug+
 - `relink` unchanged — impostor picks still fail identity → `.wrongFile` feedback; the real moved file relinks and serves its own bytes.
 - Tests: 3 new `BasketFeatureTests` (cross-folder replacement → Missing + impostor pick refused + real file relinks with correct bytes after reopen; same-dir rename auto-follows past an impostor; scope pinned to pinned+identified entries). `swift test` **818 tests, 1 skipped, 0 failures**; `bundle.sh release` clean → worktree `build/` only.
 - Untested: live `NSOpenPanel` (real prefs — not launched); `fileIdentifier` returning nil on exotic volumes would conservatively show Missing. No push/merge/install.
+
+### 2026-12-05 00:05 — Devin (isolated picker harness; committed on branch)
+- New `Tests/DroppyAppTests/TrayRelinkHarnessTests.swift`: fully isolated (TestDefaults throwaway domain + temp dirs; no app entry point, hooks, sockets, or real `local.febose.droppy` writes — `L10n` only reads it, as all existing tests do).
+- `testScriptedPickerScenario` (runs every suite): two pinned files with distinct bytes, first moved cross-folder → pick the already-pinned second → `.message` refusal with both rows byte-identical → store reopen + picker cancel → `.silent`, `canRelink` still true → pick moved first → `.cleared` → reopen → same pinned id, `alpha-bytes` content, second row untouched.
+- `testLivePickerScenario` (opt-in, `DROPPY_LIVE_PICKER=1`): drives the REAL `TrayRelinkFlow.pickFile` NSOpenPanel through the same three steps, printing PASS/FAIL. Skips otherwise — compiled but NOT exercised this session (needs a human click; agents must not automate the panel).
+- `swift test` **820 tests, 2 skipped, 0 failures**; `bundle.sh release` clean (no app-source change → cached build re-signed). No product code touched.
