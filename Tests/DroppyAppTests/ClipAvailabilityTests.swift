@@ -817,6 +817,247 @@ final class ClipAvailabilityTests: XCTestCase {
         window.close()
     }
 
+    // MARK: - 10. Source app icon lookup deduplication (card + Classic list)
+
+    /// Measures and guards `IslandClipboardView.sourceIcon` across hosted Card
+    /// and Classic list render, scroll, and search with repeated installed and
+    /// unknown bundle IDs plus a deterministic slow resolver.
+    func testSourceIconsDeduplicateByBundleIDAcrossCardAndClassicSearchScrollAndRerender() throws {
+        // Warm AppKit/SwiftUI hosting once.
+        let warmService = ClipboardService(startMonitoring: false, defaults: TestDefaults.make().defaults, pasteboard: TestDefaults.pasteboard())
+        let (warmWindow, warmHosting) = hostClips(warmService, layout: "New clipboard", showSource: false)
+        warmHosting.layoutSubtreeIfNeeded()
+        warmWindow.displayIfNeeded()
+        warmWindow.close()
+
+        final class SlowSourceIconDouble {
+            let delay: TimeInterval
+            let installed: Set<String>
+            private let stub = NSImage(size: NSSize(width: 16, height: 16))
+            private(set) var totalCalls = 0
+            private(set) var offMainCalls = 0
+            private(set) var callsByBundle: [String: Int] = [:]
+
+            init(delay: TimeInterval, installed: Set<String>) {
+                self.delay = delay
+                self.installed = installed
+            }
+
+            func reset() {
+                totalCalls = 0
+                offMainCalls = 0
+                callsByBundle = [:]
+            }
+
+            func resolve(_ bundleID: String) -> NSImage? {
+                if delay > 0 { Thread.sleep(forTimeInterval: delay) }
+                if !Thread.isMainThread { offMainCalls += 1 }
+                totalCalls += 1
+                callsByBundle[bundleID, default: 0] += 1
+                return installed.contains(bundleID) ? stub : nil
+            }
+
+            var maxPerBundle: Int { callsByBundle.values.max() ?? 0 }
+        }
+
+        let installedIDs = ["com.apple.Safari", "com.apple.Terminal", "com.apple.finder", "com.apple.TextEdit"]
+        let unknownIDs = ["com.example.uninstalled.one", "com.example.uninstalled.two"]
+        let offscreenOnlyID = "com.example.offscreen.only"
+        let allRepeatedIDs = installedIDs + unknownIDs
+
+        let defaults = TestDefaults.make().defaults
+        let service = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
+        let now = Date()
+        // Oldest items (at the bottom of the list, offscreen initially) carry `offscreenOnlyID`.
+        for i in 0..<6 {
+            service.addItem(ClipboardItem(type: .all, text: "Bottom clip \(i)", detail: "Copied text",
+                                          date: now.addingTimeInterval(-Double(100 + i)),
+                                          sourceBundleID: offscreenOnlyID))
+        }
+        // Top 24 clips repeat the 4 installed + 2 unknown bundle IDs (plus 2 nil-source clips).
+        for i in (0..<24).reversed() {
+            let bundle: String? = (i == 10 || i == 20) ? nil : allRepeatedIDs[i % allRepeatedIDs.count]
+            let tag = i % 3 == 0 ? "alpha" : "beta"
+            service.addItem(ClipboardItem(type: .all, text: "\(tag) snippet \(i)", detail: "Copied text",
+                                          date: now.addingTimeInterval(-Double(i + 1)),
+                                          sourceBundleID: bundle))
+        }
+
+        // 1. Badges OFF must never resolve any bundle ID.
+        let offDouble = SlowSourceIconDouble(delay: 0.01, installed: Set(installedIDs))
+        let offCache = ClipSourceIconCache(resolver: { offDouble.resolve($0) }, notificationCenter: nil)
+        let (offW, offH) = hostClips(service, sourceIcons: offCache, layout: "New clipboard", showSource: false)
+        offH.layoutSubtreeIfNeeded(); offW.displayIfNeeded()
+        scrollThrough(hosting: offH, window: offW)
+        offW.close()
+        XCTAssertEqual(offDouble.totalCalls, 0, "badges off must perform zero source-icon lookups")
+
+        // 2. Hosted Card Grid ("New clipboard") with badges ON.
+        let cardDouble = SlowSourceIconDouble(delay: 0.01, installed: Set(installedIDs))
+        let cardCache = ClipSourceIconCache(resolver: { cardDouble.resolve($0) }, notificationCenter: nil)
+        let t0 = CFAbsoluteTimeGetCurrent()
+        let (cardW, cardH) = hostClips(service, sourceIcons: cardCache, layout: "New clipboard", showSource: true)
+        cardH.layoutSubtreeIfNeeded(); cardW.displayIfNeeded()
+        let cardRenderMs = (CFAbsoluteTimeGetCurrent() - t0) * 1000
+        let cardRenderCalls = cardDouble.totalCalls
+        let cardRenderMax = cardDouble.maxPerBundle
+        let cardOffscreenBeforeScroll = cardDouble.callsByBundle[offscreenOnlyID, default: 0]
+
+        let t1 = CFAbsoluteTimeGetCurrent()
+        scrollThrough(hosting: cardH, window: cardW)
+        let cardScrollMs = (CFAbsoluteTimeGetCurrent() - t1) * 1000
+        let cardAfterScrollCalls = cardDouble.totalCalls
+
+        let t2 = CFAbsoluteTimeGetCurrent()
+        service.searchQuery = "alpha"
+        cardH.layoutSubtreeIfNeeded(); cardW.displayIfNeeded()
+        service.searchQuery = ""
+        cardH.layoutSubtreeIfNeeded(); cardW.displayIfNeeded()
+        let cardSearchMs = (CFAbsoluteTimeGetCurrent() - t2) * 1000
+        let cardTotalCalls = cardDouble.totalCalls
+        let cardMaxPerBundle = cardDouble.maxPerBundle
+        cardW.close()
+
+        // 3. Hosted Classic List ("Classic") with badges ON.
+        let listDouble = SlowSourceIconDouble(delay: 0.01, installed: Set(installedIDs))
+        let listCache = ClipSourceIconCache(resolver: { listDouble.resolve($0) }, notificationCenter: nil)
+        let t3 = CFAbsoluteTimeGetCurrent()
+        let (listW, listH) = hostClips(service, sourceIcons: listCache, layout: "Classic", showSource: true)
+        listH.layoutSubtreeIfNeeded(); listW.displayIfNeeded()
+        let listRenderMs = (CFAbsoluteTimeGetCurrent() - t3) * 1000
+        let listRenderCalls = listDouble.totalCalls
+        let listOffscreenBeforeScroll = listDouble.callsByBundle[offscreenOnlyID, default: 0]
+
+        let t4 = CFAbsoluteTimeGetCurrent()
+        scrollThrough(hosting: listH, window: listW)
+        let listScrollMs = (CFAbsoluteTimeGetCurrent() - t4) * 1000
+        let listAfterScrollCalls = listDouble.totalCalls
+
+        let t5 = CFAbsoluteTimeGetCurrent()
+        service.searchQuery = "alpha"
+        listH.layoutSubtreeIfNeeded(); listW.displayIfNeeded()
+        service.searchQuery = ""
+        listH.layoutSubtreeIfNeeded(); listW.displayIfNeeded()
+        let listSearchMs = (CFAbsoluteTimeGetCurrent() - t5) * 1000
+        let listTotalCalls = listDouble.totalCalls
+        let listMaxPerBundle = listDouble.maxPerBundle
+        listW.close()
+
+        print(String(
+            format: "CLIP_SOURCE_ICON_BENCH card(render=%.1fms/%dcalls/max%d/offscreen=%d scroll=%.1fms/+%d search=%.1fms/+%d total=%d max=%d) list(render=%.1fms/%dcalls/offscreen=%d scroll=%.1fms/+%d search=%.1fms/+%d total=%d max=%d)",
+            cardRenderMs, cardRenderCalls, cardRenderMax, cardOffscreenBeforeScroll,
+            cardScrollMs, cardAfterScrollCalls - cardRenderCalls,
+            cardSearchMs, cardTotalCalls - cardAfterScrollCalls, cardTotalCalls, cardMaxPerBundle,
+            listRenderMs, listRenderCalls, listOffscreenBeforeScroll,
+            listScrollMs, listAfterScrollCalls - listRenderCalls,
+            listSearchMs, listTotalCalls - listAfterScrollCalls, listTotalCalls, listMaxPerBundle
+        ))
+
+        XCTAssertEqual(cardDouble.offMainCalls, 0, "source icon resolution must stay on the main actor")
+        XCTAssertEqual(listDouble.offMainCalls, 0, "source icon resolution must stay on the main actor")
+        XCTAssertEqual(cardOffscreenBeforeScroll, 0, "card layout must not resolve offscreen bundle IDs")
+        XCTAssertEqual(listOffscreenBeforeScroll, 0, "Classic list layout must not resolve offscreen bundle IDs")
+        XCTAssertLessThanOrEqual(cardMaxPerBundle, 1, "card layout must resolve each bundle ID at most once across render/scroll/search")
+        XCTAssertLessThanOrEqual(listMaxPerBundle, 1, "Classic list must resolve each bundle ID at most once across render/scroll/search")
+        XCTAssertLessThanOrEqual(cardTotalCalls, allRepeatedIDs.count + 1)
+        XCTAssertLessThanOrEqual(listTotalCalls, allRepeatedIDs.count + 1)
+        XCTAssertLessThan(cardSearchMs, 150, "card search re-render must not stall on repeated source-icon lookups")
+        XCTAssertLessThan(listSearchMs, 150, "Classic list search re-render must not stall on repeated source-icon lookups")
+    }
+
+    /// Verifies live installed/missing app resolution, bounded LRU eviction,
+    /// separate hit/miss TTLs, and workspace launch/mount invalidation with
+    /// clean observer teardown.
+    func testSourceIconCacheBoundsTTLAndInvalidationForMissingReinstalledAndInstalledApps() async throws {
+        // Real installed app + real missing app via live NSWorkspace path.
+        let liveCache = ClipSourceIconCache(notificationCenter: nil)
+        let finderIcon = liveCache.icon(forBundleID: "com.apple.finder")
+        XCTAssertNotNil(finderIcon, "installed system app resolves its badge icon")
+        XCTAssertGreaterThan(finderIcon?.size.width ?? 0, 0)
+        XCTAssertNil(liveCache.icon(forBundleID: "com.example.definitely-missing-\(UUID().uuidString)"),
+                     "missing app degrades harmlessly to nil")
+        XCTAssertNil(liveCache.icon(forBundleID: nil))
+        XCTAssertNil(liveCache.icon(forBundleID: "   "))
+
+        // Bounded LRU cache, TTL expiry, and workspace invalidation.
+        var clock = Date(timeIntervalSinceReferenceDate: 10_000)
+        var installed: Set<String> = ["app.a", "app.b", "app.c", "app.d"]
+        var calls: [String: Int] = [:]
+        let stub = NSImage(size: NSSize(width: 16, height: 16))
+        let center = NotificationCenter()
+
+        let cache = ClipSourceIconCache(
+            resolver: { id in
+                calls[id, default: 0] += 1
+                return installed.contains(id) ? stub : nil
+            },
+            maxEntries: 3,
+            hitTTL: 300,
+            missTTL: 30,
+            now: { clock },
+            notificationCenter: center
+        )
+
+        // LRU cap at maxEntries = 3.
+        XCTAssertNotNil(cache.icon(forBundleID: "app.a"))
+        XCTAssertNotNil(cache.icon(forBundleID: "app.b"))
+        XCTAssertNotNil(cache.icon(forBundleID: "app.c"))
+        // Touch app.a so app.b becomes least recently used.
+        XCTAssertNotNil(cache.icon(forBundleID: "app.a"))
+        XCTAssertEqual(calls["app.a"], 1)
+        XCTAssertNotNil(cache.icon(forBundleID: "app.d"))
+        XCTAssertEqual(cache.cachedCount, 3)
+        // app.b was evicted, so asking for it again resolves once more.
+        XCTAssertNotNil(cache.icon(forBundleID: "app.b"))
+        XCTAssertEqual(calls["app.b"], 2)
+
+        // Missing app is negatively cached for missTTL (30s), then expires.
+        XCTAssertNil(cache.icon(forBundleID: "app.reinstalled"))
+        XCTAssertNil(cache.icon(forBundleID: "app.reinstalled"))
+        XCTAssertEqual(calls["app.reinstalled"], 1, "negative lookup is deduplicated within missTTL")
+
+        // Simulate reinstalling and launching the app while Clips observes workspace.
+        cache.startObserving()
+        XCTAssertTrue(cache.isObservingWorkspace)
+        let revBeforeLaunch = cache.revision
+        installed.insert("app.reinstalled")
+        center.post(name: NSWorkspace.didLaunchApplicationNotification, object: nil,
+                    userInfo: ["bundleID": "app.reinstalled"])
+        try await waitUntil { cache.revision > revBeforeLaunch }
+        XCTAssertNotNil(cache.icon(forBundleID: "app.reinstalled"),
+                        "launch notification invalidates cached miss immediately")
+        XCTAssertEqual(calls["app.reinstalled"], 2)
+
+        // Mount notification clears cached misses without evicting installed hits.
+        XCTAssertNil(cache.icon(forBundleID: "app.onvolume"))
+        XCTAssertEqual(calls["app.onvolume"], 1)
+        let hitCallsBeforeMount = calls["app.reinstalled"] ?? 0
+        let revBeforeMount = cache.revision
+        installed.insert("app.onvolume")
+        center.post(name: NSWorkspace.didMountNotification, object: nil)
+        try await waitUntil { cache.revision > revBeforeMount }
+        XCTAssertNotNil(cache.icon(forBundleID: "app.onvolume"))
+        XCTAssertEqual(calls["app.onvolume"], 2)
+        XCTAssertNotNil(cache.icon(forBundleID: "app.reinstalled"))
+        XCTAssertEqual(calls["app.reinstalled"], hitCallsBeforeMount, "mount invalidation preserves installed hits")
+
+        // Missing TTL fallback when an app is installed silently without launch/mount.
+        cache.stopObserving()
+        XCTAssertFalse(cache.isObservingWorkspace)
+        XCTAssertNil(cache.icon(forBundleID: "app.silent"))
+        XCTAssertEqual(calls["app.silent"], 1)
+        installed.insert("app.silent")
+        clock = clock.addingTimeInterval(31)
+        XCTAssertNotNil(cache.icon(forBundleID: "app.silent"), "expired missTTL picks up silently installed app")
+        XCTAssertEqual(calls["app.silent"], 2)
+
+        // Hit TTL expiry picks up an app uninstalled silently.
+        installed.remove("app.silent")
+        clock = clock.addingTimeInterval(301)
+        XCTAssertNil(cache.icon(forBundleID: "app.silent"), "expired hitTTL clears silently uninstalled app")
+        XCTAssertEqual(calls["app.silent"], 3)
+    }
+
     // MARK: - Helpers
 
     private func makeFolder() throws -> URL {
@@ -872,11 +1113,12 @@ final class ClipAvailabilityTests: XCTestCase {
     }
 
     private func hostClips(_ service: ClipboardService, availability: ClipAvailabilityStore? = nil,
-                           layout: String) -> (NSWindow, NSHostingView<AnyView>) {
+                           sourceIcons: ClipSourceIconCache? = nil,
+                           layout: String, showSource: Bool? = nil) -> (NSWindow, NSHostingView<AnyView>) {
         let size = CGSize(width: 460, height: IslandPageMetrics.totalHeight + 36)
         let view = AnyView(
             IslandClipboardView(clipboard: service, island: IslandState(), availability: availability,
-                                layoutOverride: layout)
+                                sourceIcons: sourceIcons, layoutOverride: layout, showSourceOverride: showSource)
                 .padding(18)
                 .environment(\.colorScheme, .dark)
         )

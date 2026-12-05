@@ -14,6 +14,9 @@ struct IslandClipboardView: View {
     /// Test-only layout override so tests can exercise both card and list
     /// layouts without touching `UserDefaults.droppy`.
     var layoutOverride: String?
+    /// Test-only override for the Source app icon setting so tests never touch
+    /// `UserDefaults.droppy`.
+    var showSourceOverride: Bool?
 
     @State private var copiedID: UUID?
     /// Card views Share… anchors to, found again by clip id when chosen.
@@ -21,6 +24,8 @@ struct IslandClipboardView: View {
     /// Passive off-main-actor availability cache for card/row/menu rendering.
     /// Never authorizes Copy, drag, Quick Look or Share (those re-verify live).
     @StateObject private var availability: ClipAvailabilityStore
+    /// Bounded main-actor cache for source-app badges (`sourceBundleID`).
+    @StateObject private var sourceIcons: ClipSourceIconCache
     @State private var isDropTargeted = false
     @FocusState private var searchFocused: Bool
     @AppStorage("settings.clipboard.layout", store: .droppy) private var layout = "New clipboard"
@@ -32,16 +37,18 @@ struct IslandClipboardView: View {
 
     private static let tint = Color(hex: 0x06B6D4)
 
-    init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil, saveToNotes: ((ClipboardItem) -> Void)? = nil, availability: ClipAvailabilityStore? = nil, layoutOverride: String? = nil) {
+    init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil, saveToNotes: ((ClipboardItem) -> Void)? = nil, availability: ClipAvailabilityStore? = nil, sourceIcons: ClipSourceIconCache? = nil, layoutOverride: String? = nil, showSourceOverride: Bool? = nil) {
         _clipboard = ObservedObject(wrappedValue: clipboard)
         _availability = StateObject(wrappedValue: availability ?? ClipAvailabilityStore(
             probe: clipboard.fileProbe,
             currentItems: { [weak clipboard] in clipboard?.items ?? [] }
         ))
+        _sourceIcons = StateObject(wrappedValue: sourceIcons ?? ClipSourceIconCache())
         self.island = island
         self.onBack = onBack
         self.saveToNotes = saveToNotes
         self.layoutOverride = layoutOverride
+        self.showSourceOverride = showSourceOverride
     }
 
     var body: some View {
@@ -67,6 +74,7 @@ struct IslandClipboardView: View {
             availability.reconcile(with: newItems)
         }
         .onAppear {
+            sourceIcons.startObserving()
             guard autoFocus else { return }
             island.makeKey()
             searchFocused = true
@@ -74,6 +82,7 @@ struct IslandClipboardView: View {
         .onDisappear {
             island.isEditingText = false
             availability.cancelAll()
+            sourceIcons.stopObserving()
         }
         .animation(.spring(response: SettingsKey.springResponse(forKey: "settings.clipboard.animationSpeed"), dampingFraction: 0.85), value: clipboard.filteredItems.map(\.id))
     }
@@ -298,7 +307,7 @@ struct IslandClipboardView: View {
         return HStack(spacing: 3) {
             if showTitles || (showTags && item.tag != nil) {
                 HStack(spacing: 3) {
-                    if showSource, let icon = sourceIcon(item) {
+                    if (showSourceOverride ?? showSource), let icon = sourceIcon(item) {
                         Image(nsImage: icon).resizable().frame(width: 11, height: 11)
                     }
                     Text(showTags ? (item.tag ?? kind.label) : kind.label)
@@ -430,8 +439,7 @@ struct IslandClipboardView: View {
     }
 
     private func sourceIcon(_ item: ClipboardItem) -> NSImage? {
-        guard let id = item.sourceBundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return nil }
-        return NSWorkspace.shared.icon(forFile: url.path)
+        sourceIcons.icon(forBundleID: item.sourceBundleID)
     }
 
     @ViewBuilder
@@ -511,7 +519,7 @@ struct IslandClipboardView: View {
             if showTags, let tag = item.tag {
                 TagPill(text: tag, tint: Self.tint)
             }
-            if showSource, let icon = sourceIcon(item) {
+            if (showSourceOverride ?? showSource), let icon = sourceIcon(item) {
                 Image(nsImage: icon).resizable().frame(width: 13, height: 13)
             }
 
