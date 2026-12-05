@@ -103,10 +103,14 @@ enum NoteCapture {
         }
     }
 
-    /// A Clips entry as a note: its files, or its text.
+    /// A Clips entry as a note: its files, or its text. Nil for a file clip
+    /// whose files aren't all still the ones copied, so a note never
+    /// bookmarks a replacement.
     static func draft(clip: ClipboardItem) -> Draft? {
-        let files = clip.fileURLs
-        if !files.isEmpty { return draft(files: files) }
+        if !clip.fileURLs.isEmpty {
+            guard let files = clip.verifiedFileURLs else { return nil }
+            return draft(files: files)
+        }
         return draft(text: clip.text)
     }
 }

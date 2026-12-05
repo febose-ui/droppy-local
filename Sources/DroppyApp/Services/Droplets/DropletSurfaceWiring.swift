@@ -72,7 +72,11 @@ enum DropletRingAction {
         }
         if isCopyAction(action) {
             if let latest = ClipboardService.shared.items.first {
-                ClipboardService.shared.copyToClipboard(latest)
+                guard ClipboardService.shared.copyToClipboard(latest) else {
+                    LiveActivityCenter.shared.announce(L10n.s("A file is missing. Check its location in Finder."),
+                                                       symbol: "doc.badge.ellipsis", tint: "#FF9F0A")
+                    return
+                }
                 LiveActivityCenter.shared.announce(DropletSurfaceCopy.newestClipCopied, symbol: "doc.on.doc", tint: "#6E8BF2")
             } else {
                 LiveActivityCenter.shared.announce(DropletSurfaceCopy.clipboardEmpty, symbol: "doc.on.doc", tint: "#FBBF24")

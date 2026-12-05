@@ -225,8 +225,10 @@ final class TrayMoveRecoveryTests: XCTestCase {
     /// different file sits at its old path. While the Basket is open no
     /// action hands out the replacement, and the tile says it's unavailable
     /// (no Locate File: that stays for pinned rows). At the next launch the
-    /// row leaves, as an unpinned row whose file is gone always has; the
-    /// replacement on disk is untouched and a normal unpinned file stays.
+    /// row is still there and still refused: a launch can't tell a
+    /// replacement from an editor's safe-save, so it never removes a row for
+    /// that, and ordinary retention decides when it goes. The replacement on
+    /// disk is untouched and a normal unpinned file stays usable.
     func testUnrecoverableUnpinnedEntryNeverHandsOutTheReplacement() throws {
         let fx = try fixture()
         let control = fx.root.appendingPathComponent("control.txt")
@@ -256,9 +258,88 @@ final class TrayMoveRecoveryTests: XCTestCase {
         XCTAssertEqual(outcome.feedback?.offersLocate, false)
 
         let reopened = fx.store()
-        XCTAssertEqual(reopened.items.map(\.id), [controlID], "the unpinned row leaves; the control stays")
+        XCTAssertEqual(Set(reopened.items.map(\.id)), [item.id, controlID], "kept, not dropped, at launch")
+        let row = try XCTUnwrap(reopened.items.first { $0.id == item.id })
+        XCTAssertFalse(row.pinned)
+        XCTAssertTrue(row.isMissing(), "still refused after the launch")
+        XCTAssertNil(TrayShare.verifiedURL(for: row, in: reopened))
+        XCTAssertEqual(TrayShare.verifiedURL(for: try XCTUnwrap(reopened.items.first { $0.id == controlID }),
+                                             in: reopened)?.path, control.path)
         XCTAssertEqual(try Data(contentsOf: fx.original), Data("old-path-impostor".utf8))
         XCTAssertEqual(try Data(contentsOf: control), Data("control".utf8))
+    }
+
+    // MARK: - Identity that survives a remount or reboot
+
+    /// Fails before the fix: the stored identity's second half is the
+    /// volume's per-mount identifier, so after a reboot or remount the same,
+    /// untouched file read as a replacement. Simulated by changing only that
+    /// half of the recorded value (measured: it changes across a remount of
+    /// a disposable disk image while volume UUID and inode do not).
+    func testAnIdentityRecordedBeforeARemountStillMatchesTheSameFile() throws {
+        let fx = try fixture()
+        var raw = Data(base64Encoded: try XCTUnwrap(ShelfTrayStore.legacyResourceIdentifier(for: fx.original)))!
+        XCTAssertEqual(raw.count, 16)
+        raw.replaceSubrange(8..<16, with: Data(repeating: 0x5A, count: 8))   // another mount's volume half
+        let item = ShelfTrayStore.Item(path: fx.original.path, pinned: true, fileID: raw.base64EncodedString())
+        XCTAssertFalse(item.isMissing(), "the same file after a remount")
+
+        let tray = fx.store()
+        tray.add([fx.original])
+        let unpinned = try XCTUnwrap(tray.items.first)
+        var shifted = Data(base64Encoded: try XCTUnwrap(ShelfTrayStore.legacyResourceIdentifier(for: fx.original)))!
+        shifted.replaceSubrange(8..<16, with: Data(repeating: 0x5A, count: 8))
+        let saved = [ShelfTrayStore.Item(id: unpinned.id, path: fx.original.path, fileID: shifted.base64EncodedString())]
+        fx.defaults.set(try JSONEncoder().encode(saved), forKey: "basket.slot0.v1")
+        let reopened = fx.store()
+        XCTAssertEqual(reopened.items.map(\.id), [unpinned.id], "kept at launch")
+        XCTAssertFalse(try XCTUnwrap(reopened.items.first).isMissing())
+        XCTAssertEqual(TrayShare.verifiedURL(for: unpinned, in: reopened)?.path, fx.original.path)
+        // A verified older identity is rewritten in the stable form.
+        let upgraded = try XCTUnwrap(reopened.items.first?.fileID)
+        XCTAssertTrue(upgraded.hasPrefix("v2:"))
+        XCTAssertEqual(upgraded, ShelfTrayStore.fileIdentifier(for: fx.original))
+        let stored = try XCTUnwrap(fx.defaults.data(forKey: "basket.slot0.v1"))
+        XCTAssertEqual(try JSONDecoder().decode([ShelfTrayStore.Item].self, from: stored).first?.fileID, upgraded)
+    }
+
+    /// An older identity whose file number names another file stays a
+    /// mismatch: the upgrade never adopts the file at the path.
+    func testAnOlderIdentityForAnotherFileIsNotUpgraded() throws {
+        let fx = try fixture()
+        let tray = fx.store()
+        tray.add([fx.original])
+        let id = try XCTUnwrap(tray.items.first?.id)
+        let legacy = try XCTUnwrap(ShelfTrayStore.legacyResourceIdentifier(for: fx.original))
+        try FileManager.default.moveItem(at: fx.original, to: fx.moved)
+        try FileManager.default.removeItem(at: fx.moved)
+        try Data("old-path-impostor".utf8).write(to: fx.original)
+        let saved = [ShelfTrayStore.Item(id: id, path: fx.original.path, pinned: true, fileID: legacy)]
+        fx.defaults.set(try JSONEncoder().encode(saved), forKey: "basket.slot0.v1")
+
+        let row = try XCTUnwrap(fx.store().items.first)
+        XCTAssertTrue(row.isMissing())
+        XCTAssertEqual(row.fileID, legacy, "never rewritten from the file now at the path")
+    }
+
+    /// Fails before the fix: an unpinned file saved by an editor that writes
+    /// a new file and renames it into place (a new inode at the same path)
+    /// was dropped from the tray at the next launch. Inode identity can't
+    /// tell that from a different file, so the row is kept and blocked, never
+    /// removed for it.
+    func testUnpinnedFileSafeSavedByAnEditorIsNotDroppedAtLaunch() throws {
+        let fx = try fixture()
+        let tray = fx.store()
+        tray.add([fx.original])
+        let id = try XCTUnwrap(tray.items.first?.id)
+        try "edited".write(to: fx.original, atomically: true, encoding: .utf8)
+
+        let reopened = fx.store()
+        XCTAssertEqual(reopened.items.map(\.id), [id], "the row is not removed")
+        // Known limit, failing closed: the edited document has a new file
+        // number, so actions refuse it until it is added again.
+        XCTAssertTrue(try XCTUnwrap(reopened.items.first).isMissing())
+        XCTAssertEqual(try String(contentsOf: fx.original, encoding: .utf8), "edited")
     }
 
     /// The moved file is then deleted and a different file takes its new

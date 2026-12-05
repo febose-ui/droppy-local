@@ -536,10 +536,11 @@ final class BasketFeatureTests: XCTestCase {
     }
 
     /// The stricter check covers every direct reference with a recorded
-    /// identity. Where the original can't be found again, a pinned row stays
-    /// missing and an unpinned row leaves at launch, as a gone file always
-    /// made it; the replacements on disk are untouched. Legacy entries (no
-    /// recorded identity) keep plain path-existence semantics.
+    /// identity. Where the original can't be found again, both rows stay,
+    /// marked missing: a launch can't tell a replacement from a safe-saved
+    /// edit, so it never removes a row for that, and retention still applies.
+    /// The replacements on disk are untouched. Legacy entries (no recorded
+    /// identity) keep plain path-existence semantics.
     func testPathReplacementCheckCoversIdentifiedDirectReferences() throws {
         let (root, copies) = try makeFolders()
         let pinnedFile = root.appendingPathComponent("pinned.txt")
@@ -566,7 +567,9 @@ final class BasketFeatureTests: XCTestCase {
 
         let pinned = try XCTUnwrap(store.items.first { $0.id == pinnedID })
         XCTAssertTrue(pinned.isMissing(), "the pinned row is verified by identity")
-        XCTAssertEqual(store.items.map(\.id), [pinnedID], "the unpinned row is verified too, and leaves")
+        XCTAssertEqual(store.items.count, 2, "neither row is removed for it")
+        let loose = try XCTUnwrap(store.items.first { $0.id != pinnedID })
+        XCTAssertTrue(loose.isMissing(), "the unpinned row is verified too")
         XCTAssertEqual(try Data(contentsOf: looseFile), Data("new".utf8), "its replacement is left alone")
 
         // A legacy row (no recorded identity) is likewise unchanged.

@@ -33,6 +33,34 @@ public struct ClipboardItem: Identifiable, Codable, Equatable {
         guard type == .files || type == .images else { return [] }
         return (filePaths ?? [text]).map { URL(fileURLWithPath: $0) }
     }
+    /// Which file each `fileURLs` entry was when it was copied or added
+    /// (`FileIdentity`), in the same order. Set only when every one could be
+    /// read. Absent on older entries, copied-image data, screenshots and
+    /// imports, which keep the plain does-the-path-exist check; a file
+    /// already at a historical path is never taken as proof of identity.
+    public let fileIDs: [String]?
+
+    /// The clip's files, only while every path still holds the file that
+    /// was copied; nil otherwise, and for clips that aren't files. With
+    /// recorded identities a moved, deleted or replaced member fails the
+    /// whole clip, so a group is never half-offered or offered with a
+    /// stand-in. An identity that can't be read counts as a failure.
+    public var verifiedFileURLs: [URL]? {
+        let urls = fileURLs
+        guard !urls.isEmpty else { return nil }
+        guard let fileIDs else {
+            return urls.allSatisfy { FileManager.default.fileExists(atPath: $0.path) } ? urls : nil
+        }
+        guard fileIDs.count == urls.count else { return nil }
+        for (url, id) in zip(urls, fileIDs) where FileIdentity.matches(id, url) != true { return nil }
+        return urls
+    }
+
+    /// Identities for `paths`, or nil unless every one could be read.
+    nonisolated static func identities(of paths: [String]) -> [String]? {
+        let ids = paths.compactMap { FileIdentity.current(for: URL(fileURLWithPath: $0)) }
+        return ids.isEmpty || ids.count != paths.count ? nil : ids
+    }
 
     func hasSameContent(as other: ClipboardItem) -> Bool {
         type == other.type && text == other.text && filePaths == other.filePaths
@@ -82,7 +110,8 @@ public struct ClipboardItem: Identifiable, Codable, Equatable {
         richRTFBase64: String? = nil,
         sourceBundleID: String? = nil,
         tag: String? = nil,
-        filePaths: [String]? = nil
+        filePaths: [String]? = nil,
+        fileIDs: [String]? = nil
     ) {
         self.id = id
         self.type = type
@@ -96,6 +125,7 @@ public struct ClipboardItem: Identifiable, Codable, Equatable {
         self.sourceBundleID = sourceBundleID
         self.tag = tag
         self.filePaths = Self.groupPaths(filePaths)
+        self.fileIDs = fileIDs
     }
 }
 
@@ -276,7 +306,8 @@ public final class ClipboardService: ObservableObject {
         let unique = urls.filter { $0.isFileURL && seen.insert($0).inserted }
         for url in unique.reversed() {
             let isImage = UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) ?? false
-            addItem(ClipboardItem(type: isImage ? .images : .files, text: url.path, detail: "Added file"))
+            addItem(ClipboardItem(type: isImage ? .images : .files, text: url.path, detail: "Added file",
+                                  fileIDs: ClipboardItem.identities(of: [url.path])))
         }
     }
 
@@ -293,9 +324,10 @@ public final class ClipboardService: ObservableObject {
         }
     }
 
-    /// A file or image clip whose file has been moved or deleted since it was added.
+    /// A file or image clip whose file has been moved or deleted since it
+    /// was added, or, when its identity was recorded, replaced by another.
     public func isMissing(_ item: ClipboardItem) -> Bool {
-        item.fileURLs.contains { !FileManager.default.fileExists(atPath: $0.path) }
+        !item.fileURLs.isEmpty && item.verifiedFileURLs == nil
     }
 
     /// Drops clips older than the Settings window's "Keep entries for". Pinned
@@ -470,10 +502,13 @@ public final class ClipboardService: ObservableObject {
         saveItems()
     }
 
-    public func copyToClipboard(_ item: ClipboardItem) {
+    /// False when nothing was written: a file clip that isn't verified.
+    @discardableResult
+    public func copyToClipboard(_ item: ClipboardItem) -> Bool {
         // A missing group member must not silently replace the clipboard with
-        // a subset of the original copy.
-        if item.fileURLs.count > 1, isMissing(item) { return }
+        // a subset of the original copy, and a file clip with a recorded
+        // identity never puts a replacement (or its path) there instead.
+        if item.fileURLs.count > 1 || item.fileIDs != nil, isMissing(item) { return false }
         pasteboard.clearContents()
         let isFile = item.type == .files || item.type == .images
         if item.fileURLs.count > 1 {
@@ -501,13 +536,24 @@ public final class ClipboardService: ObservableObject {
             items.insert(touched(items.remove(at: index)), at: 0)
             saveItems()
         }
+        return true
     }
 
     private func touched(_ item: ClipboardItem, date: Date = Date()) -> ClipboardItem {
         ClipboardItem(id: item.id, type: item.type, text: item.text, detail: item.detail,
                       date: date, isStarred: item.isStarred, isPinned: item.isPinned,
                       previewBase64: item.previewBase64, richRTFBase64: item.richRTFBase64,
-                      sourceBundleID: item.sourceBundleID, tag: item.tag, filePaths: item.filePaths)
+                      sourceBundleID: item.sourceBundleID, tag: item.tag, filePaths: item.filePaths,
+                      fileIDs: item.fileIDs)
+    }
+
+    /// The item with the identities of its latest capture.
+    private static func with(_ fileIDs: [String]?, _ item: ClipboardItem) -> ClipboardItem {
+        ClipboardItem(id: item.id, type: item.type, text: item.text, detail: item.detail,
+                      date: item.date, isStarred: item.isStarred, isPinned: item.isPinned,
+                      previewBase64: item.previewBase64, richRTFBase64: item.richRTFBase64,
+                      sourceBundleID: item.sourceBundleID, tag: item.tag, filePaths: item.filePaths,
+                      fileIDs: fileIDs)
     }
 
     /// Only files this service wrote; a clip of the user's own file is theirs.
@@ -567,17 +613,25 @@ public final class ClipboardService: ObservableObject {
             }) else { return }
             self.recordCapture(ClipboardItem(type: captured.type, text: captured.text, detail: captured.detail,
                                       date: date, richRTFBase64: captured.rtfData?.base64EncodedString(),
-                                      sourceBundleID: source, filePaths: captured.filePaths))
+                                      sourceBundleID: source, filePaths: captured.filePaths,
+                                      fileIDs: captured.fileIDs))
         }
     }
 
     func recordCapture(_ newItem: ClipboardItem) {
         let protectedID: UUID
         if let existingIdx = items.firstIndex(where: { $0.hasSameContent(as: newItem) }) {
-            // "Reject duplicates" leaves the saved entry where it is.
-            if defaults.bool(forKey: SettingsKey.rejectDuplicates) { return }
+            // "Reject duplicates" leaves the saved entry where it is, but a
+            // fresh copy of a file says which file the path holds now.
+            if defaults.bool(forKey: SettingsKey.rejectDuplicates) {
+                if items[existingIdx].fileIDs != newItem.fileIDs {
+                    items[existingIdx] = Self.with(newItem.fileIDs, items[existingIdx])
+                    saveItems()
+                }
+                return
+            }
             let previous = items.remove(at: existingIdx)
-            var again = touched(previous, date: max(previous.date, newItem.date))
+            var again = Self.with(newItem.fileIDs, touched(previous, date: max(previous.date, newItem.date)))
             if defaults.bool(forKey: "settings.clipboard.copyFavorite") { again.isStarred = true }
             items.insert(again, at: 0)
             protectedID = again.id

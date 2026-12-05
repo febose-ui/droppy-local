@@ -13,9 +13,12 @@ actor ClipboardCaptureReader {
         let filePaths: [String]?
         /// Sanitized RTF for a rich copy; the plain `text` stays the fallback.
         let rtfData: Data?
-        init(type: ClipboardItemType, text: String, detail: String, filePaths: [String]? = nil, rtfData: Data? = nil) {
+        /// Identities of the copied files (`ClipboardItem.fileIDs`).
+        let fileIDs: [String]?
+        init(type: ClipboardItemType, text: String, detail: String, filePaths: [String]? = nil, rtfData: Data? = nil,
+             fileIDs: [String]? = nil) {
             self.type = type; self.text = text; self.detail = detail
-            self.filePaths = filePaths; self.rtfData = rtfData
+            self.filePaths = filePaths; self.rtfData = rtfData; self.fileIDs = fileIDs
         }
     }
     private var minimumGeneration: UInt64 = 0
@@ -42,9 +45,12 @@ actor ClipboardCaptureReader {
                 guard board.changeCount == expectedCount else { return nil }
                 // A repeated path in one copy is recorded once; one left is a single file.
                 let group = ClipboardItem.groupPaths(urls.map(\.path))
+                // Which files these are, read now while the copy is fresh, so
+                // a different file later left at a path is never offered.
+                let ids = ClipboardItem.identities(of: group ?? [first.path])
                 return Capture(type: group == nil && isImage ? .images : .files, text: first.path,
                                detail: group.map { "\($0.count) files" } ?? "Copied file",
-                               filePaths: group)
+                               filePaths: group, fileIDs: ids)
             }
             // Read all representations before the change-count check below: a
             // new clipboard owner must not be recorded as an older observation.

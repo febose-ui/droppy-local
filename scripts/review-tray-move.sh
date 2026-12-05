@@ -16,8 +16,10 @@
 #   pinned         a.txt pinned; both launches preview the moved ORIGINAL
 #   unpinned       a.txt unpinned; the same, and it stays unpinned
 #   unpinned-gone  a.txt unpinned and the moved original is then deleted:
-#                  launch 1 must block without creating a preview window, and
-#                  launch 2 must drop the row; REPLACEMENT is never previewed
+#                  both launches must block without creating a preview
+#                  window; launch 2 keeps the row, still marked missing (a
+#                  launch never removes a row for an identity mismatch);
+#                  REPLACEMENT is never previewed
 # The preview window is the production one, ordered in off screen without
 # activating the app. Nothing is shared and no Finder window is used: the move
 # is rename(2), what Finder does for a same-volume move, not Finder's UI.
@@ -205,9 +207,13 @@ if mode == "unpinned-gone":
           "row marked missing": item["missing"], **common(one)})
     two_before = load("launch2-before.json")["items"]
     two = load("launch2-after.json")
-    report("launch2", {"unpinned row left at launch": tid not in [i["id"] for i in two_before],
-          "other row kept": [i["id"] for i in two_before] == [i for i in order if i != tid],
-          "no target, no preview window": two.get("target") is None and two.get("previewWindow") is None,
+    kept = next((i for i in two_before if i["id"] == tid), None)
+    report("launch2", {"unpinned row kept, still missing": kept is not None and kept["missing"] and not kept["pinned"],
+          "order and ids kept": [i["id"] for i in two_before] == order,
+          "blocked again, nothing resolved": two.get("target") == tid
+              and two.get("blocked") == "missing(canRelink: false)" and "resolved" not in two,
+          "no preview window": two.get("previewWindow") is None,
+          "no preview image": not os.path.exists(os.path.join(root, "launch2-preview.png")),
           **common(two)})
 else:
     previewed("launch1")

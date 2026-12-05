@@ -52,16 +52,7 @@ final class ShelfTrayStore: ObservableObject {
         func isMissing(fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> Bool {
             guard fileExists(path) else { return true }
             guard isDirectReference, let fileID else { return false }
-            return ShelfTrayStore.fileIdentifier(for: url) != fileID
-        }
-
-        /// The recorded path holds a file that was read and isn't this
-        /// one. Unlike `isMissing`, an identity that can't be read right
-        /// now doesn't count, so a launch never drops a row on a failed stat.
-        var isReplaced: Bool {
-            guard isDirectReference, let fileID,
-                  let current = ShelfTrayStore.fileIdentifier(for: url) else { return false }
-            return current != fileID
+            return FileIdentity.matches(fileID, url) != true
         }
 
         init(id: UUID = UUID(), path: String, added: Date = Date(), source: String? = nil, copyFailed: Bool = false,
@@ -453,7 +444,7 @@ final class ShelfTrayStore: ObservableObject {
         // a different file does not. Entries saved before fileID existed
         // cannot be verified and take the user's explicit choice — every
         // other guard still applies, and the identity is filled in below.
-        if let fileID = item.fileID, Self.fileIdentifier(for: target) != fileID {
+        if let fileID = item.fileID, FileIdentity.matches(fileID, target) != true {
             ValidationRecorder.event("tray-relink-rejected", fields: ["reason": "identity"])
             return .wrongFile
         }
@@ -498,12 +489,17 @@ final class ShelfTrayStore: ObservableObject {
         try? FileManager.default.removeItem(at: directory)
     }
 
-    /// The file's volume+ID identity, stable across renames on the same
-    /// volume. Nil when the file can't be stat'd (already gone, no access).
+    /// The file's identity (`FileIdentity`): stable across renames and
+    /// moves on the volume, restarts and remounts. Nil when the file can't
+    /// be stat'd (already gone, no access).
     nonisolated static func fileIdentifier(for url: URL) -> String? {
-        guard let values = try? url.resourceValues(forKeys: [.fileResourceIdentifierKey]),
-              let identifier = values.fileResourceIdentifier as? NSData else { return nil }
-        return identifier.base64EncodedString()
+        FileIdentity.current(for: url)
+    }
+
+    /// The identity entries recorded before `FileIdentity` v2. Its volume
+    /// half changes on every mount; kept for tests of saved entries.
+    nonisolated static func legacyResourceIdentifier(for url: URL) -> String? {
+        FileIdentity.legacy(for: url)
     }
 
     /// A bookmark to the file, as Finder aliases use. Nil when the file
@@ -559,7 +555,7 @@ final class ShelfTrayStore: ObservableObject {
         func accepts(_ candidate: URL) -> Bool {
             let path = real(candidate.standardizedFileURL.path)
             return path != own && !taken.contains(path) && !isInTrash(path)
-                && !isDirectory(candidate) && fileIdentifier(for: URL(fileURLWithPath: path)) == fileID
+                && !isDirectory(candidate) && FileIdentity.matches(fileID, URL(fileURLWithPath: path)) == true
         }
         let parent = URL(fileURLWithPath: item.path).deletingLastPathComponent()
         if let names = try? FileManager.default.contentsOfDirectory(atPath: parent.path) {
@@ -758,7 +754,7 @@ final class ShelfTrayStore: ObservableObject {
             // a recorded identity is verified this way, pinned or not;
             // managed copies keep the path-existence policy.
             let replaced = !pathGone && item.isDirectReference
-                && Self.fileIdentifier(for: item.url) != item.fileID
+                && item.fileID.flatMap { FileIdentity.matches($0, item.url) } != true
             guard pathGone || replaced else { continue }
             guard let found = Self.relocatedPath(for: item, occupiedPaths: occupied) else { continue }
             occupied.remove(items[index].path)
@@ -768,21 +764,32 @@ final class ShelfTrayStore: ObservableObject {
             relinked = true
         }
         // Entries saved before moves were tracked get their marks from their
-        // verified file, so a later move can be followed too. Never from a
-        // replacement.
-        for index in items.indices where (items[index].bookmark == nil || items[index].inode == nil)
-            && items[index].fileID != nil && items[index].isDirectReference && !items[index].copyFailed {
+        // verified file, so a later move can be followed too, and an identity
+        // in the older per-mount form is rewritten in the stable one. Never
+        // from a replacement.
+        for index in items.indices where items[index].isDirectReference && !items[index].copyFailed {
             let item = items[index]
-            guard Self.fileIdentifier(for: item.url) == item.fileID else { continue }
+            guard let fileID = item.fileID,
+                  item.bookmark == nil || item.inode == nil || FileIdentity.isLegacy(fileID),
+                  FileIdentity.matches(fileID, item.url) == true else { continue }
+            if FileIdentity.isLegacy(fileID), let current = Self.fileIdentifier(for: item.url),
+               !FileIdentity.isLegacy(current) {
+                items[index].fileID = current
+                relinked = true
+            }
+            guard item.bookmark == nil || item.inode == nil else { continue }
             let before = (item.bookmark, item.inode)
             track(index, at: item.url)
             if items[index].bookmark != before.0 || items[index].inode != before.1 { relinked = true }
         }
         if relinked { save() }
         let kept = items.filter { item in
-            // A file replaced by a different one, and not found elsewhere
-            // above, is gone as far as this entry is concerned.
-            guard FileManager.default.fileExists(atPath: item.path), !item.isReplaced else {
+            // A different file at the recorded path doesn't remove the row:
+            // an editor's safe-save also gives a document a new identity, so
+            // a launch can't tell a replacement from an edit. The row stays,
+            // marked missing so open/drag/Quick Look/Share refuse it, and
+            // leaves by the usual retention below.
+            guard FileManager.default.fileExists(atPath: item.path) else {
                 // A pinned direct reference stays, marked missing, until
                 // Locate File reconnects it or the user removes it.
                 // Unpinned entries and managed copies still leave.

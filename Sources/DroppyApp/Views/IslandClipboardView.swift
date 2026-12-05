@@ -412,20 +412,22 @@ struct IslandClipboardView: View {
             Button(L10n.f("Join %@ meeting", provider)) { MeetingLinks.join(link) }
             Divider()
         }
-        if item.type == .files || item.type == .images {
-            if item.fileURLs.count > 1 {
+        // File actions only while every file is still the one copied; each
+        // button checks again when chosen, since the menu can stay open.
+        if item.type == .files || item.type == .images, let urls = item.verifiedFileURLs {
+            if urls.count > 1 {
                 Menu(L10n.s("Quick Look")) {
-                    ForEach(item.fileURLs.indices, id: \.self) { index in
-                        Button(item.fileURLs[index].lastPathComponent) { FilePreviewWindow.shared.show(item.fileURLs[index]) }
+                    ForEach(urls.indices, id: \.self) { index in
+                        Button(urls[index].lastPathComponent) { withVerifiedFiles(item) { FilePreviewWindow.shared.show($0[index]) } }
                     }
                 }
             } else {
-                Button(L10n.s("Quick Look")) { FilePreviewWindow.shared.show(URL(fileURLWithPath: item.text)) }
+                Button(L10n.s("Quick Look")) { withVerifiedFiles(item) { FilePreviewWindow.shared.show($0[0]) } }
             }
-            ShareLink(items: item.fileURLs) { Label(L10n.s("Share…"), systemImage: "square.and.arrow.up") }
-            Button(L10n.s("Share with Droppy…")) { SharePanelController.shared.show(urls: item.fileURLs) }
-            if NearbyShare.canShare(item.fileURLs) {
-                Button(L10n.s("Nearby share")) { _ = NearbyShare.share(item.fileURLs) }
+            ShareLink(items: urls) { Label(L10n.s("Share…"), systemImage: "square.and.arrow.up") }
+            Button(L10n.s("Share with Droppy…")) { withVerifiedFiles(item) { SharePanelController.shared.show(urls: $0) } }
+            if NearbyShare.canShare(urls) {
+                Button(L10n.s("Nearby share")) { withVerifiedFiles(item) { _ = NearbyShare.share($0) } }
             }
             Divider()
         }
@@ -535,7 +537,10 @@ struct IslandClipboardView: View {
 
     @ViewBuilder private func groupDragOverlay(_ item: ClipboardItem) -> some View {
         if item.fileURLs.count > 1, !clipboard.isMissing(item) {
-            TrayDragSource(url: item.fileURLs[0], additionalURLs: Array(item.fileURLs.dropFirst()), onClick: { copy(item) }) {}
+            // Checked again when the drag starts: a member moved or replaced
+            // since this rendered cancels the whole drag.
+            TrayDragSource(url: item.fileURLs[0], additionalURLs: Array(item.fileURLs.dropFirst()), onClick: { copy(item) },
+                           urlProvider: { item.verifiedFileURLs ?? [] }) {}
         }
     }
 
@@ -544,7 +549,10 @@ struct IslandClipboardView: View {
         if item.fileURLs.count > 1 { return NSItemProvider() }
         switch item.type {
         case .files, .images:
-            return NSItemProvider(contentsOf: URL(fileURLWithPath: item.text)) ?? NSItemProvider()
+            // Asked when the drag starts, so a file replaced since the card
+            // rendered is never dragged out in the original's place.
+            guard let url = item.verifiedFileURLs?.first else { return NSItemProvider() }
+            return NSItemProvider(contentsOf: url) ?? NSItemProvider()
         case .all, .code:
             return NSItemProvider(object: item.text as NSString)
         }
@@ -565,6 +573,15 @@ struct IslandClipboardView: View {
             guard copiedID == item.id else { return }
             withAnimation(.easeOut(duration: 0.12)) { copiedID = nil }
         }
+    }
+
+    /// Runs a file action only if the clip's files are still the ones copied.
+    private func withVerifiedFiles(_ item: ClipboardItem, _ action: ([URL]) -> Void) {
+        guard let urls = item.verifiedFileURLs else {
+            LiveActivityCenter.shared.announce(L10n.s("A file is missing. Check its location in Finder."), symbol: "doc.badge.ellipsis", tint: "#FF9F0A")
+            return
+        }
+        action(urls)
     }
 
     /// Files dropped anywhere on the page become clips. Other kinds of drop are refused.
