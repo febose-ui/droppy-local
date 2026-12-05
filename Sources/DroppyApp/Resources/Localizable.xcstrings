@@ -27299,6 +27299,486 @@
           }
         }
       }
+    },
+    "%@ cancelled · %lld saved" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ cancelled · %lld saved"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ cancelada · %lld guardados"
+          }
+        }
+      }
+    },
+    "%@ complete · %lld saved" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ complete · %lld saved"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ concluída · %lld guardados"
+          }
+        }
+      }
+    },
+    "%@ finished · %lld saved, %lld failed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ finished · %lld saved, %lld failed"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ terminada · %lld guardados, %lld falhados"
+          }
+        }
+      }
+    },
+    "%@ was removed from saved recipes. You can still run this preview or clear it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ was removed from saved recipes. You can still run this preview or clear it."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ foi removida das receitas guardadas. Pode ainda executar esta pré-visualização ou limpá-la."
+          }
+        }
+      }
+    },
+    "%@ · %lld files staged" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %lld files staged"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %lld ficheiros preparados"
+          }
+        }
+      }
+    },
+    "%@ · Ready to run" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Ready to run"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Pronta a executar"
+          }
+        }
+      }
+    },
+    "%@ · Set folder in Settings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Set folder in Settings"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Definir pasta nas Definições"
+          }
+        }
+      }
+    },
+    "Active job" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active job"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarefa ativa"
+          }
+        }
+      }
+    },
+    "Active job keeps its approved settings. Changes in Settings apply to future runs." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active job keeps its approved settings. Changes in Settings apply to future runs."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A tarefa ativa mantém as definições aprovadas. As alterações nas Definições aplicam-se a execuções futuras."
+          }
+        }
+      }
+    },
+    "Choose a destination folder to get started" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a destination folder to get started"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha uma pasta de destino para começar"
+          }
+        }
+      }
+    },
+    "Closing this window keeps the job running while Droppy stays open." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Closing this window keeps the job running while Droppy stays open."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fechar esta janela mantém a tarefa em execução enquanto o Droppy permanecer aberto."
+          }
+        }
+      }
+    },
+    "Create your first Drop Recipe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create your first Drop Recipe"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crie a sua primeira receita de largar"
+          }
+        }
+      }
+    },
+    "Destination needs attention" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destination needs attention"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O destino precisa de atenção"
+          }
+        }
+      }
+    },
+    "Drop Recipes: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drop Recipes: %@"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receitas de largar: %@"
+          }
+        }
+      }
+    },
+    "Edit Recipes…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit Recipes…"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar receitas…"
+          }
+        }
+      }
+    },
+    "Edit in Settings…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit in Settings…"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar nas Definições…"
+          }
+        }
+      }
+    },
+    "Edit recipes in Settings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit recipes in Settings"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar receitas nas Definições"
+          }
+        }
+      }
+    },
+    "Open Drop Recipes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Drop Recipes"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Receitas de largar"
+          }
+        }
+      }
+    },
+    "Open Drop Recipes in Settings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Drop Recipes in Settings"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Receitas de largar nas Definições"
+          }
+        }
+      }
+    },
+    "Open Recipe Editor…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Recipe Editor…"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir editor de receitas…"
+          }
+        }
+      }
+    },
+    "Run saved image batches without opening Settings." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run saved image batches without opening Settings."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Execute lotes de imagens guardados sem abrir as Definições."
+          }
+        }
+      }
+    },
+    "Running %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running %@"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A executar %@"
+          }
+        }
+      }
+    },
+    "Running %@ · %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running %@ · %lld of %lld"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A executar %@ · %lld de %lld"
+          }
+        }
+      }
+    },
+    "Save your resize limit, output format, suffix, and destination folder in Settings → Converter, then run batches here anytime." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save your resize limit, output format, suffix, and destination folder in Settings → Converter, then run batches here anytime."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarde o limite de redimensionamento, formato de saída, sufixo e pasta de destino em Definições → Conversor e execute lotes aqui quando quiser."
+          }
+        }
+      }
+    },
+    "Set an output folder in Settings → Converter once. Then drop or pick screenshots here to preview names and export copies safely." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set an output folder in Settings → Converter once. Then drop or pick screenshots here to preview names and export copies safely."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Defina uma pasta de saída em Definições → Conversor uma vez. Depois largue ou escolha capturas de ecrã aqui para pré-visualizar os nomes e exportar cópias em segurança."
+          }
+        }
+      }
+    },
+    "Settings for %@ changed after staging. This preview stays locked to the earlier settings." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings for %@ changed after staging. This preview stays locked to the earlier settings."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As definições de %@ mudaram após a preparação. Esta pré-visualização mantém-se bloqueada às definições anteriores."
+          }
+        }
+      }
+    },
+    "Switch Preview to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch Preview to %@"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mudar pré-visualização para %@"
+          }
+        }
+      }
+    },
+    "This preview is staged for %@. Selected recipe is now %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This preview is staged for %@. Selected recipe is now %@."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta pré-visualização está preparada para %@. A receita selecionada é agora %@."
+          }
+        }
+      }
+    },
+    "Update Preview" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Preview"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualizar pré-visualização"
+          }
+        }
+      }
+    },
+    "≤%lld px · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "≤%lld px · %@"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "≤%lld px · %@"
+          }
+        }
+      }
     }
   },
   "version": "1"

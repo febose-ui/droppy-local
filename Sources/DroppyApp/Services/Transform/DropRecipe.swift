@@ -56,6 +56,18 @@ struct DropRecipe: Identifiable, Codable, Equatable, Sendable {
         return URL(fileURLWithPath: destinationPath, isDirectory: true)
     }
 
+    /// Pure in-memory presence check (zero filesystem I/O).
+    var hasDestinationPath: Bool {
+        destinationURL != nil
+    }
+
+    /// Pure in-memory one-line description for compact surfaces (zero filesystem I/O).
+    var shortSummary: String {
+        let base = L10n.f("≤%lld px · %@", maxEdge, outputFormat.rawValue)
+        let trimmedSuffix = suffix.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmedSuffix.isEmpty ? base : "\(base) · \(trimmedSuffix)"
+    }
+
     enum ValidationIssue: Equatable, Sendable {
         case emptyName
         case invalidMaxEdge
@@ -128,9 +140,36 @@ struct DropRecipe: Identifiable, Codable, Equatable, Sendable {
 // MARK: - Low-level filesystem safety helpers
 
 enum DropRecipeFS {
+    private final class ProbeBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var handler: (@Sendable (String) -> Void)?
+
+        func set(_ newHandler: (@Sendable (String) -> Void)?) {
+            lock.lock()
+            handler = newHandler
+            lock.unlock()
+        }
+
+        func record(_ path: String) {
+            lock.lock()
+            let current = handler
+            lock.unlock()
+            current?(path)
+        }
+    }
+
+    private static let probe = ProbeBox()
+
+    /// Optional test hook invoked on every filesystem check in `DropRecipeFS`.
+    /// Remains `nil` in production (zero overhead).
+    static func setAccessProbe(_ handler: (@Sendable (String) -> Void)?) {
+        probe.set(handler)
+    }
+
     /// Checks only the final path component with `lstat`, so parent symlinks
     /// like `/var -> /private/var` never falsely flag a real directory.
     static func isSymbolicLink(path: String) -> Bool {
+        probe.record(path)
         var st = stat()
         guard lstat(path, &st) == 0 else { return false }
         return (st.st_mode & S_IFMT) == S_IFLNK
@@ -139,12 +178,14 @@ enum DropRecipeFS {
     /// True if ANY directory entry exists at `path`, including regular files,
     /// subdirectories, and dangling symlinks.
     static func entryExists(path: String) -> Bool {
+        probe.record(path)
         var st = stat()
         return lstat(path, &st) == 0
     }
 
     /// Validates that `path` itself is an existing, non-symlink, writable directory.
     static func validateDestination(path: String) -> DropRecipe.ValidationIssue? {
+        probe.record(path)
         let trimmed = path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
         var st = stat()
         guard lstat(trimmed, &st) == 0 else { return .destinationNotDirectory }
@@ -459,10 +500,25 @@ struct DropRecipeItemReport: Identifiable, Equatable, Sendable {
 }
 
 struct DropRecipeSummary: Equatable, Sendable {
+    let recipeID: UUID?
     let recipeName: String
     let destinationURL: URL?
     let reports: [DropRecipeItemReport]
     let wasCancelled: Bool
+
+    init(
+        recipeID: UUID? = nil,
+        recipeName: String,
+        destinationURL: URL?,
+        reports: [DropRecipeItemReport],
+        wasCancelled: Bool
+    ) {
+        self.recipeID = recipeID
+        self.recipeName = recipeName
+        self.destinationURL = destinationURL
+        self.reports = reports
+        self.wasCancelled = wasCancelled
+    }
 
     var succeededURLs: [URL] {
         reports.compactMap {
@@ -499,7 +555,7 @@ enum DropRecipeRunner {
             let reports = plan.items.map {
                 DropRecipeItemReport(id: $0.id, sourceURL: $0.input.url, sourceName: $0.sourceName, status: .failed(reason: reason))
             }
-            return DropRecipeSummary(recipeName: recipe.name, destinationURL: recipe.destinationURL, reports: reports, wasCancelled: false)
+            return DropRecipeSummary(recipeID: recipe.id, recipeName: recipe.name, destinationURL: recipe.destinationURL, reports: reports, wasCancelled: false)
         }
 
         let total = plan.items.count
@@ -535,7 +591,7 @@ enum DropRecipeRunner {
             progress?(DropRecipeRunProgress(completed: index + 1, total: total, currentFilename: item.sourceName))
         }
 
-        return DropRecipeSummary(recipeName: recipe.name, destinationURL: destDir, reports: reports, wasCancelled: wasCancelled)
+        return DropRecipeSummary(recipeID: recipe.id, recipeName: recipe.name, destinationURL: destDir, reports: reports, wasCancelled: wasCancelled)
     }
 
     private static func processOne(item: DropRecipePlanItem, recipe: DropRecipe, destDir: URL) -> DropRecipeItemReport {

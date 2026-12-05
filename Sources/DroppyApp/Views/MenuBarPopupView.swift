@@ -12,18 +12,22 @@ final class DisplaySummary: ObservableObject {
 struct MenuBarPopupView: View {
     @ObservedObject var store: DroppyStore
     @ObservedObject var displays: DisplaySummary
+    @ObservedObject var recipeStore: DropRecipeStore = .shared
+    @ObservedObject var recipeSession: DropRecipeSession = .shared
     @ObservedObject private var shortcuts = ShortcutCenter.shared
     @ObservedObject private var stats = SystemStatsService.shared
     @ObservedObject private var l10n = L10n.shared
     let onShowNotch: () -> Void
     let onQuit: () -> Void
     var onOpenSettings: () -> Void = {}
+    var onOpenDropRecipes: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
             preview
             CommandCenterBoard(store: store)
+            dropRecipesRow
             statsStrip
             footer
         }
@@ -110,6 +114,92 @@ struct MenuBarPopupView: View {
         }
         .modifier(HoverSheen(radius: 16, amount: 0.05))
         .help(L10n.s("Open island"))
+    }
+
+    /// Everyday entry point for Drop Recipes. Reads only in-memory session and
+    /// store state so opening the menu-bar popup performs zero disk I/O.
+    private var dropRecipesRow: some View {
+        let status = recipeSession.menuStatus
+        return Button(action: onOpenDropRecipes) {
+            HStack(spacing: 10) {
+                Image(systemName: "wand.and.stars")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(dropRecipesTint(status))
+                    .frame(width: 28, height: 28)
+                    .background(dropRecipesTint(status).opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.s("Drop Recipes"))
+                        .font(DroppyUI.font(11.5, .semibold))
+                        .foregroundStyle(DroppyUI.text)
+                    Text(dropRecipesSubtitle(status))
+                        .font(DroppyUI.font(9.5))
+                        .foregroundStyle(DroppyUI.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                Spacer(minLength: 4)
+                if hasActiveDropRecipesIndicator(status) {
+                    Circle()
+                        .fill(dropRecipesTint(status))
+                        .frame(width: 6, height: 6)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(DroppyUI.textTertiary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(DroppyUI.stroke, lineWidth: 1)
+            }
+        }
+        .modifier(HoverSheen(radius: 12, amount: 0.05))
+        .help(L10n.s("Open Drop Recipes"))
+        .accessibilityLabel(L10n.f("Drop Recipes: %@", dropRecipesSubtitle(status)))
+    }
+
+    private func dropRecipesTint(_ status: DropRecipeSession.MenuStatus) -> Color {
+        switch status {
+        case .running: DroppyUI.mint
+        case .finished(_, _, let failed, let cancelled): (cancelled || failed > 0) ? DroppyUI.amber : DroppyUI.mint
+        case .staged: DroppyUI.amber
+        case .idle: DroppyUI.mint
+        }
+    }
+
+    private func hasActiveDropRecipesIndicator(_ status: DropRecipeSession.MenuStatus) -> Bool {
+        switch status {
+        case .idle: false
+        case .staged, .running, .finished: true
+        }
+    }
+
+    private func dropRecipesSubtitle(_ status: DropRecipeSession.MenuStatus) -> String {
+        switch status {
+        case .running(let name, let completed, let total):
+            return L10n.f("Running %@ · %lld of %lld", name, completed, total)
+        case .finished(let name, let succeeded, let failed, let cancelled):
+            if cancelled {
+                return L10n.f("%@ cancelled · %lld saved", name, succeeded)
+            }
+            if failed > 0 {
+                return L10n.f("%@ finished · %lld saved, %lld failed", name, succeeded, failed)
+            }
+            return L10n.f("%@ complete · %lld saved", name, succeeded)
+        case .staged(let name, let count):
+            return L10n.f("%@ · %lld files staged", name, count)
+        case .idle(let count, let selectedName, let needsDestination):
+            guard count > 0, let selectedName else {
+                return L10n.s("No saved recipes yet")
+            }
+            if needsDestination {
+                return L10n.f("%@ · Set folder in Settings", selectedName)
+            }
+            return L10n.f("%@ · Ready to run", selectedName)
+        }
     }
 
     /// A thin real-state strip. It no longer owns a whole card; the board is

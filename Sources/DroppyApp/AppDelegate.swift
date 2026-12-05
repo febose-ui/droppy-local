@@ -118,6 +118,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: .droppyOpenSettings,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(openDropRecipes),
+            name: .droppyOpenDropRecipes,
+            object: nil
+        )
         NotificationCenter.default.addObserver(forName: .droppyOpenPage, object: nil, queue: .main) { [weak self] note in
             guard let raw = note.userInfo?["tab"] as? String, let tab = NotchHUDView.Tab(rawValue: raw) else { return }
             Task { @MainActor in self?.activeNotchPanel?.open(at: .page(tab)) }
@@ -224,6 +230,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func openSettings(_ sender: Any? = nil) {
         hideMenu()
         settingsWindow.show((sender as? Notification)?.object as? SettingsRoute)
+    }
+
+    @objc private func openDropRecipes() {
+        hideMenu()
+        DropRecipesWindowController.shared.show()
     }
 
     /// Key equivalents for the Settings window, including paste in its search
@@ -399,6 +410,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.makeContent = { [weak self] in NSHostingView(rootView: MenuBarPopupView(
             store: store,
             displays: displays,
+            recipeStore: .shared,
+            recipeSession: .shared,
             onShowNotch: { [weak self] in
                 self?.hideMenu()
                 self?.activeNotchPanel?.setExpanded(true)
@@ -408,6 +421,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             onOpenSettings: { [weak self] in
                 self?.openSettings()
+            },
+            onOpenDropRecipes: { [weak self] in
+                self?.openDropRecipes()
             }
         )) }
         menuPanel = panel
@@ -567,6 +583,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 extension Notification.Name {
     static let droppyOpenNotch = Notification.Name("droppy.openNotch")
     static let droppyOpenSettings = Notification.Name("droppy.openSettings")
+    static let droppyOpenDropRecipes = Notification.Name("droppy.openDropRecipes")
     /// userInfo["tab"] is a `NotchHUDView.Tab` raw value.
     static let droppyOpenPage = Notification.Name("droppy.openPage")
     /// Local hop from the Darwin notify callback to the main-actor handler.

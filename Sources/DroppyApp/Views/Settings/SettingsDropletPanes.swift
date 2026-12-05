@@ -24,11 +24,11 @@ struct ConverterPane: View {
     @AppStorage(SettingsKey.convertFormat, store: .droppy) private var format = FileConverter.ImageFormat.png.rawValue
     @State private var isTargeted = false
     @ObservedObject private var recipeStore: DropRecipeStore
-    @StateObject private var recipeSession: DropRecipeSession
+    @ObservedObject private var recipeSession: DropRecipeSession
 
-    init(recipeStore: DropRecipeStore = .shared, recipeSession: DropRecipeSession? = nil) {
-        self.recipeStore = recipeStore
-        _recipeSession = StateObject(wrappedValue: recipeSession ?? DropRecipeSession(store: recipeStore))
+    init(recipeStore: DropRecipeStore? = nil, recipeSession: DropRecipeSession? = nil) {
+        self.recipeStore = recipeStore ?? .shared
+        self.recipeSession = recipeSession ?? .shared
     }
 
     var body: some View {
