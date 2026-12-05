@@ -252,7 +252,7 @@ final class BasketController {
         Self.active = self
     }
 
-    private func store(forSlot slot: Int) -> ShelfTrayStore {
+    func store(forSlot slot: Int) -> ShelfTrayStore {
         ownStores[slot]
     }
 

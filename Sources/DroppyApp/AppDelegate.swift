@@ -66,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // and agent socket on disk. A copy that quits here must not write them.
         ownsSharedState = true
 
-        NSApp.setActivationPolicy(.accessory)
+        NSApp.setActivationPolicy(ReviewTrayRoute.activationPolicy)
         // Re-assert the stored language override (writes AppleLanguages in our
         // defaults domain) before any view draws.
         L10n.applyOverride(UserDefaults.droppy.string(forKey: SettingsKey.language))
@@ -142,33 +142,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showIntroIfNeeded()
         basket = BasketController()
         LiveActivityCenter.shared.start()
-        // Meetings only watches public window titles; it requests no permission.
-        CallMonitor.shared.start()
-        // All parity droplets are local; their enable keys decide what starts.
-        DropletRegistry.shared.startAll()
-        DropletsParityB.startAll()
-        // Finder's "Send to Droppy Local Basket" service and the opt-in local
-        // MCP server. The server is off by default and every write asks here.
-        NSRegisterServicesProvider(DroppyServiceProvider(), DroppyServiceProvider.portName)
-        MCPServer.shared.onWriteApproval = { completion in
-            onMain {
-                MCPApprovalController.shared.ask(
-                    L10n.s("A connected tool wants to change your basket, clipboard or timers."),
-                    completion: completion
-                )
+        // The isolated tray route runs nothing that watches other apps or
+        // listens for other processes; see `ReviewTrayRoute`.
+        let reviewTray = ReviewTrayRoute.active != nil
+        if !reviewTray {
+            // Meetings only watches public window titles; it requests no permission.
+            CallMonitor.shared.start()
+            // All parity droplets are local; their enable keys decide what starts.
+            DropletRegistry.shared.startAll()
+            DropletsParityB.startAll()
+            // Finder's "Send to Droppy Local Basket" service and the opt-in local
+            // MCP server. The server is off by default and every write asks here.
+            // An isolated copy must not answer Finder for the installed app.
+            if !AppRuntime.isIsolated {
+                NSRegisterServicesProvider(DroppyServiceProvider(), DroppyServiceProvider.portName)
             }
+            MCPServer.shared.onWriteApproval = { completion in
+                onMain {
+                    MCPApprovalController.shared.ask(
+                        L10n.s("A connected tool wants to change your basket, clipboard or timers."),
+                        completion: completion
+                    )
+                }
+            }
+            MCPServer.shared.startIfEnabled()
+            // A client driving the app over pipes opts in once, at launch:
+            // `--mcp-stdio` or `DROPPY_MCP_STDIO=1`. The flag itself is the opt-in,
+            // so this starts even while the Settings switch is off.
+            if MCPServer.stdioRequested(arguments: CommandLine.arguments,
+                                        environment: ProcessInfo.processInfo.environment) {
+                MCPServer.shared.startStdioSession()
+            }
+            // Pulse is opt-in: start() only registers its global key when the owner
+            // has turned it on in Settings. It never prompts for Accessibility.
+            LauncherCenter.shared.start()
         }
-        MCPServer.shared.startIfEnabled()
-        // A client driving the app over pipes opts in once, at launch:
-        // `--mcp-stdio` or `DROPPY_MCP_STDIO=1`. The flag itself is the opt-in,
-        // so this starts even while the Settings switch is off.
-        if MCPServer.stdioRequested(arguments: CommandLine.arguments,
-                                    environment: ProcessInfo.processInfo.environment) {
-            MCPServer.shared.startStdioSession()
-        }
-        // Pulse is opt-in: start() only registers its global key when the owner
-        // has turned it on in Settings. It never prompts for Accessibility.
-        LauncherCenter.shared.start()
         applySettings()
         settingsObserver = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: nil, queue: .main
@@ -180,6 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         AppRuntime.recordReviewReady(frames: notchPanels.map(\.frame), startupMilliseconds: (ProcessInfo.processInfo.systemUptime - startupBegan) * 1000)
         ValidationRecorder.event("startup-ready", fields: ["milliseconds": String((ProcessInfo.processInfo.systemUptime - startupBegan) * 1000)])
+        if let basket { ReviewTrayRoute.run(store: basket.store(forSlot: 0)) }
         // Review only: opens the shelf and holds it open for a capture.
         if ProcessInfo.processInfo.environment["DROPPY_OPEN_SHELF"] != nil, let panel = activeNotchPanel {
             panel.island.lastInteraction = .distantFuture
@@ -205,7 +214,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             agentMenuBarItem.refreshPresentation()
         }
         let dockIcon = SettingsKey.bool(SettingsKey.dockIcon, default: false)
-        if appliedDockIcon != dockIcon {
+        if appliedDockIcon != dockIcon, ReviewTrayRoute.active == nil {
             appliedDockIcon = dockIcon
             NSApp.setActivationPolicy(dockIcon ? .regular : .accessory)
         }

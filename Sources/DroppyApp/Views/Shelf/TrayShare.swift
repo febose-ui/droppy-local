@@ -96,7 +96,7 @@ enum TrayShare {
     /// the app's control.
     @discardableResult
     static func share(item: ShelfTrayStore.Item, in tray: ShelfTrayStore, anchor: NSView?,
-                      present: (URL, NSView) -> Void = showPicker) -> Outcome {
+                      present: @MainActor (URL, NSView) -> Void = showPicker) -> Outcome {
         guard isUsableAnchor(anchor, for: item), let anchor else { return .blocked(.anchorUnavailable) }
         switch resolve(item, in: tray) {
         case .failure(let reason): return .blocked(reason)

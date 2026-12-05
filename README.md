@@ -33,6 +33,11 @@ checks both bundle identities before updating the local app. Tests use isolated
 preference domains, temporary files and named pasteboards, and send no playback
 commands. Run the bundle rather than the bare executable.
 
+`scripts/review-tray-move.sh` checks File Tray move recovery in the real app
+without touching yours: it runs a temporary copy of `build/Droppy Local.app`
+under a review bundle identifier, in a disposable root, twice, and prints PASS
+or the first failing check.
+
 Default shortcuts: **⌃⌥⌘D** island, **⌃⌥⌘P** player, **⌃⌥⌘Space** clipboard.
 Settings → Shortcuts can change them; existing saved bindings are preserved.
 Login items use this app’s own `SMAppService.mainApp` identity.
