@@ -357,7 +357,10 @@ struct IslandClipboardView: View {
                         .clipped()
                 }
             case .file:
-                Image(nsImage: NSWorkspace.shared.icon(forFile: item.text))
+                // Type-based icon from the filename extension only; never calls
+                // NSWorkspace.icon(forFile:) on the path during render so slow
+                // volumes, pending files, and replaced files aren't read on disk.
+                Image(nsImage: ClipFileIcon.icon(forPath: item.text))
                     .resizable()
                     .frame(width: 34, height: 34)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

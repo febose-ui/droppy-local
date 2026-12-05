@@ -1,5 +1,54 @@
+import AppKit
 import Foundation
 import SwiftUI
+import UniformTypeIdentifiers
+
+/// Immediate, type-based file icons for Clips cards.
+///
+/// Resolves a `UTType` purely from the filename extension and asks
+/// `NSWorkspace.shared.icon(for:)` on the main actor, never calling
+/// `NSWorkspace.shared.icon(forFile:)` on the clip's path. That keeps card
+/// render, scroll, and search free of path-based disk/share lookups, never
+/// reads custom icons from pending or replaced files, and avoids off-main
+/// AppKit usage.
+@MainActor
+enum ClipFileIcon {
+    static let maxCachedTypes = 64
+    private static var cache: [String: NSImage] = [:]
+    private static var cacheOrder: [String] = []
+
+    /// Pure extension-to-UTType lookup; never touches the filesystem.
+    static func contentType(forPath path: String) -> UTType {
+        let ext = (path as NSString).pathExtension
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        if !ext.isEmpty, let type = UTType(filenameExtension: ext), !type.isDynamic {
+            return type
+        }
+        return .data
+    }
+
+    static func icon(forPath path: String) -> NSImage {
+        let type = contentType(forPath: path)
+        let key = type.identifier
+        if let cached = cache[key] { return cached }
+        let image = NSWorkspace.shared.icon(for: type)
+        if cacheOrder.count >= maxCachedTypes {
+            let evicted = cacheOrder.removeFirst()
+            cache.removeValue(forKey: evicted)
+        }
+        cache[key] = image
+        cacheOrder.append(key)
+        return image
+    }
+
+    static var cachedTypeCount: Int { cache.count }
+
+    static func resetCacheForTesting() {
+        cache.removeAll()
+        cacheOrder.removeAll()
+    }
+}
 
 /// Passive UI availability state for a clip's backing file(s).
 /// Drives card/row/menu presentation only; cached or pending state MUST NEVER

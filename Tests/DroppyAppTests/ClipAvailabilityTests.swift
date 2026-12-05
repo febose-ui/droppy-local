@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 import XCTest
 @testable import DroppyApp
 
@@ -653,6 +654,169 @@ final class ClipAvailabilityTests: XCTestCase {
         XCTAssertEqual(slow.snapshot().total, settled.total, "re-render within TTL performs zero duplicate scans")
     }
 
+    // MARK: - 9. Card preview type-based icons (no path-based icon loads)
+
+    /// Verifies that `ClipFileIcon` resolves purely by filename extension
+    /// without touching the path on disk (safe for pending, missing, or
+    /// replaced files), stays bounded, and keeps hosted card render, scroll,
+    /// and search fast while preserving labels and point-of-use identity gating.
+    func testCardPreviewUsesTypeBasedIconsWithoutPathLookupsDuringRenderScrollOrSearch() async throws {
+        ClipFileIcon.resetCacheForTesting()
+        defer { ClipFileIcon.resetCacheForTesting() }
+
+        // Pure extension-to-UTType resolution (never touches disk).
+        let nonexistentPDF = "/nonexistent-clip-icon-\(UUID().uuidString)/Spec.PDF"
+        let nonexistentUnknown = "/nonexistent-clip-icon-\(UUID().uuidString)/mystery.zzzunknown999"
+        let nonexistentPlain = "/nonexistent-clip-icon-\(UUID().uuidString)/README"
+        XCTAssertEqual(ClipFileIcon.contentType(forPath: nonexistentPDF), .pdf)
+        XCTAssertEqual(ClipFileIcon.contentType(forPath: nonexistentUnknown), .data,
+                       "dynamic/unknown extensions share the generic .data icon")
+        XCTAssertEqual(ClipFileIcon.contentType(forPath: nonexistentPlain), .data)
+
+        // Two distinct paths with the same extension (including nonexistent vs
+        // real, or original vs replaced) return the exact same cached type icon.
+        let pdfIconA = ClipFileIcon.icon(forPath: nonexistentPDF)
+        let pdfIconB = ClipFileIcon.icon(forPath: "/another-nonexistent-\(UUID().uuidString)/other.pdf")
+        XCTAssertGreaterThan(pdfIconA.size.width, 0)
+        XCTAssertTrue(pdfIconA === pdfIconB, "same UTType hits the bounded type cache without touching disk")
+        XCTAssertLessThanOrEqual(ClipFileIcon.cachedTypeCount, ClipFileIcon.maxCachedTypes)
+
+        // Warm AppKit/SwiftUI hosting once.
+        let warmService = ClipboardService(startMonitoring: false, defaults: TestDefaults.make().defaults, pasteboard: TestDefaults.pasteboard())
+        let (warmWindow, warmHosting) = hostClips(warmService, layout: "New clipboard")
+        warmHosting.layoutSubtreeIfNeeded()
+        warmWindow.displayIfNeeded()
+        warmWindow.close()
+
+        let dir = try makeFolder()
+        let defaults = TestDefaults.make().defaults
+        let board = TestDefaults.pasteboard()
+
+        // Gate passive checks so files stay `.pending` during initial hosted
+        // render, scroll, and search.
+        let gated = GatedProbeDouble()
+        let releaseAll = DispatchSemaphore(value: 0)
+        var gatedCount = 0
+
+        let service = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: board, fileProbe: gated.probe)
+        let now = Date()
+        var offset: TimeInterval = 0
+
+        for i in 0..<4 {
+            offset += 1
+            service.addItem(ClipboardItem(type: .all, text: "Text clip \(i)", detail: "Copied text",
+                                          date: now.addingTimeInterval(-offset)))
+        }
+
+        let extensions = ["pdf", "txt", "swift", "zip", "md", "json", "csv", ""]
+        var replacedItems: [ClipboardItem] = []
+        var untouchedItems: [ClipboardItem] = []
+        for (idx, ext) in extensions.enumerated() {
+            offset += 1
+            let name = ext.isEmpty ? "plain-\(idx)" : "doc-\(idx).\(ext)"
+            let url = dir.appendingPathComponent(name)
+            try Data("file \(idx)".utf8).write(to: url)
+            let ids = try XCTUnwrap(ClipboardItem.identities(of: [url.path]))
+            let isReplaced = idx < 3
+            if isReplaced {
+                try replace(url, in: dir)
+            }
+            gated.setHandler(forPath: url.path) { recorded, u in
+                releaseAll.wait()
+                return FileIdentity.matches(recorded, u)
+            }
+            gatedCount += 1
+            let item = ClipboardItem(type: .files, text: url.path, detail: "Copied file",
+                                     date: now.addingTimeInterval(-offset), fileIDs: ids)
+            service.addItem(item)
+            if isReplaced { replacedItems.append(item) } else { untouchedItems.append(item) }
+        }
+
+        for g in 0..<6 {
+            offset += 1
+            let paths = (0..<2).map { m -> URL in dir.appendingPathComponent("grp-\(g)-\(m).txt") }
+            for u in paths { try Data("g".utf8).write(to: u) }
+            let ids = try XCTUnwrap(ClipboardItem.identities(of: paths.map(\.path)))
+            for u in paths {
+                gated.setHandler(forPath: u.path) { recorded, url in
+                    releaseAll.wait()
+                    return FileIdentity.matches(recorded, url)
+                }
+                gatedCount += 1
+            }
+            service.addItem(ClipboardItem(type: .files, text: paths[0].path, detail: "2 files",
+                                          date: now.addingTimeInterval(-offset),
+                                          filePaths: paths.map(\.path), fileIDs: ids))
+        }
+
+        var released = false
+        func releaseGate() {
+            guard !released else { return }
+            released = true
+            for _ in 0..<(gatedCount * 2) { releaseAll.signal() }
+        }
+        defer { releaseGate() }
+
+        let store = ClipAvailabilityStore(probe: gated.probe, currentItems: { [weak service] in service?.items ?? [] })
+
+        // 1. Hosted card render (18 clips, all file clips `.pending`, 3 replaced).
+        let t0 = CFAbsoluteTimeGetCurrent()
+        let (window, hosting) = hostClips(service, availability: store, layout: "New clipboard")
+        hosting.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        let renderMs = (CFAbsoluteTimeGetCurrent() - t0) * 1000
+
+        // 2. Scroll through the hosted 18-clip grid.
+        let t1 = CFAbsoluteTimeGetCurrent()
+        scrollThrough(hosting: hosting, window: window)
+        let scrollMs = (CFAbsoluteTimeGetCurrent() - t1) * 1000
+
+        // 3. Search narrow + clear re-render.
+        let t2 = CFAbsoluteTimeGetCurrent()
+        service.searchQuery = "doc-"
+        hosting.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        service.searchQuery = ""
+        hosting.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        let searchMs = (CFAbsoluteTimeGetCurrent() - t2) * 1000
+
+        print(String(
+            format: "CLIP_ICON_AFTER render=%.1fms scroll=%.1fms search=%.1fms cachedTypes=%d mainProbe=%d",
+            renderMs, scrollMs, searchMs, ClipFileIcon.cachedTypeCount, gated.counts().mainThread
+        ))
+
+        XCTAssertEqual(gated.counts().mainThread, 0, "hosted render/scroll/search never run identity reads on main thread")
+        XCTAssertLessThan(renderMs, 250, "hosted card render stays fast with type-based icons")
+        XCTAssertLessThan(scrollMs, 250, "hosted card scroll stays fast with type-based icons")
+        XCTAssertLessThan(searchMs, 250, "hosted card search stays fast with type-based icons")
+
+        // Card layout and labels remain intact.
+        XCTAssertGreaterThan(hosting.bounds.width, 0)
+        XCTAssertGreaterThan(hosting.bounds.height, 0)
+        XCTAssertEqual(ClipKind.of(replacedItems[0]).label, "File")
+        XCTAssertEqual(replacedItems[0].previewText, "doc-0.pdf")
+
+        // Release passive checks and verify point-of-use gating still refuses replaced files.
+        releaseGate()
+        let anchor = makeOffscreenAnchor(for: replacedItems[0].id)
+        var presented: [[URL]] = []
+        board.clearContents()
+        board.setString("keep fixture", forType: .string)
+        XCTAssertFalse(service.copyToClipboard(replacedItems[0]), "replaced file is still refused on Copy")
+        XCTAssertEqual(board.string(forType: .string), "keep fixture")
+        XCTAssertNil(replacedItems[0].verifiedFileURLs, "replaced file is still refused on drag/Quick Look")
+        XCTAssertEqual(ClipShare.share(replacedItems[0], in: service, anchor: anchor) { urls, _ in presented.append(urls) },
+                       .blocked(.missing))
+        XCTAssertEqual(presented, [])
+
+        // Untouched file still passes point-of-use verification.
+        XCTAssertNotNil(untouchedItems[0].verifiedFileURLs)
+
+        store.cancelAll()
+        window.close()
+    }
+
     // MARK: - Helpers
 
     private func makeFolder() throws -> URL {
@@ -711,7 +875,8 @@ final class ClipAvailabilityTests: XCTestCase {
                            layout: String) -> (NSWindow, NSHostingView<AnyView>) {
         let size = CGSize(width: 460, height: IslandPageMetrics.totalHeight + 36)
         let view = AnyView(
-            IslandClipboardView(clipboard: service, island: IslandState(), availability: availability, layoutOverride: layout)
+            IslandClipboardView(clipboard: service, island: IslandState(), availability: availability,
+                                layoutOverride: layout)
                 .padding(18)
                 .environment(\.colorScheme, .dark)
         )
