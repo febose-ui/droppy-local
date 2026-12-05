@@ -43,15 +43,25 @@ final class ShelfTrayStore: ObservableObject {
 
         /// True while the recorded path does not resolve to *this* file.
         /// Managed copies count as missing too — they just are not relink
-        /// candidates. A pinned direct reference with a recorded identity
-        /// is stricter: a different file now sitting at the old path is a
-        /// replacement, not this entry, so open/drag/Quick Look stay off
-        /// and Locate File is offered. Everything else keeps plain
+        /// candidates. A direct reference with a recorded identity, pinned
+        /// or not, is stricter: a different file now sitting at the old path
+        /// is a replacement, not this entry, so open/drag/Quick Look/Share
+        /// stay off (pinned rows also get Locate File). Managed copies and
+        /// entries saved before identities were recorded keep plain
         /// path-existence semantics.
         func isMissing(fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> Bool {
             guard fileExists(path) else { return true }
-            guard pinned, isDirectReference, let fileID else { return false }
+            guard isDirectReference, let fileID else { return false }
             return ShelfTrayStore.fileIdentifier(for: url) != fileID
+        }
+
+        /// The recorded path holds a file that was read and isn't this
+        /// one. Unlike `isMissing`, an identity that can't be read right
+        /// now doesn't count, so a launch never drops a row on a failed stat.
+        var isReplaced: Bool {
+            guard isDirectReference, let fileID,
+                  let current = ShelfTrayStore.fileIdentifier(for: url) else { return false }
+            return current != fileID
         }
 
         init(id: UUID = UUID(), path: String, added: Date = Date(), source: String? = nil, copyFailed: Bool = false,
@@ -744,10 +754,10 @@ final class ShelfTrayStore: ObservableObject {
             let item = items[index]
             let pathGone = !FileManager.default.fileExists(atPath: item.path)
             // Path replacement: the recorded path still resolves, but the
-            // occupant is not the recorded file. Only a pinned direct
-            // reference is verified this way; every other entry keeps the
-            // path-existence policy.
-            let replaced = !pathGone && item.pinned && item.isDirectReference
+            // occupant is not the recorded file. Every direct reference with
+            // a recorded identity is verified this way, pinned or not;
+            // managed copies keep the path-existence policy.
+            let replaced = !pathGone && item.isDirectReference
                 && Self.fileIdentifier(for: item.url) != item.fileID
             guard pathGone || replaced else { continue }
             guard let found = Self.relocatedPath(for: item, occupiedPaths: occupied) else { continue }
@@ -770,7 +780,9 @@ final class ShelfTrayStore: ObservableObject {
         }
         if relinked { save() }
         let kept = items.filter { item in
-            guard FileManager.default.fileExists(atPath: item.path) else {
+            // A file replaced by a different one, and not found elsewhere
+            // above, is gone as far as this entry is concerned.
+            guard FileManager.default.fileExists(atPath: item.path), !item.isReplaced else {
                 // A pinned direct reference stays, marked missing, until
                 // Locate File reconnects it or the user removes it.
                 // Unpinned entries and managed copies still leave.

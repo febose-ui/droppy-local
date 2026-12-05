@@ -5,18 +5,28 @@
 # identifier (never local.febose.droppy), strips what would let it answer for
 # the installed app (Services, URL scheme, exported types), and runs it twice
 # against one disposable review root:
-#   launch 1  seeds Basket slot 0 with two fixture files (one pinned), then the
-#             script renames the pinned file into another folder on the same
-#             volume and writes an impostor at its old path; the app runs the
-#             tile's Quick Look chain (TrayShare.resolve → FilePreviewWindow)
-#   launch 2  reopens the same root; launch pruning follows the move and the
-#             same Quick Look chain runs again
+#   launch 1  seeds Basket slot 0 with a.txt ("ORIGINAL") and b.txt, then the
+#             script renames a.txt into another folder on the same volume and
+#             writes a different file ("REPLACEMENT") at its old path; the app
+#             runs the tile's Quick Look chain on a.txt's row (TrayShare.resolve
+#             → FilePreviewWindow)
+#   launch 2  reopens the same root; launch pruning runs and the same Quick
+#             Look chain runs again
+# Modes (first argument):
+#   pinned         a.txt pinned; both launches preview the moved ORIGINAL
+#   unpinned       a.txt unpinned; the same, and it stays unpinned
+#   unpinned-gone  a.txt unpinned and the moved original is then deleted:
+#                  launch 1 must block without creating a preview window, and
+#                  launch 2 must drop the row; REPLACEMENT is never previewed
 # The preview window is the production one, ordered in off screen without
 # activating the app. Nothing is shared and no Finder window is used: the move
 # is rename(2), what Finder does for a same-volume move, not Finder's UI.
 # Evidence stays in the printed review root; the app copy is removed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+mode="${1:-pinned}"
+case "$mode" in pinned) seed_pin=true ;; unpinned|unpinned-gone) seed_pin=false ;;
+    *) echo 'Use pinned, unpinned or unpinned-gone' >&2; exit 2 ;; esac
 app="build/Droppy Local.app"
 [[ -x "$app/Contents/MacOS/DroppyApp" ]] || { echo 'Run scripts/bundle.sh release first' >&2; exit 1; }
 production_id="local.febose.droppy"
@@ -25,7 +35,7 @@ production_id="local.febose.droppy"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 json() { /usr/bin/python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1]))
-for k in sys.argv[2].split("."): d = d[int(k)] if isinstance(d, list) else d.get(k)
+for k in sys.argv[2].split("."): d = None if d is None else d[int(k)] if isinstance(d, list) else d.get(k)
 print(json.dumps(d) if isinstance(d,(dict,list,bool)) or d is None else d)' "$1" "$2"; }
 
 realp() { /usr/bin/python3 -I -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1"; }
@@ -50,10 +60,10 @@ trap cleanup EXIT
 # --- Disposable root and fixtures -----------------------------------------
 mkdir -m 700 "$root" "$root/Fixtures" "$root/CFHome"
 fixtures="$root/Fixtures"
-printf 'original pinned file\n' > "$fixtures/a.txt"
+printf 'ORIGINAL\n' > "$fixtures/a.txt"
 printf 'second file\n' > "$fixtures/b.txt"
-printf '[{"path":"%s","pinned":true},{"path":"%s","pinned":false}]\n' \
-    "$fixtures/a.txt" "$fixtures/b.txt" > "$root/tray-seed.json"
+printf '[{"path":"%s","pinned":%s},{"path":"%s","pinned":false}]\n' \
+    "$fixtures/a.txt" "$seed_pin" "$fixtures/b.txt" > "$root/tray-seed.json"
 inode_before="$(stat -f %i "$fixtures/a.txt")"
 
 # --- Review copy under its own identity -----------------------------------
@@ -91,7 +101,7 @@ launch() { # label, resume
         -u DROPPY_OPEN_SHELF -u DROPPY_VALIDATION_LOG -u DROPPY_WATCHDOG_PINGS \
         -u DROPPY_MCP_STDIO -u DROPPY_NOTES_KEYS_REVIEW \
         DROPPY_ISOLATED_REVIEW_ROOT="$root" DROPPY_REVIEW_TRAY=1 \
-        DROPPY_REVIEW_TRAY_LABEL="$1" DROPPY_ISOLATED_REVIEW_RESUME="$2" \
+        DROPPY_REVIEW_TRAY_LABEL="$1" DROPPY_ISOLATED_REVIEW_RESUME="$2" DROPPY_REVIEW_TRAY_TARGET=a.txt \
         CFFIXED_USER_HOME="$root/CFHome" \
         "$copy/Contents/MacOS/DroppyApp" > "$root/$([[ $2 == 1 ]] && echo "$1.log" || echo app.log)" 2>&1 &
     pid=$!
@@ -138,9 +148,10 @@ start_sampler
 launch launch1 0
 mkdir "$fixtures/Moved"
 mv "$fixtures/a.txt" "$fixtures/Moved/a.txt"          # rename(2), same volume
-printf 'impostor at the old path\n' > "$fixtures/a.txt"
+printf 'REPLACEMENT\n' > "$fixtures/a.txt"
 [[ "$(stat -f %i "$fixtures/Moved/a.txt")" == "$inode_before" ]] || fail 'move changed the inode'
 [[ "$(stat -f %d "$fixtures/Moved/a.txt")" == "$(stat -f %d "$fixtures/b.txt")" ]] || fail 'not one volume'
+[[ "$mode" != unpinned-gone ]] || rm "$fixtures/Moved/a.txt"   # the original is gone for good
 finish launch1
 
 # --- Launch 2: relaunch on the same root ------------------------------------
@@ -151,61 +162,86 @@ finish launch2
 # Every path is compared after realpath: the kernel's inode lookup can report
 # /private/var where the seed said /var.
 evidence=0
-/usr/bin/python3 -I - "$root" <<'PY' || evidence=1
+/usr/bin/python3 -I - "$root" "$mode" <<'PY' || evidence=1
 import json, os, sys
-root = sys.argv[1]; real = os.path.realpath
+root, mode = sys.argv[1], sys.argv[2]; real = os.path.realpath
 load = lambda name: json.load(open(os.path.join(root, name)))
+old = real(os.path.join(root, "Fixtures/a.txt"))
 moved = real(os.path.join(root, "Fixtures/Moved/a.txt"))
 first = load("launch1-before.json")["items"]
-pinned = [i for i in first if i["pinned"]]
-assert len(pinned) == 1 and real(pinned[0]["path"]) == real(os.path.join(root, "Fixtures/a.txt")), first
-pid = pinned[0]["id"]
+row = next(i for i in first if real(i["path"]) == old)
+assert row["pinned"] == (mode == "pinned"), first
+tid, pinned = row["id"], row["pinned"]
 order = [i["id"] for i in first]
-def check(label):
-    after = load(f"{label}-after.json")
-    item = next(i for i in after["items"] if i["id"] == pid)
-    p = after["preview"]
-    ok = {"resolved original": real(after["resolved"]) == moved,
-          "read original text": after["resolvedText"] == "original pinned file\n",
-          "preview shows moved original": real(p["item"]) == moved and p["title"] == "a.txt",
-          "preview window visible, off screen": p["visible"] and not p["onScreen"],
-          # NSApp.isActive can read true in a .prohibited process that was
-          # never activated, so focus is proven by no activation event here
-          # and by the system's frontmost-app samples in the script.
-          "preview not key, no activation event": not p["key"] and not after["activations"],
-          "activation prohibited": after["activationPolicy"] == 2,
-          "still pinned at moved path": item["pinned"] and real(item["path"]) == moved and not item["missing"],
-          "order and ids kept": [i["id"] for i in after["items"]] == order,
-          "preview image": os.path.getsize(os.path.join(root, f"{label}-preview.png")) > 0}
+results = []
+def report(label, ok):
     for name, passed in ok.items(): print(f"{label}: {'ok  ' if passed else 'FAIL'} {name}")
-    return all(ok.values())
-second = load("launch2-before.json")["items"]
-followed = real(next(i for i in second if i["id"] == pid)["path"]) == moved
-print(f"launch2: {'ok  ' if followed else 'FAIL'} launch pruning followed the move before any action")
-impostor = open(os.path.join(root, "Fixtures/a.txt")).read() == "impostor at the old path\n"
-print(f"fixtures: {'ok  ' if impostor else 'FAIL'} impostor left as written")
-sys.exit(0 if all([check("launch1"), check("launch2"), followed, impostor]) else 1)
+    results.extend(ok.values())
+def common(after):
+    # NSApp.isActive can read true in a .prohibited process that was never
+    # activated, so focus is proven by no activation event here and by the
+    # system's frontmost-app samples in the script.
+    return {"no activation event": not after["activations"],
+            "activation prohibited": after["activationPolicy"] == 2}
+def previewed(label):
+    after = load(f"{label}-after.json")
+    item = next(i for i in after["items"] if i["id"] == tid)
+    p = after["preview"]
+    report(label, {"resolved the moved original": real(after["resolved"]) == moved,
+          "read ORIGINAL": after["resolvedText"] == "ORIGINAL\n",
+          "preview shows the moved original": real(p["item"]) == moved and p["title"] == "a.txt",
+          "preview window visible, off screen, not key": p["visible"] and not p["onScreen"] and not p["key"],
+          **common(after),
+          f"pin state kept ({pinned}) at the moved path": item["pinned"] == pinned and real(item["path"]) == moved and not item["missing"],
+          "order and ids kept": [i["id"] for i in after["items"]] == order,
+          "preview image": os.path.getsize(os.path.join(root, f"{label}-preview.png")) > 0})
+if mode == "unpinned-gone":
+    one = load("launch1-after.json")
+    item = next(i for i in one["items"] if i["id"] == tid)
+    report("launch1", {"blocked as missing, no Locate": one.get("blocked") == "missing(canRelink: false)",
+          "nothing resolved": "resolved" not in one,
+          "no preview window created": one.get("previewWindow") is None,
+          "no preview image": not os.path.exists(os.path.join(root, "launch1-preview.png")),
+          "row marked missing": item["missing"], **common(one)})
+    two_before = load("launch2-before.json")["items"]
+    two = load("launch2-after.json")
+    report("launch2", {"unpinned row left at launch": tid not in [i["id"] for i in two_before],
+          "other row kept": [i["id"] for i in two_before] == [i for i in order if i != tid],
+          "no target, no preview window": two.get("target") is None and two.get("previewWindow") is None,
+          **common(two)})
+else:
+    previewed("launch1")
+    previewed("launch2")
+    second = load("launch2-before.json")["items"]
+    report("launch2", {"launch pruning followed the move before any action":
+                       real(next(i for i in second if i["id"] == tid)["path"]) == moved})
+replacement = open(os.path.join(root, "Fixtures/a.txt")).read() == "REPLACEMENT\n"
+report("fixtures", {"REPLACEMENT left as written": replacement})
+sys.exit(0 if all(results) else 1)
 PY
 
-kill "$sampler" 2>/dev/null || true; sampler=""
+kill "$sampler" 2>/dev/null || true; wait "$sampler" 2>/dev/null || true; sampler=""
 samples="$(wc -l < "$copy_dir/front-samples" | tr -d ' ')"
 review_front="$(grep -c "$review_id" "$copy_dir/front-samples" || true)"
 prefs_after="$(stat -f '%m %z' "$real_prefs" 2>/dev/null || echo absent)"
 installed_after="$(pgrep -f '/Applications/Droppy Local.app/' | sort | tr '\n' ' ' || true)"
 leaks="$(find "$HOME/Library/Preferences" "$HOME/Library/Saved Application State" "$HOME/Library/HTTPStorages" \
     "$HOME/Library/Application Support" "$HOME/Library/Caches" -maxdepth 1 -iname "*$lower*" 2>/dev/null || true)"
+echo "mode:               $mode"
 echo "review root:        $root"
 echo "review identifier:  $review_id"
-echo "launch 1 resolved:  $(json "$root/launch1-after.json" resolved)"
-echo "launch 2 resolved:  $(json "$root/launch2-after.json" resolved)"
-echo "preview frames:     $(json "$root/launch1-after.json" preview.frame) / $(json "$root/launch2-after.json" preview.frame)"
+for label in launch1 launch2; do
+    echo "$label:            resolved $(json "$root/$label-after.json" resolved), blocked $(json "$root/$label-after.json" blocked), preview $(json "$root/$label-after.json" previewWindow.frame)"
+done
 echo "frontmost (system): before ${front_before:-unknown};$fronts"
 echo "frontmost samples:  $samples taken, $review_front were the review copy ($(sort "$copy_dir/front-samples" | uniq -c | tr -s ' ' | tr '\n' ';'))"
 echo "real preferences:   before [$prefs_before] after [$prefs_after]"
 echo "installed app pids: before [$installed_before] after [$installed_after]"
 echo "CF home contents:   $(cd "$root/CFHome" && find . -mindepth 1 -maxdepth 3 | tr '\n' ' ')"
 echo "review-id files in ~/Library: ${leaks:-none}"
-[[ "$samples" -gt 20 && "$review_front" == 0 ]] || fail 'frontmost samples'
+# The sampler starts before launch 1 and stops after launch 2 quits; ten
+# samples (about a second) is the least a run takes, even with no preview.
+[[ "$samples" -ge 10 && "$review_front" == 0 ]] || fail 'frontmost samples'
 [[ "$fronts" != *"$review_id"* ]] || fail 'the review copy became the frontmost app'
 [[ "$evidence" == 0 ]] || fail 'tray evidence'
 [[ -z "$leaks" ]] || fail 'review identifier left files in ~/Library'

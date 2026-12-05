@@ -157,6 +157,110 @@ final class TrayMoveRecoveryTests: XCTestCase {
         XCTAssertFalse(row.isMissing())
     }
 
+    // MARK: - Unpinned direct references with a recorded identity
+
+    /// An unpinned file moved on the same volume with a different file left
+    /// at its old path. Quick Look, drag and Share must all get the moved
+    /// original, never the replacement; a normal unpinned file beside it is
+    /// untouched. The entry stays unpinned and in place across a relaunch.
+    func testUnpinnedMoveWithAnImpostorFollowsTheOriginalForEveryAction() throws {
+        let fx = try fixture()
+        let control = fx.root.appendingPathComponent("control.txt")
+        try Data("control".utf8).write(to: control)
+        let tray = fx.store()
+        tray.add([fx.original, control])
+        let ids = tray.items.map(\.id)
+        let item = try XCTUnwrap(tray.items.first { $0.path == fx.original.path })
+        let controlItem = try XCTUnwrap(tray.items.first { $0.path == control.path })
+        XCTAssertFalse(item.pinned)
+        let (window, anchor) = offscreenAnchor(for: item.id)
+        defer { window.close() }
+        let drag = TrayDragSource.SourceView()
+        drag.url = fx.original
+        drag.urlProvider = { TrayShare.verifiedURL(for: item, in: tray).map { [$0] } ?? [] }
+
+        try FileManager.default.moveItem(at: fx.original, to: fx.moved)
+        try Data("old-path-impostor".utf8).write(to: fx.original)
+
+        let moved = fx.moved.resolvingSymlinksInPath().path
+        let quickLook = try XCTUnwrap(TrayShare.verifiedURL(for: item, in: tray))
+        XCTAssertEqual(quickLook.resolvingSymlinksInPath().path, moved)
+        XCTAssertEqual(try Data(contentsOf: try FilePreviewWindow.validatedURL(quickLook)), Data("move-me".utf8),
+                       "Quick Look gets the original's bytes, not the replacement's")
+        XCTAssertEqual(drag.actionURLs().map { $0.resolvingSymlinksInPath().path }, [moved])
+        var presented: [URL] = []
+        XCTAssertEqual(TrayShare.share(item: item, in: tray, anchor: anchor) { url, _ in presented.append(url) },
+                       .presented)
+        XCTAssertEqual(presented.map { $0.resolvingSymlinksInPath().path }, [moved], "presented once, the original")
+
+        // The control: a normal unpinned file resolves to itself.
+        XCTAssertEqual(TrayShare.verifiedURL(for: controlItem, in: tray)?.path, control.path)
+
+        let reopened = fx.store()
+        XCTAssertEqual(reopened.items.map(\.id), ids)
+        let row = try XCTUnwrap(reopened.items.first { $0.id == item.id })
+        XCTAssertFalse(row.pinned, "recovery never pins")
+        XCTAssertFalse(row.isMissing())
+        XCTAssertEqual(row.url.resolvingSymlinksInPath().path, moved)
+        XCTAssertEqual(try Data(contentsOf: fx.original), Data("old-path-impostor".utf8), "the replacement is left alone")
+    }
+
+    /// The same unpinned case found at launch, with no action in between.
+    func testUnpinnedImpostorCaseIsFollowedAtLaunch() throws {
+        let fx = try fixture()
+        let tray = fx.store()
+        tray.add([fx.original])
+        let id = try XCTUnwrap(tray.items.first?.id)
+        try FileManager.default.moveItem(at: fx.original, to: fx.moved)
+        try Data("old-path-impostor".utf8).write(to: fx.original)
+
+        let row = try XCTUnwrap(fx.store().items.first)
+        XCTAssertEqual(row.id, id)
+        XCTAssertFalse(row.pinned)
+        XCTAssertFalse(row.isMissing())
+        XCTAssertEqual(row.url.resolvingSymlinksInPath().path, fx.moved.resolvingSymlinksInPath().path)
+    }
+
+    /// The unpinned original is gone for good (moved, then deleted) and a
+    /// different file sits at its old path. While the Basket is open no
+    /// action hands out the replacement, and the tile says it's unavailable
+    /// (no Locate File: that stays for pinned rows). At the next launch the
+    /// row leaves, as an unpinned row whose file is gone always has; the
+    /// replacement on disk is untouched and a normal unpinned file stays.
+    func testUnrecoverableUnpinnedEntryNeverHandsOutTheReplacement() throws {
+        let fx = try fixture()
+        let control = fx.root.appendingPathComponent("control.txt")
+        try Data("control".utf8).write(to: control)
+        let tray = fx.store()
+        tray.add([fx.original, control])
+        let item = try XCTUnwrap(tray.items.first { $0.path == fx.original.path })
+        let controlID = try XCTUnwrap(tray.items.first { $0.path == control.path }?.id)
+        let (window, anchor) = offscreenAnchor(for: item.id)
+        defer { window.close() }
+        let drag = TrayDragSource.SourceView()
+        drag.url = fx.original
+        drag.urlProvider = { TrayShare.verifiedURL(for: item, in: tray).map { [$0] } ?? [] }
+
+        try FileManager.default.moveItem(at: fx.original, to: fx.moved)
+        try FileManager.default.removeItem(at: fx.moved)
+        try Data("old-path-impostor".utf8).write(to: fx.original)
+
+        XCTAssertFalse(tray.recoverMovedFile(id: item.id))
+        XCTAssertTrue(try XCTUnwrap(tray.items.first { $0.id == item.id }).isMissing())
+        XCTAssertNil(TrayShare.verifiedURL(for: item, in: tray), "no Quick Look")
+        XCTAssertEqual(drag.actionURLs(), [], "no drag")
+        var presented: [URL] = []
+        let outcome = TrayShare.share(item: item, in: tray, anchor: anchor) { url, _ in presented.append(url) }
+        XCTAssertEqual(outcome, .blocked(.missing(canRelink: false)))
+        XCTAssertEqual(presented, [], "no Share picker")
+        XCTAssertEqual(outcome.feedback?.offersLocate, false)
+
+        let reopened = fx.store()
+        XCTAssertEqual(reopened.items.map(\.id), [controlID], "the unpinned row leaves; the control stays")
+        XCTAssertEqual(try Data(contentsOf: fx.original), Data("old-path-impostor".utf8))
+        XCTAssertEqual(try Data(contentsOf: control), Data("control".utf8))
+    }
+
     /// The moved file is then deleted and a different file takes its new
     /// name, while another different file appears at the old path. Neither
     /// is this entry: nothing is followed and the pinned row stays missing.

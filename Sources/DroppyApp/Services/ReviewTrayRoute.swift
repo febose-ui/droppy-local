@@ -15,6 +15,8 @@ enum ReviewTrayRoute {
     static let flag = "DROPPY_REVIEW_TRAY"
     static let resumeFlag = "DROPPY_ISOLATED_REVIEW_RESUME"
     static let labelKey = "DROPPY_REVIEW_TRAY_LABEL"
+    /// File name of the entry to preview; the first pinned entry without it.
+    static let targetKey = "DROPPY_REVIEW_TRAY_TARGET"
     static let ownerMarker = "review-owner"
     static let seedName = "tray-seed.json"
     static let fixturesName = "Fixtures"
@@ -36,6 +38,7 @@ enum ReviewTrayRoute {
         let root: URL
         let label: String
         let resume: Bool
+        var target: String? = nil
         var fixtures: URL { root.appendingPathComponent(ReviewTrayRoute.fixturesName, isDirectory: true) }
         var seed: URL { root.appendingPathComponent(ReviewTrayRoute.seedName) }
         var goFile: URL { root.appendingPathComponent("go-\(label)") }
@@ -65,7 +68,15 @@ enum ReviewTrayRoute {
         guard (1...32).contains(label.count),
               label.allSatisfy({ $0.isASCII && ($0.isLowercase || $0.isNumber || $0 == "-") })
         else { return .failure(.badLabel) }
-        return .success(Plan(root: review.root, label: label, resume: environment[resumeFlag] == "1"))
+        let target = environment[targetKey]
+        if let target, !isPlainName(target) { return .failure(.badLabel) }
+        return .success(Plan(root: review.root, label: label, resume: environment[resumeFlag] == "1", target: target))
+    }
+
+    /// A bare file name: no separators, no dot-only names, at most 64.
+    static func isPlainName(_ name: String) -> Bool {
+        (1...64).contains(name.count) && !name.contains("/") && name != "." && name != ".."
+            && name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "-_.".contains($0)) }
     }
 
     /// Every path must resolve inside `fixtures`. Symlinks are resolved on
@@ -159,7 +170,7 @@ enum ReviewTrayRoute {
     }
 
     /// Seeds slot 0 on a first launch, then waits for the script's go file,
-    /// runs the tile's Quick Look chain on the first pinned entry, records
+    /// runs the tile's Quick Look chain on the target entry, records
     /// evidence in the root and quits.
     @MainActor static func run(store: ShelfTrayStore, defaults: UserDefaults = .droppy) {
         guard let plan = active else { return }
@@ -187,7 +198,13 @@ enum ReviewTrayRoute {
             }
             var after = report(store: store)
             after["activeBeforePreview"] = NSApp.isActive
-            if let item = store.items.first(where: \.pinned) {
+            // A named target that's no longer in the tray previews nothing;
+            // there is no fallback to another entry.
+            let target: ShelfTrayStore.Item?
+            if let name = plan.target { target = store.items.first { $0.name == name } }
+            else { target = store.items.first(where: \.pinned) }
+            after["target"] = target?.id.uuidString
+            if let item = target {
                 // The tile's Quick Look: perform(.quickLook) → verifiedOrExplain
                 // → TrayShare.resolve → FilePreviewWindow.shared.show.
                 switch TrayShare.resolve(item, in: store) {
@@ -204,6 +221,8 @@ enum ReviewTrayRoute {
                     after["blocked"] = "\(reason)"
                 }
             }
+            // Nil unless the production preview window was ever created.
+            after["previewWindow"] = FilePreviewWindow.shared.reviewState()
             after["items"] = report(store: store)["items"]
             after["appIsActive"] = NSApp.isActive
             after["activationPolicy"] = NSApp.activationPolicy().rawValue

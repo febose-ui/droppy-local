@@ -88,6 +88,16 @@ final class ReviewTrayRouteTests: XCTestCase {
             bad[ReviewTrayRoute.labelKey] = label
             XCTAssertEqual(ReviewTrayRoute.plan(environment: bad, review: review, bundleID: reviewID), .failure(.badLabel), label)
         }
+        for target in ["../a.txt", "Moved/a.txt", "..", "", "a b.txt"] {
+            var bad = env
+            bad[ReviewTrayRoute.targetKey] = target
+            XCTAssertEqual(ReviewTrayRoute.plan(environment: bad, review: review, bundleID: reviewID), .failure(.badLabel), target)
+        }
+        var targeted = env
+        targeted[ReviewTrayRoute.targetKey] = "a.txt"
+        if case .success(let plan) = ReviewTrayRoute.plan(environment: targeted, review: review, bundleID: reviewID) {
+            XCTAssertEqual(plan.target, "a.txt")
+        } else { XCTFail("a plain target name is accepted") }
         guard case .success(let plan) = ReviewTrayRoute.plan(environment: env, review: review, bundleID: reviewID) else {
             return XCTFail("a fully isolated launch is accepted")
         }
