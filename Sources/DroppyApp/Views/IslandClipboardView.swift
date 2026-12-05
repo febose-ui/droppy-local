@@ -11,10 +11,16 @@ struct IslandClipboardView: View {
     var onBack: (() -> Void)?
     /// Adds "Save to Notes" to each entry's menu.
     var saveToNotes: ((ClipboardItem) -> Void)?
+    /// Test-only layout override so tests can exercise both card and list
+    /// layouts without touching `UserDefaults.droppy`.
+    var layoutOverride: String?
 
     @State private var copiedID: UUID?
     /// Card views Share… anchors to, found again by clip id when chosen.
     @State private var shareAnchors = ClipShare.Anchors()
+    /// Passive off-main-actor availability cache for card/row/menu rendering.
+    /// Never authorizes Copy, drag, Quick Look or Share (those re-verify live).
+    @StateObject private var availability: ClipAvailabilityStore
     @State private var isDropTargeted = false
     @FocusState private var searchFocused: Bool
     @AppStorage("settings.clipboard.layout", store: .droppy) private var layout = "New clipboard"
@@ -26,11 +32,16 @@ struct IslandClipboardView: View {
 
     private static let tint = Color(hex: 0x06B6D4)
 
-    init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil, saveToNotes: ((ClipboardItem) -> Void)? = nil) {
+    init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil, saveToNotes: ((ClipboardItem) -> Void)? = nil, availability: ClipAvailabilityStore? = nil, layoutOverride: String? = nil) {
         _clipboard = ObservedObject(wrappedValue: clipboard)
+        _availability = StateObject(wrappedValue: availability ?? ClipAvailabilityStore(
+            probe: clipboard.fileProbe,
+            currentItems: { [weak clipboard] in clipboard?.items ?? [] }
+        ))
         self.island = island
         self.onBack = onBack
         self.saveToNotes = saveToNotes
+        self.layoutOverride = layoutOverride
     }
 
     var body: some View {
@@ -52,12 +63,18 @@ struct IslandClipboardView: View {
             island.isEditingText = focused
             island.lastInteraction = Date()
         }
+        .onChange(of: clipboard.items) { _, newItems in
+            availability.reconcile(with: newItems)
+        }
         .onAppear {
             guard autoFocus else { return }
             island.makeKey()
             searchFocused = true
         }
-        .onDisappear { island.isEditingText = false }
+        .onDisappear {
+            island.isEditingText = false
+            availability.cancelAll()
+        }
         .animation(.spring(response: SettingsKey.springResponse(forKey: "settings.clipboard.animationSpeed"), dampingFraction: 0.85), value: clipboard.filteredItems.map(\.id))
     }
 
@@ -107,7 +124,7 @@ struct IslandClipboardView: View {
                 emptyState
             } else if clipboard.filteredItems.isEmpty {
                 EmptyState(icon: "magnifyingglass", title: L10n.s("No matching clips"), subtitle: L10n.s("Try another search or filter"))
-            } else if layout == "New clipboard" {
+            } else if (layoutOverride ?? layout) == "New clipboard" {
                 ScrollView(.vertical, showsIndicators: false) {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                         ForEach(clipboard.filteredItems) { clipCard($0) }
@@ -116,7 +133,7 @@ struct IslandClipboardView: View {
                 }
             } else {
                 ScrollView(.vertical, showsIndicators: true) {
-                    VStack(spacing: 4) {
+                    LazyVStack(spacing: 4) {
                         ForEach(clipboard.filteredItems) { item in
                             clipRow(item)
                         }
@@ -227,19 +244,21 @@ struct IslandClipboardView: View {
     /// The "New clipboard" layout, after Droppy's cards: what it is and how long
     /// ago along the top, the clip itself in the middle, one fact at the foot.
     private func clipCard(_ item: ClipboardItem) -> some View {
-        let missing = clipboard.isMissing(item)
+        let status = availability.status(for: item)
+        let missing = status == .missing
         let copied = copiedID == item.id
         let kind = ClipKind.of(item)
         let swatch = kind.swatch
         // Chips sit on a picture or a colour as white pills, as Droppy's do.
-        // An image clip will have art, so it counts before the art arrives.
-        let onArt = kind == .image && !missing || swatch != nil
+        // An image clip waits for its passive availability check before loading
+        // art so unverified or slow files aren't read synchronously in body.
+        let onArt = (kind == .image && status == .available) || swatch != nil
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
 
         // The artwork is decoded off the main thread at the size the card
         // draws it; a full-resolution screenshot decode used to run here in
         // the body (see ClipArtwork).
-        let artPath = kind == .image && !missing ? item.text : ""
+        let artPath = kind == .image && status == .available ? item.text : ""
         return ClipCardArt(path: artPath) { art in
             ZStack {
                 cardPreview(item, kind: kind, missing: missing, image: art.image)
@@ -250,8 +269,8 @@ struct IslandClipboardView: View {
             .overlay(alignment: .bottom) {
                 cardFooter(item, kind: kind, missing: missing, copied: copied, pixelSize: art.pixelSize, swatch: swatch)
             }
-            .overlay { groupDragOverlay(item) }
-            .overlay(alignment: .top) { cardHeader(item, kind: kind, onArt: onArt) }
+            .overlay { groupDragOverlay(item, availability: status) }
+            .overlay(alignment: .top) { cardHeader(item, kind: kind, onArt: onArt, availability: status) }
             .overlay {
                 shape.strokeBorder(copied ? .white.opacity(0.9) : .white.opacity(item.isPinned ? 0.34 : 0.1), lineWidth: copied ? 2 : 1)
             }
@@ -260,7 +279,7 @@ struct IslandClipboardView: View {
             .contentShape(shape)
             .onTapGesture { copy(item) }
             .onDrag { dragProvider(for: item) }
-            .contextMenu { clipMenu(item) }
+            .contextMenu { clipMenu(item, availability: status) }
             .help(item.text)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(IslandAccessibility.clip(kind: kind.label, ago: ClipKind.ago(item.date),
@@ -268,9 +287,12 @@ struct IslandClipboardView: View {
             .accessibilityHint(L10n.s("Copies this clip to the clipboard"))
             .accessibilityAction(named: L10n.s("Copy clip")) { copy(item) }
         }
+        .task(id: ClipAvailabilityKey(item)) {
+            await availability.checkIfNeeded(for: item)
+        }
     }
 
-    private func cardHeader(_ item: ClipboardItem, kind: ClipKind, onArt: Bool) -> some View {
+    private func cardHeader(_ item: ClipboardItem, kind: ClipKind, onArt: Bool, availability status: ClipFileAvailability) -> some View {
         let ink: Color = onArt ? .black : .white
         let fill: Color = onArt ? .white.opacity(0.92) : .white.opacity(0.1)
         return HStack(spacing: 3) {
@@ -300,7 +322,7 @@ struct IslandClipboardView: View {
                 Image(systemName: "pin.fill").font(.system(size: 7.5)).foregroundStyle(onArt ? .black.opacity(0.7) : .white)
                     .accessibilityHidden(true)
             }
-            Menu { clipMenu(item) } label: {
+            Menu { clipMenu(item, availability: status) } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 8, weight: .bold))
                     .foregroundStyle(ink.opacity(0.8))
@@ -410,15 +432,16 @@ struct IslandClipboardView: View {
     }
 
     @ViewBuilder
-    private func clipMenu(_ item: ClipboardItem) -> some View {
+    private func clipMenu(_ item: ClipboardItem, availability status: ClipFileAvailability) -> some View {
         if let link = MeetingLinks.meetingURL(in: item.text), let provider = MeetingLinks.provider(for: link) {
             Button(L10n.f("Join %@ meeting", provider)) { MeetingLinks.join(link) }
             Divider()
         }
-        // File actions only while every file is still the one copied; each
-        // button looks the clip up again and re-checks when chosen, since
-        // the menu can stay open while files move.
-        if item.type == .files || item.type == .images, let urls = item.verifiedFileURLs {
+        // Passive availability decides whether to show file menu items without
+        // blocking render on disk reads; every button still looks the clip up
+        // by id and re-verifies every file live on disk when chosen.
+        if item.type == .files || item.type == .images, status != .missing {
+            let urls = item.fileURLs
             if urls.count > 1 {
                 Menu(L10n.s("Quick Look")) {
                     ForEach(urls.indices, id: \.self) { index in
@@ -460,7 +483,8 @@ struct IslandClipboardView: View {
     // MARK: Rows
 
     private func clipRow(_ item: ClipboardItem) -> some View {
-        let missing = clipboard.isMissing(item)
+        let status = availability.status(for: item)
+        let missing = status == .missing
         let copied = copiedID == item.id
 
         return HStack(spacing: 8) {
@@ -470,7 +494,7 @@ struct IslandClipboardView: View {
                 .frame(width: 14)
 
             Text(item.previewText)
-                .overlay { groupDragOverlay(item) }
+                .overlay { groupDragOverlay(item, availability: status) }
                 .font(item.type == .code ? Font.system(size: 9, design: .monospaced) : DroppyUI.font(9.5))
                 .foregroundStyle(missing ? DroppyUI.textTertiary : Color.white.opacity(0.9))
                 .lineLimit(1)
@@ -511,13 +535,16 @@ struct IslandClipboardView: View {
         .contentShape(Rectangle())
         .onTapGesture { copy(item) }
         .onDrag { dragProvider(for: item) }
-        .contextMenu { clipMenu(item) }
+        .contextMenu { clipMenu(item, availability: status) }
         .help(item.text)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(IslandAccessibility.clip(kind: ClipKind.of(item).label, ago: ClipKind.ago(item.date),
                                                     pinned: item.isPinned, starred: item.isStarred))
         .accessibilityHint(L10n.s("Copies this clip to the clipboard"))
         .accessibilityAction(named: L10n.s("Copy clip")) { copy(item) }
+        .task(id: ClipAvailabilityKey(item)) {
+            await availability.checkIfNeeded(for: item)
+        }
     }
 
     private func rowButton(_ symbol: String, tint: Color, help: String, action: @escaping () -> Void) -> some View {
@@ -542,13 +569,22 @@ struct IslandClipboardView: View {
         }
     }
 
-    @ViewBuilder private func groupDragOverlay(_ item: ClipboardItem) -> some View {
-        if item.fileURLs.count > 1, !clipboard.isMissing(item) {
-            // Checked again when the drag starts: a member moved or replaced
-            // since this rendered cancels the whole drag.
+    @ViewBuilder private func groupDragOverlay(_ item: ClipboardItem, availability status: ClipFileAvailability) -> some View {
+        if item.fileURLs.count > 1, status != .missing {
+            // Checked live when the drag starts: cached or pending state never
+            // authorizes a drag; a member moved or replaced cancels the drag.
             TrayDragSource(url: item.fileURLs[0], additionalURLs: Array(item.fileURLs.dropFirst()), onClick: { copy(item) },
-                           urlProvider: { item.verifiedFileURLs ?? [] }) {}
+                           urlProvider: { verifiedGroupURLsForDrag(item) }) {}
         }
+    }
+
+    private func verifiedGroupURLsForDrag(_ item: ClipboardItem) -> [URL] {
+        guard let live = clipboard.items.first(where: { $0.id == item.id }) else { return [] }
+        guard let urls = live.verifiedFileURLs(using: clipboard.fileProbe) else {
+            availability.markMissingIfCurrent(live)
+            return []
+        }
+        return urls
     }
 
     private func dragProvider(for item: ClipboardItem) -> NSItemProvider {
@@ -556,9 +592,13 @@ struct IslandClipboardView: View {
         if item.fileURLs.count > 1 { return NSItemProvider() }
         switch item.type {
         case .files, .images:
-            // Asked when the drag starts, so a file replaced since the card
-            // rendered is never dragged out in the original's place.
-            guard let url = item.verifiedFileURLs?.first else { return NSItemProvider() }
+            // Asked live when the drag starts, so cached passive availability
+            // never authorizes dragging a file replaced since render.
+            guard let live = clipboard.items.first(where: { $0.id == item.id }) else { return NSItemProvider() }
+            guard let url = live.verifiedFileURLs(using: clipboard.fileProbe)?.first else {
+                availability.markMissingIfCurrent(live)
+                return NSItemProvider()
+            }
             return NSItemProvider(contentsOf: url) ?? NSItemProvider()
         case .all, .code:
             return NSItemProvider(object: item.text as NSString)
@@ -569,11 +609,12 @@ struct IslandClipboardView: View {
 
     /// Copies the clip and flashes "Copied" on its row. A missing file can't be copied.
     private func copy(_ item: ClipboardItem) {
-        guard !clipboard.isMissing(item) else {
+        let live = clipboard.items.first(where: { $0.id == item.id }) ?? item
+        guard !clipboard.isMissing(live), clipboard.copyToClipboard(live) else {
+            availability.markMissingIfCurrent(live)
             LiveActivityCenter.shared.announce(L10n.s("A file is missing. Check its location in Finder."), symbol: "doc.badge.ellipsis", tint: "#FF9F0A")
             return
         }
-        clipboard.copyToClipboard(item)
         withAnimation(.easeOut(duration: 0.12)) { copiedID = item.id }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(1.2))
@@ -587,7 +628,11 @@ struct IslandClipboardView: View {
     private func withVerifiedFiles(_ item: ClipboardItem, _ action: ([URL]) -> Void) {
         switch ClipShare.resolve(item, in: clipboard) {
         case .success(let urls): action(urls)
-        case .failure(let reason): ClipShare.announce(reason)
+        case .failure(let reason):
+            if reason == .missing, let live = clipboard.items.first(where: { $0.id == item.id }) {
+                availability.markMissingIfCurrent(live)
+            }
+            ClipShare.announce(reason)
         }
     }
 
@@ -595,6 +640,9 @@ struct IslandClipboardView: View {
     /// anchored to its card; otherwise the usual missing-file message.
     private func share(_ item: ClipboardItem) {
         if case .blocked(let reason) = ClipShare.share(item, in: clipboard, anchor: shareAnchors.view(for: item.id)) {
+            if reason == .missing, let live = clipboard.items.first(where: { $0.id == item.id }) {
+                availability.markMissingIfCurrent(live)
+            }
             ClipShare.announce(reason)
         }
     }

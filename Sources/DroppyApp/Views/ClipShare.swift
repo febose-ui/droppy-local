@@ -28,7 +28,7 @@ enum ClipShare {
     /// that aren't files have nothing to share here.
     static func resolve(_ menuItem: ClipboardItem, in clipboard: ClipboardService) -> Result<[URL], Blocked> {
         guard let live = clipboard.items.first(where: { $0.id == menuItem.id }) else { return .failure(.removed) }
-        guard let urls = live.verifiedFileURLs else { return .failure(.missing) }
+        guard let urls = live.verifiedFileURLs(using: clipboard.fileProbe) else { return .failure(.missing) }
         return .success(urls)
     }
 
