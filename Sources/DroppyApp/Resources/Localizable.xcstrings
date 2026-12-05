@@ -26042,6 +26042,40 @@
         }
       }
     },
+    "Find the moved file, then continue.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find the moved file, then continue."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encontre o ficheiro movido e continue."
+          }
+        }
+      }
+    },
+    "Locate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locate"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Localizar"
+          }
+        }
+      }
+    },
     "That isn't the missing file. Try the original again.": {
       "extractionState": "manual",
       "localizations": {

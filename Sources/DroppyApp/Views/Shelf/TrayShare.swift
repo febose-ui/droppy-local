@@ -50,8 +50,9 @@ enum TrayShare {
     nonisolated static func feedback(for reason: Blocked) -> TrayTileNotice {
         switch reason {
         case .missing(canRelink: true):
-            return TrayTileNotice(short: L10n.s("Locate File…"),
-                                  detail: L10n.s("This file is missing. Choose Locate File… from the menu."))
+            return TrayTileNotice(short: L10n.s("Locate"),
+                                  detail: L10n.s("This file is missing. Choose Locate File… from the menu."),
+                                  offersLocate: true)
         case .missing(canRelink: false):
             return TrayTileNotice(short: L10n.s("Unavailable"),
                                   detail: L10n.s("This file is no longer available."))

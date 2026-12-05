@@ -323,7 +323,7 @@ final class TrayRelinkHarnessTests: XCTestCase {
         let outcome = TrayShare.share(item: menuSnapshot, in: store, anchor: anchor, present: capture)
         XCTAssertEqual(outcome, .blocked(.missing(canRelink: true)))
         XCTAssertEqual(outcome.feedback?.detail, L10n.s("This file is missing. Choose Locate File… from the menu."))
-        XCTAssertEqual(outcome.feedback?.short, L10n.s("Locate File…"), "the tile line names the recovery")
+        XCTAssertEqual(outcome.feedback?.short, L10n.s("Locate"), "the tile line names the recovery")
         XCTAssertTrue(TrayShare.canShowFeedback(on: anchor), "the tile is on screen, so feedback shows")
         XCTAssertTrue(presented.isEmpty)
         XCTAssertEqual(store.items, before, "share never touches the row")
@@ -424,6 +424,94 @@ final class TrayRelinkHarnessTests: XCTestCase {
         picker?.close()
         print("live share smoke: picker asked for services = \(probe.asked)")
         XCTAssertTrue(probe.asked, "the native picker opened")
+    }
+
+    /// Share is blocked because the pinned file moved; the tile's notice
+    /// offers Locate File. Cancel and a wrong pick resume nothing; a good
+    /// pick resumes Share exactly once, through the identity-checked
+    /// resolver, with the moved path. A file swapped again before the
+    /// resume is still refused — the pick itself is never trusted.
+    func testLocateFromNoticeResumesTheBlockedActionOnce() throws {
+        let (root, copies) = try makeFolders()
+        let original = root.appendingPathComponent("resume.txt")
+        let other = root.appendingPathComponent("other.txt")
+        let movedDir = root.appendingPathComponent("Elsewhere", isDirectory: true)
+        let moved = movedDir.appendingPathComponent("resume.txt")
+        try Data("resume-bytes".utf8).write(to: original)
+        try Data("other-bytes".utf8).write(to: other)
+        try FileManager.default.createDirectory(at: movedDir, withIntermediateDirectories: true)
+
+        let store = makeStore(copies, "DroppyHarnessResume")
+        store.add([original])
+        let itemID = try XCTUnwrap(store.items.first?.id)
+        store.togglePin(id: itemID)
+        let menuSnapshot = try XCTUnwrap(store.items.first)
+        let (window, anchor) = offscreenAnchor(for: itemID)
+        defer { window.close() }
+        var presented: [URL] = []
+        var resumed: [TrayFileAction] = []
+        let resume: (TrayFileAction) -> Void = { action in
+            resumed.append(action)
+            XCTAssertEqual(action, .share)
+            TrayShare.share(item: menuSnapshot, in: store, anchor: anchor) { url, _ in presented.append(url) }
+        }
+
+        try FileManager.default.moveItem(at: original, to: moved)
+        let blocked = TrayShare.share(item: menuSnapshot, in: store, anchor: anchor) { url, _ in presented.append(url) }
+        XCTAssertEqual(blocked, .blocked(.missing(canRelink: true)))
+        XCTAssertEqual(blocked.feedback?.offersLocate, true, "the notice offers Locate File")
+        for reason: TrayShare.Blocked in [.missing(canRelink: false), .removed, .anchorUnavailable] {
+            XCTAssertFalse(TrayShare.feedback(for: reason).offersLocate, "\(reason) has nothing to locate")
+        }
+
+        // Cancelled picker: nothing resumes, the row is untouched.
+        XCTAssertEqual(TrayRelinkFlow.locate(item: menuSnapshot, in: store, pick: { _ in nil },
+                                             thenResume: .share, perform: resume), .silent)
+        // Wrong file: refused with its own notice, nothing resumes.
+        guard case .message(let refusal) = TrayRelinkFlow.locate(item: menuSnapshot, in: store, pick: { _ in other },
+                                                                 thenResume: .share, perform: resume)
+        else { return XCTFail("a wrong pick must be refused") }
+        XCTAssertFalse(refusal.offersLocate)
+        XCTAssertTrue(resumed.isEmpty)
+        XCTAssertTrue(presented.isEmpty)
+        XCTAssertTrue(try XCTUnwrap(store.items.first { $0.id == itemID }).isMissing())
+
+        // The real file: linked, then Share resumes once with the moved path.
+        XCTAssertEqual(TrayRelinkFlow.locate(item: menuSnapshot, in: store, pick: { _ in moved },
+                                             thenResume: .share, perform: resume), .cleared)
+        XCTAssertEqual(resumed, [.share])
+        XCTAssertEqual(presented.map(\.path), [moved.path])
+        XCTAssertEqual(store.items.first { $0.id == itemID }?.pinned, true)
+
+        // A plain Locate File (no blocked action) resumes nothing.
+        XCTAssertEqual(TrayRelinkFlow.locate(item: menuSnapshot, in: store, pick: { _ in moved },
+                                             thenResume: nil, perform: resume), .message(TrayRelinkFlow.notice(for: .notEligible)!),
+                       "an already linked row is not eligible again")
+        XCTAssertEqual(resumed.count, 1)
+
+        // Resume re-verifies: the file is swapped between link and resume.
+        let (_, copies2) = try makeFolders()
+        let store2 = makeStore(copies2, "DroppyHarnessResume2")
+        let second = root.appendingPathComponent("second.txt")
+        let secondMoved = movedDir.appendingPathComponent("second.txt")
+        try Data("second-bytes".utf8).write(to: second)
+        store2.add([second])
+        let secondID = try XCTUnwrap(store2.items.first?.id)
+        store2.togglePin(id: secondID)
+        let secondSnapshot = try XCTUnwrap(store2.items.first)
+        let (window2, anchor2) = offscreenAnchor(for: secondID)
+        defer { window2.close() }
+        try FileManager.default.moveItem(at: second, to: secondMoved)
+        var swappedPresented: [URL] = []
+        XCTAssertEqual(TrayRelinkFlow.locate(item: secondSnapshot, in: store2, pick: { _ in secondMoved },
+                                             thenResume: .share, perform: { _ in
+            // Finder replaces the just-located file before the share runs.
+            try? FileManager.default.removeItem(at: secondMoved)
+            try? Data("impostor".utf8).write(to: secondMoved)
+            let outcome = TrayShare.share(item: secondSnapshot, in: store2, anchor: anchor2) { url, _ in swappedPresented.append(url) }
+            XCTAssertEqual(outcome, .blocked(.missing(canRelink: true)))
+        }), .cleared)
+        XCTAssertTrue(swappedPresented.isEmpty, "a resumed share still checks identity")
     }
 
     /// The tile's message line is one 66pt line of 7pt text: every full

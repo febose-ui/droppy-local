@@ -20,16 +20,36 @@ enum TrayRelinkFeedback: Equatable {
 struct TrayTileNotice: Equatable, Hashable {
     let short: String
     let detail: String
+    /// The file moved but Locate File can find it: the headline becomes a
+    /// button that locates it and then continues the blocked action.
+    var offersLocate = false
 
     static let width: CGFloat = 66
     static let minimumScale: CGFloat = 0.85
     static let fontSize: CGFloat = 7
 
-    /// Whether `short` fits the tile's line at the smallest allowed scale.
+    /// Whether the headline fits the tile's line at full size. Shrinking to
+    /// `minimumScale` is only a fallback for font differences; an offscreen
+    /// render showed SwiftUI truncating before it scaled, so the test
+    /// allows no shrink at all.
     @MainActor var fitsTile: Bool {
         let font = NSFont.systemFont(ofSize: Self.fontSize, weight: .semibold)
-        return (short as NSString).size(withAttributes: [.font: font]).width * Self.minimumScale <= Self.width
+        let chrome: CGFloat = offersLocate ? Self.buttonPadding * 2 + Self.iconAllowance : 0
+        return (short as NSString).size(withAttributes: [.font: font]).width + chrome <= Self.width
     }
+
+    /// Horizontal padding inside the Locate headline's capsule.
+    static let buttonPadding: CGFloat = 3
+    /// The magnifier glyph and its gap in the Locate headline.
+    static let iconAllowance: CGFloat = 11
+}
+
+/// A tile action that can be blocked by a moved file and resumed once
+/// Locate File has found it.
+enum TrayFileAction: Equatable {
+    case share
+    case quickLook
+    case shareWithDroppy
 }
 
 /// One Locate File attempt, with the picker injectable so tests drive the
@@ -43,6 +63,19 @@ enum TrayRelinkFlow {
         guard let url = pick(item) else { return .silent }
         guard let notice = notice(for: tray.relink(id: item.id, to: url)) else { return .cleared }
         return .message(notice)
+    }
+
+    /// Locate File started from a blocked action's notice. Only a
+    /// successful link resumes `action`, exactly once; cancel and refusals
+    /// drop it. `perform` re-resolves and re-verifies the file itself, so
+    /// resuming never trusts the path picked here.
+    static func locate(item: ShelfTrayStore.Item, in tray: ShelfTrayStore,
+                       pick: (ShelfTrayStore.Item) -> URL?,
+                       thenResume action: TrayFileAction?,
+                       perform: (TrayFileAction) -> Void) -> TrayRelinkFeedback {
+        let feedback = run(item: item, in: tray, pick: pick)
+        if feedback == .cleared, let action { perform(action) }
+        return feedback
     }
 
     /// The tile notice for a refused pick; nil when the pick linked.
