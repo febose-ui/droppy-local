@@ -385,7 +385,7 @@ final class TrayUpgradeTests: XCTestCase {
         let legacyMoved = elsewhere.appendingPathComponent("old-entry.txt")
         let legacy = ShelfTrayStore(defaults: oldDefaults,
                                     copiesFolder: root.appendingPathComponent("copies-legacy", isDirectory: true),
-                                    key: "shelf.tray.v1", makeBookmark: { _ in nil })
+                                    key: "shelf.tray.v1", moveTracker: .none)
         legacy.add([legacyOriginal])
         try FileManager.default.moveItem(at: legacyOriginal, to: legacyMoved)
         legacy.prune()

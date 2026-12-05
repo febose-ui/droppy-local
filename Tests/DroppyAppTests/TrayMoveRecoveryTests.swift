@@ -1,4 +1,5 @@
 import AppKit
+import QuickLookUI
 import XCTest
 @testable import DroppyApp
 
@@ -98,6 +99,64 @@ final class TrayMoveRecoveryTests: XCTestCase {
         XCTAssertEqual(TrayShare.resolve(row, in: reopened), .failure(.missing(canRelink: true)))
     }
 
+    /// Observed on this Mac: a bookmark resolves by path first, so once a
+    /// different file sits at the old path it returns that impostor, and
+    /// the moved original was never found. The recorded inode finds it.
+    /// At launch and at action time the entry follows the original — same
+    /// id, pin and order — Quick Look's URL is the original's bytes, and
+    /// Share presents it exactly once.
+    func testMoveWithAnImpostorAtTheOldPathFollowsTheOriginal() throws {
+        let fx = try fixture()
+        let second = fx.root.appendingPathComponent("second.txt")
+        try Data("second".utf8).write(to: second)
+        let tray = fx.store()
+        tray.add([fx.original, second])
+        let ids = tray.items.map(\.id)
+        let id = try XCTUnwrap(tray.items.first { $0.path == fx.original.path }?.id)
+        tray.togglePin(id: id)
+        let menuSnapshot = try XCTUnwrap(tray.items.first { $0.id == id })
+        let (window, anchor) = offscreenAnchor(for: id)
+        defer { window.close() }
+
+        try FileManager.default.moveItem(at: fx.original, to: fx.moved)
+        try Data("old-path-impostor".utf8).write(to: fx.original)
+
+        // Action time, Basket still open.
+        let quickLook = try XCTUnwrap(TrayShare.verifiedURL(for: menuSnapshot, in: tray))
+        XCTAssertEqual(quickLook.resolvingSymlinksInPath().path, fx.moved.resolvingSymlinksInPath().path)
+        XCTAssertEqual(try Data(contentsOf: try FilePreviewWindow.validatedURL(quickLook)), Data("move-me".utf8),
+                       "Quick Look gets the original's bytes, not the impostor's")
+        var presented: [URL] = []
+        XCTAssertEqual(TrayShare.share(item: menuSnapshot, in: tray, anchor: anchor) { url, _ in presented.append(url) },
+                       .presented)
+        XCTAssertEqual(presented.map { $0.resolvingSymlinksInPath().path }, [fx.moved.resolvingSymlinksInPath().path])
+
+        // Relaunch: same entries, order and pin.
+        let reopened = fx.store()
+        XCTAssertEqual(reopened.items.map(\.id), ids)
+        let row = try XCTUnwrap(reopened.items.first { $0.id == id })
+        XCTAssertTrue(row.pinned)
+        XCTAssertFalse(row.isMissing())
+        XCTAssertEqual(row.url.resolvingSymlinksInPath().path, fx.moved.resolvingSymlinksInPath().path)
+        XCTAssertEqual(try Data(contentsOf: fx.original), Data("old-path-impostor".utf8), "the impostor is left alone")
+    }
+
+    /// The same impostor case found at launch, with no action in between.
+    func testImpostorCaseIsFollowedAtLaunchToo() throws {
+        let fx = try fixture()
+        let tray = fx.store()
+        tray.add([fx.original])
+        let id = try XCTUnwrap(tray.items.first?.id)
+        tray.togglePin(id: id)
+        try FileManager.default.moveItem(at: fx.original, to: fx.moved)
+        try Data("old-path-impostor".utf8).write(to: fx.original)
+
+        let row = try XCTUnwrap(fx.store().items.first)
+        XCTAssertEqual(row.id, id)
+        XCTAssertEqual(row.url.resolvingSymlinksInPath().path, fx.moved.resolvingSymlinksInPath().path)
+        XCTAssertFalse(row.isMissing())
+    }
+
     /// The moved file is then deleted and a different file takes its new
     /// name, while another different file appears at the old path. Neither
     /// is this entry: nothing is followed and the pinned row stays missing.
@@ -156,6 +215,132 @@ final class TrayMoveRecoveryTests: XCTestCase {
         XCTAssertEqual(row.path, fx.original.path)
     }
 
+    /// Opt-in check on this Mac, still in the test process (no app launch,
+    /// no Finder automation, no input): a pinned fixture is moved with
+    /// rename(2) — what a same-volume Finder move performs — and a different
+    /// file is left at its old path. The resolved URL is loaded into a real
+    /// QLPreviewView in an invisible off-screen window and rendered to
+    /// `DROPPY_LIVE_TRAY_OUT`; the real share picker opens once from an
+    /// off-screen anchor and is closed without choosing a service; a second
+    /// disposable pinned file goes to the real Trash with
+    /// `FileManager.trashItem`, is checked not to be followed, and only that
+    /// exact trashed item is removed again. Run with:
+    ///
+    ///     DROPPY_LIVE_TRAY=1 DROPPY_LIVE_TRAY_OUT=<folder> swift test --filter TrayMoveRecoveryTests/testLiveMacMoveQuickLookShareAndTrash
+    func testLiveMacMoveQuickLookShareAndTrash() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard env["DROPPY_LIVE_TRAY"] == "1" else { throw XCTSkip("live Mac check; set DROPPY_LIVE_TRAY=1") }
+        let fx = try fixture()
+        let second = fx.root.appendingPathComponent("second.txt")
+        try Data("second".utf8).write(to: second)
+        let tray = fx.store()
+        tray.add([fx.original, second])
+        let ids = tray.items.map(\.id)
+        let id = try XCTUnwrap(tray.items.first { $0.path == fx.original.path }?.id)
+        tray.togglePin(id: id)
+        let menuSnapshot = try XCTUnwrap(tray.items.first { $0.id == id })
+        print("live tray: volume same for original and destination:",
+              try fx.original.resourceValues(forKeys: [.volumeIdentifierKey]).volumeIdentifier as? NSObject
+                == (try fx.moved.deletingLastPathComponent().resourceValues(forKeys: [.volumeIdentifierKey]).volumeIdentifier as? NSObject))
+
+        try FileManager.default.moveItem(at: fx.original, to: fx.moved)
+        try Data("old-path-impostor".utf8).write(to: fx.original)
+
+        // Quick Look: the URL the tile's action would hand over, rendered.
+        let url = try FilePreviewWindow.validatedURL(try XCTUnwrap(TrayShare.verifiedURL(for: menuSnapshot, in: tray)))
+        print("live tray: quick look url:", url.path, "bytes:", String(decoding: try Data(contentsOf: url), as: UTF8.self))
+        XCTAssertEqual(url.resolvingSymlinksInPath().path, fx.moved.resolvingSymlinksInPath().path)
+        let frame = NSRect(x: 0, y: 0, width: 360, height: 220)
+        let qlWindow = NSWindow(contentRect: frame.offsetBy(dx: -30000, dy: -30000), styleMask: .borderless,
+                                backing: .buffered, defer: false)
+        qlWindow.isReleasedWhenClosed = false
+        qlWindow.alphaValue = 0
+        qlWindow.ignoresMouseEvents = true
+        let preview = try XCTUnwrap(QLPreviewView(frame: frame, style: .normal))
+        qlWindow.contentView = preview
+        qlWindow.orderFrontRegardless()
+        preview.previewItem = url as NSURL
+        RunLoop.main.run(until: Date().addingTimeInterval(2))
+        XCTAssertEqual((preview.previewItem as? NSURL)?.path, url.path)
+        if let out = env["DROPPY_LIVE_TRAY_OUT"], let rep = preview.bitmapImageRepForCachingDisplay(in: preview.bounds) {
+            preview.cacheDisplay(in: preview.bounds, to: rep)
+            let file = URL(fileURLWithPath: out).appendingPathComponent("live-quicklook.png")
+            try rep.representation(using: .png, properties: [:])?.write(to: file)
+            print("live tray: quick look render:", file.path)
+        }
+        preview.previewItem = nil
+        preview.close()
+        qlWindow.close()
+
+        // Share: the real picker, opened once, closed without a choice.
+        let (window, anchor) = offscreenAnchor(for: id)
+        defer { window.close() }
+        final class Probe: NSObject, NSSharingServicePickerDelegate {
+            var asked = 0
+            var items: [URL] = []
+            var chosen: [String] = []
+            func sharingServicePicker(_ picker: NSSharingServicePicker, sharingServicesForItems items: [Any],
+                                      proposedSharingServices proposed: [NSSharingService]) -> [NSSharingService] {
+                asked += 1
+                self.items = items.compactMap { $0 as? URL }
+                return proposed
+            }
+            func sharingServicePicker(_ picker: NSSharingServicePicker, didChoose service: NSSharingService?) {
+                chosen.append(service?.title ?? "none")
+            }
+        }
+        let probe = Probe()
+        var presentCalls = 0
+        let outcome = TrayShare.share(item: menuSnapshot, in: tray, anchor: anchor) { url, view in
+            presentCalls += 1
+            let picker = NSSharingServicePicker(items: [url])
+            picker.delegate = probe
+            let close = Timer(timeInterval: 1.0, repeats: false) { _ in picker.close() }
+            RunLoop.main.add(close, forMode: .common)
+            picker.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(2))
+        print("live tray: share outcome:", outcome, "present calls:", presentCalls, "picker asked:", probe.asked,
+              "items:", probe.items.map(\.path), "chosen:", probe.chosen)
+        XCTAssertEqual(outcome, .presented)
+        XCTAssertEqual(presentCalls, 1)
+        XCTAssertEqual(probe.items.map { $0.resolvingSymlinksInPath().path }, [fx.moved.resolvingSymlinksInPath().path])
+        XCTAssertTrue(probe.chosen.allSatisfy { $0 == "none" }, "no service was chosen")
+
+        // Relaunch: same entries, order and pin.
+        let reopened = fx.store()
+        print("live tray: after reopen ids same order:", reopened.items.map(\.id) == ids,
+              "pinned:", reopened.items.first { $0.id == id }?.pinned as Any,
+              "path:", reopened.items.first { $0.id == id }?.path as Any)
+        XCTAssertEqual(reopened.items.map(\.id), ids)
+        XCTAssertEqual(reopened.items.first { $0.id == id }?.pinned, true)
+
+        // The real Trash, with one uniquely named disposable file.
+        let trashName = "DroppyTrayTrashProbe-\(UUID().uuidString).txt"
+        let doomed = fx.root.appendingPathComponent(trashName)
+        try Data("trash-probe".utf8).write(to: doomed)
+        let trashTray = fx.store()
+        trashTray.add([doomed])
+        let trashID = try XCTUnwrap(trashTray.items.first { $0.path == doomed.path }?.id)
+        trashTray.togglePin(id: trashID)
+        var trashed: NSURL?
+        try FileManager.default.trashItem(at: doomed, resultingItemURL: &trashed)
+        let inTrash = try XCTUnwrap(trashed as URL?)
+        print("live tray: trashed to:", inTrash.path)
+        let afterTrash = fx.store()
+        let row = try XCTUnwrap(afterTrash.items.first { $0.id == trashID })
+        print("live tray: trashed row path:", row.path, "missing:", row.isMissing(), "canRelink:", afterTrash.canRelink(row),
+              "resolve:", TrayShare.resolve(row, in: afterTrash))
+        XCTAssertEqual(row.path, doomed.path, "never followed into the Trash")
+        XCTAssertTrue(row.isMissing())
+        XCTAssertTrue(afterTrash.canRelink(row))
+        // Remove only the exact disposable item, by its unique name.
+        if inTrash.lastPathComponent.hasPrefix("DroppyTrayTrashProbe-") {
+            do { try FileManager.default.removeItem(at: inTrash); print("live tray: removed trashed probe") }
+            catch { print("live tray: could not remove trashed probe (\(error.localizedDescription)); left at", inTrash.path) }
+        }
+    }
+
     // MARK: - Fixtures
 
     private struct Fixture {
@@ -168,7 +353,7 @@ final class TrayMoveRecoveryTests: XCTestCase {
         @MainActor func store(followsMoves: Bool = true) -> ShelfTrayStore {
             ShelfTrayStore(defaults: defaults, copiesFolder: copies, key: "basket.slot0.v1",
                            copiesFolderName: "BasketCopies0",
-                           makeBookmark: followsMoves ? ShelfTrayStore.bookmark(for:) : { _ in nil })
+                           moveTracker: followsMoves ? .live : .none)
         }
     }
 

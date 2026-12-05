@@ -46,7 +46,7 @@ final class TrayRelinkHarnessTests: XCTestCase {
         let key = "basket.slot0.v1"
         let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
                                    key: key, copiesFolderName: "BasketCopies0",
-                                   makeBookmark: { _ in nil })
+                                   moveTracker: .none)
         store.add([first, second])
         let firstID = try XCTUnwrap(store.items.first?.id)
         let secondID = try XCTUnwrap(store.items.last?.id)
@@ -72,7 +72,7 @@ final class TrayRelinkHarnessTests: XCTestCase {
         // the row is still a relink candidate for a retry.
         let reopened = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
                                       key: key, copiesFolderName: "BasketCopies0",
-                                   makeBookmark: { _ in nil })
+                                   moveTracker: .none)
         let missingRow = try XCTUnwrap(reopened.items.first { $0.id == firstID })
         XCTAssertEqual(TrayRelinkFlow.run(item: missingRow, in: reopened, pick: { _ in nil }), .silent)
         XCTAssertTrue(reopened.items.first { $0.id == firstID }?.isMissing() == true)
@@ -85,7 +85,7 @@ final class TrayRelinkHarnessTests: XCTestCase {
                        .cleared)
         let relinked = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
                                       key: key, copiesFolderName: "BasketCopies0",
-                                   makeBookmark: { _ in nil })
+                                   moveTracker: .none)
         let linked = try XCTUnwrap(relinked.items.first { $0.id == firstID })
         XCTAssertEqual(linked.path, movedFirst.path)
         XCTAssertTrue(linked.pinned == true)
@@ -124,7 +124,7 @@ final class TrayRelinkHarnessTests: XCTestCase {
         let key = "basket.slot0.v1"
         let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
                                    key: key, copiesFolderName: "BasketCopies0",
-                                   makeBookmark: { _ in nil })
+                                   moveTracker: .none)
         store.add([first, second])
         let firstID = try XCTUnwrap(store.items.first?.id)
         let secondID = try XCTUnwrap(store.items.last?.id)
@@ -155,7 +155,7 @@ final class TrayRelinkHarnessTests: XCTestCase {
         // Reopen, then cancel: silent and the retry remains.
         let reopened = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
                                       key: key, copiesFolderName: "BasketCopies0",
-                                   makeBookmark: { _ in nil })
+                                   moveTracker: .none)
         let missingRow = try XCTUnwrap(reopened.items.first { $0.id == firstID })
         let cancelled = TrayRelinkFlow.run(item: missingRow, in: reopened,
                                          pick: { TrayRelinkFlow.pickFile(for: $0) })
@@ -168,7 +168,7 @@ final class TrayRelinkHarnessTests: XCTestCase {
         XCTAssertEqual(linked, .cleared, "panel 3 should link the moved file")
         let relinked = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
                                       key: key, copiesFolderName: "BasketCopies0",
-                                   makeBookmark: { _ in nil })
+                                   moveTracker: .none)
         let row = try XCTUnwrap(relinked.items.first { $0.id == firstID })
         XCTAssertEqual(row.path, movedFirst.path)
         XCTAssertEqual(try Data(contentsOf: row.url), Data("alpha-bytes".utf8))
@@ -177,7 +177,8 @@ final class TrayRelinkHarnessTests: XCTestCase {
 
     /// The action boundary itself: a SourceView armed while the file was
     /// valid must not dispatch the old path after the file is moved and
-    /// replaced — `actionURLs()` re-verifies through the provider. Healthy
+    /// replaced (an entry saved before moves were tracked, so the move
+    /// itself can't be followed) — `actionURLs()` re-verifies through the provider. Healthy
     /// and correctly relinked files still dispatch.
     func testActionTimeGuardRejectsStaleDispatch() throws {
         let (root, copies) = try makeFolders()
@@ -190,7 +191,8 @@ final class TrayRelinkHarnessTests: XCTestCase {
         let (_, defaults) = TestDefaults.make("DroppyHarnessGuard.\(UUID().uuidString)")
         let key = "basket.slot0.v1"
         let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
-                                   key: key, copiesFolderName: "BasketCopies0")
+                                   key: key, copiesFolderName: "BasketCopies0",
+                                   moveTracker: .none)
         store.add([original])
         let itemID = try XCTUnwrap(store.items.first?.id)
         store.togglePin(id: itemID)
@@ -245,7 +247,7 @@ final class TrayRelinkHarnessTests: XCTestCase {
         try Data("share-bytes".utf8).write(to: original)
         try FileManager.default.createDirectory(at: movedDir, withIntermediateDirectories: true)
 
-        let store = makeStore(copies, "DroppyHarnessShare")
+        let store = makeStore(copies, "DroppyHarnessShare", followsMoves: false)
         store.add([original])
         let itemID = try XCTUnwrap(store.items.first?.id)
         store.togglePin(id: itemID)
@@ -553,7 +555,7 @@ final class TrayRelinkHarnessTests: XCTestCase {
         let (_, defaults) = TestDefaults.make("\(domain).\(UUID().uuidString)")
         return ShelfTrayStore(defaults: defaults, copiesFolder: copies,
                               key: "basket.slot0.v1", copiesFolderName: "BasketCopies0",
-                              makeBookmark: followsMoves ? ShelfTrayStore.bookmark(for:) : { _ in nil })
+                              moveTracker: followsMoves ? .live : .none)
     }
 
     /// A real, ordered-in window far off screen, fully transparent and
