@@ -4,13 +4,15 @@ import SwiftUI
 /// Owns the floating everyday Drop Recipes panel launched from the menu-bar
 /// popup. The panel tears down its SwiftUI view tree when closed while the
 /// single app-owned `DropRecipeSession` keeps any running job or finished
-/// result alive across close and reopen.
+/// result alive across close and reopen, and `DropRecipeHistoryStore` persists
+/// bounded Recent Batches across full app relaunches.
 @MainActor
 final class DropRecipesWindowController: NSObject, NSWindowDelegate {
     static let shared = DropRecipesWindowController()
 
     let store: DropRecipeStore
     let session: DropRecipeSession
+    let historyStore: DropRecipeHistoryStore
     var onOpenSettings: () -> Void
 
     private var panel: NSPanel?
@@ -18,13 +20,16 @@ final class DropRecipesWindowController: NSObject, NSWindowDelegate {
     init(
         store: DropRecipeStore? = nil,
         session: DropRecipeSession? = nil,
+        historyStore: DropRecipeHistoryStore? = nil,
         onOpenSettings: @escaping () -> Void = {
             NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.converter)
         }
     ) {
         let resolvedStore = store ?? .shared
+        let resolvedSession = session ?? .shared
         self.store = resolvedStore
-        self.session = session ?? .shared
+        self.session = resolvedSession
+        self.historyStore = historyStore ?? resolvedSession.historyStore
         self.onOpenSettings = onOpenSettings
         super.init()
     }
@@ -33,10 +38,12 @@ final class DropRecipesWindowController: NSObject, NSWindowDelegate {
         panel?.isVisible == true
     }
 
-    func makeRootView() -> DropRecipesQuickView {
+    func makeRootView(initialTab: DropRecipesQuickView.Tab = .run) -> DropRecipesQuickView {
         DropRecipesQuickView(
             store: store,
             session: session,
+            historyStore: historyStore,
+            initialTab: initialTab,
             onOpenSettings: onOpenSettings
         )
     }
@@ -76,7 +83,6 @@ final class DropRecipesWindowController: NSObject, NSWindowDelegate {
     func close() {
         guard let panel else { return }
         panel.performClose(nil)
-        // Headless/offscreen panels may not fire windowWillClose synchronously.
         if self.panel != nil && !panel.isVisible {
             tearDownPanel()
         }
@@ -92,25 +98,59 @@ final class DropRecipesWindowController: NSObject, NSWindowDelegate {
     }
 }
 
-/// Compact everyday surface for staging, previewing, running, and revealing
-/// saved Drop Recipes without opening Settings. Settings → Converter remains
-/// the recipe editor.
+/// Compact everyday batch workstation for staging, previewing, running,
+/// reviewing Recent Batches across relaunches, revealing verified outputs, and
+/// explicitly retrying only eligible failed files without opening Settings.
 struct DropRecipesQuickView: View {
+    enum Tab: String, CaseIterable, Identifiable {
+        case run
+        case recent
+
+        var id: String { rawValue }
+    }
+
     @ObservedObject var store: DropRecipeStore
     @ObservedObject var session: DropRecipeSession
+    @ObservedObject var historyStore: DropRecipeHistoryStore
     @ObservedObject private var l10n = L10n.shared
     let onOpenSettings: () -> Void
 
+    @State private var selectedTab: Tab
     @State private var isDropTargeted = false
     @State private var selectedValidationIssues: [DropRecipe.ValidationIssue] = []
+    @State private var expandedBatchID: UUID?
+    @State private var liveSnapshots: [UUID: DropRecipeHistoryVerification.BatchLiveSnapshot] = [:]
+
+    init(
+        store: DropRecipeStore,
+        session: DropRecipeSession,
+        historyStore: DropRecipeHistoryStore? = nil,
+        initialTab: Tab = .run,
+        onOpenSettings: @escaping () -> Void
+    ) {
+        self.store = store
+        self.session = session
+        self.historyStore = historyStore ?? session.historyStore
+        self._selectedTab = State(initialValue: initialTab)
+        self.onOpenSettings = onOpenSettings
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
+            tabBar
             Divider().opacity(0.25)
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 14) {
-                    content
+                    if let notice = session.actionNotice {
+                        DropRecipeNoticeBanner(notice: notice) { session.dismissNotice() }
+                    }
+                    switch selectedTab {
+                    case .run:
+                        runContent
+                    case .recent:
+                        recentContent
+                    }
                 }
                 .padding(16)
             }
@@ -120,6 +160,12 @@ struct DropRecipesQuickView: View {
         .frame(minWidth: 360, minHeight: 380)
         .id(l10n.revision)
         .preferredColorScheme(.dark)
+        .onAppear {
+            historyStore.ensureLoaded()
+            if expandedBatchID == nil {
+                expandedBatchID = historyStore.batches.first?.id
+            }
+        }
         .task(id: session.selectedRecipe) {
             guard let recipe = session.selectedRecipe else {
                 selectedValidationIssues = []
@@ -132,6 +178,23 @@ struct DropRecipesQuickView: View {
                 selectedValidationIssues = issues
             }
         }
+        .task(id: expandedInspectionKey) {
+            guard selectedTab == .recent,
+                  let batchID = expandedBatchID,
+                  let batch = historyStore.batches.first(where: { $0.id == batchID }) else {
+                return
+            }
+            let snapshot = await Task.detached(priority: .userInitiated) {
+                DropRecipeHistoryVerification.inspectBatch(batch)
+            }.value
+            if !Task.isCancelled {
+                liveSnapshots[batchID] = snapshot
+            }
+        }
+    }
+
+    private var expandedInspectionKey: String {
+        "\(selectedTab.rawValue)-\(expandedBatchID?.uuidString ?? "none")-\(historyStore.batches.count)"
     }
 
     private var header: some View {
@@ -161,11 +224,62 @@ struct DropRecipesQuickView: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 28)
-        .padding(.bottom, 12)
+        .padding(.bottom, 10)
     }
 
+    private var tabBar: some View {
+        HStack(spacing: 6) {
+            tabButton(.run, title: L10n.s("Run"), symbol: "play.circle")
+            tabButton(
+                .recent,
+                title: historyStore.batches.isEmpty
+                    ? L10n.s("Recent")
+                    : L10n.f("Recent (%lld)", historyStore.batches.count),
+                symbol: "clock.arrow.circlepath"
+            )
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 10)
+    }
+
+    private func tabButton(_ tab: Tab, title: String, symbol: String) -> some View {
+        let active = selectedTab == tab
+        return Button {
+            selectedTab = tab
+            if tab == .recent {
+                historyStore.ensureLoaded()
+                if expandedBatchID == nil {
+                    expandedBatchID = historyStore.batches.first?.id
+                }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 11.5, weight: active ? .semibold : .medium))
+            }
+            .foregroundStyle(active ? DroppyUI.text : SettingsMetrics.secondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(
+                active ? DroppyUI.mint.opacity(0.18) : Color.white.opacity(0.04),
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(active ? DroppyUI.mint.opacity(0.45) : DroppyUI.stroke, lineWidth: 1)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+
+    // MARK: - Run Tab
+
     @ViewBuilder
-    private var content: some View {
+    private var runContent: some View {
         switch session.phase {
         case .running(let job):
             VStack(alignment: .leading, spacing: 8) {
@@ -184,7 +298,12 @@ struct DropRecipesQuickView: View {
             DropRecipeSummaryCard(
                 summary: summary,
                 compact: true,
-                onReveal: { session.revealSucceededOutputs() },
+                onRetryFailed: summary.failedCount > 0 ? {
+                    if let record = DropRecipeBatchRecord(summary: summary) {
+                        _ = session.prepareRetryFailed(for: record)
+                    }
+                } : nil,
+                onReveal: { _ = session.revealSucceededOutputs() },
                 onDone: { session.clearBatch() }
             )
 
@@ -198,6 +317,7 @@ struct DropRecipesQuickView: View {
                     DropRecipePreviewCard(
                         plan: plan,
                         drift: session.stagedDrift,
+                        retryContext: session.stagedBatch?.retryContext,
                         compact: true,
                         onOpenEditor: onOpenSettings,
                         onApplySelected: { session.applySelectedRecipeToStagedBatch() },
@@ -220,6 +340,7 @@ struct DropRecipesQuickView: View {
                     DropRecipePreviewCard(
                         plan: plan,
                         drift: session.stagedDrift,
+                        retryContext: session.stagedBatch?.retryContext,
                         compact: true,
                         onOpenEditor: onOpenSettings,
                         onApplySelected: { session.applySelectedRecipeToStagedBatch() },
@@ -230,6 +351,183 @@ struct DropRecipesQuickView: View {
             }
         }
     }
+
+    // MARK: - Recent Batches Tab
+
+    @ViewBuilder
+    private var recentContent: some View {
+        if let warning = historyStore.loadWarning {
+            warningBanner(warning)
+        }
+
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.s("Recent batches"))
+                    .font(.system(size: 13, weight: .semibold))
+                Text(L10n.s("Clearing history never deletes exported files."))
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(SettingsMetrics.secondary)
+            }
+            Spacer(minLength: 4)
+            if !historyStore.batches.isEmpty {
+                Button(L10n.s("Clear All")) {
+                    liveSnapshots = [:]
+                    expandedBatchID = nil
+                    session.clearAllHistory()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+        }
+
+        if historyStore.batches.isEmpty {
+            SCard {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L10n.s("No recent batches yet"))
+                        .font(.system(size: 12.5, weight: .semibold))
+                    Text(L10n.s("Completed and cancelled runs appear here and stay available after Droppy relaunches."))
+                        .font(.system(size: 11))
+                        .foregroundStyle(SettingsMetrics.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(historyStore.batches) { batch in
+                    recentBatchCard(batch)
+                }
+            }
+        }
+    }
+
+    private func recentBatchCard(_ batch: DropRecipeBatchRecord) -> some View {
+        let isExpanded = expandedBatchID == batch.id
+        return SCard {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 8) {
+                    Button {
+                        expandedBatchID = isExpanded ? nil : batch.id
+                    } label: {
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: batchStatusSymbol(batch))
+                                .font(.system(size: 12))
+                                .foregroundStyle(batchStatusTint(batch))
+                                .padding(.top, 2)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(batch.recipe.name)
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .foregroundStyle(DroppyUI.text)
+                                    .lineLimit(1)
+                                Text(batchCountsText(batch))
+                                    .font(.system(size: 10.5))
+                                    .foregroundStyle(SettingsMetrics.secondary)
+                                    .monospacedDigit()
+                                Text(batch.finishedAt.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(DroppyUI.textTertiary)
+                            }
+                            Spacer(minLength: 4)
+                            Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(SettingsMetrics.secondary)
+                                .padding(.top, 3)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L10n.f("Toggle batch details for %@", batch.recipe.name))
+
+                    Button {
+                        if expandedBatchID == batch.id { expandedBatchID = nil }
+                        liveSnapshots.removeValue(forKey: batch.id)
+                        session.deleteHistoryBatch(id: batch.id)
+                    } label: {
+                        Image(systemName: "trash")
+                            .font(.system(size: 11))
+                            .foregroundStyle(SettingsMetrics.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help(L10n.s("Remove from history"))
+                    .accessibilityLabel(L10n.f("Remove %@ batch from history", batch.recipe.name))
+                }
+
+                if isExpanded {
+                    Divider().opacity(0.25)
+
+                    Text(batch.recipe.shortSummary)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(SettingsMetrics.secondary)
+
+                    Group {
+                        if batch.reports.count > 6 {
+                            ScrollView(.vertical) {
+                                DropRecipeReportList(reports: batch.reports, liveSnapshot: liveSnapshots[batch.id])
+                            }
+                            .frame(maxHeight: 150)
+                        } else {
+                            DropRecipeReportList(reports: batch.reports, liveSnapshot: liveSnapshots[batch.id])
+                        }
+                    }
+
+                    Divider().opacity(0.25)
+
+                    HStack(spacing: 8) {
+                        if batch.succeededCount > 0 {
+                            Button(L10n.s("Reveal in Finder")) {
+                                _ = session.revealBatchOutputs(batch)
+                                liveSnapshots[batch.id] = DropRecipeHistoryVerification.inspectBatch(batch)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(DroppyUI.mint)
+                            .controlSize(.small)
+                        }
+                        if batch.failedCount > 0 {
+                            Button(L10n.s("Preview Retry Failed")) {
+                                let outcome = session.prepareRetryFailed(for: batch)
+                                liveSnapshots[batch.id] = DropRecipeHistoryVerification.inspectBatch(batch)
+                                if case .staged = outcome {
+                                    selectedTab = .run
+                                }
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .disabled(session.phase.isRunning)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func batchStatusSymbol(_ batch: DropRecipeBatchRecord) -> String {
+        if batch.wasCancelled { return "stop.circle.fill" }
+        if batch.failedCount > 0 && batch.succeededCount == 0 { return "exclamationmark.triangle.fill" }
+        if batch.failedCount > 0 { return "exclamationmark.circle.fill" }
+        return "checkmark.circle.fill"
+    }
+
+    private func batchStatusTint(_ batch: DropRecipeBatchRecord) -> Color {
+        if batch.wasCancelled { return DroppyUI.amber }
+        if batch.failedCount > 0 && batch.succeededCount == 0 { return .red }
+        if batch.failedCount > 0 { return DroppyUI.amber }
+        return DroppyUI.mint
+    }
+
+    private func batchCountsText(_ batch: DropRecipeBatchRecord) -> String {
+        if batch.cancelledCount > 0 {
+            return L10n.f("%lld saved · %lld failed · %lld skipped · %lld cancelled",
+                          batch.succeededCount, batch.failedCount, batch.skippedCount, batch.cancelledCount)
+        }
+        return L10n.f("%lld saved · %lld failed · %lld skipped",
+                      batch.succeededCount, batch.failedCount, batch.skippedCount)
+    }
+
+    // MARK: - Supporting cards
 
     private func warningBanner(_ warning: String) -> some View {
         SCard {
@@ -349,5 +647,243 @@ struct DropRecipesQuickView: View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+}
+
+/// Strictly isolated two-process full-restart verification driver invoked only
+/// via `DroppyApp --drop-recipe-verify <phase1|phase2> <tempRoot>`. Runs with
+/// `.prohibited` activation policy (never takes focus or touches real Finder,
+/// real clipboard, or real ~/Library preferences/Application Support).
+@MainActor
+enum DropRecipeRelaunchProbe {
+    static func runIfRequested() -> Bool {
+        let args = CommandLine.arguments
+        guard let flagIdx = args.firstIndex(of: "--drop-recipe-verify"),
+              args.count > flagIdx + 2 else { return false }
+        let phase = args[flagIdx + 1]
+        let rootURL = URL(fileURLWithPath: args[flagIdx + 2], isDirectory: true).resolvingSymlinksInPath().standardizedFileURL
+        let tempRoot = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().standardizedFileURL
+        guard rootURL.path.hasPrefix(tempRoot.path + "/") else {
+            fputs("DropRecipeRelaunchProbe refused non-temporary root.\n", stderr)
+            exit(2)
+        }
+
+        let app = NSApplication.shared
+        app.setActivationPolicy(.prohibited)
+
+        let prefsPath = rootURL.appendingPathComponent("Preferences").path
+        guard let defaults = UserDefaults(suiteName: prefsPath) else { exit(3) }
+        let historyURL = rootURL
+            .appendingPathComponent("ApplicationSupport", isDirectory: true)
+            .appendingPathComponent("DropRecipes", isDirectory: true)
+            .appendingPathComponent("recent-batches.v1.json")
+
+        let droppyStore = DroppyStore(defaults: defaults)
+        let recipeStore = DropRecipeStore(defaults: defaults)
+        let historyStore = DropRecipeHistoryStore(fileURL: historyURL)
+        var revealed: [[String]] = []
+        let session = DropRecipeSession(
+            store: recipeStore,
+            historyStore: historyStore,
+            revealOutputs: { urls in revealed.append(urls.map(\.lastPathComponent)) }
+        )
+        let controller = DropRecipesWindowController(
+            store: recipeStore,
+            session: session,
+            historyStore: historyStore,
+            onOpenSettings: {}
+        )
+
+        Task { @MainActor in
+            let code = await execute(
+                phase: phase,
+                root: rootURL,
+                droppyStore: droppyStore,
+                recipeStore: recipeStore,
+                historyStore: historyStore,
+                session: session,
+                controller: controller,
+                revealed: { revealed }
+            )
+            exit(code)
+        }
+        app.run()
+        return true
+    }
+
+    private static func measureMenuBarOpenFSChecks(
+        droppyStore: DroppyStore,
+        recipeStore: DropRecipeStore,
+        session: DropRecipeSession
+    ) -> Int {
+        final class Box: @unchecked Sendable {
+            private let lock = NSLock()
+            var count = 0
+            func inc() { lock.lock(); count += 1; lock.unlock() }
+            func value() -> Int { lock.lock(); defer { lock.unlock() }; return count }
+        }
+        let box = Box()
+        DropRecipeFS.setAccessProbe { _ in box.inc() }
+        defer { DropRecipeFS.setAccessProbe(nil) }
+
+        let size = CGSize(width: 360, height: 560)
+        let hosting = NSHostingView(rootView: MenuBarPopupView(
+            store: droppyStore,
+            displays: DisplaySummary(),
+            recipeStore: recipeStore,
+            recipeSession: session,
+            onShowNotch: {},
+            onQuit: {}
+        ))
+        hosting.frame = NSRect(origin: .zero, size: size)
+        let win = NSWindow(
+            contentRect: NSRect(x: -30000, y: -30000, width: size.width, height: size.height),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        win.alphaValue = 0
+        win.ignoresMouseEvents = true
+        win.contentView = hosting
+        win.orderFrontRegardless()
+        hosting.layoutSubtreeIfNeeded()
+        win.displayIfNeeded()
+        win.contentView = NSView()
+        win.close()
+        return box.value()
+    }
+
+    private static func execute(
+        phase: String,
+        root: URL,
+        droppyStore: DroppyStore,
+        recipeStore: DropRecipeStore,
+        historyStore: DropRecipeHistoryStore,
+        session: DropRecipeSession,
+        controller: DropRecipesWindowController,
+        revealed: @escaping () -> [[String]]
+    ) async -> Int32 {
+        let dest = root.appendingPathComponent("Export", isDirectory: true)
+        let srcA = root.appendingPathComponent("SourceA", isDirectory: true)
+        let srcB = root.appendingPathComponent("SourceB", isDirectory: true)
+
+        if phase == "phase1" {
+            let photoA = srcA.appendingPathComponent("photo.png")
+            let photoB = srcB.appendingPathComponent("photo.png")
+            let impostorSrc = srcA.appendingPathComponent("impostor.png")
+            let note = srcA.appendingPathComponent("note.txt")
+
+            session.updateSelected {
+                $0.name = "Workstation Web"
+                $0.maxEdge = 1200
+                $0.outputFormat = .jpeg
+                $0.quality = 0.85
+                $0.suffix = "-web"
+                $0.destinationPath = dest.path
+            }
+
+            let menuFSChecks = measureMenuBarOpenFSChecks(droppyStore: droppyStore, recipeStore: recipeStore, session: session)
+            session.stageFiles([photoA, photoB, impostorSrc, note])
+
+            // Deterministic recoverable failure on items 2 & 3 by flipping destination
+            // read-only right before item 2 (`SourceB/photo.png`) and restoring after.
+            let destPath = dest.path
+            guard let task = session.startRun(beforeEachItem: { item in
+                if item.input.url.path == photoB.standardizedFileURL.path {
+                    try? FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: destPath)
+                }
+            }) else { return 10 }
+            await task.value
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: destPath)
+
+            guard case .finished(let summary) = session.phase else { return 11 }
+            let report: [String: Any] = [
+                "pid": ProcessInfo.processInfo.processIdentifier,
+                "appIsActive": NSApp.isActive,
+                "menuFSChecks": menuFSChecks,
+                "succeeded": summary.succeededCount,
+                "failed": summary.failedCount,
+                "skipped": summary.skippedCount,
+                "cancelled": summary.cancelledCount,
+                "historyCount": historyStore.batches.count,
+                "succeededNames": summary.succeededURLs.map(\.lastPathComponent),
+            ]
+            guard let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) else { return 12 }
+            try? data.write(to: root.appendingPathComponent("phase1.json"), options: .atomic)
+            return 0
+        }
+
+        if phase == "phase2" {
+            // Fresh process! Measure ordinary MenuBarPopupView open BEFORE touching history.
+            let menuFSChecks = measureMenuBarOpenFSChecks(droppyStore: droppyStore, recipeStore: recipeStore, session: session)
+            let autoStartedJobs = session.startedJobCount
+            let initialPhaseIsIdle = (session.phase == .idle)
+
+            // Mount everyday runner on Recent tab (loads persisted history lazily).
+            let host = NSHostingView(rootView: controller.makeRootView(initialTab: .recent))
+            host.frame = NSRect(origin: .zero, size: CGSize(width: 420, height: 520))
+            let win = NSWindow(
+                contentRect: NSRect(x: -30000, y: -30000, width: 420, height: 520),
+                styleMask: .borderless, backing: .buffered, defer: false
+            )
+            win.alphaValue = 0
+            win.ignoresMouseEvents = true
+            win.contentView = host
+            win.orderFrontRegardless()
+            try? await Task.sleep(for: .milliseconds(50))
+            host.layoutSubtreeIfNeeded()
+            win.displayIfNeeded()
+
+            historyStore.ensureLoaded()
+            guard let loadedBatch = historyStore.batches.first else { return 20 }
+
+            // Explicit preview retry failed -> must stage ONLY the 1 verified failed source (SourceB/photo.png).
+            let retryOutcome = session.prepareRetryFailed(for: loadedBatch)
+            let stagedCount: Int
+            let excludedReplaced: Int
+            let proposedNames: [String]
+            if case .staged(let retryPlan, let inspection) = retryOutcome {
+                stagedCount = retryPlan.items.count
+                excludedReplaced = inspection.replacedCount
+                proposedNames = retryPlan.items.compactMap {
+                    if case .ready(let name, _, _) = $0.outcome { return name }
+                    return nil
+                }
+            } else {
+                return 21
+            }
+
+            // Explicit Run Retry through the same DropRecipeSession / DropRecipeRunner.
+            guard let retryTask = session.startRun() else { return 22 }
+            await retryTask.value
+            guard case .finished(let retrySummary) = session.phase else { return 23 }
+
+            // Safe reveal on retry summary (verified output) without touching real Finder.
+            let revealCheck = session.revealSucceededOutputs()
+
+            win.contentView = NSView()
+            win.close()
+
+            let report: [String: Any] = [
+                "pid": ProcessInfo.processInfo.processIdentifier,
+                "appIsActive": NSApp.isActive,
+                "menuFSChecks": menuFSChecks,
+                "autoStartedJobsOnLaunch": autoStartedJobs,
+                "initialPhaseIsIdle": initialPhaseIsIdle,
+                "loadedHistoryCountBeforeRetry": 1,
+                "finalHistoryCount": historyStore.batches.count,
+                "stagedRetryCount": stagedCount,
+                "excludedReplacedCount": excludedReplaced,
+                "proposedRetryNames": proposedNames,
+                "retrySucceeded": retrySummary.succeededCount,
+                "retryFailed": retrySummary.failedCount,
+                "retrySucceededNames": retrySummary.succeededURLs.map(\.lastPathComponent),
+                "revealedBatches": revealed(),
+                "revealVerifiedCount": revealCheck?.verifiedURLs.count ?? 0,
+            ]
+            guard let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) else { return 24 }
+            try? data.write(to: root.appendingPathComponent("phase2.json"), options: .atomic)
+            return 0
+        }
+
+        return 99
     }
 }

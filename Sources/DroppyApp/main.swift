@@ -36,6 +36,9 @@ if CommandLine.arguments.contains("--lap-report") {
 }
 
 MainActor.assumeIsolated {
+    if DropRecipeRelaunchProbe.runIfRequested() {
+        exit(0)
+    }
     AppRuntime.prepareReview()
     // Opt-in, isolated reviews only; exits here if isolation isn't certain.
     ReviewTrayRoute.preflightOrExit()

@@ -27779,6 +27779,486 @@
           }
         }
       }
+    },
+    "%lld failed files couldn’t be confirmed as originals (missing or replaced) and were excluded. Restage them manually to run again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld failed files couldn’t be confirmed as originals (missing or replaced) and were excluded. Restage them manually to run again."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ficheiros falhados não puderam ser confirmados como originais (em falta ou substituídos) e foram excluídos. Prepare-os manualmente para voltar a executar."
+          }
+        }
+      }
+    },
+    "%lld saved · %lld failed · %lld skipped · %lld cancelled" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld saved · %lld failed · %lld skipped · %lld cancelled"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld guardados · %lld falhados · %lld ignorados · %lld cancelados"
+          }
+        }
+      }
+    },
+    "Clear All" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear All"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpar tudo"
+          }
+        }
+      }
+    },
+    "Clearing history never deletes exported files." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clearing history never deletes exported files."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpar o histórico nunca apaga os ficheiros exportados."
+          }
+        }
+      }
+    },
+    "Completed and cancelled runs appear here and stay available after Droppy relaunches." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completed and cancelled runs appear here and stay available after Droppy relaunches."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As execuções concluídas e canceladas aparecem aqui e mantêm-se disponíveis após reiniciar o Droppy."
+          }
+        }
+      }
+    },
+    "Dismiss notice" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dismiss notice"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fechar aviso"
+          }
+        }
+      }
+    },
+    "Failed files are no longer at their original paths. Restage them manually to run again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed files are no longer at their original paths. Restage them manually to run again."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os ficheiros falhados já não estão nos caminhos originais. Prepare-os manualmente para voltar a executar."
+          }
+        }
+      }
+    },
+    "Failed files were replaced at their paths and won’t be retried automatically. Restage the files you want to run." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed files were replaced at their paths and won’t be retried automatically. Restage the files you want to run."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os ficheiros falhados foram substituídos nos seus caminhos e não serão repetidos automaticamente. Prepare os ficheiros que pretende executar."
+          }
+        }
+      }
+    },
+    "No recent batches yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No recent batches yet"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não há lotes recentes"
+          }
+        }
+      }
+    },
+    "Original failed files couldn’t be confirmed (missing or replaced). Restage them manually to run again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original failed files couldn’t be confirmed (missing or replaced). Restage them manually to run again."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível confirmar os ficheiros falhados originais (em falta ou substituídos). Prepare-os manualmente para voltar a executar."
+          }
+        }
+      }
+    },
+    "Preview Retry Failed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview Retry Failed"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pré-visualizar repetição de falhados"
+          }
+        }
+      }
+    },
+    "Recent" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recentes"
+          }
+        }
+      }
+    },
+    "Recent (%lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent (%lld)"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recentes (%lld)"
+          }
+        }
+      }
+    },
+    "Recent batch history couldn’t be read." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent batch history couldn’t be read."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o histórico de lotes recentes."
+          }
+        }
+      }
+    },
+    "Recent batch history couldn’t be read. New batches will start fresh." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent batch history couldn’t be read. New batches will start fresh."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o histórico de lotes recentes. Os novos lotes começarão de novo."
+          }
+        }
+      }
+    },
+    "Recent batches" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent batches"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lotes recentes"
+          }
+        }
+      }
+    },
+    "Remove %@ batch from history" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove %@ batch from history"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover lote %@ do histórico"
+          }
+        }
+      }
+    },
+    "Remove from history" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from history"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover do histórico"
+          }
+        }
+      }
+    },
+    "Replaced" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replaced"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Substituído"
+          }
+        }
+      }
+    },
+    "Retry failed preview" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry failed preview"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pré-visualização de repetição de falhados"
+          }
+        }
+      }
+    },
+    "Revealed %lld verified outputs. %lld missing or replaced outputs were skipped." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revealed %lld verified outputs. %lld missing or replaced outputs were skipped."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrados %lld ficheiros verificados. Foram ignorados %lld em falta ou substituídos."
+          }
+        }
+      }
+    },
+    "Run" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Executar"
+          }
+        }
+      }
+    },
+    "Run Retry" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run Retry"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Executar repetição"
+          }
+        }
+      }
+    },
+    "Saved outputs are no longer on disk." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved outputs are no longer on disk."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os ficheiros guardados já não existem no disco."
+          }
+        }
+      }
+    },
+    "Saved outputs couldn’t be verified as the original files and won’t be revealed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved outputs couldn’t be verified as the original files and won’t be revealed."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os ficheiros guardados não puderam ser verificados como originais e não serão mostrados."
+          }
+        }
+      }
+    },
+    "Saved outputs were replaced by different files and won’t be revealed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved outputs were replaced by different files and won’t be revealed."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os ficheiros guardados foram substituídos por outros ficheiros e não serão mostrados."
+          }
+        }
+      }
+    },
+    "Some malformed batch history entries were skipped." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some malformed batch history entries were skipped."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algumas entradas malformadas do histórico de lotes foram ignoradas."
+          }
+        }
+      }
+    },
+    "Source missing" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Source missing"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Origem em falta"
+          }
+        }
+      }
+    },
+    "Source replaced" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Source replaced"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Origem substituída"
+          }
+        }
+      }
+    },
+    "Toggle batch details for %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toggle batch details for %@"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar ou ocultar detalhes do lote %@"
+          }
+        }
+      }
     }
   },
   "version": "1"

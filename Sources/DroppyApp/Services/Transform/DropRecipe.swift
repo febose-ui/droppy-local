@@ -485,39 +485,137 @@ struct DropRecipeRunProgress: Equatable, Sendable {
     }
 }
 
-struct DropRecipeItemReport: Identifiable, Equatable, Sendable {
-    enum Status: Equatable, Sendable {
+struct DropRecipeItemReport: Identifiable, Codable, Equatable, Sendable {
+    enum Status: Codable, Equatable, Sendable {
         case succeeded(outputURL: URL, width: Int, height: Int)
         case skipped(reason: String)
         case failed(reason: String)
         case cancelled
+
+        private enum CodingKeys: String, CodingKey {
+            case kind, outputPath, width, height, reason
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            let kind = try c.decode(String.self, forKey: .kind)
+            switch kind {
+            case "succeeded":
+                let path = try c.decode(String.self, forKey: .outputPath)
+                let width = try c.decode(Int.self, forKey: .width)
+                let height = try c.decode(Int.self, forKey: .height)
+                self = .succeeded(outputURL: URL(fileURLWithPath: path), width: width, height: height)
+            case "skipped":
+                self = .skipped(reason: try c.decode(String.self, forKey: .reason))
+            case "failed":
+                self = .failed(reason: try c.decode(String.self, forKey: .reason))
+            case "cancelled":
+                self = .cancelled
+            default:
+                throw DecodingError.dataCorruptedError(forKey: .kind, in: c, debugDescription: "Unknown status kind \(kind)")
+            }
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            switch self {
+            case .succeeded(let url, let width, let height):
+                try c.encode("succeeded", forKey: .kind)
+                try c.encode(url.standardizedFileURL.path, forKey: .outputPath)
+                try c.encode(width, forKey: .width)
+                try c.encode(height, forKey: .height)
+            case .skipped(let reason):
+                try c.encode("skipped", forKey: .kind)
+                try c.encode(reason, forKey: .reason)
+            case .failed(let reason):
+                try c.encode("failed", forKey: .kind)
+                try c.encode(reason, forKey: .reason)
+            case .cancelled:
+                try c.encode("cancelled", forKey: .kind)
+            }
+        }
     }
 
     let id: UUID
     let sourceURL: URL
     let sourceName: String
+    /// Captured `FileIdentity` of the original input at staging time.
+    let sourceIdentity: String?
+    /// Captured `FileIdentity` of the written output at placement time.
+    let outputIdentity: String?
     let status: Status
+
+    init(
+        id: UUID,
+        sourceURL: URL,
+        sourceName: String,
+        sourceIdentity: String? = nil,
+        outputIdentity: String? = nil,
+        status: Status
+    ) {
+        self.id = id
+        self.sourceURL = sourceURL.standardizedFileURL
+        self.sourceName = sourceName
+        self.sourceIdentity = sourceIdentity
+        self.outputIdentity = outputIdentity
+        self.status = status
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, sourcePath, sourceName, sourceIdentity, outputIdentity, status
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        let path = try c.decode(String.self, forKey: .sourcePath)
+        sourceURL = URL(fileURLWithPath: path).standardizedFileURL
+        sourceName = try c.decode(String.self, forKey: .sourceName)
+        sourceIdentity = try c.decodeIfPresent(String.self, forKey: .sourceIdentity)
+        outputIdentity = try c.decodeIfPresent(String.self, forKey: .outputIdentity)
+        status = try c.decode(Status.self, forKey: .status)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(sourceURL.standardizedFileURL.path, forKey: .sourcePath)
+        try c.encode(sourceName, forKey: .sourceName)
+        try c.encodeIfPresent(sourceIdentity, forKey: .sourceIdentity)
+        try c.encodeIfPresent(outputIdentity, forKey: .outputIdentity)
+        try c.encode(status, forKey: .status)
+    }
 }
 
-struct DropRecipeSummary: Equatable, Sendable {
+struct DropRecipeSummary: Identifiable, Codable, Equatable, Sendable {
+    let id: UUID
     let recipeID: UUID?
     let recipeName: String
+    /// Immutable recipe snapshot executed for this batch.
+    let recipeSnapshot: DropRecipe?
     let destinationURL: URL?
     let reports: [DropRecipeItemReport]
     let wasCancelled: Bool
+    let finishedAt: Date
 
     init(
+        id: UUID = UUID(),
         recipeID: UUID? = nil,
         recipeName: String,
+        recipeSnapshot: DropRecipe? = nil,
         destinationURL: URL?,
         reports: [DropRecipeItemReport],
-        wasCancelled: Bool
+        wasCancelled: Bool,
+        finishedAt: Date = Date()
     ) {
-        self.recipeID = recipeID
+        self.id = id
+        self.recipeID = recipeID ?? recipeSnapshot?.id
         self.recipeName = recipeName
+        self.recipeSnapshot = recipeSnapshot
         self.destinationURL = destinationURL
         self.reports = reports
         self.wasCancelled = wasCancelled
+        self.finishedAt = finishedAt
     }
 
     var succeededURLs: [URL] {
@@ -553,9 +651,22 @@ enum DropRecipeRunner {
         guard issues.isEmpty, let destDir = recipe.destinationURL else {
             let reason = issues.first?.message ?? L10n.s("Recipe configuration is not valid.")
             let reports = plan.items.map {
-                DropRecipeItemReport(id: $0.id, sourceURL: $0.input.url, sourceName: $0.sourceName, status: .failed(reason: reason))
+                DropRecipeItemReport(
+                    id: $0.id,
+                    sourceURL: $0.input.url,
+                    sourceName: $0.sourceName,
+                    sourceIdentity: $0.input.capturedIdentity,
+                    status: .failed(reason: reason)
+                )
             }
-            return DropRecipeSummary(recipeID: recipe.id, recipeName: recipe.name, destinationURL: recipe.destinationURL, reports: reports, wasCancelled: false)
+            return DropRecipeSummary(
+                recipeID: recipe.id,
+                recipeName: recipe.name,
+                recipeSnapshot: recipe,
+                destinationURL: recipe.destinationURL,
+                reports: reports,
+                wasCancelled: false
+            )
         }
 
         let total = plan.items.count
@@ -566,7 +677,13 @@ enum DropRecipeRunner {
         for (index, item) in plan.items.enumerated() {
             if Task.isCancelled {
                 wasCancelled = true
-                reports.append(DropRecipeItemReport(id: item.id, sourceURL: item.input.url, sourceName: item.sourceName, status: .cancelled))
+                reports.append(DropRecipeItemReport(
+                    id: item.id,
+                    sourceURL: item.input.url,
+                    sourceName: item.sourceName,
+                    sourceIdentity: item.input.capturedIdentity,
+                    status: .cancelled
+                ))
                 continue
             }
 
@@ -576,13 +693,25 @@ enum DropRecipeRunner {
             }
             if Task.isCancelled {
                 wasCancelled = true
-                reports.append(DropRecipeItemReport(id: item.id, sourceURL: item.input.url, sourceName: item.sourceName, status: .cancelled))
+                reports.append(DropRecipeItemReport(
+                    id: item.id,
+                    sourceURL: item.input.url,
+                    sourceName: item.sourceName,
+                    sourceIdentity: item.input.capturedIdentity,
+                    status: .cancelled
+                ))
                 continue
             }
 
             switch item.outcome {
             case .unsupported(let reason):
-                reports.append(DropRecipeItemReport(id: item.id, sourceURL: item.input.url, sourceName: item.sourceName, status: .skipped(reason: reason)))
+                reports.append(DropRecipeItemReport(
+                    id: item.id,
+                    sourceURL: item.input.url,
+                    sourceName: item.sourceName,
+                    sourceIdentity: item.input.capturedIdentity,
+                    status: .skipped(reason: reason)
+                ))
             case .ready:
                 let report = processOne(item: item, recipe: recipe, destDir: destDir)
                 if case .cancelled = report.status { wasCancelled = true }
@@ -591,28 +720,36 @@ enum DropRecipeRunner {
             progress?(DropRecipeRunProgress(completed: index + 1, total: total, currentFilename: item.sourceName))
         }
 
-        return DropRecipeSummary(recipeID: recipe.id, recipeName: recipe.name, destinationURL: destDir, reports: reports, wasCancelled: wasCancelled)
+        return DropRecipeSummary(
+            recipeID: recipe.id,
+            recipeName: recipe.name,
+            recipeSnapshot: recipe,
+            destinationURL: destDir,
+            reports: reports,
+            wasCancelled: wasCancelled
+        )
     }
 
     private static func processOne(item: DropRecipePlanItem, recipe: DropRecipe, destDir: URL) -> DropRecipeItemReport {
+        let sourceIdentity = item.input.capturedIdentity
         if Task.isCancelled {
-            return DropRecipeItemReport(id: item.id, sourceURL: item.input.url, sourceName: item.sourceName, status: .cancelled)
+            return DropRecipeItemReport(id: item.id, sourceURL: item.input.url, sourceName: item.sourceName, sourceIdentity: sourceIdentity, status: .cancelled)
         }
 
         // Revalidate destination right before writing.
         if let destIssue = DropRecipeFS.validateDestination(path: destDir.path) {
-            return DropRecipeItemReport(id: item.id, sourceURL: item.input.url, sourceName: item.sourceName, status: .failed(reason: destIssue.message))
+            return DropRecipeItemReport(id: item.id, sourceURL: item.input.url, sourceName: item.sourceName, sourceIdentity: sourceIdentity, status: .failed(reason: destIssue.message))
         }
 
         // Revalidate input symlink & captured FileIdentity at point of use.
         let sourceURL = item.input.url
         if DropRecipeFS.isSymbolicLink(path: sourceURL.path) {
-            return DropRecipeItemReport(id: item.id, sourceURL: sourceURL, sourceName: item.sourceName,
+            return DropRecipeItemReport(id: item.id, sourceURL: sourceURL, sourceName: item.sourceName, sourceIdentity: sourceIdentity,
                                         status: .failed(reason: L10n.s("Symbolic links are skipped for safety.")))
         }
-        guard let expectedID = item.input.capturedIdentity,
+        guard let expectedID = sourceIdentity,
               FileIdentity.matches(expectedID, sourceURL) == true else {
-            return DropRecipeItemReport(id: item.id, sourceURL: sourceURL, sourceName: item.sourceName,
+            return DropRecipeItemReport(id: item.id, sourceURL: sourceURL, sourceName: item.sourceName, sourceIdentity: sourceIdentity,
                                         status: .failed(reason: L10n.s("Input file moved or changed before running.")))
         }
 
@@ -630,29 +767,32 @@ enum DropRecipeRunner {
                 quality: recipe.quality
             )
         } catch let error as TransformError {
-            return DropRecipeItemReport(id: item.id, sourceURL: sourceURL, sourceName: item.sourceName,
+            return DropRecipeItemReport(id: item.id, sourceURL: sourceURL, sourceName: item.sourceName, sourceIdentity: sourceIdentity,
                                         status: .failed(reason: error.localizedDescription))
         } catch {
-            return DropRecipeItemReport(id: item.id, sourceURL: sourceURL, sourceName: item.sourceName,
+            return DropRecipeItemReport(id: item.id, sourceURL: sourceURL, sourceName: item.sourceName, sourceIdentity: sourceIdentity,
                                         status: .failed(reason: L10n.s("The image couldn’t be converted.")))
         }
 
         if Task.isCancelled {
-            return DropRecipeItemReport(id: item.id, sourceURL: sourceURL, sourceName: item.sourceName, status: .cancelled)
+            return DropRecipeItemReport(id: item.id, sourceURL: sourceURL, sourceName: item.sourceName, sourceIdentity: sourceIdentity, status: .cancelled)
         }
 
         // Atomic never-overwrite placement via POSIX link(2) (fails atomically with
         // EEXIST if any file, folder, or symlink occupies the candidate path).
         let stem = DropRecipePlanner.outputStem(for: sourceURL, suffix: recipe.suffix)
         guard let finalURL = placeAtomically(tempURL: tempURL, in: destDir, stem: stem, ext: ext) else {
-            return DropRecipeItemReport(id: item.id, sourceURL: sourceURL, sourceName: item.sourceName,
+            return DropRecipeItemReport(id: item.id, sourceURL: sourceURL, sourceName: item.sourceName, sourceIdentity: sourceIdentity,
                                         status: .failed(reason: L10n.s("Couldn’t write output to the destination folder.")))
         }
 
+        let outputIdentity = FileIdentity.current(for: finalURL)
         return DropRecipeItemReport(
             id: item.id,
             sourceURL: sourceURL,
             sourceName: item.sourceName,
+            sourceIdentity: sourceIdentity,
+            outputIdentity: outputIdentity,
             status: .succeeded(outputURL: finalURL, width: size.width, height: size.height)
         )
     }

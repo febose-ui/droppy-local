@@ -8,13 +8,39 @@ import UniformTypeIdentifiers
 /// never silently replace an already staged or in-flight batch.
 @MainActor
 final class DropRecipeSession: ObservableObject {
-    static let shared = DropRecipeSession(store: .shared)
+    static let shared = DropRecipeSession(store: .shared, historyStore: .shared)
+
+    struct RetryContext: Equatable {
+        let sourceBatchID: UUID
+        let sourceRecipeName: String
+        let excludedMissingCount: Int
+        let excludedReplacedCount: Int
+        let excludedUnverifiableCount: Int
+        let excludedNames: [String]
+
+        var totalExcluded: Int {
+            excludedMissingCount + excludedReplacedCount + excludedUnverifiableCount
+        }
+    }
 
     struct StagedBatch: Equatable {
         /// Exact recipe snapshot the user staged and previewed files against.
         let approvedRecipe: DropRecipe
         let inputs: [DropRecipeInput]
         let plan: DropRecipePlan
+        let retryContext: RetryContext?
+
+        init(
+            approvedRecipe: DropRecipe,
+            inputs: [DropRecipeInput],
+            plan: DropRecipePlan,
+            retryContext: RetryContext? = nil
+        ) {
+            self.approvedRecipe = approvedRecipe
+            self.inputs = inputs
+            self.plan = plan
+            self.retryContext = retryContext
+        }
     }
 
     enum StagedDrift: Equatable {
@@ -50,6 +76,22 @@ final class DropRecipeSession: ObservableObject {
         }
     }
 
+    struct ActionNotice: Equatable {
+        enum Kind: Equatable {
+            case warning
+            case info
+        }
+        let kind: Kind
+        let message: String
+    }
+
+    enum RetryPreparationOutcome: Equatable {
+        case busy
+        case noFailedItems
+        case noneEligible(DropRecipeHistoryVerification.FailedRetryInspection)
+        case staged(DropRecipePlan, DropRecipeHistoryVerification.FailedRetryInspection)
+    }
+
     /// Pure in-memory summary read by `MenuBarPopupView` on open (zero disk I/O).
     enum MenuStatus: Equatable {
         case running(recipeName: String, completed: Int, total: Int)
@@ -59,9 +101,11 @@ final class DropRecipeSession: ObservableObject {
     }
 
     let store: DropRecipeStore
+    let historyStore: DropRecipeHistoryStore
     @Published private(set) var stagedBatch: StagedBatch?
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var startedJobCount: Int = 0
+    @Published private(set) var actionNotice: ActionNotice?
 
     var pickDestination: @MainActor (URL?) -> URL?
     var pickInputFiles: @MainActor () -> [URL]
@@ -71,11 +115,13 @@ final class DropRecipeSession: ObservableObject {
 
     init(
         store: DropRecipeStore? = nil,
+        historyStore: DropRecipeHistoryStore? = nil,
         pickDestination: @escaping @MainActor (URL?) -> URL? = DropRecipeSession.defaultPickDestination,
         pickInputFiles: @escaping @MainActor () -> [URL] = DropRecipeSession.defaultPickInputFiles,
         revealOutputs: @escaping @MainActor ([URL]) -> Void = { NSWorkspace.shared.activateFileViewerSelecting($0) }
     ) {
         self.store = store ?? .shared
+        self.historyStore = historyStore ?? .shared
         self.pickDestination = pickDestination
         self.pickInputFiles = pickInputFiles
         self.revealOutputs = revealOutputs
@@ -142,6 +188,10 @@ final class DropRecipeSession: ObservableObject {
         }
     }
 
+    func dismissNotice() {
+        actionNotice = nil
+    }
+
     // MARK: - Recipe selection & Settings edits (never silently alter staged/running jobs)
 
     func selectRecipe(_ id: UUID?) {
@@ -177,7 +227,7 @@ final class DropRecipeSession: ObservableObject {
         updateSelected { $0.destinationPath = chosen.standardizedFileURL.path }
     }
 
-    // MARK: - Staging & execution
+    // MARK: - Staging, explicit failed retry, and execution
 
     func chooseInputFiles() {
         guard !phase.isRunning else { return }
@@ -193,7 +243,52 @@ final class DropRecipeSession: ObservableObject {
         guard !inputs.isEmpty else { return }
         let planned = DropRecipePlanner.plan(recipe: recipe, inputs: inputs)
         phase = .idle
+        actionNotice = nil
         stagedBatch = StagedBatch(approvedRecipe: recipe, inputs: inputs, plan: planned)
+    }
+
+    /// Explicitly previews ONLY eligible `.failed` files from a past batch
+    /// using that batch's immutable recipe snapshot and destination. Never
+    /// auto-runs, never retries succeeded/skipped/cancelled items, and never
+    /// silently rebinds missing or replaced same-path impostors.
+    @discardableResult
+    func prepareRetryFailed(for batch: DropRecipeBatchRecord) -> RetryPreparationOutcome {
+        guard !phase.isRunning else { return .busy }
+        let inspection = DropRecipeHistoryVerification.inspectFailedRetry(for: batch)
+        guard inspection.totalFailedCount > 0 else {
+            return .noFailedItems
+        }
+        guard !inspection.eligibleInputs.isEmpty else {
+            let message: String
+            if inspection.replacedCount > 0 && inspection.missingCount == 0 {
+                message = L10n.s("Failed files were replaced at their paths and won’t be retried automatically. Restage the files you want to run.")
+            } else if inspection.missingCount > 0 && inspection.replacedCount == 0 {
+                message = L10n.s("Failed files are no longer at their original paths. Restage them manually to run again.")
+            } else {
+                message = L10n.s("Original failed files couldn’t be confirmed (missing or replaced). Restage them manually to run again.")
+            }
+            actionNotice = ActionNotice(kind: .warning, message: message)
+            return .noneEligible(inspection)
+        }
+
+        let planned = DropRecipePlanner.plan(recipe: batch.recipe, inputs: inspection.eligibleInputs)
+        let context = RetryContext(
+            sourceBatchID: batch.id,
+            sourceRecipeName: batch.recipe.name,
+            excludedMissingCount: inspection.missingCount,
+            excludedReplacedCount: inspection.replacedCount,
+            excludedUnverifiableCount: inspection.unverifiableCount,
+            excludedNames: inspection.excluded.map(\.sourceName)
+        )
+        phase = .idle
+        actionNotice = nil
+        stagedBatch = StagedBatch(
+            approvedRecipe: batch.recipe,
+            inputs: inspection.eligibleInputs,
+            plan: planned,
+            retryContext: context
+        )
+        return .staged(planned, inspection)
     }
 
     /// Explicit opt-in action to re-plan the staged inputs against the currently
@@ -201,7 +296,12 @@ final class DropRecipeSession: ObservableObject {
     func applySelectedRecipeToStagedBatch() {
         guard !phase.isRunning, let batch = stagedBatch, let target = selectedRecipe else { return }
         let planned = DropRecipePlanner.plan(recipe: target, inputs: batch.inputs)
-        stagedBatch = StagedBatch(approvedRecipe: target, inputs: batch.inputs, plan: planned)
+        stagedBatch = StagedBatch(
+            approvedRecipe: target,
+            inputs: batch.inputs,
+            plan: planned,
+            retryContext: batch.retryContext
+        )
     }
 
     /// Re-checks disk collisions and destination state for the already approved
@@ -209,12 +309,18 @@ final class DropRecipeSession: ObservableObject {
     func refreshStagedPlan() {
         guard !phase.isRunning, let batch = stagedBatch else { return }
         let planned = DropRecipePlanner.plan(recipe: batch.approvedRecipe, inputs: batch.inputs)
-        stagedBatch = StagedBatch(approvedRecipe: batch.approvedRecipe, inputs: batch.inputs, plan: planned)
+        stagedBatch = StagedBatch(
+            approvedRecipe: batch.approvedRecipe,
+            inputs: batch.inputs,
+            plan: planned,
+            retryContext: batch.retryContext
+        )
     }
 
     func clearBatch() {
         guard !phase.isRunning else { return }
         stagedBatch = nil
+        actionNotice = nil
         phase = .idle
     }
 
@@ -229,6 +335,7 @@ final class DropRecipeSession: ObservableObject {
         let jobID = UUID()
         startedJobCount += 1
         stagedBatch = nil
+        actionNotice = nil
         phase = .running(ActiveJob(
             id: jobID,
             recipe: approvedPlan.recipe,
@@ -250,6 +357,9 @@ final class DropRecipeSession: ObservableObject {
                 guard let self else { return }
                 self.activeTask = nil
                 self.phase = .finished(summary)
+                if let record = DropRecipeBatchRecord(summary: summary) {
+                    self.historyStore.record(record)
+                }
             }
         }
         activeTask = task
@@ -260,9 +370,55 @@ final class DropRecipeSession: ObservableObject {
         activeTask?.cancel()
     }
 
-    func revealSucceededOutputs() {
-        guard case .finished(let summary) = phase, !summary.succeededURLs.isEmpty else { return }
-        revealOutputs(summary.succeededURLs)
+    /// Revalidates live `FileIdentity` for every succeeded output in the active
+    /// finished summary before revealing. Never passes missing or replaced
+    /// same-path impostors to Finder.
+    @discardableResult
+    func revealSucceededOutputs() -> DropRecipeHistoryVerification.OutputRevealCheck? {
+        guard case .finished(let summary) = phase else { return nil }
+        return revealVerifiedOutputs(for: summary.reports)
+    }
+
+    /// Revalidates live `FileIdentity` for every succeeded output in a Recent
+    /// Batch before revealing. Never passes missing or replaced outputs.
+    @discardableResult
+    func revealBatchOutputs(_ batch: DropRecipeBatchRecord) -> DropRecipeHistoryVerification.OutputRevealCheck {
+        revealVerifiedOutputs(for: batch.reports)
+    }
+
+    private func revealVerifiedOutputs(for reports: [DropRecipeItemReport]) -> DropRecipeHistoryVerification.OutputRevealCheck {
+        let check = DropRecipeHistoryVerification.checkOutputs(for: reports)
+        if !check.verifiedURLs.isEmpty {
+            revealOutputs(check.verifiedURLs)
+            if check.unverifiedCount > 0 {
+                actionNotice = ActionNotice(
+                    kind: .warning,
+                    message: L10n.f("Revealed %lld verified outputs. %lld missing or replaced outputs were skipped.",
+                                    check.verifiedURLs.count, check.unverifiedCount)
+                )
+            } else {
+                actionNotice = nil
+            }
+        } else if check.totalSucceeded > 0 {
+            let message: String
+            if check.replacedCount > 0 && check.missingCount == 0 {
+                message = L10n.s("Saved outputs were replaced by different files and won’t be revealed.")
+            } else if check.missingCount > 0 && check.replacedCount == 0 {
+                message = L10n.s("Saved outputs are no longer on disk.")
+            } else {
+                message = L10n.s("Saved outputs couldn’t be verified as the original files and won’t be revealed.")
+            }
+            actionNotice = ActionNotice(kind: .warning, message: message)
+        }
+        return check
+    }
+
+    func deleteHistoryBatch(id: UUID) {
+        historyStore.remove(id: id)
+    }
+
+    func clearAllHistory() {
+        historyStore.clearAll()
     }
 
     // MARK: - Default native pickers
@@ -296,6 +452,37 @@ final class DropRecipeSession: ObservableObject {
 }
 
 // MARK: - Shared presentation components (reused by Settings and everyday runner)
+
+struct DropRecipeNoticeBanner: View {
+    let notice: DropRecipeSession.ActionNotice
+    let onDismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: notice.kind == .warning ? "exclamationmark.triangle.fill" : "info.circle.fill")
+                .font(.system(size: 11.5))
+                .foregroundStyle(notice.kind == .warning ? DroppyUI.amber : DroppyUI.mint)
+            Text(notice.message)
+                .font(.system(size: 11))
+                .foregroundStyle(notice.kind == .warning ? DroppyUI.amber : DroppyUI.text)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(SettingsMetrics.secondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.s("Dismiss notice"))
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            (notice.kind == .warning ? DroppyUI.amber : DroppyUI.mint).opacity(0.11),
+            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+        )
+    }
+}
 
 struct DropRecipeDropZone: View {
     let recipeName: String
@@ -359,6 +546,7 @@ struct DropRecipeDropZone: View {
 struct DropRecipePreviewCard: View {
     let plan: DropRecipePlan
     let drift: DropRecipeSession.StagedDrift?
+    var retryContext: DropRecipeSession.RetryContext? = nil
     var compact: Bool = false
     var onOpenEditor: (() -> Void)? = nil
     let onApplySelected: () -> Void
@@ -370,7 +558,7 @@ struct DropRecipePreviewCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(L10n.s("Dry-run preview"))
+                        Text(retryContext != nil ? L10n.s("Retry failed preview") : L10n.s("Dry-run preview"))
                             .font(.system(size: 13, weight: .semibold))
                         Spacer(minLength: 4)
                         Text(L10n.f("%lld ready · %lld renamed · %lld skipped",
@@ -398,6 +586,30 @@ struct DropRecipePreviewCard: View {
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
+                }
+
+                if let retryContext, retryContext.totalExcluded > 0 {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .top, spacing: 6) {
+                            Image(systemName: "exclamationmark.shield.fill")
+                                .font(.system(size: 11))
+                                .foregroundStyle(DroppyUI.amber)
+                            Text(L10n.f("%lld failed files couldn’t be confirmed as originals (missing or replaced) and were excluded. Restage them manually to run again.",
+                                        retryContext.totalExcluded))
+                                .font(.system(size: 11))
+                                .foregroundStyle(DroppyUI.amber)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if !retryContext.excludedNames.isEmpty {
+                            Text(retryContext.excludedNames.joined(separator: ", "))
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(SettingsMetrics.secondary)
+                                .lineLimit(2)
+                        }
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(DroppyUI.amber.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
 
                 if !plan.validationIssues.isEmpty {
@@ -445,7 +657,7 @@ struct DropRecipePreviewCard: View {
                 HStack {
                     Button(L10n.s("Clear"), action: onClear)
                     Spacer()
-                    Button(L10n.s("Run Recipe"), action: onRun)
+                    Button(retryContext != nil ? L10n.s("Run Retry") : L10n.s("Run Recipe"), action: onRun)
                         .buttonStyle(.borderedProminent)
                         .tint(DroppyUI.mint)
                         .disabled(!plan.canRun)
@@ -611,8 +823,18 @@ struct DropRecipeRunningCard: View {
 struct DropRecipeSummaryCard: View {
     let summary: DropRecipeSummary
     var compact: Bool = false
+    var onRetryFailed: (() -> Void)? = nil
     let onReveal: () -> Void
     let onDone: () -> Void
+
+    private var countsText: String {
+        if summary.cancelledCount > 0 {
+            return L10n.f("%lld saved · %lld failed · %lld skipped · %lld cancelled",
+                          summary.succeededCount, summary.failedCount, summary.skippedCount, summary.cancelledCount)
+        }
+        return L10n.f("%lld saved · %lld failed · %lld skipped",
+                      summary.succeededCount, summary.failedCount, summary.skippedCount)
+    }
 
     var body: some View {
         SCard {
@@ -629,13 +851,12 @@ struct DropRecipeSummaryCard: View {
                             .lineLimit(1)
                     }
                     Spacer()
-                    Text(L10n.f("%lld saved · %lld failed · %lld skipped",
-                                summary.succeededCount, summary.failedCount, summary.skippedCount))
-                        .font(.system(size: 11))
-                        .foregroundStyle(SettingsMetrics.secondary)
-                        .monospacedDigit()
-                        .lineLimit(1)
                 }
+
+                Text(countsText)
+                    .font(.system(size: 11))
+                    .foregroundStyle(SettingsMetrics.secondary)
+                    .monospacedDigit()
 
                 Divider().opacity(0.25)
 
@@ -652,11 +873,15 @@ struct DropRecipeSummaryCard: View {
 
                 Divider().opacity(0.25)
 
-                HStack {
+                HStack(spacing: 8) {
                     if summary.succeededCount > 0 {
                         Button(L10n.s("Reveal in Finder"), action: onReveal)
                             .buttonStyle(.borderedProminent)
                             .tint(DroppyUI.mint)
+                    }
+                    if summary.failedCount > 0, let onRetryFailed {
+                        Button(L10n.s("Preview Retry Failed"), action: onRetryFailed)
+                            .buttonStyle(.bordered)
                     }
                     Spacer()
                     Button(L10n.s("Done"), action: onDone)
@@ -667,35 +892,62 @@ struct DropRecipeSummaryCard: View {
     }
 
     private var reportList: some View {
+        DropRecipeReportList(reports: summary.reports)
+    }
+}
+
+/// Shared per-file outcome list reused by `DropRecipeSummaryCard` and expanded
+/// Recent Batches cards. Optional `liveSnapshot` adds live Missing / Replaced
+/// badges without ever silently rebinding impostors.
+struct DropRecipeReportList: View {
+    let reports: [DropRecipeItemReport]
+    var liveSnapshot: DropRecipeHistoryVerification.BatchLiveSnapshot? = nil
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ForEach(summary.reports) { report in
+            ForEach(reports) { report in
                 HStack(spacing: 8) {
                     switch report.status {
                     case .succeeded(let url, let w, let h):
-                        Image(systemName: "checkmark.circle.fill")
+                        let outputStatus = liveSnapshot?.outputStatuses[report.id]
+                        Image(systemName: outputStatus == .missing || outputStatus == .replaced ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
                             .font(.system(size: 11))
-                            .foregroundStyle(DroppyUI.mint)
+                            .foregroundStyle(outputStatus == .missing || outputStatus == .replaced ? DroppyUI.amber : DroppyUI.mint)
                         Text(url.lastPathComponent)
                             .font(.system(size: 11.5, weight: .medium))
                             .lineLimit(1)
                             .truncationMode(.middle)
                         Spacer(minLength: 4)
-                        Text(L10n.f("%lld \u{00D7} %lld", w, h))
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(SettingsMetrics.secondary)
-                            .monospacedDigit()
+                        if outputStatus == .missing {
+                            TagPill(text: L10n.s("Missing"), tint: DroppyUI.amber)
+                        } else if outputStatus == .replaced {
+                            TagPill(text: L10n.s("Replaced"), tint: .red)
+                        } else {
+                            Text(L10n.f("%lld \u{00D7} %lld", w, h))
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(SettingsMetrics.secondary)
+                                .monospacedDigit()
+                        }
                     case .failed(let reason):
+                        let sourceStatus = liveSnapshot?.failedSourceStatuses[report.id]
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 11))
                             .foregroundStyle(.red)
                         Text(report.sourceName)
                             .font(.system(size: 11.5))
                             .lineLimit(1)
+                            .truncationMode(.middle)
                         Spacer(minLength: 4)
-                        Text(reason)
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(.red)
-                            .lineLimit(2)
+                        if sourceStatus == .missing {
+                            TagPill(text: L10n.s("Source missing"), tint: DroppyUI.amber)
+                        } else if sourceStatus == .replaced {
+                            TagPill(text: L10n.s("Source replaced"), tint: .red)
+                        } else {
+                            Text(reason)
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(.red)
+                                .lineLimit(2)
+                        }
                     case .skipped(let reason):
                         Image(systemName: "minus.circle.fill")
                             .font(.system(size: 11))
@@ -704,6 +956,7 @@ struct DropRecipeSummaryCard: View {
                             .font(.system(size: 11.5))
                             .foregroundStyle(SettingsMetrics.secondary)
                             .lineLimit(1)
+                            .truncationMode(.middle)
                         Spacer(minLength: 4)
                         Text(reason)
                             .font(.system(size: 10.5))
@@ -717,6 +970,7 @@ struct DropRecipeSummaryCard: View {
                             .font(.system(size: 11.5))
                             .foregroundStyle(SettingsMetrics.secondary)
                             .lineLimit(1)
+                            .truncationMode(.middle)
                         Spacer(minLength: 4)
                         Text(L10n.s("Cancelled"))
                             .font(.system(size: 10.5))
@@ -1004,6 +1258,9 @@ struct DropRecipesSection: View {
     private var runSection: some View {
         SSection(title: L10n.s("Run recipe")) {
             VStack(alignment: .leading, spacing: 12) {
+                if let notice = session.actionNotice {
+                    DropRecipeNoticeBanner(notice: notice) { session.dismissNotice() }
+                }
                 switch session.phase {
                 case .idle:
                     if let recipe = session.selectedRecipe {
@@ -1019,6 +1276,7 @@ struct DropRecipesSection: View {
                         DropRecipePreviewCard(
                             plan: plan,
                             drift: session.stagedDrift,
+                            retryContext: session.stagedBatch?.retryContext,
                             compact: false,
                             onApplySelected: { session.applySelectedRecipeToStagedBatch() },
                             onClear: { session.clearBatch() },
@@ -1035,7 +1293,12 @@ struct DropRecipesSection: View {
                     DropRecipeSummaryCard(
                         summary: summary,
                         compact: false,
-                        onReveal: { session.revealSucceededOutputs() },
+                        onRetryFailed: summary.failedCount > 0 ? {
+                            if let record = DropRecipeBatchRecord(summary: summary) {
+                                _ = session.prepareRetryFailed(for: record)
+                            }
+                        } : nil,
+                        onReveal: { _ = session.revealSucceededOutputs() },
                         onDone: { session.clearBatch() }
                     )
                 }
