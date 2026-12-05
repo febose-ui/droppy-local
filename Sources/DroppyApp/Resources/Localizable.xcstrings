@@ -28259,6 +28259,342 @@
           }
         }
       }
+    },
+    "%lld interrupted files stopped mid-file and were excluded because their outcome can’t be proven. Check the destination folder and restage manually if needed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld interrupted files stopped mid-file and were excluded because their outcome can’t be proven. Check the destination folder and restage manually if needed."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ficheiros interrompidos pararam a meio e foram excluídos porque o resultado não pode ser comprovado. Verifique a pasta de destino e prepare-os manualmente se necessário."
+          }
+        }
+      }
+    },
+    "%lld remaining files couldn’t be confirmed as originals (missing or replaced) and were excluded. Restage them manually to run again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld remaining files couldn’t be confirmed as originals (missing or replaced) and were excluded. Restage them manually to run again."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ficheiros restantes não puderam ser confirmados como originais (em falta ou substituídos) e foram excluídos. Prepare-os manualmente para voltar a executar."
+          }
+        }
+      }
+    },
+    "%lld saved · %lld not run · %lld failed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld saved · %lld not run · %lld failed"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld guardados · %lld por executar · %lld falhados"
+          }
+        }
+      }
+    },
+    "%lld saved · %lld not run · %lld unconfirmed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld saved · %lld not run · %lld unconfirmed"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld guardados · %lld por executar · %lld por confirmar"
+          }
+        }
+      }
+    },
+    "Batch history couldn’t be encoded for saving." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batch history couldn’t be encoded for saving."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível codificar o histórico de lotes para guardar."
+          }
+        }
+      }
+    },
+    "Batch history couldn’t be saved because its folder is a symbolic link." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batch history couldn’t be saved because its folder is a symbolic link."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível guardar o histórico de lotes porque a pasta é uma ligação simbólica."
+          }
+        }
+      }
+    },
+    "Batch history couldn’t be saved because the history file is a symbolic link." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batch history couldn’t be saved because the history file is a symbolic link."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível guardar o histórico de lotes porque o ficheiro de histórico é uma ligação simbólica."
+          }
+        }
+      }
+    },
+    "Batch history couldn’t be saved to disk. Recovery after quit isn’t available for this run." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batch history couldn’t be saved to disk. Recovery after quit isn’t available for this run."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível guardar o histórico de lotes no disco. A recuperação após sair não está disponível para esta execução."
+          }
+        }
+      }
+    },
+    "Completed, cancelled, and interrupted runs appear here and stay available after Droppy relaunches." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completed, cancelled, and interrupted runs appear here and stay available after Droppy relaunches."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As execuções concluídas, canceladas e interrompidas aparecem aqui e mantêm-se disponíveis após reiniciar o Droppy."
+          }
+        }
+      }
+    },
+    "Interrupted" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interrupted"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interrompido"
+          }
+        }
+      }
+    },
+    "No unattempted files remain. Check the destination folder for any unconfirmed files and restage manually if needed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No unattempted files remain. Check the destination folder for any unconfirmed files and restage manually if needed."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não restam ficheiros por executar. Verifique a pasta de destino quanto a ficheiros por confirmar e prepare-os manualmente se necessário."
+          }
+        }
+      }
+    },
+    "Not run" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not run"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por executar"
+          }
+        }
+      }
+    },
+    "Preview Remaining" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview Remaining"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pré-visualizar restantes"
+          }
+        }
+      }
+    },
+    "Remaining files are no longer at their original paths. Restage them manually to run again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remaining files are no longer at their original paths. Restage them manually to run again."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os ficheiros restantes já não estão nos caminhos originais. Prepare-os manualmente para voltar a executar."
+          }
+        }
+      }
+    },
+    "Remaining files couldn’t be confirmed as the originals (missing or replaced). Restage them manually to run again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remaining files couldn’t be confirmed as the originals (missing or replaced). Restage them manually to run again."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível confirmar os ficheiros restantes como originais (em falta ou substituídos). Prepare-os manualmente para voltar a executar."
+          }
+        }
+      }
+    },
+    "Remaining files preview" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remaining files preview"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pré-visualização dos restantes"
+          }
+        }
+      }
+    },
+    "Remaining files were replaced at their paths and won’t be run automatically. Restage the files you want to run." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remaining files were replaced at their paths and won’t be run automatically. Restage the files you want to run."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os ficheiros restantes foram substituídos nos seus caminhos e não serão executados automaticamente. Prepare os ficheiros que pretende executar."
+          }
+        }
+      }
+    },
+    "Run Remaining" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run Remaining"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Executar restantes"
+          }
+        }
+      }
+    },
+    "This batch stopped before finishing. Nothing resumes automatically; preview the remaining files when ready." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This batch stopped before finishing. Nothing resumes automatically; preview the remaining files when ready."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este lote parou antes de terminar. Nada é retomado automaticamente; pré-visualize os ficheiros restantes quando estiver pronto."
+          }
+        }
+      }
+    },
+    "This batch stopped before finishing. Unconfirmed files stopped mid-file and are never run or marked saved automatically." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This batch stopped before finishing. Unconfirmed files stopped mid-file and are never run or marked saved automatically."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este lote parou antes de terminar. Os ficheiros por confirmar pararam a meio e nunca são executados nem marcados como guardados automaticamente."
+          }
+        }
+      }
+    },
+    "Unconfirmed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unconfirmed"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por confirmar"
+          }
+        }
+      }
     }
   },
   "version": "1"

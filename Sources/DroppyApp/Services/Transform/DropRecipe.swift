@@ -491,6 +491,15 @@ struct DropRecipeItemReport: Identifiable, Codable, Equatable, Sendable {
         case skipped(reason: String)
         case failed(reason: String)
         case cancelled
+        /// Persisted only while a batch is actively processing this file; normalized
+        /// to `.unconfirmed` if found on disk after an unexpected quit or crash.
+        case inProgress
+        /// Persisted for files that had not yet begun when a batch was interrupted.
+        case notAttempted
+        /// A file that was mid-flight when the process stopped (including the
+        /// publish-before-receipt boundary). Never claimed as succeeded or failed,
+        /// and never implicitly re-run.
+        case unconfirmed
 
         private enum CodingKeys: String, CodingKey {
             case kind, outputPath, width, height, reason
@@ -511,6 +520,12 @@ struct DropRecipeItemReport: Identifiable, Codable, Equatable, Sendable {
                 self = .failed(reason: try c.decode(String.self, forKey: .reason))
             case "cancelled":
                 self = .cancelled
+            case "inProgress":
+                self = .inProgress
+            case "notAttempted":
+                self = .notAttempted
+            case "unconfirmed":
+                self = .unconfirmed
             default:
                 throw DecodingError.dataCorruptedError(forKey: .kind, in: c, debugDescription: "Unknown status kind \(kind)")
             }
@@ -532,6 +547,12 @@ struct DropRecipeItemReport: Identifiable, Codable, Equatable, Sendable {
                 try c.encode(reason, forKey: .reason)
             case .cancelled:
                 try c.encode("cancelled", forKey: .kind)
+            case .inProgress:
+                try c.encode("inProgress", forKey: .kind)
+            case .notAttempted:
+                try c.encode("notAttempted", forKey: .kind)
+            case .unconfirmed:
+                try c.encode("unconfirmed", forKey: .kind)
             }
         }
     }
@@ -637,16 +658,61 @@ struct DropRecipeSummary: Identifiable, Codable, Equatable, Sendable {
 }
 
 enum DropRecipeRunner {
+    struct JournalHooks: Sendable {
+        let batchID: UUID
+        let storage: DropRecipeHistoryStorage
+        let onCheckpoint: (@Sendable ([DropRecipeBatchRecord], DropRecipeHistoryStorage.SaveResult) -> Void)?
+        let afterPublishBeforeReceipt: (@Sendable (DropRecipePlanItem, URL) async -> Void)?
+
+        init(
+            batchID: UUID = UUID(),
+            storage: DropRecipeHistoryStorage,
+            onCheckpoint: (@Sendable ([DropRecipeBatchRecord], DropRecipeHistoryStorage.SaveResult) -> Void)? = nil,
+            afterPublishBeforeReceipt: (@Sendable (DropRecipePlanItem, URL) async -> Void)? = nil
+        ) {
+            self.batchID = batchID
+            self.storage = storage
+            self.onCheckpoint = onCheckpoint
+            self.afterPublishBeforeReceipt = afterPublishBeforeReceipt
+        }
+    }
+
     /// Runs a validated dry-run plan serially on a single bounded background
     /// task, revalidating each input's identity and destination safety at point
     /// of use, writing via hidden temp + atomic POSIX `link(2)` so nothing is
     /// ever overwritten and partial files are always cleaned up.
+    ///
+    /// When `journal` is provided, writes atomic journal checkpoints before
+    /// starting each file (`.inProgress`) and immediately after each file
+    /// completes (durable outcome receipt including `outputIdentity`).
+    /// Stopping between files preserves durable receipts + `.notAttempted`;
+    /// stopping after publish before receipt leaves the item `.inProgress` on
+    /// disk so relaunch reports it conservatively as `.unconfirmed`.
     static func execute(
         plan: DropRecipePlan,
+        journal: JournalHooks? = nil,
         progress: (@Sendable (DropRecipeRunProgress) -> Void)? = nil,
         beforeEachItem: (@Sendable (DropRecipePlanItem) async -> Void)? = nil
     ) async -> DropRecipeSummary {
+        let batchID = journal?.batchID ?? UUID()
+        let historyStorage = journal?.storage
+        let onCheckpoint = journal?.onCheckpoint
+        let afterPublishBeforeReceipt = journal?.afterPublishBeforeReceipt
         let recipe = plan.recipe
+        func persist(_ currentReports: [DropRecipeItemReport], state: DropRecipeBatchRecord.CompletionState, wasCancelled: Bool) {
+            guard let historyStorage else { return }
+            let record = DropRecipeBatchRecord(
+                id: batchID,
+                finishedAt: Date(),
+                recipe: recipe,
+                reports: currentReports,
+                wasCancelled: wasCancelled,
+                completionState: state
+            )
+            let outcome = historyStorage.upsert(record)
+            onCheckpoint?(outcome.batches, outcome.result)
+        }
+
         let issues = recipe.validationIssues()
         guard issues.isEmpty, let destDir = recipe.destinationURL else {
             let reason = issues.first?.message ?? L10n.s("Recipe configuration is not valid.")
@@ -659,7 +725,9 @@ enum DropRecipeRunner {
                     status: .failed(reason: reason)
                 )
             }
+            persist(reports, state: .completed, wasCancelled: false)
             return DropRecipeSummary(
+                id: batchID,
                 recipeID: recipe.id,
                 recipeName: recipe.name,
                 recipeSnapshot: recipe,
@@ -670,20 +738,41 @@ enum DropRecipeRunner {
         }
 
         let total = plan.items.count
-        var reports: [DropRecipeItemReport] = []
-        reports.reserveCapacity(total)
+        var reports: [DropRecipeItemReport] = plan.items.map { item in
+            switch item.outcome {
+            case .unsupported(let reason):
+                return DropRecipeItemReport(
+                    id: item.id,
+                    sourceURL: item.input.url,
+                    sourceName: item.sourceName,
+                    sourceIdentity: item.input.capturedIdentity,
+                    status: .skipped(reason: reason)
+                )
+            case .ready:
+                return DropRecipeItemReport(
+                    id: item.id,
+                    sourceURL: item.input.url,
+                    sourceName: item.sourceName,
+                    sourceIdentity: item.input.capturedIdentity,
+                    status: .notAttempted
+                )
+            }
+        }
         var wasCancelled = false
+
+        // Initial durable checkpoint before any item begins.
+        persist(reports, state: .inProgress, wasCancelled: false)
 
         for (index, item) in plan.items.enumerated() {
             if Task.isCancelled {
                 wasCancelled = true
-                reports.append(DropRecipeItemReport(
+                reports[index] = DropRecipeItemReport(
                     id: item.id,
                     sourceURL: item.input.url,
                     sourceName: item.sourceName,
                     sourceIdentity: item.input.capturedIdentity,
                     status: .cancelled
-                ))
+                )
                 continue
             }
 
@@ -693,34 +782,53 @@ enum DropRecipeRunner {
             }
             if Task.isCancelled {
                 wasCancelled = true
-                reports.append(DropRecipeItemReport(
+                reports[index] = DropRecipeItemReport(
                     id: item.id,
                     sourceURL: item.input.url,
                     sourceName: item.sourceName,
                     sourceIdentity: item.input.capturedIdentity,
                     status: .cancelled
-                ))
+                )
                 continue
             }
 
             switch item.outcome {
             case .unsupported(let reason):
-                reports.append(DropRecipeItemReport(
+                reports[index] = DropRecipeItemReport(
                     id: item.id,
                     sourceURL: item.input.url,
                     sourceName: item.sourceName,
                     sourceIdentity: item.input.capturedIdentity,
                     status: .skipped(reason: reason)
-                ))
+                )
             case .ready:
+                // Write-ahead intent BEFORE rendering or publishing an output file.
+                reports[index] = DropRecipeItemReport(
+                    id: item.id,
+                    sourceURL: item.input.url,
+                    sourceName: item.sourceName,
+                    sourceIdentity: item.input.capturedIdentity,
+                    status: .inProgress
+                )
+                persist(reports, state: .inProgress, wasCancelled: false)
+
                 let report = processOne(item: item, recipe: recipe, destDir: destDir)
+                if case .succeeded(let publishedURL, _, _) = report.status, let afterPublishBeforeReceipt {
+                    await afterPublishBeforeReceipt(item, publishedURL)
+                }
                 if case .cancelled = report.status { wasCancelled = true }
-                reports.append(report)
+                reports[index] = report
+                // Durable outcome receipt written AFTER publish (with outputIdentity).
+                persist(reports, state: .inProgress, wasCancelled: false)
             }
             progress?(DropRecipeRunProgress(completed: index + 1, total: total, currentFilename: item.sourceName))
         }
 
+        let finalState: DropRecipeBatchRecord.CompletionState = wasCancelled ? .cancelled : .completed
+        persist(reports, state: finalState, wasCancelled: wasCancelled)
+
         return DropRecipeSummary(
+            id: batchID,
             recipeID: recipe.id,
             recipeName: recipe.name,
             recipeSnapshot: recipe,

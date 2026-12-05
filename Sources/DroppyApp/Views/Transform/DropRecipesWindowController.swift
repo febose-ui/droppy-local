@@ -135,6 +135,10 @@ struct DropRecipesQuickView: View {
         self.onOpenSettings = onOpenSettings
     }
 
+    private var visibleRecentBatches: [DropRecipeBatchRecord] {
+        historyStore.batches.filter { $0.completionState != .inProgress }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
@@ -142,6 +146,9 @@ struct DropRecipesQuickView: View {
             Divider().opacity(0.25)
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 14) {
+                    if let persistenceError = historyStore.persistenceError {
+                        persistenceErrorBanner(persistenceError)
+                    }
                     if let notice = session.actionNotice {
                         DropRecipeNoticeBanner(notice: notice) { session.dismissNotice() }
                     }
@@ -163,7 +170,7 @@ struct DropRecipesQuickView: View {
         .onAppear {
             historyStore.ensureLoaded()
             if expandedBatchID == nil {
-                expandedBatchID = historyStore.batches.first?.id
+                expandedBatchID = visibleRecentBatches.first?.id
             }
         }
         .task(id: session.selectedRecipe) {
@@ -181,7 +188,7 @@ struct DropRecipesQuickView: View {
         .task(id: expandedInspectionKey) {
             guard selectedTab == .recent,
                   let batchID = expandedBatchID,
-                  let batch = historyStore.batches.first(where: { $0.id == batchID }) else {
+                  let batch = visibleRecentBatches.first(where: { $0.id == batchID }) else {
                 return
             }
             let snapshot = await Task.detached(priority: .userInitiated) {
@@ -194,7 +201,7 @@ struct DropRecipesQuickView: View {
     }
 
     private var expandedInspectionKey: String {
-        "\(selectedTab.rawValue)-\(expandedBatchID?.uuidString ?? "none")-\(historyStore.batches.count)"
+        "\(selectedTab.rawValue)-\(expandedBatchID?.uuidString ?? "none")-\(visibleRecentBatches.count)"
     }
 
     private var header: some View {
@@ -229,13 +236,14 @@ struct DropRecipesQuickView: View {
 
     private var tabBar: some View {
         HStack(spacing: 6) {
-            tabButton(.run, title: L10n.s("Run"), symbol: "play.circle")
+            tabButton(.run, title: L10n.s("Run"), symbol: "play.circle", shortcut: "1")
             tabButton(
                 .recent,
-                title: historyStore.batches.isEmpty
+                title: visibleRecentBatches.isEmpty
                     ? L10n.s("Recent")
-                    : L10n.f("Recent (%lld)", historyStore.batches.count),
-                symbol: "clock.arrow.circlepath"
+                    : L10n.f("Recent (%lld)", visibleRecentBatches.count),
+                symbol: "clock.arrow.circlepath",
+                shortcut: "2"
             )
             Spacer(minLength: 0)
         }
@@ -243,14 +251,14 @@ struct DropRecipesQuickView: View {
         .padding(.bottom, 10)
     }
 
-    private func tabButton(_ tab: Tab, title: String, symbol: String) -> some View {
+    private func tabButton(_ tab: Tab, title: String, symbol: String, shortcut: KeyEquivalent) -> some View {
         let active = selectedTab == tab
         return Button {
             selectedTab = tab
             if tab == .recent {
                 historyStore.ensureLoaded()
                 if expandedBatchID == nil {
-                    expandedBatchID = historyStore.batches.first?.id
+                    expandedBatchID = visibleRecentBatches.first?.id
                 }
             }
         } label: {
@@ -273,6 +281,7 @@ struct DropRecipesQuickView: View {
             }
         }
         .buttonStyle(.plain)
+        .keyboardShortcut(shortcut, modifiers: .command)
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 
@@ -290,6 +299,7 @@ struct DropRecipesQuickView: View {
                 DropRecipeRunningCard(
                     job: job,
                     differsFromSelection: session.activeJobDiffersFromSelection,
+                    persistenceError: historyStore.persistenceError,
                     onCancel: { session.cancelRun() }
                 )
             }
@@ -317,7 +327,7 @@ struct DropRecipesQuickView: View {
                     DropRecipePreviewCard(
                         plan: plan,
                         drift: session.stagedDrift,
-                        retryContext: session.stagedBatch?.retryContext,
+                        origin: session.stagedBatch?.origin ?? .fresh,
                         compact: true,
                         onOpenEditor: onOpenSettings,
                         onApplySelected: { session.applySelectedRecipeToStagedBatch() },
@@ -340,7 +350,7 @@ struct DropRecipesQuickView: View {
                     DropRecipePreviewCard(
                         plan: plan,
                         drift: session.stagedDrift,
-                        retryContext: session.stagedBatch?.retryContext,
+                        origin: session.stagedBatch?.origin ?? .fresh,
                         compact: true,
                         onOpenEditor: onOpenSettings,
                         onApplySelected: { session.applySelectedRecipeToStagedBatch() },
@@ -369,7 +379,7 @@ struct DropRecipesQuickView: View {
                     .foregroundStyle(SettingsMetrics.secondary)
             }
             Spacer(minLength: 4)
-            if !historyStore.batches.isEmpty {
+            if !visibleRecentBatches.isEmpty {
                 Button(L10n.s("Clear All")) {
                     liveSnapshots = [:]
                     expandedBatchID = nil
@@ -380,12 +390,12 @@ struct DropRecipesQuickView: View {
             }
         }
 
-        if historyStore.batches.isEmpty {
+        if visibleRecentBatches.isEmpty {
             SCard {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(L10n.s("No recent batches yet"))
                         .font(.system(size: 12.5, weight: .semibold))
-                    Text(L10n.s("Completed and cancelled runs appear here and stay available after Droppy relaunches."))
+                    Text(L10n.s("Completed, cancelled, and interrupted runs appear here and stay available after Droppy relaunches."))
                         .font(.system(size: 11))
                         .foregroundStyle(SettingsMetrics.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -395,7 +405,7 @@ struct DropRecipesQuickView: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(historyStore.batches) { batch in
+                ForEach(visibleRecentBatches) { batch in
                     recentBatchCard(batch)
                 }
             }
@@ -416,10 +426,15 @@ struct DropRecipesQuickView: View {
                                 .foregroundStyle(batchStatusTint(batch))
                                 .padding(.top, 2)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(batch.recipe.name)
-                                    .font(.system(size: 12.5, weight: .semibold))
-                                    .foregroundStyle(DroppyUI.text)
-                                    .lineLimit(1)
+                                HStack(spacing: 6) {
+                                    Text(batch.recipe.name)
+                                        .font(.system(size: 12.5, weight: .semibold))
+                                        .foregroundStyle(DroppyUI.text)
+                                        .lineLimit(1)
+                                    if batch.isInterrupted {
+                                        TagPill(text: L10n.s("Interrupted"), tint: DroppyUI.amber)
+                                    }
+                                }
                                 Text(batchCountsText(batch))
                                     .font(.system(size: 10.5))
                                     .foregroundStyle(SettingsMetrics.secondary)
@@ -471,6 +486,15 @@ struct DropRecipesQuickView: View {
                         }
                     }
 
+                    if batch.isInterrupted {
+                        Text(batch.unconfirmedCount > 0
+                             ? L10n.s("This batch stopped before finishing. Unconfirmed files stopped mid-file and are never run or marked saved automatically.")
+                             : L10n.s("This batch stopped before finishing. Nothing resumes automatically; preview the remaining files when ready."))
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(DroppyUI.amber)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
                     Divider().opacity(0.25)
 
                     HStack(spacing: 8) {
@@ -482,6 +506,18 @@ struct DropRecipesQuickView: View {
                             .buttonStyle(.borderedProminent)
                             .tint(DroppyUI.mint)
                             .controlSize(.small)
+                        }
+                        if batch.isInterrupted && batch.notAttemptedCount > 0 {
+                            Button(L10n.s("Preview Remaining")) {
+                                let outcome = session.prepareRunRemaining(for: batch)
+                                liveSnapshots[batch.id] = DropRecipeHistoryVerification.inspectBatch(batch)
+                                if case .staged = outcome {
+                                    selectedTab = .run
+                                }
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .disabled(session.phase.isRunning)
                         }
                         if batch.failedCount > 0 {
                             Button(L10n.s("Preview Retry Failed")) {
@@ -505,6 +541,7 @@ struct DropRecipesQuickView: View {
     }
 
     private func batchStatusSymbol(_ batch: DropRecipeBatchRecord) -> String {
+        if batch.isInterrupted { return "bolt.slash.circle.fill" }
         if batch.wasCancelled { return "stop.circle.fill" }
         if batch.failedCount > 0 && batch.succeededCount == 0 { return "exclamationmark.triangle.fill" }
         if batch.failedCount > 0 { return "exclamationmark.circle.fill" }
@@ -512,6 +549,7 @@ struct DropRecipesQuickView: View {
     }
 
     private func batchStatusTint(_ batch: DropRecipeBatchRecord) -> Color {
+        if batch.isInterrupted { return DroppyUI.amber }
         if batch.wasCancelled { return DroppyUI.amber }
         if batch.failedCount > 0 && batch.succeededCount == 0 { return .red }
         if batch.failedCount > 0 { return DroppyUI.amber }
@@ -519,12 +557,35 @@ struct DropRecipesQuickView: View {
     }
 
     private func batchCountsText(_ batch: DropRecipeBatchRecord) -> String {
+        if batch.isInterrupted {
+            if batch.unconfirmedCount > 0 {
+                return L10n.f("%lld saved · %lld not run · %lld unconfirmed",
+                              batch.succeededCount, batch.notAttemptedCount, batch.unconfirmedCount)
+            }
+            return L10n.f("%lld saved · %lld not run · %lld failed",
+                          batch.succeededCount, batch.notAttemptedCount, batch.failedCount)
+        }
         if batch.cancelledCount > 0 {
             return L10n.f("%lld saved · %lld failed · %lld skipped · %lld cancelled",
                           batch.succeededCount, batch.failedCount, batch.skippedCount, batch.cancelledCount)
         }
         return L10n.f("%lld saved · %lld failed · %lld skipped",
                       batch.succeededCount, batch.failedCount, batch.skippedCount)
+    }
+
+    private func persistenceErrorBanner(_ message: String) -> some View {
+        SCard {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+                Text(message)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     // MARK: - Supporting cards
@@ -881,6 +942,165 @@ enum DropRecipeRelaunchProbe {
             ]
             guard let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) else { return 24 }
             try? data.write(to: root.appendingPathComponent("phase2.json"), options: .atomic)
+            return 0
+        }
+
+        if phase == "interrupt-between" {
+            let alpha = srcA.appendingPathComponent("alpha.png")
+            let beta = srcA.appendingPathComponent("beta.png")
+            let gamma = srcA.appendingPathComponent("gamma.png")
+            session.updateSelected {
+                $0.name = "Interrupt Batch"
+                $0.maxEdge = 1000
+                $0.outputFormat = .jpeg
+                $0.quality = 0.85
+                $0.suffix = "-web"
+                $0.destinationPath = dest.path
+            }
+            session.stageFiles([alpha, beta, gamma])
+            let reportURL = root.appendingPathComponent("interrupt-between.json")
+            let pid = ProcessInfo.processInfo.processIdentifier
+            guard let task = session.startRun(beforeEachItem: { item in
+                if item.sourceName == "beta.png" {
+                    let info: [String: Any] = ["pid": pid, "stoppedBefore": item.sourceName]
+                    if let d = try? JSONSerialization.data(withJSONObject: info, options: [.sortedKeys]) {
+                        try? d.write(to: reportURL, options: .atomic)
+                    }
+                    // Simulate sudden process stop/crash AFTER alpha's durable receipt,
+                    // BEFORE beta starts.
+                    Darwin._exit(0)
+                }
+            }) else { return 30 }
+            await task.value
+            return 31
+        }
+
+        if phase == "recover-between" {
+            let menuFSChecks = measureMenuBarOpenFSChecks(droppyStore: droppyStore, recipeStore: recipeStore, session: session)
+            let historyLoadedOnMenuOpen = historyStore.isLoaded
+            let autoStarted = session.startedJobCount
+            let outputsBeforeUserAction = (try? FileManager.default.contentsOfDirectory(atPath: dest.path).sorted()) ?? []
+
+            historyStore.ensureLoaded()
+            guard let batch = historyStore.batches.first else { return 32 }
+
+            let revealCheck = session.revealBatchOutputs(batch)
+            let remOutcome = session.prepareRunRemaining(for: batch)
+            let stagedNames: [String]
+            let excludedCount: Int
+            let unconfirmedCount: Int
+            if case .staged(let remPlan, let insp) = remOutcome {
+                stagedNames = remPlan.items.map(\.sourceName)
+                excludedCount = insp.excludedNotAttempted.count
+                unconfirmedCount = insp.unconfirmedCount
+            } else {
+                return 33
+            }
+
+            guard let task = session.startRun() else { return 34 }
+            await task.value
+            guard case .finished(let remSummary) = session.phase else { return 35 }
+
+            let report: [String: Any] = [
+                "pid": ProcessInfo.processInfo.processIdentifier,
+                "appIsActive": NSApp.isActive,
+                "menuFSChecks": menuFSChecks,
+                "historyLoadedOnMenuOpen": historyLoadedOnMenuOpen,
+                "autoStartedJobsOnLaunch": autoStarted,
+                "outputsBeforeUserAction": outputsBeforeUserAction,
+                "loadedInterrupted": batch.isInterrupted,
+                "loadedSucceededCount": batch.succeededCount,
+                "loadedNotAttemptedCount": batch.notAttemptedCount,
+                "loadedUnconfirmedCount": batch.unconfirmedCount,
+                "revealVerifiedBeforeRemainder": revealCheck.verifiedURLs.map(\.lastPathComponent),
+                "stagedRemainderSources": stagedNames,
+                "excludedNotAttemptedCount": excludedCount,
+                "unconfirmedCount": unconfirmedCount,
+                "remainderSucceededNames": remSummary.succeededURLs.map(\.lastPathComponent),
+                "remainderFailedCount": remSummary.failedCount,
+            ]
+            guard let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) else { return 36 }
+            try? data.write(to: root.appendingPathComponent("recover-between.json"), options: .atomic)
+            return 0
+        }
+
+        if phase == "interrupt-publish" {
+            let alpha = srcA.appendingPathComponent("alpha.png")
+            let beta = srcA.appendingPathComponent("beta.png")
+            let gamma = srcA.appendingPathComponent("gamma.png")
+            session.updateSelected {
+                $0.name = "Publish Boundary"
+                $0.maxEdge = 1000
+                $0.outputFormat = .jpeg
+                $0.quality = 0.85
+                $0.suffix = "-web"
+                $0.destinationPath = dest.path
+            }
+            session.stageFiles([alpha, beta, gamma])
+            let reportURL = root.appendingPathComponent("interrupt-publish.json")
+            let pid = ProcessInfo.processInfo.processIdentifier
+            guard let task = session.startRun(afterPublishBeforeReceipt: { item, publishedURL in
+                if item.sourceName == "beta.png" {
+                    let info: [String: Any] = [
+                        "pid": pid,
+                        "publishedBeforeStop": publishedURL.lastPathComponent,
+                    ]
+                    if let d = try? JSONSerialization.data(withJSONObject: info, options: [.sortedKeys]) {
+                        try? d.write(to: reportURL, options: .atomic)
+                    }
+                    // Simulate crash AFTER atomic link(2) published beta-web.jpg,
+                    // BEFORE writing beta's durable receipt!
+                    Darwin._exit(0)
+                }
+            }) else { return 40 }
+            await task.value
+            return 41
+        }
+
+        if phase == "recover-publish" {
+            let menuFSChecks = measureMenuBarOpenFSChecks(droppyStore: droppyStore, recipeStore: recipeStore, session: session)
+            let historyLoadedOnMenuOpen = historyStore.isLoaded
+            let autoStarted = session.startedJobCount
+            let outputsBeforeUserAction = (try? FileManager.default.contentsOfDirectory(atPath: dest.path).sorted()) ?? []
+
+            historyStore.ensureLoaded()
+            guard let batch = historyStore.batches.first else { return 42 }
+
+            // Reveal MUST return ONLY durably verified alpha-web.jpg, NEVER adopting beta-web.jpg!
+            let revealCheck = session.revealBatchOutputs(batch)
+            // Preview Remaining MUST stage ONLY gamma.png (NOT beta.png which is unconfirmed)!
+            let remOutcome = session.prepareRunRemaining(for: batch)
+            let stagedNames: [String]
+            let unconfirmedNames: [String]
+            if case .staged(let remPlan, let insp) = remOutcome {
+                stagedNames = remPlan.items.map(\.sourceName)
+                unconfirmedNames = insp.unconfirmedNames
+            } else {
+                return 43
+            }
+
+            guard let task = session.startRun() else { return 44 }
+            await task.value
+            guard case .finished(let remSummary) = session.phase else { return 45 }
+
+            let report: [String: Any] = [
+                "pid": ProcessInfo.processInfo.processIdentifier,
+                "appIsActive": NSApp.isActive,
+                "menuFSChecks": menuFSChecks,
+                "historyLoadedOnMenuOpen": historyLoadedOnMenuOpen,
+                "autoStartedJobsOnLaunch": autoStarted,
+                "outputsBeforeUserAction": outputsBeforeUserAction,
+                "loadedInterrupted": batch.isInterrupted,
+                "loadedSucceededCount": batch.succeededCount,
+                "loadedNotAttemptedCount": batch.notAttemptedCount,
+                "loadedUnconfirmedCount": batch.unconfirmedCount,
+                "revealVerifiedBeforeRemainder": revealCheck.verifiedURLs.map(\.lastPathComponent),
+                "stagedRemainderSources": stagedNames,
+                "unconfirmedNames": unconfirmedNames,
+                "remainderSucceededNames": remSummary.succeededURLs.map(\.lastPathComponent),
+            ]
+            guard let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) else { return 46 }
+            try? data.write(to: root.appendingPathComponent("recover-publish.json"), options: .atomic)
             return 0
         }
 
