@@ -379,31 +379,7 @@ final class TrayMoveRecoveryTests: XCTestCase {
         // Share: the real picker, opened once, closed without a choice.
         let (window, anchor) = offscreenAnchor(for: id)
         defer { window.close() }
-        final class Probe: NSObject, NSSharingServicePickerDelegate {
-            var asked = 0
-            var items: [URL] = []
-            var chosen: [String] = []
-            func sharingServicePicker(_ picker: NSSharingServicePicker, sharingServicesForItems items: [Any],
-                                      proposedSharingServices proposed: [NSSharingService]) -> [NSSharingService] {
-                asked += 1
-                self.items = items.compactMap { $0 as? URL }
-                return proposed
-            }
-            func sharingServicePicker(_ picker: NSSharingServicePicker, didChoose service: NSSharingService?) {
-                chosen.append(service?.title ?? "none")
-            }
-        }
-        let probe = Probe()
-        var presentCalls = 0
-        let outcome = TrayShare.share(item: menuSnapshot, in: tray, anchor: anchor) { url, view in
-            presentCalls += 1
-            let picker = NSSharingServicePicker(items: [url])
-            picker.delegate = probe
-            let close = Timer(timeInterval: 1.0, repeats: false) { _ in picker.close() }
-            RunLoop.main.add(close, forMode: .common)
-            picker.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
-        }
-        RunLoop.main.run(until: Date().addingTimeInterval(2))
+        let (outcome, presentCalls, probe) = liveShare(menuSnapshot, in: tray, anchor: anchor)
         print("live tray: share outcome:", outcome, "present calls:", presentCalls, "picker asked:", probe.asked,
               "items:", probe.items.map(\.path), "chosen:", probe.chosen)
         XCTAssertEqual(outcome, .presented)
@@ -443,6 +419,62 @@ final class TrayMoveRecoveryTests: XCTestCase {
             do { try FileManager.default.removeItem(at: inTrash); print("live tray: removed trashed probe") }
             catch { print("live tray: could not remove trashed probe (\(error.localizedDescription)); left at", inTrash.path) }
         }
+    }
+
+    /// Opt-in, same rules as the live check above: an unpinned file moved
+    /// with a different file left at its old path gets the real picker once,
+    /// for the moved original; once the original is gone, the real picker is
+    /// never shown and the tile would say it's unavailable. Nothing is chosen.
+    ///
+    ///     DROPPY_LIVE_TRAY=1 swift test --filter TrayMoveRecoveryTests/testLiveUnpinnedSharePickerGetsOnlyTheOriginal
+    func testLiveUnpinnedSharePickerGetsOnlyTheOriginal() throws {
+        guard ProcessInfo.processInfo.environment["DROPPY_LIVE_TRAY"] == "1" else {
+            throw XCTSkip("live Mac check; set DROPPY_LIVE_TRAY=1")
+        }
+        let fx = try fixture()
+        let tray = fx.store()
+        tray.add([fx.original])
+        let item = try XCTUnwrap(tray.items.first)
+        XCTAssertFalse(item.pinned)
+        let (window, anchor) = offscreenAnchor(for: item.id)
+        defer { window.close() }
+        try FileManager.default.moveItem(at: fx.original, to: fx.moved)
+        try Data("old-path-impostor".utf8).write(to: fx.original)
+
+        let (moved, movedCalls, movedProbe) = liveShare(item, in: tray, anchor: anchor)
+        print("live tray (unpinned, moved): outcome:", moved, "present calls:", movedCalls, "picker asked:", movedProbe.asked,
+              "items:", movedProbe.items.map(\.path), "chosen:", movedProbe.chosen)
+        XCTAssertEqual(moved, .presented)
+        XCTAssertEqual(movedCalls, 1)
+        XCTAssertEqual(movedProbe.items.map { $0.resolvingSymlinksInPath().path }, [fx.moved.resolvingSymlinksInPath().path])
+        XCTAssertTrue(movedProbe.chosen.allSatisfy { $0 == "none" }, "no service was chosen")
+
+        try FileManager.default.removeItem(at: tray.items[0].url)   // the moved original, now gone for good
+        let (gone, goneCalls, goneProbe) = liveShare(item, in: tray, anchor: anchor)
+        print("live tray (unpinned, gone): outcome:", gone, "present calls:", goneCalls, "picker asked:", goneProbe.asked,
+              "feedback:", gone.feedback?.short as Any)
+        XCTAssertEqual(gone, .blocked(.missing(canRelink: false)))
+        XCTAssertEqual(goneCalls, 0)
+        XCTAssertEqual(goneProbe.asked, 0, "the real picker never saw the replacement")
+        XCTAssertEqual(try Data(contentsOf: fx.original), Data("old-path-impostor".utf8))
+    }
+
+    /// Shares through `TrayShare` with the real picker, which closes itself
+    /// after a second without a service being chosen.
+    private func liveShare(_ item: ShelfTrayStore.Item, in tray: ShelfTrayStore,
+                           anchor: NSView) -> (TrayShare.Outcome, Int, LivePickerProbe) {
+        let probe = LivePickerProbe()
+        var calls = 0
+        let outcome = TrayShare.share(item: item, in: tray, anchor: anchor) { url, view in
+            calls += 1
+            let picker = NSSharingServicePicker(items: [url])
+            picker.delegate = probe
+            let close = Timer(timeInterval: 1.0, repeats: false) { _ in picker.close() }
+            RunLoop.main.add(close, forMode: .common)
+            picker.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(2))
+        return (outcome, calls, probe)
     }
 
     // MARK: - Fixtures
@@ -488,5 +520,22 @@ final class TrayMoveRecoveryTests: XCTestCase {
         window.contentView?.addSubview(view)
         window.orderFrontRegardless()
         return (window, view)
+    }
+}
+
+/// Records what the real share picker was asked to show and whether a
+/// service was chosen; it never picks one.
+private final class LivePickerProbe: NSObject, NSSharingServicePickerDelegate {
+    var asked = 0
+    var items: [URL] = []
+    var chosen: [String] = []
+    func sharingServicePicker(_ picker: NSSharingServicePicker, sharingServicesForItems items: [Any],
+                              proposedSharingServices proposed: [NSSharingService]) -> [NSSharingService] {
+        asked += 1
+        self.items = items.compactMap { $0 as? URL }
+        return proposed
+    }
+    func sharingServicePicker(_ picker: NSSharingServicePicker, didChoose service: NSSharingService?) {
+        chosen.append(service?.title ?? "none")
     }
 }
