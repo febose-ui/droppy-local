@@ -274,6 +274,7 @@ final class ClipAvailabilityStore: ObservableObject {
 
     private struct CacheEntry {
         var status: ClipFileAvailability
+        var isDirectory: Bool
         var checkedAt: Date
         var lastAccess: UInt64
     }
@@ -343,6 +344,16 @@ final class ClipAvailabilityStore: ObservableObject {
     func status(for item: ClipboardItem) -> ClipFileAvailability {
         guard !item.fileURLs.isEmpty else { return .available }
         return entries[ClipAvailabilityKey(item)]?.status ?? .pending
+    }
+
+    /// Whether a single-file clip was verified as a directory by the off-main
+    /// passive check. False while pending, missing, or for multi-file groups,
+    /// so `cardFooter` never stats the path on the main thread and never labels
+    /// an impostor directory at a replaced path as "Folder".
+    func isDirectory(for item: ClipboardItem) -> Bool {
+        guard item.fileURLs.count == 1 else { return false }
+        guard let entry = entries[ClipAvailabilityKey(item)], entry.status == .available else { return false }
+        return entry.isDirectory
     }
 
     var cachedCount: Int { entries.count }
@@ -418,7 +429,7 @@ final class ClipAvailabilityStore: ObservableObject {
             existing.operation.cancel()
             existing.resumeAll()
         }
-        store(.missing, for: key)
+        store(.missing, isDirectory: false, for: key)
     }
 
     func cancelAll() {
@@ -455,9 +466,12 @@ final class ClipAvailabilityStore: ObservableObject {
         op.addExecutionBlock { [weak self, weak op] in
             guard let op, !op.isCancelled else { return }
             let isAvailable = item.verifiedFileURLs(using: probe) != nil
+            let isDir = isAvailable && item.fileURLs.count == 1 && probe.isDirectory(item.text)
             guard !op.isCancelled else { return }
             Task { @MainActor [weak self] in
-                self?.finishCheck(key: key, generation: generation, status: isAvailable ? .available : .missing)
+                self?.finishCheck(key: key, generation: generation,
+                                  status: isAvailable ? .available : .missing,
+                                  isDirectory: isDir)
             }
         }
         inFlight[key] = InFlight(generation: generation, operation: op)
@@ -492,12 +506,12 @@ final class ClipAvailabilityStore: ObservableObject {
         }
     }
 
-    private func finishCheck(key: ClipAvailabilityKey, generation: UInt64, status: ClipFileAvailability) {
+    private func finishCheck(key: ClipAvailabilityKey, generation: UInt64, status: ClipFileAvailability, isDirectory: Bool) {
         guard let active = inFlight[key], active.generation == generation else { return }
         inFlight.removeValue(forKey: key)
         active.resumeAll()
         guard isCurrent(key) else { return }
-        store(status, for: key)
+        store(status, isDirectory: isDirectory, for: key)
     }
 
     private func isCurrent(_ key: ClipAvailabilityKey) -> Bool {
@@ -505,12 +519,12 @@ final class ClipAvailabilityStore: ObservableObject {
         return currentItems().contains { ClipAvailabilityKey($0) == key }
     }
 
-    private func store(_ status: ClipFileAvailability, for key: ClipAvailabilityKey) {
-        let previous = entries[key]?.status
+    private func store(_ status: ClipFileAvailability, isDirectory: Bool, for key: ClipAvailabilityKey) {
+        let previous = entries[key]
         accessCounter &+= 1
-        entries[key] = CacheEntry(status: status, checkedAt: now(), lastAccess: accessCounter)
+        entries[key] = CacheEntry(status: status, isDirectory: isDirectory, checkedAt: now(), lastAccess: accessCounter)
         evictIfNeeded()
-        if previous != status {
+        if previous?.status != status || previous?.isDirectory != isDirectory {
             revision &+= 1
         }
     }
@@ -520,5 +534,26 @@ final class ClipAvailabilityStore: ObservableObject {
               let oldest = entries.min(by: { $0.value.lastAccess < $1.value.lastAccess })?.key {
             entries.removeValue(forKey: oldest)
         }
+    }
+}
+
+/// Memoizes whether AirDrop is available on this Mac for passive `clipMenu`
+/// construction (evaluated at most once per Clips mount, only if a file/image
+/// clip renders, without passing unverified URLs). Point-of-use `NearbyShare.share`
+/// still verifies live URLs when the user clicks the menu item.
+@MainActor
+final class ClipNearbyCapability {
+    private let check: @MainActor () -> Bool
+    private var cached: Bool?
+
+    init(check: @escaping @MainActor () -> Bool = { NearbyShare.isAvailable }) {
+        self.check = check
+    }
+
+    var isAvailable: Bool {
+        if let cached { return cached }
+        let value = check()
+        cached = value
+        return value
     }
 }

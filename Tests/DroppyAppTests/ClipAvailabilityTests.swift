@@ -1058,6 +1058,187 @@ final class ClipAvailabilityTests: XCTestCase {
         XCTAssertEqual(calls["app.silent"], 3)
     }
 
+    // MARK: - 11. Card footer isDirectory & clipMenu NearbyShare render isolation
+
+    /// Measures and guards the last two synchronous main-thread checks in
+    /// `IslandClipboardView`: `cardFooter`'s `isDirectory` stat and
+    /// `clipMenu`'s per-card `NearbyShare.canShare(urls)` check.
+    func testCardFooterAndMenuDoNotRunMainThreadDirectoryStatsOrPerCardAirDropChecks() async throws {
+        let warmService = ClipboardService(startMonitoring: false, defaults: TestDefaults.make().defaults, pasteboard: TestDefaults.pasteboard())
+        let (warmWindow, warmHosting) = hostClips(warmService, layout: "New clipboard", showSource: false)
+        warmHosting.layoutSubtreeIfNeeded()
+        warmWindow.displayIfNeeded()
+        warmWindow.close()
+
+        final class DirAndNearbyDouble: @unchecked Sendable {
+            private let lock = NSLock()
+            let dirDelay: TimeInterval
+            let nearbyDelay: TimeInterval
+            private(set) var dirCalls = 0
+            private(set) var dirMainCalls = 0
+            private(set) var dirPaths: [String] = []
+            private(set) var nearbyCalls = 0
+
+            init(dirDelay: TimeInterval, nearbyDelay: TimeInterval) {
+                self.dirDelay = dirDelay
+                self.nearbyDelay = nearbyDelay
+            }
+
+            func snapshot() -> (dir: Int, dirMain: Int, dirPaths: [String], nearby: Int) {
+                lock.lock()
+                defer { lock.unlock() }
+                return (dirCalls, dirMainCalls, dirPaths, nearbyCalls)
+            }
+
+            func checkDir(_ path: String) -> Bool {
+                if dirDelay > 0 { Thread.sleep(forTimeInterval: dirDelay) }
+                let onMain = Thread.isMainThread
+                lock.lock()
+                dirCalls += 1
+                if onMain { dirMainCalls += 1 }
+                dirPaths.append(path)
+                lock.unlock()
+                return ClipFileProbe.liveIsDirectory(path)
+            }
+
+            func checkNearby() -> Bool {
+                if nearbyDelay > 0 { Thread.sleep(forTimeInterval: nearbyDelay) }
+                lock.lock()
+                nearbyCalls += 1
+                lock.unlock()
+                return true
+            }
+        }
+
+        let dir = try makeFolder()
+        let folderClipURL = dir.appendingPathComponent("Projects", isDirectory: true)
+        try FileManager.default.createDirectory(at: folderClipURL, withIntermediateDirectories: true)
+
+        // A file clip later replaced by an impostor directory at the same path
+        // must never be statted as a directory or labeled "Folder".
+        let swappedURL = dir.appendingPathComponent("notes")
+        try Data("original file".utf8).write(to: swappedURL)
+        let swappedIDs = try XCTUnwrap(ClipboardItem.identities(of: [swappedURL.path]))
+        try FileManager.default.removeItem(at: swappedURL)
+        try FileManager.default.createDirectory(at: swappedURL, withIntermediateDirectories: true)
+
+        // Text-only Clips view must never invoke NearbyShare capability at all.
+        let textOnlyDouble = DirAndNearbyDouble(dirDelay: 0.01, nearbyDelay: 0.005)
+        let textService = ClipboardService(startMonitoring: false, defaults: TestDefaults.make().defaults, pasteboard: TestDefaults.pasteboard())
+        textService.addItem(ClipboardItem(type: .all, text: "just text", detail: "Copied text"))
+        let (tw, th) = hostClips(textService, nearbyCapability: ClipNearbyCapability { textOnlyDouble.checkNearby() },
+                                 layout: "New clipboard", showSource: false)
+        th.layoutSubtreeIfNeeded(); tw.displayIfNeeded()
+        tw.close()
+        XCTAssertEqual(textOnlyDouble.snapshot().nearby, 0, "text-only Clips must not query AirDrop capability")
+
+        final class Gate: @unchecked Sendable {
+            private let condition = NSCondition()
+            private var open = false
+            func wait() {
+                condition.lock()
+                while !open { condition.wait() }
+                condition.unlock()
+            }
+            func release() {
+                condition.lock()
+                open = true
+                condition.broadcast()
+                condition.unlock()
+            }
+        }
+
+        let double = DirAndNearbyDouble(dirDelay: 0.01, nearbyDelay: 0.005)
+        let gate = Gate()
+        let probe = ClipFileProbe(
+            matchesIdentity: { recorded, url in
+                gate.wait()
+                return FileIdentity.matches(recorded, url)
+            },
+            fileExists: { path in
+                gate.wait()
+                return FileManager.default.fileExists(atPath: path)
+            },
+            isDirectory: { double.checkDir($0) }
+        )
+
+        let service = ClipboardService(startMonitoring: false, defaults: TestDefaults.make().defaults,
+                                       pasteboard: TestDefaults.pasteboard(), fileProbe: probe)
+        let now = Date()
+        // 1 real folder + 1 file replaced by an impostor folder + 7 single files + 3 groups (all `.pending` while gated).
+        let folderItem = ClipboardItem(type: .files, text: folderClipURL.path, detail: "Added file",
+                                       date: now.addingTimeInterval(-1),
+                                       fileIDs: try XCTUnwrap(ClipboardItem.identities(of: [folderClipURL.path])))
+        let swappedItem = ClipboardItem(type: .files, text: swappedURL.path, detail: "Copied file",
+                                        date: now.addingTimeInterval(-1.5), fileIDs: swappedIDs)
+        service.addItem(folderItem)
+        service.addItem(swappedItem)
+        for i in 0..<7 {
+            let file = dir.appendingPathComponent("item-\(i).pdf")
+            try Data("pdf \(i)".utf8).write(to: file)
+            service.addItem(ClipboardItem(type: .files, text: file.path, detail: "Copied file",
+                                          date: now.addingTimeInterval(-Double(i + 2)),
+                                          fileIDs: try XCTUnwrap(ClipboardItem.identities(of: [file.path]))))
+        }
+        for g in 0..<3 {
+            let files = (0..<2).map { dir.appendingPathComponent("grp-\(g)-\($0).txt") }
+            for f in files { try Data("g".utf8).write(to: f) }
+            service.addItem(ClipboardItem(type: .files, text: files[0].path, detail: "2 files",
+                                          date: now.addingTimeInterval(-Double(g + 20)),
+                                          filePaths: files.map(\.path),
+                                          fileIDs: try XCTUnwrap(ClipboardItem.identities(of: files.map(\.path)))))
+        }
+        defer { gate.release() }
+
+        let store = ClipAvailabilityStore(probe: probe, currentItems: { [weak service] in service?.items ?? [] })
+        let nearby = ClipNearbyCapability { double.checkNearby() }
+        let t0 = CFAbsoluteTimeGetCurrent()
+        let (window, hosting) = hostClips(service, availability: store, nearbyCapability: nearby,
+                                          layout: "New clipboard", showSource: false)
+        hosting.layoutSubtreeIfNeeded(); window.displayIfNeeded()
+        let renderMs = (CFAbsoluteTimeGetCurrent() - t0) * 1000
+        let afterRender = double.snapshot()
+
+        let t1 = CFAbsoluteTimeGetCurrent()
+        scrollThrough(hosting: hosting, window: window)
+        service.searchQuery = "item-"
+        hosting.layoutSubtreeIfNeeded(); window.displayIfNeeded()
+        service.searchQuery = ""
+        hosting.layoutSubtreeIfNeeded(); window.displayIfNeeded()
+        let scrollSearchMs = (CFAbsoluteTimeGetCurrent() - t1) * 1000
+        let afterAll = double.snapshot()
+
+        print(String(
+            format: "CLIP_FOOTER_MENU_BENCH render=%.1fms (dir=%d/main=%d nearby=%d) scrollSearch=%.1fms (totalDir=%d/main=%d totalNearby=%d)",
+            renderMs, afterRender.dir, afterRender.dirMain, afterRender.nearby,
+            scrollSearchMs, afterAll.dir, afterAll.dirMain, afterAll.nearby
+        ))
+
+        XCTAssertEqual(afterAll.dirMain, 0, "cardFooter must never run FileManager isDirectory stats on the main thread")
+        XCTAssertEqual(afterAll.dir, 0, "pending clips must not run isDirectory stats during render/scroll/search")
+        XCTAssertLessThanOrEqual(afterAll.nearby, 1, "clipMenu checks AirDrop capability at most once per mount")
+        XCTAssertEqual(ClipKind.fileKind(forPath: folderItem.text, isDirectory: store.isDirectory(for: folderItem)), "File",
+                       "pending folder shows neutral File label until verified off main thread")
+
+        // Close hosted view, cancel queued render tasks, release gate, and verify
+        // folder detection runs off-main-actor ONLY for verified clips (never for
+        // the impostor directory at swappedURL).
+        window.close()
+        store.cancelAll()
+        gate.release()
+        _ = store.scheduleCheckIfNeeded(for: folderItem)
+        _ = store.scheduleCheckIfNeeded(for: swappedItem)
+        try await waitUntil {
+            store.status(for: folderItem) == .available && store.status(for: swappedItem) == .missing
+        }
+        let afterSettle = double.snapshot()
+        XCTAssertEqual(afterSettle.dirMain, 0, "directory check runs strictly off the main thread")
+        XCTAssertTrue(store.isDirectory(for: folderItem))
+        XCTAssertEqual(ClipKind.fileKind(forPath: folderItem.text, isDirectory: store.isDirectory(for: folderItem)), "Folder")
+        XCTAssertFalse(store.isDirectory(for: swappedItem), "impostor directory at a replaced path is never labeled Folder")
+        XCTAssertFalse(afterSettle.dirPaths.contains(swappedURL.path), "failed identity skips isDirectory stat completely")
+    }
+
     // MARK: - Helpers
 
     private func makeFolder() throws -> URL {
@@ -1114,11 +1295,13 @@ final class ClipAvailabilityTests: XCTestCase {
 
     private func hostClips(_ service: ClipboardService, availability: ClipAvailabilityStore? = nil,
                            sourceIcons: ClipSourceIconCache? = nil,
+                           nearbyCapability: ClipNearbyCapability? = nil,
                            layout: String, showSource: Bool? = nil) -> (NSWindow, NSHostingView<AnyView>) {
         let size = CGSize(width: 460, height: IslandPageMetrics.totalHeight + 36)
         let view = AnyView(
             IslandClipboardView(clipboard: service, island: IslandState(), availability: availability,
-                                sourceIcons: sourceIcons, layoutOverride: layout, showSourceOverride: showSource)
+                                sourceIcons: sourceIcons, nearbyCapability: nearbyCapability,
+                                layoutOverride: layout, showSourceOverride: showSource)
                 .padding(18)
                 .environment(\.colorScheme, .dark)
         )

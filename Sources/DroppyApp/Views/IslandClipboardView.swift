@@ -26,6 +26,9 @@ struct IslandClipboardView: View {
     @StateObject private var availability: ClipAvailabilityStore
     /// Bounded main-actor cache for source-app badges (`sourceBundleID`).
     @StateObject private var sourceIcons: ClipSourceIconCache
+    /// Memoized AirDrop capability for passive menu construction (at most once
+    /// per Clips mount; clicking Nearby share still re-verifies files live).
+    @State private var nearbyCapability: ClipNearbyCapability
     @State private var isDropTargeted = false
     @FocusState private var searchFocused: Bool
     @AppStorage("settings.clipboard.layout", store: .droppy) private var layout = "New clipboard"
@@ -37,13 +40,14 @@ struct IslandClipboardView: View {
 
     private static let tint = Color(hex: 0x06B6D4)
 
-    init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil, saveToNotes: ((ClipboardItem) -> Void)? = nil, availability: ClipAvailabilityStore? = nil, sourceIcons: ClipSourceIconCache? = nil, layoutOverride: String? = nil, showSourceOverride: Bool? = nil) {
+    init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil, saveToNotes: ((ClipboardItem) -> Void)? = nil, availability: ClipAvailabilityStore? = nil, sourceIcons: ClipSourceIconCache? = nil, nearbyCapability: ClipNearbyCapability? = nil, layoutOverride: String? = nil, showSourceOverride: Bool? = nil) {
         _clipboard = ObservedObject(wrappedValue: clipboard)
         _availability = StateObject(wrappedValue: availability ?? ClipAvailabilityStore(
             probe: clipboard.fileProbe,
             currentItems: { [weak clipboard] in clipboard?.items ?? [] }
         ))
         _sourceIcons = StateObject(wrappedValue: sourceIcons ?? ClipSourceIconCache())
+        _nearbyCapability = State(initialValue: nearbyCapability ?? ClipNearbyCapability())
         self.island = island
         self.onBack = onBack
         self.saveToNotes = saveToNotes
@@ -126,24 +130,25 @@ struct IslandClipboardView: View {
     // MARK: Card
 
     private var cardContent: some View {
-        VStack(spacing: 8) {
+        let filtered = clipboard.filteredItems
+        return VStack(spacing: 8) {
             searchField
             if showFilters { filterPills }
             if clipboard.items.isEmpty {
                 emptyState
-            } else if clipboard.filteredItems.isEmpty {
+            } else if filtered.isEmpty {
                 EmptyState(icon: "magnifyingglass", title: L10n.s("No matching clips"), subtitle: L10n.s("Try another search or filter"))
             } else if (layoutOverride ?? layout) == "New clipboard" {
                 ScrollView(.vertical, showsIndicators: false) {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-                        ForEach(clipboard.filteredItems) { clipCard($0) }
+                        ForEach(filtered) { clipCard($0) }
                     }
                     .padding(2)
                 }
             } else {
                 ScrollView(.vertical, showsIndicators: true) {
                     LazyVStack(spacing: 4) {
-                        ForEach(clipboard.filteredItems) { item in
+                        ForEach(filtered) { item in
                             clipRow(item)
                         }
                     }
@@ -413,7 +418,7 @@ struct IslandClipboardView: View {
                 HStack(spacing: 6) {
                     Text(item.previewText).truncationMode(.middle)
                     Spacer(minLength: 0)
-                    Text(item.fileURLs.count > 1 ? L10n.s("Files") : ClipKind.fileKind(item.text))
+                    Text(item.fileURLs.count > 1 ? L10n.s("Files") : ClipKind.fileKind(forPath: item.text, isDirectory: availability.isDirectory(for: item)))
                 }
                 .foregroundStyle(ink)
             } else {
@@ -466,7 +471,7 @@ struct IslandClipboardView: View {
             }
             Button { share(item) } label: { Label(L10n.s("Share…"), systemImage: "square.and.arrow.up") }
             Button(L10n.s("Share with Droppy…")) { withVerifiedFiles(item) { SharePanelController.shared.show(urls: $0) } }
-            if NearbyShare.canShare(urls) {
+            if !urls.isEmpty, nearbyCapability.isAvailable {
                 Button(L10n.s("Nearby share")) { withVerifiedFiles(item) { _ = NearbyShare.share($0) } }
             }
             Divider()

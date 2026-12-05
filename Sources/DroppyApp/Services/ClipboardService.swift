@@ -10,10 +10,27 @@ import UniformTypeIdentifiers
 struct ClipFileProbe: Sendable {
     var matchesIdentity: @Sendable (String, URL) -> Bool?
     var fileExists: @Sendable (String) -> Bool
+    var isDirectory: @Sendable (String) -> Bool
+
+    init(
+        matchesIdentity: @escaping @Sendable (String, URL) -> Bool?,
+        fileExists: @escaping @Sendable (String) -> Bool,
+        isDirectory: @escaping @Sendable (String) -> Bool = ClipFileProbe.liveIsDirectory
+    ) {
+        self.matchesIdentity = matchesIdentity
+        self.fileExists = fileExists
+        self.isDirectory = isDirectory
+    }
+
+    static func liveIsDirectory(_ path: String) -> Bool {
+        var dir: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &dir) && dir.boolValue
+    }
 
     static let live = ClipFileProbe(
         matchesIdentity: { FileIdentity.matches($0, $1) },
-        fileExists: { FileManager.default.fileExists(atPath: $0) }
+        fileExists: { FileManager.default.fileExists(atPath: $0) },
+        isDirectory: liveIsDirectory
     )
 }
 
