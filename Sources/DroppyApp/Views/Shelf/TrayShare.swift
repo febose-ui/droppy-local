@@ -36,7 +36,13 @@ enum TrayShare {
     /// new one, never the rendered snapshot) when the file is present and
     /// identity-verified, otherwise why not.
     static func resolve(_ item: ShelfTrayStore.Item, in tray: ShelfTrayStore) -> Result<URL, Blocked> {
-        guard let live = tray.items.first(where: { $0.id == item.id }) else { return .failure(.removed) }
+        guard var live = tray.items.first(where: { $0.id == item.id }) else { return .failure(.removed) }
+        // A Finder rename or move is followed here, identity-verified, so
+        // the action goes ahead without asking for Locate File.
+        if live.isMissing(), tray.recoverMovedFile(id: item.id),
+           let recovered = tray.items.first(where: { $0.id == item.id }) {
+            live = recovered
+        }
         guard !live.isMissing() else { return .failure(.missing(canRelink: tray.canRelink(live))) }
         return .success(live.url)
     }

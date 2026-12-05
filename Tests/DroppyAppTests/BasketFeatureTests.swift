@@ -144,7 +144,8 @@ final class BasketFeatureTests: XCTestCase {
         let defaults = TestDefaults.make().defaults
         let key = "basket.slot0.v1"
         let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
-                                   key: key, copiesFolderName: "BasketCopies0")
+                                   key: key, copiesFolderName: "BasketCopies0",
+                                   makeBookmark: { _ in nil })
         let group = root.appendingPathComponent("Group", isDirectory: true)
         try FileManager.default.createDirectory(at: group, withIntermediateDirectories: true)
 
@@ -169,7 +170,8 @@ final class BasketFeatureTests: XCTestCase {
                        "the unavailable path is never offered to a drag")
 
         let reopened = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
-                                      key: key, copiesFolderName: "BasketCopies0")
+                                      key: key, copiesFolderName: "BasketCopies0",
+                                   makeBookmark: { _ in nil })
         XCTAssertEqual(reopened.items.map(\.id), [pinnedID, anchorID], "startup pruning keeps the pinned missing row")
         XCTAssertEqual(reopened.items.map(\.path), [original.path, anchor.path])
         XCTAssertEqual(reopened.massDragURLs().map(\.path), [anchor.path])
@@ -190,7 +192,8 @@ final class BasketFeatureTests: XCTestCase {
                        "relinking never makes or removes a private copy")
 
         let relinked = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
-                                      key: key, copiesFolderName: "BasketCopies0")
+                                      key: key, copiesFolderName: "BasketCopies0",
+                                   makeBookmark: { _ in nil })
         XCTAssertEqual(relinked.items.map(\.id), [pinnedID, anchorID])
         XCTAssertEqual(relinked.items.map(\.path), [moved.path, anchor.path])
         XCTAssertEqual(relinked.items.filter { $0.path == moved.path }.count, 1)
@@ -220,7 +223,8 @@ final class BasketFeatureTests: XCTestCase {
         let defaults = TestDefaults.make().defaults
         let key = "basket.slot0.v1"
         let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
-                                   key: key, copiesFolderName: "BasketCopies0")
+                                   key: key, copiesFolderName: "BasketCopies0",
+                                   makeBookmark: { _ in nil })
         store.add([original, other])
         let pinnedID = try XCTUnwrap(store.items.first?.id)
         store.togglePin(id: pinnedID)
@@ -250,7 +254,8 @@ final class BasketFeatureTests: XCTestCase {
         }
 
         let reopened = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
-                                      key: key, copiesFolderName: "BasketCopies0")
+                                      key: key, copiesFolderName: "BasketCopies0",
+                                   makeBookmark: { _ in nil })
         XCTAssertEqual(reopened.items, before, "a rejected selection is never persisted")
 
         // The real moved file still relinks: identity matches across folders.
@@ -277,7 +282,8 @@ final class BasketFeatureTests: XCTestCase {
         defaults.set("Forever", forKey: ShelfTrayStore.retentionKey)
 
         let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
-                                   key: key, copiesFolderName: "BasketCopies0")
+                                   key: key, copiesFolderName: "BasketCopies0",
+                                   makeBookmark: { _ in nil })
         let item = try XCTUnwrap(store.items.first)
         XCTAssertNil(item.fileID)
 
@@ -322,7 +328,8 @@ final class BasketFeatureTests: XCTestCase {
         let defaults = TestDefaults.make().defaults
         let key = "basket.slot0.v1"
         let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
-                                   key: key, copiesFolderName: "BasketCopies0")
+                                   key: key, copiesFolderName: "BasketCopies0",
+                                   makeBookmark: { _ in nil })
         store.add([original])
         let item = try XCTUnwrap(store.items.first)
         store.togglePin(id: item.id)
@@ -371,7 +378,8 @@ final class BasketFeatureTests: XCTestCase {
         let defaults = TestDefaults.make().defaults
         let key = "basket.slot0.v1"
         let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
-                                   key: key, copiesFolderName: "BasketCopies0")
+                                   key: key, copiesFolderName: "BasketCopies0",
+                                   makeBookmark: { _ in nil })
         store.add([original, sibling])
         let pinnedID = try XCTUnwrap(store.items.first?.id)
         store.togglePin(id: pinnedID)

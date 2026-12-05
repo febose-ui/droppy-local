@@ -23,6 +23,12 @@ final class ShelfTrayStore: ObservableObject {
         /// rename keeps it, so `prune` can relink the entry instead of
         /// dropping it as missing. Absent on entries saved before this field.
         var fileID: String?
+        /// A standard macOS bookmark to the file, captured with `fileID`. It
+        /// follows a Finder move to another folder on the same volume, so a
+        /// moved file is found again instead of going missing; whatever it
+        /// resolves to must still match `fileID`. Absent on older entries
+        /// until a launch backfills it from a verified file.
+        var bookmark: Data?
 
         var url: URL { URL(fileURLWithPath: path) }
         var name: String { url.lastPathComponent }
@@ -44,7 +50,7 @@ final class ShelfTrayStore: ObservableObject {
         }
 
         init(id: UUID = UUID(), path: String, added: Date = Date(), source: String? = nil, copyFailed: Bool = false,
-             pinned: Bool = false, folderID: String? = nil, fileID: String? = nil) {
+             pinned: Bool = false, folderID: String? = nil, fileID: String? = nil, bookmark: Data? = nil) {
             self.id = id
             self.path = path
             self.added = added
@@ -53,9 +59,10 @@ final class ShelfTrayStore: ObservableObject {
             self.pinned = pinned
             self.folderID = folderID
             self.fileID = fileID
+            self.bookmark = bookmark
         }
 
-        private enum CodingKeys: String, CodingKey { case id, path, added, source, copyFailed, pinned, folderID, fileID }
+        private enum CodingKeys: String, CodingKey { case id, path, added, source, copyFailed, pinned, folderID, fileID, bookmark }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -69,6 +76,7 @@ final class ShelfTrayStore: ObservableObject {
             pinned = try c.decodeIfPresent(Bool.self, forKey: .pinned) ?? false
             folderID = try c.decodeIfPresent(String.self, forKey: .folderID)
             fileID = try c.decodeIfPresent(String.self, forKey: .fileID)
+            bookmark = try c.decodeIfPresent(Data.self, forKey: .bookmark)
         }
     }
 
@@ -118,10 +126,15 @@ final class ShelfTrayStore: ObservableObject {
     private let copiesFolder: URL
     private var copyGeneration = UUID()
     private let copyFiles: @Sendable ([URL], URL, Date) async -> [Item]
+    /// Makes the bookmark stored with a direct reference. Injectable so
+    /// tests can stand in for entries saved before bookmarks existed.
+    private let makeBookmark: (URL) -> Data?
 
     init(defaults: UserDefaults = .droppy, copiesFolder: URL? = nil, key: String = ShelfTrayStore.mainTrayKey, copiesFolderName: String = "TrayCopies",
-         copyFiles: @escaping @Sendable ([URL], URL, Date) async -> [Item] = { await ShelfTrayStore.copyFiles($0, to: $1, now: $2) }) {
+         copyFiles: @escaping @Sendable ([URL], URL, Date) async -> [Item] = { await ShelfTrayStore.copyFiles($0, to: $1, now: $2) },
+         makeBookmark: @escaping (URL) -> Data? = ShelfTrayStore.bookmark(for:)) {
         self.copyFiles = copyFiles
+        self.makeBookmark = makeBookmark
         self.defaults = defaults
         self.key = key
         self.copiesFolder = copiesFolder ?? Self.defaultCopiesFolder(for: defaults, named: copiesFolderName)
@@ -197,7 +210,7 @@ final class ShelfTrayStore: ObservableObject {
         } else {
             let removed = removeFailedPlaceholders(for: Set(urls.map(\.path)))
             insert(urls.map { Item(path: $0.path, added: now, pinned: pinned, folderID: folderID,
-                                   fileID: Self.fileIdentifier(for: $0)) })
+                                   fileID: Self.fileIdentifier(for: $0), bookmark: makeBookmark($0)) })
             if removed { save() }
         }
     }
@@ -218,7 +231,7 @@ final class ShelfTrayStore: ObservableObject {
         addFiles(files, now: now, folderID: info.id, pinned: true)
     }
 
-    private static func isDirectory(_ url: URL) -> Bool {
+    nonisolated private static func isDirectory(_ url: URL) -> Bool {
         (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? url.hasDirectoryPath
     }
 
@@ -250,7 +263,7 @@ final class ShelfTrayStore: ObservableObject {
         let failed = fresh.filter { !succeeded.contains($0.path) }
         let placeholders = failed.map {
             Item(path: $0.path, added: now, copyFailed: true, pinned: pinned, folderID: folderID,
-                 fileID: Self.fileIdentifier(for: $0))
+                 fileID: Self.fileIdentifier(for: $0), bookmark: makeBookmark($0))
         }
         let tagged = copies.map {
             Item(id: $0.id, path: $0.path, added: $0.added, source: $0.source,
@@ -421,6 +434,7 @@ final class ShelfTrayStore: ObservableObject {
         guard !duplicate else { return .alreadyInTray }
         items[index].path = path
         items[index].fileID = Self.fileIdentifier(for: target) ?? item.fileID
+        items[index].bookmark = makeBookmark(target) ?? item.bookmark
         ValidationRecorder.event("tray-relinked")
         save()
         return .linked
@@ -462,21 +476,63 @@ final class ShelfTrayStore: ObservableObject {
         return identifier.base64EncodedString()
     }
 
-    /// A renamed file keeps its identity but loses its recorded path. Look
-    /// only inside the recorded parent directory, so a same-named file
-    /// elsewhere is never claimed, and never move an entry onto a path
-    /// another entry already holds.
+    /// A bookmark to the file, as Finder aliases use. Nil when the file
+    /// can't be bookmarked (gone, no access).
+    nonisolated static func bookmark(for url: URL) -> Data? {
+        try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+    }
+
+    /// Where a renamed or moved file lives now. A rename is found by
+    /// scanning the recorded parent directory; a move to another folder on
+    /// the same volume by resolving the entry's bookmark. Either way the
+    /// candidate must carry the recorded identity, must not be a path
+    /// another entry already holds, and must not be a folder. A file in a
+    /// Trash is never reclaimed automatically: putting it there was a
+    /// decision, and Locate File can still bring a pinned entry back.
     nonisolated static func relocatedPath(for item: Item, occupiedPaths: Set<String>) -> String? {
         guard let fileID = item.fileID else { return nil }
-        let parent = URL(fileURLWithPath: item.path).deletingLastPathComponent()
-        guard let names = try? FileManager.default.contentsOfDirectory(atPath: parent.path) else { return nil }
-        for name in names {
-            let candidate = parent.appendingPathComponent(name)
-            guard !occupiedPaths.contains(candidate.path),
-                  fileIdentifier(for: candidate) == fileID else { continue }
-            return candidate.path
+        func accepts(_ candidate: URL) -> Bool {
+            let path = candidate.standardizedFileURL.path
+            return path != item.path && !occupiedPaths.contains(path) && !isInTrash(path)
+                && !isDirectory(candidate) && fileIdentifier(for: candidate) == fileID
         }
-        return nil
+        let parent = URL(fileURLWithPath: item.path).deletingLastPathComponent()
+        if let names = try? FileManager.default.contentsOfDirectory(atPath: parent.path) {
+            for name in names {
+                let candidate = parent.appendingPathComponent(name)
+                if accepts(candidate) { return candidate.path }
+            }
+        }
+        guard let bookmark = item.bookmark else { return nil }
+        var stale = false
+        guard let resolved = try? URL(resolvingBookmarkData: bookmark, options: [.withoutUI, .withoutMounting],
+                                      relativeTo: nil, bookmarkDataIsStale: &stale),
+              resolved.isFileURL, accepts(resolved) else { return nil }
+        return resolved.standardizedFileURL.path
+    }
+
+    /// Inside a user or volume Trash folder.
+    nonisolated static func isInTrash(_ path: String) -> Bool {
+        let components = URL(fileURLWithPath: path).pathComponents
+        return components.contains(".Trash") || components.contains(".Trashes")
+    }
+
+    /// Action-time recovery for one entry: a direct reference whose file
+    /// was renamed or moved is repointed now, identity-verified, instead of
+    /// waiting for the next launch's prune. Id, pin, order, folder and
+    /// added date are untouched. Returns true when the entry moved.
+    @discardableResult
+    func recoverMovedFile(id: UUID) -> Bool {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return false }
+        let item = items[index]
+        guard item.isDirectReference, !item.copyFailed, item.fileID != nil, item.isMissing() else { return false }
+        let occupied = Set(items.lazy.filter { $0.id != id && FileManager.default.fileExists(atPath: $0.path) }.map(\.path))
+        guard let found = Self.relocatedPath(for: item, occupiedPaths: occupied) else { return false }
+        items[index].path = found
+        items[index].bookmark = makeBookmark(URL(fileURLWithPath: found)) ?? item.bookmark
+        ValidationRecorder.event("tray-relocated")
+        save()
+        return true
     }
 
     /// Persisted paths are untrusted. Only direct UUID directories we own may
@@ -636,6 +692,17 @@ final class ShelfTrayStore: ObservableObject {
             occupied.remove(items[index].path)
             occupied.insert(found)
             items[index].path = found
+            items[index].bookmark = makeBookmark(URL(fileURLWithPath: found)) ?? item.bookmark
+            relinked = true
+        }
+        // Entries saved before bookmarks get one from their verified file,
+        // so a later move can be followed too. Never from a replacement.
+        for index in items.indices where items[index].bookmark == nil && items[index].fileID != nil
+            && items[index].isDirectReference && !items[index].copyFailed {
+            let item = items[index]
+            guard Self.fileIdentifier(for: item.url) == item.fileID,
+                  let mark = makeBookmark(item.url) else { continue }
+            items[index].bookmark = mark
             relinked = true
         }
         if relinked { save() }

@@ -360,10 +360,11 @@ final class TrayUpgradeTests: XCTestCase {
         XCTAssertEqual(reopened.items.map(\.path), [renamed.path], "the new path is what gets saved")
     }
 
-    /// Relinking looks only in the recorded parent directory: a file moved
-    /// somewhere else is still gone, and a same-named file there is never
-    /// claimed for it.
-    func testMovedFileIsNotClaimedByRelink() throws {
+    /// A file moved to another folder is followed through its bookmark and
+    /// keeps its entry; an entry saved before bookmarks keeps the old
+    /// boundary — the parent scan can't see the move, so it is pruned.
+    /// Either way the file itself is untouched.
+    func testMovedFileIsFollowedByBookmarkButNotWithoutOne() throws {
         let (_, defaults) = TestDefaults.make()
         let root = try tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -373,11 +374,23 @@ final class TrayUpgradeTests: XCTestCase {
 
         let tray = store(defaults, root: root)
         tray.add([original])
+        let id = try XCTUnwrap(tray.items.first?.id)
         try FileManager.default.moveItem(at: original, to: moved)
         tray.prune()
+        XCTAssertEqual(tray.items.map(\.id), [id], "the same entry, not a new one")
+        XCTAssertEqual(tray.items.first?.path, moved.path)
 
-        XCTAssertTrue(tray.items.isEmpty, "a moved file is not found by a same-directory scan")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: moved.path), "the file itself is untouched")
+        let (_, oldDefaults) = TestDefaults.make()
+        let legacyOriginal = try file("old-entry.txt", in: root)
+        let legacyMoved = elsewhere.appendingPathComponent("old-entry.txt")
+        let legacy = ShelfTrayStore(defaults: oldDefaults,
+                                    copiesFolder: root.appendingPathComponent("copies-legacy", isDirectory: true),
+                                    key: "shelf.tray.v1", makeBookmark: { _ in nil })
+        legacy.add([legacyOriginal])
+        try FileManager.default.moveItem(at: legacyOriginal, to: legacyMoved)
+        legacy.prune()
+        XCTAssertTrue(legacy.items.isEmpty, "without a bookmark a moved file is not found by a same-directory scan")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: legacyMoved.path), "the file itself is untouched")
     }
 
     /// Two entries never collapse onto one path: a candidate another entry

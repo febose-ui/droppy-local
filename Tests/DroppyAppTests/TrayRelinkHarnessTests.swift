@@ -45,7 +45,8 @@ final class TrayRelinkHarnessTests: XCTestCase {
         let (_, defaults) = TestDefaults.make("DroppyHarness.\(UUID().uuidString)")
         let key = "basket.slot0.v1"
         let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
-                                   key: key, copiesFolderName: "BasketCopies0")
+                                   key: key, copiesFolderName: "BasketCopies0",
+                                   makeBookmark: { _ in nil })
         store.add([first, second])
         let firstID = try XCTUnwrap(store.items.first?.id)
         let secondID = try XCTUnwrap(store.items.last?.id)
@@ -70,7 +71,8 @@ final class TrayRelinkHarnessTests: XCTestCase {
         // Step 2: reopen the store, then cancel the picker — silent, and
         // the row is still a relink candidate for a retry.
         let reopened = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
-                                      key: key, copiesFolderName: "BasketCopies0")
+                                      key: key, copiesFolderName: "BasketCopies0",
+                                   makeBookmark: { _ in nil })
         let missingRow = try XCTUnwrap(reopened.items.first { $0.id == firstID })
         XCTAssertEqual(TrayRelinkFlow.run(item: missingRow, in: reopened, pick: { _ in nil }), .silent)
         XCTAssertTrue(reopened.items.first { $0.id == firstID }?.isMissing() == true)
@@ -82,7 +84,8 @@ final class TrayRelinkHarnessTests: XCTestCase {
         XCTAssertEqual(TrayRelinkFlow.run(item: missingRow, in: reopened, pick: { _ in movedFirst }),
                        .cleared)
         let relinked = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
-                                      key: key, copiesFolderName: "BasketCopies0")
+                                      key: key, copiesFolderName: "BasketCopies0",
+                                   makeBookmark: { _ in nil })
         let linked = try XCTUnwrap(relinked.items.first { $0.id == firstID })
         XCTAssertEqual(linked.path, movedFirst.path)
         XCTAssertTrue(linked.pinned == true)
@@ -120,7 +123,8 @@ final class TrayRelinkHarnessTests: XCTestCase {
         let (_, defaults) = TestDefaults.make("DroppyHarnessLive.\(UUID().uuidString)")
         let key = "basket.slot0.v1"
         let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
-                                   key: key, copiesFolderName: "BasketCopies0")
+                                   key: key, copiesFolderName: "BasketCopies0",
+                                   makeBookmark: { _ in nil })
         store.add([first, second])
         let firstID = try XCTUnwrap(store.items.first?.id)
         let secondID = try XCTUnwrap(store.items.last?.id)
@@ -150,7 +154,8 @@ final class TrayRelinkHarnessTests: XCTestCase {
 
         // Reopen, then cancel: silent and the retry remains.
         let reopened = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
-                                      key: key, copiesFolderName: "BasketCopies0")
+                                      key: key, copiesFolderName: "BasketCopies0",
+                                   makeBookmark: { _ in nil })
         let missingRow = try XCTUnwrap(reopened.items.first { $0.id == firstID })
         let cancelled = TrayRelinkFlow.run(item: missingRow, in: reopened,
                                          pick: { TrayRelinkFlow.pickFile(for: $0) })
@@ -162,7 +167,8 @@ final class TrayRelinkHarnessTests: XCTestCase {
                                       pick: { TrayRelinkFlow.pickFile(for: $0) })
         XCTAssertEqual(linked, .cleared, "panel 3 should link the moved file")
         let relinked = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
-                                      key: key, copiesFolderName: "BasketCopies0")
+                                      key: key, copiesFolderName: "BasketCopies0",
+                                   makeBookmark: { _ in nil })
         let row = try XCTUnwrap(relinked.items.first { $0.id == firstID })
         XCTAssertEqual(row.path, movedFirst.path)
         XCTAssertEqual(try Data(contentsOf: row.url), Data("alpha-bytes".utf8))
@@ -284,7 +290,8 @@ final class TrayRelinkHarnessTests: XCTestCase {
     }
 
     /// The menu opens while the pinned file is healthy; Finder then moves it
-    /// before Share is chosen. Share must say why (Locate File) instead of
+    /// before Share is chosen. The entry predates bookmarks, so the move
+    /// can't be followed automatically. Share must say why (Locate File) instead of
     /// doing nothing, keep the pin and row exactly as they were, and never
     /// present. Detached, hidden and unrelated anchors present nothing and
     /// have no visible surface for feedback. Neighbours: Quick Look and
@@ -299,7 +306,7 @@ final class TrayRelinkHarnessTests: XCTestCase {
         try Data("loose-bytes".utf8).write(to: loose)
         try FileManager.default.createDirectory(at: movedDir, withIntermediateDirectories: true)
 
-        let store = makeStore(copies, "DroppyHarnessBlocked")
+        let store = makeStore(copies, "DroppyHarnessBlocked", followsMoves: false)
         store.add([original, loose])
         let pinnedID = try XCTUnwrap(store.items.first { $0.path == original.path }?.id)
         let looseID = try XCTUnwrap(store.items.first { $0.path == loose.path }?.id)
@@ -426,8 +433,9 @@ final class TrayRelinkHarnessTests: XCTestCase {
         XCTAssertTrue(probe.asked, "the native picker opened")
     }
 
-    /// Share is blocked because the pinned file moved; the tile's notice
-    /// offers Locate File. Cancel and a wrong pick resume nothing; a good
+    /// Share is blocked because the pinned file moved (an entry from before
+    /// bookmarks, so not followed automatically); the tile's notice offers
+    /// Locate File. Cancel and a wrong pick resume nothing; a good
     /// pick resumes Share exactly once, through the identity-checked
     /// resolver, with the moved path. A file swapped again before the
     /// resume is still refused — the pick itself is never trusted.
@@ -441,7 +449,7 @@ final class TrayRelinkHarnessTests: XCTestCase {
         try Data("other-bytes".utf8).write(to: other)
         try FileManager.default.createDirectory(at: movedDir, withIntermediateDirectories: true)
 
-        let store = makeStore(copies, "DroppyHarnessResume")
+        let store = makeStore(copies, "DroppyHarnessResume", followsMoves: false)
         store.add([original])
         let itemID = try XCTUnwrap(store.items.first?.id)
         store.togglePin(id: itemID)
@@ -491,7 +499,7 @@ final class TrayRelinkHarnessTests: XCTestCase {
 
         // Resume re-verifies: the file is swapped between link and resume.
         let (_, copies2) = try makeFolders()
-        let store2 = makeStore(copies2, "DroppyHarnessResume2")
+        let store2 = makeStore(copies2, "DroppyHarnessResume2", followsMoves: false)
         let second = root.appendingPathComponent("second.txt")
         let secondMoved = movedDir.appendingPathComponent("second.txt")
         try Data("second-bytes".utf8).write(to: second)
@@ -539,10 +547,13 @@ final class TrayRelinkHarnessTests: XCTestCase {
                                       detail: "").fitsTile)
     }
 
-    private func makeStore(_ copies: URL, _ domain: String) -> ShelfTrayStore {
+    /// `followsMoves: false` stands in for entries saved before bookmarks,
+    /// whose cross-folder moves still need Locate File.
+    private func makeStore(_ copies: URL, _ domain: String, followsMoves: Bool = true) -> ShelfTrayStore {
         let (_, defaults) = TestDefaults.make("\(domain).\(UUID().uuidString)")
         return ShelfTrayStore(defaults: defaults, copiesFolder: copies,
-                              key: "basket.slot0.v1", copiesFolderName: "BasketCopies0")
+                              key: "basket.slot0.v1", copiesFolderName: "BasketCopies0",
+                              makeBookmark: followsMoves ? ShelfTrayStore.bookmark(for:) : { _ in nil })
     }
 
     /// A real, ordered-in window far off screen, fully transparent and
