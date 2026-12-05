@@ -10,10 +10,17 @@ struct TrayFileTile: View {
     /// Actionable feedback from the last Locate File attempt or a blocked
     /// Share/Quick Look; the entry stays Missing underneath so Locate File
     /// retries or Remove goes.
-    @State private var locateError: String?
+    @State private var notice: TrayTileNotice?
     /// The tile's drag surface, captured once so the share picker can
     /// anchor to it.
     @State private var sourceBox = TrayDragSource.SourceViewBox()
+
+    /// `notice` seeds the message line, for offscreen renders only.
+    init(item: ShelfTrayStore.Item, tray: ShelfTrayStore, notice: TrayTileNotice? = nil) {
+        self.item = item
+        self.tray = tray
+        _notice = State(initialValue: notice)
+    }
 
     private var missing: Bool { item.isMissing() }
     private var canRelink: Bool { tray.canRelink(item) }
@@ -37,13 +44,16 @@ struct TrayFileTile: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(width: 66)
-            if let locateError {
-                Text(locateError)
-                    .font(.system(size: 7, weight: .semibold))
+            if let notice {
+                // One short line; the whole sentence is in the tooltip and
+                // what VoiceOver reads.
+                Text(notice.short)
+                    .font(.system(size: TrayTileNotice.fontSize, weight: .semibold))
                     .foregroundStyle(Color(hex: "#FF453A"))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-                    .frame(width: 66)
+                    .lineLimit(1)
+                    .minimumScaleFactor(TrayTileNotice.minimumScale)
+                    .frame(width: TrayTileNotice.width)
+                    .accessibilityLabel(notice.detail)
             } else if missing {
                 Text(L10n.s("Missing"))
                     .font(.system(size: 7, weight: .bold))
@@ -64,7 +74,8 @@ struct TrayFileTile: View {
             urlProvider: {
                 TrayShare.verifiedURL(for: item, in: tray).map { [$0] } ?? []
             },
-            onSourceView: { sourceBox.view = $0 }, itemID: item.id) {
+            onSourceView: { sourceBox.view = $0 }, itemID: item.id,
+            noticeHelp: notice?.detail) {
                 if SettingsKey.bool(SettingsKey.autoRemove, default: false) { tray.removeAfterDrag(item) }
             }
         }
@@ -140,22 +151,23 @@ struct TrayFileTile: View {
             Divider()
             Button(L10n.s("Remove from Basket"), role: .destructive) { tray.remove(item) }
         }
-        .help(Text(locateError ?? (missing
+        .help(Text(notice?.detail ?? (missing
               ? L10n.s("This file is missing. Choose Locate File… from the menu.")
               : item.copyFailed
                 ? L10n.f("Couldn’t make a private copy of %@", item.name)
                 : item.path)))
-        .task(id: locateError) {
-            guard locateError != nil else { return }
+        .task(id: notice) {
+            guard notice != nil else { return }
             try? await Task.sleep(for: .seconds(6))
-            locateError = nil
+            notice = nil
         }
     }
 
     /// System share through the standard picker, resolved and verified at
-    /// tap time and anchored to this tile's drag surface. A blocked share (file moved since the menu opened, row gone, anchor
-    /// detached) explains itself on the tile — only while the tile is on
-    /// screen to show it — and never touches the row or its pin.
+    /// tap time and anchored to this tile's drag surface. A blocked share
+    /// (file moved since the menu opened, row gone, anchor detached)
+    /// explains itself on the tile — only while the tile is on screen to
+    /// show it — and never touches the row or its pin.
     private func shareSystem() {
         show(TrayShare.share(item: item, in: tray, anchor: sourceBox.view).feedback)
     }
@@ -169,9 +181,20 @@ struct TrayFileTile: View {
         }
     }
 
-    private func show(_ feedback: String?) {
+    private func show(_ feedback: TrayTileNotice?) {
         guard let feedback, TrayShare.canShowFeedback(on: sourceBox.view) else { return }
-        locateError = feedback
+        post(feedback)
+    }
+
+    /// Put a notice on the tile's message line and have VoiceOver say the
+    /// full sentence, since the line itself only holds the headline.
+    private func post(_ feedback: TrayTileNotice) {
+        notice = feedback
+        guard let view = sourceBox.view else { return }
+        NSAccessibility.post(element: view, notification: .announcementRequested, userInfo: [
+            .announcement: feedback.detail,
+            .priority: NSAccessibilityPriorityLevel.high.rawValue,
+        ])
     }
 
     /// One Locate File attempt through the injectable flow: cancel is
@@ -181,8 +204,8 @@ struct TrayFileTile: View {
     private func locateFile() {
         switch TrayRelinkFlow.run(item: item, in: tray, pick: { TrayRelinkFlow.pickFile(for: $0) }) {
         case .silent: break
-        case .cleared: locateError = nil
-        case .message(let text): locateError = text
+        case .cleared: notice = nil
+        case .message(let feedback): post(feedback)
         }
     }
 }
@@ -214,6 +237,9 @@ struct TrayDragSource: NSViewRepresentable {
     /// The tray row this surface acts for, so transient UI never anchors
     /// to a view armed for a different row.
     var itemID: UUID? = nil
+    /// The tile's current notice, read as this surface's accessibility help
+    /// while it shows.
+    var noticeHelp: String? = nil
     let onDelivered: () -> Void
 
     /// A stable box the tile keeps in @State: the representable fires
@@ -245,9 +271,9 @@ struct TrayDragSource: NSViewRepresentable {
         } else {
             view.setAccessibilityLabel(L10n.f("Copy %lld files", additionalURLs.count + 1))
         }
-        view.setAccessibilityHelp(fileAvailable
+        view.setAccessibilityHelp(noticeHelp ?? (fileAvailable
                                   ? L10n.s("Press Space for Quick Look. Drag to copy this file.")
-                                  : L10n.s("This file is missing. Choose Locate File… from the menu."))
+                                  : L10n.s("This file is missing. Choose Locate File… from the menu.")))
         view.onDelivered = onDelivered
         view.onDragEnded = onDragEnded
     }

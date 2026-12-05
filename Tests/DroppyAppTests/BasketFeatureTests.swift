@@ -346,7 +346,7 @@ final class BasketFeatureTests: XCTestCase {
         guard case .message(let wrongText) = refused else {
             return XCTFail("a wrong pick must explain itself, got \(refused)")
         }
-        XCTAssertFalse(wrongText.isEmpty)
+        XCTAssertFalse(wrongText.detail.isEmpty)
         XCTAssertTrue(store.items[0].isMissing())
         XCTAssertEqual(store.items[0].id, item.id)
 
@@ -385,7 +385,7 @@ final class BasketFeatureTests: XCTestCase {
         func message(for target: URL) -> String {
             guard case .message(let text) = TrayRelinkFlow.run(item: missing, in: store, pick: { _ in target })
             else { XCTFail("expected a message for \(target.path)"); return "" }
-            return text
+            return text.detail
         }
 
         // A pick that vanished between choosing and linking.

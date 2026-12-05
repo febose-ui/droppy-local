@@ -8,7 +8,28 @@ import AppKit
 enum TrayRelinkFeedback: Equatable {
     case silent
     case cleared
-    case message(String)
+    case message(TrayTileNotice)
+}
+
+/// What the tray tile says on its one message line. The full sentence never
+/// fit there: the line is 66pt of 7pt text, so even the shortest messages
+/// were cut to "This file is missing. Choose Lo…". `short` is the headline
+/// the tile draws (one line, shrinking at most to `minimumScale`); `detail`
+/// is the whole explanation, used for the tooltip, the accessibility label
+/// and the VoiceOver announcement.
+struct TrayTileNotice: Equatable, Hashable {
+    let short: String
+    let detail: String
+
+    static let width: CGFloat = 66
+    static let minimumScale: CGFloat = 0.85
+    static let fontSize: CGFloat = 7
+
+    /// Whether `short` fits the tile's line at the smallest allowed scale.
+    @MainActor var fitsTile: Bool {
+        let font = NSFont.systemFont(ofSize: Self.fontSize, weight: .semibold)
+        return (short as NSString).size(withAttributes: [.font: font]).width * Self.minimumScale <= Self.width
+    }
 }
 
 /// One Locate File attempt, with the picker injectable so tests drive the
@@ -20,19 +41,30 @@ enum TrayRelinkFlow {
     static func run(item: ShelfTrayStore.Item, in tray: ShelfTrayStore,
                     pick: (ShelfTrayStore.Item) -> URL?) -> TrayRelinkFeedback {
         guard let url = pick(item) else { return .silent }
-        switch tray.relink(id: item.id, to: url) {
+        guard let notice = notice(for: tray.relink(id: item.id, to: url)) else { return .cleared }
+        return .message(notice)
+    }
+
+    /// The tile notice for a refused pick; nil when the pick linked.
+    static func notice(for result: ShelfTrayStore.RelinkResult) -> TrayTileNotice? {
+        switch result {
         case .linked:
-            return .cleared
+            return nil
         case .wrongFile:
-            return .message(L10n.s("That isn't the missing file. Try the original again."))
+            return TrayTileNotice(short: L10n.s("Wrong file"),
+                                  detail: L10n.s("That isn't the missing file. Try the original again."))
         case .vanished:
-            return .message(L10n.s("That file is no longer available. Try again or remove the entry."))
+            return TrayTileNotice(short: L10n.s("Unavailable"),
+                                  detail: L10n.s("That file is no longer available. Try again or remove the entry."))
         case .alreadyInTray:
-            return .message(L10n.s("That file is already in the tray."))
+            return TrayTileNotice(short: L10n.s("Already here"),
+                                  detail: L10n.s("That file is already in the tray."))
         case .notAFile:
-            return .message(L10n.s("Choose a file, not a folder."))
+            return TrayTileNotice(short: L10n.s("Not a file"),
+                                  detail: L10n.s("Choose a file, not a folder."))
         case .notEligible:
-            return .message(L10n.s("This entry can't be relinked."))
+            return TrayTileNotice(short: L10n.s("Can't relink"),
+                                  detail: L10n.s("This entry can't be relinked."))
         }
     }
 

@@ -322,7 +322,8 @@ final class TrayRelinkHarnessTests: XCTestCase {
         let before = store.items
         let outcome = TrayShare.share(item: menuSnapshot, in: store, anchor: anchor, present: capture)
         XCTAssertEqual(outcome, .blocked(.missing(canRelink: true)))
-        XCTAssertEqual(outcome.feedback, L10n.s("This file is missing. Choose Locate File… from the menu."))
+        XCTAssertEqual(outcome.feedback?.detail, L10n.s("This file is missing. Choose Locate File… from the menu."))
+        XCTAssertEqual(outcome.feedback?.short, L10n.s("Locate File…"), "the tile line names the recovery")
         XCTAssertTrue(TrayShare.canShowFeedback(on: anchor), "the tile is on screen, so feedback shows")
         XCTAssertTrue(presented.isEmpty)
         XCTAssertEqual(store.items, before, "share never touches the row")
@@ -339,7 +340,7 @@ final class TrayRelinkHarnessTests: XCTestCase {
         try FileManager.default.removeItem(at: loose)
         let looseOutcome = TrayShare.share(item: looseSnapshot, in: store, anchor: looseAnchor, present: capture)
         XCTAssertEqual(looseOutcome, .blocked(.missing(canRelink: false)))
-        XCTAssertEqual(looseOutcome.feedback, L10n.s("This file is no longer available."))
+        XCTAssertEqual(looseOutcome.feedback?.detail, L10n.s("This file is no longer available."))
 
         // Relink, then check every anchor failure with a healthy file.
         let row = try XCTUnwrap(store.items.first { $0.id == pinnedID })
@@ -423,6 +424,31 @@ final class TrayRelinkHarnessTests: XCTestCase {
         picker?.close()
         print("live share smoke: picker asked for services = \(probe.asked)")
         XCTAssertTrue(probe.asked, "the native picker opened")
+    }
+
+    /// The tile's message line is one 66pt line of 7pt text: every full
+    /// sentence used to be cut to its first few words. Each notice's
+    /// headline must fit (shrinking at most to `minimumScale`) in English
+    /// and pt-PT, and keep a non-empty full sentence for the tooltip and
+    /// VoiceOver.
+    func testEveryTileNoticeFitsItsLine() {
+        let refusals: [ShelfTrayStore.RelinkResult] = [.wrongFile, .vanished, .alreadyInTray, .notAFile, .notEligible]
+        let blocks: [TrayShare.Blocked] = [.missing(canRelink: true), .missing(canRelink: false), .removed, .anchorUnavailable]
+        XCTAssertNil(TrayRelinkFlow.notice(for: .linked))
+        defer { L10n.applyOverride(nil) }
+        for locale in ["en", "pt-PT"] {
+            L10n.applyOverride(locale)
+            let notices = refusals.compactMap { TrayRelinkFlow.notice(for: $0) } + blocks.map { TrayShare.feedback(for: $0) }
+            XCTAssertEqual(notices.count, refusals.count + blocks.count)
+            for notice in notices {
+                XCTAssertTrue(notice.fitsTile, "[\(locale)] too wide for the tile: \(notice.short)")
+                XCTAssertFalse(notice.detail.isEmpty)
+                XCTAssertNotEqual(notice.short, notice.detail, "[\(locale)] headline repeats the sentence: \(notice.short)")
+            }
+        }
+        // The old behaviour, for contrast: a full sentence does not fit.
+        XCTAssertFalse(TrayTileNotice(short: L10n.s("This file is missing. Choose Locate File… from the menu."),
+                                      detail: "").fitsTile)
     }
 
     private func makeStore(_ copies: URL, _ domain: String) -> ShelfTrayStore {

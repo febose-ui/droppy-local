@@ -26,7 +26,7 @@ enum TrayShare {
 
         /// Brief tile feedback for a blocked action; reuses the tile's
         /// existing message line (and its help/accessibility text).
-        var feedback: String? {
+        var feedback: TrayTileNotice? {
             guard case .blocked(let reason) = self else { return nil }
             return TrayShare.feedback(for: reason)
         }
@@ -47,16 +47,20 @@ enum TrayShare {
         try? resolve(item, in: tray).get()
     }
 
-    nonisolated static func feedback(for reason: Blocked) -> String {
+    nonisolated static func feedback(for reason: Blocked) -> TrayTileNotice {
         switch reason {
         case .missing(canRelink: true):
-            return L10n.s("This file is missing. Choose Locate File… from the menu.")
+            return TrayTileNotice(short: L10n.s("Locate File…"),
+                                  detail: L10n.s("This file is missing. Choose Locate File… from the menu."))
         case .missing(canRelink: false):
-            return L10n.s("This file is no longer available.")
+            return TrayTileNotice(short: L10n.s("Unavailable"),
+                                  detail: L10n.s("This file is no longer available."))
         case .removed:
-            return L10n.s("This file was removed from the Basket.")
+            return TrayTileNotice(short: L10n.s("Removed"),
+                                  detail: L10n.s("This file was removed from the Basket."))
         case .anchorUnavailable:
-            return L10n.s("Couldn't open Share here. Try again.")
+            return TrayTileNotice(short: L10n.s("Try again"),
+                                  detail: L10n.s("Couldn't open Share here. Try again."))
         }
     }
 
