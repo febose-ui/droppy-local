@@ -19,6 +19,8 @@ struct IslandClipboardView: View {
     var showSourceOverride: Bool?
     /// Injectable announcement sink (defaults to `LiveActivityCenter.shared.announce`).
     var announceFeedback: (@MainActor (String, String, String) -> Void)?
+    /// Injectable single-file picker for Locate Original (defaults to `NSOpenPanel`).
+    var pickOriginal: (@MainActor (ClipboardItem) -> URL?)?
 
     @State private var copiedID: UUID?
     /// Card views Share… anchors to, found again by clip id when chosen.
@@ -42,7 +44,7 @@ struct IslandClipboardView: View {
 
     private static let tint = Color(hex: 0x06B6D4)
 
-    init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil, saveToNotes: ((ClipboardItem) -> Void)? = nil, availability: ClipAvailabilityStore? = nil, sourceIcons: ClipSourceIconCache? = nil, nearbyCapability: ClipNearbyCapability? = nil, layoutOverride: String? = nil, showSourceOverride: Bool? = nil, announceFeedback: (@MainActor (String, String, String) -> Void)? = nil) {
+    init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil, saveToNotes: ((ClipboardItem) -> Void)? = nil, availability: ClipAvailabilityStore? = nil, sourceIcons: ClipSourceIconCache? = nil, nearbyCapability: ClipNearbyCapability? = nil, layoutOverride: String? = nil, showSourceOverride: Bool? = nil, announceFeedback: (@MainActor (String, String, String) -> Void)? = nil, pickOriginal: (@MainActor (ClipboardItem) -> URL?)? = nil) {
         _clipboard = ObservedObject(wrappedValue: clipboard)
         _availability = StateObject(wrappedValue: availability ?? ClipAvailabilityStore(
             probe: clipboard.fileProbe,
@@ -56,6 +58,7 @@ struct IslandClipboardView: View {
         self.layoutOverride = layoutOverride
         self.showSourceOverride = showSourceOverride
         self.announceFeedback = announceFeedback
+        self.pickOriginal = pickOriginal
     }
 
     var body: some View {
@@ -414,7 +417,23 @@ struct IslandClipboardView: View {
             if copied {
                 footerPill(L10n.s("Copied"), strong: true)
             } else if missing {
-                Text(L10n.s("Missing")).foregroundStyle(DroppyUI.amber)
+                if clipboard.canLocateOriginal(item) {
+                    Button { performLocateOriginal(item) } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "magnifyingglass")
+                                .font(.system(size: 7.5, weight: .semibold))
+                            Text(L10n.s("Locate Original…"))
+                        }
+                        .foregroundStyle(DroppyUI.amber)
+                        .padding(.horizontal, 6)
+                        .frame(height: 15)
+                        .background(DroppyUI.amber.opacity(0.14), in: Capsule())
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .help(L10n.s("Locate Original…"))
+                } else {
+                    Text(L10n.s("Missing")).foregroundStyle(DroppyUI.amber)
+                }
             } else if kind == .image {
                 if let size = pixelSize { footerPill(L10n.f("%lld \u{00D7} %lld", size.width, size.height), strong: false) }
             } else if kind == .file {
@@ -454,6 +473,12 @@ struct IslandClipboardView: View {
     private func clipMenu(_ item: ClipboardItem, availability status: ClipFileAvailability) -> some View {
         if let link = MeetingLinks.meetingURL(in: item.text), let provider = MeetingLinks.provider(for: link) {
             Button(L10n.f("Join %@ meeting", provider)) { MeetingLinks.join(link) }
+            Divider()
+        }
+        if item.type == .files || item.type == .images, status == .missing, clipboard.canLocateOriginal(item) {
+            Button { performLocateOriginal(item) } label: {
+                Label(L10n.s("Locate Original…"), systemImage: "magnifyingglass")
+            }
             Divider()
         }
         // Passive availability decides whether to show file menu items without
@@ -523,6 +548,11 @@ struct IslandClipboardView: View {
 
             if missing {
                 TagPill(text: L10n.s("Missing"), tint: DroppyUI.amber)
+                if clipboard.canLocateOriginal(item) {
+                    rowButton("magnifyingglass", tint: DroppyUI.amber, help: L10n.s("Locate Original…")) {
+                        performLocateOriginal(item)
+                    }
+                }
             }
             if showTags, let tag = item.tag {
                 TagPill(text: tag, tint: Self.tint)
@@ -671,12 +701,34 @@ struct IslandClipboardView: View {
         }
     }
 
+    /// User-initiated Locate Original repair for a missing modern single-file clip.
+    @discardableResult
+    func performLocateOriginal(_ item: ClipboardItem) -> ClipLocateOriginal.Outcome {
+        let outcome = ClipLocateOriginal.run(item: item, in: clipboard,
+                                             pick: pickOriginal ?? ClipLocateOriginal.pickFile(for:))
+        switch outcome {
+        case .cancelled:
+            break
+        case .repaired(let updated, let fb):
+            availability.reconcile(with: clipboard.items)
+            _ = availability.scheduleCheckIfNeeded(for: updated)
+            emitFeedback(title: fb.title, symbol: fb.symbol, tint: fb.tint)
+        case .refused(_, let fb):
+            emitFeedback(title: fb.title, symbol: fb.symbol, tint: fb.tint)
+        }
+        return outcome
+    }
+
     private func emitFeedback(_ reason: ClipShare.Blocked) {
+        let msg = ClipShare.feedback(for: reason)
+        emitFeedback(title: msg.title, symbol: msg.symbol, tint: msg.tint)
+    }
+
+    private func emitFeedback(title: String, symbol: String, tint: String) {
         if let announceFeedback {
-            let msg = ClipShare.feedback(for: reason)
-            announceFeedback(msg.title, msg.symbol, msg.tint)
+            announceFeedback(title, symbol, tint)
         } else {
-            ClipShare.announce(reason)
+            LiveActivityCenter.shared.announce(title, symbol: symbol, tint: tint)
         }
     }
 

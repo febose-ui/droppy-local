@@ -46,12 +46,20 @@ enum FileIdentity {
         }
         if recorded.hasPrefix(prefix) {
             let parts = recorded.dropFirst(prefix.count).split(separator: ":", omittingEmptySubsequences: false)
-            guard parts.count == 2, let recordedNumber = UInt64(parts[1]),
-                  let volume = values.volumeUUIDString else { return false }
+            guard parts.count == 2, !parts[0].isEmpty, let recordedNumber = UInt64(parts[1]) else { return false }
+            guard let volume = values.volumeUUIDString, !volume.isEmpty else { return nil }
             return String(parts[0]) == volume && recordedNumber == number
         }
         guard let recordedNumber = legacyFileNumber(recorded) else { return false }
         return recordedNumber == number
+    }
+
+    /// True only for a v2 `<volume UUID>:<file number>` record whose volume
+    /// and file number can both be verified.
+    static func isStable(_ recorded: String) -> Bool {
+        guard recorded.hasPrefix(prefix) else { return false }
+        let parts = recorded.dropFirst(prefix.count).split(separator: ":", omittingEmptySubsequences: false)
+        return parts.count == 2 && !parts[0].isEmpty && UInt64(parts[1]) != nil
     }
 
     /// The file number inside an older 16-byte record (little-endian).

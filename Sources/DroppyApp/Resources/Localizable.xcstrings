@@ -3070,6 +3070,23 @@
         }
       }
     },
+    "Another clip already uses that file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another clip already uses that file."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outro clip já utiliza esse ficheiro."
+          }
+        }
+      }
+    },
     "Antigravity": {
       "localizations": {
         "en": {
@@ -6955,6 +6972,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Não foi possível desfazer · os ficheiros ficaram como estavam"
+          }
+        }
+      }
+    },
+    "Couldn't verify that file or volume. Copy the desired file as a new clip instead.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't verify that file or volume. Copy the desired file as a new clip instead."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível verificar esse ficheiro ou volume. Em vez disso, copie o ficheiro pretendido como um novo clip."
           }
         }
       }
@@ -11712,6 +11746,40 @@
         }
       }
     },
+    "Locate Original": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locate Original"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Localizar original"
+          }
+        }
+      }
+    },
+    "Locate Original…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locate Original…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Localizar original…"
+          }
+        }
+      }
+    },
     "Location": {
       "extractionState": "manual",
       "localizations": {
@@ -15468,6 +15536,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "iCloud Drive opcional"
+          }
+        }
+      }
+    },
+    "Original file linked.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original file linked."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficheiro original associado."
           }
         }
       }
@@ -21467,6 +21552,23 @@
         }
       }
     },
+    "That file is no longer available. Try again or remove the clip.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That file is no longer available. Try again or remove the clip."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse ficheiro já não está disponível. Tente novamente ou remova o clip."
+          }
+        }
+      }
+    },
     "That file isn’t a Droppy settings export": {
       "extractionState": "manual",
       "localizations": {
@@ -21514,6 +21616,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Essa pasta já não existe"
+          }
+        }
+      }
+    },
+    "That isn't the original file. Select the moved original, or copy this file as a new clip.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That isn't the original file. Select the moved original, or copy this file as a new clip."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse não é o ficheiro original. Selecione o original movido ou copie este ficheiro como um novo clip."
           }
         }
       }
@@ -22007,6 +22126,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta compilação não tem analítica nem contador de instalações."
+          }
+        }
+      }
+    },
+    "This clip can't be repaired. Copy the desired file as a new clip instead.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This clip can't be repaired. Copy the desired file as a new clip instead."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este clip não pode ser reparado. Em vez disso, copie o ficheiro pretendido como um novo clip."
+          }
+        }
+      }
+    },
+    "This clip changed while the picker was open.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This clip changed while the picker was open."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este clip mudou enquanto o seletor estava aberto."
           }
         }
       }
