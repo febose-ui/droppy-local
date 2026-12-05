@@ -31,6 +31,18 @@ enum ImageTransform {
         return CGSize(width: image.width * scale, height: image.height * scale)
     }
 
+    /// Size bounded by `maxEdge` on its longer side while keeping aspect ratio,
+    /// never upscaling an image that already fits within `maxEdge`.
+    static func fitSizeWithoutUpscaling(image: CGSize, maxEdge: Int) -> CGSize {
+        guard image.width > 0, image.height > 0 else { return image }
+        let limit = CGFloat(max(1, maxEdge))
+        if max(image.width, image.height) <= limit {
+            return image
+        }
+        let fitted = fitSize(image: image, into: CGSize(width: limit, height: limit))
+        return CGSize(width: max(1, fitted.width.rounded()), height: max(1, fitted.height.rounded()))
+    }
+
     /// Size that covers `target` while keeping the aspect ratio (may overflow).
     static func fillSize(image: CGSize, into target: CGSize) -> CGSize {
         guard image.width > 0, image.height > 0, target.width > 0, target.height > 0 else { return target }
@@ -105,6 +117,49 @@ enum ImageTransform {
             space: CGColorSpaceCreateDeviceRGB(),
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         )
+    }
+
+    /// Decodes an image upright (honoring EXIF orientation), resizes down to
+    /// `maxEdge` without upscaling, and encodes into `destinationURL` using
+    /// `format` and `quality`. Caller owns atomic placement / temp cleanup.
+    static func renderResized(
+        from sourceURL: URL,
+        to destinationURL: URL,
+        maxEdge: Int,
+        format: FileConverter.ImageFormat,
+        quality: Double
+    ) throws -> (width: Int, height: Int) {
+        let image = try load(sourceURL)
+        let original = CGSize(width: image.width, height: image.height)
+        let target = fitSizeWithoutUpscaling(image: original, maxEdge: maxEdge)
+        let rendered: CGImage
+        let targetW = max(1, Int(target.width.rounded()))
+        let targetH = max(1, Int(target.height.rounded()))
+        if targetW == image.width && targetH == image.height {
+            rendered = image
+        } else {
+            guard let ctx = context(size: CGSize(width: targetW, height: targetH)) else {
+                throw TransformError.exportFailed
+            }
+            ctx.interpolationQuality = .high
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: targetW, height: targetH))
+            guard let scaled = ctx.makeImage() else { throw TransformError.exportFailed }
+            rendered = scaled
+        }
+        guard let dest = CGImageDestinationCreateWithURL(
+            destinationURL as CFURL, format.type.identifier as CFString, 1, nil
+        ) else {
+            throw TransformError.exportFailed
+        }
+        var props: [CFString: Any] = [:]
+        if format == .jpeg || format == .heic {
+            props[kCGImageDestinationLossyCompressionQuality] = min(1, max(0.1, quality))
+        }
+        CGImageDestinationAddImage(dest, rendered, props.isEmpty ? nil : props as CFDictionary)
+        guard CGImageDestinationFinalize(dest) else {
+            throw TransformError.exportFailed
+        }
+        return (rendered.width, rendered.height)
     }
 
     @discardableResult

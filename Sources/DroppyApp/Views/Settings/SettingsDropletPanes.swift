@@ -23,11 +23,19 @@ struct ConverterPane: View {
     @EnvironmentObject private var model: SettingsModel
     @AppStorage(SettingsKey.convertFormat, store: .droppy) private var format = FileConverter.ImageFormat.png.rawValue
     @State private var isTargeted = false
+    @ObservedObject private var recipeStore: DropRecipeStore
+    @StateObject private var recipeSession: DropRecipeSession
+
+    init(recipeStore: DropRecipeStore = .shared, recipeSession: DropRecipeSession? = nil) {
+        self.recipeStore = recipeStore
+        _recipeSession = StateObject(wrappedValue: recipeSession ?? DropRecipeSession(store: recipeStore))
+    }
 
     var body: some View {
         SPage {
             SHero(route: .converter, subtitle: L10n.s("Convert files on your Mac"))
-            SSection(title: L10n.s("Format")) {
+            DropRecipesSection(store: recipeStore, session: recipeSession)
+            SSection(title: L10n.s("Quick convert")) {
                 SCard {
                     SMenuRow(title: L10n.s("Images become"), help: L10n.s("Video becomes MP4 and audio becomes M4A."), key: SettingsKey.convertFormat, options: FileConverter.ImageFormat.allCases.map(\.rawValue), selected: FileConverter.ImageFormat.png.rawValue)
                     if format == FileConverter.ImageFormat.jpeg.rawValue || format == FileConverter.ImageFormat.heic.rawValue {

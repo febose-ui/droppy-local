@@ -1309,6 +1309,40 @@
         }
       }
     },
+    "%lld px": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld px"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld px"
+          }
+        }
+      }
+    },
+    "%lld ready · %lld renamed · %lld skipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ready · %lld renamed · %lld skipped"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld prontos · %lld renomeados · %lld ignorados"
+          }
+        }
+      }
+    },
     "%lld running": {
       "extractionState": "manual",
       "localizations": {
@@ -1339,6 +1373,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld em execução · %@ em %@: %@"
+          }
+        }
+      }
+    },
+    "%lld saved · %lld failed · %lld skipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld saved · %lld failed · %lld skipped"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld guardados · %lld falhados · %lld ignorados"
           }
         }
       }
@@ -2411,6 +2462,23 @@
         }
       }
     },
+    "Add to Recipe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to Recipe"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar à receita"
+          }
+        }
+      }
+    },
     "Address": {
       "extractionState": "manual",
       "localizations": {
@@ -3201,6 +3269,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Anexar linha à nota"
+          }
+        }
+      }
+    },
+    "Appended before the extension; never overwrites existing files.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appended before the extension; never overwrites existing files."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionado antes da extensão; nunca substitui ficheiros existentes."
           }
         }
       }
@@ -4642,6 +4727,23 @@
         }
       }
     },
+    "Cancelled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelled"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelado"
+          }
+        }
+      }
+    },
     "Can’t divide by zero.": {
       "extractionState": "manual",
       "localizations": {
@@ -5032,6 +5134,40 @@
         }
       }
     },
+    "Choose Destination Folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Destination Folder"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher pasta de destino"
+          }
+        }
+      }
+    },
+    "Choose Screenshots": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Screenshots"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher capturas de ecrã"
+          }
+        }
+      }
+    },
     "Choose a Maccy history export": {
       "extractionState": "manual",
       "localizations": {
@@ -5134,6 +5270,23 @@
         }
       }
     },
+    "Choose a destination folder before running.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a destination folder before running."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha uma pasta de destino antes de executar."
+          }
+        }
+      }
+    },
     "Choose a plain text script. It is read locally, nothing is uploaded.": {
       "extractionState": "manual",
       "localizations": {
@@ -5164,6 +5317,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Escolher uma pasta de projeto"
+          }
+        }
+      }
+    },
+    "Choose a real destination folder, not a symbolic link.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a real destination folder, not a symbolic link."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha uma pasta de destino real, não uma ligação simbólica."
           }
         }
       }
@@ -5266,6 +5436,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Escolher pasta"
+          }
+        }
+      }
+    },
+    "Choose screenshots…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose screenshots…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher capturas de ecrã…"
           }
         }
       }
@@ -7044,6 +7231,23 @@
         }
       }
     },
+    "Couldn’t write output to the destination folder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t write output to the destination folder."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível gravar o ficheiro na pasta de destino."
+          }
+        }
+      }
+    },
     "Create local account": {
       "extractionState": "manual",
       "localizations": {
@@ -7446,6 +7650,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recusar o que está em espera, ou interromper como faria Ctrl-C"
+          }
+        }
+      }
+    },
+    "Destination folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destination folder"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasta de destino"
           }
         }
       }
@@ -7874,6 +8095,40 @@
         }
       }
     },
+    "Drop PNG or JPEG files for %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop PNG or JPEG files for %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Largue ficheiros PNG ou JPEG para %@"
+          }
+        }
+      }
+    },
+    "Drop Recipes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop Recipes"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receitas de largar"
+          }
+        }
+      }
+    },
     "Drop a file here to add it to the folder": {
       "extractionState": "manual",
       "localizations": {
@@ -8106,6 +8361,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ícone do Droppy na barra de menus"
+          }
+        }
+      }
+    },
+    "Dry-run preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dry-run preview"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualização"
           }
         }
       }
@@ -8786,6 +9058,40 @@
         }
       }
     },
+    "File identity couldn’t be verified.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File identity couldn’t be verified."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível verificar a identidade do ficheiro."
+          }
+        }
+      }
+    },
+    "File no longer exists.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File no longer exists."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O ficheiro já não existe."
+          }
+        }
+      }
+    },
     "File retention": {
       "extractionState": "manual",
       "localizations": {
@@ -8799,6 +9105,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Retenção de ficheiros"
+          }
+        }
+      }
+    },
+    "Filename suffix": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filename suffix"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sufixo do nome"
           }
         }
       }
@@ -9037,6 +9360,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pasta"
+          }
+        }
+      }
+    },
+    "Folders aren’t supported by image recipes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folders aren’t supported by image recipes."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As pastas não são suportadas por receitas de imagem."
           }
         }
       }
@@ -9341,6 +9681,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alemão"
+          }
+        }
+      }
+    },
+    "Give this recipe a name before running.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Give this recipe a name before running."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dê um nome a esta receita antes de executar."
           }
         }
       }
@@ -10573,6 +10930,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Expressão incompleta"
+          }
+        }
+      }
+    },
+    "Input file moved or changed before running.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Input file moved or changed before running."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O ficheiro de origem foi movido ou alterado antes de executar."
           }
         }
       }
@@ -12355,6 +12729,40 @@
         }
       }
     },
+    "Max edge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Max edge"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lado máximo"
+          }
+        }
+      }
+    },
+    "Max edge must be between 64 and 16384 pixels.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Max edge must be between 64 and 16384 pixels."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O lado máximo deve estar entre 64 e 16384 píxeis."
+          }
+        }
+      }
+    },
     "Measuring folders…": {
       "extractionState": "manual",
       "localizations": {
@@ -13153,6 +13561,23 @@
         }
       }
     },
+    "New Recipe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Recipe"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nova receita"
+          }
+        }
+      }
+    },
     "New agent": {
       "extractionState": "manual",
       "localizations": {
@@ -13865,6 +14290,23 @@
         }
       }
     },
+    "No saved recipes yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No saved recipes yet"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda sem receitas guardadas"
+          }
+        }
+      }
+    },
     "No schedule for %@": {
       "extractionState": "manual",
       "localizations": {
@@ -14201,6 +14643,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Não reportado"
+          }
+        }
+      }
+    },
+    "Not selected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not selected"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não selecionada"
           }
         }
       }
@@ -14864,6 +15323,23 @@
         }
       }
     },
+    "Only PNG and JPEG images are supported.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only PNG and JPEG images are supported."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apenas imagens PNG e JPEG são suportadas."
+          }
+        }
+      }
+    },
     "Only folders this app created and your Trash are listed. System files and other apps' data are never touched.": {
       "extractionState": "manual",
       "localizations": {
@@ -14911,6 +15387,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Só notas com a etiqueta #%@"
+          }
+        }
+      }
+    },
+    "Only regular PNG and JPEG files are supported.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only regular PNG and JPEG files are supported."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apenas ficheiros PNG e JPEG normais são suportados."
           }
         }
       }
@@ -15570,6 +16063,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Outras integrações"
+          }
+        }
+      }
+    },
+    "Output format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Output format"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formato de saída"
           }
         }
       }
@@ -16439,6 +16949,23 @@
         }
       }
     },
+    "Preview filenames first. Originals are never modified.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview filenames first. Originals are never modified."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualize os nomes primeiro. Os originais nunca são alterados."
+          }
+        }
+      }
+    },
     "Previous day": {
       "extractionState": "manual",
       "localizations": {
@@ -16486,6 +17013,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Privacidade"
+          }
+        }
+      }
+    },
+    "Processing %lld of %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processing %lld of %lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A processar %lld de %lld"
           }
         }
       }
@@ -16693,6 +17237,23 @@
         }
       }
     },
+    "Quality must be between 10% and 100%.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quality must be between 10% and 100%."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A qualidade deve estar entre 10% e 100%."
+          }
+        }
+      }
+    },
     "Queued for next step": {
       "extractionState": "manual",
       "localizations": {
@@ -16757,6 +17318,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vista rápida"
+          }
+        }
+      }
+    },
+    "Quick convert": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quick convert"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversão rápida"
           }
         }
       }
@@ -17112,6 +17690,125 @@
           "stringUnit": {
             "state": "translated",
             "value": "Os passos recentes aparecem quando a sessão regista atividade."
+          }
+        }
+      }
+    },
+    "Recipe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipe"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receita"
+          }
+        }
+      }
+    },
+    "Recipe %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipe %lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receita %lld"
+          }
+        }
+      }
+    },
+    "Recipe cancelled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipe cancelled"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receita cancelada"
+          }
+        }
+      }
+    },
+    "Recipe complete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipe complete"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receita concluída"
+          }
+        }
+      }
+    },
+    "Recipe configuration is not valid.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipe configuration is not valid."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A configuração da receita não é válida."
+          }
+        }
+      }
+    },
+    "Recipe name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipe name"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome da receita"
+          }
+        }
+      }
+    },
+    "Recipe settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipe settings"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Definições da receita"
           }
         }
       }
@@ -17761,6 +18458,40 @@
         }
       }
     },
+    "Rename": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renomear"
+          }
+        }
+      }
+    },
+    "Renamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renamed"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renomeado"
+          }
+        }
+      }
+    },
     "Repair": {
       "extractionState": "manual",
       "localizations": {
@@ -18219,6 +18950,23 @@
         }
       }
     },
+    "Run Recipe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run Recipe"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executar receita"
+          }
+        }
+      }
+    },
     "Run in its own worktree": {
       "extractionState": "manual",
       "localizations": {
@@ -18232,6 +18980,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Correr num worktree próprio"
+          }
+        }
+      }
+    },
+    "Run recipe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run recipe"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executar receita"
           }
         }
       }
@@ -18422,6 +19187,23 @@
         }
       }
     },
+    "Saved recipes couldn’t be read. Create a new recipe to replace them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved recipes couldn’t be read. Create a new recipe to replace them."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler as receitas guardadas. Crie uma nova receita para as substituir."
+          }
+        }
+      }
+    },
     "Saved · Esc to close": {
       "extractionState": "manual",
       "localizations": {
@@ -18452,6 +19234,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Guarda uma snapshot do projeto antes de um comando aprovado correr, para que Anular até ao ponto de verificação possa repor os ficheiros. O seu branch, as alterações preparadas e o stash nunca são tocados."
+          }
+        }
+      }
+    },
+    "Scales larger images down without upscaling smaller ones.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scales larger images down without upscaling smaller ones."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reduz imagens maiores sem ampliar as mais pequenas."
           }
         }
       }
@@ -18835,6 +19634,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Selecionar um clip de ficheiro no Clips e escolher partilha por proximidade para o enviar por AirDrop — sem conta, sem servidor."
+          }
+        }
+      }
+    },
+    "Selected recipe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected recipe"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receita selecionada"
           }
         }
       }
@@ -20042,6 +20858,23 @@
         }
       }
     },
+    "Some malformed saved recipes were skipped.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some malformed saved recipes were skipped."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algumas receitas guardadas inválidas foram ignoradas."
+          }
+        }
+      }
+    },
     "Sort": {
       "extractionState": "manual",
       "localizations": {
@@ -20908,6 +21741,40 @@
         }
       }
     },
+    "Suffix cannot include slashes, colons, or '..'.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suffix cannot include slashes, colons, or '..'."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O sufixo não pode incluir barras, dois pontos ou '..'."
+          }
+        }
+      }
+    },
+    "Suffix, e.g. -web": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suffix, e.g. -web"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sufixo, ex. -web"
+          }
+        }
+      }
+    },
     "Surface": {
       "extractionState": "manual",
       "localizations": {
@@ -20972,6 +21839,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mude onde o som é reproduzido. Controlos por app não estão nesta versão."
+          }
+        }
+      }
+    },
+    "Symbolic links are skipped for safety.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Symbolic links are skipped for safety."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As ligações simbólicas são ignoradas por segurança."
           }
         }
       }
@@ -21739,6 +22623,40 @@
         }
       }
     },
+    "The destination folder is read-only. Choose a writable folder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The destination folder is read-only. Choose a writable folder."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A pasta de destino é só de leitura. Escolha uma pasta com permissão de escrita."
+          }
+        }
+      }
+    },
+    "The destination folder no longer exists or is not a folder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The destination folder no longer exists or is not a folder."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A pasta de destino já não existe ou não é uma pasta."
+          }
+        }
+      }
+    },
     "The encoder stopped.": {
       "extractionState": "manual",
       "localizations": {
@@ -21769,6 +22687,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Não foi possível ler o ficheiro."
+          }
+        }
+      }
+    },
+    "The image couldn’t be converted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The image couldn’t be converted."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível converter a imagem."
           }
         }
       }
@@ -24011,6 +24946,23 @@
         }
       }
     },
+    "Web Screenshots": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Web Screenshots"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capturas para Web"
+          }
+        }
+      }
+    },
     "What a right-click on the closed notch does.": {
       "extractionState": "manual",
       "localizations": {
@@ -25243,6 +26195,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "ficheiros converter"
+          }
+        }
+      }
+    },
+    "files convert recipes resize batch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "files convert recipes resize batch"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ficheiros converter receitas redimensionar lote"
           }
         }
       }

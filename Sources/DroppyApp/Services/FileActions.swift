@@ -135,7 +135,7 @@ enum TextRecognizer {
 enum FileConverter {
     enum Failure: Error { case unsupported, unreadable, exportFailed }
 
-    enum ImageFormat: String, CaseIterable {
+    enum ImageFormat: String, CaseIterable, Codable, Sendable, Equatable {
         case png = "PNG", jpeg = "JPEG", heic = "HEIC", tiff = "TIFF"
 
         var type: UTType {
