@@ -104,8 +104,8 @@ struct AntigravityTasksView: View {
                 do { try await Task.sleep(for: .seconds(3)) } catch { return }
             }
         }
-        .task(id: selected?.id) {
-            guard preview == nil, let id = selected?.id else { return }
+        .task(id: pane == .progress ? selected?.id : nil) {
+            guard preview == nil, pane == .progress, let id = selected?.id else { return }
             while !Task.isCancelled {
                 let updates = await AntigravityTaskReader.shared.updates(for: id)
                 guard !Task.isCancelled else { return }

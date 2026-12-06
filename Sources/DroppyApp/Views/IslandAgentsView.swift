@@ -294,7 +294,7 @@ struct IslandAgentsView: View {
     }
 
     private func openSheet(_ row: AgentRowModel) {
-        if let session = row.monitor, session.tool == .antigravity || session.via == .antigravity {
+        if antigravityEnabled, let session = row.monitor, session.tool == .antigravity || session.via == .antigravity {
             antigravityID = session.nativeSessionID?.lowercased() ?? session.id
             showsAntigravity = true
         } else {
