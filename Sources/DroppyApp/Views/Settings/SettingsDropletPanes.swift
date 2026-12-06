@@ -26,14 +26,32 @@ struct ConverterPane: View {
     @ObservedObject private var recipeStore: DropRecipeStore
     @ObservedObject private var recipeSession: DropRecipeSession
 
-    init(recipeStore: DropRecipeStore? = nil, recipeSession: DropRecipeSession? = nil) {
+    let initialSearchOpen: Bool
+    let initialSearchQuery: String
+    let initialSelectedOutputs: [DropRecipeRecentOutputSelection]
+    let initialBasketFeedback: BasketVerifiedOutputAdditionReport?
+
+    init(recipeStore: DropRecipeStore? = nil, recipeSession: DropRecipeSession? = nil,
+         initialSearchOpen: Bool = false, initialSearchQuery: String = "",
+         initialSelectedOutputs: [DropRecipeRecentOutputSelection] = [],
+         initialBasketFeedback: BasketVerifiedOutputAdditionReport? = nil) {
         self.recipeStore = recipeStore ?? .shared
         self.recipeSession = recipeSession ?? .shared
+        self.initialSearchOpen = initialSearchOpen
+        self.initialSearchQuery = initialSearchQuery
+        self.initialSelectedOutputs = initialSelectedOutputs
+        self.initialBasketFeedback = initialBasketFeedback
     }
 
     var body: some View {
         SPage {
             SHero(route: .converter, subtitle: L10n.s("Convert files on your Mac"))
+            SSection(title: L10n.s("Recent batches")) {
+                DropRecipeRecentSearchView(session: recipeSession, compact: false,
+                                           initiallyOpen: initialSearchOpen, initialQuery: initialSearchQuery,
+                                           initialSelectedOutputs: initialSelectedOutputs,
+                                           initialBasketFeedback: initialBasketFeedback)
+            }
             DropRecipesSection(store: recipeStore, session: recipeSession)
             SSection(title: L10n.s("Quick convert")) {
                 SCard {

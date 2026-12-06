@@ -33,12 +33,6 @@ final class DropRecipeSurfaceTests: XCTestCase {
         windows.forEach { $0.close() }
         windows = []
         folders.forEach { folder in
-            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
-            if let enumerator = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil) {
-                for case let url as URL in enumerator {
-                    try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
-                }
-            }
             try? FileManager.default.removeItem(at: folder)
         }
         folders = []
@@ -525,7 +519,15 @@ final class DropRecipeSurfaceTests: XCTestCase {
         _ = recipeStore.create(name: "Docs", maxEdge: 1200, outputFormat: .png, quality: 0.9, suffix: "-docs", destinationPath: realDest.path)
         _ = recipeStore.create(name: "Missing Folder", maxEdge: 800, outputFormat: .jpeg, quality: 0.8, suffix: "-m", destinationPath: missingDest.path)
         _ = recipeStore.create(name: "Symlink Folder", maxEdge: 800, outputFormat: .jpeg, quality: 0.8, suffix: "-s", destinationPath: symlinkDest.path)
-        let session = DropRecipeSession(store: recipeStore)
+        let archive = root.appendingPathComponent("recent-batches.v1.json")
+        try Data(#"{"schemaVersion":1,"batches":[]}"#.utf8).write(to: archive)
+        let original = root.appendingPathComponent("draft.png")
+        try Data("recipe menu must not inspect this".utf8).write(to: original)
+        let recipe = DropRecipe(name: "Saved but not opened", destinationPath: realDest.path)
+        let saved = try await DropRecipeHistoryStorage(fileURL: archive).saveDraft(
+            recipe: recipe, destinationIdentity: FileIdentity.current(for: realDest),
+            inputs: DropRecipeInput.stage([original]), limit: 1, replacing: nil
+        )
 
         final class AtomicCounter: @unchecked Sendable {
             private let lock = NSLock()
@@ -534,6 +536,13 @@ final class DropRecipeSurfaceTests: XCTestCase {
             func snapshot() -> [String] { lock.lock(); defer { lock.unlock() }; return paths }
         }
         let fsProbe = AtomicCounter()
+        let historyIOProbe = AtomicCounter()
+        let historyStore = DropRecipeHistoryStore(storage: DropRecipeHistoryStorage(fileURL: archive) { event in
+            if case .draftRead = event { historyIOProbe.record("draft") }
+            else if case .transferRead = event { historyIOProbe.record("transfer") }
+            else { historyIOProbe.record("history") }
+        })
+        let session = DropRecipeSession(store: recipeStore, historyStore: historyStore)
         DropRecipeFS.setAccessProbe { fsProbe.record($0) }
         defer { DropRecipeFS.setAccessProbe(nil) }
 
@@ -560,9 +569,21 @@ final class DropRecipeSurfaceTests: XCTestCase {
             windows.removeAll { $0 === win }
         }
         let elapsedMs = (ProcessInfo.processInfo.systemUptime - started) * 1000
+        await Task.yield()
         let accesses = fsProbe.snapshot()
-        print(String(format: "DROP_RECIPES_MENU_IO opens=5 elapsed_ms=%.1f fs_checks=%d", elapsedMs, accesses.count))
+        let historyAccesses = historyIOProbe.snapshot()
+        print(String(format: "DROP_RECIPES_MENU_IO opens=5 elapsed_ms=%.1f fs_checks=%d history_draft_transfer_events=%d",
+                     elapsedMs, accesses.count, historyAccesses.count))
         XCTAssertEqual(accesses, [], "ordinary MenuBarPopupView open must perform zero DropRecipeFS disk checks")
+        XCTAssertEqual(historyAccesses, [], "the ordinary menu must not touch Recent, the journal or the saved draft")
+        XCTAssertFalse(historyStore.isLoaded)
+        XCTAssertNil(session.draftState)
+        await historyStore.ensureLoaded()
+        XCTAssertEqual(historyIOProbe.snapshot(), ["history"], "the same probe must see an explicit Recent load")
+        await session.ensureDraftLoaded()
+        XCTAssertEqual(historyIOProbe.snapshot(), ["history", "draft", "transfer"])
+        XCTAssertEqual(session.draftState, .saved(saved))
+        XCTAssertNil(session.stagedBatch, "loading draft metadata is not opening a preview")
 
         // First-run European Portuguese (pt-PT) small-window render & optional capture.
         if let shotDir = ProcessInfo.processInfo.environment["DROPPY_RECIPE_SURFACE_SHOT_DIR"] {

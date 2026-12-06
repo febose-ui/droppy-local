@@ -165,7 +165,7 @@ struct MenuBarPopupView: View {
         switch status {
         case .running: DroppyUI.mint
         case .finished(_, _, let failed, let cancelled): (cancelled || failed > 0) ? DroppyUI.amber : DroppyUI.mint
-        case .staged: DroppyUI.amber
+        case .staged, .stopped: DroppyUI.amber
         case .idle: DroppyUI.mint
         }
     }
@@ -173,7 +173,7 @@ struct MenuBarPopupView: View {
     private func hasActiveDropRecipesIndicator(_ status: DropRecipeSession.MenuStatus) -> Bool {
         switch status {
         case .idle: false
-        case .staged, .running, .finished: true
+        case .staged, .running, .finished, .stopped: true
         }
     }
 
@@ -189,6 +189,8 @@ struct MenuBarPopupView: View {
                 return L10n.f("%@ finished · %lld saved, %lld failed", name, succeeded, failed)
             }
             return L10n.f("%@ complete · %lld saved", name, succeeded)
+        case .stopped(let name, let notAttempted):
+            return L10n.f("%@ stopped · %lld not run", name, notAttempted)
         case .staged(let name, let count):
             return L10n.f("%@ · %lld files staged", name, count)
         case .idle(let count, let selectedName, let needsDestination):

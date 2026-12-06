@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// Files parked in the shelf, kept by path until their retention runs out.
 @MainActor
 final class ShelfTrayStore: ObservableObject {
-    struct Item: Identifiable, Codable, Equatable {
+    struct Item: Identifiable, Codable, Equatable, Sendable {
         var id = UUID()
         var path: String
         var added = Date()
@@ -116,6 +116,7 @@ final class ShelfTrayStore: ObservableObject {
     }
 
     private let defaults: UserDefaults
+    var defaultsDomain: UserDefaults { defaults }
     private let key: String
     /// The old island tray's list. The Tray page is gone and nothing reads it
     /// any more — kept only as the default `key` and so old data can be swept.
@@ -233,6 +234,24 @@ final class ShelfTrayStore: ObservableObject {
             })
             if removed { save() }
         }
+    }
+
+    /// Adds caller-verified files as direct, identity-tracked references.
+    /// Find-in-Recent outputs use this path rather than Protect Originals:
+    /// the action means the durable output file itself, and a managed copy
+    /// cannot carry the output's stable file identity. Input order is kept at
+    /// the front of the slot; existing entries, order, pins and folders are
+    /// never rewritten.
+    @discardableResult
+    func addIdentityTrackedDirectFiles(_ urls: [URL], now: Date = Date()) -> [Item] {
+        let removed = removeFailedPlaceholders(for: Set(urls.map(\.path)))
+        let inserted = insert(urls.map { url in
+            let mark = moveTracker.mark(url)
+            return Item(path: url.path, added: now, fileID: Self.fileIdentifier(for: url),
+                        bookmark: mark.bookmark, inode: mark.inode)
+        })
+        if removed && inserted.isEmpty { save() }
+        return inserted
     }
 
     /// A directory drop registers a pinned folder and lists its settled files.
@@ -353,12 +372,14 @@ final class ShelfTrayStore: ObservableObject {
         return had
     }
 
-    private func insert(_ new: [Item]) {
+    @discardableResult
+    private func insert(_ new: [Item]) -> [Item] {
         var known = knownSources
         let fresh = new.filter { known.insert($0.source ?? $0.path).inserted }
-        guard !fresh.isEmpty else { return }
+        guard !fresh.isEmpty else { return [] }
         items.insert(contentsOf: fresh, at: 0)
         save()
+        return fresh
     }
 
     func remove(_ item: Item) {

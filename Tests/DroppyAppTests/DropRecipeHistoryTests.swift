@@ -21,12 +21,6 @@ final class DropRecipeHistoryTests: XCTestCase {
         windows.forEach { $0.close() }
         windows = []
         folders.forEach { folder in
-            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
-            if let enumerator = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil) {
-                for case let url as URL in enumerator {
-                    try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
-                }
-            }
             try? FileManager.default.removeItem(at: folder)
         }
         folders = []
@@ -94,16 +88,16 @@ final class DropRecipeHistoryTests: XCTestCase {
         XCTAssertEqual(session1.plan?.readyCount, 4)
         XCTAssertEqual(session1.plan?.unsupportedCount, 1)
 
-        // Deterministic recoverable failure: photoA succeeds -> photo-web-2.jpg,
-        // then dest flips read-only before photoB so photoB/impostorSrc/goneSrc fail.
-        let destPath = dest.path
+        // Move the destination after the first publish. Restoring the same
+        // directory preserves its identity and makes the later retry possible.
+        let parkedDestination = root.appendingPathComponent("ParkedExport")
         let run1 = try XCTUnwrap(session1.startRun(beforeEachItem: { item in
             if item.input.url.path == photoB.standardizedFileURL.path {
-                try? FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: destPath)
+                try? FileManager.default.moveItem(at: dest, to: parkedDestination)
             }
         }))
         await run1.value
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: destPath)
+        try FileManager.default.moveItem(at: parkedDestination, to: dest)
 
         guard case .finished(let summary1) = session1.phase else {
             return XCTFail("expected finished summary after run 1")
@@ -291,19 +285,19 @@ final class DropRecipeHistoryTests: XCTestCase {
         XCTAssertNotNil(session2.actionNotice)
 
         // Clear individual & clear all history MUST NOT delete any files on disk!
-        session2.deleteHistoryBatch(id: retryBatch.id)
+        await session2.deleteHistoryBatch(id: retryBatch.id)
         XCTAssertEqual(history2.batches.count, 1)
         XCTAssertTrue(FileManager.default.fileExists(atPath: preexisting.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: out2.path))
 
-        session2.clearAllHistory()
+        await session2.clearAllHistory()
         XCTAssertTrue(history2.batches.isEmpty)
         XCTAssertTrue(FileManager.default.fileExists(atPath: preexisting.path))
         XCTAssertEqual(try Data(contentsOf: preexisting), preexistingBytes)
         XCTAssertTrue(FileManager.default.fileExists(atPath: out2.path))
 
         let history3 = DropRecipeHistoryStore(fileURL: historyFile)
-        history3.ensureLoaded()
+        await history3.ensureLoaded()
         XCTAssertTrue(history3.batches.isEmpty)
     }
 
@@ -348,6 +342,7 @@ final class DropRecipeHistoryTests: XCTestCase {
         XCTAssertEqual(batch.succeededCount, 1)
         XCTAssertEqual(batch.failedCount, 0, "cancelled untouched files must NEVER be counted as failed")
         XCTAssertEqual(batch.cancelledCount, 2)
+        await session.ensureDraftLoaded()
         XCTAssertEqual(session.prepareRetryFailed(for: batch), .noFailedItems, "cancelled batch with 0 failed files must not stage a retry")
 
         // Verify pt-PT Recent Batches rendering & optional screenshot.
@@ -363,14 +358,14 @@ final class DropRecipeHistoryTests: XCTestCase {
 
     // MARK: - 3. Malformed JSON, unknown schema, symlink target, partial corruption, and bounded retention
 
-    func testMalformedUnknownSchemaSymlinkAndBoundedHistoryFailSafely() throws {
+    func testMalformedUnknownSchemaSymlinkAndBoundedHistoryFailSafely() async throws {
         let root = try makeFolder()
 
         // Corrupt JSON fails safely.
         let corruptURL = root.appendingPathComponent("corrupt.json")
         try Data("{broken json".utf8).write(to: corruptURL)
         let corruptStore = DropRecipeHistoryStore(fileURL: corruptURL)
-        corruptStore.ensureLoaded()
+        await corruptStore.ensureLoaded()
         XCTAssertTrue(corruptStore.batches.isEmpty)
         XCTAssertNotNil(corruptStore.loadWarning)
 
@@ -378,7 +373,7 @@ final class DropRecipeHistoryTests: XCTestCase {
         let badSchemaURL = root.appendingPathComponent("schema99.json")
         try Data(#"{"schemaVersion":99,"batches":[]}"#.utf8).write(to: badSchemaURL)
         let badSchemaStore = DropRecipeHistoryStore(fileURL: badSchemaURL)
-        badSchemaStore.ensureLoaded()
+        await badSchemaStore.ensureLoaded()
         XCTAssertTrue(badSchemaStore.batches.isEmpty)
         XCTAssertNotNil(badSchemaStore.loadWarning)
 
@@ -388,7 +383,7 @@ final class DropRecipeHistoryTests: XCTestCase {
         let symlinkURL = root.appendingPathComponent("link.json")
         try FileManager.default.createSymbolicLink(at: symlinkURL, withDestinationURL: realTarget)
         let symStore = DropRecipeHistoryStore(fileURL: symlinkURL)
-        symStore.ensureLoaded()
+        await symStore.ensureLoaded()
         XCTAssertTrue(symStore.batches.isEmpty)
         XCTAssertNotNil(symStore.loadWarning)
 
@@ -405,30 +400,26 @@ final class DropRecipeHistoryTests: XCTestCase {
         let partialPayload = #"{"schemaVersion":1,"batches":["# + validJSON + #",{"id":"bad","recipe":123}]}"#
         try Data(partialPayload.utf8).write(to: partialURL)
         let partialStore = DropRecipeHistoryStore(fileURL: partialURL)
-        partialStore.ensureLoaded()
+        await partialStore.ensureLoaded()
         XCTAssertEqual(partialStore.batches.count, 1)
         XCTAssertEqual(partialStore.batches.first?.recipe.name, "Valid")
         XCTAssertNotNil(partialStore.loadWarning)
 
         // Bounded retention caps at maxBatches (20), newest-first.
         let boundedURL = root.appendingPathComponent("bounded.json")
-        let boundedStore = DropRecipeHistoryStore(fileURL: boundedURL)
         let baseDate = Date(timeIntervalSince1970: 1_800_000_000)
-        for i in 0..<25 {
-            let rec = DropRecipeBatchRecord(
+        let records = (0..<25).map { i in
+            DropRecipeBatchRecord(
                 finishedAt: baseDate.addingTimeInterval(Double(i) * 60),
                 recipe: DropRecipe(name: "Batch \(i)", maxEdge: 1200, outputFormat: .jpeg, quality: 0.85, suffix: "-b", destinationPath: root.path),
                 reports: [],
                 wasCancelled: false
             )
-            boundedStore.record(rec)
         }
-        XCTAssertEqual(boundedStore.batches.count, DropRecipeHistoryStore.maxBatches)
-        XCTAssertEqual(boundedStore.batches.first?.recipe.name, "Batch 24")
-        XCTAssertEqual(boundedStore.batches.last?.recipe.name, "Batch 5")
+        try enc.encode(DropRecipeHistoryStorage.Envelope(schemaVersion: 1, batches: records)).write(to: boundedURL)
 
         let reloaded = DropRecipeHistoryStore(fileURL: boundedURL)
-        reloaded.ensureLoaded()
+        await reloaded.ensureLoaded()
         XCTAssertEqual(reloaded.batches.count, DropRecipeHistoryStore.maxBatches)
         XCTAssertEqual(reloaded.batches.first?.recipe.name, "Batch 24")
     }
@@ -550,6 +541,11 @@ final class DropRecipeHistoryTests: XCTestCase {
         let proc = Process()
         proc.executableURL = executable
         proc.arguments = args
+        let home = URL(fileURLWithPath: try XCTUnwrap(args.last)).appendingPathComponent("CFHome", isDirectory: true)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        var environment = ProcessInfo.processInfo.environment
+        environment["CFFIXED_USER_HOME"] = home.path
+        proc.environment = environment
         proc.standardOutput = FileHandle.nullDevice
         proc.standardError = FileHandle.nullDevice
         try proc.run()

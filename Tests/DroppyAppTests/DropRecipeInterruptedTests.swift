@@ -31,12 +31,6 @@ final class DropRecipeInterruptedTests: XCTestCase {
         windows.forEach { $0.close() }
         windows = []
         folders.forEach { folder in
-            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
-            if let enumerator = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil) {
-                for case let url as URL in enumerator {
-                    try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
-                }
-            }
             try? FileManager.default.removeItem(at: folder)
         }
         folders = []
@@ -119,17 +113,36 @@ final class DropRecipeInterruptedTests: XCTestCase {
         let root = try makeFolder()
         let srcA = root.appendingPathComponent("SourceA", isDirectory: true)
         let dest = root.appendingPathComponent("Export", isDirectory: true)
+        let skipDir = root.appendingPathComponent("Skipped", isDirectory: true)
+        let deferredDir = root.appendingPathComponent("Deferred", isDirectory: true)
         try FileManager.default.createDirectory(at: srcA, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: skipDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: deferredDir, withIntermediateDirectories: true)
+        let skipped = try (0..<DropRecipeHistoryStore.maxReportsPerBatch).map { index in
+            let file = skipDir.appendingPathComponent("\(index).txt")
+            try Data("not an image".utf8).write(to: file)
+            return file
+        }
 
         let alpha = srcA.appendingPathComponent("alpha.png")
         let beta = srcA.appendingPathComponent("beta.png")
         let gamma = srcA.appendingPathComponent("gamma.png")
+        let failed = srcA.appendingPathComponent("failed.png")
         try writeImage(to: alpha, width: 2000, height: 1000, type: .png, color: .systemBlue)
         try writeImage(to: beta, width: 1600, height: 1600, type: .png, color: .systemGreen)
         try writeImage(to: gamma, width: 1200, height: 800, type: .png, color: .systemPurple)
+        try Data("not a decodable PNG".utf8).write(to: failed)
+        let sample = root.appendingPathComponent("tiny.png")
+        try writeImage(to: sample, width: 16, height: 16, type: .png, color: .systemBlue)
+        let sourceData = try Data(contentsOf: sample)
+        let deferred = try (0..<(DropRecipeHistoryStore.maxReportsPerBatch - 3)).map { index in
+            let file = deferredDir.appendingPathComponent("deferred-\(index).png")
+            try sourceData.write(to: file)
+            return file
+        }
 
-        let hashesBefore = try Dictionary(uniqueKeysWithValues: [alpha, beta, gamma].map { ($0, try sha256($0)) })
+        let hashesBefore = try Dictionary(uniqueKeysWithValues: (skipped + [alpha, failed, beta, gamma] + deferred).map { ($0, try sha256($0)) })
 
         // Process 1: commits alpha receipt, publishes beta-web.jpg, then stops BEFORE writing beta's receipt!
         let status1 = try runSubprocess(executable: executable, args: ["--drop-recipe-verify", "interrupt-publish", root.path])
@@ -163,11 +176,22 @@ final class DropRecipeInterruptedTests: XCTestCase {
         XCTAssertEqual(rec["loadedSucceededCount"] as? Int, 1)
         XCTAssertEqual(rec["loadedNotAttemptedCount"] as? Int, 1)
         XCTAssertEqual(rec["loadedUnconfirmedCount"] as? Int, 1)
+        XCTAssertEqual(rec["loadedReports"] as? [String], ["alpha.png", "failed.png", "beta.png", "gamma.png"])
+        XCTAssertEqual(rec["loadedFailedCount"] as? Int, 1)
+        XCTAssertEqual(rec["loadedTotalCount"] as? Int, hashesBefore.count - deferred.count)
+        XCTAssertEqual(rec["summarizedSkipCount"] as? Int, skipped.count)
+        XCTAssertEqual(rec["unapprovedReadyCount"] as? Int, deferred.count)
+        XCTAssertEqual(rec["stagedFilesOnLaunch"] as? Int, 0)
+        XCTAssertEqual(rec["stagedRetrySources"] as? [String], ["failed.png"])
+        XCTAssertEqual(rec["jobsBeforeApproval"] as? Int, 0)
         XCTAssertEqual(rec["revealVerifiedBeforeRemainder"] as? [String], ["alpha-web.jpg"],
                        "must never infer or adopt beta-web.jpg without a durable receipt")
         XCTAssertEqual(rec["stagedRemainderSources"] as? [String], ["gamma.png"],
                        "ambiguous unconfirmed beta.png must be excluded from remaining preview")
         XCTAssertEqual(rec["unconfirmedNames"] as? [String], ["beta.png"])
+        XCTAssertEqual(rec["archivedUnconfirmedNames"] as? [String], ["beta.png"])
+        XCTAssertEqual(rec["archivedSummarizedSkipCount"] as? Int, skipped.count)
+        XCTAssertEqual(rec["archivedUnapprovedReadyCount"] as? Int, deferred.count)
         XCTAssertEqual(rec["remainderSucceededNames"] as? [String], ["gamma-web.jpg"])
 
         // Prove zero overwrites, zero deletion of beta-web.jpg, and untouched source hashes!
@@ -178,7 +202,7 @@ final class DropRecipeInterruptedTests: XCTestCase {
         for (src, h) in hashesBefore {
             XCTAssertEqual(try sha256(src), h)
         }
-        print("DROP_RECIPES_PUBLISH_BOUNDARY pid1=\(pid1) pid2=\(pid2) menuFSChecks=0 unconfirmed=beta.png staged=gamma.png intactOutputs=alpha-web.jpg,beta-web.jpg,gamma-web.jpg")
+        print("DROP_RECIPES_PUBLISH_BOUNDARY pid1=\(pid1) pid2=\(pid2) summarizedSkips=\(skipped.count) approvedReports=4 unapprovedNotRecovered=\(deferred.count) menuFSChecks=0 revealed=alpha-web.jpg unconfirmed=beta.png retryPreview=failed.png remainingPreview=gamma.png sourceHashesUnchanged=YES")
     }
 
     // MARK: - 3. Refused moved destination, Remaining vs Retry Failed separation, Clear preserves files, Legacy v1 load
@@ -230,7 +254,7 @@ final class DropRecipeInterruptedTests: XCTestCase {
         """
         try Data(legacyRecord.utf8).write(to: historyFile)
         let legacyStore = DropRecipeHistoryStore(fileURL: historyFile)
-        legacyStore.ensureLoaded()
+        await legacyStore.ensureLoaded()
         XCTAssertNil(legacyStore.loadWarning)
         XCTAssertEqual(legacyStore.batches.count, 1)
         XCTAssertEqual(legacyStore.batches.first?.recipe.name, "Legacy Completed")
@@ -260,14 +284,15 @@ final class DropRecipeInterruptedTests: XCTestCase {
             wasCancelled: false,
             completionState: .inProgress
         )
-        _ = legacyStore.storage.upsert(inProgressBatch)
+        try writeArchive([inProgressBatch] + legacyStore.batches, to: historyFile)
 
         // Reload as on relaunch -> normalizes `.inProgress` to `.interrupted` with beta = `.unconfirmed`.
         let defaults = TestDefaults.make().defaults
         let recipeStore = DropRecipeStore(defaults: defaults)
         let historyStore = DropRecipeHistoryStore(fileURL: historyFile)
         let session = DropRecipeSession(store: recipeStore, historyStore: historyStore, revealOutputs: { _ in })
-        historyStore.ensureLoaded()
+        await session.ensureDraftLoaded()
+        await historyStore.ensureLoaded()
         XCTAssertEqual(historyStore.batches.count, 2)
         let interrupted = try XCTUnwrap(historyStore.batches.first(where: { $0.id == inProgressBatch.id }))
         let legacy = try XCTUnwrap(historyStore.batches.first(where: { $0.recipe.name == "Legacy Completed" }))
@@ -293,10 +318,377 @@ final class DropRecipeInterruptedTests: XCTestCase {
 
         // Restore destination and verify Clear removes record ONLY without deleting any files!
         try FileManager.default.moveItem(at: movedDest, to: dest)
-        session.deleteHistoryBatch(id: interrupted.id)
+        let identified = DropRecipeBatchRecord(
+            recipe: interrupted.recipe, reports: interrupted.reports, wasCancelled: false,
+            completionState: .interrupted, destinationIdentity: try XCTUnwrap(FileIdentity.current(for: dest))
+        )
+        guard case .staged = session.prepareRunRemaining(for: identified) else {
+            return XCTFail("a matching destination must allow the verified remainder")
+        }
+        try FileManager.default.moveItem(at: dest, to: movedDest)
+        try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
+        guard case .invalidDestination(let replaced) = session.prepareRunRemaining(for: identified) else {
+            return XCTFail("a different directory at the same path must not be accepted")
+        }
+        XCTAssertEqual(replaced.destinationIssues, [.destinationIdentityUnverified])
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: dest.path).isEmpty)
+        try FileManager.default.removeItem(at: dest)
+        try FileManager.default.moveItem(at: movedDest, to: dest)
+        guard case .invalidDestination(let legacyDestination) = session.prepareRunRemaining(for: interrupted) else {
+            return XCTFail("legacy interrupted records without a destination identity require manual restaging")
+        }
+        XCTAssertEqual(legacyDestination.destinationIssues, [.destinationIdentityUnverified])
+
+        await session.deleteHistoryBatch(id: interrupted.id)
         XCTAssertFalse(historyStore.batches.contains(where: { $0.id == interrupted.id }))
         XCTAssertTrue(FileManager.default.fileExists(atPath: alphaOut.path), "clear must never delete saved outputs")
         XCTAssertTrue(FileManager.default.fileExists(atPath: betaOut.path), "clear must never delete unconfirmed files")
+    }
+
+    func testStopAfterFinalHandoffKeepsOneCompletedBatchAndClearCannotResurrectIt() throws {
+        let executable = try builtExecutable()
+        let root = try makeFolder()
+        let src = root.appendingPathComponent("SourceA", isDirectory: true)
+        let dest = root.appendingPathComponent("Export", isDirectory: true)
+        for folder in [src, dest] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        let input = src.appendingPathComponent("alpha.png")
+        try writeImage(to: input, width: 96, height: 64, type: .png, color: .systemBlue)
+        let sourceHash = try sha256(input)
+        XCTAssertEqual(try runSubprocess(executable: executable, args: ["--drop-recipe-verify", "interrupt-after-handoff", root.path]), 0)
+        let firstPID = try String(contentsOf: root.appendingPathComponent("handoff.pid"), encoding: .utf8)
+        let journalURL = root.appendingPathComponent("ApplicationSupport/DropRecipes/recent-batches.v1.json.active")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: journalURL.path), "stop must precede journal retirement")
+        let output = dest.appendingPathComponent("alpha-web.jpg")
+        let outputHash = try sha256(output)
+        XCTAssertEqual(try decodeImageInfo(output).utType, UTType.jpeg.identifier)
+
+        XCTAssertEqual(try runSubprocess(executable: executable, args: ["--drop-recipe-verify", "recover-after-handoff", root.path]), 0)
+        let secondPID = try String(contentsOf: root.appendingPathComponent("handoff-recovered.pid"), encoding: .utf8)
+        XCTAssertNotEqual(firstPID, secondPID)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journalURL.path))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dest.path), ["alpha-web.jpg"])
+        XCTAssertEqual(try sha256(input), sourceHash)
+        XCTAssertEqual(try sha256(output), outputHash)
+        print("DROP_RECIPES_HANDOFF pid1=\(firstPID) pid2=\(secondPID) deduplicated=YES cleared=YES")
+    }
+
+    func testLegacyPrefixJournalWithTornReceiptPreservesKnownStatesAndUnknownCount() async throws {
+        let root = try makeFolder()
+        let url = root.appendingPathComponent("recent-batches.v1.json")
+        let storage = DropRecipeHistoryStorage(fileURL: url)
+        let limit = DropRecipeHistoryStore.maxReportsPerBatch
+        let reports = (0..<limit).map { index in
+            DropRecipeItemReport(id: UUID(), sourceURL: root.appendingPathComponent("\(index).png"),
+                                 sourceName: "\(index).png", status: index == 0 ? .skipped(reason: "Legacy skip") : .notAttempted)
+        }
+        let record = DropRecipeBatchRecord(recipe: DropRecipe(name: "Large batch", destinationPath: root.path),
+                                           reports: reports, wasCancelled: false, completionState: .inProgress,
+                                           inputCount: limit + 2)
+        struct LegacyHeader: Encodable {
+            let version = 1
+            let batch: DropRecipeBatchRecord
+        }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        var data = try encoder.encode(LegacyHeader(batch: record))
+        let checkpoints = [
+            "",
+            #"{"index":1,"status":{"kind":"inProgress"}}"#,
+            #"{"index":1,"status":{"kind":"failed","reason":"Disposable failure"}}"#,
+            #"{"index":2,"status":{"kind":"inProgress"}}"#,
+            #"{"index":2,"status":{"kind":"success"#,
+        ]
+        data.append(Data(checkpoints.joined(separator: "\n").utf8))
+        try data.write(to: storage.journalURL)
+
+        let recovered = DropRecipeHistoryStore(fileURL: url)
+        await recovered.ensureLoaded()
+        let batch = try XCTUnwrap(recovered.batches.first)
+        XCTAssertEqual(batch.failedCount, 1)
+        XCTAssertEqual(batch.unconfirmedCount, 1)
+        XCTAssertEqual(batch.notAttemptedCount, limit - 3)
+        XCTAssertEqual(batch.skippedCount, 1)
+        XCTAssertEqual(batch.summarizedSkipCount, 0)
+        XCTAssertEqual(batch.unknownReportCount, 2)
+        XCTAssertNotNil(recovered.loadWarning)
+
+        // A malformed complete event is not a torn final append. Fail closed
+        // instead of offering any potentially ambiguous files for recovery.
+        let corrupt = try FileHandle(forWritingTo: storage.journalURL)
+        _ = try corrupt.seekToEnd()
+        try corrupt.write(contentsOf: Data("\n".utf8))
+        try corrupt.close()
+        let invalid = DropRecipeHistoryStore(fileURL: url)
+        await invalid.ensureLoaded()
+        XCTAssertTrue(invalid.batches.isEmpty)
+        XCTAssertNotNil(invalid.loadWarning)
+        await invalid.clearAll()
+        XCTAssertNil(invalid.persistenceError)
+        XCTAssertNil(invalid.loadWarning)
+    }
+
+    func testReceiptWriteFailureStopsBeforeAnotherOutput() async throws {
+        let root = try makeFolder()
+        let dest = root.appendingPathComponent("Export", isDirectory: true)
+        try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
+        let files = [root.appendingPathComponent("one.png"), root.appendingPathComponent("two.png")]
+        for file in files {
+            try writeImage(to: file, width: 64, height: 64, type: .png, color: .systemBlue)
+        }
+        let url = root.appendingPathComponent("recent-batches.v1.json")
+        let history = DropRecipeHistoryStore(fileURL: url)
+        let recipeStore = DropRecipeStore(defaults: TestDefaults.make().defaults)
+        let session = DropRecipeSession(store: recipeStore, historyStore: history, pickDestination: { _ in dest }, revealOutputs: { _ in })
+        session.chooseDestination()
+        session.stageFiles(files)
+        let journal = history.storage.journalURL
+        let originalJournal = root.appendingPathComponent("original.active")
+        let task = try XCTUnwrap(session.startRun(afterPublishBeforeReceipt: { _, _ in
+            // Replace the append target without making the valid prefix unreadable on restart.
+            do {
+                try FileManager.default.moveItem(at: journal, to: originalJournal)
+                try FileManager.default.copyItem(at: originalJournal, to: journal)
+            } catch {
+                XCTFail("could not replace the disposable journal: \(error)")
+            }
+        }))
+        await task.value
+        XCTAssertNotNil(history.runError)
+        XCTAssertEqual(try sha256(journal), try sha256(originalJournal))
+        XCTAssertEqual(session.phase.finishedSummary?.notAttemptedCount, 1)
+        XCTAssertEqual(session.phase.finishedSummary?.unconfirmedCount, 1)
+        XCTAssertEqual(session.revealSucceededOutputs()?.verifiedURLs, [])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dest.path), ["one-web.jpg"])
+        let reopened = DropRecipeHistoryStore(fileURL: url)
+        await reopened.ensureLoaded()
+        XCTAssertEqual(reopened.batches.first?.succeededCount, 0)
+        XCTAssertEqual(reopened.batches.first?.unconfirmedCount, 1)
+        XCTAssertEqual(reopened.batches.first?.notAttemptedCount, 1)
+    }
+
+    func testRealTwoProcessSavedDraftKeepsTheLastOf501UntilApproval() throws {
+        let executable = try builtExecutable()
+        let (root, files, dest) = try makeDraftRestartFixture()
+        let sourceHashes = try files.map(sha256)
+        XCTAssertEqual(try runSubprocess(executable: executable, args: ["--drop-recipe-verify", "draft-save", root.path]), 0)
+        let saved = try readJSONDict(root.appendingPathComponent("draft-save.json"))
+        XCTAssertEqual(saved["completed"] as? Int, 500)
+        XCTAssertEqual(saved["saved"] as? Int, 1)
+        let firstOutputs = try FileManager.default.contentsOfDirectory(atPath: dest.path).sorted()
+        XCTAssertEqual(firstOutputs.count, 500)
+        XCTAssertFalse(firstOutputs.contains("file-500-web.jpg"))
+        let firstOutput = dest.appendingPathComponent("file-000-web.jpg")
+        let firstHash = try sha256(firstOutput)
+        XCTAssertEqual(try runSubprocess(executable: executable, args: ["--drop-recipe-verify", "draft-resume", root.path]), 0)
+        let restored = try readJSONDict(root.appendingPathComponent("draft-resume.json"))
+        XCTAssertNotEqual(saved["pid"] as? Int, restored["pid"] as? Int)
+        XCTAssertEqual(restored["active"] as? Bool, false)
+        XCTAssertEqual(restored["pending"] as? Int, 1)
+        XCTAssertEqual(restored["staged"] as? [String], ["file-500.png"])
+        XCTAssertEqual(restored["outputsBeforeApproval"] as? [String], firstOutputs)
+        XCTAssertEqual(restored["startedBeforeApproval"] as? Int, 0)
+        XCTAssertEqual(restored["completed"] as? Int, 1)
+        XCTAssertEqual(restored["draftConsumed"] as? Bool, true)
+        XCTAssertEqual(restored["menuFSChecks"] as? Int, 0)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dest.path).sorted(), firstOutputs + ["file-500-web.jpg"])
+        XCTAssertEqual(try files.map(sha256), sourceHashes)
+        XCTAssertEqual(try sha256(firstOutput), firstHash)
+        print("DROP_RECIPES_DRAFT_RESTART first=500 restored=1 approvals=2 sourceHashesUnchanged=YES save_ms=\(saved["saveMs"] ?? "-") open_ms=\(restored["openMs"] ?? "-")")
+    }
+
+    func testRealPublishWithoutReceiptFromDraftStaysInRecentAndOutOfDraft() async throws {
+        let executable = try builtExecutable()
+        let (root, files, dest) = try makeDraftRestartFixture(count: 3)
+        let hashes = try files.map(sha256)
+        let history = root.appendingPathComponent("ApplicationSupport/DropRecipes/recent-batches.v1.json")
+        let storage = DropRecipeHistoryStorage(fileURL: history)
+        _ = try await storage.saveDraft(recipe: DropRecipe(name: "Interrupted draft", destinationPath: dest.path),
+                                        destinationIdentity: FileIdentity.current(for: dest),
+                                        inputs: DropRecipeInput.stage(files), limit: 1, replacing: nil)
+        XCTAssertEqual(try runSubprocess(executable: executable, args: ["--drop-recipe-verify", "draft-kill-after-publish", root.path]), 0)
+        let output = dest.appendingPathComponent("file-000-web.jpg")
+        let outputHash = try sha256(output)
+        XCTAssertEqual(try runSubprocess(executable: executable, args: ["--drop-recipe-verify", "draft-inspect", root.path]), 0)
+        let inspected = try readJSONDict(root.appendingPathComponent("draft-inspect.json"))
+        XCTAssertEqual(inspected["transferState"] as? String, "owned")
+        XCTAssertEqual(inspected["openedTransfer"] as? Bool, false)
+        XCTAssertEqual(inspected["unconfirmed"] as? [String], ["file-000.png"])
+        XCTAssertEqual(inspected["revealed"] as? [String], [])
+        XCTAssertEqual(inspected["staged"] as? [String], files.dropFirst().map(\.lastPathComponent))
+        XCTAssertEqual(inspected["outputsBeforeApproval"] as? [String], [output.lastPathComponent])
+        XCTAssertEqual(inspected["startedBeforeApproval"] as? Int, 0)
+        XCTAssertEqual(try sha256(output), outputHash)
+        XCTAssertEqual(try files.map(sha256), hashes)
+        print("DROP_RECIPES_DRAFT_PUBLISH unconfirmedInRecent=1 draftRemaining=2 revealed=0 newOutputs=0 sourceHashesUnchanged=YES")
+    }
+
+    func testRealStopBeforeTransferLeavesDraftUntouched() throws {
+        let executable = try builtExecutable()
+        let (root, files, dest) = try makeDraftRestartFixture()
+        let hashes = try files.map(sha256)
+        XCTAssertEqual(try runSubprocess(executable: executable, args: ["--drop-recipe-verify", "draft-kill-before-transfer", root.path]), 0)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dest.path), ["file-000-web.jpg"])
+        XCTAssertEqual(try runSubprocess(executable: executable, args: ["--drop-recipe-verify", "draft-inspect", root.path]), 0)
+        let inspected = try readJSONDict(root.appendingPathComponent("draft-inspect.json"))
+        XCTAssertEqual(inspected["transferState"] as? String, "absent")
+        XCTAssertEqual(inspected["pending"] as? Int, 500)
+        XCTAssertEqual(inspected["staged"] as? [String], files.dropFirst().map(\.lastPathComponent))
+        XCTAssertEqual(inspected["startedBeforeApproval"] as? Int, 0)
+        XCTAssertEqual(inspected["outputsBeforeApproval"] as? [String], ["file-000-web.jpg"])
+        XCTAssertEqual(inspected["menuFSChecks"] as? Int, 0)
+        XCTAssertEqual(try files.map(sha256), hashes)
+        print("DROP_RECIPES_TRANSFER_BEFORE pendingDraft=500 transfer=absent newOutputs=0 sourceHashesUnchanged=YES")
+    }
+
+    func testRealStopAfterTransferBeforeDraftAdvanceCanBeReopenedRepeatedlyThenApproved() throws {
+        let executable = try builtExecutable()
+        let (root, files, dest) = try makeDraftRestartFixture()
+        let hashes = try files.map(sha256)
+        XCTAssertEqual(try runSubprocess(executable: executable, args: ["--drop-recipe-verify", "draft-kill-after-transfer", root.path]), 0)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dest.path), ["file-000-web.jpg"])
+        var recoveredTransferID: String?
+        for round in 1...2 {
+            XCTAssertEqual(try runSubprocess(executable: executable, args: ["--drop-recipe-verify", "draft-inspect", root.path]), 0)
+            let inspected = try readJSONDict(root.appendingPathComponent("draft-inspect.json"))
+            recoveredTransferID = inspected["transferBatchID"] as? String
+            XCTAssertEqual(inspected["transferState"] as? String, "reviewable", "round \(round)")
+            XCTAssertEqual(inspected["transferPending"] as? Int, 1)
+            XCTAssertEqual(inspected["transferOverlapsDraft"] as? Bool, true)
+            XCTAssertEqual(inspected["pending"] as? Int, 500)
+            XCTAssertEqual(inspected["staged"] as? [String], ["file-001.png"])
+            XCTAssertEqual(inspected["startedBeforeApproval"] as? Int, 0)
+            XCTAssertEqual(inspected["outputsBeforeApproval"] as? [String], ["file-000-web.jpg"])
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dest.path), ["file-000-web.jpg"])
+        XCTAssertEqual(try runSubprocess(executable: executable, args: ["--drop-recipe-verify", "draft-approve-transfer", root.path]), 0)
+        let approved = try readJSONDict(root.appendingPathComponent("draft-approve-transfer.json"))
+        XCTAssertEqual(approved["completed"] as? Int, 1)
+        XCTAssertNotNil(recoveredTransferID)
+        XCTAssertEqual(approved["transferBatchID"] as? String, recoveredTransferID)
+        XCTAssertEqual(approved["completedBatchID"] as? String, recoveredTransferID)
+        XCTAssertEqual(approved["draftRemainingAfterApproval"] as? Int, 499)
+        XCTAssertEqual(approved["transferAfterApproval"] as? String, "absent")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dest.path).sorted(), ["file-000-web.jpg", "file-001-web.jpg"])
+        XCTAssertEqual(try files.map(sha256), hashes)
+        print("DROP_RECIPES_TRANSFER_OVERLAP reopenings=2 overlap=YES dedupedDraft=YES approvals=1 newOutputsBeforeApproval=0")
+    }
+
+    func testRealStopAfterTransferAndDraftAdvanceBeforeJournalPreservesPartForExplicitApproval() throws {
+        let executable = try builtExecutable()
+        let (root, files, dest) = try makeDraftRestartFixture()
+        let hashes = try files.map(sha256)
+        XCTAssertEqual(try runSubprocess(executable: executable, args: ["--drop-recipe-verify", "draft-kill-on-approval", root.path]), 0)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dest.path), ["file-000-web.jpg"])
+        XCTAssertEqual(try runSubprocess(executable: executable, args: ["--drop-recipe-verify", "draft-inspect", root.path]), 0)
+        let inspected = try readJSONDict(root.appendingPathComponent("draft-inspect.json"))
+        XCTAssertEqual(inspected["recentCount"] as? Int, 1, "process stopped before creating the second journal")
+        XCTAssertEqual(inspected["transferState"] as? String, "reviewable")
+        XCTAssertEqual(inspected["transferPending"] as? Int, 1)
+        XCTAssertEqual(inspected["transferOverlapsDraft"] as? Bool, false)
+        XCTAssertEqual(inspected["pending"] as? Int, 499)
+        XCTAssertEqual(inspected["staged"] as? [String], ["file-001.png"])
+        XCTAssertEqual(inspected["startedBeforeApproval"] as? Int, 0)
+        XCTAssertEqual(inspected["outputsBeforeApproval"] as? [String], ["file-000-web.jpg"])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dest.path), ["file-000-web.jpg"])
+        XCTAssertEqual(try runSubprocess(executable: executable, args: ["--drop-recipe-verify", "draft-approve-transfer", root.path]), 0)
+        let approved = try readJSONDict(root.appendingPathComponent("draft-approve-transfer.json"))
+        XCTAssertEqual(approved["completed"] as? Int, 1)
+        XCTAssertEqual(approved["transferBatchID"] as? String, inspected["transferBatchID"] as? String)
+        XCTAssertEqual(approved["completedBatchID"] as? String, inspected["transferBatchID"] as? String)
+        XCTAssertEqual(approved["transferAfterApproval"] as? String, "absent")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dest.path).sorted(), ["file-000-web.jpg", "file-001-web.jpg"])
+        XCTAssertEqual(try files.map(sha256), hashes)
+        print("DROP_RECIPES_TRANSFER_HANDOFF recoveredPart=1 laterRows=499 outputBeforeApproval=0 duplicateOutputs=0 sourceHashesUnchanged=YES")
+    }
+
+    func testRealStopAfterJournalBeforeFirstIntentUsesJournalNotTransfer() throws {
+        let executable = try builtExecutable()
+        let (root, files, dest) = try makeDraftRestartFixture()
+        let hashes = try files.map(sha256)
+        XCTAssertEqual(try runSubprocess(executable: executable, args: ["--drop-recipe-verify", "draft-kill-after-journal", root.path]), 0)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dest.path), ["file-000-web.jpg"])
+        XCTAssertEqual(try runSubprocess(executable: executable, args: ["--drop-recipe-verify", "draft-inspect", root.path]), 0)
+        let inspected = try readJSONDict(root.appendingPathComponent("draft-inspect.json"))
+        XCTAssertEqual(inspected["transferState"] as? String, "owned")
+        XCTAssertEqual(inspected["openedTransfer"] as? Bool, false)
+        XCTAssertEqual(inspected["interruptedNotAttempted"] as? [String], ["file-001.png"])
+        XCTAssertEqual(inspected["unconfirmed"] as? [String], [])
+        XCTAssertEqual(inspected["staged"] as? [String], files.dropFirst(2).map(\.lastPathComponent))
+        XCTAssertEqual(inspected["outputsBeforeApproval"] as? [String], ["file-000-web.jpg"])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dest.path), ["file-000-web.jpg"])
+        XCTAssertEqual(try files.map(sha256), hashes)
+        print("DROP_RECIPES_TRANSFER_JOURNAL authority=journal notAttempted=1 transferRestaged=NO newOutputs=0")
+    }
+
+    func testRealStopAfterFinalArchiveCommitKeepsTransferOwnedAndDoesNotDuplicateBatch() throws {
+        let executable = try builtExecutable()
+        let (root, files, dest) = try makeDraftRestartFixture()
+        let hashes = try files.map(sha256)
+        XCTAssertEqual(try runSubprocess(executable: executable, args: ["--drop-recipe-verify", "draft-kill-after-handoff", root.path]), 0)
+        let firstOutputs = try FileManager.default.contentsOfDirectory(atPath: dest.path).sorted()
+        XCTAssertEqual(firstOutputs, ["file-000-web.jpg", "file-001-web.jpg"])
+        let outputHashes = try firstOutputs.map { try sha256(dest.appendingPathComponent($0)) }
+        XCTAssertEqual(try runSubprocess(executable: executable, args: ["--drop-recipe-verify", "draft-inspect", root.path]), 0)
+        let inspected = try readJSONDict(root.appendingPathComponent("draft-inspect.json"))
+        XCTAssertEqual(inspected["transferState"] as? String, "owned")
+        XCTAssertEqual(inspected["openedTransfer"] as? Bool, false)
+        XCTAssertEqual(inspected["recentCount"] as? Int, 2)
+        XCTAssertTrue((inspected["completedSucceeded"] as? [String] ?? []).contains("file-001.png"))
+        XCTAssertEqual(inspected["outputsBeforeApproval"] as? [String], firstOutputs)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dest.path).sorted(), firstOutputs)
+        XCTAssertEqual(try firstOutputs.map { try sha256(dest.appendingPathComponent($0)) }, outputHashes)
+        XCTAssertEqual(try files.map(sha256), hashes)
+        print("DROP_RECIPES_TRANSFER_ARCHIVE authority=archive batches=2 duplicateOutputs=0 previousHashesUnchanged=YES")
+    }
+
+    private func makeDraftRestartFixture(count: Int = 501) throws -> (URL, [URL], URL) {
+        let root = try makeFolder()
+        let src = root.appendingPathComponent("SourceA", isDirectory: true)
+        let dest = root.appendingPathComponent("Export", isDirectory: true)
+        for dir in [src, dest] { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
+        let sample = root.appendingPathComponent("sample.png")
+        try writeImage(to: sample, width: 16, height: 16, type: .png, color: .systemGreen)
+        let data = try Data(contentsOf: sample)
+        let files = try (0..<count).map { index in
+            let file = src.appendingPathComponent(String(format: "file-%03d.png", index))
+            try data.write(to: file)
+            return file
+        }
+        try Data("skip".utf8).write(to: src.appendingPathComponent("file-010.txt"))
+        return (root, files, dest)
+    }
+
+    func testFailedTerminalWriteLeavesVerifiedReceiptsRecoverable() async throws {
+        let root = try makeFolder()
+        let destination = root.appendingPathComponent("Export", isDirectory: true)
+        let archive = root.appendingPathComponent("recent-batches.v1.json")
+        let input = root.appendingPathComponent("sample.png")
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        try writeImage(to: input, width: 64, height: 64, type: .png, color: .systemBlue)
+        let history = DropRecipeHistoryStore(fileURL: archive)
+        let store = DropRecipeStore(defaults: TestDefaults.make().defaults)
+        let session = DropRecipeSession(store: store, historyStore: history, pickDestination: { _ in destination }, revealOutputs: { _ in })
+        session.chooseDestination()
+        session.stageFiles([input])
+        let task = try XCTUnwrap(session.startRun(afterPublishBeforeReceipt: { _, _ in
+            // Occupy only the archive path. The active journal can still record the receipt.
+            try? FileManager.default.createDirectory(at: archive, withIntermediateDirectories: false)
+        }))
+        await task.value
+        XCTAssertNotNil(history.runError)
+        XCTAssertEqual(session.phase.finishedSummary?.succeededCount, 1)
+
+        let reopened = DropRecipeHistoryStore(fileURL: archive)
+        await reopened.ensureLoaded()
+        let batch = try XCTUnwrap(reopened.batches.first)
+        XCTAssertEqual(batch.completionState, .interrupted)
+        XCTAssertEqual(batch.succeededCount, 1)
+        XCTAssertEqual(batch.notAttemptedCount, 0)
+        XCTAssertEqual(batch.unconfirmedCount, 0)
+        XCTAssertEqual(DropRecipeHistoryVerification.checkOutputs(for: batch.reports).verifiedURLs.map(\.lastPathComponent),
+                       ["sample-web.jpg"])
     }
 
     // MARK: - 4. Explicit persistence error reporting, zero menu I/O, and same-size UI captures
@@ -305,29 +697,28 @@ final class DropRecipeInterruptedTests: XCTestCase {
         let root = try makeFolder()
         let src = root.appendingPathComponent("Src", isDirectory: true)
         let dest = root.appendingPathComponent("Out", isDirectory: true)
-        let roHistoryDir = root.appendingPathComponent("ReadOnlyHistory", isDirectory: true)
-        let roHistoryFile = roHistoryDir.appendingPathComponent("recent-batches.v1.json")
         try FileManager.default.createDirectory(at: src, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: roHistoryDir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: roHistoryDir.path) }
 
         let img = src.appendingPathComponent("shot.png")
         try writeImage(to: img, width: 1000, height: 600, type: .png, color: .systemTeal)
-
-        // Lock history directory read-only so atomic persistence fails explicitly.
-        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: roHistoryDir.path)
+        let sourceHash = try sha256(img)
 
         let defaults = TestDefaults.make().defaults
         let store = DropRecipeStore(defaults: defaults)
-        let roHistory = DropRecipeHistoryStore(fileURL: roHistoryFile)
-        let session = DropRecipeSession(store: store, historyStore: roHistory, pickDestination: { _ in dest }, revealOutputs: { _ in })
+        let blockedHistory = DropRecipeHistoryStore(fileURL: root.appendingPathComponent("recent-batches.v1.json"))
+        try FileManager.default.createDirectory(at: blockedHistory.storage.journalURL, withIntermediateDirectories: false)
+        let session = DropRecipeSession(store: store, historyStore: blockedHistory, pickDestination: { _ in dest }, revealOutputs: { _ in })
         session.chooseDestination()
         session.stageFiles([img])
 
         let runTask = try XCTUnwrap(session.startRun())
         await runTask.value
-        XCTAssertNotNil(roHistory.persistenceError, "persistence failure must be surfaced explicitly rather than silently promising recovery")
+        XCTAssertEqual(blockedHistory.runError, L10n.f("Batch stopped before the remaining files could run. %@",
+                                                       L10n.s(DropRecipeHistoryStorage.Failure.unreadableJournal.key)))
+        XCTAssertEqual(session.phase.finishedSummary?.notAttemptedCount, 1)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: dest.path).isEmpty)
+        XCTAssertEqual(try sha256(img), sourceHash)
 
         // Now capture same-size (420x520) hosted UI screenshots for Interrupted Recent + Remainder Preview + pt-PT!
         guard let shotDir = ProcessInfo.processInfo.environment["DROPPY_RECIPE_INTERRUPTED_SHOT_DIR"] else { return }
@@ -371,7 +762,8 @@ final class DropRecipeInterruptedTests: XCTestCase {
             wasCancelled: false,
             completionState: .interrupted
         )
-        _ = shotHistory.record(batch)
+        try writeArchive([batch], to: shotHistory.fileURL)
+        await shotHistory.ensureLoaded()
 
         let uiSession = DropRecipeSession(store: uiStore, historyStore: shotHistory, revealOutputs: { _ in })
         let controller = DropRecipesWindowController(store: uiStore, session: uiSession, historyStore: shotHistory, onOpenSettings: {})
@@ -405,10 +797,23 @@ final class DropRecipeInterruptedTests: XCTestCase {
         return executable
     }
 
+    private func writeArchive(_ batches: [DropRecipeBatchRecord], to url: URL) throws {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let data = try encoder.encode(DropRecipeHistoryStorage.Envelope(schemaVersion: 1, batches: batches))
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url)
+    }
+
     private func runSubprocess(executable: URL, args: [String]) throws -> Int32 {
         let proc = Process()
         proc.executableURL = executable
         proc.arguments = args
+        let home = URL(fileURLWithPath: try XCTUnwrap(args.last)).appendingPathComponent("CFHome", isDirectory: true)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        var environment = ProcessInfo.processInfo.environment
+        environment["CFFIXED_USER_HOME"] = home.path
+        proc.environment = environment
         proc.standardOutput = FileHandle.nullDevice
         proc.standardError = FileHandle.nullDevice
         try proc.run()

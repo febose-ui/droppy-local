@@ -77,6 +77,7 @@ struct DropRecipe: Identifiable, Codable, Equatable, Sendable {
         case destinationSymlink
         case destinationNotDirectory
         case destinationNotWritable
+        case destinationIdentityUnverified
 
         var message: String {
             switch self {
@@ -96,6 +97,8 @@ struct DropRecipe: Identifiable, Codable, Equatable, Sendable {
                 L10n.s("The destination folder no longer exists or is not a folder.")
             case .destinationNotWritable:
                 L10n.s("The destination folder is read-only. Choose a writable folder.")
+            case .destinationIdentityUnverified:
+                L10n.s("The original destination folder couldn’t be verified. Choose a destination and restage the files.")
             }
         }
     }
@@ -140,6 +143,11 @@ struct DropRecipe: Identifiable, Codable, Equatable, Sendable {
 // MARK: - Low-level filesystem safety helpers
 
 enum DropRecipeFS {
+    static func matchesDestination(_ url: URL?, expected: String?) -> Bool {
+        guard let url, let expected, FileIdentity.isStable(expected) else { return false }
+        return FileIdentity.matches(expected, url) == true
+    }
+
     private final class ProbeBox: @unchecked Sendable {
         private let lock = NSLock()
         private var handler: (@Sendable (String) -> Void)?
@@ -236,6 +244,11 @@ final class DropRecipeStore: ObservableObject {
         self.defaults = defaults
         load()
     }
+
+    /// The preference domain backing this store. Search-initiated Basket
+    /// publication must use the same domain rather than the real app defaults
+    /// in isolated probes and tests.
+    var defaultsDomain: UserDefaults { defaults }
 
     var selectedRecipe: DropRecipe? {
         guard let selectedID else { return recipes.first }
@@ -343,11 +356,13 @@ struct DropRecipeInput: Identifiable, Equatable, Sendable {
     let id: UUID
     let url: URL
     let capturedIdentity: String?
+    let copyFailed: Bool
 
-    init(id: UUID = UUID(), url: URL, capturedIdentity: String? = nil) {
+    init(id: UUID = UUID(), url: URL, capturedIdentity: String? = nil, copyFailed: Bool = false) {
         self.id = id
         self.url = url.standardizedFileURL
         self.capturedIdentity = capturedIdentity
+        self.copyFailed = copyFailed
     }
 
     static func stage(_ urls: [URL]) -> [DropRecipeInput] {
@@ -359,10 +374,28 @@ struct DropRecipeInput: Identifiable, Equatable, Sendable {
     }
 }
 
+enum DropRecipeSkipReason: String, Codable, CaseIterable, Sendable {
+    case symbolicLink, missing, folder, notRegularFile, unsupportedImage, unverifiedIdentity, changedIdentity, duplicate, copyFailed
+
+    var message: String {
+        switch self {
+        case .symbolicLink: L10n.s("Symbolic links are skipped for safety.")
+        case .missing: L10n.s("File no longer exists.")
+        case .folder: L10n.s("Folders aren’t supported by image recipes.")
+        case .notRegularFile: L10n.s("Only regular PNG and JPEG files are supported.")
+        case .unsupportedImage: L10n.s("Only PNG and JPEG images are supported.")
+        case .unverifiedIdentity: L10n.s("File identity couldn’t be verified.")
+        case .changedIdentity: L10n.s("Input file moved or changed before running.")
+        case .duplicate: L10n.s("This original already appears earlier in the staged list.")
+        case .copyFailed: L10n.s("Basket couldn’t copy this file, so it can’t be verified.")
+        }
+    }
+}
+
 struct DropRecipePlanItem: Identifiable, Equatable, Sendable {
     enum Outcome: Equatable, Sendable {
         case ready(proposedFilename: String, destinationURL: URL, collisionRenamed: Bool)
-        case unsupported(reason: String)
+        case unsupported(reason: DropRecipeSkipReason)
     }
 
     let id: UUID
@@ -382,31 +415,76 @@ struct DropRecipePlanItem: Identifiable, Equatable, Sendable {
 }
 
 struct DropRecipePlan: Equatable, Sendable {
+    struct Part: Equatable, Sendable {
+        let limit: Int
+        let remainingReadyCount: Int
+    }
+
     let recipe: DropRecipe
+    let destinationIdentity: String?
     let validationIssues: [DropRecipe.ValidationIssue]
     let items: [DropRecipePlanItem]
+    let part: Part?
 
     var readyCount: Int { items.filter(\.isReady).count }
     var collisionCount: Int { items.filter(\.isCollisionRenamed).count }
     var unsupportedCount: Int { items.count - readyCount }
-    var canRun: Bool { validationIssues.isEmpty && readyCount > 0 }
+    var readyOverflowCount: Int { max(0, readyCount - DropRecipeHistoryStore.maxReportsPerBatch) }
+    var canRun: Bool {
+        validationIssues.isEmpty && (1...DropRecipeHistoryStore.maxReportsPerBatch).contains(readyCount)
+    }
+
+    var skipsToSummarize: [DropRecipeSkipReason: Int] {
+        guard items.count > DropRecipeHistoryStore.maxReportsPerBatch else { return [:] }
+        return items.reduce(into: [:]) { counts, item in
+            if case .unsupported(let reason) = item.outcome {
+                counts[reason, default: 0] += 1
+            }
+        }
+    }
 }
 
 enum DropRecipePlanner {
     private static let supportedExtensions: Set<String> = ["png", "jpg", "jpeg"]
 
     /// Builds a deterministic dry-run preview without modifying any files.
-    static func plan(recipe: DropRecipe, inputs: [DropRecipeInput]) -> DropRecipePlan {
-        let issues = recipe.validationIssues()
+    static func plan(
+        recipe: DropRecipe,
+        inputs: [DropRecipeInput],
+        expectedDestinationIdentity: String? = nil,
+        partLimit: Int? = nil,
+        verifyInputs: Bool = false
+    ) -> DropRecipePlan {
+        var issues = recipe.validationIssues()
         let destDir = recipe.destinationURL
+        let identity = expectedDestinationIdentity ?? (issues.isEmpty ? destDir.flatMap(FileIdentity.current) : nil)
+        if issues.isEmpty, let expectedDestinationIdentity, let destDir,
+           FileIdentity.matches(expectedDestinationIdentity, destDir) != true {
+            issues.append(.destinationIdentityUnverified)
+        }
+        if issues.isEmpty, partLimit != nil, identity.map(FileIdentity.isStable) != true {
+            issues.append(.destinationIdentityUnverified)
+        }
         let ext = recipe.outputFormat.fileExtension
         var reservedLower = Set<String>()
+        var seenIdentities = Set<String>()
+        var selected = 0
+        var deferred = 0
 
-        let planned: [DropRecipePlanItem] = inputs.map { input in
+        let planned: [DropRecipePlanItem] = inputs.compactMap { input in
+            guard partLimit == nil || !Task.isCancelled else { return nil }
             let name = input.url.lastPathComponent
-            if let reason = unsupportedReason(for: input) {
+            if let reason = unsupportedReason(for: input, verifyIdentity: partLimit != nil || verifyInputs) {
                 return DropRecipePlanItem(id: input.id, input: input, sourceName: name, outcome: .unsupported(reason: reason))
             }
+            if (partLimit != nil || verifyInputs), let identity = input.capturedIdentity, !seenIdentities.insert(identity).inserted {
+                return DropRecipePlanItem(id: input.id, input: input, sourceName: name, outcome: .unsupported(reason: .duplicate))
+            }
+            if let partLimit, selected >= partLimit {
+                deferred += 1
+                return nil
+            }
+            selected += 1
             let stem = outputStem(for: input.url, suffix: recipe.suffix)
             let allocation = allocateFilename(stem: stem, ext: ext, in: destDir, reservedLower: &reservedLower)
             let targetURL = (destDir ?? input.url.deletingLastPathComponent()).appendingPathComponent(allocation.filename)
@@ -418,7 +496,8 @@ enum DropRecipePlanner {
             )
         }
 
-        return DropRecipePlan(recipe: recipe, validationIssues: issues, items: planned)
+        return DropRecipePlan(recipe: recipe, destinationIdentity: identity, validationIssues: issues, items: planned,
+                              part: partLimit.map { .init(limit: min($0, max(1, selected + deferred)), remainingReadyCount: deferred) })
     }
 
     static func outputStem(for url: URL, suffix: String) -> String {
@@ -437,8 +516,8 @@ enum DropRecipePlanner {
         while true {
             let candidate = number == 1 ? "\(stem).\(ext)" : "\(stem)-\(number).\(ext)"
             let lower = candidate.lowercased()
-            let existsOnDisk = directory.map { DropRecipeFS.entryExists(path: $0.appendingPathComponent(candidate).path) } ?? false
-            if !reservedLower.contains(lower) && !existsOnDisk {
+            if !reservedLower.contains(lower),
+               directory.map({ DropRecipeFS.entryExists(path: $0.appendingPathComponent(candidate).path) }) != true {
                 reservedLower.insert(lower)
                 return (candidate, number > 1)
             }
@@ -446,28 +525,33 @@ enum DropRecipePlanner {
         }
     }
 
-    static func unsupportedReason(for input: DropRecipeInput) -> String? {
+    static func unsupportedReason(for input: DropRecipeInput, verifyIdentity: Bool = false) -> DropRecipeSkipReason? {
+        if input.copyFailed { return .copyFailed }
         let path = input.url.path
         if DropRecipeFS.isSymbolicLink(path: path) {
-            return L10n.s("Symbolic links are skipped for safety.")
+            return .symbolicLink
         }
         var st = stat()
         guard lstat(path, &st) == 0 else {
-            return L10n.s("File no longer exists.")
+            return .missing
         }
         let kind = st.st_mode & S_IFMT
         if kind == S_IFDIR {
-            return L10n.s("Folders aren’t supported by image recipes.")
+            return .folder
         }
         if kind != S_IFREG {
-            return L10n.s("Only regular PNG and JPEG files are supported.")
+            return .notRegularFile
         }
         let ext = input.url.pathExtension.lowercased()
         guard supportedExtensions.contains(ext) else {
-            return L10n.s("Only PNG and JPEG images are supported.")
+            return .unsupportedImage
         }
-        guard input.capturedIdentity != nil else {
-            return L10n.s("File identity couldn’t be verified.")
+        guard let identity = input.capturedIdentity else {
+            return .unverifiedIdentity
+        }
+        if verifyIdentity, !FileIdentity.isStable(identity) { return .unverifiedIdentity }
+        if verifyIdentity, FileIdentity.matches(identity, input.url) != true {
+            return .changedIdentity
         }
         return nil
     }
@@ -500,6 +584,11 @@ struct DropRecipeItemReport: Identifiable, Codable, Equatable, Sendable {
         /// publish-before-receipt boundary). Never claimed as succeeded or failed,
         /// and never implicitly re-run.
         case unconfirmed
+
+        var isSkipped: Bool {
+            if case .skipped = self { return true }
+            return false
+        }
 
         private enum CodingKeys: String, CodingKey {
             case kind, outputPath, width, height, reason
@@ -615,9 +704,19 @@ struct DropRecipeSummary: Identifiable, Codable, Equatable, Sendable {
     /// Immutable recipe snapshot executed for this batch.
     let recipeSnapshot: DropRecipe?
     let destinationURL: URL?
+    let destinationIdentity: String?
     let reports: [DropRecipeItemReport]
     let wasCancelled: Bool
     let finishedAt: Date
+    let unapprovedReadyCount: Int?
+    /// Archive id of the first batch of the approved multipart job this run
+    /// continues, carried from the durable part handoff. Nil for standalone
+    /// runs and first parts.
+    let jobID: UUID?
+    /// Approved position within the job carried from the durable part handoff
+    /// (root implicitly 1, continuations 2, 3, …); nil for roots and for
+    /// continuations approved before the index existed.
+    let jobPartIndex: Int?
 
     init(
         id: UUID = UUID(),
@@ -625,18 +724,26 @@ struct DropRecipeSummary: Identifiable, Codable, Equatable, Sendable {
         recipeName: String,
         recipeSnapshot: DropRecipe? = nil,
         destinationURL: URL?,
+        destinationIdentity: String? = nil,
         reports: [DropRecipeItemReport],
         wasCancelled: Bool,
-        finishedAt: Date = Date()
+        finishedAt: Date = Date(),
+        unapprovedReadyCount: Int? = nil,
+        jobID: UUID? = nil,
+        jobPartIndex: Int? = nil
     ) {
         self.id = id
         self.recipeID = recipeID ?? recipeSnapshot?.id
         self.recipeName = recipeName
         self.recipeSnapshot = recipeSnapshot
         self.destinationURL = destinationURL
+        self.destinationIdentity = destinationIdentity
         self.reports = reports
         self.wasCancelled = wasCancelled
         self.finishedAt = finishedAt
+        self.unapprovedReadyCount = unapprovedReadyCount
+        self.jobID = jobID
+        self.jobPartIndex = jobPartIndex
     }
 
     var succeededURLs: [URL] {
@@ -655,26 +762,34 @@ struct DropRecipeSummary: Identifiable, Codable, Equatable, Sendable {
     var cancelledCount: Int {
         reports.filter { if case .cancelled = $0.status { return true }; return false }.count
     }
+    var notAttemptedCount: Int {
+        reports.filter { $0.status == .notAttempted }.count
+    }
+    var unconfirmedCount: Int {
+        reports.filter { $0.status == .unconfirmed }.count
+    }
 }
 
 enum DropRecipeRunner {
     struct JournalHooks: Sendable {
         let batchID: UUID
         let storage: DropRecipeHistoryStorage
-        let onCheckpoint: (@Sendable ([DropRecipeBatchRecord], DropRecipeHistoryStorage.SaveResult) -> Void)?
+        let onHistoryChange: (@MainActor @Sendable (DropRecipeHistoryStorage.Mutation, Bool) -> Void)?
         let afterPublishBeforeReceipt: (@Sendable (DropRecipePlanItem, URL) async -> Void)?
-
-        init(
-            batchID: UUID = UUID(),
-            storage: DropRecipeHistoryStorage,
-            onCheckpoint: (@Sendable ([DropRecipeBatchRecord], DropRecipeHistoryStorage.SaveResult) -> Void)? = nil,
-            afterPublishBeforeReceipt: (@Sendable (DropRecipePlanItem, URL) async -> Void)? = nil
-        ) {
-            self.batchID = batchID
-            self.storage = storage
-            self.onCheckpoint = onCheckpoint
-            self.afterPublishBeforeReceipt = afterPublishBeforeReceipt
-        }
+        let afterArchiveCommit: (@Sendable () -> Void)?
+        let draft: DropRecipeDraft?
+        let transfer: DropRecipePartTransfer?
+        let replacingTransfer: DropRecipePartTransfer?
+        /// Approved multipart job root this run continues; persisted on the
+        /// journaled and archived batch records so later parts stay linked.
+        let jobID: UUID?
+        /// Approved position within that job, persisted alongside `jobID` so
+        /// same-second continuations keep their true approval order.
+        let jobPartIndex: Int?
+        let beforeTransferWrite: (@Sendable () -> Void)?
+        let afterTransferWrite: (@Sendable () -> Void)?
+        let afterDraftAdvance: (@Sendable () -> Void)?
+        let afterJournalBegin: (@Sendable () -> Void)?
     }
 
     /// Runs a validated dry-run plan serially on a single bounded background
@@ -695,150 +810,105 @@ enum DropRecipeRunner {
         beforeEachItem: (@Sendable (DropRecipePlanItem) async -> Void)? = nil
     ) async -> DropRecipeSummary {
         let batchID = journal?.batchID ?? UUID()
-        let historyStorage = journal?.storage
-        let onCheckpoint = journal?.onCheckpoint
-        let afterPublishBeforeReceipt = journal?.afterPublishBeforeReceipt
         let recipe = plan.recipe
-        func persist(_ currentReports: [DropRecipeItemReport], state: DropRecipeBatchRecord.CompletionState, wasCancelled: Bool) {
-            guard let historyStorage else { return }
-            let record = DropRecipeBatchRecord(
-                id: batchID,
-                finishedAt: Date(),
-                recipe: recipe,
-                reports: currentReports,
-                wasCancelled: wasCancelled,
-                completionState: state
-            )
-            let outcome = historyStorage.upsert(record)
-            onCheckpoint?(outcome.batches, outcome.result)
-        }
-
-        let issues = recipe.validationIssues()
-        guard issues.isEmpty, let destDir = recipe.destinationURL else {
-            let reason = issues.first?.message ?? L10n.s("Recipe configuration is not valid.")
-            let reports = plan.items.map {
-                DropRecipeItemReport(
-                    id: $0.id,
-                    sourceURL: $0.input.url,
-                    sourceName: $0.sourceName,
-                    sourceIdentity: $0.input.capturedIdentity,
-                    status: .failed(reason: reason)
-                )
-            }
-            persist(reports, state: .completed, wasCancelled: false)
-            return DropRecipeSummary(
-                id: batchID,
-                recipeID: recipe.id,
-                recipeName: recipe.name,
-                recipeSnapshot: recipe,
-                destinationURL: recipe.destinationURL,
-                reports: reports,
-                wasCancelled: false
-            )
-        }
-
+        let destDir = recipe.destinationURL
         let total = plan.items.count
-        var reports: [DropRecipeItemReport] = plan.items.map { item in
-            switch item.outcome {
-            case .unsupported(let reason):
-                return DropRecipeItemReport(
-                    id: item.id,
-                    sourceURL: item.input.url,
-                    sourceName: item.sourceName,
-                    sourceIdentity: item.input.capturedIdentity,
-                    status: .skipped(reason: reason)
-                )
-            case .ready:
-                return DropRecipeItemReport(
-                    id: item.id,
-                    sourceURL: item.input.url,
-                    sourceName: item.sourceName,
-                    sourceIdentity: item.input.capturedIdentity,
-                    status: .notAttempted
-                )
-            }
+        let skipsToSummarize = journal == nil ? [:] : plan.skipsToSummarize
+        var reports = plan.items.map { item in
+            if case .unsupported(let reason) = item.outcome { return report(for: item, status: .skipped(reason: reason.message)) }
+            return report(for: item, status: .notAttempted)
         }
         var wasCancelled = false
-
-        // Initial durable checkpoint before any item begins.
-        persist(reports, state: .inProgress, wasCancelled: false)
-
-        for (index, item) in plan.items.enumerated() {
-            if Task.isCancelled {
-                wasCancelled = true
-                reports[index] = DropRecipeItemReport(
-                    id: item.id,
-                    sourceURL: item.input.url,
-                    sourceName: item.sourceName,
-                    sourceIdentity: item.input.capturedIdentity,
-                    status: .cancelled
-                )
-                continue
-            }
-
-            progress?(DropRecipeRunProgress(completed: index, total: total, currentFilename: item.sourceName))
-            if let beforeEachItem {
-                await beforeEachItem(item)
-            }
-            if Task.isCancelled {
-                wasCancelled = true
-                reports[index] = DropRecipeItemReport(
-                    id: item.id,
-                    sourceURL: item.input.url,
-                    sourceName: item.sourceName,
-                    sourceIdentity: item.input.capturedIdentity,
-                    status: .cancelled
-                )
-                continue
-            }
-
-            switch item.outcome {
-            case .unsupported(let reason):
-                reports[index] = DropRecipeItemReport(
-                    id: item.id,
-                    sourceURL: item.input.url,
-                    sourceName: item.sourceName,
-                    sourceIdentity: item.input.capturedIdentity,
-                    status: .skipped(reason: reason)
-                )
-            case .ready:
-                // Write-ahead intent BEFORE rendering or publishing an output file.
-                reports[index] = DropRecipeItemReport(
-                    id: item.id,
-                    sourceURL: item.input.url,
-                    sourceName: item.sourceName,
-                    sourceIdentity: item.input.capturedIdentity,
-                    status: .inProgress
-                )
-                persist(reports, state: .inProgress, wasCancelled: false)
-
-                let report = processOne(item: item, recipe: recipe, destDir: destDir)
-                if case .succeeded(let publishedURL, _, _) = report.status, let afterPublishBeforeReceipt {
-                    await afterPublishBeforeReceipt(item, publishedURL)
-                }
-                if case .cancelled = report.status { wasCancelled = true }
-                reports[index] = report
-                // Durable outcome receipt written AFTER publish (with outputIdentity).
-                persist(reports, state: .inProgress, wasCancelled: false)
-            }
-            progress?(DropRecipeRunProgress(completed: index + 1, total: total, currentFilename: item.sourceName))
+        func summary() -> DropRecipeSummary {
+            DropRecipeSummary(id: batchID, recipeName: recipe.name, recipeSnapshot: recipe,
+                              destinationURL: destDir, destinationIdentity: plan.destinationIdentity,
+                              reports: reports, wasCancelled: wasCancelled, unapprovedReadyCount: plan.part?.remainingReadyCount,
+                              jobID: journal?.jobID, jobPartIndex: journal?.jobPartIndex)
         }
 
-        let finalState: DropRecipeBatchRecord.CompletionState = wasCancelled ? .cancelled : .completed
-        persist(reports, state: finalState, wasCancelled: wasCancelled)
+        do {
+            if let journal {
+                let initial = DropRecipeBatchRecord(
+                    id: batchID, recipe: recipe, reports: reports, wasCancelled: false, completionState: .inProgress,
+                    destinationIdentity: plan.destinationIdentity, inputCount: total,
+                    unapprovedReadyCount: plan.part?.remainingReadyCount, jobID: journal.jobID,
+                    jobPartIndex: journal.jobPartIndex
+                )
+                try await journal.storage.begin(initial.summarizingSkips(skipsToSummarize), draft: journal.draft,
+                                                transfer: journal.transfer, replacingTransfer: journal.replacingTransfer,
+                                                reviewedIDs: Set(plan.items.map(\.id)),
+                                                beforeTransferWrite: journal.beforeTransferWrite,
+                                                afterTransferWrite: journal.afterTransferWrite,
+                                                afterDraftAdvance: journal.afterDraftAdvance)
+                journal.afterJournalBegin?()
+            }
+            let issues = recipe.validationIssues()
+            if let destDir, issues.isEmpty {
+                for (index, item) in plan.items.enumerated() {
+                    if !Task.isCancelled {
+                        progress?(DropRecipeRunProgress(completed: index, total: total, currentFilename: item.sourceName))
+                        await beforeEachItem?(item)
+                    }
+                    if Task.isCancelled {
+                        if item.isReady {
+                            wasCancelled = true
+                            reports[index] = report(for: item, status: .cancelled)
+                        }
+                        continue
+                    }
+                    if item.isReady {
+                        try await journal?.storage.checkpoint(batchID: batchID, itemID: item.id, status: .inProgress)
+                        let result = processOne(item: item, recipe: recipe, destDir: destDir,
+                                                destinationIdentity: plan.destinationIdentity,
+                                                requireReviewedName: plan.part != nil)
+                        if case .succeeded(let publishedURL, _, _) = result.status {
+                            await journal?.afterPublishBeforeReceipt?(item, publishedURL)
+                        }
+                        if case .cancelled = result.status { wasCancelled = true }
+                        do {
+                            try await journal?.storage.checkpoint(batchID: batchID, itemID: item.id, status: result.status,
+                                                                  outputIdentity: result.outputIdentity)
+                            reports[index] = result
+                        } catch {
+                            // Keep published bytes, but don't claim success without a receipt.
+                            reports[index] = report(for: item, status: .unconfirmed)
+                            throw error
+                        }
+                    }
+                    progress?(DropRecipeRunProgress(completed: index + 1, total: total, currentFilename: item.sourceName))
+                }
+            } else {
+                let reason = issues.first?.message ?? L10n.s("Recipe configuration is not valid.")
+                for (index, item) in plan.items.enumerated() where item.isReady {
+                    reports[index] = report(for: item, status: .failed(reason: reason))
+                }
+            }
+        } catch {
+            if let journal {
+                let snapshot = await journal.storage.abandon(batchID: batchID)
+                let errorKey = (error as? DropRecipeDraftError)?.messageKey
+                    ?? (error as? DropRecipeHistoryStorage.Failure ?? .write).key
+                await journal.onHistoryChange?(.init(snapshot: snapshot, errorKey: errorKey), true)
+            }
+            return summary()
+        }
 
-        return DropRecipeSummary(
-            id: batchID,
-            recipeID: recipe.id,
-            recipeName: recipe.name,
-            recipeSnapshot: recipe,
-            destinationURL: destDir,
-            reports: reports,
-            wasCancelled: wasCancelled
-        )
+        let final = summary()
+        if let journal, let batch = DropRecipeBatchRecord(summary: final) {
+            let outcome = await journal.storage.finish(batch.summarizingSkips(skipsToSummarize),
+                                                       afterArchiveCommit: journal.afterArchiveCommit)
+            await journal.onHistoryChange?(outcome, false)
+        }
+        return final
     }
 
-    private static func processOne(item: DropRecipePlanItem, recipe: DropRecipe, destDir: URL) -> DropRecipeItemReport {
+    private static func report(for item: DropRecipePlanItem, status: DropRecipeItemReport.Status) -> DropRecipeItemReport {
+        DropRecipeItemReport(id: item.id, sourceURL: item.input.url, sourceName: item.sourceName,
+                             sourceIdentity: item.input.capturedIdentity, status: status)
+    }
+
+    private static func processOne(item: DropRecipePlanItem, recipe: DropRecipe, destDir: URL,
+                                   destinationIdentity: String?, requireReviewedName: Bool) -> DropRecipeItemReport {
         let sourceIdentity = item.input.capturedIdentity
         if Task.isCancelled {
             return DropRecipeItemReport(id: item.id, sourceURL: item.input.url, sourceName: item.sourceName, sourceIdentity: sourceIdentity, status: .cancelled)
@@ -847,6 +917,9 @@ enum DropRecipeRunner {
         // Revalidate destination right before writing.
         if let destIssue = DropRecipeFS.validateDestination(path: destDir.path) {
             return DropRecipeItemReport(id: item.id, sourceURL: item.input.url, sourceName: item.sourceName, sourceIdentity: sourceIdentity, status: .failed(reason: destIssue.message))
+        }
+        if let destinationIdentity, FileIdentity.matches(destinationIdentity, destDir) != true {
+            return report(for: item, status: .failed(reason: DropRecipe.ValidationIssue.destinationIdentityUnverified.message))
         }
 
         // Revalidate input symlink & captured FileIdentity at point of use.
@@ -885,16 +958,33 @@ enum DropRecipeRunner {
         if Task.isCancelled {
             return DropRecipeItemReport(id: item.id, sourceURL: sourceURL, sourceName: item.sourceName, sourceIdentity: sourceIdentity, status: .cancelled)
         }
-
-        // Atomic never-overwrite placement via POSIX link(2) (fails atomically with
-        // EEXIST if any file, folder, or symlink occupies the candidate path).
-        let stem = DropRecipePlanner.outputStem(for: sourceURL, suffix: recipe.suffix)
-        guard let finalURL = placeAtomically(tempURL: tempURL, in: destDir, stem: stem, ext: ext) else {
-            return DropRecipeItemReport(id: item.id, sourceURL: sourceURL, sourceName: item.sourceName, sourceIdentity: sourceIdentity,
-                                        status: .failed(reason: L10n.s("Couldn’t write output to the destination folder.")))
+        if let destinationIdentity, FileIdentity.matches(destinationIdentity, destDir) != true {
+            return report(for: item, status: .failed(reason: DropRecipe.ValidationIssue.destinationIdentityUnverified.message))
         }
 
-        let outputIdentity = FileIdentity.current(for: finalURL)
+        guard !DropRecipeFS.isSymbolicLink(path: sourceURL.path), FileIdentity.matches(expectedID, sourceURL) == true else {
+            return report(for: item, status: .failed(reason: L10n.s("Input file moved or changed before running.")))
+        }
+
+        let reviewedURL: URL?
+        if requireReviewedName, case .ready(_, let url, _) = item.outcome {
+            reviewedURL = url
+        } else {
+            reviewedURL = nil
+        }
+        // An approved part must not silently publish under a different name.
+        let stem = DropRecipePlanner.outputStem(for: sourceURL, suffix: recipe.suffix)
+        let outputIdentity = FileIdentity.current(for: tempURL)
+        if requireReviewedName, outputIdentity.map(FileIdentity.isStable) != true {
+            return report(for: item, status: .failed(reason: DropRecipeSkipReason.unverifiedIdentity.message))
+        }
+        guard let finalURL = placeAtomically(tempURL: tempURL, in: destDir, stem: stem, ext: ext, reviewedURL: reviewedURL) else {
+            let reason = reviewedURL.map { DropRecipeFS.entryExists(path: $0.path) } == true
+                ? L10n.s("The reviewed output name is now occupied. Preview Retry Failed to check new names.")
+                : L10n.s("Couldn’t write output to the destination folder.")
+            return report(for: item, status: .failed(reason: reason))
+        }
+
         return DropRecipeItemReport(
             id: item.id,
             sourceURL: sourceURL,
@@ -905,10 +995,10 @@ enum DropRecipeRunner {
         )
     }
 
-    private static func placeAtomically(tempURL: URL, in destDir: URL, stem: String, ext: String) -> URL? {
-        for number in 1...10_000 {
+    private static func placeAtomically(tempURL: URL, in destDir: URL, stem: String, ext: String, reviewedURL: URL?) -> URL? {
+        for number in 1...(reviewedURL == nil ? 10_000 : 1) {
             let filename = number == 1 ? "\(stem).\(ext)" : "\(stem)-\(number).\(ext)"
-            let candidate = destDir.appendingPathComponent(filename)
+            let candidate = reviewedURL ?? destDir.appendingPathComponent(filename)
             if link(tempURL.path, candidate.path) == 0 {
                 return candidate
             }

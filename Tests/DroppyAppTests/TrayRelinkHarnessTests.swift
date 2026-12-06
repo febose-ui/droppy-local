@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import XCTest
 @testable import DroppyApp
 
@@ -289,6 +290,8 @@ final class TrayRelinkHarnessTests: XCTestCase {
         XCTAssertEqual(TrayShare.share(item: rendered, in: store, anchor: anchor, present: capture),
                        .blocked(.removed))
         XCTAssertEqual(presented.count, 2)
+        XCTAssertFalse(TrayShare.canShowFeedback(on: anchor, for: rendered, in: store),
+                       "a removed row cannot show feedback even before its view unmounts")
     }
 
     /// The menu opens while the pinned file is healthy; Finder then moves it
@@ -333,7 +336,8 @@ final class TrayRelinkHarnessTests: XCTestCase {
         XCTAssertEqual(outcome, .blocked(.missing(canRelink: true)))
         XCTAssertEqual(outcome.feedback?.detail, L10n.s("This file is missing. Choose Locate File… from the menu."))
         XCTAssertEqual(outcome.feedback?.short, L10n.s("Locate"), "the tile line names the recovery")
-        XCTAssertTrue(TrayShare.canShowFeedback(on: anchor), "the tile is on screen, so feedback shows")
+        XCTAssertTrue(TrayShare.canShowFeedback(on: anchor, for: menuSnapshot, in: store),
+                      "the tile is on screen, so feedback shows")
         XCTAssertTrue(presented.isEmpty)
         XCTAssertEqual(store.items, before, "share never touches the row")
         XCTAssertEqual(store.items.first { $0.id == pinnedID }?.pinned, true, "the pin stays")
@@ -361,17 +365,20 @@ final class TrayRelinkHarnessTests: XCTestCase {
                        .blocked(.anchorUnavailable))
         XCTAssertEqual(TrayShare.share(item: menuSnapshot, in: store, anchor: nil, present: capture),
                        .blocked(.anchorUnavailable), "the weak anchor box already emptied")
-        XCTAssertFalse(TrayShare.canShowFeedback(on: detached), "no visible surface for feedback")
+        XCTAssertFalse(TrayShare.canShowFeedback(on: detached, for: menuSnapshot, in: store),
+                       "no visible surface for feedback")
 
         // Another row's surface, on screen: never borrowed.
         XCTAssertEqual(TrayShare.share(item: menuSnapshot, in: store, anchor: looseAnchor, present: capture),
                        .blocked(.anchorUnavailable))
+        XCTAssertFalse(TrayShare.canShowFeedback(on: looseAnchor, for: menuSnapshot, in: store),
+                       "another row cannot show this row's notice")
 
         // The tile's window was hidden (island collapsed) after the menu opened.
         window.orderOut(nil)
         XCTAssertEqual(TrayShare.share(item: menuSnapshot, in: store, anchor: anchor, present: capture),
                        .blocked(.anchorUnavailable))
-        XCTAssertFalse(TrayShare.canShowFeedback(on: anchor))
+        XCTAssertFalse(TrayShare.canShowFeedback(on: anchor, for: menuSnapshot, in: store))
         window.orderFrontRegardless()
 
         // Removed from its window (tile unmounted).
@@ -391,6 +398,93 @@ final class TrayRelinkHarnessTests: XCTestCase {
         XCTAssertEqual(store.items.first { $0.id == pinnedID }?.pinned, true)
     }
 
+    func testShareRejectsUnownedAndScrolledOutAnchors() throws {
+        let (root, copies) = try makeFolders()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("share.txt")
+        try Data("disposable".utf8).write(to: file)
+        let store = makeStore(copies, "DroppyHarnessAnchor")
+        store.add([file])
+        let item = try XCTUnwrap(store.items.first)
+        let (window, anchor) = offscreenAnchor(for: item.id)
+        defer { window.close() }
+        let content = try XCTUnwrap(window.contentView)
+        var presented: [URL] = []
+        let capture: (URL, NSView) -> Void = { url, _ in presented.append(url) }
+
+        let unrelated = NSView(frame: anchor.frame)
+        content.addSubview(unrelated)
+        XCTAssertEqual(TrayShare.share(item: item, in: store, anchor: unrelated, present: capture),
+                       .blocked(.anchorUnavailable), "a visible view without this row's identity is not an anchor")
+        XCTAssertFalse(TrayShare.canShowFeedback(on: unrelated, for: item, in: store))
+
+        let scroll = NSScrollView(frame: content.bounds)
+        let document = NSView(frame: NSRect(x: 0, y: 0, width: 80, height: 240))
+        scroll.documentView = document
+        content.addSubview(scroll)
+        anchor.removeFromSuperview()
+        anchor.frame.origin.y = 160
+        document.addSubview(anchor)
+        scroll.layoutSubtreeIfNeeded()
+        scroll.contentView.scroll(to: .zero)
+        scroll.reflectScrolledClipView(scroll.contentView)
+
+        XCTAssertTrue(anchor.window === window, "the tile is still mounted")
+        XCTAssertFalse(scroll.documentVisibleRect.intersects(anchor.frame),
+                       "\(anchor.frame) should be outside the scroll viewport \(scroll.documentVisibleRect)")
+        XCTAssertEqual(TrayShare.share(item: item, in: store, anchor: anchor, present: capture),
+                       .blocked(.anchorUnavailable))
+        XCTAssertFalse(TrayShare.canShowFeedback(on: anchor, for: item, in: store))
+        XCTAssertTrue(presented.isEmpty)
+
+        scroll.contentView.scroll(to: anchor.frame.origin)
+        scroll.reflectScrolledClipView(scroll.contentView)
+        XCTAssertTrue(TrayShare.canShowFeedback(on: anchor, for: item, in: store))
+        XCTAssertEqual(TrayShare.share(item: item, in: store, anchor: anchor, present: capture), .presented)
+        XCTAssertEqual(presented.map(\.path), [file.path])
+    }
+
+    func testShareRejectsAnAnchorDetachedDuringMoveRecovery() throws {
+        let (root, copies) = try makeFolders()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let original = root.appendingPathComponent("before.txt")
+        let renamed = root.appendingPathComponent("after.txt")
+        let bytes = Data("disposable original".utf8)
+        try bytes.write(to: original)
+        let store = makeStore(copies, "DroppyHarnessAnchorRecovery", followsMoves: false)
+        store.add([original])
+        let id = try XCTUnwrap(store.items.first?.id)
+        store.togglePin(id: id)
+        let snapshot = try XCTUnwrap(store.items.first)
+        let (window, anchor) = offscreenAnchor(for: id)
+        defer { window.close() }
+        let content = try XCTUnwrap(window.contentView)
+        var presented: [URL] = []
+        let capture: (URL, NSView) -> Void = { url, _ in presented.append(url) }
+
+        // Move recovery publishes a new row. Simulate its tile unmounting as
+        // that update arrives, after the first check but before presentation.
+        let observation = store.$items.sink { items in
+            if items.contains(where: { $0.id == id && $0.path == renamed.path }) {
+                anchor.removeFromSuperview()
+            }
+        }
+        try FileManager.default.moveItem(at: original, to: renamed)
+        XCTAssertEqual(TrayShare.share(item: snapshot, in: store, anchor: anchor, present: capture),
+                       .blocked(.anchorUnavailable))
+        XCTAssertNil(anchor.window)
+        XCTAssertFalse(TrayShare.canShowFeedback(on: anchor, for: snapshot, in: store))
+        XCTAssertTrue(presented.isEmpty)
+        XCTAssertEqual(store.items.first?.path, renamed.path, "the move was recovered")
+        XCTAssertEqual(store.items.first?.pinned, true)
+
+        observation.cancel()
+        content.addSubview(anchor)
+        XCTAssertEqual(TrayShare.share(item: snapshot, in: store, anchor: anchor, present: capture), .presented)
+        XCTAssertEqual(presented.map(\.path), [renamed.path])
+        XCTAssertEqual(try Data(contentsOf: try XCTUnwrap(presented.last)), bytes)
+    }
+
     /// Opt-in smoke for the real `NSSharingServicePicker`: shows it from an
     /// invisible off-screen window, waits until AppKit asks for services
     /// (the picker opened), then closes it. Nothing is shared. Run with:
@@ -401,6 +495,7 @@ final class TrayRelinkHarnessTests: XCTestCase {
             throw XCTSkip("native share picker smoke; set DROPPY_LIVE_SHARE=1")
         }
         let (root, copies) = try makeFolders()
+        defer { try? FileManager.default.removeItem(at: root) }
         let file = root.appendingPathComponent("smoke.txt")
         try Data("smoke".utf8).write(to: file)
         let store = makeStore(copies, "DroppyHarnessSmoke")
@@ -411,16 +506,21 @@ final class TrayRelinkHarnessTests: XCTestCase {
 
         final class Probe: NSObject, NSSharingServicePickerDelegate {
             var asked = false
+            var choseService = false
             func sharingServicePicker(_ picker: NSSharingServicePicker, sharingServicesForItems items: [Any],
                                       proposedSharingServices proposed: [NSSharingService]) -> [NSSharingService] {
                 asked = true
                 return proposed
             }
-            func sharingServicePicker(_ picker: NSSharingServicePicker, didChoose service: NSSharingService?) {}
+            func sharingServicePicker(_ picker: NSSharingServicePicker, didChoose service: NSSharingService?) {
+                if service != nil { choseService = true }
+            }
         }
         let probe = Probe()
         var picker: NSSharingServicePicker?
+        var presentations = 0
         let outcome = TrayShare.share(item: item, in: store, anchor: anchor) { url, view in
+            presentations += 1
             let p = NSSharingServicePicker(items: [url])
             p.delegate = probe
             picker = p
@@ -431,8 +531,10 @@ final class TrayRelinkHarnessTests: XCTestCase {
         XCTAssertEqual(outcome, .presented)
         RunLoop.main.run(until: Date().addingTimeInterval(2))
         picker?.close()
-        print("live share smoke: picker asked for services = \(probe.asked)")
+        print("live share smoke: presentations = \(presentations), asked for services = \(probe.asked), chose service = \(probe.choseService)")
+        XCTAssertEqual(presentations, 1)
         XCTAssertTrue(probe.asked, "the native picker opened")
+        XCTAssertFalse(probe.choseService, "the probe only opens and dismisses the picker")
     }
 
     /// Share is blocked because the pinned file moved (an entry from before

@@ -17,11 +17,13 @@ struct TrayFileTile: View {
     /// The tile's drag surface, captured once so the share picker can
     /// anchor to it.
     @State private var sourceBox = TrayDragSource.SourceViewBox()
+    var reviewInRecipes: (() -> Void)? = nil
 
     /// `notice` seeds the message line, for offscreen renders only.
-    init(item: ShelfTrayStore.Item, tray: ShelfTrayStore, notice: TrayTileNotice? = nil) {
+    init(item: ShelfTrayStore.Item, tray: ShelfTrayStore, notice: TrayTileNotice? = nil, reviewInRecipes: (() -> Void)? = nil) {
         self.item = item
         self.tray = tray
+        self.reviewInRecipes = reviewInRecipes
         _notice = State(initialValue: notice)
     }
 
@@ -150,7 +152,10 @@ struct TrayFileTile: View {
                       let folder = tray.folders.first(where: { $0.id == folderID }) {
                 Button(L10n.s("Keep folder")) { tray.togglePinnedFolder(folder.path) }
             }
-            Divider()
+            if let reviewInRecipes {
+                Button(L10n.s("Review in Drop Recipes")) { reviewInRecipes() }
+                Divider()
+            }
             Button(L10n.s("Quick Look")) { perform(.quickLook) }
                 .disabled(gone)
             Button {
@@ -204,7 +209,7 @@ struct TrayFileTile: View {
     private func perform(_ action: TrayFileAction) {
         switch action {
         case .share:
-            note(TrayShare.share(item: item, in: tray, anchor: sourceBox.view).feedback, blocking: action)
+            updateNotice(TrayShare.share(item: item, in: tray, anchor: sourceBox.view).feedback, blocking: action)
         case .quickLook:
             guard let url = verifiedOrExplain(blocking: action) else { return }
             FilePreviewWindow.shared.show(url)
@@ -219,24 +224,16 @@ struct TrayFileTile: View {
     private func verifiedOrExplain(blocking action: TrayFileAction) -> URL? {
         switch TrayShare.resolve(item, in: tray) {
         case .success(let url): return url
-        case .failure(let reason): note(TrayShare.feedback(for: reason), blocking: action); return nil
+        case .failure(let reason): updateNotice(TrayShare.feedback(for: reason), blocking: action); return nil
         }
     }
 
-    /// A blocked action (file moved since the menu opened, row gone,
-    /// anchor detached) explains itself on the tile — only while the tile
-    /// is on screen to show it — and never touches the row or its pin.
-    private func note(_ feedback: TrayTileNotice?, blocking action: TrayFileAction) {
-        guard let feedback, TrayShare.canShowFeedback(on: sourceBox.view) else { return }
-        blockedAction = feedback.offersLocate ? action : nil
-        post(feedback)
-    }
-
-    /// Put a notice on the tile's message line and have VoiceOver say the
-    /// full sentence, since the line itself only holds the headline.
-    private func post(_ feedback: TrayTileNotice) {
+    /// Show and announce feedback only on the current visible tile.
+    private func updateNotice(_ feedback: TrayTileNotice?, blocking action: TrayFileAction? = nil) {
+        guard let view = sourceBox.view, TrayShare.canShowFeedback(on: view, for: item, in: tray) else { return }
+        blockedAction = feedback?.offersLocate == true ? action : nil
         notice = feedback
-        guard let view = sourceBox.view else { return }
+        guard let feedback else { return }
         NSAccessibility.post(element: view, notification: .announcementRequested, userInfo: [
             .announcement: feedback.detail,
             .priority: NSAccessibilityPriorityLevel.high.rawValue,
@@ -255,7 +252,7 @@ struct TrayFileTile: View {
                                      thenResume: action, perform: { resume = $0 }) {
         case .silent: break
         case .cleared: notice = nil
-        case .message(let feedback): post(feedback)
+        case .message(let feedback): updateNotice(feedback)
         }
         // After the notice is cleared, so a fresh block can still explain itself.
         if let resume { perform(resume) }

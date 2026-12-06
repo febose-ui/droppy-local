@@ -93,6 +93,9 @@ Apple
 Zoom.us
 zoom.us
 
+# File format names — fixed identifiers, not translated.
+CSV
+
 # SF Symbols identifiers — asset names, not user-facing text.
 text.bubble
 

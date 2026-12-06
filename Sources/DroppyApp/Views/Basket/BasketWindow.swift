@@ -85,6 +85,12 @@ enum BasketSlots {
         if let free = (0..<maximum).first(where: { !visible.contains($0) }) { return free }
         return visible.max() ?? 0
     }
+
+    /// The stable user-facing name of one logical slot. Slots are one-based in
+    /// copy because users never see the persisted zero-based key.
+    static func label(forSlot slot: Int) -> String {
+        L10n.f("Basket %lld", slot + 1)
+    }
 }
 
 @MainActor
@@ -95,6 +101,11 @@ final class BasketModel: ObservableObject {
     var onClose: () -> Void = {}
     var onEmptied: () -> Void = {}
     var onPointer: (Bool) -> Void = { _ in }
+    var onReviewInRecipes: ([ShelfTrayStore.Item], BasketSlotTopology, DropRecipeSession.BasketReviewScope, DropRecipe?) -> Task<DropRecipeSession.BasketReviewHandoff, Never> = { _, _, _, _ in
+        Task { .changed }
+    }
+    var recipeStore: DropRecipeStore?
+    var onCancelReview: () -> Void = {}
 
     init(store: ShelfTrayStore) {
         self.store = store
@@ -228,7 +239,9 @@ final class BasketController {
     /// slot key keeps a single writer.
     private(set) static weak var active: BasketController?
 
-    init(defaults: UserDefaults = .droppy) {
+    init(defaults: UserDefaults = .droppy,
+         recipeSession: DropRecipeSession = .shared,
+         recipesController: DropRecipesWindowController? = nil) {
         self.defaults = defaults
         lastChange = dragBoard.changeCount
         ownStores = (0..<BasketSlots.maximum).map {
@@ -237,6 +250,13 @@ final class BasketController {
         }
         panels = ownStores.enumerated().map { [unowned self] index, _ in
             let model = BasketModel(store: self.store(forSlot: index))
+            model.recipeStore = recipeSession.store
+            model.onCancelReview = { recipeSession.cancelBasketReview() }
+            model.onReviewInRecipes = { items, topology, scope, recipe in
+                self.reviewInRecipes(slot: index, items: items, topology: topology, scope: scope, recipe: recipe,
+                                     recipeSession: recipeSession,
+                                     recipesController: recipesController ?? .shared)
+            }
             let panel = BasketPanel(model: model)
             model.onClose = { [weak panel] in
                 guard let panel else { return }
@@ -256,6 +276,45 @@ final class BasketController {
         ownStores[slot]
     }
 
+    /// Invokes the exact wired model action used by the panel button. The
+    /// probe uses this rather than reselecting scope or bypassing the model.
+    func invokeReviewInRecipesFromBasketAction(
+        slot: Int,
+        items: [ShelfTrayStore.Item]? = nil,
+        topology: BasketSlotTopology? = nil,
+        scope: DropRecipeSession.BasketReviewScope = .basket,
+        recipe: DropRecipe? = nil
+    ) -> Task<DropRecipeSession.BasketReviewHandoff, Never> {
+        let model = panels[slot].model
+        return model.onReviewInRecipes(
+            items ?? store(forSlot: slot).items,
+            topology ?? BasketSlotTopology.current(defaults: defaults),
+            scope,
+            recipe
+        )
+    }
+
+    /// The exact controller route used by the Basket button. Kept here so an
+    /// isolated probe invokes the same scope validation and presentation path
+    /// rather than reaching into the recipe planner directly.
+    func reviewInRecipes(
+        slot: Int,
+        items: [ShelfTrayStore.Item],
+        topology: BasketSlotTopology,
+        scope: DropRecipeSession.BasketReviewScope = .basket,
+        recipe: DropRecipe? = nil,
+        recipeSession: DropRecipeSession = .shared,
+        recipesController: DropRecipesWindowController? = nil
+    ) -> Task<DropRecipeSession.BasketReviewHandoff, Never> {
+        Task { @MainActor in
+            let outcome = await recipeSession.reviewBasketItems(
+                store: store(forSlot: slot), expectedItems: items, topology: topology, scope: scope, recipe: recipe
+            )
+            if case .staged = outcome { (recipesController ?? .shared).show(activate: false) }
+            return outcome
+        }
+    }
+
     /// The domain this controller's stores persist to. A delivery for another
     /// domain skips the controller rather than leak into the app's slots.
     var deliveryDomain: UserDefaults { defaults }
@@ -268,6 +327,18 @@ final class BasketController {
         let visible = Set(panels.indices.filter { panels[$0].isVisible })
         let filled = Set(ownStores.indices.filter { !ownStores[$0].items.isEmpty })
         return BasketDelivery.deliver(files, into: ownStores, visible: visible, filled: filled, defaults: defaults)
+    }
+
+    /// Stores and slot choice used by an in-process delivery. Exposed inside
+    /// the module so verified output publication can write through these same
+    /// stores without presenting or activating a panel.
+    func deliveryStores() -> [ShelfTrayStore] { ownStores }
+
+    func preferredDeliverySlot() -> Int {
+        let visible = Set(panels.indices.filter { panels[$0].isVisible })
+        let filled = Set(ownStores.indices.filter { !ownStores[$0].items.isEmpty })
+        return BasketSlots.choose(visible: visible, filled: filled,
+                                  multi: defaults.object(forKey: SettingsKey.basketMulti) as? Bool ?? true)
     }
 
     func applySettings() {
@@ -419,6 +490,9 @@ private struct BasketContent: View {
     @ObservedObject var model: BasketModel
     @ObservedObject var store: ShelfTrayStore
     @State private var isDropTargeted = false
+    @State private var reviewFeedback: String?
+    @State private var reviewInProgress = false
+    @State private var chosenRecipe: DropRecipe?
     /// The folder header currently under the pointer during a file drop.
     @State private var folderDropTarget: String?
 
@@ -470,6 +544,7 @@ private struct BasketContent: View {
             // Beside the well, not on it: a basket opens under the pointer, and
             // a file let go there must land in the basket, not on a tile.
             QuickActionsBar()
+            if !store.items.isEmpty { reviewInRecipesControl }
         }
         .padding(10)
     }
@@ -549,6 +624,100 @@ private struct BasketContent: View {
         .help(store.clearAfterDrop ? L10n.s("Clear after drop · On") : L10n.s("Clear after drop · Off"))
     }
 
+    private func startReview(items: [ShelfTrayStore.Item], scope: DropRecipeSession.BasketReviewScope, label: String) {
+        guard !reviewInProgress else { return }
+        reviewInProgress = true
+        guard let chosenRecipe else {
+            reviewFeedback = label + ": " + L10n.s("Choose a recipe first.")
+            reviewInProgress = false
+            return
+        }
+        reviewFeedback = L10n.f("Preparing %@ with %@…", label, chosenRecipe.name)
+        let task = model.onReviewInRecipes(items, BasketSlotTopology.current(defaults: store.defaultsDomain), scope, chosenRecipe)
+        Task { @MainActor in
+            let outcome = await task.value
+            reviewFeedback = label + " · " + chosenRecipe.name + ": " + reviewFeedbackText(outcome)
+            if outcome == .recipeChanged { self.chosenRecipe = nil }
+            reviewInProgress = false
+        }
+    }
+
+    private var reviewInRecipesControl: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Menu {
+                ForEach(model.recipeStore?.recipes ?? []) { recipe in
+                    Button(recipe.name) { chosenRecipe = recipe }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "slider.horizontal.3")
+                    Text(chosenRecipe?.name ?? L10n.s("Choose recipe"))
+                        .lineLimit(1)
+                    Spacer()
+                }
+                .font(.system(size: 10, weight: .medium))
+                .padding(.vertical, 3)
+                .padding(.horizontal, 5)
+                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.s("Choose recipe"))
+            Button {
+                startReview(items: store.items, scope: .basket, label: L10n.s("Whole Basket"))
+            } label: {
+                Label(L10n.s("Review in Drop Recipes"), systemImage: "wand.and.sparkles")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
+                    .background(DroppyUI.mint.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(DroppyUI.mint)
+            .accessibilityLabel(L10n.s("Review in Drop Recipes"))
+            .disabled(reviewInProgress)
+            if reviewInProgress {
+                Button(L10n.s("Cancel review")) {
+                    model.onCancelReview()
+                    reviewFeedback = L10n.s("Review cancelled.")
+                    reviewInProgress = false
+                }
+                .font(.system(size: 9, weight: .semibold))
+                .buttonStyle(.plain)
+                .foregroundStyle(DroppyUI.amber)
+                .accessibilityLabel(L10n.s("Cancel review"))
+            }
+            if let reviewFeedback {
+                Text(reviewFeedback)
+                    .font(.system(size: 9))
+                    .foregroundStyle(.white.opacity(0.62))
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func reviewFeedbackText(_ outcome: DropRecipeSession.BasketReviewHandoff) -> String {
+        switch outcome {
+        case .staged(let plan):
+            var text = L10n.f("%lld staged · %lld skipped", plan.readyCount, plan.unsupportedCount)
+            let reasons = Dictionary(grouping: plan.items.compactMap { item -> DropRecipeSkipReason? in
+                if case .unsupported(let reason) = item.outcome { return reason }
+                return nil
+            }, by: { $0 })
+            let detail = DropRecipeSkipReason.allCases.compactMap { reason in
+                reasons[reason].map { "\(reason.message): \($0.count)" }
+            }.joined(separator: " · ")
+            if !detail.isEmpty { text += " · " + detail }
+            return text
+        case .busy: return L10n.s("Drop Recipes already has unfinished work. Review or clear it there first.")
+        case .empty: return L10n.s("No files can be reviewed.")
+        case .changed: return L10n.s("Basket changed. Review it again.")
+        case .noRecipe: return L10n.s("No recipe is selected.")
+        case .recipeChanged: return L10n.s("Recipe changed. Choose it again.")
+        case .cancelled: return L10n.s("Review cancelled.")
+        }
+    }
+
     private var emptyState: some View {
         VStack(spacing: 5) {
             Image(systemName: "basket.fill").font(.system(size: 21))
@@ -565,7 +734,11 @@ private struct BasketContent: View {
                         folderHeader(folder, members: section.items.count)
                     }
                     LazyVGrid(columns: columns, spacing: 6) {
-                        ForEach(section.items) { TrayFileTile(item: $0, tray: store) }
+                        ForEach(section.items) { item in
+                            TrayFileTile(item: item, tray: store, reviewInRecipes: {
+                                startReview(items: [item], scope: .file(item.id, name: item.name), label: item.name)
+                            })
+                        }
                     }
                 }
             }
@@ -608,6 +781,10 @@ private struct BasketContent: View {
                     in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .contentShape(Rectangle())
         .contextMenu {
+            Button(L10n.s("Review folder in Drop Recipes")) {
+                let members = store.items(inFolder: folder.id)
+                startReview(items: members, scope: .folder(id: folder.id, name: folder.name), label: folder.name)
+            }
             Button(pinned ? L10n.s("Stop keeping folder") : L10n.s("Keep folder")) { store.togglePinnedFolder(folder.path) }
             Button(L10n.s("Remove folder"), role: .destructive) { store.removeFolder(folder.id) }
         }

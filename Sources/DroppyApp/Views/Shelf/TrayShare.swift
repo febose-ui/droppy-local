@@ -32,17 +32,14 @@ enum TrayShare {
         }
     }
 
-    /// Resolve the live row at action time: the current path (a relink's
-    /// new one, never the rendered snapshot) when the file is present and
-    /// identity-verified, otherwise why not.
+    /// Follow an identity-verified move if possible, then resolve the live row.
     static func resolve(_ item: ShelfTrayStore.Item, in tray: ShelfTrayStore) -> Result<URL, Blocked> {
-        guard var live = tray.items.first(where: { $0.id == item.id }) else { return .failure(.removed) }
-        // A Finder rename or move is followed here, identity-verified, so
-        // the action goes ahead without asking for Locate File.
-        if live.isMissing(), tray.recoverMovedFile(id: item.id),
-           let recovered = tray.items.first(where: { $0.id == item.id }) {
-            live = recovered
-        }
+        tray.recoverMovedFile(id: item.id)
+        return resolveCurrent(id: item.id, in: tray)
+    }
+
+    private static func resolveCurrent(id: UUID, in tray: ShelfTrayStore) -> Result<URL, Blocked> {
+        guard let live = tray.items.first(where: { $0.id == id }) else { return .failure(.removed) }
         guard !live.isMissing() else { return .failure(.missing(canRelink: tray.canRelink(live))) }
         return .success(live.url)
     }
@@ -71,19 +68,25 @@ enum TrayShare {
         }
     }
 
-    /// A view a picker may anchor to: in a window that is on screen, not
-    /// hidden, and — for a tray drag surface — the one armed for this row.
-    static func isUsableAnchor(_ view: NSView?, for item: ShelfTrayStore.Item) -> Bool {
-        guard let view, canShowFeedback(on: view) else { return false }
-        if let source = view as? TrayDragSource.SourceView, source.representedItemID != item.id { return false }
-        return true
+    private static func anchorWindow(for view: NSView?, itemID: UUID) -> NSWindow? {
+        guard let source = view as? TrayDragSource.SourceView, source.representedItemID == itemID,
+              let window = source.window, window.isVisible,
+              !source.isHiddenOrHasHiddenAncestor, !source.visibleRect.isEmpty else { return nil }
+        var ancestor = source.superview
+        // The scroll view can keep a tile mounted outside its viewport.
+        while let view = ancestor {
+            if let clip = view as? NSClipView, let document = clip.documentView,
+               !clip.documentVisibleRect.intersects(source.convert(source.bounds, to: document)) {
+                return nil
+            }
+            ancestor = view.superview
+        }
+        return window
     }
 
-    /// Whether `view` is currently visible, so feedback placed there can
-    /// actually be seen.
-    static func canShowFeedback(on view: NSView?) -> Bool {
-        guard let view, let window = view.window else { return false }
-        return window.isVisible && !view.isHiddenOrHasHiddenAncestor
+    /// A notice belongs only on this row's current visible tile.
+    static func canShowFeedback(on view: NSView?, for item: ShelfTrayStore.Item, in tray: ShelfTrayStore) -> Bool {
+        anchorWindow(for: view, itemID: item.id) != nil && tray.items.contains { $0.id == item.id }
     }
 
     /// Present the share UI for the currently verified file only, exactly
@@ -97,8 +100,16 @@ enum TrayShare {
     @discardableResult
     static func share(item: ShelfTrayStore.Item, in tray: ShelfTrayStore, anchor: NSView?,
                       present: @MainActor (URL, NSView) -> Void = showPicker) -> Outcome {
-        guard isUsableAnchor(anchor, for: item), let anchor else { return .blocked(.anchorUnavailable) }
-        switch resolve(item, in: tray) {
+        guard let anchor, let window = anchorWindow(for: anchor, itemID: item.id) else {
+            return .blocked(.anchorUnavailable)
+        }
+        // Following a move publishes a row update and can unmount the tile.
+        // Recheck the same anchor before the final, read-only identity check.
+        tray.recoverMovedFile(id: item.id)
+        guard anchorWindow(for: anchor, itemID: item.id) === window else {
+            return .blocked(.anchorUnavailable)
+        }
+        switch resolveCurrent(id: item.id, in: tray) {
         case .failure(let reason): return .blocked(reason)
         case .success(let url):
             present(url, anchor)
