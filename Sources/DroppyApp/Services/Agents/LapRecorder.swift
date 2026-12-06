@@ -31,6 +31,9 @@ struct Lap: Identifiable, Equatable, Sendable {
     var source: Source = .hook
     /// Full paths it edited, with the last time (logs only; for overlaps).
     var editedPaths: [String: Date] = [:]
+    /// The underlying agent transcript id when a host such as T3 knows it.
+    /// Used only to avoid counting the same session twice; never shown.
+    var nativeSessionID: String? = nil
 
     /// Where the lap came from: the hook's database, or the agent's own log.
     enum Source: String, Sendable { case hook, log }

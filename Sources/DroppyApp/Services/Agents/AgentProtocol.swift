@@ -8,7 +8,7 @@ import Foundation
 /// Which tool an agent is. Only Claude Code and Codex can be approved and
 /// steered; the rest are watched.
 enum AgentKind: String, Codable, Sendable, CaseIterable {
-    case claude, codex, gemini, cursor, copilot, other
+    case claude, codex, gemini, cursor, copilot, opencode, antigravity, devin, other
 
     var canSteer: Bool { self == .claude || self == .codex }
 
@@ -19,6 +19,9 @@ enum AgentKind: String, Codable, Sendable, CaseIterable {
         case .gemini: "Gemini CLI"
         case .cursor: "Cursor"
         case .copilot: "Copilot"
+        case .opencode: "OpenCode"
+        case .antigravity: "Antigravity"
+        case .devin: "Devin"
         case .other: "Agent"
         }
     }
@@ -46,6 +49,9 @@ enum AgentKind: String, Codable, Sendable, CaseIterable {
         case .gemini: .gemini
         case .cursor: .cursor
         case .copilot: .copilot
+        case .opencode: .opencode
+        case .antigravity: .antigravity
+        case .devin: .devin
         case .other: nil
         }
     }

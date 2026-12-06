@@ -80,7 +80,9 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
 
                 Spacer(minLength: 0)
 
-                trailingHeader()
+                // The status chips keep their width; the subtitle beside the
+                // title is what gives way when the header is crowded.
+                trailingHeader().layoutPriority(1)
                 if let headerTag { CapsText(headerTag.text, tint: headerTag.tint, size: 10.5).fixedSize() }
             }
             .frame(height: Self.headerHeight)

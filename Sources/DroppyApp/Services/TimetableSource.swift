@@ -7,11 +7,24 @@ actor TimetableSource {
 
     private(set) var events: [CalendarEntry] = []
     private(set) var available = false
-    private var lastLoaded: Date?
+    private var lastAttempt: Date?
+    private var lastAttemptSucceeded = false
+    private var lastSignature: String?
 
     private let storagePaths: [String]?
+    private let reloadGap: TimeInterval
+    /// How many times sqlite3 has been asked for the timetable. Tests use it to
+    /// show an untouched store is not reread.
+    private(set) var readCount = 0
+    /// Bumped by every successful read. A caller with its own throttle compares
+    /// it with the value it last published, so a fresh read is never held back
+    /// by that throttle.
+    private(set) var generation = 0
 
-    init(storagePaths: [String]? = nil) { self.storagePaths = storagePaths }
+    init(storagePaths: [String]? = nil, changedReloadGap: TimeInterval = TimetableSource.changedReloadGap) {
+        self.storagePaths = storagePaths
+        self.reloadGap = changedReloadGap
+    }
 
     private let key = "cadence_curated_schedule_v11"
     private let includedCategories: Set<String> = [
@@ -37,15 +50,62 @@ actor TimetableSource {
         "tutor": "#AF52DE",
     ]
 
+    /// A changed store is reread after this short gap, however large `maxAge`
+    /// is, so homework StudyEnhanced just wrote shows within seconds. WebKit
+    /// can write several times in a burst; the gap keeps that to one read.
+    static let changedReloadGap: TimeInterval = 2
+    /// An untouched store is trusted for at least this long: statting the
+    /// files is free, spawning sqlite3 is not. The long re-read is only a
+    /// safety net for a change the file stamps cannot show.
+    static let unchangedRecheck: TimeInterval = 120
+
+    /// Size and modification time (to the nanosecond) of each database and its
+    /// write-ahead log. WebKit writes a localStorage change to the `-wal` file
+    /// first and only folds it into the main file later, so both are watched.
+    /// Statting is microseconds; the sqlite3 read it can skip is not.
+    private func storageSignature() -> String {
+        var parts: [String] = []
+        for path in databasePaths() where !path.isEmpty {
+            for suffix in ["", "-wal"] {
+                let file = path + suffix
+                guard let attributes = try? FileManager.default.attributesOfItem(atPath: file) else {
+                    parts.append("\(file):-")
+                    continue
+                }
+                let size = (attributes[.size] as? NSNumber)?.int64Value ?? -1
+                let stamp = (attributes[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+                parts.append("\(file):\(size):\(stamp)")
+            }
+        }
+        return parts.joined(separator: "|")
+    }
+
+
     func reloadIfNeeded(maxAge: TimeInterval = 20) {
-        if let lastLoaded, Date().timeIntervalSince(lastLoaded) < maxAge { return }
+        // Taken before the read: a write that lands while sqlite3 runs leaves
+        // the stored signature behind, so the next call sees it and rereads.
+        let signature = storageSignature()
+        if let lastAttempt {
+            let age = Date().timeIntervalSince(lastAttempt)
+            if lastAttemptSucceeded {
+                let moved = signature != lastSignature
+                let window = moved ? min(maxAge, reloadGap) : max(maxAge, Self.unchangedRecheck)
+                if age < window { return }
+            } else if age < min(maxAge, reloadGap) {
+                return
+            }
+        }
+        readCount += 1
         let (data, ok) = readValue()
+        lastAttempt = Date()
+        lastAttemptSucceeded = ok
         // A failed read (WebKit holding the database lock) must not wipe a
-        // good timetable for the whole window, nor cache emptiness: keep the
-        // last good reading and retry on the next call. Only a successful
-        // read starts the cache clock.
+        // good timetable, nor cache emptiness: keep the last good reading and
+        // retry on the next call. Only a successful read records the
+        // signature the next call compares against.
         guard ok else { return }
-        lastLoaded = Date()
+        lastSignature = signature
+        generation += 1
 
         guard let data else {
             available = false

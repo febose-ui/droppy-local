@@ -1,8 +1,8 @@
 import Foundation
 
 /// The four numbers the AI Stats droplet prints, from laps already stored on
-/// this Mac. No new reader and no network: `LapRecorder` and `SessionLapReader`
-/// already produce `Lap` values, and `LapExport.Totals` aggregates them.
+/// this Mac. No network: the hook database, Claude/Codex logs and T3's local
+/// projection store already produce `Lap` values, and duplicates are merged out.
 struct AgentStatsSummary: Equatable, Sendable {
     let agentMinutes: Double
     /// Nil means the app never measured hands-on time for these laps.
@@ -25,6 +25,17 @@ struct AgentStatsSummary: Equatable, Sendable {
             commits: laps.reduce(0) { $0 + $1.commits },
             sessions: laps.count
         )
+    }
+
+    /// Hooked sessions, the same work read from Claude/Codex logs, and hosted
+    /// sessions read from T3's store. The hook's lap wins when both exist: it
+    /// is the one that measured hands-on approval time. T3 fills providers or
+    /// transcripts the first two sources do not already have.
+    static func from(hook: [Lap], log: [Lap], hosted: [Lap] = []) -> AgentStatsSummary {
+        from(LapBoard.merge(hook: hook, log: log, hosted: hosted).map {
+            AgentStatsLap(agentSeconds: $0.agentSeconds, handsOnSeconds: $0.handsOnSeconds,
+                          stepIns: $0.stepIns, commits: $0.commits.count)
+        })
     }
 
     /// Agent time divided by hands-on time; nil when hands-on is unmeasured or

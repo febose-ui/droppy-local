@@ -68,6 +68,9 @@ final class AgentsAuditTests: XCTestCase {
         XCTAssertEqual(AgentKind.gemini.sessionTool, .gemini)
         XCTAssertEqual(AgentKind.cursor.sessionTool, .cursor)
         XCTAssertEqual(AgentKind.copilot.sessionTool, .copilot)
+        XCTAssertEqual(AgentKind.opencode.sessionTool, .opencode)
+        XCTAssertEqual(AgentKind.antigravity.sessionTool, .antigravity)
+        XCTAssertEqual(AgentKind.devin.sessionTool, .devin)
         XCTAssertNil(AgentKind.other.sessionTool, "an unknown kind has no monitor tool")
     }
 }

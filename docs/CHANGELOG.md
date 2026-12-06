@@ -1,5 +1,41 @@
 # Release notes
 
+## 2026-12-04 — pass 23: Home is gone, Music is the one page
+
+The pager's Home page (the player with a day strip, agenda and overview widgets) and the separate Music tab behind it are now one Music page: artwork, title and source, scrubber, queue / transport / output, the volume ruler and Playing Next or the current lyric. The greeting, day strip, agenda, overview grid and editable widget layout are removed. Older `tab=home` links and the Apple Music / Spotify integrations open Music. The page lights up in the artwork's colour, slides in each new track, settles its artwork when paused, and has a larger scrubber that follows the pointer while dragging.
+
+Verification: **818 tests, 1 skipped, 0 failures** in debug and release, zero warnings; release bundle and strict signature clean. Full writeup in `docs/pass23-dec04.md`.
+
+## 2026-12-04 — pass 22: homework updates live, smoother lists, Schedule and Notes polish
+
+Homework now follows StudyEnhanced within seconds: the timetable source watches the store's file stamps and rereads only when something was written, and the refresh throttles that used to hold new homework back for up to a minute (longer while the island was closed) now yield to a fresh read. Lists on Homework, Schedule and Notes animate rows in and out instead of popping, days slide in from the side you stepped toward, and Reduce Motion turns it all off. Schedule offers "Next: Tomorrow" on a free day, a "Done for today" strip after the last lesson, and opens a long day at the current lesson. Notes group To do by Overdue / Today / Upcoming / Anytime and fold a long Done list to the latest three. A crowded Homework header no longer wraps its chips.
+
+Verification: **831 tests, 1 skipped, 0 failures** in debug and release, zero warnings; release bundle and strict signature clean. Full writeup in `docs/pass22-dec04.md`.
+
+## 2026-11-25 — pass 21: metrics-shaped T3 lap reads
+
+A cleanup pass on the uncommitted pass-18/19/20 tree: T3 hosted-lap reads no longer repeat run/thread/project metadata on every turn item. Run metadata is transferred once per run, item rows carry only item fields plus their run id, and metrics-only reads keep command text only when it looks like commit evidence. Ordinary command text now stays inside T3's database instead of crossing into Droppy merely to be discarded, while exact timing, commit, edited-file and step-in metrics are unchanged. The cache knows full rows can satisfy a metrics read but metrics rows can never satisfy a full replay read; deleted-thread items are filtered before extraction. On this machine's live seven-day store (6,201 item rows across 37 runs), the same-machine smoke measured **6.72 MB → 2.55 MB** for the AI Stats read (about **62%** less JSON) and **6.72 MB → 3.58 MB** even for a full replay read.
+
+Verification: **820 tests, 1 skipped, 0 failures** in debug and release, zero warnings; release bundle and strict signature clean. Full writeup in `docs/pass21-nov25.md`.
+
+## 2026-11-25 — pass 20: AI Stats counts T3-hosted agent work
+
+T3 Code's local projection store is now a read-only historical lap source. Devin, Antigravity and OpenCode work hosted by T3 contributes agent time, step-ins, commits and edited files to AI Stats, the away summary and `--lap-report`; T3-hosted Claude/Codex rows carry their native transcript id, so they are dropped when the same session was already recovered from the hook database or the agent's own log. Queue waiting is excluded from agent minutes, delegated starts/idle compactions/usage-limit resumes no longer count as human step-ins, and a real steer of an automatically started agent does. Hosted reads keep hidden-folder privacy, redaction, metrics-only AI Stats behavior and fail-closed semantics for a missing database or workspace root. Rows already read are recut to later exact windows without rereading an unchanged database/WAL.
+
+Verification: **817 tests, 1 skipped, 0 failures** in debug and release, zero warnings; release bundle and strict signature clean. Full writeup in `docs/pass20-nov25.md`.
+
+## 2026-11-24 — pass 19: AI Stats reuses parsed logs incrementally
+
+A follow-up performance pass on the uncommitted pass-18 tree: `SessionLapReader` now caches parser state instead of laps keyed to an exact seven-day start time. Unchanged Claude/Codex logs are recut to the requested window without reparsing; active append-only logs resume at the consumed byte offset; half-written trailing records wait for their newline instead of being lost; pending Claude commands complete without duplication. AI Stats also uses metrics-only laps because it never displays replay text, while full laps remain the default elsewhere. On this machine's real seven-day logs, one release-mode smoke measured **1.452 s cold** versus about **0.15 s warm** for 41 laps.
+
+Verification: **811 tests, 1 skipped, 0 failures** in debug and release, zero warnings; release bundle and strict signature clean. Full writeup in `docs/pass19-nov24.md`.
+
+## 2026-11-24 — pass 18: AI Stats counts unhooked sessions without a serial stall
+
+A focused correctness pass on `main` `63f4af3`: the AI Stats droplet now uses the data sources it was documented to use. Hooked Claude/Codex laps are merged with sessions recovered from the agents' own Claude/Codex logs, so unhooked work — including sessions from before the hook was installed — contributes agent time, step-ins and commits. When both sources describe the same session, the hooked lap wins and the log copy is not counted twice, preserving the hook's measured hands-on approval time. The log read keeps the existing hidden-folder privacy filter. Enabling that source exposed a serial multi-second JSONL parse, so independent uncached Claude/Codex logs now parse concurrently and are reassembled in the original deterministic order; a real today's-logs smoke went from **3.98 s to 0.91 s** with the same output shape.
+
+Verification: **807 tests, 1 skipped, 0 failures** in debug and release, zero warnings; release bundle and strict signature clean. Full writeup in `docs/pass18-nov24.md`.
+
 ## 2026-11-22 — pass 17: Agents poll reads in parallel
 
 A focused optimisation on `pass16/plan-2026-11-22` (branch `pass17/plan-2026-11-22`): the Agents poll no longer stacks every provider's `sqlite3` subprocess one after another. Enabled store reads plus the T3 run feed now run under one `concurrentPerform` — the poll costs the slowest single read (~0.35 s on this host's 4.7 GB `statev2.sqlite`) instead of the sum. Shared caches moved behind one `NSLock`-guarded box; the slow subprocess stays outside the lock. Merge order and dedup unchanged; new fixture test proves a Devin session and a T3 run both survive the parallel merge.

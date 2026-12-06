@@ -9,6 +9,12 @@ struct IslandTodayView: View {
     let open: (NotchHUDView.Tab) -> Void
 
     @State private var selected: Date
+    /// The category chip on show. Held here, not in the day list, because the
+    /// list is replaced as the day changes and the choice should carry over.
+    @State private var filter: ScheduleCategory?
+    /// Which way the last step went, so the day slides in from that side.
+    @State private var forward = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// `initialDay` lets snapshots open on another day; the island always starts on today.
     init(store: DroppyStore, calendar: CalendarService, open: @escaping (NotchHUDView.Tab) -> Void, initialDay: Date? = nil) {
@@ -52,7 +58,7 @@ struct IslandTodayView: View {
                         }
                         if !isToday {
                             Button {
-                                withAnimation(.easeOut(duration: 0.14)) { selected = now }
+                                go(to: now)
                             } label: {
                                 Text(L10n.s("Today"))
                                     .font(DroppyUI.font(8, .semibold))
@@ -69,7 +75,15 @@ struct IslandTodayView: View {
                     }
                 },
                 card: {
-                    IslandDayList(store: store, calendar: calendar, day: selected, now: now)
+                    // A ZStack so the outgoing and incoming day overlap while
+                    // one slides out and the other in, instead of sharing the
+                    // card's height between them.
+                    ZStack {
+                        IslandDayList(store: store, calendar: calendar, day: selected, now: now,
+                                      filter: $filter, jump: { go(to: $0) })
+                            .id(Calendar.current.startOfDay(for: selected))
+                            .transition(ListMotion.slide(forward: forward))
+                    }
                 }
             )
         }
@@ -84,10 +98,23 @@ struct IslandTodayView: View {
 
     // MARK: Header controls
 
+    /// Moves the page to `day`, sliding the new day in from the side it lies on.
+    /// The direction is set first and the move follows on the next turn: a
+    /// leaving view keeps the transition it was last drawn with, so both have
+    /// to be settled before the animation starts or it would leave the wrong way.
+    private func go(to day: Date) {
+        let calendar = Calendar.current
+        guard !calendar.isDate(day, inSameDayAs: selected) else { return }
+        forward = calendar.startOfDay(for: day) > calendar.startOfDay(for: selected)
+        DispatchQueue.main.async {
+            withAnimation(ListMotion.animation(reduceMotion: reduceMotion)) { selected = day }
+        }
+    }
+
     private func dayStepButton(_ symbol: String, days: Int) -> some View {
         Button {
             guard let moved = Calendar.current.date(byAdding: .day, value: days, to: selected) else { return }
-            withAnimation(.easeOut(duration: 0.14)) { selected = moved }
+            go(to: moved)
         } label: {
             Image(systemName: symbol)
                 .font(.system(size: 8, weight: .bold))

@@ -19,11 +19,8 @@ struct ShelfPanel: View {
     /// Set while a school page is showing; nil shows the shelf's own pages.
     var schoolPage: AnyView?
     var showsShelfPages = true
-    var highlightsNowPlaying = false
     var finish: IslandFinish = .dynamic
     var onShowShelf: () -> Void = {}
-    var onOpenMusic: () -> Void = {}
-    var onOpenTab: ((NotchHUDView.Tab) -> Void)?
     var store: DroppyStore?
     let onClipboard: () -> Void
     let onAudioControl: () -> Void
@@ -48,11 +45,8 @@ struct ShelfPanel: View {
         activeNav: String? = nil,
         schoolPage: AnyView? = nil,
         showsShelfPages: Bool = true,
-        highlightsNowPlaying: Bool = false,
         finish: IslandFinish = .dynamic,
         onShowShelf: @escaping () -> Void = {},
-        onOpenMusic: @escaping () -> Void = {},
-        onOpenTab: ((NotchHUDView.Tab) -> Void)? = nil,
         store: DroppyStore? = nil,
         initialPage: ShelfPage = .nowPlaying,
         startsOpen: Bool = false,
@@ -70,11 +64,8 @@ struct ShelfPanel: View {
         self.activeNav = activeNav
         self.schoolPage = schoolPage
         self.showsShelfPages = showsShelfPages
-        self.highlightsNowPlaying = highlightsNowPlaying
         self.finish = finish
         self.onShowShelf = onShowShelf
-        self.onOpenMusic = onOpenMusic
-        self.onOpenTab = onOpenTab
         self.store = store
         self.onClipboard = onClipboard
         self.onAudioControl = onAudioControl
@@ -225,7 +216,7 @@ struct ShelfPanel: View {
     private func pageContent(_ page: ShelfPage) -> some View {
         switch page {
         case .nowPlaying:
-            ShelfHomePage(accent: accent, store: store, onOpenMusic: onOpenMusic) { onOpenTab?($0) }
+            ShelfMusicPage(accent: accent)
                 .frame(width: shapeSize.width, height: shapeSize.height, alignment: .top)
         }
     }
@@ -279,7 +270,7 @@ struct ShelfPanel: View {
             ForEach(pages) { item in
                 pagerButton(
                     id: item.rawValue, symbol: item.symbol, title: item.title, caption: item.caption,
-                    isActive: (!isSchool && activePage == item) || (highlightsNowPlaying && item == .nowPlaying),
+                    isActive: !isSchool && activePage == item,
                     spread: spread
                 ) { go(to: item) }.id(item.rawValue)
             }

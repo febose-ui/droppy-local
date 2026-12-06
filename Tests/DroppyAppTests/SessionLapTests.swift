@@ -14,17 +14,25 @@ final class SessionLapTests: XCTestCase {
 
     override func tearDownWithError() throws { try? FileManager.default.removeItem(at: folder) }
 
-    private func iso(_ offset: TimeInterval) -> String {
+    private func isoDate(_ date: Date) -> String {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.string(from: t0.addingTimeInterval(offset))
+        return formatter.string(from: date)
+    }
+
+    private func iso(_ offset: TimeInterval) -> String {
+        isoDate(t0.addingTimeInterval(offset))
     }
 
     private func write(_ name: String, _ lines: [[String: Any]]) throws -> URL {
         let url = folder.appendingPathComponent(name)
-        let text = try lines.map { String(decoding: try JSONSerialization.data(withJSONObject: $0), as: UTF8.self) }.joined(separator: "\n")
-        try text.write(to: url, atomically: true, encoding: .utf8)
+        try write(lines, to: url)
         return url
+    }
+
+    private func write(_ lines: [[String: Any]], to url: URL) throws {
+        let text = try lines.map { String(decoding: try JSONSerialization.data(withJSONObject: $0), as: UTF8.self) }.joined(separator: "\n") + "\n"
+        try text.write(to: url, atomically: true, encoding: .utf8)
     }
 
     func testClaudeLogBecomesALapWithStepInsCommitsAndNoGuessedHandsOn() throws {
@@ -68,6 +76,23 @@ final class SessionLapTests: XCTestCase {
         XCTAssertTrue(texts.contains { $0.hasPrefix("Failed: export STRIPE_KEY=\(SecretRedactor.mask)") }, "\(texts)")
         XCTAssertEqual(texts.last, "Committed \u{00B7} 2 files")
         XCTAssertFalse(texts.joined().contains("sk_live"))
+    }
+
+    func testMetricsOnlyLapKeepsCountsWithoutBuildingSteps() throws {
+        let events = [
+            LogEvent(kind: .prompt("Fix it"), date: t0),
+            LogEvent(kind: .agent, date: t0.addingTimeInterval(10)),
+            LogEvent(kind: .prompt("Use staging"), date: t0.addingTimeInterval(20)),
+            LogEvent(kind: .edit(["/r/a.swift"]), date: t0.addingTimeInterval(30)),
+            LogEvent(kind: .ran("git commit -m fix", exitCode: 0, output: "[main 1a2b3c4] fix"), date: t0.addingTimeInterval(40)),
+        ]
+        let lap = try XCTUnwrap(LapBuilder.lap(id: "claude-a", kind: .claude, repo: "/r", title: "Fix it", events: events, source: .log, recordsSteps: false))
+        XCTAssertEqual(lap.stepIns, 1)
+        XCTAssertEqual(lap.commits, ["1a2b3c4"])
+        XCTAssertEqual(lap.filesModified, 1)
+        XCTAssertEqual(lap.agentSeconds, 30, accuracy: 0.001, "prompt events themselves start a wait, but following work counts")
+        XCTAssertTrue(lap.steps.isEmpty, "AI Stats does not need replay text")
+        XCTAssertTrue(lap.editedPaths.isEmpty, "metrics-only laps do not pay for overlap bookkeeping")
     }
 
     func testCodexLogBecomesALap() throws {
@@ -203,6 +228,130 @@ final class SessionLapTests: XCTestCase {
         let lines = ShareMask.previewLines([lane])
         XCTAssertEqual(lines.count, 2, "only lines sharing changes, once each")
         XCTAssertEqual(lines.first?.map(\.text).joined(), "Ran export STRIPE_KEY=\u{2022}\u{2022}\u{2022}\u{2022}")
+    }
+
+    func testIncrementalReadCompletesPendingCommandsWithoutDuplicatingThem() async throws {
+        let home = folder.appendingPathComponent("home")
+        let claudeFolder = home.appendingPathComponent(".claude/projects/-Users-me-shop")
+        try FileManager.default.createDirectory(at: claudeFolder, withIntermediateDirectories: true)
+        let file = claudeFolder.appendingPathComponent("ABC.jsonl")
+        let now = Date()
+        let base: [String: Any] = ["cwd": "/Users/me/shop", "sessionId": "ABC"]
+        let prompt = base.merging(["type": "user", "timestamp": isoDate(now), "message": ["role": "user", "content": "Run the tests"]]) { $1 }
+        let bash = base.merging(["type": "assistant", "timestamp": isoDate(now.addingTimeInterval(1)),
+                                 "message": ["role": "assistant", "content": [["type": "tool_use", "id": "b1", "name": "Bash", "input": ["command": "npm test"]]]]]) { $1 }
+        try write([prompt, bash], to: file)
+
+        let reader = SessionLapReader(home: home)
+        let beforeLaps = await reader.laps(since: now.addingTimeInterval(-10), hidden: [])
+        let before = try XCTUnwrap(beforeLaps.first)
+        XCTAssertEqual(before.steps.filter { $0.kind == .ran || $0.kind == .failed }.count, 1, "the running command counts once")
+
+        let result = base.merging(["type": "user", "timestamp": isoDate(now.addingTimeInterval(5)),
+                                   "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": "b1", "content": "ok", "is_error": false]]]]) { $1 }
+        let resultLine = String(decoding: try JSONSerialization.data(withJSONObject: result), as: UTF8.self) + "\n"
+        try ((try String(contentsOf: file, encoding: .utf8)) + resultLine).write(to: file, atomically: true, encoding: .utf8)
+        let afterLaps = await reader.laps(since: now.addingTimeInterval(-10), hidden: [])
+        let after = try XCTUnwrap(afterLaps.first)
+        let runs = after.steps.filter { $0.kind == .ran || $0.kind == .failed }
+        XCTAssertEqual(runs.map(\.text), ["Ran npm test"], "the completed command replaces the pending one instead of duplicating it")
+    }
+
+    func testIncrementalReadDoesNotLoseAPartiallyWrittenLine() async throws {
+        let home = folder.appendingPathComponent("home")
+        let claudeFolder = home.appendingPathComponent(".claude/projects/-Users-me-shop")
+        try FileManager.default.createDirectory(at: claudeFolder, withIntermediateDirectories: true)
+        let file = claudeFolder.appendingPathComponent("ABC.jsonl")
+        let now = Date()
+        func user(_ date: Date, _ text: String) -> [String: Any] {
+            ["type": "user", "timestamp": isoDate(date), "cwd": "/Users/me/shop", "sessionId": "ABC",
+             "message": ["role": "user", "content": text]]
+        }
+        try write([user(now, "First request")], to: file)
+        let reader = SessionLapReader(home: home)
+        _ = await reader.laps(since: now.addingTimeInterval(-10), hidden: [])
+
+        let secondLine = String(decoding: try JSONSerialization.data(withJSONObject: user(now.addingTimeInterval(10), "Second request")), as: UTF8.self)
+        let split = secondLine.index(secondLine.startIndex, offsetBy: secondLine.count / 2)
+        try ((try String(contentsOf: file, encoding: .utf8)) + String(secondLine[..<split])).write(to: file, atomically: true, encoding: .utf8)
+        let partialLaps = await reader.laps(since: now.addingTimeInterval(-10), hidden: [])
+        let partial = try XCTUnwrap(partialLaps.first)
+        XCTAssertEqual(partial.stepIns, 0, "half a JSON record is not a prompt yet")
+
+        try ((try String(contentsOf: file, encoding: .utf8)) + String(secondLine[split...]) + "\n").write(to: file, atomically: true, encoding: .utf8)
+        let completedLaps = await reader.laps(since: now.addingTimeInterval(-10), hidden: [])
+        let completed = try XCTUnwrap(completedLaps.first)
+        XCTAssertEqual(completed.stepIns, 1, "the completed record is read once its newline arrives")
+        XCTAssertTrue(completed.steps.map(\.text).contains("You: Second request"))
+    }
+
+    func testCachedParsedLogIsRecutForEachWindowWithoutReparsing() async throws {
+        let home = folder.appendingPathComponent("home")
+        let claudeFolder = home.appendingPathComponent(".claude/projects/-Users-me-shop")
+        try FileManager.default.createDirectory(at: claudeFolder, withIntermediateDirectories: true)
+        let file = claudeFolder.appendingPathComponent("ABC.jsonl")
+        let now = Date()
+        func user(_ date: Date, _ text: String) -> [String: Any] {
+            ["type": "user", "timestamp": isoDate(date), "cwd": "/Users/me/shop", "sessionId": "ABC",
+             "message": ["role": "user", "content": text]]
+        }
+        func agent(_ date: Date) -> [String: Any] {
+            ["type": "assistant", "timestamp": isoDate(date), "cwd": "/Users/me/shop", "sessionId": "ABC",
+             "message": ["role": "assistant", "content": [["type": "text", "text": "Working"]]]]
+        }
+        try write([
+            user(now.addingTimeInterval(-100), "First request"),
+            agent(now.addingTimeInterval(-90)),
+            user(now.addingTimeInterval(-20), "Second request"),
+            agent(now.addingTimeInterval(-10)),
+        ], to: file)
+
+        let reader = SessionLapReader(home: home)
+        let wide = await reader.laps(since: now.addingTimeInterval(-120), hidden: [])
+        let wideLap = try XCTUnwrap(wide.first)
+        XCTAssertEqual(wideLap.stepIns, 1)
+        XCTAssertEqual(wideLap.agentSeconds, 20, accuracy: 0.5)
+        XCTAssertEqual(wideLap.startedAt.timeIntervalSince1970, now.addingTimeInterval(-100).timeIntervalSince1970, accuracy: 0.01)
+
+        // chmod changes neither the file's content nor its content-modification
+        // date. If the second read reparsed instead of using the cached events,
+        // it would see no lines and produce no lap at all.
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path) }
+        let narrow = await reader.laps(since: now.addingTimeInterval(-30), hidden: [])
+        let narrowLap = try XCTUnwrap(narrow.first, "the unchanged file should come from cached parsed events")
+        XCTAssertEqual(narrowLap.stepIns, 0, "the second prompt starts the narrower window, so it is not a step-in")
+        XCTAssertEqual(narrowLap.agentSeconds, 10, accuracy: 0.5)
+        XCTAssertEqual(narrowLap.startedAt.timeIntervalSince1970, now.addingTimeInterval(-20).timeIntervalSince1970, accuracy: 0.01)
+    }
+
+    func testReaderMergesClaudeAndCodexLogsFromOneHomeInOrder() async throws {
+        let home = folder.appendingPathComponent("home")
+        let claudeFolder = home.appendingPathComponent(".claude/projects/-Users-me-shop")
+        try FileManager.default.createDirectory(at: claudeFolder, withIntermediateDirectories: true)
+        let claudeLines = [
+            ["type": "user", "timestamp": iso(0), "cwd": "/Users/me/shop", "sessionId": "ABC",
+             "message": ["role": "user", "content": "Fix the stats"]],
+            ["type": "assistant", "timestamp": iso(10), "cwd": "/Users/me/shop", "sessionId": "ABC",
+             "message": ["role": "assistant", "content": [["type": "text", "text": "Working"]]]],
+        ]
+        let claudeText = try claudeLines.map { String(decoding: try JSONSerialization.data(withJSONObject: $0), as: UTF8.self) }.joined(separator: "\n")
+        try claudeText.write(to: claudeFolder.appendingPathComponent("ABC.jsonl"), atomically: true, encoding: .utf8)
+
+        let day = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        let codexFolder = home.appendingPathComponent(String(format: ".codex/sessions/%04d/%02d/%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0))
+        try FileManager.default.createDirectory(at: codexFolder, withIntermediateDirectories: true)
+        let codexLines: [[String: Any]] = [
+            ["timestamp": iso(0), "type": "session_meta", "payload": ["id": "X", "cwd": "/Users/me/api"]],
+            ["timestamp": iso(1), "type": "event_msg", "payload": ["type": "item_completed", "item": ["type": "UserMessage", "content": [["type": "text", "text": "Ship it"]]]]],
+            ["timestamp": iso(2), "type": "event_msg", "payload": ["type": "item_completed", "item": ["type": "AgentMessage"]]],
+        ]
+        let codexText = try codexLines.map { String(decoding: try JSONSerialization.data(withJSONObject: $0), as: UTF8.self) }.joined(separator: "\n")
+        try codexText.write(to: codexFolder.appendingPathComponent("rollout.jsonl"), atomically: true, encoding: .utf8)
+
+        let laps = await SessionLapReader(home: home).laps(since: Date().addingTimeInterval(-3600), hidden: [])
+        XCTAssertEqual(laps.map(\.id), ["claude-abc", "codex-x"])
+        XCTAssertEqual(laps.map(\.task), ["Fix the stats", "Ship it"])
     }
 
     func testHiddenFoldersMatchWholePathComponents() {
