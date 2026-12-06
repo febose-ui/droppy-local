@@ -103,7 +103,11 @@ struct SteerReceipt: Equatable {
 final class AgentHub: ObservableObject {
     static let shared: AgentHub = {
         let hub = AgentHub()
-        hub.awayLogReader = { since in await SessionLapReader.shared.laps(since: since, hidden: LapPrivacy.hiddenFolders()) }
+        hub.awayLogReader = { since in
+            async let logs = SessionLapReader.shared.laps(since: since, hidden: LapPrivacy.hiddenFolders())
+            async let hosted = T3LapReader.shared.laps(since: since, hidden: LapPrivacy.hiddenFolders())
+            return LapBoard.merge(hook: [], log: await logs, hosted: await hosted)
+        }
         return hub
     }()
 
@@ -215,7 +219,8 @@ final class AgentHub: ObservableObject {
             Task { @MainActor [weak self] in
                 let laps = await readLogs(start).filter { lap in
                     let bare = lap.id.split(separator: "-", maxSplits: 1).last.map(String.init) ?? lap.id
-                    return !known.contains(bare.lowercased())
+                    let native = lap.nativeSessionID.map { known.contains($0.lowercased()) } ?? false
+                    return !known.contains(bare.lowercased()) && !native
                 }
                 let extra = AwaySummary.lines(fromLaps: laps, since: start, now: date)
                 guard let self, !extra.isEmpty,

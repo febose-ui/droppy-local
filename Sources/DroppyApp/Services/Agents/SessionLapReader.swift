@@ -5,9 +5,14 @@ struct LogEvent: Equatable, Sendable {
     enum Kind: Equatable, Sendable {
         /// Something you typed. The first one starts the lap; later ones are step-ins.
         case prompt(String)
+        /// A message typed into work already running. It is a step-in even when
+        /// the initial prompt was automatic and therefore absent from the events.
+        case steer(String)
         case ran(String, exitCode: Int?, output: String?)
         case edit([String])
         case read(String)
+        /// A hosted run started here: a boundary for idle time, but not a user step-in.
+        case runStart
         /// The agent was busy (a message, a search, any other tool).
         case agent
     }
@@ -22,7 +27,7 @@ enum LapBuilder {
     /// Gaps longer than this between agent events don't count as agent time.
     static let longestWorkingGap: TimeInterval = 300
 
-    static func lap(id: String, kind: AgentKind, repo: String, title: String?, events: [LogEvent], source: Lap.Source) -> Lap? {
+    static func lap(id: String, kind: AgentKind, repo: String, title: String?, events: [LogEvent], source: Lap.Source, recordsSteps: Bool = true) -> Lap? {
         let events = events.sorted { $0.date < $1.date }
         guard let first = events.first, let last = events.last else { return nil }
         var agentSeconds: Double = 0
@@ -35,39 +40,50 @@ enum LapBuilder {
         var edited: [String: Date] = [:]
 
         for (index, event) in events.enumerated() {
-            if index > 0, !event.isPrompt {
+            if index > 0, !event.isWorkBoundary {
                 agentSeconds += min(event.date.timeIntervalSince(events[index - 1].date), longestWorkingGap)
             }
             switch event.kind {
-            case .prompt(let text):
+            case .prompt(let text), .steer(let text):
+                let explicitSteer = event.isSteer
                 prompts += 1
-                let clean = SecretRedactor.redact(text)
-                if prompts > 1 {
-                    stepIns += 1
-                    steps.append(.init(kind: .steered, text: "You: \(clean)", date: event.date))
-                } else {
-                    steps.append(.init(kind: .prompt, text: "You asked: \(clean)", date: event.date))
+                if explicitSteer || prompts > 1 { stepIns += 1 }
+                if recordsSteps {
+                    let clean = SecretRedactor.redact(text)
+                    if explicitSteer || prompts > 1 {
+                        steps.append(.init(kind: .steered, text: "You: \(clean)", date: event.date))
+                    } else {
+                        steps.append(.init(kind: .prompt, text: "You asked: \(clean)", date: event.date))
+                    }
                 }
             case .ran(let command, let exitCode, let output):
-                let shown = SecretRedactor.redact(Self.firstLine(command))
                 let failed = (exitCode ?? 0) != 0
                 if !failed, Self.isCommit(command) {
                     commits.append(output.flatMap(Self.commitHash) ?? "")
-                    let count = sinceCommit.count
-                    steps.append(.init(kind: .committed, text: count > 0 ? "Committed \u{00B7} \(count) file\(count == 1 ? "" : "s")" : "Committed", date: event.date))
+                    if recordsSteps {
+                        let count = sinceCommit.count
+                        steps.append(.init(kind: .committed, text: count > 0 ? "Committed \u{00B7} \(count) file\(count == 1 ? "" : "s")" : "Committed", date: event.date))
+                    }
                     sinceCommit.removeAll()
-                } else {
+                } else if recordsSteps {
+                    let shown = SecretRedactor.redact(Self.firstLine(command))
                     steps.append(.init(kind: failed ? .failed : .ran, text: failed ? "Failed: \(shown)" : "Ran \(shown)", date: event.date, exitCode: exitCode))
                 }
             case .edit(let paths):
-                for path in paths { edited[path] = event.date }
+                if recordsSteps {
+                    for path in paths { edited[path] = event.date }
+                }
                 files.formUnion(paths)
                 sinceCommit.formUnion(paths)
-                let names = paths.map { ($0 as NSString).lastPathComponent }
-                steps.append(.init(kind: .edit, text: "Edited \(names.isEmpty ? "files" : names.prefix(3).joined(separator: ", "))", date: event.date))
+                if recordsSteps {
+                    let names = paths.map { ($0 as NSString).lastPathComponent }
+                    steps.append(.init(kind: .edit, text: "Edited \(names.isEmpty ? "files" : names.prefix(3).joined(separator: ", "))", date: event.date))
+                }
             case .read(let path):
-                steps.append(.init(kind: .read, text: "Read \((path as NSString).lastPathComponent)", date: event.date))
-            case .agent:
+                if recordsSteps {
+                    steps.append(.init(kind: .read, text: "Read \((path as NSString).lastPathComponent)", date: event.date))
+                }
+            case .runStart, .agent:
                 break
             }
         }
@@ -80,9 +96,9 @@ enum LapBuilder {
             // Logs don't say how long you spent reading or deciding: missing, not guessed.
             handsOnSeconds: nil,
             stepIns: stepIns, commits: commits, filesModified: files.count,
-            steps: Array(steps.suffix(HookSession.maxSteps)),
+            steps: recordsSteps ? Array(steps.suffix(HookSession.maxSteps)) : [],
             source: source,
-            editedPaths: edited
+            editedPaths: recordsSteps ? edited : [:]
         )
     }
 
@@ -104,7 +120,26 @@ enum LapBuilder {
 }
 
 private extension LogEvent {
-    var isPrompt: Bool { if case .prompt = kind { return true } else { return false } }
+    /// Prompts and hosted run starts end an idle gap; the work that follows
+    /// them counts, but the wait before them does not.
+    var isWorkBoundary: Bool {
+        switch kind {
+        case .prompt, .steer, .runStart: true
+        default: false
+        }
+    }
+
+    var isSteer: Bool {
+        if case .steer = kind { return true }
+        return false
+    }
+
+    var promptText: String? {
+        switch kind {
+        case .prompt(let text), .steer(let text): text
+        default: nil
+        }
+    }
 }
 
 /// Reads Claude Code and Codex session logs into laps, read-only. Every
@@ -113,30 +148,273 @@ actor SessionLapReader {
     static let shared = SessionLapReader()
 
     private let home: URL
-    private var cache: [String: (modified: Date, lap: Lap?)] = [:]
+    private var cache: [String: CacheEntry] = [:]
 
     init(home: URL = AppRuntime.home) { self.home = home }
 
-    /// Sessions active at or after `since`, cut to that window, outside hidden folders.
-    func laps(since: Date, now: Date = Date(), hidden: [String] = []) -> [Lap] {
-        guard !AppRuntime.isIsolated || home != AppRuntime.home else { return [] }
-        var result: [Lap] = []
-        for file in claudeFiles(since: since) {
-            if let lap = cached(file, since: since, parse: { Self.claudeLap($0, since: since) }) { result.append(lap) }
-        }
-        for file in codexFiles(since: since, now: now) {
-            if let lap = cached(file, since: since, parse: { Self.codexLap($0, since: since) }) { result.append(lap) }
-        }
-        return result.filter { lap in !LapPrivacy.isHidden(lap.repoPath, hidden: hidden) }
+    private enum LogKind: Sendable {
+        case claude, codex
     }
 
-    private func cached(_ file: URL, since: Date, parse: (URL) -> Lap?) -> Lap? {
-        guard let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else { return nil }
-        let key = "\(file.path)|\(Int(since.timeIntervalSince1970))"
-        if let hit = cache[key], hit.modified == modified { return hit.lap }
-        let lap = parse(file)
-        cache[key] = (modified, lap)
-        return lap
+    private struct PendingCommand: Equatable, Sendable {
+        let command: String
+        let date: Date
+    }
+
+    /// Everything expensive to derive from one log file, before a particular
+    /// statistics window is applied. Events carry the whole session so changing
+    /// `since` only filters and rebuilds a lap; it never reparses the file.
+    private struct ParsedLog: Sendable {
+        let id: String
+        let kind: AgentKind
+        let repo: String?
+        let title: String?
+        let events: [LogEvent]
+        let pendingCommands: [String: PendingCommand]
+
+        func lap(since: Date, recordsSteps: Bool = true) -> Lap? {
+            // Commands still running (or cut off) count without a result.
+            var allEvents = events
+            for call in pendingCommands.values {
+                allEvents.append(LogEvent(kind: .ran(call.command, exitCode: nil, output: nil), date: call.date))
+            }
+            let window = allEvents.filter { $0.date >= since }
+            guard let repo, window.contains(where: { event in
+                if case .agent = event.kind { return false } else { return true }
+            }) else { return nil }
+            return LapBuilder.lap(id: id, kind: kind, repo: repo, title: title, events: window, source: .log, recordsSteps: recordsSteps)
+        }
+    }
+
+    private struct ClaudeParserState: Sendable {
+        var events: [LogEvent] = []
+        var title: String?
+        var cwd: String?
+        var sessionID: String
+        var pending: [String: PendingCommand] = [:]
+
+        init(file: URL) { sessionID = file.deletingPathExtension().lastPathComponent }
+
+        mutating func consume(_ line: Data) {
+            guard line.count < 2_000_000, let object = SessionLapReader.object(line) else { return }
+            let type = object["type"] as? String
+            if type == "custom-title", title == nil, let text = object["customTitle"] as? String { title = SessionLapReader.title(text) }
+            guard type == "user" || type == "assistant", let date = SessionLapReader.date(object["timestamp"]) else { return }
+            if cwd == nil { cwd = object["cwd"] as? String }
+            if let id = object["sessionId"] as? String { sessionID = id }
+            let sidechain = object["isSidechain"] as? Bool ?? false
+            let content = (object["message"] as? [String: Any])?["content"]
+            if type == "user" {
+                if let text = content as? String {
+                    if !sidechain, let prompt = SessionLapReader.userText(text) { events.append(LogEvent(kind: .prompt(prompt), date: date)) }
+                } else if let blocks = content as? [[String: Any]] {
+                    for block in blocks {
+                        switch block["type"] as? String {
+                        case "text":
+                            if !sidechain, let prompt = (block["text"] as? String).flatMap(SessionLapReader.userText) { events.append(LogEvent(kind: .prompt(prompt), date: date)) }
+                        case "tool_result":
+                            guard let id = block["tool_use_id"] as? String, let call = pending.removeValue(forKey: id) else { continue }
+                            let failed = block["is_error"] as? Bool ?? false
+                            let output = (block["content"] as? String) ?? ((block["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined(separator: "\n"))
+                            events.append(LogEvent(kind: .ran(call.command, exitCode: failed ? 1 : 0, output: output.map { String($0.prefix(2000)) }), date: date))
+                        default: break
+                        }
+                    }
+                }
+            } else if let blocks = content as? [[String: Any]] {
+                for block in blocks {
+                    guard block["type"] as? String == "tool_use" else {
+                        if block["type"] as? String == "text" { events.append(LogEvent(kind: .agent, date: date)) }
+                        continue
+                    }
+                    let name = block["name"] as? String ?? ""
+                    let input = block["input"] as? [String: Any] ?? [:]
+                    switch name {
+                    case "Bash":
+                        if let id = block["id"] as? String, let command = input["command"] as? String { pending[id] = PendingCommand(command: command, date: date) }
+                        events.append(LogEvent(kind: .agent, date: date))
+                    case "Edit", "Write", "MultiEdit", "NotebookEdit":
+                        let path = (input["file_path"] as? String) ?? (input["notebook_path"] as? String)
+                        events.append(LogEvent(kind: .edit(path.map { [$0] } ?? []), date: date))
+                    case "Read":
+                        if let path = input["file_path"] as? String { events.append(LogEvent(kind: .read(path), date: date)) }
+                    default:
+                        events.append(LogEvent(kind: .agent, date: date))
+                    }
+                }
+            }
+        }
+
+        var parsed: ParsedLog {
+            let firstPrompt = events.compactMap(\.promptText).first
+            return ParsedLog(id: "claude-\(sessionID.lowercased())", kind: .claude, repo: cwd,
+                             title: title ?? firstPrompt.map(SessionLapReader.title), events: events, pendingCommands: pending)
+        }
+    }
+
+    private struct CodexParserState: Sendable {
+        var events: [LogEvent] = []
+        var cwd: String?
+        var sessionID: String?
+        let fallbackID: String
+
+        init(file: URL) { fallbackID = file.deletingPathExtension().lastPathComponent }
+
+        mutating func consume(_ line: Data) {
+            let marker = Data("item_completed".utf8)
+            let meta = Data("session_meta".utf8)
+            guard line.count < 2_000_000, line.range(of: marker) != nil || line.range(of: meta) != nil,
+                  let object = SessionLapReader.object(line) else { return }
+            let payload = object["payload"] as? [String: Any] ?? [:]
+            if object["type"] as? String == "session_meta" {
+                sessionID = payload["id"] as? String ?? payload["session_id"] as? String
+                cwd = payload["cwd"] as? String
+                return
+            }
+            guard payload["type"] as? String == "item_completed", let item = payload["item"] as? [String: Any],
+                  let date = SessionLapReader.date(object["timestamp"]) else { return }
+            switch item["type"] as? String {
+            case "UserMessage":
+                let text = (item["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined(separator: "\n") ?? ""
+                if let prompt = SessionLapReader.userText(text) { events.append(LogEvent(kind: .prompt(prompt), date: date)) }
+            case "CommandExecution":
+                let parts = item["command"] as? [String] ?? []
+                let command = parts.count >= 3 && parts[1] == "-lc" ? parts[2] : parts.joined(separator: " ")
+                let exit = (item["exit_code"] as? Int) ?? (item["exit_code"] as? NSNumber)?.intValue
+                events.append(LogEvent(kind: .ran(command, exitCode: exit, output: (item["aggregated_output"] as? String).map { String($0.prefix(2000)) }), date: date))
+            case "FileChange":
+                let paths = (item["changes"] as? [String: Any]).map { Array($0.keys).sorted() } ?? []
+                events.append(LogEvent(kind: .edit(paths), date: date))
+            case "AgentMessage", "McpToolCall", "Extension":
+                events.append(LogEvent(kind: .agent, date: date))
+            default:
+                break
+            }
+        }
+
+        var parsed: ParsedLog {
+            let firstPrompt = events.compactMap(\.promptText).first
+            return ParsedLog(id: "codex-\((sessionID ?? fallbackID).lowercased())", kind: .codex,
+                             repo: cwd?.replacingOccurrences(of: "file://", with: ""),
+                             title: firstPrompt.map(SessionLapReader.title), events: events, pendingCommands: [:])
+        }
+    }
+
+    private enum ParserState: Sendable {
+        case claude(ClaudeParserState)
+        case codex(CodexParserState)
+
+        static func initial(for kind: LogKind, file: URL) -> ParserState {
+            switch kind {
+            case .claude: .claude(ClaudeParserState(file: file))
+            case .codex: .codex(CodexParserState(file: file))
+            }
+        }
+
+        var parsed: ParsedLog {
+            switch self {
+            case .claude(let state): state.parsed
+            case .codex(let state): state.parsed
+            }
+        }
+    }
+
+    private struct CacheEntry: Sendable {
+        let modified: Date
+        let length: Int
+        var state: ParserState
+    }
+
+    private struct ParseJob: Sendable {
+        let index: Int
+        let file: URL
+        let kind: LogKind
+        let key: String
+        let modified: Date
+        let fileSize: Int
+        let cached: CacheEntry?
+    }
+
+    /// Sessions active at or after `since`, cut to that window, outside hidden folders.
+    /// Parsing is the expensive part and each log is independent, so uncached
+    /// files parse concurrently but are reassembled in the same deterministic
+    /// Claude-then-Codex order the serial reader produced.
+    func laps(since: Date, now: Date = Date(), hidden: [String] = [], recordsSteps: Bool = true) async -> [Lap] {
+        guard !AppRuntime.isIsolated || home != AppRuntime.home else { return [] }
+        let files = claudeFiles(since: since).map { ($0, LogKind.claude) }
+            + codexFiles(since: since, now: now).map { ($0, LogKind.codex) }
+        var lapsByIndex: [Int: Lap] = [:]
+        var missing: [ParseJob] = []
+
+        for (index, pair) in files.enumerated() {
+            let (file, kind) = pair
+            guard let values = try? file.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]),
+                  let modified = values.contentModificationDate, let fileSize = values.fileSize else { continue }
+            let key = file.path
+            if let hit = cache[key], hit.modified == modified, hit.length <= fileSize {
+                if let lap = hit.state.parsed.lap(since: since, recordsSteps: recordsSteps) { lapsByIndex[index] = lap }
+            } else {
+                missing.append(ParseJob(index: index, file: file, kind: kind, key: key, modified: modified, fileSize: fileSize, cached: cache[key]))
+            }
+        }
+
+        if !missing.isEmpty {
+            let parsed = await withTaskGroup(of: (Int, String, Date, Int, ParserState).self) { group in
+                for job in missing {
+                    group.addTask {
+                        var state: ParserState?
+                        var chunk: LogChunk?
+                        if let cached = job.cached, cached.length < job.fileSize {
+                            let candidate = Self.lines(job.file, from: cached.length)
+                            if candidate.fileLength >= cached.length {
+                                switch (job.kind, cached.state) {
+                                case (.claude, .claude(let cachedState)):
+                                    var parser = cachedState
+                                    for line in candidate.lines { parser.consume(line) }
+                                    state = .claude(parser)
+                                    chunk = candidate
+                                case (.codex, .codex(let cachedState)):
+                                    var parser = cachedState
+                                    for line in candidate.lines { parser.consume(line) }
+                                    state = .codex(parser)
+                                    chunk = candidate
+                                default:
+                                    break
+                                }
+                            }
+                        }
+                        if state == nil {
+                            let full = Self.lines(job.file)
+                            switch job.kind {
+                            case .claude:
+                                var parser = ClaudeParserState(file: job.file)
+                                for line in full.lines { parser.consume(line) }
+                                state = .claude(parser)
+                            case .codex:
+                                var parser = CodexParserState(file: job.file)
+                                for line in full.lines { parser.consume(line) }
+                                state = .codex(parser)
+                            }
+                            chunk = full
+                        }
+                        guard let finalState = state, let finalChunk = chunk else {
+                            return (job.index, job.key, job.modified, 0, ParserState.initial(for: job.kind, file: job.file))
+                        }
+                        return (job.index, job.key, job.modified, finalChunk.consumedLength, finalState)
+                    }
+                }
+                var result: [(Int, String, Date, Int, ParserState)] = []
+                for await item in group { result.append(item) }
+                return result
+            }
+            for (index, key, modified, length, state) in parsed {
+                cache[key] = CacheEntry(modified: modified, length: length, state: state)
+                if let lap = state.parsed.lap(since: since, recordsSteps: recordsSteps) { lapsByIndex[index] = lap }
+            }
+        }
+
+        return files.indices.compactMap { lapsByIndex[$0] }
+            .filter { lap in !LapPrivacy.isHidden(lap.repoPath, hidden: hidden) }
     }
 
     private func recent(_ folder: URL, since: Date) -> [URL] {
@@ -180,9 +458,44 @@ actor SessionLapReader {
         return iso.date(from: text) ?? ISO8601DateFormatter().date(from: text)
     }
 
-    private static func lines(_ file: URL) -> [Data] {
-        guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return [] }
-        return data.split(separator: 10, omittingEmptySubsequences: true).map { Data($0) }
+    private struct LogChunk {
+        /// Newline-terminated records only. A trailing partial record is left
+        /// for the next incremental read rather than being consumed half-parsed.
+        let lines: [Data]
+        let finalPartial: Data?
+        let consumedLength: Int
+        let fileLength: Int
+
+        var includingFinalPartial: [Data] { lines + (finalPartial.map { [$0] } ?? []) }
+    }
+
+    /// Reads JSONL-looking segments from `offset` to end. Seeking before the
+    /// read matters: large active logs are appended often, and an incremental
+    /// refresh should only pay for their new bytes rather than mapping or
+    /// copying the whole file again.
+    private static func lines(_ file: URL, from offset: Int = 0) -> LogChunk {
+        guard offset >= 0, let handle = try? FileHandle(forReadingFrom: file) else {
+            return LogChunk(lines: [], finalPartial: nil, consumedLength: 0, fileLength: 0)
+        }
+        defer { try? handle.close() }
+        guard let end = try? handle.seekToEnd() else { return LogChunk(lines: [], finalPartial: nil, consumedLength: 0, fileLength: 0) }
+        let fileLength = Int(end)
+        guard offset <= fileLength else {
+            return LogChunk(lines: [], finalPartial: nil, consumedLength: 0, fileLength: fileLength)
+        }
+        handle.seek(toFileOffset: UInt64(offset))
+        guard let data = try? handle.readToEnd() else {
+            return LogChunk(lines: [], finalPartial: nil, consumedLength: 0, fileLength: fileLength)
+        }
+        let segments = data.split(separator: 10, omittingEmptySubsequences: false)
+        var lines: [Data] = []
+        var consumed = offset
+        for segment in segments.dropLast() {
+            lines.append(Data(segment))
+            consumed += segment.count + 1
+        }
+        let finalPartial = segments.last.flatMap { $0.isEmpty ? nil : Data($0) }
+        return LogChunk(lines: lines, finalPartial: finalPartial, consumedLength: consumed, fileLength: fileLength)
     }
 
     private static func object(_ line: Data) -> [String: Any]? {
@@ -206,112 +519,17 @@ actor SessionLapReader {
     }
 
     static func claudeLap(_ file: URL, since: Date) -> Lap? {
-        var events: [LogEvent] = []
-        var title: String?
-        var cwd: String?
-        var sessionID = file.deletingPathExtension().lastPathComponent
-        var pending: [String: (command: String, date: Date)] = [:]
-
-        for line in lines(file) {
-            guard line.count < 2_000_000, let object = object(line) else { continue }
-            let type = object["type"] as? String
-            if type == "custom-title", title == nil, let text = object["customTitle"] as? String { title = Self.title(text) }
-            guard type == "user" || type == "assistant", let date = date(object["timestamp"]) else { continue }
-            if cwd == nil { cwd = object["cwd"] as? String }
-            if let id = object["sessionId"] as? String { sessionID = id }
-            let sidechain = object["isSidechain"] as? Bool ?? false
-            let content = (object["message"] as? [String: Any])?["content"]
-            if type == "user" {
-                if let text = content as? String {
-                    if !sidechain, let prompt = userText(text) { events.append(LogEvent(kind: .prompt(prompt), date: date)) }
-                } else if let blocks = content as? [[String: Any]] {
-                    for block in blocks {
-                        switch block["type"] as? String {
-                        case "text":
-                            if !sidechain, let prompt = (block["text"] as? String).flatMap(userText) { events.append(LogEvent(kind: .prompt(prompt), date: date)) }
-                        case "tool_result":
-                            guard let id = block["tool_use_id"] as? String, let call = pending.removeValue(forKey: id) else { continue }
-                            let failed = block["is_error"] as? Bool ?? false
-                            let output = (block["content"] as? String) ?? ((block["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined(separator: "\n"))
-                            events.append(LogEvent(kind: .ran(call.command, exitCode: failed ? 1 : 0, output: output.map { String($0.prefix(2000)) }), date: date))
-                        default: break
-                        }
-                    }
-                }
-            } else if let blocks = content as? [[String: Any]] {
-                for block in blocks {
-                    guard block["type"] as? String == "tool_use" else {
-                        if block["type"] as? String == "text" { events.append(LogEvent(kind: .agent, date: date)) }
-                        continue
-                    }
-                    let name = block["name"] as? String ?? ""
-                    let input = block["input"] as? [String: Any] ?? [:]
-                    switch name {
-                    case "Bash":
-                        if let id = block["id"] as? String, let command = input["command"] as? String { pending[id] = (command, date) }
-                        events.append(LogEvent(kind: .agent, date: date))
-                    case "Edit", "Write", "MultiEdit", "NotebookEdit":
-                        let path = (input["file_path"] as? String) ?? (input["notebook_path"] as? String)
-                        events.append(LogEvent(kind: .edit(path.map { [$0] } ?? []), date: date))
-                    case "Read":
-                        if let path = input["file_path"] as? String { events.append(LogEvent(kind: .read(path), date: date)) }
-                    default:
-                        events.append(LogEvent(kind: .agent, date: date))
-                    }
-                }
-            }
-        }
-        // Commands still running (or cut off) count without a result.
-        for call in pending.values { events.append(LogEvent(kind: .ran(call.command, exitCode: nil, output: nil), date: call.date)) }
-        let window = events.filter { $0.date >= since }
-        guard let cwd, window.contains(where: { if case .agent = $0.kind { return false } else { return true } }) else { return nil }
-        let firstPrompt = events.compactMap { event -> String? in if case .prompt(let text) = event.kind { return text } else { return nil } }.first
-        return LapBuilder.lap(id: "claude-\(sessionID.lowercased())", kind: .claude, repo: cwd,
-                              title: title ?? firstPrompt.map(Self.title), events: window, source: .log)
+        var state = ClaudeParserState(file: file)
+        for line in lines(file).includingFinalPartial { state.consume(line) }
+        return state.parsed.lap(since: since)
     }
 
     static func codexLap(_ file: URL, since: Date) -> Lap? {
-        var events: [LogEvent] = []
-        var cwd: String?
-        var sessionID: String?
-        let marker = Data("item_completed".utf8)
-        let meta = Data("session_meta".utf8)
-
-        for line in lines(file) {
-            guard line.count < 2_000_000, line.range(of: marker) != nil || line.range(of: meta) != nil, let object = object(line) else { continue }
-            let payload = object["payload"] as? [String: Any] ?? [:]
-            if object["type"] as? String == "session_meta" {
-                sessionID = payload["id"] as? String ?? payload["session_id"] as? String
-                cwd = payload["cwd"] as? String
-                continue
-            }
-            guard payload["type"] as? String == "item_completed", let item = payload["item"] as? [String: Any],
-                  let date = date(object["timestamp"]) else { continue }
-            switch item["type"] as? String {
-            case "UserMessage":
-                let text = (item["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined(separator: "\n") ?? ""
-                if let prompt = userText(text) { events.append(LogEvent(kind: .prompt(prompt), date: date)) }
-            case "CommandExecution":
-                let parts = item["command"] as? [String] ?? []
-                let command = parts.count >= 3 && parts[1] == "-lc" ? parts[2] : parts.joined(separator: " ")
-                let exit = (item["exit_code"] as? Int) ?? (item["exit_code"] as? NSNumber)?.intValue
-                events.append(LogEvent(kind: .ran(command, exitCode: exit, output: (item["aggregated_output"] as? String).map { String($0.prefix(2000)) }), date: date))
-            case "FileChange":
-                let paths = (item["changes"] as? [String: Any]).map { Array($0.keys).sorted() } ?? []
-                events.append(LogEvent(kind: .edit(paths), date: date))
-            case "AgentMessage", "McpToolCall", "Extension":
-                events.append(LogEvent(kind: .agent, date: date))
-            default:
-                break
-            }
-        }
-        let window = events.filter { $0.date >= since }
-        guard let cwd, window.contains(where: { if case .agent = $0.kind { return false } else { return true } }) else { return nil }
-        let firstPrompt = events.compactMap { event -> String? in if case .prompt(let text) = event.kind { return text } else { return nil } }.first
-        let id = sessionID ?? file.deletingPathExtension().lastPathComponent
-        return LapBuilder.lap(id: "codex-\(id.lowercased())", kind: .codex, repo: cwd.replacingOccurrences(of: "file://", with: ""),
-                              title: firstPrompt.map(Self.title), events: window, source: .log)
+        var state = CodexParserState(file: file)
+        for line in lines(file).includingFinalPartial { state.consume(line) }
+        return state.parsed.lap(since: since)
     }
+
 }
 
 /// Folders whose work is never tracked: no laps, no rows, no overlaps.

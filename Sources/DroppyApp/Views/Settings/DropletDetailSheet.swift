@@ -113,11 +113,10 @@ private struct AIStatsDetail: View {
         }
         .task {
             let since = Date().addingTimeInterval(-7 * 86400)
-            let laps = await AgentHub.shared.lapRecorder?.laps(since: since) ?? []
-            summary = AgentStatsSummary.from(laps.map {
-                AgentStatsLap(agentSeconds: $0.agentSeconds, handsOnSeconds: $0.handsOnSeconds,
-                              stepIns: $0.stepIns, commits: $0.commits.count)
-            })
+            async let hookedLaps = AgentHub.shared.lapRecorder?.laps(since: since)
+            async let loggedLaps = SessionLapReader.shared.laps(since: since, hidden: LapPrivacy.hiddenFolders(), recordsSteps: false)
+            async let hostedLaps = T3LapReader.shared.laps(since: since, hidden: LapPrivacy.hiddenFolders(), recordsSteps: false)
+            summary = AgentStatsSummary.from(hook: await hookedLaps ?? [], log: await loggedLaps, hosted: await hostedLaps)
             loaded = true
         }
         .overlay {

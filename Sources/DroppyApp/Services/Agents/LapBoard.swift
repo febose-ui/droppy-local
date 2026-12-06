@@ -70,14 +70,37 @@ enum LapBoard {
     static let joinGap: TimeInterval = 15 * 60
 
     /// Hook laps win over the same session read from its log: they know the
-    /// approval waits. Log ids are "claude-<session>", hook ids the session id.
-    static func merge(hook: [Lap], log: [Lap]) -> [Lap] {
-        let hooked = Set(hook.map { $0.id.lowercased() })
+    /// approval waits. Hosted laps (T3's store) fill only what neither source
+    /// already has, using the provider's native transcript id when T3 records it.
+    static func merge(hook: [Lap], log: [Lap], hosted: [Lap] = []) -> [Lap] {
+        let hooked = Set(hook.flatMap { identifiers(of: $0, includePrefixedBareID: false) })
         let fromLogs = log.filter { lap in
-            let bare = lap.id.split(separator: "-", maxSplits: 1).last.map(String.init) ?? lap.id
-            return !hooked.contains(bare.lowercased()) && !hooked.contains(lap.id.lowercased())
+            identifiers(of: lap).isDisjoint(with: hooked)
         }
-        return hook + fromLogs
+        let primary = hook + fromLogs
+        let known = Set(primary.flatMap { identifiers(of: $0) })
+        var seenHosted = Set<String>()
+        let fromHosted = hosted.filter { lap in
+            if !identifiers(of: lap).isDisjoint(with: known) { return false }
+            return seenHosted.insert((lap.nativeSessionID ?? lap.id).lowercased()).inserted
+        }
+        return primary + fromHosted
+    }
+
+    /// Every id by which a lap can be the same session. Claude/Codex log ids
+    /// carry a provider prefix ("claude-<session>"); hook ids and T3's recorded
+    /// native ids do not. Unknown hyphenated ids are not split, or one UUID
+    /// fragment could false-match another session.
+    private static func identifiers(of lap: Lap, includePrefixedBareID: Bool = true) -> Set<String> {
+        var ids = Set([lap.id.lowercased()])
+        if includePrefixedBareID,
+           let prefix = lap.id.split(separator: "-", maxSplits: 1).first,
+           prefix == "claude" || prefix == "codex",
+           let bare = lap.id.split(separator: "-", maxSplits: 1).last {
+            ids.insert(String(bare).lowercased())
+        }
+        if let native = lap.nativeSessionID { ids.insert(native.lowercased()) }
+        return ids
     }
 
     /// Groups sessions into cards: same repo, overlapping or within `joinGap`.

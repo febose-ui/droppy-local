@@ -52,6 +52,26 @@ final class DropletFeatureTests: XCTestCase {
         XCTAssertNil(unmeasured.leverage)
     }
 
+    func testAIStatsMergesLoggedSessionsWithHookedLapsWithoutDoubleCounting() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        func lap(_ id: String, kind: AgentKind, seconds: Double, handsOn: Double?, stepIns: Int, commits: [String], source: Lap.Source) -> Lap {
+            Lap(id: id, kind: kind, repoPath: "/r/shop", task: id, startedAt: start, endedAt: start.addingTimeInterval(seconds),
+                agentSeconds: seconds, handsOnSeconds: handsOn, stepIns: stepIns, commits: commits,
+                filesModified: 0, steps: [], source: source)
+        }
+        let hooked = lap("abc", kind: .claude, seconds: 600, handsOn: 120, stepIns: 2, commits: ["1a2b3c4"], source: .hook)
+        let sameSessionFromItsLog = lap("claude-abc", kind: .claude, seconds: 600, handsOn: nil, stepIns: 0, commits: ["1a2b3c4"], source: .log)
+        let unhooked = lap("codex-x", kind: .codex, seconds: 300, handsOn: nil, stepIns: 1, commits: ["5e6f7a8"], source: .log)
+
+        let summary = AgentStatsSummary.from(hook: [hooked], log: [sameSessionFromItsLog, unhooked])
+
+        XCTAssertEqual(summary.sessions, 2, "the logged copy of a hooked session must not count twice")
+        XCTAssertEqual(summary.agentMinutes, 15)
+        XCTAssertEqual(summary.stepIns, 3)
+        XCTAssertEqual(summary.commits, 2)
+        XCTAssertEqual(summary.handsOnMinutes, 2)
+    }
+
     func testMarketParsersReadPublicShapesAndRejectGarbage() {
         let stocks = #"{"chart":{"result":[{"meta":{"symbol":"NVDA","regularMarketPrice":120.0,"chartPreviousClose":100.0}}]}}"#
         let quote = MarketParser.stock(Data(stocks.utf8))
