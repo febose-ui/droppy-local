@@ -13,6 +13,8 @@ struct IslandHomeworkView: View {
     @State private var showDone = false
     @State private var showTonight = false
     @State private var hovered: String?
+    /// The one row showing its Canvas brief, if any.
+    @State private var expandedBrief: String?
     @FocusState private var composing: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -46,7 +48,7 @@ struct IslandHomeworkView: View {
                         composer
                         list(
                             pending: HomeworkBoard.visiblePending(pending, tonightOnly: showTonight, now: now),
-                            done: done, now: now
+                            done: done, now: now, anyPending: !pending.isEmpty
                         )
                     }
                 }
@@ -120,6 +122,11 @@ struct IslandHomeworkView: View {
         .frame(height: 28)
         .background(Color.white.opacity(composing ? 0.08 : 0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         .onChange(of: draft) { _, _ in island.lastInteraction = Date() }
+        // Typing a task with the pointer off the panel used to let the island
+        // collapse and take the half-typed task with it; every other field
+        // in the island holds it open the same way.
+        .onChange(of: composing) { _, focused in island.isEditingText = focused }
+        .onDisappear { island.isEditingText = false }
     }
 
     private func add() {
@@ -133,8 +140,8 @@ struct IslandHomeworkView: View {
     // MARK: List
 
     @ViewBuilder
-    private func list(pending: [CalendarEntry], done: [CalendarEntry], now: Date) -> some View {
-        if pending.isEmpty && done.isEmpty {
+    private func list(pending: [CalendarEntry], done: [CalendarEntry], now: Date, anyPending: Bool) -> some View {
+        if pending.isEmpty && done.isEmpty && !anyPending {
             VStack(spacing: 6) {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 24))
@@ -151,7 +158,8 @@ struct IslandHomeworkView: View {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
                     if pending.isEmpty {
-                        Text(L10n.s("Everything is done \u{2014} nice."))
+                        // With Tonight on, the rest of the week is still to do.
+                        Text(anyPending ? L10n.s("Nothing left for tonight.") : L10n.s("Everything is done \u{2014} nice."))
                             .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle(DroppyUI.mint)
                             .padding(.vertical, 6)
@@ -226,6 +234,51 @@ struct IslandHomeworkView: View {
         let showDone: Bool
     }
 
+    private func toggleBrief(_ item: CalendarEntry) {
+        withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86)) {
+            expandedBrief = expandedBrief == item.id ? nil : item.id
+        }
+        island.lastInteraction = Date()
+    }
+
+    /// What the assignment asks for, as Canvas wrote it, and a way to it.
+    private func brief(_ item: CalendarEntry, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            if let notes = item.notes {
+                Text(notes)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.82))
+                    .lineSpacing(2)
+                    .lineLimit(8)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+            if let link = item.link {
+                Button {
+                    NSWorkspace.shared.open(link)
+                    island.lastInteraction = Date()
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(L10n.s("Open in Canvas"))
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 8, weight: .bold))
+                    }
+                    .font(DroppyUI.font(10, .semibold))
+                    .foregroundStyle(tint)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(tint.opacity(0.14), in: Capsule())
+                }
+                .buttonStyle(DroppyPressStyle())
+            }
+        }
+        .padding(.leading, 49)
+        .padding(.trailing, 4)
+        .padding(.top, 4)
+        .padding(.bottom, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     /// A test says what to revise when StudyEnhanced knows the subject.
     private func detail(for item: CalendarEntry, subject: String) -> String {
         guard item.isAssessment,
@@ -243,7 +296,11 @@ struct IslandHomeworkView: View {
         // amber on the time so "due soon" shows on the row, not just the pill.
         let dueSoon = !isDone && !overdue && HomeworkBoard.isDueSoon(due: item.start, now: now)
 
-        return HStack(spacing: 9) {
+        let hasBrief = item.notes != nil || item.link != nil
+        let showsBrief = hasBrief && expandedBrief == item.id
+
+        return VStack(alignment: .leading, spacing: 0) {
+        HStack(spacing: 9) {
             RoundedRectangle(cornerRadius: 1.5)
                 .fill(color.opacity(isDone ? 0.35 : 1))
                 .frame(width: 3, height: 26)
@@ -282,8 +339,18 @@ struct IslandHomeworkView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
+                    if hasBrief {
+                        Image(systemName: showsBrief ? "chevron.up" : "text.alignleft")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(DroppyUI.textTertiary)
+                            .accessibilityHidden(true)
+                    }
                 }
             }
+            .contentShape(Rectangle())
+            .onTapGesture { if hasBrief { toggleBrief(item) } }
+            .accessibilityAddTraits(hasBrief ? .isButton : [])
+            .accessibilityHint(hasBrief ? (showsBrief ? L10n.s("Hide the assignment brief") : L10n.s("Show the assignment brief")) : "")
 
             Spacer(minLength: 6)
 
@@ -306,6 +373,11 @@ struct IslandHomeworkView: View {
                 .foregroundStyle(overdue ? DroppyUI.test : (dueSoon ? DroppyUI.amber : DroppyUI.textSecondary))
                 .lineLimit(1)
                 .fixedSize()
+        }
+            if showsBrief {
+                brief(item, tint: color)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
         .padding(.vertical, 5)
         .padding(.horizontal, 8)
@@ -330,6 +402,7 @@ struct IslandHomeworkView: View {
         .onHover { hovered = $0 ? item.id : (hovered == item.id ? nil : hovered) }
         .contextMenu {
             Button(isDone ? L10n.s("Mark as not done") : L10n.s("Mark done")) { store.toggleHomeworkDone(item) }
+            if let link = item.link { Button(L10n.s("Open in Canvas")) { NSWorkspace.shared.open(link) } }
             if isLocal { Button(L10n.s("Delete task"), role: .destructive) { store.removeLocalTask(item) } }
         }
     }

@@ -8,6 +8,7 @@ import SwiftUI
 /// menu bar, window and notch HUD stay in sync.
 @MainActor
 final class DroppyStore: ObservableObject {
+    static let liquidDefaultKey = "islandFinish.liquidDefault.v1"
     @Published var soundEnabled: Bool {
         didSet { defaults.set(soundEnabled, forKey: "soundEnabled") }
     }
@@ -211,15 +212,16 @@ final class DroppyStore: ObservableObject {
                 .flatMap { try? JSONDecoder().decode([IslandNote].self, from: $0) } ?? []
         }
         accentHex = defaults.string(forKey: "accentHex") ?? DroppyPalette.defaultAccent
-        // Aria parity (2026-11-11): one pure black panel. Black is the default,
-        // and an earlier choice is moved to Black once; picking another finish
-        // afterwards sticks.
-        if defaults.bool(forKey: "islandFinish.blackDefault.v1") {
-            finish = IslandFinish(rawValue: defaults.string(forKey: "islandFinish") ?? "") ?? .solid
+        // Pass 24 (2026-12-05): the owner asked for a liquid-glass island, so
+        // Liquid Glass is the default and any earlier choice (including the
+        // 2026-11-11 move to Black) is moved to it once; picking another
+        // finish afterwards sticks.
+        if defaults.bool(forKey: Self.liquidDefaultKey) {
+            finish = IslandFinish(rawValue: defaults.string(forKey: "islandFinish") ?? "") ?? .liquid
         } else {
-            finish = .solid
-            defaults.set(true, forKey: "islandFinish.blackDefault.v1")
-            defaults.set(IslandFinish.solid.rawValue, forKey: "islandFinish")
+            finish = .liquid
+            defaults.set(true, forKey: Self.liquidDefaultKey)
+            defaults.set(IslandFinish.liquid.rawValue, forKey: "islandFinish")
         }
 
         if stayAwakeEnabled {

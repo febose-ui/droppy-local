@@ -6,7 +6,8 @@ enum IslandFinish: String, CaseIterable, Identifiable {
     case dynamic
     /// Droppy's Dynamic Glass: black at the notch, melting into glass.
     case dynamicGlass
-    /// Clear glass all the way down, black only where it meets the notch.
+    /// Liquid Glass all the way down, black only where it meets the notch.
+    /// The default since pass 24 (2026-12-05).
     case liquid
     case solid
 
@@ -55,7 +56,10 @@ enum IslandFinish: String, CaseIterable, Identifiable {
         case .dynamicGlass:
             return Self.easedStops(from: max(notch, 0.16), to: 1, lip: 0.04)
         case .liquid:
-            return Self.easedStops(from: notch, to: min(1, notch + 0.34), lip: 0.14)
+            // Black only as far as the camera housing, gone within a short
+            // melt: the rest is glass with just enough dimming to read on a
+            // white page.
+            return Self.easedStops(from: notch, to: min(1, notch + 0.13), lip: 0.2)
         }
     }
 
@@ -69,26 +73,100 @@ enum IslandFinish: String, CaseIterable, Identifiable {
         for index in 0...samples {
             let t = Double(index) / Double(samples)
             let eased = t * t * t * (t * (t * 6 - 15) + 10)
-            stops.append((start + (end - start) * CGFloat(t), 1 - (1 - lip) * eased))
+            // Written from the lip up so the last sample is exactly `lip`
+            // (`1 - (1 - lip) * 1` can land a hair under it, a tiny upturn).
+            stops.append((start + (end - start) * CGFloat(t), lip + (1 - lip) * (1 - eased)))
         }
         if end < 1 { stops.append((1, lip)) }
         return stops
     }
 }
 
-/// The desktop behind the island, blurred. SwiftUI's own materials don't
-/// promise to reach behind a window, so the glass finishes ask AppKit.
-struct GlassBackdrop: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
+/// The desktop behind the island, as real glass. On macOS 26 this is AppKit's
+/// Liquid Glass (`NSGlassEffectView`), which refracts and tints what lies
+/// behind the window; earlier systems get the behind-window blur. SwiftUI's
+/// own materials don't promise to reach behind a window, so this asks AppKit.
+struct GlassBackdrop: View {
+    var cornerRadius: CGFloat = 0
+    /// Apple's clearer variant: more of the desktop shows through. Kept for
+    /// small controls; big surfaces carrying text stay on the regular glass.
+    var clear = false
+
+    var body: some View {
+        if let wallpaper = GlassSnapshot.wallpaper {
+            GlassSnapshotStandIn(wallpaper: wallpaper)
+        } else {
+            LiquidGlassView(cornerRadius: cornerRadius, clear: clear)
+        }
+    }
+}
+
+private struct LiquidGlassView: NSViewRepresentable {
+    let cornerRadius: CGFloat
+    let clear: Bool
+
+    func makeNSView(context: Context) -> NSView {
+        if #available(macOS 26.0, *) {
+            let view = NSGlassEffectView()
+            view.appearance = NSAppearance(named: .darkAqua)
+            configure(view)
+            return view
+        }
         let view = NSVisualEffectView()
         view.material = .hudWindow
         view.blendingMode = .behindWindow
         view.state = .active
         view.appearance = NSAppearance(named: .vibrantDark)
+        view.wantsLayer = true
+        view.layer?.cornerRadius = cornerRadius
+        view.layer?.cornerCurve = .continuous
         return view
     }
 
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+    func updateNSView(_ view: NSView, context: Context) {
+        if #available(macOS 26.0, *), let glass = view as? NSGlassEffectView {
+            configure(glass)
+        } else {
+            view.layer?.cornerRadius = cornerRadius
+        }
+    }
+
+    @available(macOS 26.0, *)
+    private func configure(_ view: NSGlassEffectView) {
+        if view.cornerRadius != cornerRadius { view.cornerRadius = cornerRadius }
+        let style: NSGlassEffectView.Style = clear ? .clear : .regular
+        if view.style != style { view.style = style }
+    }
+}
+
+/// Design review only. Offscreen snapshots can't see behind a window, so with
+/// `DROPPY_SNAPSHOT_WALLPAPER` set the renderer lays that picture under every
+/// page and each glass surface draws the same picture blurred and dimmed at
+/// its own position. An approximation of the real glass, not a capture of it.
+@MainActor
+enum GlassSnapshot {
+    static var wallpaper: NSImage?
+    static var canvas: CGSize = .zero
+}
+
+struct GlassSnapshotStandIn: View {
+    let wallpaper: NSImage
+
+    var body: some View {
+        GeometryReader { proxy in
+            let frame = proxy.frame(in: .global)
+            Image(nsImage: wallpaper)
+                .resizable()
+                .scaledToFill()
+                .frame(width: GlassSnapshot.canvas.width, height: GlassSnapshot.canvas.height, alignment: .top)
+                .clipped()
+                .offset(x: -frame.minX, y: -frame.minY)
+                // Already frosted by the renderer (Core Image); this is the
+                // dark glass's own tint.
+                .overlay(Color.black.opacity(0.28))
+        }
+        .clipped()
+    }
 }
 
 enum IslandMenuIcon: String, CaseIterable, Identifiable {

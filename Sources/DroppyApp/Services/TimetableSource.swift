@@ -12,6 +12,8 @@ actor TimetableSource {
     private var lastSignature: String?
 
     private let storagePaths: [String]?
+    /// The Canvas sync's own cache (`CanvasFeedCache`). Nil reads none.
+    private let canvasCachePath: String?
     private let reloadGap: TimeInterval
     /// How many times sqlite3 has been asked for the timetable. Tests use it to
     /// show an untouched store is not reread.
@@ -21,8 +23,11 @@ actor TimetableSource {
     /// by that throttle.
     private(set) var generation = 0
 
-    init(storagePaths: [String]? = nil, changedReloadGap: TimeInterval = TimetableSource.changedReloadGap) {
+    /// Injected `storagePaths` (tests) read no Canvas cache unless one is given,
+    /// so a test never picks up the owner's real homework.
+    init(storagePaths: [String]? = nil, canvasCachePath: String? = nil, changedReloadGap: TimeInterval = TimetableSource.changedReloadGap) {
         self.storagePaths = storagePaths
+        self.canvasCachePath = canvasCachePath ?? (storagePaths == nil ? CanvasFeedCache.defaultPath : nil)
         self.reloadGap = changedReloadGap
     }
 
@@ -77,6 +82,9 @@ actor TimetableSource {
                 parts.append("\(file):\(size):\(stamp)")
             }
         }
+        if let canvasCachePath {
+            parts.append(CanvasFeedCache.stamp(atPath: canvasCachePath))
+        }
         return parts.joined(separator: "|")
     }
 
@@ -107,14 +115,15 @@ actor TimetableSource {
         lastSignature = signature
         generation += 1
 
-        guard let data else {
-            available = false
-            events = []
-            return
-        }
-
-        guard let text = StudyEnhancedStorage.text(from: data),
-              let parsed = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [[String: Any]] else {
+        let stored = data
+            .flatMap(StudyEnhancedStorage.text(from:))
+            .flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [[String: Any]] }
+        // StudyEnhanced only copies Canvas into its store while its window is
+        // open; the sync process writes every fetch to its cache at once. With
+        // a usable cache, Canvas entries come from there, by the same rule
+        // StudyEnhanced applies on load: every `canvas:` entry is replaced.
+        let feed = canvasCachePath.flatMap(CanvasFeedCache.events(atPath:))
+        guard let parsed = CanvasFeedCache.merge(stored: stored, feed: feed) else {
             available = false
             events = []
             return
@@ -152,7 +161,8 @@ actor TimetableSource {
                 colorHex: colours[category] ?? "#0A84FF",
                 location: (location?.isEmpty ?? true) ? nil : location,
                 category: category,
-                link: (item["link"] as? String).flatMap(URL.init(string:))
+                link: (item["link"] as? String).flatMap(URL.init(string:)),
+                notes: Self.cleanNotes(item["notes"] as? String)
             ))
         }
 
@@ -211,6 +221,18 @@ actor TimetableSource {
     nonisolated static func isSupportSession(_ title: String) -> Bool {
         let lowered = title.lowercased()
         return lowered.contains("support lesson") || lowered.contains("support session")
+    }
+
+    /// Canvas descriptions arrive with blank lines between every bullet;
+    /// fold them so a short brief reads as one block under the row.
+    nonisolated static func cleanNotes(_ notes: String?) -> String? {
+        guard let notes else { return nil }
+        let lines = notes
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        let joined = lines.joined(separator: "\n")
+        return joined.isEmpty ? nil : joined
     }
 
     private func clean(_ title: String) -> String {

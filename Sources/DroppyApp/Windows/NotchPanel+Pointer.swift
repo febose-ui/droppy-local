@@ -123,8 +123,11 @@ extension NotchPanel {
         // Agent actions are an interactive control, not a hover-open target.
         // Leave enough time to reach the disclosure instead of replacing it
         // with the expanded panel after the normal 120ms dwell.
+        // Same condition the pill uses to put agents on the left wing
+        // (`IslandCompactPill.agentsLead`): music and charging move aside for
+        // working agents, so they must not switch the dead zone off.
         if SettingsKey.bool("settings.live.agents", default: true), AgentMonitor.shared.summary != nil,
-           !NowPlayingService.shared.isPlaying, !SystemStatsService.shared.isChargingHUDActive,
+           AgentHub.shared.pending.isEmpty,
            !LiveActivityCenter.shared.isShown(on: display) {
             let geometry = NotchDetector.geometry(for: display)
             let size = island.compactSize

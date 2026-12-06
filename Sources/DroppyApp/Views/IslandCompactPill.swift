@@ -320,18 +320,32 @@ struct IslandCompactPill: View {
                                     .fixedSize()
                                     .help(L10n.f("%lld homework due this week", dueThisWeek))
                                 }
-                                if let event = calendar.upcomingEvent(after: context.date) {
-                                    // The wing can't hold the badge and a title; the time stays.
-                                    Text(dueThisWeek > 0 ? islandShortTime(event.start) : L10n.f("%@ %@", islandShortTime(event.start), event.title))
-                                        .font(DroppyUI.font(9.5, .medium))
-                                        .foregroundStyle(.white.opacity(0.76))
-                                        .lineLimit(1)
-                                        .frame(maxWidth: 72, alignment: .trailing)
-                                        .help(L10n.f("%@ %@", islandShortTime(event.start), event.title))
-                                    Circle()
-                                        .fill(Color(hex: event.colorHex ?? "#6E7BF2"))
-                                        .frame(width: 5, height: 5)
-                                        .shadow(color: Color(hex: event.colorHex ?? "#6E7BF2").opacity(0.8), radius: 3)
+                                let schedule = calendar.pillSchedule(now: context.date)
+                                if let event = schedule.entry {
+                                    // The countdown never truncates; the title gives way,
+                                    // and drops out beside the homework badge.
+                                    HStack(spacing: 3) {
+                                        Text(schedule.shortText)
+                                            .font(DroppyUI.number(9.5, .semibold))
+                                            .foregroundStyle(.white.opacity(0.9))
+                                            .fixedSize()
+                                            .contentTransition(.numericText(countsDown: true))
+                                        if dueThisWeek == 0 {
+                                            Text(event.title)
+                                                .font(DroppyUI.font(9.5, .medium))
+                                                .foregroundStyle(.white.opacity(0.62))
+                                                .lineLimit(1)
+                                        }
+                                    }
+                                    .frame(maxWidth: 96, alignment: .trailing)
+                                    .animation(.easeOut(duration: 0.3), value: schedule.shortText)
+                                    .help(schedule.longText)
+                                    .accessibilityElement(children: .ignore)
+                                    .accessibilityLabel(schedule.longText)
+                                    LessonProgressDot(
+                                        color: Color(hex: event.colorHex ?? "#6E7BF2"),
+                                        progress: { if case .inLesson(_, let p, _) = schedule { return p } else { return nil } }()
+                                    )
                                 } else {
                                     IslandClock()
                                     if store.stayAwakeEnabled {
@@ -511,5 +525,32 @@ struct WorkingAgentIcons: View {
         }
         .fixedSize()
         .accessibilityLabel(tools.map(\.rawValue).joined(separator: ", "))
+    }
+}
+
+/// The subject's dot on the pill. During a lesson a ring around it fills as
+/// the lesson runs, so how far through you are reads at a glance.
+struct LessonProgressDot: View {
+    let color: Color
+    /// 0…1 through the current lesson; nil when the entry is still to come.
+    let progress: Double?
+
+    var body: some View {
+        ZStack {
+            if let progress {
+                Circle().stroke(color.opacity(0.25), lineWidth: 1.6)
+                Circle()
+                    .trim(from: 0, to: progress)
+                    .stroke(color, style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.easeOut(duration: 0.6), value: progress)
+            }
+            Circle()
+                .fill(color)
+                .frame(width: progress == nil ? 5 : 3.5, height: progress == nil ? 5 : 3.5)
+                .shadow(color: color.opacity(0.8), radius: 3)
+        }
+        .frame(width: 10, height: 10)
+        .accessibilityHidden(true)
     }
 }

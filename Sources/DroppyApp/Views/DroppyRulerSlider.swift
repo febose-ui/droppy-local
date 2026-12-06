@@ -160,10 +160,13 @@ public struct DroppyRulerSlider: View {
         .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color(hex: 0x121316).opacity(0.85))
+                // A recessed pane of the island's glass, not an opaque slab
+                // sitting on it: dim enough for the ticks, the desktop still
+                // shows through.
+                .fill(Color.black.opacity(0.26))
                 .overlay(
                     RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
+                        .strokeBorder(Color.white.opacity(0.1), lineWidth: 0.5)
                 )
         )
         // The ruler is drawn from shapes, so VoiceOver needs the whole control

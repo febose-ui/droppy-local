@@ -93,19 +93,125 @@ struct IslandDayList: View {
         }
     }
 
+    @ViewBuilder
     private var noSchedule: some View {
-        VStack(spacing: 6) {
-            Spacer(minLength: 0)
-            Image(systemName: "calendar")
-                .font(.system(size: 24, weight: .light))
-                .foregroundStyle(DroppyUI.textTertiary)
-            Text(L10n.f("No schedule for %@", day.formatted(.dateTime.weekday(.wide))))
-                .font(DroppyUI.font(11, .semibold))
-                .foregroundStyle(.white)
-            if let next = calendar.nextSchoolDay(after: day) { nextDayButton(next) }
-            Spacer(minLength: 0)
+        if let next = calendar.nextSchoolDay(after: day) {
+            // A free day used to be an icon and one button in an empty page.
+            // Show the day school resumes instead: what's on and what's due.
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: "sun.max.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(DroppyUI.amber)
+                    Text(L10n.f("No school on %@", day.formatted(.dateTime.weekday(.wide))))
+                        .font(DroppyUI.font(11, .semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+                .padding(.leading, 2)
+                nextDayPreview(next)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        } else {
+            VStack(spacing: 6) {
+                Spacer(minLength: 0)
+                Image(systemName: "calendar")
+                    .font(.system(size: 24, weight: .light))
+                    .foregroundStyle(DroppyUI.textTertiary)
+                Text(L10n.f("No schedule for %@", day.formatted(.dateTime.weekday(.wide))))
+                    .font(DroppyUI.font(11, .semibold))
+                    .foregroundStyle(.white)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Lessons worth previewing: breaks, lunch and registration are left out.
+    static func previewLessons(_ entries: [CalendarEntry]) -> [CalendarEntry] {
+        entries.filter { !["sch-tutor-time", "sch-break", "sch-lunch"].contains($0.category ?? "") && !$0.isHomeworkDeadline }
+    }
+
+    /// The next school day at a glance: its lessons and the homework due on it.
+    /// A tap anywhere goes to that day.
+    private func nextDayPreview(_ next: (day: Date, entries: [CalendarEntry])) -> some View {
+        let name = Self.dayName(next.day, relativeTo: day)
+        let lessons = Self.previewLessons(next.entries)
+        let shown = Array(lessons.prefix(5))
+        let first = next.entries.first { $0.category != "sch-tutor-time" } ?? next.entries[0]
+        let due = store.pendingHomework(store.allHomework(calendar.homework))
+            .filter { Calendar.current.isDate($0.start, inSameDayAs: next.day) }
+        return Button { jump(next.day) } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text(name.uppercased())
+                        .font(.system(size: 9.5, weight: .bold))
+                        .tracking(0.6)
+                        .foregroundStyle(Color(hex: "#5B8DEF"))
+                    Text(L10n.f("from %@", islandShortTime(first.start)))
+                        .font(.system(size: 10, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(DroppyUI.textSecondary)
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(DroppyUI.textTertiary)
+                }
+                ForEach(shown) { lesson in
+                    HStack(spacing: 8) {
+                        Text(islandShortTime(lesson.start))
+                            .font(.system(size: 10.5, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(DroppyUI.textSecondary)
+                            .frame(width: 38, alignment: .leading)
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(Color(hex: lesson.colorHex ?? "#6E7BF2"))
+                            .frame(width: 3, height: 14)
+                        Text(lesson.title)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.92))
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        if let location = lesson.location {
+                            Text(location.components(separatedBy: " \u{00B7} ").first ?? location)
+                                .font(.system(size: 10))
+                                .foregroundStyle(DroppyUI.textTertiary)
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
+                    }
+                }
+                if lessons.count > shown.count {
+                    Text(L10n.f("+%lld more", lessons.count - shown.count))
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(DroppyUI.textTertiary)
+                        .padding(.leading, 46)
+                }
+                if !due.isEmpty {
+                    HStack(spacing: 5) {
+                        Image(systemName: "checklist").font(.system(size: 9, weight: .bold))
+                        Text(due.count == 1
+                             ? L10n.f("Due %@: %@", name, due[0].homeworkDisplayTitle)
+                             : L10n.f("%lld homework due %@", due.count, name))
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(DroppyUI.amber)
+                    .padding(.top, 2)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel(L10n.f("Go to %@", name))
     }
 
     /// A free day says where school resumes, one tap away, rather than leaving

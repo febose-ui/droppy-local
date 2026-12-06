@@ -22,12 +22,21 @@ func islandTimeLeft(_ seconds: TimeInterval) -> String {
 
 /// "Today 9:00", "Tomorrow 9:00", "Wed 9:00": homework spans ten days, so a
 /// bare time doesn't say when something is due.
-func islandDueLabel(_ date: Date, now: Date = Date()) -> String {
-    let calendar = Calendar.current
+func islandDueLabel(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
     let time = islandShortTime(date)
-    if calendar.isDate(date, inSameDayAs: now) { return "Today \(time)" }
+    if calendar.isDate(date, inSameDayAs: now) { return L10n.f("Today %@", time) }
     if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: tomorrow) {
-        return "Tomorrow \(time)"
+        return L10n.f("Tomorrow %@", time)
+    }
+    if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
+        return L10n.f("Yesterday %@", time)
+    }
+    // Overdue work stays listed for 30 days and the feed reaches ten ahead,
+    // so "Fri 17:00" could be any of three Fridays: outside this week's
+    // window the date replaces the time.
+    let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
+    if days < 0 || days >= 7 {
+        return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
     }
     return "\(date.formatted(.dateTime.weekday(.abbreviated))) \(time)"
 }
@@ -35,6 +44,68 @@ func islandDueLabel(_ date: Date, now: Date = Date()) -> String {
 extension CalendarService {
     func upcomingEvent(after date: Date) -> CalendarEntry? {
         entries.first { $0.end > date }
+    }
+
+    /// What the closed pill says about the school day at `now`.
+    func pillSchedule(now: Date) -> PillSchedule {
+        let (current, next) = nowAndNext(on: now, now: now)
+        return PillSchedule(current: current, next: next, now: now)
+    }
+}
+
+/// The closed pill's school-day wing: the lesson you're in with how far through
+/// it you are, or a countdown to the next one. It used to show the first entry
+/// that hadn't ended, so mid-lesson it read "9:30 Maths" at 10:15, and Tutor
+/// Time (hidden everywhere else) led the morning.
+enum PillSchedule: Equatable {
+    /// In `entry`: `progress` 0…1 through it, `left` until it ends.
+    case inLesson(CalendarEntry, progress: Double, left: TimeInterval)
+    /// `entry` is next; `startsIn` while it is under an hour away, else nil.
+    case upcoming(CalendarEntry, startsIn: TimeInterval?)
+    case none
+
+    /// Under this, the next lesson shows as a countdown instead of a clock time.
+    static let countdownWindow: TimeInterval = 3600
+
+    init(current: CalendarEntry?, next: CalendarEntry?, now: Date) {
+        if let current {
+            let length = max(1, current.end.timeIntervalSince(current.start))
+            let progress = min(1, max(0, now.timeIntervalSince(current.start) / length))
+            self = .inLesson(current, progress: progress, left: max(0, current.end.timeIntervalSince(now)))
+        } else if let next {
+            let wait = next.start.timeIntervalSince(now)
+            self = .upcoming(next, startsIn: wait < Self.countdownWindow ? max(0, wait) : nil)
+        } else {
+            self = .none
+        }
+    }
+
+    var entry: CalendarEntry? {
+        switch self {
+        case .inLesson(let entry, _, _), .upcoming(let entry, _): entry
+        case .none: nil
+        }
+    }
+
+    /// "12m left", "in 8m" or "14:00": what fits beside a homework badge.
+    var shortText: String {
+        switch self {
+        case .inLesson(_, _, let left): L10n.f("%@ left", islandTimeLeft(left))
+        case .upcoming(let entry, let startsIn):
+            startsIn.map { L10n.f("in %@", islandTimeLeft($0)) } ?? islandShortTime(entry.start)
+        case .none: ""
+        }
+    }
+
+    /// "Maths · 12m", "Geography in 8m", "14:00 Geography".
+    var longText: String {
+        switch self {
+        case .inLesson(let entry, _, let left): L10n.f("%@ \u{00B7} %@", entry.title, islandTimeLeft(left))
+        case .upcoming(let entry, let startsIn):
+            startsIn.map { L10n.f("%@ in %@", entry.title, islandTimeLeft($0)) }
+                ?? L10n.f("%@ %@", islandShortTime(entry.start), entry.title)
+        case .none: ""
+        }
     }
 }
 

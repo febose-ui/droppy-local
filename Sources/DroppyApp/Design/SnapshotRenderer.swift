@@ -1,4 +1,5 @@
 import AppKit
+import CoreImage
 import SwiftUI
 
 /// Renders the app's surfaces to PNGs without showing a window.
@@ -741,8 +742,49 @@ enum SnapshotRenderer {
         ))
     }
 
+    /// `DROPPY_SNAPSHOT_WALLPAPER=<image>` lays a desktop under every render so
+    /// the glass finishes can be judged (`GlassSnapshot`).
+    private static let wallpaper: NSImage? = ProcessInfo.processInfo
+        .environment["DROPPY_SNAPSHOT_WALLPAPER"].flatMap(NSImage.init(contentsOfFile:))
+
+    /// The slice of the wallpaper under the notch: top centre, at the scale
+    /// it has on a 1512-point-wide desktop.
+    private static func notchSlice(of image: NSImage, size: CGSize) -> NSImage? {
+        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        let scale = CGFloat(cg.width) / 1512
+        let width = min(CGFloat(cg.width), size.width * scale)
+        let height = min(CGFloat(cg.height), size.height * scale)
+        let rect = CGRect(x: (CGFloat(cg.width) - width) / 2, y: 0, width: width, height: height).integral
+        guard let slice = cg.cropping(to: rect) else { return nil }
+        return NSImage(cgImage: slice, size: size)
+    }
+
+    /// Blurred and a little saturated, as glass bends the light behind it.
+    /// Done in Core Image because the capture below (`cacheDisplay`) skips
+    /// Core Animation filters, so a SwiftUI `.blur` would never show.
+    private static func frosted(_ image: NSImage) -> NSImage? {
+        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        let input = CIImage(cgImage: cg)
+        let output = input.clampedToExtent()
+            .applyingGaussianBlur(sigma: Double(cg.width) / image.size.width * 14)
+            .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.4])
+            .cropped(to: input.extent)
+        guard let result = CIContext().createCGImage(output, from: input.extent) else { return nil }
+        return NSImage(cgImage: result, size: image.size)
+    }
+
     private static func render<V: View>(_ view: V, size: CGSize, to url: URL) {
-        let hosting = NSHostingView(rootView: view.environment(\.colorScheme, .dark))
+        let wallpaper = wallpaper.flatMap { notchSlice(of: $0, size: size) }
+        GlassSnapshot.wallpaper = wallpaper.flatMap(frosted)
+        GlassSnapshot.canvas = size
+        let backdrop = wallpaper.map { image in
+            Image(nsImage: image).resizable().scaledToFill()
+                .frame(width: size.width, height: size.height, alignment: .top).clipped()
+        }
+        let hosting = NSHostingView(rootView: ZStack(alignment: .topLeading) {
+            backdrop
+            view
+        }.environment(\.colorScheme, .dark))
         hosting.frame = NSRect(origin: .zero, size: size)
 
         let window = NSWindow(

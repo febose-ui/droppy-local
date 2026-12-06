@@ -30,6 +30,12 @@
 
 # Release notes
 
+## 2026-12-05 — pass 24: Liquid Glass island, homework straight from Canvas, a livelier pill
+
+The island is Liquid Glass by default: black only across the camera housing, then real macOS 26 glass (`NSGlassEffectView`; a behind-window blur on older systems) with a light-catching rim, and the page bar floats as its own glass capsule. Homework no longer waits for StudyEnhanced's window to open: Droppy reads the Canvas sync's cache directly and merges it by StudyEnhanced's own rule, so new assignments, moved deadlines and dropped ones show within seconds of a fetch. The closed pill shows the lesson you're in with minutes left and a filling ring, or counts down to the next one. A free day on Schedule previews the next school day and what's due. Homework rows open Canvas's brief and link. Seven bugs fixed: quick-add text lost when the island collapsed, agent controls on the pill opening the island, Tutor Time and stale start times on the pill, a misleading Tonight empty state, the badge on clock-change days, ambiguous due weekdays, and quick-add reading "sun"/"sat"/"wed" as days.
+
+Verification: **948 tests, 1 skipped, 0 failures** in debug and release, zero warnings; release bundle and strict signature clean; isolated smoke run clean. Live glass not yet seen on the real display. Full writeup in `docs/pass24-dec05.md`.
+
 ## 2026-12-04 — pass 23: Home is gone, Music is the one page
 
 The pager's Home page (the player with a day strip, agenda and overview widgets) and the separate Music tab behind it are now one Music page: artwork, title and source, scrubber, queue / transport / output, the volume ruler and Playing Next or the current lyric. The greeting, day strip, agenda, overview grid and editable widget layout are removed. Older `tab=home` links and the Apple Music / Spotify integrations open Music. The page lights up in the artwork's colour, slides in each new track, settles its artwork when paused, and has a larger scrubber that follows the pointer while dragging.

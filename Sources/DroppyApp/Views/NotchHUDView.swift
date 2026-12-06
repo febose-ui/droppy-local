@@ -301,7 +301,8 @@ struct NotchHUDView: View {
             symbol: item.icon,
             title: item.label,
             caption: item.shortLabel,
-            badge: item == .homework && pendingHomework.contains { $0.start < Calendar.current.startOfDay(for: Date()).addingTimeInterval(86_400) }
+            // Calendar days, not 86 400 s: on a clock-change day those differ.
+            badge: item == .homework && !HomeworkBoard.tonight(pendingHomework, now: Date()).isEmpty
                 || item == .agents && (!hub.pending.isEmpty || agentMonitor.sessions.contains { $0.waitingFor != nil }),
             tint: item.tint
         ) { select(item) }

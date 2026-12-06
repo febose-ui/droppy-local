@@ -13,6 +13,8 @@ struct CalendarEntry: Identifiable, Equatable, Sendable {
     let location: String?
     var category: String? = nil
     var link: URL? = nil
+    /// What the assignment asks for, from Canvas. Shown under a homework row.
+    var notes: String? = nil
 }
 
 /// Reads events from EventKit for the island calendar.

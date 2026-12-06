@@ -145,13 +145,15 @@ enum HomeworkBoard {
         let today = calendar.startOfDay(for: now)
         let weekday = calendar.component(.weekday, from: now) // 1 = Sunday
 
-        for raw in text.split(whereSeparator: \.isWhitespace).map(String.init) {
+        let tokens = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        for (index, raw) in tokens.enumerated() {
             let lower = raw.lowercased()
             if raw.hasPrefix("#"), raw.count > 1 {
                 subject = String(raw.dropFirst()).replacingOccurrences(of: "_", with: " ")
                 continue
             }
-            if dayOffset == nil, let offset = offset(for: lower, todayWeekday: weekday) {
+            if dayOffset == nil, let offset = offset(for: lower, todayWeekday: weekday),
+               !isOrdinaryWord(lower, at: index, in: tokens) {
                 dayOffset = offset
                 continue
             }
@@ -171,6 +173,16 @@ enum HomeworkBoard {
         ["sun", "sunday"], ["mon", "monday"], ["tue", "tues", "tuesday"], ["wed", "weds", "wednesday"],
         ["thu", "thur", "thurs", "thursday"], ["fri", "friday"], ["sat", "saturday"],
     ]
+
+    /// "sun", "sat" and "wed" are also ordinary words ("Read sun and planets
+    /// sheet"). As in Notes (`NoteDates`), they only name a day after "on" or
+    /// as the last word before any #subject tags.
+    private static func isOrdinaryWord(_ word: String, at index: Int, in tokens: [String]) -> Bool {
+        guard ["sun", "sat", "wed"].contains(word) else { return false }
+        if index > 0, tokens[index - 1].lowercased() == "on" { return false }
+        let rest = tokens[(index + 1)...].filter { !$0.hasPrefix("#") }
+        return !rest.isEmpty
+    }
 
     private static func offset(for word: String, todayWeekday: Int) -> Int? {
         switch word {

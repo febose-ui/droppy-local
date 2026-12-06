@@ -164,7 +164,7 @@ struct ShelfPanel: View {
             // Black at the notch, with the finish deciding how soon it gives
             // way to glass (`IslandFinish.blackStops`).
             if finish.isGlass {
-                GlassBackdrop()
+                GlassBackdrop(cornerRadius: ShelfMetrics.cornerRadius)
             } else {
                 Rectangle().fill(.ultraThinMaterial)
             }
@@ -209,7 +209,17 @@ struct ShelfPanel: View {
                 Button(L10n.s("Clipboard"), action: onClipboard)
             }
         }
-        .overlay { outline.stroke(.white.opacity(isDropTargeted ? 0.4 : 0.1), lineWidth: 1) }
+        .overlay {
+            if isDropTargeted {
+                outline.stroke(accent.opacity(0.7), lineWidth: 1.5)
+            } else if finish.isGlass {
+                // Glass catches light on its lower edge and shoulders; a flat
+                // hairline would read as a sticker.
+                outline.stroke(GlassRim.gradient, lineWidth: 1)
+            } else {
+                outline.stroke(.white.opacity(0.1), lineWidth: 1)
+            }
+        }
         .simultaneousGesture(
             DragGesture(minimumDistance: 28)
                 .onEnded { value in
@@ -278,9 +288,15 @@ struct ShelfPanel: View {
         }
         .frame(maxWidth: ShelfMetrics.schoolWidth)
         .frame(height: ShelfMetrics.pagerHeight)
-        .background(Color.black.opacity(0.32), in: pagerShape)
-        .background(.ultraThinMaterial, in: pagerShape)
-        .overlay { pagerShape.strokeBorder(.white.opacity(0.14), lineWidth: 1) }
+        .background(Color.black.opacity(finish.isGlass ? 0.18 : 0.32), in: pagerShape)
+        .background {
+            if finish.isGlass {
+                GlassBackdrop(cornerRadius: 15).clipShape(pagerShape)
+            } else {
+                pagerShape.fill(.ultraThinMaterial)
+            }
+        }
+        .overlay { pagerShape.strokeBorder(finish.isGlass ? AnyShapeStyle(GlassRim.gradient) : AnyShapeStyle(Color.white.opacity(0.14)), lineWidth: 1) }
         .overlay(alignment: .top) {
             pagerShape.fill(LinearGradient(colors: [.white.opacity(0.1), .clear], startPoint: .top, endPoint: .bottom))
                 .frame(height: 1)
@@ -379,6 +395,21 @@ struct ShelfPanel: View {
         onClipboard()
         return true
     }
+}
+
+/// The light a glass edge catches: brightest along the top shoulders and the
+/// bottom lip, faint down the sides.
+enum GlassRim {
+    static let gradient = LinearGradient(
+        stops: [
+            .init(color: .white.opacity(0.30), location: 0),
+            .init(color: .white.opacity(0.07), location: 0.35),
+            .init(color: .white.opacity(0.07), location: 0.7),
+            .init(color: .white.opacity(0.24), location: 1),
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+    )
 }
 
 // MARK: - Pages
