@@ -105,7 +105,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
         case .liveActivities: "volume brightness battery caps lock recording airpods headphones internet vpn wi-fi drives agents external displays physical notch fullscreen media meetings call controls"
         case .about: "version update channel privacy tracking data troubleshooting export import reset changelog introduction"
         case .audioControl: "volumes paused apps system sounds curve reset"
-        case .converter: "files convert"
+        case .converter: "files convert recipes resize batch"
         case .appearance: "accent colour color surface finish menu icon theme"
         case .permissions: "calendar automation accessibility access"
         }

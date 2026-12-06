@@ -95,6 +95,64 @@ final class AgentStoreReaderTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(byID["antigravity-busy"]).isWorking, "not_fully_idle counts as working")
     }
 
+    func testAntigravityTasksReadHistoryAndSelectedProgress() async throws {
+        let database = AntigravityReader.database(home: root)
+        try FileManager.default.createDirectory(at: database.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let id = "19cab4fb-a306-4c75-92b8-d29af2020a5b"
+        let now = Date()
+        let stamp = AntigravityReader.stamp(now.addingTimeInterval(-12))
+        let first = "Já verifiquei.\n"
+        let secret = String(repeating: "a", count: 36)
+        let second = "See token ghp_\(secret)."
+        try sqlite(database, """
+        CREATE TABLE conversation_summaries (conversation_id TEXT, title TEXT, preview TEXT, status TEXT,
+            not_fully_idle INTEGER, killed INTEGER, last_modified_time TEXT, last_user_input_time TEXT,
+            workspace_uris TEXT, parent_conversation_id TEXT, step_count INTEGER);
+        CREATE VIRTUAL TABLE conversations_fts USING fts5(conversation_id UNINDEXED, chunk_last_step UNINDEXED,
+            agent_body, agent_step_byte_offsets UNINDEXED);
+        INSERT INTO conversation_summaries VALUES ('\(id)', 'Inspect layout', '', 'CASCADE_RUN_STATUS_RUNNING',
+            1, 0, '\(stamp)', '\(stamp)', '["file:///Users/example/project"]', '', 9);
+        INSERT INTO conversation_summaries VALUES ('child', 'Child', '', 'CASCADE_RUN_STATUS_IDLE',
+            0, 0, '\(stamp)', '\(stamp)', '[]', '\(id)', 2);
+        INSERT INTO conversations_fts VALUES ('\(id)', 8, '\(first)\(second)', '[[2,0],[8,\(first.utf8.count)]]');
+        """)
+        let reader = AntigravityTaskReader(home: root)
+        let tasks = await reader.tasks(now: now)
+        XCTAssertEqual(tasks.map(\.id), [id])
+        XCTAssertEqual(tasks.first?.stepCount, 9)
+        XCTAssertEqual(tasks.first?.session.isWorking, true)
+        let later = await reader.tasks(now: now.addingTimeInterval(1000))
+        XCTAssertEqual(later.map(\.id), [id], "Idle tasks still belong in task history")
+        XCTAssertEqual(later.first?.session.isWorking, false)
+        let updates = await reader.updates(for: id)
+        XCTAssertEqual(updates.map(\.id), [3, 9])
+        XCTAssertEqual(updates.first?.text, "Já verifiquei.")
+        XCTAssertFalse(updates.last?.text.contains(secret) ?? true)
+        let invalid = await reader.updates(for: "other")
+        XCTAssertTrue(invalid.isEmpty)
+    }
+
+    func testAntigravityTasksDeduplicateHostsAndRespectHiddenFolders() {
+        let now = Date()
+        let native = AgentSession(id: "local-a", tool: .antigravity, project: "test", task: "Native title",
+                                  activity: nil, isWorking: false, startedAt: now, statusSince: now,
+                                  nativeSessionID: "shared", repoPath: "/Users/example/project")
+        let hosted = AgentSession(id: "host-a", tool: .t3, project: "test", task: "Hosted title",
+                                  activity: nil, isWorking: true, startedAt: now, statusSince: now,
+                                  nativeSessionID: "SHARED", via: .antigravity)
+        let task = AntigravityTask(session: native, updated: now, stepCount: 12)
+        let merged = AntigravityTask.visible([task], hosted: [hosted], hidden: [])
+        XCTAssertEqual(merged.map(\.session.id), ["host-a"])
+        XCTAssertEqual(merged.first?.stepCount, 12)
+        XCTAssertTrue(AntigravityTask.visible([task], hosted: [hosted], hidden: ["/Users/example/project"]).isEmpty)
+    }
+
+    func testAntigravityExcerptRejectsInvalidOffsets() {
+        XCTAssertTrue(AntigravityTaskReader.excerpts(body: "Olá", offsets: "[[2,3],[3,15]]").isEmpty)
+        XCTAssertTrue(AntigravityTaskReader.excerpts(body: "Olá", offsets: "[[1,-1]]").isEmpty)
+        XCTAssertTrue(AntigravityTaskReader.excerpts(body: "Olá", offsets: "[[1]]").isEmpty)
+    }
+
     func testAntigravityDatesAndActivityWords() {
         let date = AntigravityReader.date("2026-11-10 12:19:26.450792+00:00")
         XCTAssertEqual(date?.timeIntervalSince1970 ?? 0, 1_794_313_166, accuracy: 1)

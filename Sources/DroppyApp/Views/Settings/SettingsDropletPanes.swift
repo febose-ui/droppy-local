@@ -23,11 +23,37 @@ struct ConverterPane: View {
     @EnvironmentObject private var model: SettingsModel
     @AppStorage(SettingsKey.convertFormat, store: .droppy) private var format = FileConverter.ImageFormat.png.rawValue
     @State private var isTargeted = false
+    @ObservedObject private var recipeStore: DropRecipeStore
+    @ObservedObject private var recipeSession: DropRecipeSession
+
+    let initialSearchOpen: Bool
+    let initialSearchQuery: String
+    let initialSelectedOutputs: [DropRecipeRecentOutputSelection]
+    let initialBasketFeedback: BasketVerifiedOutputAdditionReport?
+
+    init(recipeStore: DropRecipeStore? = nil, recipeSession: DropRecipeSession? = nil,
+         initialSearchOpen: Bool = false, initialSearchQuery: String = "",
+         initialSelectedOutputs: [DropRecipeRecentOutputSelection] = [],
+         initialBasketFeedback: BasketVerifiedOutputAdditionReport? = nil) {
+        self.recipeStore = recipeStore ?? .shared
+        self.recipeSession = recipeSession ?? .shared
+        self.initialSearchOpen = initialSearchOpen
+        self.initialSearchQuery = initialSearchQuery
+        self.initialSelectedOutputs = initialSelectedOutputs
+        self.initialBasketFeedback = initialBasketFeedback
+    }
 
     var body: some View {
         SPage {
             SHero(route: .converter, subtitle: L10n.s("Convert files on your Mac"))
-            SSection(title: L10n.s("Format")) {
+            SSection(title: L10n.s("Recent batches")) {
+                DropRecipeRecentSearchView(session: recipeSession, compact: false,
+                                           initiallyOpen: initialSearchOpen, initialQuery: initialSearchQuery,
+                                           initialSelectedOutputs: initialSelectedOutputs,
+                                           initialBasketFeedback: initialBasketFeedback)
+            }
+            DropRecipesSection(store: recipeStore, session: recipeSession)
+            SSection(title: L10n.s("Quick convert")) {
                 SCard {
                     SMenuRow(title: L10n.s("Images become"), help: L10n.s("Video becomes MP4 and audio becomes M4A."), key: SettingsKey.convertFormat, options: FileConverter.ImageFormat.allCases.map(\.rawValue), selected: FileConverter.ImageFormat.png.rawValue)
                     if format == FileConverter.ImageFormat.jpeg.rawValue || format == FileConverter.ImageFormat.heic.rawValue {

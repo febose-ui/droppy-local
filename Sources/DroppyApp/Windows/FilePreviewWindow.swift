@@ -27,10 +27,22 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
             let file = try Self.validatedURL(url)
             if window == nil {
                 let frame = NSRect(x: 0, y: 0, width: 720, height: 520)
-                let window = NSWindow(contentRect: frame, styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+                let style: NSWindow.StyleMask = [.titled, .closable, .resizable]
+                // An isolated review must not put a window in front of the
+                // owner: the same window and preview, ordered in far off
+                // screen without activating the app.
+                let window = AppRuntime.isIsolated
+                    ? OffscreenReviewWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
+                    : NSWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
                 window.isReleasedWhenClosed = false
                 window.delegate = self
-                window.center()
+                if AppRuntime.isIsolated {
+                    window.isRestorable = false
+                    window.ignoresMouseEvents = true
+                    window.setFrameOrigin(OffscreenReviewWindow.origin)
+                } else {
+                    window.center()
+                }
                 let preview = QLPreviewView(frame: frame, style: .normal)!
                 preview.autostarts = false
                 preview.autoresizingMask = [.width, .height]
@@ -40,11 +52,33 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
             }
             window?.title = file.lastPathComponent
             preview?.previewItem = file as NSURL
-            window?.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
+            if AppRuntime.isIsolated {
+                window?.orderFrontRegardless()
+            } else {
+                window?.makeKeyAndOrderFront(nil)
+                NSApp.activate(ignoringOtherApps: true)
+            }
         } catch {
             LiveActivityCenter.shared.announce(error.localizedDescription, symbol: "doc.badge.ellipsis", tint: "#FF9F0A")
         }
+    }
+
+    /// Isolated reviews only: what the preview window is showing, and a
+    /// picture of it, for `ReviewTrayRoute`.
+    func reviewState() -> [String: Any]? {
+        guard AppRuntime.isIsolated, let window else { return nil }
+        return ["title": window.title,
+                "item": (preview?.previewItem?.previewItemURL)?.path ?? "",
+                "frame": NSStringFromRect(window.frame),
+                "visible": window.isVisible, "key": window.isKeyWindow,
+                "onScreen": NSScreen.screens.contains { $0.frame.intersects(window.frame) }]
+    }
+
+    func reviewImage() -> Data? {
+        guard AppRuntime.isIsolated, let view = window?.contentView,
+              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        return rep.representation(using: .png, properties: [:])
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -54,4 +88,13 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
         preview = nil
         window = nil
     }
+}
+
+/// The preview window in an isolated review: AppKit keeps titled windows on
+/// a screen, so this one opts out to stay where it was put, off every screen.
+final class OffscreenReviewWindow: NSWindow {
+    static let origin = NSPoint(x: -30000, y: -30000)
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
 }

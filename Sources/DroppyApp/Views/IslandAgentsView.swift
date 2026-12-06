@@ -9,6 +9,10 @@ struct IslandAgentsView: View {
     @ObservedObject private var hub = AgentHub.shared
     @ObservedObject private var hooks = AgentHookCenter.shared
     var island: IslandState?
+    @AppStorage(AgentVisibility.key(.antigravity), store: .droppy) private var antigravityEnabled = true
+    @State private var hiddenFolders = LapPrivacy.hiddenFolders()
+    @State private var showsAntigravity = false
+    @State private var antigravityID: String?
     @State private var showsLaunch = false
     /// The row whose session sheet is open.
     @State private var detailRowID: String?
@@ -23,6 +27,38 @@ struct IslandAgentsView: View {
     }
 
     var body: some View {
+        Group {
+            if showsAntigravity && antigravityEnabled {
+                AntigravityTasksView(hosted: monitor.sessions, hidden: hiddenFolders, initialID: antigravityID) {
+                    showsAntigravity = false
+                    antigravityID = nil
+                }
+            } else {
+                agentList
+            }
+        }
+        .environment(\.colorScheme, .dark)
+        .onAppear {
+            hiddenFolders = LapPrivacy.hiddenFolders()
+            monitor.isPageVisible = true
+            hooks.refresh()
+        }
+        .onDisappear {
+            monitor.isPageVisible = false
+            island?.isEditingText = false
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
+            hiddenFolders = LapPrivacy.hiddenFolders()
+        }
+        .onChange(of: antigravityEnabled) { _, enabled in
+            if !enabled {
+                showsAntigravity = false
+                antigravityID = nil
+            }
+        }
+    }
+
+    private var agentList: some View {
         // Elapsed times move once a second; nothing on this page ticks faster.
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let rows = AgentBoard.rows(sessions: monitor.sessions, hook: hub.sessions, pending: hub.pending, now: context.date)
@@ -32,7 +68,12 @@ struct IslandAgentsView: View {
                 iconTint: DroppyUI.mint,
                 title: L10n.s("Agents"),
                 subtitle: "",
-                trailingHeader: { newButton },
+                trailingHeader: {
+                    HStack(spacing: DroppyUI.Space.s) {
+                        if antigravityEnabled { antigravityButton }
+                        newButton
+                    }
+                },
                 card: {
                     let covered = showsLaunch || detailRowID != nil || handOffRowID != nil
                     ZStack {
@@ -65,17 +106,15 @@ struct IslandAgentsView: View {
             .orb(OrbMood(AgentBoard.mood(rows)))
             .tag(tag.text, tint: tag.tint)
         }
-        // The island is black in either appearance, so its controls (the
-        // worktree switch, spinners, text fields) always draw for dark.
-        .environment(\.colorScheme, .dark)
-        .onAppear {
-            monitor.isPageVisible = true
-            hooks.refresh()
+    }
+
+    private var antigravityButton: some View {
+        Button { showsAntigravity = true } label: {
+            AgentToolTile(tool: AgentSession.Tool.antigravity.rawValue, size: 22)
         }
-        .onDisappear {
-            monitor.isPageVisible = false
-            island?.isEditingText = false
-        }
+        .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel(L10n.s("Antigravity tasks"))
+        .help(L10n.s("Antigravity tasks"))
     }
 
     private var newButton: some View {
@@ -255,7 +294,12 @@ struct IslandAgentsView: View {
     }
 
     private func openSheet(_ row: AgentRowModel) {
-        withAnimation(.snappy(duration: 0.2)) { detailRowID = row.id }
+        if let session = row.monitor, session.tool == .antigravity || session.via == .antigravity {
+            antigravityID = session.nativeSessionID?.lowercased() ?? session.id
+            showsAntigravity = true
+        } else {
+            withAnimation(.snappy(duration: 0.2)) { detailRowID = row.id }
+        }
     }
 
     /// "Codex isn't connected to the notch · Connect": only for an agent whose

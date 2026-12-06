@@ -19,6 +19,24 @@ final class MemoryTests: XCTestCase {
         panel.orderOut(nil)
     }
 
+    /// `close()` is the other way a panel leaves the screen; it must drop the
+    /// content just like `orderOut`, or a closed panel keeps its view tree
+    /// (and whatever it polls) alive while invisible.
+    func testClosingAVisiblePanelDropsContent() {
+        let panel = LazyContentPanel(contentRect: NSRect(x: -2000, y: -2000, width: 100, height: 100),
+                                     styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        var built = 0
+        panel.makeContent = { built += 1; return NSView() }
+        panel.isReleasedWhenClosed = false
+        panel.orderFrontRegardless()
+        XCTAssertTrue(panel.isContentMounted)
+        panel.close()
+        XCTAssertFalse(panel.isContentMounted, "closing lets the content go")
+        panel.orderFrontRegardless()
+        XCTAssertEqual(built, 2)
+        panel.orderOut(nil)
+    }
+
     func testArtworkIsDecodedAtDisplaySize() throws {
         let side = 2000
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8,

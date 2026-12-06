@@ -25,15 +25,19 @@ enum AgentLauncher {
 
     static func open(_ session: AgentSession, fallback: @escaping @MainActor () -> Void) {
         if let pid = session.processID, activateOwner(of: pid) { return }
+        open(tool: session.tool, fallback: fallback)
+    }
+
+    static func open(tool: AgentSession.Tool, fallback: @escaping @MainActor () -> Void) {
         if let running = NSWorkspace.shared.runningApplications.first(where: { app in
-            app.bundleURL.map { candidatePaths(for: session.tool).contains($0.path) } ?? false
+            app.bundleURL.map { candidatePaths(for: tool).contains($0.path) } ?? false
         }) {
             running.activate(options: [])
             return
         }
-        guard let path = applicationPath(for: session.tool) else { unavailable(session, fallback: fallback); return }
+        guard let path = applicationPath(for: tool) else { unavailable(tool, fallback: fallback); return }
         NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: NSWorkspace.OpenConfiguration()) { _, error in
-            if error != nil { onMain { unavailable(session, fallback: fallback) } }
+            if error != nil { onMain { unavailable(tool, fallback: fallback) } }
         }
     }
 
@@ -52,9 +56,9 @@ enum AgentLauncher {
         return false
     }
 
-    private static func unavailable(_ session: AgentSession, fallback: @MainActor () -> Void) {
+    private static func unavailable(_ tool: AgentSession.Tool, fallback: @MainActor () -> Void) {
         LiveActivityCenter.shared.post("agents", symbol: "app.dashed", tint: "#34D399",
-                                      title: L10n.s("App unavailable"), detail: session.tool.rawValue, duration: 3)
+                                      title: L10n.s("App unavailable"), detail: tool.rawValue, duration: 3)
         fallback()
     }
 }

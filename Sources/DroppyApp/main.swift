@@ -39,7 +39,12 @@ if CommandLine.arguments.contains("--lap-report") {
 }
 
 MainActor.assumeIsolated {
+    if DropRecipeRelaunchProbe.runIfRequested() {
+        exit(0)
+    }
     AppRuntime.prepareReview()
+    // Opt-in, isolated reviews only; exits here if isolation isn't certain.
+    ReviewTrayRoute.preflightOrExit()
     if SnapshotRenderer.runIfRequested() {
         exit(0)
     }
@@ -53,7 +58,9 @@ MainActor.assumeIsolated {
     let application = NSApplication.shared
     let applicationDelegate = AppDelegate()
 
-    application.setActivationPolicy(.accessory)
+    // The isolated tray route may never become active: it must not take
+    // focus from whatever the owner is using, even for a moment.
+    application.setActivationPolicy(ReviewTrayRoute.activationPolicy)
     application.delegate = applicationDelegate
     application.run()
 }

@@ -27642,6 +27642,6350 @@
           }
         }
       }
+    },
+    " · %lld cancelled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · %lld cancelled"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · %lld cancelados"
+          }
+        }
+      }
+    },
+    " · %lld left unapproved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · %lld left unapproved"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · %lld por aprovar"
+          }
+        }
+      }
+    },
+    " · %lld not run": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · %lld not run"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · %lld não executados"
+          }
+        }
+      }
+    },
+    " · %lld unconfirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · %lld unconfirmed"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · %lld não confirmados"
+          }
+        }
+      }
+    },
+    "%@ already in %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ already in %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ já está em %@"
+          }
+        }
+      }
+    },
+    "%@ cancelled · %lld saved": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ cancelled · %lld saved"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ cancelada · %lld guardados"
+          }
+        }
+      }
+    },
+    "%@ complete · %lld saved": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ complete · %lld saved"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ concluída · %lld guardados"
+          }
+        }
+      }
+    },
+    "%@ finished · %lld saved, %lld failed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ finished · %lld saved, %lld failed"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ terminada · %lld guardados, %lld falhados"
+          }
+        }
+      }
+    },
+    "%@ stopped · %lld not run": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ stopped · %lld not run"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ parou · %lld por executar"
+          }
+        }
+      }
+    },
+    "%@ was removed from saved recipes. You can still run this preview or clear it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ was removed from saved recipes. You can still run this preview or clear it."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ foi removida das receitas guardadas. Pode ainda executar esta pré-visualização ou limpá-la."
+          }
+        }
+      }
+    },
+    "%@ · %lld files staged": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld files staged"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld ficheiros preparados"
+          }
+        }
+      }
+    },
+    "%@ · Ready to run": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Ready to run"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Pronta a executar"
+          }
+        }
+      }
+    },
+    "%@ · Set folder in Settings": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Set folder in Settings"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Definir pasta nas Definições"
+          }
+        }
+      }
+    },
+    "%lld added": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld added"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld adicionadas"
+          }
+        }
+      }
+    },
+    "%lld already present": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld already present"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld já presentes"
+          }
+        }
+      }
+    },
+    "%lld cancelled": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld cancelled"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld cancelados"
+          }
+        }
+      }
+    },
+    "%lld changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld changed"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld alteradas"
+          }
+        }
+      }
+    },
+    "%lld failed files couldn’t be confirmed as originals (missing or replaced) and were excluded. Restage them manually to run again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld failed files couldn’t be confirmed as originals (missing or replaced) and were excluded. Restage them manually to run again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ficheiros falhados não puderam ser confirmados como originais (em falta ou substituídos) e foram excluídos. Prepare-os manualmente para voltar a executar."
+          }
+        }
+      }
+    },
+    "%lld interrupted files stopped mid-file and were excluded because their outcome can’t be proven. Check the destination folder and restage manually if needed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld interrupted files stopped mid-file and were excluded because their outcome can’t be proven. Check the destination folder and restage manually if needed."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ficheiros interrompidos pararam a meio e foram excluídos porque o resultado não pode ser comprovado. Verifique a pasta de destino e prepare-os manualmente se necessário."
+          }
+        }
+      }
+    },
+    "%lld missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld missing"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld em falta"
+          }
+        }
+      }
+    },
+    "%lld not run": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld not run"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld não executados"
+          }
+        }
+      }
+    },
+    "%lld outputs selected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld outputs selected"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld saídas selecionadas"
+          }
+        }
+      }
+    },
+    "%lld px": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld px"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld px"
+          }
+        }
+      }
+    },
+    "%lld ready files, %lld over the limit of %lld. Review part of the list; the rest stays staged.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ready files, %lld over the limit of %lld. Review part of the list; the rest stays staged."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ficheiros prontos, %lld acima do limite de %lld. Reveja parte da lista; os restantes ficam preparados."
+          }
+        }
+      }
+    },
+    "%lld ready · %lld renamed · %lld skipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ready · %lld renamed · %lld skipped"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld prontos · %lld renomeados · %lld ignorados"
+          }
+        }
+      }
+    },
+    "%lld remaining files couldn’t be confirmed as originals (missing or replaced) and were excluded. Restage them manually to run again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld remaining files couldn’t be confirmed as originals (missing or replaced) and were excluded. Restage them manually to run again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ficheiros restantes não puderam ser confirmados como originais (em falta ou substituídos) e foram excluídos. Prepare-os manualmente para voltar a executar."
+          }
+        }
+      }
+    },
+    "%lld saved · %lld failed · %lld skipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld saved · %lld failed · %lld skipped"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld guardados · %lld falhados · %lld ignorados"
+          }
+        }
+      }
+    },
+    "%lld saved · %lld failed · %lld skipped · %lld cancelled": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld saved · %lld failed · %lld skipped · %lld cancelled"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld guardados · %lld falhados · %lld ignorados · %lld cancelados"
+          }
+        }
+      }
+    },
+    "%lld saved · %lld failed · %lld skipped · %lld not run": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld saved · %lld failed · %lld skipped · %lld not run"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld guardados · %lld falharam · %lld ignorados · %lld por executar"
+          }
+        }
+      }
+    },
+    "%lld saved · %lld not run · %lld failed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld saved · %lld not run · %lld failed"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld guardados · %lld por executar · %lld falhados"
+          }
+        }
+      }
+    },
+    "%lld saved · %lld not run · %lld unconfirmed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld saved · %lld not run · %lld unconfirmed"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld guardados · %lld por executar · %lld por confirmar"
+          }
+        }
+      }
+    },
+    "%lld selected · %lld remaining · %lld skipped": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld selected · %lld remaining · %lld skipped"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleção: %lld · Restantes: %lld · Ignorados: %lld"
+          }
+        }
+      }
+    },
+    "%lld skipped: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld skipped: %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorados (%lld): %@"
+          }
+        }
+      }
+    },
+    "%lld staged · %lld skipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld staged · %lld skipped"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld preparados · %lld ignorados"
+          }
+        }
+      }
+    },
+    "%lld unconfirmed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld unconfirmed"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld não confirmados"
+          }
+        }
+      }
+    },
+    "1 output selected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 output selected"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 saída selecionada"
+          }
+        }
+      }
+    },
+    "A draft can hold up to 10,000 files and 4 MiB of local metadata. Nothing was saved.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A draft can hold up to 10,000 files and 4 MiB of local metadata. Nothing was saved."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um rascunho admite até 10 000 ficheiros e 4 MiB de metadados locais. Nada foi guardado."
+          }
+        }
+      }
+    },
+    "A file already exists at that location. Choose a different name.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A file already exists at that location. Choose a different name."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já existe um ficheiro nesse local. Escolha outro nome."
+          }
+        }
+      }
+    },
+    "A reviewed part stopped before its recovery journal was written. Review or discard that part before running another batch.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A reviewed part stopped before its recovery journal was written. Review or discard that part before running another batch."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma parte revista parou antes de o diário de recuperação ser escrito. Reveja ou descarte essa parte antes de executar outro lote."
+          }
+        }
+      }
+    },
+    "Active job": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active job"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarefa ativa"
+          }
+        }
+      }
+    },
+    "Active job keeps its approved settings. Changes in Settings apply to future runs.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active job keeps its approved settings. Changes in Settings apply to future runs."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tarefa ativa mantém as definições aprovadas. As alterações nas Definições aplicam-se a execuções futuras."
+          }
+        }
+      }
+    },
+    "Add to Recipe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to Recipe"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar à receita"
+          }
+        }
+      }
+    },
+    "Add verified outputs to Basket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add verified outputs to Basket"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar saídas verificadas ao Basket"
+          }
+        }
+      }
+    },
+    "Adding verified outputs to Basket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adding verified outputs to Basket"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A adicionar saídas verificadas ao Basket"
+          }
+        }
+      }
+    },
+    "AirDrop isn't available right now. Check Wi-Fi and Bluetooth, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AirDrop isn't available right now. Check Wi-Fi and Bluetooth, then try again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O AirDrop não está disponível agora. Verifique o Wi-Fi e o Bluetooth e tente novamente."
+          }
+        }
+      }
+    },
+    "Already here": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already here"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já está aqui"
+          }
+        }
+      }
+    },
+    "An earlier recovery journal couldn’t be read. Check its outputs before clearing Recent.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An earlier recovery journal couldn’t be read. Check its outputs before clearing Recent."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler um registo de recuperação anterior. Verifique os ficheiros exportados antes de limpar os recentes."
+          }
+        }
+      }
+    },
+    "An interrupted saved part needs review before retry or remaining-file previews.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An interrupted saved part needs review before retry or remaining-file previews."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma parte guardada interrompida precisa de revisão antes das pré-visualizações de repetição ou de ficheiros restantes."
+          }
+        }
+      }
+    },
+    "Another clip already uses that file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another clip already uses that file."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outro clip já utiliza esse ficheiro."
+          }
+        }
+      }
+    },
+    "Antigravity tasks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antigravity tasks"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarefas do Antigravity"
+          }
+        }
+      }
+    },
+    "Antigravity view": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antigravity view"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista do Antigravity"
+          }
+        }
+      }
+    },
+    "Appended before the extension; never overwrites existing files.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appended before the extension; never overwrites existing files."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionado antes da extensão; nunca substitui ficheiros existentes."
+          }
+        }
+      }
+    },
+    "Approval removes selected and skipped rows from the draft. If Droppy stops before writing the journal, those rows cannot be recovered.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approval removes selected and skipped rows from the draft. If Droppy stops before writing the journal, those rows cannot be recovered."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A aprovação retira do rascunho os ficheiros selecionados e ignorados. Se o Droppy parar antes de os registar, não será possível recuperá-los."
+          }
+        }
+      }
+    },
+    "Approval saves the reviewed part in a durable handoff before its journal. If Droppy stops there, you can review it again; nothing starts automatically.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approval saves the reviewed part in a durable handoff before its journal. If Droppy stops there, you can review it again; nothing starts automatically."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A aprovação guarda a parte revista num registo durável antes do diário. Se o Droppy parar nesse ponto, pode revê-la novamente; nada começa automaticamente."
+          }
+        }
+      }
+    },
+    "At approval, %lld other ready files were staged outside this part. Check Run for a saved draft.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At approval, %lld other ready files were staged outside this part. Check Run for a saved draft."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na aprovação havia %lld outros ficheiros prontos fora desta parte. Veja se há um rascunho guardado em Executar."
+          }
+        }
+      }
+    },
+    "Back to Recent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to Recent"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltar aos recentes"
+          }
+        }
+      }
+    },
+    "Basket %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basket %lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basket %lld"
+          }
+        }
+      }
+    },
+    "Basket changed. Review it again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basket changed. Review it again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Basket mudou. Reveja-o novamente."
+          }
+        }
+      }
+    },
+    "Basket couldn’t copy this file, so it can’t be verified.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basket couldn’t copy this file, so it can’t be verified."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Basket não conseguiu copiar este ficheiro, pelo que não pode ser verificado."
+          }
+        }
+      }
+    },
+    "Batch history couldn’t be encoded for saving.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batch history couldn’t be encoded for saving."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível codificar o histórico de lotes para guardar."
+          }
+        }
+      }
+    },
+    "Batch history couldn’t be saved because it exceeded the storage limit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batch history couldn’t be saved because it exceeded the storage limit."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível guardar o histórico de lotes porque excedeu o limite de armazenamento."
+          }
+        }
+      }
+    },
+    "Batch history couldn’t be saved because its folder is a symbolic link.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batch history couldn’t be saved because its folder is a symbolic link."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível guardar o histórico de lotes porque a pasta é uma ligação simbólica."
+          }
+        }
+      }
+    },
+    "Batch history couldn’t be saved because the history file is a symbolic link.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batch history couldn’t be saved because the history file is a symbolic link."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível guardar o histórico de lotes porque o ficheiro de histórico é uma ligação simbólica."
+          }
+        }
+      }
+    },
+    "Batch history couldn’t be saved to disk.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batch history couldn’t be saved to disk."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível guardar o histórico de lotes no disco."
+          }
+        }
+      }
+    },
+    "Batch history couldn’t be saved to disk. Recovery after quit isn’t available for this run.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batch history couldn’t be saved to disk. Recovery after quit isn’t available for this run."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível guardar o histórico de lotes no disco. A recuperação após sair não está disponível para esta execução."
+          }
+        }
+      }
+    },
+    "Batch receipt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batch receipt"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recibo do lote"
+          }
+        }
+      }
+    },
+    "Batch stopped": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batch stopped"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lote interrompido"
+          }
+        }
+      }
+    },
+    "Batch stopped before the remaining files could run. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batch stopped before the remaining files could run. %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O lote parou antes de processar os ficheiros restantes. %@"
+          }
+        }
+      }
+    },
+    "Can't relink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't relink"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não é possível"
+          }
+        }
+      }
+    },
+    "Cancel review": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel review"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar revisão"
+          }
+        }
+      }
+    },
+    "Cancelled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelled"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelado"
+          }
+        }
+      }
+    },
+    "Change Destination…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change Destination…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alterar destino…"
+          }
+        }
+      }
+    },
+    "Check Recent and the destination for the approved part. Its files were not put back in the staged list.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check Recent and the destination for the approved part. Its files were not put back in the staged list."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifique a parte aprovada nos recentes e no destino. Os seus ficheiros não voltaram à lista de ficheiros preparados."
+          }
+        }
+      }
+    },
+    "Check files now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check files now"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificar ficheiros agora"
+          }
+        }
+      }
+    },
+    "Checking files and output names…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking files and output names…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A verificar os ficheiros e os nomes de saída…"
+          }
+        }
+      }
+    },
+    "Checking the saved remainder…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the saved remainder…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A verificar o restante guardado…"
+          }
+        }
+      }
+    },
+    "Choose Basket destination": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Basket destination"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher destino do Basket"
+          }
+        }
+      }
+    },
+    "Choose Destination Folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Destination Folder"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher pasta de destino"
+          }
+        }
+      }
+    },
+    "Choose Screenshots": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Screenshots"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher capturas de ecrã"
+          }
+        }
+      }
+    },
+    "Choose a destination folder before running.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a destination folder before running."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha uma pasta de destino antes de executar."
+          }
+        }
+      }
+    },
+    "Choose a destination folder to get started": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a destination folder to get started"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha uma pasta de destino para começar"
+          }
+        }
+      }
+    },
+    "Choose a file, not a folder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a file, not a folder."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha um ficheiro, não uma pasta."
+          }
+        }
+      }
+    },
+    "Choose a real destination folder, not a symbolic link.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a real destination folder, not a symbolic link."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha uma pasta de destino real, não uma ligação simbólica."
+          }
+        }
+      }
+    },
+    "Choose a recipe first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a recipe first."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha primeiro uma receita."
+          }
+        }
+      }
+    },
+    "Choose recipe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose recipe"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher receita"
+          }
+        }
+      }
+    },
+    "Choose screenshots…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose screenshots…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher capturas de ecrã…"
+          }
+        }
+      }
+    },
+    "Clear All": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear All"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpar tudo"
+          }
+        }
+      }
+    },
+    "Clear Staged Files…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear Staged Files…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpar ficheiros preparados…"
+          }
+        }
+      }
+    },
+    "Clear the staged file list?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear the staged file list?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpar a lista de ficheiros preparados?"
+          }
+        }
+      }
+    },
+    "Clearing Recent keeps recovery for the active batch.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clearing Recent keeps recovery for the active batch."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpar os recentes mantém a recuperação do lote ativo."
+          }
+        }
+      }
+    },
+    "Clearing history never deletes exported files.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clearing history never deletes exported files."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpar o histórico nunca apaga os ficheiros exportados."
+          }
+        }
+      }
+    },
+    "Close Draft Preview": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close Draft Preview"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar pré-visualização"
+          }
+        }
+      }
+    },
+    "Close Part Preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close Part Preview"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar pré-visualização da parte"
+          }
+        }
+      }
+    },
+    "Closing this window keeps the job running while Droppy stays open.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closing this window keeps the job running while Droppy stays open."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar esta janela mantém a tarefa em execução enquanto o Droppy permanecer aberto."
+          }
+        }
+      }
+    },
+    "Complete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complete"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Concluído"
+          }
+        }
+      }
+    },
+    "Completed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Concluído"
+          }
+        }
+      }
+    },
+    "Completed and cancelled runs appear here and stay available after Droppy relaunches.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed and cancelled runs appear here and stay available after Droppy relaunches."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As execuções concluídas e canceladas aparecem aqui e mantêm-se disponíveis após reiniciar o Droppy."
+          }
+        }
+      }
+    },
+    "Completed, cancelled, and interrupted runs appear here and stay available after Droppy relaunches.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed, cancelled, and interrupted runs appear here and stay available after Droppy relaunches."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As execuções concluídas, canceladas e interrompidas aparecem aqui e mantêm-se disponíveis após reiniciar o Droppy."
+          }
+        }
+      }
+    },
+    "Copy receipt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy receipt"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar recibo"
+          }
+        }
+      }
+    },
+    "Couldn't open Share here. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't open Share here. Try again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível abrir Partilhar aqui. Tente novamente."
+          }
+        }
+      }
+    },
+    "Couldn't verify that file or volume. Copy the desired file as a new clip instead.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't verify that file or volume. Copy the desired file as a new clip instead."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível verificar esse ficheiro ou volume. Em vez disso, copie o ficheiro pretendido como um novo clip."
+          }
+        }
+      }
+    },
+    "Couldn’t write output to the destination folder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t write output to the destination folder."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível gravar o ficheiro na pasta de destino."
+          }
+        }
+      }
+    },
+    "Create your first Drop Recipe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create your first Drop Recipe"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crie a sua primeira receita de largar"
+          }
+        }
+      }
+    },
+    "Default · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default · %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Predefinição · %@"
+          }
+        }
+      }
+    },
+    "Destination folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destination folder"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasta de destino"
+          }
+        }
+      }
+    },
+    "Destination needs attention": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destination needs attention"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O destino precisa de atenção"
+          }
+        }
+      }
+    },
+    "Destination unavailable. Choose a Basket again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destination unavailable. Choose a Basket again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destino indisponível. Escolha novamente um Basket."
+          }
+        }
+      }
+    },
+    "Destination: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destination: %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destino: %@"
+          }
+        }
+      }
+    },
+    "Discard": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descartar"
+          }
+        }
+      }
+    },
+    "Discard Draft…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard Draft…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descartar rascunho…"
+          }
+        }
+      }
+    },
+    "Discard Part…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard Part…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descartar parte…"
+          }
+        }
+      }
+    },
+    "Discard the interrupted part record?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard the interrupted part record?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descartar o registo da parte interrompida?"
+          }
+        }
+      }
+    },
+    "Discard the saved draft?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard the saved draft?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descartar o rascunho guardado?"
+          }
+        }
+      }
+    },
+    "Dismiss notice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dismiss notice"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar aviso"
+          }
+        }
+      }
+    },
+    "Drop PNG or JPEG files for %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop PNG or JPEG files for %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Largue ficheiros PNG ou JPEG para %@"
+          }
+        }
+      }
+    },
+    "Drop Recipes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop Recipes"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receitas de largar"
+          }
+        }
+      }
+    },
+    "Drop Recipes already has unfinished work. Review or clear it there first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop Recipes already has unfinished work. Review or clear it there first."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Drop Recipes já tem trabalho por concluir. Reveja-o ou limpe-o lá primeiro."
+          }
+        }
+      }
+    },
+    "Drop Recipes: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop Recipes: %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receitas de largar: %@"
+          }
+        }
+      }
+    },
+    "Droppy can’t prove whether an interrupted part started. Check Recent and the destination before running another batch.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Droppy can’t prove whether an interrupted part started. Check Recent and the destination before running another batch."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Droppy não consegue provar se uma parte interrompida começou. Verifique os recentes e o destino antes de executar outro lote."
+          }
+        }
+      }
+    },
+    "Droppy can’t prove whether this part started. It won’t be restaged automatically. Check Recent and the destination before discarding it or running another batch.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Droppy can’t prove whether this part started. It won’t be restaged automatically. Check Recent and the destination before discarding it or running another batch."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Droppy não consegue provar se esta parte começou. Não será recolocada em fila automaticamente. Verifique os recentes e o destino antes de a descartar ou executar outro lote."
+          }
+        }
+      }
+    },
+    "Droppy stopped after saving this part’s handoff but before writing its recovery journal. No files were exported. Review the part again or discard the record.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Droppy stopped after saving this part’s handoff but before writing its recovery journal. No files were exported. Review the part again or discard the record."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Droppy parou depois de guardar a transferência desta parte, mas antes de escrever o diário de recuperação. Não foi exportado nenhum ficheiro. Reveja a parte novamente ou descarte o registo."
+          }
+        }
+      }
+    },
+    "Dry-run preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dry-run preview"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualização"
+          }
+        }
+      }
+    },
+    "Each part needs its own approval.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each part needs its own approval."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada parte tem de ser aprovada separadamente."
+          }
+        }
+      }
+    },
+    "Edit Recipes…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Recipes…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar receitas…"
+          }
+        }
+      }
+    },
+    "Edit in Settings…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit in Settings…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar nas Definições…"
+          }
+        }
+      }
+    },
+    "Edit recipes in Settings": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit recipes in Settings"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar receitas nas Definições"
+          }
+        }
+      }
+    },
+    "Enter a number from 1 to %lld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a number from 1 to %lld."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introduza um número entre 1 e %lld."
+          }
+        }
+      }
+    },
+    "Explicitly re-check recorded files without changing them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explicitly re-check recorded files without changing them."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volte a verificar explicitamente os ficheiros registados sem os alterar."
+          }
+        }
+      }
+    },
+    "Failed files are no longer at their original paths. Restage them manually to run again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed files are no longer at their original paths. Restage them manually to run again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os ficheiros falhados já não estão nos caminhos originais. Prepare-os manualmente para voltar a executar."
+          }
+        }
+      }
+    },
+    "Failed files were replaced at their paths and won’t be retried automatically. Restage the files you want to run.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed files were replaced at their paths and won’t be retried automatically. Restage the files you want to run."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os ficheiros falhados foram substituídos nos seus caminhos e não serão repetidos automaticamente. Prepare os ficheiros que pretende executar."
+          }
+        }
+      }
+    },
+    "File identity couldn’t be verified.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File identity couldn’t be verified."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível verificar a identidade do ficheiro."
+          }
+        }
+      }
+    },
+    "File no longer exists.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File no longer exists."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O ficheiro já não existe."
+          }
+        }
+      }
+    },
+    "Filename suffix": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filename suffix"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sufixo do nome"
+          }
+        }
+      }
+    },
+    "Files, destination, or output names changed. Review the updated preview before running.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files, destination, or output names changed. Review the updated preview before running."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os ficheiros, o destino ou os nomes de saída mudaram. Reveja a pré-visualização atualizada antes de executar."
+          }
+        }
+      }
+    },
+    "Find": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Procurar"
+          }
+        }
+      }
+    },
+    "Find in Recent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find in Recent"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Procurar nos recentes"
+          }
+        }
+      }
+    },
+    "Find the moved file, then continue.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find the moved file, then continue."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encontre o ficheiro movido e continue."
+          }
+        }
+      }
+    },
+    "Finish or clear the open preview or running job before reviewing the saved remainder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish or clear the open preview or running job before reviewing the saved remainder."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conclua ou limpe a pré-visualização aberta ou o trabalho em execução antes de rever o restante guardado."
+          }
+        }
+      }
+    },
+    "Finish or clear the staged parts before previewing a batch from Recent.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish or clear the staged parts before previewing a batch from Recent."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conclua ou limpe as partes preparadas antes de pré-visualizar um lote dos recentes."
+          }
+        }
+      }
+    },
+    "Folders aren’t supported by image recipes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folders aren’t supported by image recipes."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As pastas não são suportadas por receitas de imagem."
+          }
+        }
+      }
+    },
+    "Give this recipe a name before running.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Give this recipe a name before running."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dê um nome a esta receita antes de executar."
+          }
+        }
+      }
+    },
+    "History changed since the confirmation. Nothing was removed — try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History changed since the confirmation. Nothing was removed — try again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O histórico mudou desde a confirmação. Nada foi removido — tente novamente."
+          }
+        }
+      }
+    },
+    "Incomplete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incomplete"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incompleto"
+          }
+        }
+      }
+    },
+    "Individual reports: %lld · Skips summarized: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Individual reports: %lld · Skips summarized: %lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relatórios individuais: %lld · Ignorados resumidos: %lld"
+          }
+        }
+      }
+    },
+    "Input file moved or changed before running.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Input file moved or changed before running."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O ficheiro de origem foi movido ou alterado antes de executar."
+          }
+        }
+      }
+    },
+    "Interrupted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrupted"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrompido"
+          }
+        }
+      }
+    },
+    "Interrupted part": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrupted part"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parte interrompida"
+          }
+        }
+      }
+    },
+    "Interrupted part needs review": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrupted part needs review"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A parte interrompida precisa de revisão"
+          }
+        }
+      }
+    },
+    "Interrupted part preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrupted part preview"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualização da parte interrompida"
+          }
+        }
+      }
+    },
+    "Interrupted-part recovery is still being checked. Try again in a moment.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrupted-part recovery is still being checked. Try again in a moment."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A recuperação da parte interrompida ainda está a ser verificada. Tente novamente dentro de momentos."
+          }
+        }
+      }
+    },
+    "Job receipt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job receipt"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recibo do trabalho"
+          }
+        }
+      }
+    },
+    "Job receipt…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job receipt…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recibo do trabalho…"
+          }
+        }
+      }
+    },
+    "Job results": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job results"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resultados do trabalho"
+          }
+        }
+      }
+    },
+    "Last update": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last update"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Última atualização"
+          }
+        }
+      }
+    },
+    "Loading recent batches…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading recent batches…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A carregar lotes recentes…"
+          }
+        }
+      }
+    },
+    "Locate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locate"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Localizar"
+          }
+        }
+      }
+    },
+    "Locate Original": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locate Original"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Localizar original"
+          }
+        }
+      }
+    },
+    "Locate Original…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locate Original…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Localizar original…"
+          }
+        }
+      }
+    },
+    "Max edge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Max edge"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lado máximo"
+          }
+        }
+      }
+    },
+    "Max edge must be between 64 and 16384 pixels.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Max edge must be between 64 and 16384 pixels."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O lado máximo deve estar entre 64 e 16384 píxeis."
+          }
+        }
+      }
+    },
+    "Names are search clues only. Reveal and recovery actions check the real files again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Names are search clues only. Reveal and recovery actions check the real files again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os nomes são apenas pistas de pesquisa. As ações de revelação e recuperação verificam novamente os ficheiros reais."
+          }
+        }
+      }
+    },
+    "New Recipe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Recipe"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nova receita"
+          }
+        }
+      }
+    },
+    "New task": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New task"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nova tarefa"
+          }
+        }
+      }
+    },
+    "No Antigravity tasks found": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Antigravity tasks found"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma tarefa do Antigravity encontrada"
+          }
+        }
+      }
+    },
+    "No files can be reviewed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No files can be reviewed."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há ficheiros para rever."
+          }
+        }
+      }
+    },
+    "No progress updates available yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No progress updates available yet"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda não há atualizações de progresso"
+          }
+        }
+      }
+    },
+    "No recent batches yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recent batches yet"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda não há lotes recentes"
+          }
+        }
+      }
+    },
+    "No recipe is selected.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recipe is selected."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma receita está selecionada."
+          }
+        }
+      }
+    },
+    "No retained files match this search. Try another name or outcome.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No retained files match this search. Try another name or outcome."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum ficheiro retido corresponde a esta pesquisa. Tente outro nome ou resultado."
+          }
+        }
+      }
+    },
+    "No saved recipes yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No saved recipes yet"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda sem receitas guardadas"
+          }
+        }
+      }
+    },
+    "No unattempted files remain. Check the destination folder for any unconfirmed files and restage manually if needed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No unattempted files remain. Check the destination folder for any unconfirmed files and restage manually if needed."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não restam ficheiros por executar. Verifique a pasta de destino quanto a ficheiros por confirmar e prepare-os manualmente se necessário."
+          }
+        }
+      }
+    },
+    "Not a file": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a file"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não é um ficheiro"
+          }
+        }
+      }
+    },
+    "Not run": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not run"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por executar"
+          }
+        }
+      }
+    },
+    "Not selected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not selected"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não selecionada"
+          }
+        }
+      }
+    },
+    "Only %lld of %lld files are recorded. Unrecorded files are not available for recovery.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only %lld of %lld files are recorded. Unrecorded files are not available for recovery."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só estão registados %lld de %lld ficheiros. Não é possível recuperar os ficheiros não registados."
+          }
+        }
+      }
+    },
+    "Only PNG and JPEG images are supported.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only PNG and JPEG images are supported."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apenas imagens PNG e JPEG são suportadas."
+          }
+        }
+      }
+    },
+    "Only batches proven to belong to this job are shown. Older records without job links remain separate.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only batches proven to belong to this job are shown. Older records without job links remain separate."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só são mostrados os lotes com ligação comprovada a este trabalho. Registos antigos sem ligação permanecem separados."
+          }
+        }
+      }
+    },
+    "Only completed rows can be selected. Files are checked again at the moment they enter Basket.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only completed rows can be selected. Files are checked again at the moment they enter Basket."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só é possível selecionar linhas concluídas. Os ficheiros são verificados novamente no momento em que entram no Basket."
+          }
+        }
+      }
+    },
+    "Only regular PNG and JPEG files are supported.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only regular PNG and JPEG files are supported."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apenas ficheiros PNG e JPEG normais são suportados."
+          }
+        }
+      }
+    },
+    "Only the interrupted-part record is removed. Files, exports, the saved draft, and Recent are unchanged.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the interrupted-part record is removed. Files, exports, the saved draft, and Recent are unchanged."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só o registo da parte interrompida é removido. Ficheiros, exportações, o rascunho guardado e os recentes ficam inalterados."
+          }
+        }
+      }
+    },
+    "Only the interrupted-part record is removed. The same files remain in the saved draft; files, exports, and Recent are unchanged.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the interrupted-part record is removed. The same files remain in the saved draft; files, exports, and Recent are unchanged."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só o registo da parte interrompida é removido. Os mesmos ficheiros continuam no rascunho guardado; ficheiros, exportações e recentes ficam inalterados."
+          }
+        }
+      }
+    },
+    "Only the saved draft is removed. Staged files, exports, and Recent are unchanged.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the saved draft is removed. Staged files, exports, and Recent are unchanged."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só é removido o rascunho. A lista preparada, as exportações e os recentes não mudam."
+          }
+        }
+      }
+    },
+    "Only the staged list is removed. Recent and exported files are unchanged.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the staged list is removed. Recent and exported files are unchanged."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só é removida a lista de ficheiros preparados. Os recentes e os ficheiros exportados não são alterados."
+          }
+        }
+      }
+    },
+    "Open Draft Preview": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Draft Preview"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualizar rascunho"
+          }
+        }
+      }
+    },
+    "Open Drop Recipes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Drop Recipes"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Receitas de largar"
+          }
+        }
+      }
+    },
+    "Open Drop Recipes in Settings": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Drop Recipes in Settings"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Receitas de largar nas Definições"
+          }
+        }
+      }
+    },
+    "Open Recipe Editor…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Recipe Editor…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir editor de receitas…"
+          }
+        }
+      }
+    },
+    "Open in Antigravity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in Antigravity"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir no Antigravity"
+          }
+        }
+      }
+    },
+    "Open in T3 Code": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in T3 Code"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir no T3 Code"
+          }
+        }
+      }
+    },
+    "Opening a draft checks the originals and destination. It does not run anything.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening a draft checks the originals and destination. It does not run anything."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir o rascunho verifica os originais e o destino. Não executa nada."
+          }
+        }
+      }
+    },
+    "Original failed files couldn’t be confirmed (missing or replaced). Restage them manually to run again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original failed files couldn’t be confirmed (missing or replaced). Restage them manually to run again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível confirmar os ficheiros falhados originais (em falta ou substituídos). Prepare-os manualmente para voltar a executar."
+          }
+        }
+      }
+    },
+    "Original file linked.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original file linked."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficheiro original associado."
+          }
+        }
+      }
+    },
+    "Original or output name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original or output name"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome do original ou da saída"
+          }
+        }
+      }
+    },
+    "Outcome": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outcome"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resultado"
+          }
+        }
+      }
+    },
+    "Output format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Output format"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formato de saída"
+          }
+        }
+      }
+    },
+    "Part %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part %lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parte %lld"
+          }
+        }
+      }
+    },
+    "Part %lld of %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part %lld of %lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parte %lld de %lld"
+          }
+        }
+      }
+    },
+    "Part complete": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part complete"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parte concluída"
+          }
+        }
+      }
+    },
+    "Part preview": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part preview"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualização da parte"
+          }
+        }
+      }
+    },
+    "Pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pending"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pendente"
+          }
+        }
+      }
+    },
+    "Pending files: %lld · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pending files: %lld · %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficheiros pendentes: %lld · %@"
+          }
+        }
+      }
+    },
+    "Plain text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plain text"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto simples"
+          }
+        }
+      }
+    },
+    "Preparing %@ with %@…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing %@ with %@…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A preparar %@ com %@…"
+          }
+        }
+      }
+    },
+    "Preparing %@…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing %@…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A preparar %@…"
+          }
+        }
+      }
+    },
+    "Preparing review…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing review…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A preparar a revisão…"
+          }
+        }
+      }
+    },
+    "Preparing the in-memory search index…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing the in-memory search index…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A preparar o índice de pesquisa em memória…"
+          }
+        }
+      }
+    },
+    "Preview Next Part": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview Next Part"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualizar próxima parte"
+          }
+        }
+      }
+    },
+    "Preview Remaining": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview Remaining"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualizar restantes"
+          }
+        }
+      }
+    },
+    "Preview Retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview Retry"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualizar repetição"
+          }
+        }
+      }
+    },
+    "Preview Retry Failed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview Retry Failed"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualizar repetição de falhados"
+          }
+        }
+      }
+    },
+    "Preview filenames first. Originals are never modified.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview filenames first. Originals are never modified."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualize os nomes primeiro. Os originais nunca são alterados."
+          }
+        }
+      }
+    },
+    "Preview the exact local record before copying or saving it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview the exact local record before copying or saving it."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualize o registo local exato antes de o copiar ou guardar."
+          }
+        }
+      }
+    },
+    "Processing %lld of %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processing %lld of %lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A processar %lld de %lld"
+          }
+        }
+      }
+    },
+    "Progress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Progress"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Progresso"
+          }
+        }
+      }
+    },
+    "Quality must be between 10% and 100%.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quality must be between 10% and 100%."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A qualidade deve estar entre 10% e 100%."
+          }
+        }
+      }
+    },
+    "Quick convert": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quick convert"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversão rápida"
+          }
+        }
+      }
+    },
+    "Ready files in this part": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready files in this part"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficheiros prontos nesta parte"
+          }
+        }
+      }
+    },
+    "Ready files to select, in staging order:": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready files to select, in staging order:"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Número de ficheiros a selecionar, pela ordem da lista:"
+          }
+        }
+      }
+    },
+    "Receipt copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receipt copied"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recibo copiado"
+          }
+        }
+      }
+    },
+    "Receipt export failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receipt export failed"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falha ao exportar recibo"
+          }
+        }
+      }
+    },
+    "Receipt format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receipt format"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formato do recibo"
+          }
+        }
+      }
+    },
+    "Receipt saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receipt saved"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recibo guardado"
+          }
+        }
+      }
+    },
+    "Receipt…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receipt…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recibo…"
+          }
+        }
+      }
+    },
+    "Recent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recentes"
+          }
+        }
+      }
+    },
+    "Recent (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent (%lld)"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recentes (%lld)"
+          }
+        }
+      }
+    },
+    "Recent batch history couldn’t be read.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent batch history couldn’t be read."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler o histórico de lotes recentes."
+          }
+        }
+      }
+    },
+    "Recent batch history couldn’t be read. New batches will start fresh.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent batch history couldn’t be read. New batches will start fresh."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler o histórico de lotes recentes. Os novos lotes começarão de novo."
+          }
+        }
+      }
+    },
+    "Recent batches": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent batches"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lotes recentes"
+          }
+        }
+      }
+    },
+    "Recent keeps a report for each ready file (%lld) and summarizes skipped files (%lld) by reason.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent keeps a report for each ready file (%lld) and summarizes skipped files (%lld) by reason."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os recentes guardam um relatório por ficheiro pronto (%lld) e resumem por motivo os ficheiros ignorados (%lld)."
+          }
+        }
+      }
+    },
+    "Recipe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipe"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receita"
+          }
+        }
+      }
+    },
+    "Recipe %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipe %lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receita %lld"
+          }
+        }
+      }
+    },
+    "Recipe cancelled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipe cancelled"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receita cancelada"
+          }
+        }
+      }
+    },
+    "Recipe changed. Choose it again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipe changed. Choose it again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A receita mudou. Escolha-a novamente."
+          }
+        }
+      }
+    },
+    "Recipe complete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipe complete"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receita concluída"
+          }
+        }
+      }
+    },
+    "Recipe configuration is not valid.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipe configuration is not valid."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A configuração da receita não é válida."
+          }
+        }
+      }
+    },
+    "Recipe name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipe name"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome da receita"
+          }
+        }
+      }
+    },
+    "Recipe settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipe settings"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Definições da receita"
+          }
+        }
+      }
+    },
+    "Remaining files are no longer at their original paths. Restage them manually to run again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remaining files are no longer at their original paths. Restage them manually to run again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os ficheiros restantes já não estão nos caminhos originais. Prepare-os manualmente para voltar a executar."
+          }
+        }
+      }
+    },
+    "Remaining files couldn’t be confirmed as the originals (missing or replaced). Restage them manually to run again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remaining files couldn’t be confirmed as the originals (missing or replaced). Restage them manually to run again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível confirmar os ficheiros restantes como originais (em falta ou substituídos). Prepare-os manualmente para voltar a executar."
+          }
+        }
+      }
+    },
+    "Remaining files preview": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remaining files preview"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualização dos restantes"
+          }
+        }
+      }
+    },
+    "Remaining files were replaced at their paths and won’t be run automatically. Restage the files you want to run.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remaining files were replaced at their paths and won’t be run automatically. Restage the files you want to run."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os ficheiros restantes foram substituídos nos seus caminhos e não serão executados automaticamente. Prepare os ficheiros que pretende executar."
+          }
+        }
+      }
+    },
+    "Remove %@ batch from history": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %@ batch from history"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover lote %@ do histórico"
+          }
+        }
+      }
+    },
+    "Remove from history": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from history"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover do histórico"
+          }
+        }
+      }
+    },
+    "Remove output from Basket selection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove output from Basket selection"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover saída da seleção do Basket"
+          }
+        }
+      }
+    },
+    "Remove this entry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove this entry"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover esta entrada"
+          }
+        }
+      }
+    },
+    "Remove this history entry?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove this history entry?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover esta entrada do histórico?"
+          }
+        }
+      }
+    },
+    "Removed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removed"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removido"
+          }
+        }
+      }
+    },
+    "Rename": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renomear"
+          }
+        }
+      }
+    },
+    "Renamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renamed"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renomeado"
+          }
+        }
+      }
+    },
+    "Renamed to avoid collisions: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renamed to avoid collisions: %lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renomeados para evitar conflitos: %lld"
+          }
+        }
+      }
+    },
+    "Replaced": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replaced"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Substituído"
+          }
+        }
+      }
+    },
+    "Resolve the interrupted saved part before previewing a batch from Recent.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolve the interrupted saved part before previewing a batch from Recent."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolva a parte interrompida guardada antes de pré-visualizar um lote dos recentes."
+          }
+        }
+      }
+    },
+    "Retry failed preview": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry failed preview"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualização de repetição de falhados"
+          }
+        }
+      }
+    },
+    "Revalidated before opening": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revalidated before opening"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revalidado antes de abrir"
+          }
+        }
+      }
+    },
+    "Reveal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reveal"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revelar"
+          }
+        }
+      }
+    },
+    "Revealed %lld verified outputs. %lld missing or replaced outputs were skipped.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revealed %lld verified outputs. %lld missing or replaced outputs were skipped."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrados %lld ficheiros verificados. Foram ignorados %lld em falta ou substituídos."
+          }
+        }
+      }
+    },
+    "Review Interrupted Part": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review Interrupted Part"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rever parte interrompida"
+          }
+        }
+      }
+    },
+    "Review Part": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review Part"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rever parte"
+          }
+        }
+      }
+    },
+    "Review all recovered files together. Closing this preview keeps the interrupted part saved; it never starts automatically.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review all recovered files together. Closing this preview keeps the interrupted part saved; it never starts automatically."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reveja todos os ficheiros recuperados em conjunto. Fechar esta pré-visualização mantém a parte interrompida guardada; nunca começa automaticamente."
+          }
+        }
+      }
+    },
+    "Review cancelled.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review cancelled."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisão cancelada."
+          }
+        }
+      }
+    },
+    "Review folder in Drop Recipes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review folder in Drop Recipes"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rever pasta nas Receitas de largar"
+          }
+        }
+      }
+    },
+    "Review in Drop Recipes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review in Drop Recipes"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rever nas Receitas de largar"
+          }
+        }
+      }
+    },
+    "Review saved remainder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review saved remainder"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rever restante guardado"
+          }
+        }
+      }
+    },
+    "Reviewing checks the originals and destination. Nothing runs until you confirm.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reviewing checks the originals and destination. Nothing runs until you confirm."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A revisão verifica os originais e o destino. Nada é executado até confirmar."
+          }
+        }
+      }
+    },
+    "Run": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executar"
+          }
+        }
+      }
+    },
+    "Run Recipe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run Recipe"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executar receita"
+          }
+        }
+      }
+    },
+    "Run Remaining": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run Remaining"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executar restantes"
+          }
+        }
+      }
+    },
+    "Run Retry": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run Retry"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executar repetição"
+          }
+        }
+      }
+    },
+    "Run Reviewed Part": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run Reviewed Part"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executar parte revista"
+          }
+        }
+      }
+    },
+    "Run recipe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run recipe"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executar receita"
+          }
+        }
+      }
+    },
+    "Run saved image batches without opening Settings.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run saved image batches without opening Settings."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Execute lotes de imagens guardados sem abrir as Definições."
+          }
+        }
+      }
+    },
+    "Running %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Running %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A executar %@"
+          }
+        }
+      }
+    },
+    "Running %@ · %lld of %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Running %@ · %lld of %lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A executar %@ · %lld de %lld"
+          }
+        }
+      }
+    },
+    "Save Remaining for Later": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Remaining for Later"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar restantes para mais tarde"
+          }
+        }
+      }
+    },
+    "Save batch receipt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save batch receipt"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar recibo do lote"
+          }
+        }
+      }
+    },
+    "Save job receipt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save job receipt"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar recibo do trabalho"
+          }
+        }
+      }
+    },
+    "Save receipt…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save receipt…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar recibo…"
+          }
+        }
+      }
+    },
+    "Save your resize limit, output format, suffix, and destination folder in Settings → Converter, then run batches here anytime.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save your resize limit, output format, suffix, and destination folder in Settings → Converter, then run batches here anytime."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarde o limite de redimensionamento, formato de saída, sufixo e pasta de destino em Definições → Conversor e execute lotes aqui quando quiser."
+          }
+        }
+      }
+    },
+    "Saved draft": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved draft"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rascunho guardado"
+          }
+        }
+      }
+    },
+    "Saved draft preview": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved draft preview"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualização do rascunho"
+          }
+        }
+      }
+    },
+    "Saved outputs are no longer on disk.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved outputs are no longer on disk."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os ficheiros guardados já não existem no disco."
+          }
+        }
+      }
+    },
+    "Saved outputs couldn’t be verified as the original files and won’t be revealed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved outputs couldn’t be verified as the original files and won’t be revealed."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os ficheiros guardados não puderam ser verificados como originais e não serão mostrados."
+          }
+        }
+      }
+    },
+    "Saved outputs were replaced by different files and won’t be revealed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved outputs were replaced by different files and won’t be revealed."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os ficheiros guardados foram substituídos por outros ficheiros e não serão mostrados."
+          }
+        }
+      }
+    },
+    "Saved recipes couldn’t be read. Create a new recipe to replace them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved recipes couldn’t be read. Create a new recipe to replace them."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler as receitas guardadas. Crie uma nova receita para as substituir."
+          }
+        }
+      }
+    },
+    "Saved remainder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved remainder"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restante guardado"
+          }
+        }
+      }
+    },
+    "Scales larger images down without upscaling smaller ones.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scales larger images down without upscaling smaller ones."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reduz imagens maiores sem ampliar as mais pequenas."
+          }
+        }
+      }
+    },
+    "Search retained original and output names without checking files.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search retained original and output names without checking files."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pesquise nomes de originais e saídas retidos sem verificar ficheiros."
+          }
+        }
+      }
+    },
+    "Select output for Basket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select output for Basket"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecionar saída para o Basket"
+          }
+        }
+      }
+    },
+    "Selected output": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected output"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saída selecionada"
+          }
+        }
+      }
+    },
+    "Selected outputs: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected outputs: %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saídas selecionadas: %@"
+          }
+        }
+      }
+    },
+    "Selected recipe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected recipe"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receita selecionada"
+          }
+        }
+      }
+    },
+    "Set an output folder in Settings → Converter once. Then drop or pick screenshots here to preview names and export copies safely.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set an output folder in Settings → Converter once. Then drop or pick screenshots here to preview names and export copies safely."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Defina uma pasta de saída em Definições → Conversor uma vez. Depois largue ou escolha capturas de ecrã aqui para pré-visualizar os nomes e exportar cópias em segurança."
+          }
+        }
+      }
+    },
+    "Settings for %@ changed after staging. This preview stays locked to the earlier settings.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings for %@ changed after staging. This preview stays locked to the earlier settings."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As definições de %@ mudaram após a preparação. Esta pré-visualização mantém-se bloqueada às definições anteriores."
+          }
+        }
+      }
+    },
+    "Show all batches": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all batches"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar todos os lotes"
+          }
+        }
+      }
+    },
+    "Show only the batches proven to belong to this job": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show only the batches proven to belong to this job"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar apenas os lotes com ligação comprovada a este trabalho"
+          }
+        }
+      }
+    },
+    "Showing the first %lld of %lld matches. Narrow the search or outcome to see the rest.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing the first %lld of %lld matches. Narrow the search or outcome to see the rest."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A mostrar os primeiros %lld de %lld resultados. Restrinja a pesquisa ou o resultado para ver os restantes."
+          }
+        }
+      }
+    },
+    "Skipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skipped"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorado"
+          }
+        }
+      }
+    },
+    "Some files are still in the saved draft. Open or discard that draft before running them.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some files are still in the saved draft. Open or discard that draft before running them."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguns ficheiros ainda estão no rascunho guardado. Abra ou descarte o rascunho antes de os executar."
+          }
+        }
+      }
+    },
+    "Some malformed batch history entries were skipped.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some malformed batch history entries were skipped."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algumas entradas malformadas do histórico de lotes foram ignoradas."
+          }
+        }
+      }
+    },
+    "Some malformed saved recipes were skipped.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some malformed saved recipes were skipped."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algumas receitas guardadas inválidas foram ignoradas."
+          }
+        }
+      }
+    },
+    "Some matching batches are incomplete. Files omitted by older records cannot be found or recovered here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some matching batches are incomplete. Files omitted by older records cannot be found or recovered here."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguns lotes correspondentes estão incompletos. Os ficheiros omitidos por registos antigos não podem ser encontrados nem recuperados aqui."
+          }
+        }
+      }
+    },
+    "Some older records are incomplete. Files they omitted cannot be found or recovered here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some older records are incomplete. Files they omitted cannot be found or recovered here."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguns registos antigos estão incompletos. Os ficheiros que omitiram não podem ser encontrados nem recuperados aqui."
+          }
+        }
+      }
+    },
+    "Source missing": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source missing"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Origem em falta"
+          }
+        }
+      }
+    },
+    "Source replaced": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source replaced"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Origem substituída"
+          }
+        }
+      }
+    },
+    "Start a task in Antigravity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start a task in Antigravity"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciar uma tarefa no Antigravity"
+          }
+        }
+      }
+    },
+    "Step %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Step %lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passo %lld"
+          }
+        }
+      }
+    },
+    "Steps recorded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Steps recorded"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passos registados"
+          }
+        }
+      }
+    },
+    "Still staged this session: %lld. Nothing else runs without approval.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still staged this session: %lld. Nothing else runs without approval."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficheiros ainda preparados nesta sessão: %lld. Nenhum será processado sem aprovação."
+          }
+        }
+      }
+    },
+    "Stopped before a durable receipt. Kept separate; never revealed or retried as saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped before a durable receipt. Kept separate; never revealed or retried as saved."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parou antes de um recibo durável. Mantido separado; nunca revelado nem repetido como guardado."
+          }
+        }
+      }
+    },
+    "Suffix cannot include slashes, colons, or '..'.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suffix cannot include slashes, colons, or '..'."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O sufixo não pode incluir barras, dois pontos ou '..'."
+          }
+        }
+      }
+    },
+    "Suffix, e.g. -web": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suffix, e.g. -web"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sufixo, ex. -web"
+          }
+        }
+      }
+    },
+    "Switch Preview to %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch Preview to %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mudar pré-visualização para %@"
+          }
+        }
+      }
+    },
+    "Symbolic links are skipped for safety.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Symbolic links are skipped for safety."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As ligações simbólicas são ignoradas por segurança."
+          }
+        }
+      }
+    },
+    "Tasks shown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasks shown"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarefas apresentadas"
+          }
+        }
+      }
+    },
+    "That file is already in the tray.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That file is already in the tray."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse ficheiro já está na bandeja."
+          }
+        }
+      }
+    },
+    "That file is no longer available. Try again or remove the clip.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That file is no longer available. Try again or remove the clip."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse ficheiro já não está disponível. Tente novamente ou remova o clip."
+          }
+        }
+      }
+    },
+    "That file is no longer available. Try again or remove the entry.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That file is no longer available. Try again or remove the entry."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse ficheiro já não está disponível. Tente novamente ou remova a entrada."
+          }
+        }
+      }
+    },
+    "That isn't the missing file. Try the original again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That isn't the missing file. Try the original again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse não é o ficheiro em falta. Tente novamente o original."
+          }
+        }
+      }
+    },
+    "That isn't the original file. Select the moved original, or copy this file as a new clip.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That isn't the original file. Select the moved original, or copy this file as a new clip."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse não é o ficheiro original. Selecione o original movido ou copie este ficheiro como um novo clip."
+          }
+        }
+      }
+    },
+    "The destination folder is read-only. Choose a writable folder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The destination folder is read-only. Choose a writable folder."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A pasta de destino é só de leitura. Escolha uma pasta com permissão de escrita."
+          }
+        }
+      }
+    },
+    "The destination folder no longer exists or is not a folder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The destination folder no longer exists or is not a folder."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A pasta de destino já não existe ou não é uma pasta."
+          }
+        }
+      }
+    },
+    "The draft change could not be confirmed on disk. Check the saved draft before trying again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The draft change could not be confirmed on disk. Check the saved draft before trying again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível confirmar a alteração no disco. Verifique o rascunho guardado antes de tentar novamente."
+          }
+        }
+      }
+    },
+    "The file is checked again before entering Basket.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file is checked again before entering Basket."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O ficheiro é verificado novamente antes de entrar no Basket."
+          }
+        }
+      }
+    },
+    "The image couldn’t be converted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The image couldn’t be converted."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível converter a imagem."
+          }
+        }
+      }
+    },
+    "The interrupted part record could not be read. Check Recent and the destination before discarding it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The interrupted part record could not be read. Check Recent and the destination before discarding it."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler o registo da parte interrompida. Verifique os recentes e o destino antes de o descartar."
+          }
+        }
+      }
+    },
+    "The interrupted part record couldn’t be read. It won’t be restaged automatically. Check Recent and the destination before discarding it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The interrupted part record couldn’t be read. It won’t be restaged automatically. Check Recent and the destination before discarding it."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler o registo da parte interrompida. Não será recolocada em fila automaticamente. Verifique os recentes e o destino antes de o descartar."
+          }
+        }
+      }
+    },
+    "The last recovery checkpoint was incomplete. Check the unconfirmed file before trying again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The last recovery checkpoint was incomplete. Check the unconfirmed file before trying again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O último ponto de recuperação ficou incompleto. Verifique o ficheiro por confirmar antes de tentar novamente."
+          }
+        }
+      }
+    },
+    "The original destination could not be verified. Nothing was saved.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original destination could not be verified. Nothing was saved."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível verificar o destino original. Nada foi guardado."
+          }
+        }
+      }
+    },
+    "The original destination could not be verified. Use Change Destination to choose a folder and review again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original destination could not be verified. Use Change Destination to choose a folder and review again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível verificar o destino original. Use Alterar destino para escolher uma pasta e rever a parte."
+          }
+        }
+      }
+    },
+    "The original destination folder couldn’t be verified. Choose a destination and restage the files.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original destination folder couldn’t be verified. Choose a destination and restage the files."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível confirmar a pasta de destino original. Escolha um destino e volte a adicionar os ficheiros."
+          }
+        }
+      }
+    },
+    "The recovery journal couldn’t be retired. Check Recent before trying again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The recovery journal couldn’t be retired. Check Recent before trying again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível fechar o registo de recuperação. Verifique os recentes antes de tentar novamente."
+          }
+        }
+      }
+    },
+    "The remaining files are saved as a local draft.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The remaining files are saved as a local draft."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os ficheiros restantes estão guardados num rascunho local."
+          }
+        }
+      }
+    },
+    "The remaining files do not have distinct, verifiable identities. Nothing was saved.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The remaining files do not have distinct, verifiable identities. Nothing was saved."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os ficheiros restantes não têm identidades distintas e verificáveis. Nada foi guardado."
+          }
+        }
+      }
+    },
+    "The reviewed output name is now occupied. Preview Retry Failed to check new names.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The reviewed output name is now occupied. Preview Retry Failed to check new names."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O nome de saída revisto já está em uso. Pré-visualize a repetição das falhas para verificar os novos nomes."
+          }
+        }
+      }
+    },
+    "The same files are also still in the saved draft.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The same files are also still in the saved draft."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os mesmos ficheiros também continuam no rascunho guardado."
+          }
+        }
+      }
+    },
+    "The saved draft changed. Open it again before running.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved draft changed. Open it again before running."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O rascunho guardado mudou. Volte a abri-lo antes de executar."
+          }
+        }
+      }
+    },
+    "The saved draft could not be read. Discard it before saving another.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved draft could not be read. Discard it before saving another."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler o rascunho guardado. Descarte-o antes de guardar outro."
+          }
+        }
+      }
+    },
+    "The saved remainder belongs to a different job.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved remainder belongs to a different job."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O restante guardado pertence a outro trabalho."
+          }
+        }
+      }
+    },
+    "The saved remainder can't be proven to belong to this job.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved remainder can't be proven to belong to this job."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não é possível provar que o restante guardado pertence a este trabalho."
+          }
+        }
+      }
+    },
+    "The saved remainder could not be read. Retry and remaining-file previews are unavailable.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved remainder could not be read. Retry and remaining-file previews are unavailable."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler o restante guardado. As pré-visualizações de repetição e de ficheiros restantes estão indisponíveis."
+          }
+        }
+      }
+    },
+    "This Recent record changed. Close and reopen the receipt.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Recent record changed. Close and reopen the receipt."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este registo recente mudou. Feche e volte a abrir o recibo."
+          }
+        }
+      }
+    },
+    "This batch has a saved remainder waiting for review. Removing only this entry loses its Recent shortcut — the saved draft itself is not deleted or changed. Source files and exported outputs are not deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This batch has a saved remainder waiting for review. Removing only this entry loses its Recent shortcut — the saved draft itself is not deleted or changed. Source files and exported outputs are not deleted."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este lote tem um restante guardado à espera de revisão. Ao remover apenas esta entrada perde-se o atalho em Recent — o rascunho guardado não é eliminado nem alterado. Os ficheiros de origem e as saídas exportadas não são eliminados."
+          }
+        }
+      }
+    },
+    "This batch stopped before finishing. Nothing resumes automatically; preview the remaining files when ready.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This batch stopped before finishing. Nothing resumes automatically; preview the remaining files when ready."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este lote parou antes de terminar. Nada é retomado automaticamente; pré-visualize os ficheiros restantes quando estiver pronto."
+          }
+        }
+      }
+    },
+    "This batch stopped before finishing. Unconfirmed files stopped mid-file and are never run or marked saved automatically.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This batch stopped before finishing. Unconfirmed files stopped mid-file and are never run or marked saved automatically."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este lote parou antes de terminar. Os ficheiros por confirmar pararam a meio e nunca são executados nem marcados como guardados automaticamente."
+          }
+        }
+      }
+    },
+    "This clip can't be repaired. Copy the desired file as a new clip instead.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This clip can't be repaired. Copy the desired file as a new clip instead."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este clip não pode ser reparado. Em vez disso, copie o ficheiro pretendido como um novo clip."
+          }
+        }
+      }
+    },
+    "This clip changed while the picker was open.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This clip changed while the picker was open."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este clip mudou enquanto o seletor estava aberto."
+          }
+        }
+      }
+    },
+    "This entry anchors a multi-part job. Removing only it leaves %lld other part(s) in Recent as individual entries — the combined job view and job receipt will no longer include them. Source files, exported outputs, and saved remainders are not deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This entry anchors a multi-part job. Removing only it leaves %lld other part(s) in Recent as individual entries — the combined job view and job receipt will no longer include them. Source files, exported outputs, and saved remainders are not deleted."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta entrada é a origem de um trabalho multi-parte. Ao remover apenas esta entrada, as outras %lld partes ficam em Recent como entradas individuais — a vista combinada do trabalho e o recibo do trabalho já não as incluem. Os ficheiros de origem, as saídas exportadas e os restantes guardados não são eliminados."
+          }
+        }
+      }
+    },
+    "This entry can't be relinked.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This entry can't be relinked."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta entrada não pode ser religada."
+          }
+        }
+      }
+    },
+    "This entry is approved part %lld of a multi-part job. Removing only it leaves the other parts in Recent; the job receipt will show the gap instead of this part. Source files, exported outputs, and saved remainders are not deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This entry is approved part %lld of a multi-part job. Removing only it leaves the other parts in Recent; the job receipt will show the gap instead of this part. Source files, exported outputs, and saved remainders are not deleted."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta entrada é a parte aprovada %lld de um trabalho multi-parte. Ao remover apenas esta entrada, as outras partes ficam em Recent; o recibo do trabalho mostrará a falha em vez desta parte. Os ficheiros de origem, as saídas exportadas e os restantes guardados não são eliminados."
+          }
+        }
+      }
+    },
+    "This entry is part of a multi-part job. Removing only it leaves the other parts in Recent; the job receipt will show the gap instead of this part. Source files, exported outputs, and saved remainders are not deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This entry is part of a multi-part job. Removing only it leaves the other parts in Recent; the job receipt will show the gap instead of this part. Source files, exported outputs, and saved remainders are not deleted."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta entrada é parte de um trabalho multi-parte. Ao remover apenas esta entrada, as outras partes ficam em Recent; o recibo do trabalho mostrará a falha em vez desta parte. Os ficheiros de origem, as saídas exportadas e os restantes guardados não são eliminados."
+          }
+        }
+      }
+    },
+    "This file is no longer available.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file is no longer available."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este ficheiro já não está disponível."
+          }
+        }
+      }
+    },
+    "This file was removed from the Basket.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file was removed from the Basket."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este ficheiro foi removido do Basket."
+          }
+        }
+      }
+    },
+    "This job has no retained file rows to show.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This job has no retained file rows to show."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este trabalho não tem linhas de ficheiros retidas para mostrar."
+          }
+        }
+      }
+    },
+    "This job has no saved remainder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This job has no saved remainder."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este trabalho não tem restante guardado."
+          }
+        }
+      }
+    },
+    "This job's approved parts aren't all accounted for in history.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This job's approved parts aren't all accounted for in history."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nem todas as partes aprovadas deste trabalho constam no histórico."
+          }
+        }
+      }
+    },
+    "This job's history changed or a part was removed. The scoped selection was cleared.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This job's history changed or a part was removed. The scoped selection was cleared."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O histórico deste trabalho mudou ou uma parte foi removida. A seleção do âmbito foi limpa."
+          }
+        }
+      }
+    },
+    "This older record may be incomplete. History previously kept at most %lld files.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This older record may be incomplete. History previously kept at most %lld files."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este registo antigo pode estar incompleto. O histórico guardava até %lld ficheiros."
+          }
+        }
+      }
+    },
+    "This older row has no durable output identity.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This older row has no durable output identity."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta linha antiga não tem uma identidade durável da saída."
+          }
+        }
+      }
+    },
+    "This original already appears earlier in the staged list.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This original already appears earlier in the staged list."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este original já aparece antes na lista de ficheiros preparados."
+          }
+        }
+      }
+    },
+    "This part is already recorded in Recent. Use its recovery there instead of running it again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This part is already recorded in Recent. Use its recovery there instead of running it again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta parte já está registada nos recentes. Use a recuperação aí em vez de a executar novamente."
+          }
+        }
+      }
+    },
+    "This part uses the settings shown here, which differ from the saved recipe.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This part uses the settings shown here, which differ from the saved recipe."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta parte usa as definições aqui apresentadas, que diferem da receita guardada."
+          }
+        }
+      }
+    },
+    "This preview is staged for %@. Selected recipe is now %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This preview is staged for %@. Selected recipe is now %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta pré-visualização está preparada para %@. A receita selecionada é agora %@."
+          }
+        }
+      }
+    },
+    "This remainder is already staged for review.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This remainder is already staged for review."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este restante já está preparado para revisão."
+          }
+        }
+      }
+    },
+    "Toggle batch details for %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toggle batch details for %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar ou ocultar detalhes do lote %@"
+          }
+        }
+      }
+    },
+    "Type a retained original or output name to search Recent.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type a retained original or output name to search Recent."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digite um nome de original ou saída retido para pesquisar nos recentes."
+          }
+        }
+      }
+    },
+    "Unapproved files stay staged only while Droppy is open unless you save them. Recent only recovers the journaled part.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unapproved files stay staged only while Droppy is open unless you save them. Recent only recovers the journaled part."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se não os guardar, os ficheiros não aprovados só ficam preparados enquanto o Droppy estiver aberto. Em Recentes, só é recuperada a parte registada."
+          }
+        }
+      }
+    },
+    "Unconfirmed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unconfirmed"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por confirmar"
+          }
+        }
+      }
+    },
+    "Update Preview": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update Preview"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar pré-visualização"
+          }
+        }
+      }
+    },
+    "Updating recent batches…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating recent batches…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A atualizar lotes recentes…"
+          }
+        }
+      }
+    },
+    "Updating recent batches… Results follow the latest finished write.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating recent batches… Results follow the latest finished write."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A atualizar os lotes recentes… Os resultados seguem a última gravação concluída."
+          }
+        }
+      }
+    },
+    "Updating saved draft…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating saved draft…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A atualizar o rascunho guardado…"
+          }
+        }
+      }
+    },
+    "Usage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilização"
+          }
+        }
+      }
+    },
+    "View job results": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View job results"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver resultados do trabalho"
+          }
+        }
+      }
+    },
+    "Web Screenshots": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Web Screenshots"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capturas para Web"
+          }
+        }
+      }
+    },
+    "Whole Basket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole Basket"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basket inteiro"
+          }
+        }
+      }
+    },
+    "Wrong file": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrong file"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficheiro errado"
+          }
+        }
+      }
+    },
+    "files convert recipes resize batch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "files convert recipes resize batch"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ficheiros converter receitas redimensionar lote"
+          }
+        }
+      }
+    },
+    "≤%lld px · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≤%lld px · %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≤%lld px · %@"
+          }
+        }
+      }
+    },
+    "Unreadable file": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unreadable file"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficheiro ilegível"
+          }
+        }
+      }
+    },
+    "Couldn’t relink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t relink"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível voltar a ligar"
+          }
+        }
+      }
+    },
+    "The chosen file can’t be read. Check its permissions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The chosen file can’t be read. Check its permissions."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não é possível ler o ficheiro escolhido. Verifique as permissões."
+          }
+        }
+      }
+    },
+    "Droppy couldn’t save the new location. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Droppy couldn’t save the new location. Try again."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Droppy não conseguiu guardar a nova localização. Tente novamente."
+          }
+        }
+      }
     }
   },
   "version": "1"

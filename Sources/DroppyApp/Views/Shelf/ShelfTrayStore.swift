@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// Files parked in the shelf, kept by path until their retention runs out.
 @MainActor
 final class ShelfTrayStore: ObservableObject {
-    struct Item: Identifiable, Codable, Equatable {
+    struct Item: Identifiable, Codable, Equatable, Sendable {
         var id = UUID()
         var path: String
         var added = Date()
@@ -19,17 +19,45 @@ final class ShelfTrayStore: ObservableObject {
         var pinned = false
         /// Set when the file arrived as part of a dropped folder.
         var folderID: String?
+        /// The file's volume+ID identity, captured at drop time. A Finder
+        /// rename keeps it, so `prune` can relink the entry instead of
+        /// dropping it as missing. Absent on entries saved before this field.
+        var fileID: String?
+        /// A standard macOS bookmark to the file, captured with `fileID`. It
+        /// follows a Finder move to another folder on the same volume, so a
+        /// moved file is found again instead of going missing; whatever it
+        /// resolves to must still match `fileID`. Absent on older entries
+        /// until a launch backfills it from a verified file.
+        var bookmark: Data?
+        /// The file's inode, captured with `fileID`. A bookmark resolves by
+        /// path first, so when a different file now sits at the old path it
+        /// finds that one; the inode still finds the moved original on the
+        /// same volume (`fsgetpath`, which never opens the file).
+        var inode: UInt64?
 
         var url: URL { URL(fileURLWithPath: path) }
         var name: String { url.lastPathComponent }
+        /// A direct reference points at the user's file; a private copy
+        /// (`source` set) is managed by the store and never repointed.
         var isDirectReference: Bool { source == nil }
 
+        /// True while the recorded path does not resolve to *this* file.
+        /// Managed copies count as missing too — they just are not relink
+        /// candidates. A direct reference with a recorded identity, pinned
+        /// or not, is stricter: a different file now sitting at the old path
+        /// is a replacement, not this entry, so open/drag/Quick Look/Share
+        /// stay off (pinned rows also get Locate File). Managed copies and
+        /// entries saved before identities were recorded keep plain
+        /// path-existence semantics.
         func isMissing(fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> Bool {
-            !fileExists(path)
+            guard fileExists(path) else { return true }
+            guard isDirectReference, let fileID else { return false }
+            return FileIdentity.matches(fileID, url) != true
         }
 
         init(id: UUID = UUID(), path: String, added: Date = Date(), source: String? = nil, copyFailed: Bool = false,
-             pinned: Bool = false, folderID: String? = nil) {
+             pinned: Bool = false, folderID: String? = nil, fileID: String? = nil, bookmark: Data? = nil,
+             inode: UInt64? = nil) {
             self.id = id
             self.path = path
             self.added = added
@@ -37,9 +65,12 @@ final class ShelfTrayStore: ObservableObject {
             self.copyFailed = copyFailed
             self.pinned = pinned
             self.folderID = folderID
+            self.fileID = fileID
+            self.bookmark = bookmark
+            self.inode = inode
         }
 
-        private enum CodingKeys: String, CodingKey { case id, path, added, source, copyFailed, pinned, folderID }
+        private enum CodingKeys: String, CodingKey { case id, path, added, source, copyFailed, pinned, folderID, fileID, bookmark, inode }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -52,6 +83,9 @@ final class ShelfTrayStore: ObservableObject {
             // not pinned", so an upgrade never empties anyone's tray.
             pinned = try c.decodeIfPresent(Bool.self, forKey: .pinned) ?? false
             folderID = try c.decodeIfPresent(String.self, forKey: .folderID)
+            fileID = try c.decodeIfPresent(String.self, forKey: .fileID)
+            bookmark = try c.decodeIfPresent(Data.self, forKey: .bookmark)
+            inode = try c.decodeIfPresent(UInt64.self, forKey: .inode)
         }
     }
 
@@ -84,6 +118,7 @@ final class ShelfTrayStore: ObservableObject {
     }
 
     private let defaults: UserDefaults
+    var defaultsDomain: UserDefaults { defaults }
     private let key: String
     /// The old island tray's list. The Tray page is gone and nothing reads it
     /// any more — kept only as the default `key` and so old data can be swept.
@@ -106,10 +141,23 @@ final class ShelfTrayStore: ObservableObject {
     private let copiesFolder: URL
     private var copyGeneration = UUID()
     private let copyFiles: @Sendable ([URL], URL, Date) async -> [Item]
+    /// Records what lets a direct reference be found after a move.
+    /// Injectable so tests can stand in for entries saved before moves were
+    /// tracked.
+    private let moveTracker: MoveTracker
+
+    struct MoveTracker: Sendable {
+        let mark: @Sendable (URL) -> (bookmark: Data?, inode: UInt64?)
+        static let live = MoveTracker { (ShelfTrayStore.bookmark(for: $0), ShelfTrayStore.inode(for: $0)) }
+        /// Entries saved before moves were tracked.
+        static let none = MoveTracker { _ in (nil, nil) }
+    }
 
     init(defaults: UserDefaults = .droppy, copiesFolder: URL? = nil, key: String = ShelfTrayStore.mainTrayKey, copiesFolderName: String = "TrayCopies",
-         copyFiles: @escaping @Sendable ([URL], URL, Date) async -> [Item] = { await ShelfTrayStore.copyFiles($0, to: $1, now: $2) }) {
+         copyFiles: @escaping @Sendable ([URL], URL, Date) async -> [Item] = { await ShelfTrayStore.copyFiles($0, to: $1, now: $2) },
+         moveTracker: MoveTracker = .live) {
         self.copyFiles = copyFiles
+        self.moveTracker = moveTracker
         self.defaults = defaults
         self.key = key
         self.copiesFolder = copiesFolder ?? Self.defaultCopiesFolder(for: defaults, named: copiesFolderName)
@@ -184,9 +232,31 @@ final class ShelfTrayStore: ObservableObject {
             }
         } else {
             let removed = removeFailedPlaceholders(for: Set(urls.map(\.path)))
-            insert(urls.map { Item(path: $0.path, added: now, pinned: pinned, folderID: folderID) })
+            insert(urls.map { url in
+                let mark = moveTracker.mark(url)
+                return Item(path: url.path, added: now, pinned: pinned, folderID: folderID,
+                            fileID: Self.fileIdentifier(for: url), bookmark: mark.bookmark, inode: mark.inode)
+            })
             if removed { save() }
         }
+    }
+
+    /// Adds caller-verified files as direct, identity-tracked references.
+    /// Find-in-Recent outputs use this path rather than Protect Originals:
+    /// the action means the durable output file itself, and a managed copy
+    /// cannot carry the output's stable file identity. Input order is kept at
+    /// the front of the slot; existing entries, order, pins and folders are
+    /// never rewritten.
+    @discardableResult
+    func addIdentityTrackedDirectFiles(_ urls: [URL], now: Date = Date()) -> [Item] {
+        let removed = removeFailedPlaceholders(for: Set(urls.map(\.path)))
+        let inserted = insert(urls.map { url in
+            let mark = moveTracker.mark(url)
+            return Item(path: url.path, added: now, fileID: Self.fileIdentifier(for: url),
+                        bookmark: mark.bookmark, inode: mark.inode)
+        })
+        if removed && inserted.isEmpty { save() }
+        return inserted
     }
 
     /// A directory drop registers a pinned folder and lists its settled files.
@@ -205,7 +275,7 @@ final class ShelfTrayStore: ObservableObject {
         addFiles(files, now: now, folderID: info.id, pinned: true)
     }
 
-    private static func isDirectory(_ url: URL) -> Bool {
+    nonisolated private static func isDirectory(_ url: URL) -> Bool {
         (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? url.hasDirectoryPath
     }
 
@@ -235,7 +305,11 @@ final class ShelfTrayStore: ObservableObject {
         let removed = removeFailedPlaceholders(for: Set(fresh.map(\.path)))
         let succeeded = Set(copies.map { $0.source ?? $0.path })
         let failed = fresh.filter { !succeeded.contains($0.path) }
-        let placeholders = failed.map { Item(path: $0.path, added: now, copyFailed: true, pinned: pinned, folderID: folderID) }
+        let placeholders = failed.map {
+            Item(path: $0.path, added: now, copyFailed: true, pinned: pinned, folderID: folderID,
+                 fileID: Self.fileIdentifier(for: $0), bookmark: moveTracker.mark($0).bookmark,
+                 inode: moveTracker.mark($0).inode)
+        }
         let tagged = copies.map {
             Item(id: $0.id, path: $0.path, added: $0.added, source: $0.source,
                  copyFailed: $0.copyFailed, pinned: pinned, folderID: folderID)
@@ -303,12 +377,14 @@ final class ShelfTrayStore: ObservableObject {
         return had
     }
 
-    private func insert(_ new: [Item]) {
+    @discardableResult
+    private func insert(_ new: [Item]) -> [Item] {
         var known = knownSources
         let fresh = new.filter { known.insert($0.source ?? $0.path).inserted }
-        guard !fresh.isEmpty else { return }
+        guard !fresh.isEmpty else { return [] }
         items.insert(contentsOf: fresh, at: 0)
         save()
+        return fresh
     }
 
     func remove(_ item: Item) {
@@ -386,28 +462,101 @@ final class ShelfTrayStore: ObservableObject {
         clear(deleteCopies: false)
     }
 
+    /// Manual recovery for a pinned direct reference whose file was moved
+    /// out of its recorded folder: the automatic relink only scans the
+    /// original parent, so a cross-folder move leaves the entry missing
+    /// until the user points at the file with Locate File. Only pinned
+    /// direct references qualify — unpinned missing entries are pruned and
+    /// managed private copies are never repointed.
     func canRelink(_ item: Item, fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> Bool {
         item.pinned && item.isDirectReference && item.isMissing(fileExists: fileExists)
     }
 
+    /// Why a Locate File pick was refused. The tile maps each case to
+    /// actionable localized feedback; the row itself is never touched.
+    enum RelinkResult: Equatable {
+        case linked
+        /// Not pinned, not a direct reference, or no longer missing.
+        case notEligible
+        /// The picked file vanished between picking and linking.
+        case vanished
+        /// A directory or a path inside the managed copies folder.
+        case notAFile
+        /// The recorded file identity does not match the pick.
+        case wrongFile
+        /// The path or identity is already held by another entry.
+        case alreadyInTray
+        case unreadable
+        case saveFailed
+    }
+
+    /// Repoints a missing pinned entry at a user-picked file, in place:
+    /// id, pin, order, added date and folder membership are untouched and
+    /// nothing is copied, moved or deleted.
     @discardableResult
-    func relink(id: UUID, to url: URL) -> Bool {
-        guard let index = items.firstIndex(where: { $0.id == id }), url.isFileURL else { return false }
+    func relink(id: UUID, to url: URL) -> RelinkResult {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return .notEligible }
         let item = items[index]
-        guard canRelink(item) else { return false }
+        guard canRelink(item) else { return .notEligible }
+        guard url.isFileURL, [nil, "", "localhost"].contains(url.host) else { return .notAFile }
         let target = url.standardizedFileURL
         let path = target.path
-        guard FileManager.default.fileExists(atPath: path),
-              !Self.isDirectory(target),
-              !isInsideCopiesFolder(target) else { return false }
-        let duplicate = items.contains { other in
-            guard other.id != item.id else { return false }
-            return other.path == path || (other.source ?? other.path) == path
+        guard FileManager.default.fileExists(atPath: path) else { return .vanished }
+        guard !isInsideCopiesFolder(target),
+              (try? target.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+        else { return .notAFile }
+        guard FileManager.default.isReadableFile(atPath: path) else { return .unreadable }
+        // A recorded identity must match: a Finder move keeps the file ID,
+        // a different file does not. Entries saved before fileID existed
+        // cannot be verified and take the user's explicit choice — every
+        // other guard still applies, and the identity is filled in below.
+        if let fileID = item.fileID, FileIdentity.matches(fileID, target) != true {
+            ValidationRecorder.event("tray-relink-rejected", fields: ["reason": "identity"])
+            return .wrongFile
         }
-        guard !duplicate else { return false }
-        items[index].path = path
-        save()
-        return true
+        let targetID = Self.fileIdentifier(for: target)
+        let realPath = target.resolvingSymlinksInPath().path
+        func holdsTarget(_ other: Item) -> Bool {
+            let original = URL(fileURLWithPath: other.source ?? other.path)
+            if original.resolvingSymlinksInPath().path == realPath { return true }
+            return other.isDirectReference && targetID != nil && other.fileID == targetID
+        }
+        let sameSlot = items.contains { $0.id != item.id && holdsTarget($0) }
+        let otherSlots = (0..<BasketSlots.maximum).map(BasketSlots.storeKey(forSlot:))
+        let otherSlot = otherSlots.contains(key) && otherSlots.contains { slotKey in
+            guard slotKey != key,
+                  let data = defaults.data(forKey: slotKey),
+                  let parked = try? JSONDecoder().decode([Item].self, from: data) else { return false }
+            return parked.contains(where: holdsTarget)
+        }
+        guard !sameSlot, !otherSlot else { return .alreadyInTray }
+
+        let mark = moveTracker.mark(target)
+        // Creating a bookmark reads the selected path again. If it moved or
+        // acquired a different file during that read, leave the original row intact.
+        guard FileManager.default.fileExists(atPath: path) else { return .vanished }
+        if let targetID, FileIdentity.matches(targetID, target) != true { return .wrongFile }
+        var updated = items
+        updated[index].path = path
+        updated[index].fileID = targetID ?? item.fileID
+        updated[index].bookmark = mark.bookmark
+        updated[index].inode = mark.inode
+        updated[index].copyFailed = false
+        guard let data = try? JSONEncoder().encode(updated) else { return .saveFailed }
+        let original = defaults.data(forKey: key)
+        defaults.set(data, forKey: key)
+        guard defaults.data(forKey: key) == data else { return .saveFailed }
+        guard FileManager.default.fileExists(atPath: path) else {
+            defaults.set(original, forKey: key)
+            return defaults.data(forKey: key) == original ? .vanished : .saveFailed
+        }
+        if let targetID, FileIdentity.matches(targetID, target) != true {
+            defaults.set(original, forKey: key)
+            return defaults.data(forKey: key) == original ? .wrongFile : .saveFailed
+        }
+        items = updated
+        ValidationRecorder.event("tray-relinked")
+        return .linked
     }
 
     private func isInsideCopiesFolder(_ url: URL) -> Bool {
@@ -426,7 +575,7 @@ final class ShelfTrayStore: ObservableObject {
     func massDragURLs(fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> [URL] {
         var seen = Set<String>()
         var urls: [URL] = []
-        for item in items where !item.copyFailed && fileExists(item.path) && seen.insert(item.path).inserted {
+        for item in items where !item.copyFailed && !item.isMissing(fileExists: fileExists) && seen.insert(item.path).inserted {
             urls.append(item.url)
         }
         return urls
@@ -436,6 +585,120 @@ final class ShelfTrayStore: ObservableObject {
         guard item.source != nil,
               let directory = Self.ownedCopyDirectory(for: item.url, in: copiesFolder) else { return }
         try? FileManager.default.removeItem(at: directory)
+    }
+
+    /// The file's identity (`FileIdentity`): stable across renames and
+    /// moves on the volume, restarts and remounts. Nil when the file can't
+    /// be stat'd (already gone, no access).
+    nonisolated static func fileIdentifier(for url: URL) -> String? {
+        FileIdentity.current(for: url)
+    }
+
+    /// The identity entries recorded before `FileIdentity` v2. Its volume
+    /// half changes on every mount; kept for tests of saved entries.
+    nonisolated static func legacyResourceIdentifier(for url: URL) -> String? {
+        FileIdentity.legacy(for: url)
+    }
+
+    /// A bookmark to the file, as Finder aliases use. Nil when the file
+    /// can't be bookmarked (gone, no access).
+    nonisolated static func bookmark(for url: URL) -> Data? {
+        try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+    }
+
+    nonisolated static func inode(for url: URL) -> UInt64? {
+        var info = stat()
+        guard stat(url.path, &info) == 0 else { return nil }
+        return UInt64(info.st_ino)
+    }
+
+    /// Where an inode lives now on the volume that holds `path` (or its
+    /// nearest existing ancestor). `fsgetpath` maps volume + inode to a path
+    /// without opening the file, so no folder-access prompt is involved.
+    nonisolated static func currentPath(ofInode inode: UInt64, onVolumeOf path: String) -> String? {
+        var probe = URL(fileURLWithPath: path).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: probe.path), probe.path != "/" {
+            probe.deleteLastPathComponent()
+        }
+        var volume = statfs()
+        guard statfs(probe.path, &volume) == 0 else { return nil }
+        var fsid = volume.f_fsid
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        guard fsgetpath(&buffer, buffer.count, &fsid, inode) >= 0 else { return nil }
+        return String(cString: buffer)
+    }
+
+    /// Store the move-tracking marks for the file now at `url`.
+    private func track(_ index: Int, at url: URL) {
+        let mark = moveTracker.mark(url)
+        items[index].bookmark = mark.bookmark ?? items[index].bookmark
+        items[index].inode = mark.inode ?? items[index].inode
+    }
+
+    /// Where a renamed or moved file lives now. A rename is found by
+    /// scanning the recorded parent directory; a move to another folder on
+    /// the same volume by resolving the entry's bookmark, and — when that
+    /// lands on a different file now at the old path — by the recorded
+    /// inode. Every candidate must carry the recorded identity, must not be
+    /// the entry's own path or one another entry already holds (compared
+    /// after resolving symlinks, since lookups return /private/var forms),
+    /// and must not be a folder. A file in a Trash is never reclaimed
+    /// automatically: putting it there was a decision, and Locate File can
+    /// still bring a pinned entry back.
+    nonisolated static func relocatedPath(for item: Item, occupiedPaths: Set<String>) -> String? {
+        guard let fileID = item.fileID else { return nil }
+        func real(_ path: String) -> String { URL(fileURLWithPath: path).resolvingSymlinksInPath().path }
+        let own = real(item.path)
+        let taken = Set(occupiedPaths.map(real))
+        func accepts(_ candidate: URL) -> Bool {
+            let path = real(candidate.standardizedFileURL.path)
+            return path != own && !taken.contains(path) && !isInTrash(path)
+                && !isDirectory(candidate) && FileIdentity.matches(fileID, URL(fileURLWithPath: path)) == true
+        }
+        let parent = URL(fileURLWithPath: item.path).deletingLastPathComponent()
+        if let names = try? FileManager.default.contentsOfDirectory(atPath: parent.path) {
+            for name in names {
+                let candidate = parent.appendingPathComponent(name)
+                if accepts(candidate) { return candidate.path }
+            }
+        }
+        if let bookmark = item.bookmark {
+            var stale = false
+            if let resolved = try? URL(resolvingBookmarkData: bookmark, options: [.withoutUI, .withoutMounting],
+                                       relativeTo: nil, bookmarkDataIsStale: &stale),
+               resolved.isFileURL, accepts(resolved) {
+                return resolved.standardizedFileURL.path
+            }
+        }
+        if let inode = item.inode, let found = currentPath(ofInode: inode, onVolumeOf: item.path),
+           accepts(URL(fileURLWithPath: found)) {
+            return found
+        }
+        return nil
+    }
+
+    /// Inside a user or volume Trash folder.
+    nonisolated static func isInTrash(_ path: String) -> Bool {
+        let components = URL(fileURLWithPath: path).pathComponents
+        return components.contains(".Trash") || components.contains(".Trashes")
+    }
+
+    /// Action-time recovery for one entry: a direct reference whose file
+    /// was renamed or moved is repointed now, identity-verified, instead of
+    /// waiting for the next launch's prune. Id, pin, order, folder and
+    /// added date are untouched. Returns true when the entry moved.
+    @discardableResult
+    func recoverMovedFile(id: UUID) -> Bool {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return false }
+        let item = items[index]
+        guard item.isDirectReference, !item.copyFailed, item.fileID != nil, item.isMissing() else { return false }
+        let occupied = Set(items.lazy.filter { $0.id != id && FileManager.default.fileExists(atPath: $0.path) }.map(\.path))
+        guard let found = Self.relocatedPath(for: item, occupiedPaths: occupied) else { return false }
+        items[index].path = found
+        track(index, at: URL(fileURLWithPath: found))
+        ValidationRecorder.event("tray-relocated")
+        save()
+        return true
     }
 
     /// Persisted paths are untrusted. Only direct UUID directories we own may
@@ -574,9 +837,60 @@ final class ShelfTrayStore: ObservableObject {
     }
 
     func prune(now: Date = Date()) {
+        var relinked = false
+        // Only paths that resolve to a real file block a candidate: a stale
+        // recorded path must not stop the file that actually lives there
+        // from being claimed.
+        var occupied = Set(items.lazy.filter {
+            FileManager.default.fileExists(atPath: $0.path)
+        }.map(\.path))
+        for index in items.indices where items[index].fileID != nil {
+            let item = items[index]
+            let pathGone = !FileManager.default.fileExists(atPath: item.path)
+            // Path replacement: the recorded path still resolves, but the
+            // occupant is not the recorded file. Every direct reference with
+            // a recorded identity is verified this way, pinned or not;
+            // managed copies keep the path-existence policy.
+            let replaced = !pathGone && item.isDirectReference
+                && item.fileID.flatMap { FileIdentity.matches($0, item.url) } != true
+            guard pathGone || replaced else { continue }
+            guard let found = Self.relocatedPath(for: item, occupiedPaths: occupied) else { continue }
+            occupied.remove(items[index].path)
+            occupied.insert(found)
+            items[index].path = found
+            track(index, at: URL(fileURLWithPath: found))
+            relinked = true
+        }
+        // Entries saved before moves were tracked get their marks from their
+        // verified file, so a later move can be followed too, and an identity
+        // in the older per-mount form is rewritten in the stable one. Never
+        // from a replacement.
+        for index in items.indices where items[index].isDirectReference && !items[index].copyFailed {
+            let item = items[index]
+            guard let fileID = item.fileID,
+                  item.bookmark == nil || item.inode == nil || FileIdentity.isLegacy(fileID),
+                  FileIdentity.matches(fileID, item.url) == true else { continue }
+            if FileIdentity.isLegacy(fileID), let current = Self.fileIdentifier(for: item.url),
+               !FileIdentity.isLegacy(current) {
+                items[index].fileID = current
+                relinked = true
+            }
+            guard item.bookmark == nil || item.inode == nil else { continue }
+            let before = (item.bookmark, item.inode)
+            track(index, at: item.url)
+            if items[index].bookmark != before.0 || items[index].inode != before.1 { relinked = true }
+        }
+        if relinked { save() }
         let kept = items.filter { item in
-            // Pinned direct references stay recoverable; other missing paths leave.
+            // A different file at the recorded path doesn't remove the row:
+            // an editor's safe-save also gives a document a new identity, so
+            // a launch can't tell a replacement from an edit. The row stays,
+            // marked missing so open/drag/Quick Look/Share refuse it, and
+            // leaves by the usual retention below.
             guard FileManager.default.fileExists(atPath: item.path) else {
+                // A pinned direct reference stays, marked missing, until
+                // Locate File reconnects it or the user removes it.
+                // Unpinned entries and managed copies still leave.
                 return item.pinned && item.isDirectReference
             }
             // Pinned files and files inside a pinned folder outlive retention,

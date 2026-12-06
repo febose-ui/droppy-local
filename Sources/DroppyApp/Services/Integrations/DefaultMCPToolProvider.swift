@@ -63,7 +63,9 @@ final class DefaultMCPToolProvider: MCPToolProviding {
             guard let uuid = UUID(uuidString: id), let item = clipboard().items.first(where: { $0.id == uuid }) else {
                 return .failure("No clip has that id.")
             }
-            clipboard().copyToClipboard(item)
+            guard clipboard().copyToClipboard(item) else {
+                return .failure("That clip's file is missing or was replaced; nothing was copied.")
+            }
             return .text("Clip copied to the pasteboard.")
 
         case "transform.ops":

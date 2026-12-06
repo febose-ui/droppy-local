@@ -6,7 +6,8 @@ struct IsolatedReviewConfiguration {
     let root: URL
     let id: UUID
 
-    init(root: URL, temporaryDirectory: URL = FileManager.default.temporaryDirectory) throws {
+    init(root: URL, temporaryDirectory: URL = FileManager.default.temporaryDirectory,
+         environment: [String: String] = ProcessInfo.processInfo.environment) throws {
         let normalized = root.standardizedFileURL
         let temporary = temporaryDirectory.resolvingSymlinksInPath().standardizedFileURL
         let prefix = "DroppyReview-"
@@ -19,8 +20,23 @@ struct IsolatedReviewConfiguration {
         }
         // A prior run or seeded preference file could reintroduce arbitrary
         // user paths. The launcher creates a fresh directory for every run.
-        let names = try FileManager.default.contentsOfDirectory(atPath: normalized.path)
-        guard Set(names).isSubset(of: ["app.log", "idle-sample"]) else { throw Failure.invalidRoot }
+        let names = Set(try FileManager.default.contentsOfDirectory(atPath: normalized.path))
+        if ReviewTrayRoute.isRequested(environment), environment[ReviewTrayRoute.resumeFlag] == "1" {
+            // The tray route's second launch reopens the root its first launch
+            // used. Only a root that launch claimed (its marker names this
+            // root's id) may be reopened; whatever it saved is checked again
+            // by `ReviewTrayRoute.preflightOrExit` before any store is built.
+            let marker = normalized.appendingPathComponent(ReviewTrayRoute.ownerMarker)
+            guard (try? marker.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
+                  (try? marker.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false,
+                  (try? String(contentsOf: marker, encoding: .utf8)) == id.uuidString else {
+                throw Failure.invalidRoot
+            }
+        } else {
+            var allowed: Set<String> = ["app.log", "idle-sample"]
+            if ReviewTrayRoute.isRequested(environment) { allowed.formUnion(ReviewTrayRoute.freshNames) }
+            guard names.isSubset(of: allowed) else { throw Failure.invalidRoot }
+        }
         self.root = normalized.resolvingSymlinksInPath()
         self.id = id
     }
@@ -59,6 +75,9 @@ enum AppRuntime {
             "preferencesDomain": review.preferencesDomain, "clipboard": clipboard.name.rawValue,
             "dragBoard": dragBoard.name.rawValue, "home": home.path,
             "frames": frames.map(NSStringFromRect), "startupMilliseconds": startupMilliseconds,
+            "bundleIdentifier": Bundle.main.bundleIdentifier ?? "",
+            "cfFixedUserHome": ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? "",
+            "standardDefaultsHome": NSHomeDirectory(), "appIsActive": NSApp.isActive,
             "scope": "Real app shell, offscreen panels; fake media/calendar/agent homes, isolated pasteboards/preferences; live HUD feeds and global input disabled."]
         if let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
             try? data.write(to: review.root.appendingPathComponent("ready.json"), options: .atomic)

@@ -215,7 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // and agent socket on disk. A copy that quits here must not write them.
         ownsSharedState = true
 
-        NSApp.setActivationPolicy(.accessory)
+        NSApp.setActivationPolicy(ReviewTrayRoute.activationPolicy)
         // Re-assert the stored language override (writes AppleLanguages in our
         // defaults domain) before any view draws.
         L10n.applyOverride(UserDefaults.droppy.string(forKey: SettingsKey.language))
@@ -255,6 +255,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self,
             selector: #selector(openSettings(_:)),
             name: .droppyOpenSettings,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(openDropRecipes),
+            name: .droppyOpenDropRecipes,
             object: nil
         )
         NotificationCenter.default.addObserver(forName: .droppyOpenPage, object: nil, queue: .main) { [weak self] note in
@@ -367,43 +373,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         LiveActivityCenter.shared.start()
         await Task.yield()
         deferredPhase("basket-live-activity")
-        // Meetings only watches public window titles; it requests no permission.
-        CallMonitor.shared.start()
-        // All parity droplets are local; their enable keys decide what starts.
-        await Task.yield()
-        deferredPhase("call-monitor")
-        DropletRegistry.shared.startAll()
-        DropletsParityB.startAll()
-        deferredPhase("droplets")
-        // Finder's "Send to Droppy Local Basket" service and the opt-in local
-        // MCP server. The server is off by default and every write asks here.
-        NSRegisterServicesProvider(DroppyServiceProvider(), DroppyServiceProvider.portName)
-        MCPServer.shared.onWriteApproval = { completion in
-            onMain {
-                MCPApprovalController.shared.ask(
-                    L10n.s("A connected tool wants to change your basket, clipboard or timers."),
-                    completion: completion
-                )
+        // The isolated tray route runs nothing that watches other apps or
+        // listens for other processes; see `ReviewTrayRoute`.
+        let reviewTray = ReviewTrayRoute.active != nil
+        if !reviewTray {
+            // Meetings only watches public window titles; it requests no permission.
+            CallMonitor.shared.start()
+            await Task.yield()
+            deferredPhase("call-monitor")
+            // All parity droplets are local; their enable keys decide what starts.
+            DropletRegistry.shared.startAll()
+            DropletsParityB.startAll()
+            deferredPhase("droplets")
+            // Finder's "Send to Droppy Local Basket" service and the opt-in local
+            // MCP server. The server is off by default and every write asks here.
+            // An isolated copy must not answer Finder for the installed app.
+            if !AppRuntime.isIsolated {
+                NSRegisterServicesProvider(DroppyServiceProvider(), DroppyServiceProvider.portName)
             }
+            MCPServer.shared.onWriteApproval = { completion in
+                onMain {
+                    MCPApprovalController.shared.ask(
+                        L10n.s("A connected tool wants to change your basket, clipboard or timers."),
+                        completion: completion
+                    )
+                }
+            }
+            await Task.yield()
+            deferredPhase("services-provider")
+            MCPServer.shared.startIfEnabled()
+            // A client driving the app over pipes opts in once, at launch:
+            // `--mcp-stdio` or `DROPPY_MCP_STDIO=1`. The flag itself is the opt-in,
+            // so this starts even while the Settings switch is off.
+            if MCPServer.stdioRequested(arguments: CommandLine.arguments,
+                                        environment: ProcessInfo.processInfo.environment) {
+                MCPServer.shared.startStdioSession()
+            }
+            deferredPhase("mcp")
+            await Task.yield()
+            // Pulse is opt-in: start() only registers its global key when the owner
+            // has turned it on in Settings. It never prompts for Accessibility.
+            LauncherCenter.shared.start()
         }
-        await Task.yield()
-        deferredPhase("services-provider")
-        MCPServer.shared.startIfEnabled()
-        // A client driving the app over pipes opts in once, at launch:
-        // `--mcp-stdio` or `DROPPY_MCP_STDIO=1`. The flag itself is the opt-in,
-        // so this starts even while the Settings switch is off.
-        if MCPServer.stdioRequested(arguments: CommandLine.arguments,
-                                    environment: ProcessInfo.processInfo.environment) {
-            MCPServer.shared.startStdioSession()
-        }
-        deferredPhase("mcp")
-        // Pulse is opt-in: start() only registers its global key when the owner
-        // has turned it on in Settings. It never prompts for Accessibility.
-        await Task.yield()
-        LauncherCenter.shared.start()
         basket?.applySettings()
         if !AppRuntime.isIsolated { WhatsNewWindowController.shared.showIfNeeded() }
         deferredPhase("launcher-settings")
+        if let basket { ReviewTrayRoute.run(store: basket.store(forSlot: 0)) }
     }
 
     /// Pushes the Settings window's choices onto the live app.
@@ -430,7 +445,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             statusItem?.isVisible = visibility.menuBar
             agentMenuBarItem.refreshPresentation()
         }
-        if appliedDockIcon != visibility.dock {
+        if appliedDockIcon != visibility.dock, ReviewTrayRoute.active == nil {
             appliedDockIcon = visibility.dock
             NSApp.setActivationPolicy(visibility.dock ? .regular : .accessory)
         }
@@ -440,6 +455,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func openSettings(_ sender: Any? = nil) {
         hideMenu()
         settingsWindow.show((sender as? Notification)?.object as? SettingsRoute)
+    }
+
+    @objc private func openDropRecipes() {
+        hideMenu()
+        DropRecipesWindowController.shared.show()
     }
 
     /// Key equivalents for the Settings window, including paste in its search
@@ -682,6 +702,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.makeContent = { [weak self, weak panel] in NSHostingView(rootView: MenuBarPopupView(
             store: store,
             displays: displays,
+            recipeStore: .shared,
+            recipeSession: .shared,
             presentation: presentation,
             onShowNotch: { [weak self] in
                 self?.hideMenu()
@@ -696,6 +718,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onBoardHeightChange: { [weak self, weak panel] height in
                 guard let self, let panel else { return }
                 self.menuBoardHeightChanged(height, panel: panel)
+            },
+            onOpenDropRecipes: { [weak self] in
+                self?.openDropRecipes()
             }
         )) }
     }
@@ -956,6 +981,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 extension Notification.Name {
     static let droppyOpenNotch = Notification.Name("droppy.openNotch")
     static let droppyOpenSettings = Notification.Name("droppy.openSettings")
+    static let droppyOpenDropRecipes = Notification.Name("droppy.openDropRecipes")
     /// userInfo["tab"] is a `NotchHUDView.Tab` raw value.
     static let droppyOpenPage = Notification.Name("droppy.openPage")
     /// Local hop from the Darwin notify callback to the main-actor handler.

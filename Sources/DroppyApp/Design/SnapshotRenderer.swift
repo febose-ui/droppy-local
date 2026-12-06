@@ -75,6 +75,25 @@ enum SnapshotRenderer {
                          activity: nil, isWorking: false,
                          startedAt: agentsNow.addingTimeInterval(-7400), statusSince: agentsNow.addingTimeInterval(-540)),
         ])
+        let taskFixtures = [
+            ("preview-1", "Review the checkout changes", "storefront", true),
+            ("preview-2", "Polish the welcome screen", "studio", true),
+            ("preview-3", "Check the schedule export", "planner", false),
+        ].enumerated().map { index, item in
+            let date = agentsNow.addingTimeInterval(-Double(index + 1) * 90)
+            let session = AgentSession(id: item.0, tool: .antigravity, project: item.2, task: item.1,
+                                       activity: nil, isWorking: item.3, startedAt: date, statusSince: date)
+            return AntigravityTask(session: session, updated: date, stepCount: 6 - index)
+        }
+        let taskUpdates = [
+            AntigravityUpdate(id: 3, text: "The checkout changes are in place. I’m checking the order summary and empty-cart states."),
+            AntigravityUpdate(id: 6, text: "The focused tests passed. I’m reviewing the diff for layout regressions."),
+        ]
+        for pane in AntigravityTasksView.Pane.allCases {
+            render(AntigravityTasksView(initialPane: pane, preview: (taskFixtures, taskUpdates), onBack: {}).padding(14)
+                .background(Color.black), size: CGSize(width: ShelfMetrics.schoolWidth, height: 394),
+                to: url.appendingPathComponent("notch-antigravity-\(pane.rawValue).png"))
+        }
         let t = agentsNow
         island.isExpanded = true
         // Clips renders from fixtures further down, so the live copy history never reaches a PNG.

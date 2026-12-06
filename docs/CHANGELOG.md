@@ -30,6 +30,12 @@
 
 # Release notes
 
+## 2026-12-06 — Antigravity tasks and native release sync
+
+Open the Antigravity icon on the Agents page or select an Antigravity session to see a task list beside its progress. The panel combines local desktop, CLI and ACP history with live Antigravity sessions in T3 Code, respects hidden folders, and refreshes while open. Progress shows recent indexed updates where available. Usage shows local activity such as recorded steps and the latest update. Use the open button to continue a task in its host app.
+
+This release brings the Command Center, homework and Music updates, AI Stats history, Clips file recovery, Basket relinking and Drop Recipes into the same native build.
+
 ## 2026-12-05 — pass 24: Liquid Glass island, homework straight from Canvas, a livelier pill
 
 The island is Liquid Glass by default: black only across the camera housing, then real macOS 26 glass (`NSGlassEffectView`; a behind-window blur on older systems) with a light-catching rim, and the page bar floats as its own glass capsule. Homework no longer waits for StudyEnhanced's window to open: Droppy reads the Canvas sync's cache directly and merges it by StudyEnhanced's own rule, so new assignments, moved deadlines and dropped ones show within seconds of a fetch. The closed pill shows the lesson you're in with minutes left and a filling ring, or counts down to the next one. A free day on Schedule previews the next school day and what's due. Homework rows open Canvas's brief and link. Seven bugs fixed: quick-add text lost when the island collapsed, agent controls on the pill opening the island, Tutor Time and stale start times on the pill, a misleading Tonight empty state, the badge on clock-change days, ambiguous due weekdays, and quick-add reading "sun"/"sat"/"wed" as days.

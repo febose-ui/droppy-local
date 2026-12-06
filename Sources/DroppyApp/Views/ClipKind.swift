@@ -76,11 +76,18 @@ enum ClipKind: Equatable {
         }
     }
 
-    static func fileKind(_ path: String) -> String {
-        var isDirectory: ObjCBool = false
-        if FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue { return "Folder" }
+    /// Pure file-kind label using a pre-verified `isDirectory` flag; never
+    /// touches the filesystem on the calling thread.
+    static func fileKind(forPath path: String, isDirectory: Bool) -> String {
+        if isDirectory { return "Folder" }
         let ext = (path as NSString).pathExtension
         return ext.isEmpty ? "File" : ext.uppercased()
+    }
+
+    static func fileKind(_ path: String) -> String {
+        var isDirectory: ObjCBool = false
+        let dir = FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
+        return fileKind(forPath: path, isDirectory: dir)
     }
 
     /// "Just now", "2 min. ago", "3 hr. ago", then days.

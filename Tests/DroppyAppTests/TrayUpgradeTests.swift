@@ -329,8 +329,105 @@ final class TrayUpgradeTests: XCTestCase {
         XCTAssertFalse(store.items(inFolder: outerID).map(\.path).contains(nested.path))
     }
 
-    /// A pinned direct reference whose file is gone now stays as a recoverable
-    /// missing row instead of being pruned away.
+    // MARK: - Rename relinking
+
+    /// A Finder rename keeps the file's volume+ID identity. The entry must
+    /// follow the file through prune — same id, pin and folder — instead of
+    /// being dropped as missing (upstream Dec 2: "Fixed File Tray renames").
+    func testRenamedFileIsRelinkedOnPrune() throws {
+        let (_, defaults) = TestDefaults.make()
+        let root = try tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let original = try file("before.txt", in: root)
+
+        let tray = store(defaults, root: root)
+        tray.add([original])
+        let item = try XCTUnwrap(tray.items.first)
+        XCTAssertNotNil(item.fileID, "a drop records the file's identity")
+        tray.togglePin(id: item.id)
+
+        let renamed = root.appendingPathComponent("after.txt")
+        try FileManager.default.moveItem(at: original, to: renamed)
+        tray.prune()
+
+        XCTAssertEqual(tray.items.count, 1, "the rename must not drop the entry")
+        XCTAssertEqual(tray.items[0].id, item.id)
+        XCTAssertEqual(tray.items[0].path, renamed.path)
+        XCTAssertEqual(tray.items[0].name, "after.txt")
+        XCTAssertTrue(tray.items[0].pinned, "the pin survives the relink")
+
+        let reopened = store(defaults, root: root)
+        XCTAssertEqual(reopened.items.map(\.path), [renamed.path], "the new path is what gets saved")
+    }
+
+    /// A file moved to another folder is followed through its bookmark and
+    /// keeps its entry; an entry saved before bookmarks keeps the old
+    /// boundary — the parent scan can't see the move, so it is pruned.
+    /// Either way the file itself is untouched.
+    func testMovedFileIsFollowedByBookmarkButNotWithoutOne() throws {
+        let (_, defaults) = TestDefaults.make()
+        let root = try tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let original = try file("move-me.txt", in: root)
+        let elsewhere = try directory("Elsewhere", in: root)
+        let moved = elsewhere.appendingPathComponent("move-me.txt")
+
+        let tray = store(defaults, root: root)
+        tray.add([original])
+        let id = try XCTUnwrap(tray.items.first?.id)
+        try FileManager.default.moveItem(at: original, to: moved)
+        tray.prune()
+        XCTAssertEqual(tray.items.map(\.id), [id], "the same entry, not a new one")
+        XCTAssertEqual(tray.items.first?.path, moved.path)
+
+        let (_, oldDefaults) = TestDefaults.make()
+        let legacyOriginal = try file("old-entry.txt", in: root)
+        let legacyMoved = elsewhere.appendingPathComponent("old-entry.txt")
+        let legacy = ShelfTrayStore(defaults: oldDefaults,
+                                    copiesFolder: root.appendingPathComponent("copies-legacy", isDirectory: true),
+                                    key: "shelf.tray.v1", moveTracker: .none)
+        legacy.add([legacyOriginal])
+        try FileManager.default.moveItem(at: legacyOriginal, to: legacyMoved)
+        legacy.prune()
+        XCTAssertTrue(legacy.items.isEmpty, "without a bookmark a moved file is not found by a same-directory scan")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: legacyMoved.path), "the file itself is untouched")
+    }
+
+    /// Two entries never collapse onto one path: a candidate another entry
+    /// already records is never claimed.
+    func testRelocatedPathSkipsAnOccupiedCandidate() throws {
+        let root = try tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let original = try file("occupied.txt", in: root)
+        let fileID = try XCTUnwrap(ShelfTrayStore.fileIdentifier(for: original))
+        let renamed = root.appendingPathComponent("occupied-renamed.txt")
+        try FileManager.default.moveItem(at: original, to: renamed)
+
+        let item = ShelfTrayStore.Item(path: original.path, fileID: fileID)
+        XCTAssertEqual(ShelfTrayStore.relocatedPath(for: item, occupiedPaths: []), renamed.path)
+        XCTAssertNil(ShelfTrayStore.relocatedPath(for: item, occupiedPaths: [renamed.path]),
+                     "a path another entry holds is never claimed")
+    }
+
+    /// A pinned managed copy is not a direct reference: when its private
+    /// copy file is gone the entry still leaves on prune.
+    func testPinnedManagedCopyLeavesOnceItsFileIsGone() throws {
+        let (_, defaults) = TestDefaults.make()
+        let root = try tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = try file("source.txt", in: root)
+        let copyDir = try directory("TrayCopies", in: root)
+        let goneCopy = copyDir.appendingPathComponent("gone-copy.txt")
+
+        defaults.set(try JSONEncoder().encode([
+            ShelfTrayStore.Item(path: goneCopy.path, source: source.path, pinned: true),
+        ]), forKey: "shelf.tray.v1")
+        defaults.set("Forever", forKey: ShelfTrayStore.retentionKey)
+
+        let tray = self.store(defaults, root: root)
+        XCTAssertTrue(tray.items.isEmpty,
+                      "a managed copy is never kept as a missing direct reference")
+    }
     func testPinnedDirectItemStaysOnceItsFileIsGone() throws {
         let (_, defaults) = TestDefaults.make()
         let root = try tempRoot()
@@ -348,4 +445,5 @@ final class TrayUpgradeTests: XCTestCase {
         XCTAssertEqual(store.items.map(\.id), [item.id], "a pinned direct reference stays recoverable")
         XCTAssertEqual(store.items.first?.path, kept.path)
     }
+
 }
