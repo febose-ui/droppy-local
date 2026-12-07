@@ -70,11 +70,11 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
                         .font(DroppyUI.display(15.5, .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color.primary)
                         .tracking(-0.25)
                         .lineLimit(1)
                     if !subtitle.isEmpty {
-                        CapsText(subtitle, tint: .white.opacity(0.42), size: 9.5)
+                        CapsText(subtitle, tint: Color.secondary, size: 9.5)
                     }
                 }
 
@@ -87,7 +87,7 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
             }
             .frame(height: Self.headerHeight)
             .overlay(alignment: .bottom) {
-                LinearGradient(colors: [.clear, .white.opacity(0.12), .clear],
+                LinearGradient(colors: [.clear, Color.primary.opacity(0.12), .clear],
                                startPoint: .leading, endPoint: .trailing)
                     .frame(height: 0.5)
                     .padding(.horizontal, 2)
@@ -106,7 +106,7 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
                 .frame(maxWidth: .infinity)
                 .frame(height: Self.secondaryHeight)
                 .overlay(alignment: .top) {
-                    Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5).offset(y: -Self.spacing / 2)
+                    Rectangle().fill(Color.primary.opacity(0.1)).frame(height: 0.5).offset(y: -Self.spacing / 2)
                 }
             }
         }
