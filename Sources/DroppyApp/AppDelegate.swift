@@ -445,7 +445,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             statusItem?.isVisible = visibility.menuBar
             agentMenuBarItem.refreshPresentation()
         }
-        if appliedDockIcon != visibility.dock, ReviewTrayRoute.active == nil {
+        if appliedDockIcon != visibility.dock,
+           ReviewTrayRoute.active == nil,
+           !FilePreviewWindow.shared.isFullScreen {
             appliedDockIcon = visibility.dock
             NSApp.setActivationPolicy(visibility.dock ? .regular : .accessory)
         }

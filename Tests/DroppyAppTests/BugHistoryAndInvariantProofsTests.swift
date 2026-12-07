@@ -345,4 +345,57 @@ final class BugHistoryAndInvariantProofsTests: XCTestCase {
         XCTAssertTrue(doc.write(to: pdfURL))
         XCTAssertEqual(try FilePreviewWindow.validatedURL(pdfURL), pdfURL)
     }
+
+    // MARK: - 8. ClipImporters RFC 4180 CSV roundtrip, Clipboard search & Calculator algebra
+
+    func testClipImportersCSVRoundTripAndSearchPerformance() {
+        var rng = SplitMix64(seed: 0xC51F_4180)
+        var expected: [String] = []
+        var rows = ["clipboardText,other"]
+        for i in 0..<60 {
+            let needsSpecial = rng.bool()
+            let raw = needsSpecial
+                ? "row-\(i) \"quoted\", line1\nline2 \(rng.next() % 1000)"
+                : "plain-\(i)-\(rng.next() % 1000)"
+            expected.append(raw)
+            let escaped = "\"" + raw.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+            rows.append("\(escaped),meta-\(i)")
+        }
+        // Prefix UTF-8 BOM + CRLF line endings + blank lines (historical BOM bug regression)
+        let csvString = "\u{FEFF}" + rows.joined(separator: "\r\n\r\n")
+        let parsed = ClipImporters.parseRaycastExport(Data(csvString.utf8))
+        XCTAssertEqual(parsed, expected)
+
+        // Diacritic/case-insensitive search parity and speed across 2,000 strings
+        XCTAssertTrue(ClipboardService.searchText("Résumé — Draft", contains: "resume"))
+        XCTAssertFalse(ClipboardService.searchText("Alpha Beta", contains: "gamma"))
+        let corpus = (0..<2000).map { "Clipboard item #\($0) with some sample code" }
+        let start = CFAbsoluteTimeGetCurrent()
+        var hits = 0
+        for line in corpus where ClipboardService.searchText(line, contains: "SAMPLE") { hits += 1 }
+        let elapsed = CFAbsoluteTimeGetCurrent() - start
+        XCTAssertEqual(hits, 2000)
+        XCTAssertLessThan(elapsed, 0.25)
+    }
+
+    func testCalculatorAlgebraicLawsOverRandomIntegers() {
+        var rng = SplitMix64(seed: 0xA16E_B4A0)
+        for _ in 0..<150 {
+            let a = rng.int(in: -50...50)
+            let b = rng.int(in: 1...50) // positive denominator / clean powers
+            let lhs = try? CalculatorEvaluator.evaluate("(\(a)) + (\(b))")
+            let rhs = try? CalculatorEvaluator.evaluate("(\(b)) + (\(a))")
+            XCTAssertNotNil(lhs)
+            XCTAssertEqual(lhs ?? .nan, rhs ?? .infinity, accuracy: 1e-9, "Addition commutativity")
+
+            let ml = try? CalculatorEvaluator.evaluate("(\(a)) * (\(b))")
+            let mr = try? CalculatorEvaluator.evaluate("(\(b)) * (\(a))")
+            XCTAssertEqual(ml ?? .nan, mr ?? .infinity, accuracy: 1e-9, "Multiplication commutativity")
+
+            let pow1 = try? CalculatorEvaluator.evaluate("(\(b)) ^ 1")
+            XCTAssertEqual(pow1 ?? .nan, Double(b), accuracy: 1e-9, "x^1 == x")
+            let pow0 = try? CalculatorEvaluator.evaluate("(\(b)) ^ 0")
+            XCTAssertEqual(pow0 ?? .nan, 1.0, accuracy: 1e-9, "x^0 == 1")
+        }
+    }
 }

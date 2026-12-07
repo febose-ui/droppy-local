@@ -300,9 +300,11 @@ public final class ClipboardService: ObservableObject {
         return Self.ordered(result, pinnedFirst: defaults.string(forKey: "settings.clipboard.pinnedOrder") != "After favorites")
     }
 
+    nonisolated private static let posixSearchLocale = Locale(identifier: "en_US_POSIX")
+
     nonisolated static func searchText(_ text: String, contains query: String) -> Bool {
         text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive],
-                   locale: Locale(identifier: "en_US_POSIX")) != nil
+                   locale: posixSearchLocale) != nil
     }
 
     /// Pinned and favorite clips lead, otherwise newest first, as they arrive.

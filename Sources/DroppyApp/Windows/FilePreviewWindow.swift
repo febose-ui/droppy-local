@@ -32,6 +32,10 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
         return url
     }
 
+    var isFullScreen: Bool {
+        window?.styleMask.contains(.fullScreen) == true || elevatedForFullScreen
+    }
+
     func show(_ url: URL) {
         do {
             let file = try Self.validatedURL(url)
@@ -70,6 +74,7 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
             }
             window?.title = file.lastPathComponent
             preview?.previewItem = file as NSURL
+            preview?.refreshPreviewItem()
             if AppRuntime.isIsolated {
                 window?.orderFrontRegardless()
             } else {
@@ -194,6 +199,14 @@ private final class PreviewHostWindow: NSWindow {
             return true
         }
         return super.performKeyEquivalent(with: event)
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        if styleMask.contains(.fullScreen) {
+            toggleFullScreen(sender)
+        } else {
+            performClose(sender)
+        }
     }
 }
 
