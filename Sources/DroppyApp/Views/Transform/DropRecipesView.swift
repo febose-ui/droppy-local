@@ -3376,9 +3376,12 @@ struct DropRecipesSection: View {
 
     private static let edgePresets = [800, 1280, 1600, 2048]
 
-    init(store: DropRecipeStore? = nil, session: DropRecipeSession? = nil) {
+    init(store: DropRecipeStore? = nil, session: DropRecipeSession? = nil, initialRenameDraft: String? = nil) {
+        let resolvedSession = session ?? .shared
         self.store = store ?? .shared
-        self.session = session ?? .shared
+        self.session = resolvedSession
+        _isRenaming = State(initialValue: initialRenameDraft != nil)
+        _renameDraft = State(initialValue: initialRenameDraft ?? "")
     }
 
     var body: some View {
@@ -3409,46 +3412,77 @@ struct DropRecipesSection: View {
                             Text(warning)
                                 .font(.system(size: 11))
                                 .foregroundStyle(DroppyUI.amber)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(.horizontal, 14)
                         .padding(.top, 10)
                     }
 
-                    HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 10) {
                         if !store.recipes.isEmpty {
-                            Picker(L10n.s("Recipe"), selection: Binding(
-                                get: { store.selectedID ?? store.recipes.first?.id },
-                                set: { session.selectRecipe($0) }
-                            )) {
-                                ForEach(store.recipes) { recipe in
-                                    Text(recipe.name).tag(Optional(recipe.id))
+                            VStack(alignment: .leading, spacing: 5) {
+                                Picker(L10n.s("Recipe"), selection: Binding(
+                                    get: { store.selectedID ?? store.recipes.first?.id },
+                                    set: {
+                                        isRenaming = false
+                                        session.selectRecipe($0)
+                                    }
+                                )) {
+                                    ForEach(store.recipes) { recipe in
+                                        Text(recipe.name)
+                                            .lineLimit(1)
+                                            .truncationMode(.middle)
+                                            .tag(Optional(recipe.id))
+                                    }
+                                }
+                                .labelsHidden()
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityLabel(L10n.s("Selected recipe"))
+                                .help(session.selectedRecipe?.name ?? "")
+
+                                if let recipe = session.selectedRecipe {
+                                    Text(recipe.shortSummary)
+                                        .font(.system(size: 11))
+                                        .monospacedDigit()
+                                        .foregroundStyle(SettingsMetrics.secondary)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
                                 }
                             }
-                            .labelsHidden()
-                            .accessibilityLabel(L10n.s("Selected recipe"))
                         } else {
                             Text(L10n.s("No saved recipes yet"))
                                 .font(.system(size: 12))
                                 .foregroundStyle(SettingsMetrics.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
 
-                        Spacer(minLength: 4)
+                        HStack(spacing: 8) {
+                            Button(L10n.s("New")) {
+                                isRenaming = false
+                                _ = session.createRecipe()
+                            }
+                            .buttonStyle(.bordered)
+                            .fixedSize()
 
-                        Button(L10n.s("New")) {
-                            isRenaming = false
-                            _ = session.createRecipe()
-                        }
-
-                        if let recipe = session.selectedRecipe {
-                            Button(L10n.s("Rename")) {
-                                renameDraft = recipe.name
-                                isRenaming = true
-                                renameFieldFocused = true
+                            if let recipe = session.selectedRecipe {
+                                Button(L10n.s("Rename")) {
+                                    renameDraft = recipe.name
+                                    isRenaming = true
+                                    renameFieldFocused = true
+                                }
+                                .buttonStyle(.bordered)
+                                .fixedSize()
                             }
 
-                            Button(L10n.s("Delete"), role: .destructive) {
-                                isRenaming = false
-                                session.deleteSelected()
+                            Spacer(minLength: 20)
+
+                            if session.selectedRecipe != nil {
+                                Button(L10n.s("Delete"), role: .destructive) {
+                                    isRenaming = false
+                                    session.deleteSelected()
+                                }
+                                .buttonStyle(.borderless)
+                                .fixedSize()
                             }
                         }
                     }
@@ -3461,10 +3495,17 @@ struct DropRecipesSection: View {
                             TextField(L10n.s("Recipe name"), text: $renameDraft)
                                 .textFieldStyle(.roundedBorder)
                                 .focused($renameFieldFocused)
+                                .frame(minWidth: 140, maxWidth: .infinity)
                                 .onSubmit { commitRename() }
+                                .onAppear { renameFieldFocused = true }
                             Button(L10n.s("Save")) { commitRename() }
+                                .buttonStyle(.borderedProminent)
+                                .fixedSize()
                                 .disabled(renameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             Button(L10n.s("Cancel")) { isRenaming = false }
+                                .buttonStyle(.bordered)
+                                .keyboardShortcut(.cancelAction)
+                                .fixedSize()
                         }
                         .padding(.horizontal, 14)
                         .padding(.bottom, 10)
