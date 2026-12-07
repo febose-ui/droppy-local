@@ -234,8 +234,9 @@ struct DropRecipesQuickView: View {
                 await session.ensureDraftLoaded()
                 return
             }
-            await session.ensureDraftLoaded()
-            await historyStore.ensureLoaded()
+            async let draftLoad: Void = session.ensureDraftLoaded()
+            async let historyLoad: Void = historyStore.ensureLoaded()
+            _ = await (draftLoad, historyLoad)
             if !Task.isCancelled, expandedBatchID == nil {
                 expandedBatchID = visibleRecentBatches.first?.id
             }
@@ -2169,12 +2170,13 @@ enum DropRecipeRelaunchProbe {
                let jobMembers = DropRecipeJobReceipt.members(for: partBatch, in: historyStore.batches) {
                 let job = DropRecipeJobReceipt(members: jobMembers, recordSource: "archive")
                 let jobText = job.content(format: .text)
-                let jobCSV = job.content(format: .csv)
-                var renderProbe = 0
-                DropRecipeFS.setAccessProbe { _ in renderProbe += 1 }
+                _ = job.content(format: .csv)
+                let renderProbeBox = FSProbeCounter()
+                DropRecipeFS.setAccessProbe { _ in renderProbeBox.increment() }
                 _ = DropRecipeJobReceipt(members: jobMembers).content(format: .text)
                 _ = DropRecipeJobReceipt(members: jobMembers).content(format: .csv)
                 DropRecipeFS.setAccessProbe(nil)
+                let renderProbe = renderProbeBox.value
 
                 // Explicit check is the only file scan and covers every part.
                 var snapshots: [UUID: DropRecipeHistoryVerification.BatchLiveSnapshot] = [:]
@@ -2256,8 +2258,8 @@ enum DropRecipeRelaunchProbe {
                     scopeForeignRefused = DropRecipeJobResultsScope.open(for: unrelated, in: receiptStore.batches) == nil
                     let withoutRoot = receiptStore.batches.filter { $0.id != rootID }
                     scopeRootRemovedInvalidates = scope.resolve(in: withoutRoot) == nil
-                    var fsChecks = 0
-                    DropRecipeFS.setAccessProbe { _ in fsChecks += 1 }
+                    let fsProbeBox = FSProbeCounter()
+                    DropRecipeFS.setAccessProbe { _ in fsProbeBox.increment() }
                     let scopeSnapshot = DropRecipeRecentSearchSnapshot(batches: scope.members)
                     let globalSnapshot = DropRecipeRecentSearchSnapshot(batches: receiptStore.batches)
                     scopeBrowseTotal = scopeSnapshot.browse().totalMatchCount
@@ -2267,7 +2269,7 @@ enum DropRecipeRelaunchProbe {
                     scopeUnrelatedScoped = scopeSnapshot.search(query: "unrelated").totalMatchCount
                     scopeUnrelatedGlobal = globalSnapshot.search(query: "unrelated").totalMatchCount
                     DropRecipeFS.setAccessProbe(nil)
-                    scopeFSChecks = fsChecks
+                    scopeFSChecks = fsProbeBox.value
 
                     func pick(_ member: DropRecipeBatchRecord, named sourceName: String,
                               revision: Int) -> DropRecipeRecentOutputSelection? {
@@ -2881,8 +2883,9 @@ enum DropRecipeRelaunchProbe {
             host.layoutSubtreeIfNeeded()
             win.displayIfNeeded()
 
-            await session.ensureDraftLoaded()
-            await historyStore.ensureLoaded()
+            async let draftLoad: Void = session.ensureDraftLoaded()
+            async let historyLoad: Void = historyStore.ensureLoaded()
+            _ = await (draftLoad, historyLoad)
             guard let loadedBatch = historyStore.batches.first else { return 20 }
 
             // Explicit preview retry failed -> must stage ONLY the 1 verified failed source (SourceB/photo.png).
@@ -2970,8 +2973,9 @@ enum DropRecipeRelaunchProbe {
             let autoStarted = session.startedJobCount
             let outputsBeforeUserAction = (try? FileManager.default.contentsOfDirectory(atPath: dest.path).sorted()) ?? []
 
-            await session.ensureDraftLoaded()
-            await historyStore.ensureLoaded()
+            async let draftLoad: Void = session.ensureDraftLoaded()
+            async let historyLoad: Void = historyStore.ensureLoaded()
+            _ = await (draftLoad, historyLoad)
             guard let batch = historyStore.batches.first else { return 32 }
 
             let revealCheck = session.revealBatchOutputs(batch)
@@ -3065,8 +3069,9 @@ enum DropRecipeRelaunchProbe {
             let stagedFilesOnLaunch = session.stagedInputs.count + session.pendingPartCount
             let outputsBeforeUserAction = (try? FileManager.default.contentsOfDirectory(atPath: dest.path).sorted()) ?? []
 
-            await session.ensureDraftLoaded()
-            await historyStore.ensureLoaded()
+            async let draftLoad: Void = session.ensureDraftLoaded()
+            async let historyLoad: Void = historyStore.ensureLoaded()
+            _ = await (draftLoad, historyLoad)
             guard let batch = historyStore.batches.first else { return 42 }
 
             // Reveal MUST return ONLY durably verified alpha-web.jpg, NEVER adopting beta-web.jpg!
@@ -3157,5 +3162,22 @@ enum DropRecipeRelaunchProbe {
         }
 
         return 99
+    }
+}
+
+private final class FSProbeCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    func increment() {
+        lock.lock()
+        count += 1
+        lock.unlock()
+    }
+
+    var value: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return count
     }
 }

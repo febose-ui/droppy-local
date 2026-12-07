@@ -324,11 +324,11 @@ struct ShortcutField: View {
     @State private var monitor: Any?
 
     init(target: ShortcutRecorderTarget,
-         center: ShortcutCenter = .shared,
-         launcher: LauncherCenter = .shared) {
+         center: ShortcutCenter? = nil,
+         launcher: LauncherCenter? = nil) {
         self.target = target
-        _center = ObservedObject(wrappedValue: center)
-        _launcher = ObservedObject(wrappedValue: launcher)
+        _center = ObservedObject(wrappedValue: center ?? .shared)
+        _launcher = ObservedObject(wrappedValue: launcher ?? .shared)
     }
 
     private var combo: KeyCombo? {

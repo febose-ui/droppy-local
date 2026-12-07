@@ -261,4 +261,3 @@ private final class LockedCounter: @unchecked Sendable {
         return value
     }
 }
-

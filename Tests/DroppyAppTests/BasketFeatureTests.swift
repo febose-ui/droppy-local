@@ -1027,7 +1027,7 @@ final class BasketFeatureTests: XCTestCase {
         let seedPID = try XCTUnwrap(seed["pid"] as? Int)
         let src = root.appendingPathComponent("RoundSources", isDirectory: true)
         let export = root.appendingPathComponent("RoundExport", isDirectory: true)
-        let sourceURLs = try (0..<501).map { src.appendingPathComponent(String(format: "round-%03d.png", $0)) }
+        let sourceURLs = (0..<501).map { src.appendingPathComponent(String(format: "round-%03d.png", $0)) }
         let sourceHashes = try sourceURLs.map { try Data(contentsOf: $0) }
         let protected = ["pinned-sibling.png", "other-slot.png", "target-pin.png"].map { src.appendingPathComponent($0) }
         let protectedHashes = try protected.map { try Data(contentsOf: $0) }

@@ -1351,7 +1351,7 @@ final class DropRecipeRecentSearchTests: XCTestCase {
         // Existing guards see nothing wrong: identity matches, the row is not
         // missing, and drag/share re-resolution happily returns the altered file.
         XCTAssertFalse(parked.isMissing())
-        XCTAssertNotNil(TrayShare.verifiedURL(for: parked, in: stores[result.slot ?? 0]))
+        XCTAssertNotNil(TrayShare.verifiedURL(for: parked, in: stores[result.slot]))
 
         // The evidence evaluation must instead surface the row as changed.
         let status = await ShelfTrayStore.evaluateParkedEvidence(for: parked)

@@ -986,7 +986,7 @@ final class DropRecipeSession: ObservableObject {
         if sawOtherJob {
             return JobRemainderHandoff(records: [], unavailable: .otherJob)
         }
-        return JobRemainderHandoff(records: [], unavailable: .none)
+        return JobRemainderHandoff(records: [], unavailable: JobRemainderHandoff.Unavailable.none)
     }
 
     /// The saved-remainder handoff offered straight from a Recent batch card.

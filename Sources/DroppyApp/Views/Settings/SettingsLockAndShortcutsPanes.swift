@@ -651,9 +651,9 @@ struct ShortcutsPane: View {
     /// The same key the toolbar menu writes, so the list and the menu agree.
     @AppStorage(ShortcutListFilter.key, store: .droppy) private var filter = "All"
 
-    init(center: ShortcutCenter = .shared, launcher: LauncherCenter = .shared) {
-        _center = ObservedObject(wrappedValue: center)
-        _launcher = ObservedObject(wrappedValue: launcher)
+    init(center: ShortcutCenter? = nil, launcher: LauncherCenter? = nil) {
+        _center = ObservedObject(wrappedValue: center ?? .shared)
+        _launcher = ObservedObject(wrappedValue: launcher ?? .shared)
     }
 
     var body: some View {

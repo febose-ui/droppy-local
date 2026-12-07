@@ -408,7 +408,7 @@ final class DropRecipeDraftTests: XCTestCase {
         var session = makeSession()
         XCTAssertEqual(session.jobRemainderHandoff(rootID: jobRoot).unavailable, .checking)
         await session.ensureDraftLoaded()
-        XCTAssertEqual(session.jobRemainderHandoff(rootID: jobRoot).unavailable, .none)
+        XCTAssertEqual(session.jobRemainderHandoff(rootID: jobRoot).unavailable, DropRecipeSession.JobRemainderHandoff.Unavailable.none)
 
         // A legacy draft saved before job linkage cannot be proven for any job.
         let legacy = try await storage.saveDraft(recipe: recipe,
@@ -549,7 +549,7 @@ final class DropRecipeDraftTests: XCTestCase {
                                         revealOutputs: { _ in })
         await session.ensureDraftLoaded()
         guard case .saved(let reloaded) = session.draftState else {
-            return XCTFail("expected saved draft, got \(session.draftState)")
+            return XCTFail("expected saved draft, got \(String(describing: session.draftState))")
         }
         XCTAssertEqual(reloaded.jobPartIndex, 3)
         // Removing files keeps the approved position.
