@@ -697,6 +697,23 @@
         }
       }
     },
+    "%d of %d assigned": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d of %d assigned"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d de %d atribuídos"
+          }
+        }
+      }
+    },
     "%lld %@": {
       "extractionState": "manual",
       "localizations": {
@@ -4481,6 +4498,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Do Droppy"
+          }
+        }
+      }
+    },
+    "Click a key tile, then press the new combination. Delete clears it; Escape cancels.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click a key tile, then press the new combination. Delete clears it; Escape cancels."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clicar no atalho e depois premir a nova combinação. Delete apaga-a e Escape cancela."
+          }
+        }
+      }
+    },
+    "Click, then press the new key combination. While recording, Delete clears it and Escape cancels.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click, then press the new key combination. While recording, Delete clears it and Escape cancels."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clicar e depois premir a nova combinação de teclas. Durante a gravação, Delete apaga-a e Escape cancela."
           }
         }
       }
@@ -8553,6 +8604,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Editar"
+          }
+        }
+      }
+    },
+    "Edit %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar %@"
           }
         }
       }
@@ -13645,6 +13713,40 @@
         }
       }
     },
+    "No shortcut assigned": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No shortcut assigned"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum atalho atribuído"
+          }
+        }
+      }
+    },
+    "No shortcut assigned. Click, then press the keys.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No shortcut assigned. Click, then press the keys."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum atalho atribuído. Clicar e depois premir as teclas."
+          }
+        }
+      }
+    },
     "NOTES DUE": {
       "extractionState": "manual",
       "localizations": {
@@ -15763,6 +15865,23 @@
         }
       }
     },
+    "Open a focused group, or edit a binding directly below.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open a focused group, or edit a binding directly below."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir um grupo específico ou editar um atalho diretamente abaixo."
+          }
+        }
+      }
+    },
     "Open Agents": {
       "extractionState": "manual",
       "localizations": {
@@ -16349,6 +16468,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abre %@"
+          }
+        }
+      }
+    },
+    "Opens a focused shortcut editor.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens a focused shortcut editor."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre um editor de atalhos específico."
           }
         }
       }
@@ -18195,6 +18331,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Registar"
+          }
+        }
+      }
+    },
+    "Recording": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A gravar"
+          }
+        }
+      }
+    },
+    "Recording shortcuts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording shortcuts"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gravar atalhos"
           }
         }
       }
@@ -20273,6 +20443,40 @@
         }
       }
     },
+    "Shortcut %@. Click to change it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcut %@. Click to change it."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atalho %@. Clicar para o alterar."
+          }
+        }
+      }
+    },
+    "Shortcut assigned": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcut assigned"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atalho atribuído"
+          }
+        }
+      }
+    },
     "Shortcut conflict": {
       "extractionState": "manual",
       "localizations": {
@@ -20286,6 +20490,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Conflito de atalho"
+          }
+        }
+      }
+    },
+    "Shortcut for %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcut for %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atalho para %@"
+          }
+        }
+      }
+    },
+    "Shortcut groups": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcut groups"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grupos de atalhos"
           }
         }
       }
@@ -24124,6 +24362,23 @@
         }
       }
     },
+    "Turn Pulse on or off.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn Pulse on or off."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativar ou desativar o Pulse."
+          }
+        }
+      }
+    },
     "Turn Weather on to allow location and load your forecast.": {
       "extractionState": "manual",
       "localizations": {
@@ -24832,6 +25087,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Use o atalho do Pulse para encontrar aplicações, ficheiros e ações sem abrir a ilha."
+          }
+        }
+      }
+    },
+    "Use the toolbar filter to show every shortcut, only assigned ones, or only gaps.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the toolbar filter to show every shortcut, only assigned ones, or only gaps."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar o filtro da barra de ferramentas para mostrar todos os atalhos, só os atribuídos ou só as lacunas."
           }
         }
       }
