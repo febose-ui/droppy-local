@@ -1,0 +1,54 @@
+[0/1] Planning build
+Building for debugging...
+[0/4] Write swift-version--58304C5D6DBC2206.txt
+Build complete! (0.18s)
+Test Suite 'Selected tests' started at 2026-12-07 03:01:12.086.
+Test Suite 'DroppyAppPackageTests.xctest' started at 2026-12-07 03:01:12.092.
+Test Suite 'HitTargetTests' started at 2026-12-07 03:01:12.092.
+Test Case '-[DroppyAppTests.HitTargetTests testInvisibleNoteMenuDoesNotInterceptClicksOrVoiceOver]' started.
+Test Case '-[DroppyAppTests.HitTargetTests testInvisibleNoteMenuDoesNotInterceptClicksOrVoiceOver]' passed (0.004 seconds).
+Test Case '-[DroppyAppTests.HitTargetTests testMusicSecondaryControlsDoNotRequirePixelHunting]' started.
+Test Case '-[DroppyAppTests.HitTargetTests testMusicSecondaryControlsDoNotRequirePixelHunting]' passed (0.001 seconds).
+Test Case '-[DroppyAppTests.HitTargetTests testPrimaryRowTogglesHaveRealHitFrames]' started.
+Test Case '-[DroppyAppTests.HitTargetTests testPrimaryRowTogglesHaveRealHitFrames]' passed (0.002 seconds).
+Test Suite 'HitTargetTests' passed at 2026-12-07 03:01:12.098.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.006 (0.007) seconds
+Test Suite 'LocalizationTests' started at 2026-12-07 03:01:12.098.
+Test Case '-[DroppyAppTests.LocalizationTests testCatalogHasEnglishSourceAndCurrentVersion]' started.
+Test Case '-[DroppyAppTests.LocalizationTests testCatalogHasEnglishSourceAndCurrentVersion]' passed (0.012 seconds).
+Test Case '-[DroppyAppTests.LocalizationTests testCatalogUsesPtPTNotGenericPt]' started.
+Test Case '-[DroppyAppTests.LocalizationTests testCatalogUsesPtPTNotGenericPt]' passed (0.012 seconds).
+Test Case '-[DroppyAppTests.LocalizationTests testEnglishCatalogEntriesAreSourceKeys]' started.
+Test Case '-[DroppyAppTests.LocalizationTests testEnglishCatalogEntriesAreSourceKeys]' passed (0.011 seconds).
+Test Case '-[DroppyAppTests.LocalizationTests testEnglishLocaleFastPathCoversRegionalEnglish]' started.
+Test Case '-[DroppyAppTests.LocalizationTests testEnglishLocaleFastPathCoversRegionalEnglish]' passed (0.000 seconds).
+Test Case '-[DroppyAppTests.LocalizationTests testEveryEnglishKeyHasAEuropeanPortugueseValue]' started.
+Test Case '-[DroppyAppTests.LocalizationTests testEveryEnglishKeyHasAEuropeanPortugueseValue]' passed (0.011 seconds).
+Test Case '-[DroppyAppTests.LocalizationTests testEveryL10nLiteralHasACatalogEntry]' started.
+Test Case '-[DroppyAppTests.LocalizationTests testEveryL10nLiteralHasACatalogEntry]' passed (0.055 seconds).
+Test Case '-[DroppyAppTests.LocalizationTests testLocaleNormalization]' started.
+Test Case '-[DroppyAppTests.LocalizationTests testLocaleNormalization]' passed (0.000 seconds).
+Test Case '-[DroppyAppTests.LocalizationTests testNoHardCodedUserFacingLiteralsInViews]' started.
+Test Case '-[DroppyAppTests.LocalizationTests testNoHardCodedUserFacingLiteralsInViews]' passed (0.135 seconds).
+Test Case '-[DroppyAppTests.LocalizationTests testPortugueseKeepsInterpolationPlaceholders]' started.
+Test Case '-[DroppyAppTests.LocalizationTests testPortugueseKeepsInterpolationPlaceholders]' passed (0.015 seconds).
+Test Case '-[DroppyAppTests.LocalizationTests testProductNameSurvivesTranslation]' started.
+Test Case '-[DroppyAppTests.LocalizationTests testProductNameSurvivesTranslation]' passed (0.012 seconds).
+Test Case '-[DroppyAppTests.LocalizationTests testResolverServesCatalogAndFallsBack]' started.
+Test Case '-[DroppyAppTests.LocalizationTests testResolverServesCatalogAndFallsBack]' passed (0.026 seconds).
+Test Case '-[DroppyAppTests.LocalizationTests testSettingsTitlesAndSearchFollowTheChosenLanguage]' started.
+Test Case '-[DroppyAppTests.LocalizationTests testSettingsTitlesAndSearchFollowTheChosenLanguage]' passed (0.011 seconds).
+Test Case '-[DroppyAppTests.LocalizationTests testSystemLanguageFallsBackToPortugueseCatalog]' started.
+Test Case '-[DroppyAppTests.LocalizationTests testSystemLanguageFallsBackToPortugueseCatalog]' passed (0.000 seconds).
+Test Case '-[DroppyAppTests.LocalizationTests testTrayTileAccessibilityStringsAreLocalized]' started.
+Test Case '-[DroppyAppTests.LocalizationTests testTrayTileAccessibilityStringsAreLocalized]' passed (0.012 seconds).
+Test Suite 'LocalizationTests' passed at 2026-12-07 03:01:12.413.
+	 Executed 14 tests, with 0 failures (0 unexpected) in 0.313 (0.314) seconds
+Test Suite 'DroppyAppPackageTests.xctest' passed at 2026-12-07 03:01:12.413.
+	 Executed 17 tests, with 0 failures (0 unexpected) in 0.320 (0.321) seconds
+Test Suite 'Selected tests' passed at 2026-12-07 03:01:12.413.
+	 Executed 17 tests, with 0 failures (0 unexpected) in 0.320 (0.326) seconds
+◇ Test run started.
+↳ Testing Library Version: 1902
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
