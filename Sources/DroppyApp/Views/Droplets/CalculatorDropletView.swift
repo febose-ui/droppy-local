@@ -226,16 +226,20 @@ struct CalculatorDropletView: View {
                 if key.role == .operation {
                     Circle()
                         .fill(DroppyUI.accent.opacity(0.14))
-                        .frame(width: 25, height: 25)
-                    Circle()
-                        .strokeBorder(DroppyUI.accent.opacity(0.58), lineWidth: 1)
+                        .overlay {
+                            Circle()
+                                .strokeBorder(DroppyUI.accent.opacity(0.58), lineWidth: 1)
+                        }
+                        .clipShape(Circle())
                         .frame(width: 25, height: 25)
                 } else if key.role == .clear {
                     Capsule()
                         .fill(DroppyUI.test.opacity(0.12))
-                        .frame(width: 38, height: 23)
-                    Capsule()
-                        .strokeBorder(DroppyUI.test.opacity(0.58), lineWidth: 1)
+                        .overlay {
+                            Capsule()
+                                .strokeBorder(DroppyUI.test.opacity(0.58), lineWidth: 1)
+                        }
+                        .clipShape(Capsule())
                         .frame(width: 38, height: 23)
                 }
                 Text(key.glyph)

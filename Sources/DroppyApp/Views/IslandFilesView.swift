@@ -163,36 +163,18 @@ struct IslandFilesView: View {
     }
 
     private var recipeMenu: some View {
-        Menu {
-            if recipeStore.recipes.isEmpty {
-                Button(L10n.s("No saved recipes yet")) {}
-                    .disabled(true)
-            } else {
-                ForEach(recipeStore.recipes) { recipe in
-                    Button {
-                        chosenRecipe = recipe
-                        reviewFeedback = nil
-                    } label: {
-                        VStack(alignment: .leading, spacing: 1) {
-                            HStack {
-                                Text(recipe.name)
-                                if chosenRecipe?.id == recipe.id { Image(systemName: "checkmark") }
-                            }
-                            Text(recipe.destinationURL?.path ?? L10n.s("No destination folder"))
-                                .font(.system(size: 10))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            }
+        let accent = Color(hex: "#BF5AF2")
+        let hasRecipe = chosenRecipe != nil
+        return Menu {
+            recipeMenuItems
         } label: {
             Image(systemName: "wand.and.sparkles")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(Color(hex: "#BF5AF2"))
+                .foregroundStyle(accent)
                 .frame(width: Self.actionTargetSize, height: Self.actionTargetSize)
-                .background(Color.white.opacity(0.065), in: Circle())
+                .background(hasRecipe ? accent.opacity(0.18) : Color.white.opacity(0.065), in: Circle())
                 .overlay {
-                    Circle().strokeBorder(Color.white.opacity(0.1), lineWidth: 0.7)
+                    Circle().strokeBorder(hasRecipe ? accent.opacity(0.45) : Color.white.opacity(0.1), lineWidth: 0.7)
                 }
                 .contentShape(Circle())
         }
@@ -203,6 +185,30 @@ struct IslandFilesView: View {
         .help(L10n.s("Choose recipe"))
         .accessibilityLabel(L10n.s("Choose recipe"))
         .accessibilityValue(chosenRecipe?.name ?? "")
+    }
+
+    @ViewBuilder private var recipeMenuItems: some View {
+        if recipeStore.recipes.isEmpty {
+            Button(L10n.s("No saved recipes yet")) {}
+                .disabled(true)
+        } else {
+            ForEach(recipeStore.recipes) { recipe in
+                Button {
+                    chosenRecipe = recipe
+                    reviewFeedback = nil
+                } label: {
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack {
+                            Text(recipe.name)
+                            if chosenRecipe?.id == recipe.id { Image(systemName: "checkmark") }
+                        }
+                        Text(recipe.destinationURL?.path ?? L10n.s("No destination folder"))
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
     }
 
     private var content: some View {
@@ -219,7 +225,7 @@ struct IslandFilesView: View {
                     VStack(spacing: 5) {
                         if !selectedFiles.isEmpty { selectionStrip }
                         ScrollView(.vertical, showsIndicators: false) {
-                            VStack(spacing: 4) {
+                            LazyVStack(spacing: 4) {
                                 ForEach(files) { fileRow($0) }
                             }
                             .padding(2)
@@ -265,6 +271,19 @@ struct IslandFilesView: View {
                     .font(DroppyUI.font(9, .semibold))
                     .foregroundStyle(DroppyUI.textSecondary)
                 Spacer(minLength: 3)
+                if chosenRecipe == nil, !recipeStore.recipes.isEmpty {
+                    Menu {
+                        recipeMenuItems
+                    } label: {
+                        Label(L10n.s("Choose recipe"), systemImage: "wand.and.sparkles")
+                            .font(DroppyUI.font(9, .semibold))
+                            .foregroundStyle(Color(hex: "#BF5AF2"))
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                }
                 Button {
                     startReview(selectedFiles)
                 } label: {
