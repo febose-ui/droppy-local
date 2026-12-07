@@ -78,7 +78,7 @@ enum QuickActionDropSupport {
 enum QuickActionTileMetrics {
     static let size = CGSize(width: 42, height: 32)
     static let spacing: CGFloat = 2
-    static let chromePadding: CGFloat = 3
+    static let chromePadding: CGFloat = 4
 
     static func rowWidth(tileCount: Int) -> CGFloat {
         guard tileCount > 0 else { return 0 }
@@ -145,9 +145,13 @@ struct QuickActionsBarPresentation: View {
         }
         .padding(QuickActionTileMetrics.chromePadding)
         .frame(width: QuickActionTileMetrics.width(tileCount: tiles.count))
-        .background(chromeFill, in: Capsule())
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay { Capsule().strokeBorder(chromeStroke, lineWidth: 1) }
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(chromeFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(chromeStroke, lineWidth: 1)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     private var chromeFill: Color {
@@ -179,7 +183,10 @@ struct QuickActionsBarPresentation: View {
     }
 
     private var captionColor: Color {
-        activeFeedback == nil ? Color.secondary : Color.primary
+        if colorScheme == .dark {
+            return Color.white.opacity(activeFeedback == nil ? 0.65 : 0.94)
+        }
+        return Color.black.opacity(activeFeedback == nil ? 0.62 : 0.88)
     }
 
     private func feedback(for action: QuickAction) -> QuickActionDropFeedback {
@@ -215,6 +222,7 @@ struct QuickActionTileVisual: View {
                                        dash: feedback == .unavailable ? [3, 2] : [])
                 )
             }
+            .clipShape(Capsule())
             .overlay(alignment: .bottom) {
                 if feedback == .highlighted {
                     Capsule()
@@ -356,6 +364,7 @@ struct QuickTilesEditor: View {
         .padding(.horizontal, 2)
         .background(.white.opacity(0.14), in: Capsule())
         .overlay { Capsule().strokeBorder(.white.opacity(0.28), lineWidth: 1) }
+        .clipShape(Capsule())
     }
 
     private func icon(_ symbol: String, opacity: Double) -> some View {

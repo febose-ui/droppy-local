@@ -95,6 +95,7 @@ struct TimerDropletContent: View {
                     Capsule()
                         .strokeBorder(selected ? DroppyUI.accent.opacity(0.62) : Color.white.opacity(0.06), lineWidth: 1)
                 }
+                .clipShape(Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(DroppyPressStyle())

@@ -144,8 +144,10 @@ struct IslandFilesView: View {
             .frame(minWidth: Self.trayTargetWidth, minHeight: Self.actionTargetSize)
             .background(Self.tint.opacity(0.13), in: Capsule())
             .overlay {
-                Capsule().strokeBorder(Self.tint.opacity(0.28), lineWidth: 0.7)
+                Capsule()
+                    .strokeBorder(Self.tint.opacity(0.28), lineWidth: 0.7)
             }
+            .clipShape(Capsule())
         }
         .buttonStyle(DroppyPressStyle())
         .accessibilityLabel(L10n.s("Open floating tray"))
@@ -154,7 +156,7 @@ struct IslandFilesView: View {
     }
 
     @ViewBuilder private var trailingHeader: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 6) {
             if !files.isEmpty { recipeMenu }
             trayButton
         }
@@ -185,12 +187,18 @@ struct IslandFilesView: View {
             }
         } label: {
             Image(systemName: "wand.and.sparkles")
-                .font(.system(size: 9.5, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(Color(hex: "#BF5AF2"))
-                .frame(width: 24, height: 24)
-                .background(Color.white.opacity(0.06), in: Circle())
+                .frame(width: Self.actionTargetSize, height: Self.actionTargetSize)
+                .background(Color.white.opacity(0.065), in: Circle())
+                .overlay {
+                    Circle().strokeBorder(Color.white.opacity(0.1), lineWidth: 0.7)
+                }
+                .contentShape(Circle())
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
         .fixedSize()
         .help(L10n.s("Choose recipe"))
         .accessibilityLabel(L10n.s("Choose recipe"))

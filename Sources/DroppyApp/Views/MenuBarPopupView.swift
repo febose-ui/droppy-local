@@ -128,6 +128,7 @@ struct MenuBarPopupView: View {
                     Capsule(style: .continuous)
                         .strokeBorder(store.accentColor.opacity(0.48), lineWidth: 1)
                 }
+                .clipShape(Capsule(style: .continuous))
                 .contentShape(Capsule(style: .continuous))
             }
             .modifier(HoverSheen(radius: 99, amount: 0.08))
