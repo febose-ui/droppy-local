@@ -51,7 +51,7 @@ MainActor.assumeIsolated {
     if SnapshotRenderer.runIfRequested() {
         exit(0)
     }
-    if CommandCenterPerfReview.runIfRequested() || SettingsReview.runIfRequested() || NotesKeyReview.runIfRequested() || ShelfReview.runIfRequested() || BasketReview.runIfRequested() || IslandReview.runIfRequested() {
+    if MenuBarPopupReview.runIfRequested() || CommandCenterPerfReview.runIfRequested() || SettingsReview.runIfRequested() || NotesKeyReview.runIfRequested() || ShelfReview.runIfRequested() || BasketReview.runIfRequested() || IslandReview.runIfRequested() {
         exit(0)
     }
 
