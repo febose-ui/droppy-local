@@ -471,6 +471,7 @@ enum DropRecipePlanner {
         }
         let ext = recipe.outputFormat.fileExtension
         var reservedLower = Set<String>()
+        var nextNumberByStemLower: [String: Int] = [:]
         var seenIdentities = Set<String>()
         var selected = 0
         var deferred = 0
@@ -490,7 +491,13 @@ enum DropRecipePlanner {
             }
             selected += 1
             let stem = outputStem(for: input.url, suffix: recipe.suffix)
-            let allocation = allocateFilename(stem: stem, ext: ext, in: destDir, reservedLower: &reservedLower)
+            let allocation = allocateFilename(
+                stem: stem,
+                ext: ext,
+                in: destDir,
+                reservedLower: &reservedLower,
+                nextNumberByStemLower: &nextNumberByStemLower
+            )
             let targetURL = (destDir ?? input.url.deletingLastPathComponent()).appendingPathComponent(allocation.filename)
             return DropRecipePlanItem(
                 id: input.id,
@@ -516,13 +523,26 @@ enum DropRecipePlanner {
         in directory: URL?,
         reservedLower: inout Set<String>
     ) -> (filename: String, renamed: Bool) {
-        var number = 1
+        var nextByStem: [String: Int] = [:]
+        return allocateFilename(stem: stem, ext: ext, in: directory, reservedLower: &reservedLower, nextNumberByStemLower: &nextByStem)
+    }
+
+    static func allocateFilename(
+        stem: String,
+        ext: String,
+        in directory: URL?,
+        reservedLower: inout Set<String>,
+        nextNumberByStemLower: inout [String: Int]
+    ) -> (filename: String, renamed: Bool) {
+        let stemKey = "\(stem.lowercased()).\(ext.lowercased())"
+        var number = max(1, nextNumberByStemLower[stemKey] ?? 1)
         while true {
             let candidate = number == 1 ? "\(stem).\(ext)" : "\(stem)-\(number).\(ext)"
             let lower = candidate.lowercased()
             if !reservedLower.contains(lower),
                directory.map({ DropRecipeFS.entryExists(path: $0.appendingPathComponent(candidate).path) }) != true {
                 reservedLower.insert(lower)
+                nextNumberByStemLower[stemKey] = number + 1
                 return (candidate, number > 1)
             }
             number += 1

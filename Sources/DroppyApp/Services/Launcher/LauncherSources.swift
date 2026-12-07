@@ -49,10 +49,10 @@ enum LauncherRanking {
 
         if t == q { return 130 }
         if t.hasPrefix(q) { return 110 - min(max(t.count - q.count, 0), 20) }
-        if t.split(separator: " ").contains(where: { $0.hasPrefix(q) }) { return 92 }
-        if s.split(separator: " ").contains(where: { $0.hasPrefix(q) }) { return 74 }
+        if hasWordPrefix(q, in: t) { return 92 }
+        if hasWordPrefix(q, in: s) { return 74 }
         if t.contains(q) { return 60 }
-        if k.split(separator: " ").contains(where: { $0.hasPrefix(q) }) { return 44 }
+        if hasWordPrefix(q, in: k) { return 44 }
         if k.contains(q) { return 34 }
         if s.contains(q) { return 24 }
         // A multi-word query should still find results that match any of its
@@ -65,7 +65,7 @@ enum LauncherRanking {
             }.count
             if matched > 0 { return 12 + matched * 6 }
         }
-        if initials(t).hasPrefix(q), q.count > 1 { return 16 }
+        if q.count > 1, hasInitialsPrefix(q, in: t) { return 16 }
         if isSubsequence(q, in: t), q.count > 1 { return 8 }
         return 0
     }
@@ -89,8 +89,32 @@ enum LauncherRanking {
         return Array(ordered.prefix(max(0, min(cap, LauncherLimits.rankingPool))))
     }
 
-    private static func initials(_ text: String) -> String {
-        text.split(separator: " ").compactMap(\.first).map(String.init).joined()
+    private static func hasWordPrefix(_ prefix: String, in text: String) -> Bool {
+        var searchStart = text.startIndex
+        while searchStart < text.endIndex,
+              let range = text.range(of: prefix, range: searchStart..<text.endIndex) {
+            if range.lowerBound == text.startIndex || text[text.index(before: range.lowerBound)] == " " {
+                return true
+            }
+            searchStart = text.index(after: range.lowerBound)
+        }
+        return false
+    }
+
+    private static func hasInitialsPrefix(_ prefix: String, in text: String) -> Bool {
+        var needleIndex = prefix.startIndex
+        var atWordStart = true
+        for ch in text {
+            if ch == " " {
+                atWordStart = true
+            } else if atWordStart {
+                atWordStart = false
+                if ch != prefix[needleIndex] { return false }
+                needleIndex = prefix.index(after: needleIndex)
+                if needleIndex == prefix.endIndex { return true }
+            }
+        }
+        return needleIndex == prefix.endIndex
     }
 
     private static func isSubsequence(_ needle: String, in haystack: String) -> Bool {

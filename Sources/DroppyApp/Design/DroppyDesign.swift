@@ -343,50 +343,6 @@ enum DropletArtwork {
     }
 }
 
-struct DropletGlyph: View {
-    let id: String
-    var size: CGFloat = 44
-    var symbol: String = "circle.fill"
-    var tint: Color = DroppyUI.accent
-
-    var body: some View {
-        Group {
-            if let image = DropletArtwork.image(for: id) {
-                Image(nsImage: image)
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fit)
-            } else {
-                RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [tint.opacity(0.95), tint.opacity(0.45)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .overlay {
-                        Image(systemName: symbol)
-                            .font(.system(size: size * 0.42, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.92))
-                    }
-            }
-        }
-        .frame(width: size, height: size)
-    }
-}
-
-struct DroppyMark: View {
-    var size: CGFloat = 28
-
-    var body: some View {
-        Image(systemName: "square.stack.3d.up")
-            .font(.system(size: size * 0.65, weight: .medium))
-            .foregroundStyle(DroppyUI.textSecondary)
-            .frame(width: size, height: size)
-    }
-}
-
 // MARK: - Surfaces
 
 struct DroppyWindowBackground: View {
@@ -412,56 +368,6 @@ struct DroppyWindowBackground: View {
             )
         }
         .ignoresSafeArea()
-    }
-}
-
-/// The near-black card used across the site: subtle fill, hairline border and a
-/// soft top highlight so it reads as glass rather than a flat rectangle.
-struct GlassCard<Content: View>: View {
-    var padding: CGFloat = 16
-    var radius: CGFloat = DroppyUI.rCard
-    var fill: Color = DroppyUI.card
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        content()
-            .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(fill)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [.white.opacity(0.045), .clear],
-                                    startPoint: .top,
-                                    endPoint: .center
-                                )
-                            )
-                    }
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(DroppyUI.stroke, lineWidth: 1)
-            }
-    }
-}
-
-struct IconBadge: View {
-    let symbol: String
-    var tint: Color = DroppyUI.accent
-    var size: CGFloat = 28
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-            .fill(tint.opacity(0.16))
-            .frame(width: size, height: size)
-            .overlay {
-                Image(systemName: symbol)
-                    .font(.system(size: size * 0.44, weight: .semibold))
-                    .foregroundStyle(tint)
-            }
     }
 }
 
@@ -501,70 +407,6 @@ struct DroppyButtonStyle: ButtonStyle {
             AnyShapeStyle(Color.white.opacity(0.07))
         case .ghost:
             AnyShapeStyle(Color.clear)
-        }
-    }
-}
-
-struct PillTabBar<Item: Hashable & Identifiable>: View {
-    let items: [Item]
-    let title: (Item) -> String
-    @Binding var selection: Item
-
-    var body: some View {
-        HStack(spacing: 3) {
-            ForEach(items) { item in
-                Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) { selection = item }
-                } label: {
-                    Text(title(item))
-                        .font(DroppyUI.font(11, .semibold))
-                        .foregroundStyle(selection == item ? DroppyUI.text : DroppyUI.textSecondary)
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 6)
-                        .background {
-                            if selection == item {
-                                Capsule(style: .continuous)
-                                    .fill(Color.white.opacity(0.10))
-                                    .overlay {
-                                        Capsule(style: .continuous)
-                                            .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
-                                    }
-                                    .clipShape(Capsule(style: .continuous))
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(3)
-        .background(DroppyUI.cardSunken, in: Capsule(style: .continuous))
-        .overlay {
-            Capsule(style: .continuous).strokeBorder(DroppyUI.stroke, lineWidth: 1)
-        }
-        .clipShape(Capsule(style: .continuous))
-    }
-}
-
-struct SectionHeading: View {
-    let title: String
-    var subtitle: String?
-    var trailing: AnyView?
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(DroppyUI.display(16, .semibold))
-                    .tracking(-0.2)
-                    .foregroundStyle(DroppyUI.text)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(DroppyUI.font(11))
-                        .foregroundStyle(DroppyUI.textSecondary)
-                }
-            }
-            Spacer(minLength: 12)
-            if let trailing { trailing }
         }
     }
 }
@@ -814,47 +656,6 @@ struct WaveformBadge: View {
         return height * base[index % base.count]
     }
 }
-
-/// Compact now-playing card used in the sidebar and the menu bar popup.
-struct MiniNowPlaying: View {
-    @ObservedObject var player: NowPlayingService
-    var compact = false
-
-    var body: some View {
-        HStack(spacing: 10) {
-            ArtworkTile(cornerRadius: compact ? 7 : 9)
-                .frame(width: compact ? 28 : 34, height: compact ? 28 : 34)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(player.trackName)
-                    .font(DroppyUI.font(compact ? 10.5 : 11.5, .semibold))
-                    .lineLimit(1)
-                Text(player.artistName)
-                    .font(DroppyUI.font(compact ? 9 : 10))
-                    .foregroundStyle(DroppyUI.textSecondary)
-                    .lineLimit(1)
-            }
-
-            Spacer(minLength: 0)
-
-            Button { player.playPause() } label: {
-                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 11, weight: .semibold))
-                    .frame(width: 22, height: 22)
-                    .background(.white.opacity(0.10), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(DroppyUI.text)
-        }
-        .padding(compact ? 8 : 10)
-        .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                .strokeBorder(DroppyUI.stroke, lineWidth: 1)
-        }
-    }
-}
-
 
 extension NSColor {
     convenience init?(hex: String) {

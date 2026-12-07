@@ -1,16 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// Presents the public AppKit share picker from an explicit click. Anchoring
-/// to the clicked view keeps the menu where the user expects it.
-enum NativeShare {
-    @MainActor
-    static func present(items: [Any], from view: NSView) {
-        let picker = NSSharingServicePicker(items: items)
-        picker.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
-    }
-}
-
 /// A SwiftUI-facing button that gives AppKit a real `NSView` to anchor the
 /// share picker to. Visual styling is applied by the surrounding SwiftUI
 /// surface (`.notchSurface()`), so this button stays borderless.

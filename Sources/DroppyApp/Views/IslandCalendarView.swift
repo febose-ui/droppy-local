@@ -483,13 +483,9 @@ struct IslandDayList: View {
                 // A long day opens at the lesson you're in or about to be in,
                 // not at 08:30 with the afternoon out of sight.
                 .task(id: upcoming?.id) {
-                    guard fitted < Self.minRowHeight, let id = upcoming?.id else { return }
-                    guard groups.first?.entries.first?.id != id else { return }
-                    let targetID: AnyHashable = if showsHeaders,
-                        let group = groups.first(where: { $0.entries.prefix(2).contains(where: { $0.id == id }) }) {
-                        "section-\(group.category.rawValue)"
-                    } else {
-                        id
+                    guard fitted < Self.minRowHeight,
+                          let targetID = Self.autoScrollTarget(for: upcoming?.id, groups: groups, showsHeaders: showsHeaders) else {
+                        return
                     }
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) {
                         scroll.scrollTo(targetID, anchor: .top)
@@ -497,6 +493,20 @@ struct IslandDayList: View {
                 }
             }
         }
+    }
+
+    static func autoScrollTarget(
+        for upcomingID: String?,
+        groups: [(category: ScheduleCategory, entries: [CalendarEntry])],
+        showsHeaders: Bool
+    ) -> AnyHashable? {
+        guard let id = upcomingID else { return nil }
+        guard groups.first?.entries.first?.id != id else { return nil }
+        if showsHeaders,
+           let group = groups.first(where: { $0.entries.prefix(2).contains(where: { $0.id == id }) }) {
+            return "section-\(group.category.rawValue)"
+        }
+        return id
     }
 
     private func tint(_ category: ScheduleCategory) -> Color {

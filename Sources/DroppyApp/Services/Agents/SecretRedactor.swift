@@ -6,8 +6,10 @@ enum SecretRedactor {
     static let mask = "\u{2022}\u{2022}\u{2022}\u{2022}"
 
     private static let patterns: [NSRegularExpression] = [
-        // NAME_KEY=value, NAME_TOKEN: value, NAME_SECRET="value", NAME_PASSWORD=value
-        #"(?i)\b([A-Z0-9_]*(?:_KEY|_TOKEN|_SECRET|_PASSWORD|_PASSWD|_PWD|APIKEY|API_KEY))(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s"']+)"#,
+        // NAME_KEY=value, NAME_TOKEN: value, password=value, token=value, secret=value
+        #"(?i)\b([A-Z0-9_]*(?:_KEY|_TOKEN|_SECRET|_PASSWORD|_PASSWD|_PWD)|PASSWORD|PASSWD|SECRET|TOKEN|APIKEY|API_KEY)(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s"']+)"#,
+        // URL userinfo secrets: https://user:secret@host -> https://user:••••@host
+        #"(?i)([a-z][a-z0-9+.\-]*://[^/\s:@]+:)([^/\s@]+)(@)"#,
         // Well-known token shapes.
         #"\bsk_(?:live|test)_[A-Za-z0-9]{8,}"#,
         #"\b(?:rk|pk)_live_[A-Za-z0-9]{8,}"#,
@@ -27,6 +29,8 @@ enum SecretRedactor {
             let range = NSRange(result.startIndex..., in: result)
             if index == 0 {
                 result = pattern.stringByReplacingMatches(in: result, range: range, withTemplate: "$1$2\(mask)")
+            } else if index == 1 {
+                result = pattern.stringByReplacingMatches(in: result, range: range, withTemplate: "$1\(mask)$3")
             } else {
                 result = pattern.stringByReplacingMatches(in: result, range: range, withTemplate: mask)
             }

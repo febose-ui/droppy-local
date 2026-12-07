@@ -23,6 +23,8 @@ struct AlwaysAllowRule: Codable, Equatable, Hashable, Identifiable, Sendable {
         "curl", "wget", "sh", "bash", "zsh", "fish", "eval", "exec", "env", "xargs", "ssh", "scp",
         "rsync", "kill", "killall", "pkill", "launchctl", "osascript", "security", "defaults",
         "open", "mv", "cp", "ln", "find", "python", "python3", "node", "ruby", "perl", "git-lfs",
+        "command", "builtin", "nohup", "nice", "time", "timeout", "stdbuf", "sed", "awk", "tee",
+        "lua", "php", "pwsh", "tclsh",
     ]
 
     /// Tools where the second word picks the sub-command: `git push` is not `git status`.
@@ -33,14 +35,20 @@ struct AlwaysAllowRule: Codable, Equatable, Hashable, Identifiable, Sendable {
     ]
 
     /// Characters that let one command run another or write somewhere.
-    static let unsafeCharacters: Set<Character> = [";", "&", "|", "`", "$", ">", "<", "\n", "\r", "(", ")", "{", "}", "*", "?", "\\", "!"]
+    static let unsafeCharacters: Set<Character> = [
+        ";", "&", "|", "`", "$", ">", "<", "\n", "\r", "(", ")", "{", "}", "[", "]", "*", "?", "\\", "!", "~", "#",
+    ]
 
     static func isShell(_ tool: String) -> Bool { shellTools.contains(tool) }
 
     /// Plain words, or nil when the command isn't simple enough to match safely.
     static func words(_ command: String) -> [String]? {
-        let trimmed = command.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty, !trimmed.contains(where: unsafeCharacters.contains),
+        let trimmed = command.trimmingCharacters(in: CharacterSet(charactersIn: " \t"))
+        guard !trimmed.isEmpty,
+              !trimmed.contains(where: unsafeCharacters.contains),
+              !trimmed.unicodeScalars.contains(where: {
+                  $0.value < 0x20 || $0.value == 0x7F || ($0.properties.isWhitespace && $0 != " " && $0 != "\t")
+              }),
               !trimmed.contains("\""), !trimmed.contains("'") else { return nil }
         return trimmed.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
     }

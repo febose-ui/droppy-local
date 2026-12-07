@@ -307,15 +307,22 @@ public final class ClipboardService: ObservableObject {
 
     /// Pinned and favorite clips lead, otherwise newest first, as they arrive.
     static func ordered(_ items: [ClipboardItem], pinnedFirst: Bool) -> [ClipboardItem] {
-        func rank(_ item: ClipboardItem) -> Int {
-            if item.isPinned, item.isStarred { return 0 }
-            if item.isPinned { return pinnedFirst ? 1 : 2 }
-            if item.isStarred { return pinnedFirst ? 2 : 1 }
-            return 3
+        var both: [ClipboardItem] = []
+        var pinned: [ClipboardItem] = []
+        var starred: [ClipboardItem] = []
+        var regular: [ClipboardItem] = []
+        for item in items {
+            if item.isPinned, item.isStarred {
+                both.append(item)
+            } else if item.isPinned {
+                pinned.append(item)
+            } else if item.isStarred {
+                starred.append(item)
+            } else {
+                regular.append(item)
+            }
         }
-        return items.enumerated()
-            .sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
-            .map(\.element)
+        return pinnedFirst ? (both + pinned + starred + regular) : (both + starred + pinned + regular)
     }
 
     public func setTag(_ tag: String?, on item: ClipboardItem) {
@@ -499,9 +506,18 @@ public final class ClipboardService: ObservableObject {
         case "1 month": age = 30 * 86400
         default: return
         }
-        let kept = items.filter { $0.isPinned || now.timeIntervalSince($0.date) < age }
-        guard kept.count != items.count else { return }
-        items.filter { item in !kept.contains { $0.id == item.id } }.forEach(deleteOwnImage)
+        var kept: [ClipboardItem] = []
+        kept.reserveCapacity(items.count)
+        var dropped: [ClipboardItem] = []
+        for item in items {
+            if item.isPinned || now.timeIntervalSince(item.date) < age {
+                kept.append(item)
+            } else {
+                dropped.append(item)
+            }
+        }
+        guard !dropped.isEmpty else { return }
+        dropped.forEach(deleteOwnImage)
         items = kept
         saveItems()
     }
@@ -620,16 +636,16 @@ public final class ClipboardService: ObservableObject {
             }
             .map(\.element)
 
-        var changed = false
+        var evictedIDs: Set<UUID> = []
         for item in candidates {
             guard total > capBytes else { break }
-            guard let index = items.firstIndex(where: { $0.id == item.id }) else { continue }
             total -= storedFootprint(item)
             deleteOwnImage(item) // cached image goes with its clip
-            items.remove(at: index)
-            changed = true
+            evictedIDs.insert(item.id)
         }
-        if changed { saveItems() }
+        guard !evictedIDs.isEmpty else { return }
+        items.removeAll { evictedIDs.contains($0.id) }
+        saveItems()
     }
 
     public func toggleStar(_ item: ClipboardItem) {
