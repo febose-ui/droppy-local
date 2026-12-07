@@ -309,14 +309,18 @@ final class ShelfTrayStore: ObservableObject {
 
     /// Bounded off-main comparison of one row's current content against its
     /// parked evidence. No evidence means legacy: not ready, not stale.
+    nonisolated private static func evaluateParkedEvidenceSync(for item: Item) -> ParkedEvidence {
+        guard FileManager.default.fileExists(atPath: item.path) else { return .missing }
+        if item.isDirectReference, let fileID = item.fileID,
+           FileIdentity.matches(fileID, item.url) != true { return .missing }
+        guard let evidence = item.outputSignet else { return .legacy }
+        guard let current = DropRecipeOutputSignet.capture(for: item.url) else { return .missing }
+        return current == evidence ? .ready : .changed
+    }
+
     nonisolated static func evaluateParkedEvidence(for item: Item) async -> ParkedEvidence {
         await Task.detached(priority: .userInitiated) {
-            guard FileManager.default.fileExists(atPath: item.path) else { return .missing }
-            if item.isDirectReference, let fileID = item.fileID,
-               FileIdentity.matches(fileID, item.url) != true { return .missing }
-            guard let evidence = item.outputSignet else { return .legacy }
-            guard let current = DropRecipeOutputSignet.capture(for: item.url) else { return .missing }
-            return current == evidence ? .ready : .changed
+            evaluateParkedEvidenceSync(for: item)
         }.value
     }
 
@@ -331,11 +335,15 @@ final class ShelfTrayStore: ObservableObject {
             if !staleEvidence.isEmpty { staleEvidence = [] }
             return
         }
-        var stale: Set<UUID> = []
-        for row in rows {
-            if Task.isCancelled { return }
-            if await Self.evaluateParkedEvidence(for: row) == .changed { stale.insert(row.id) }
-        }
+        let stale = await Task.detached(priority: .utility) {
+            var found: Set<UUID> = []
+            for row in rows {
+                if Task.isCancelled { return found }
+                if Self.evaluateParkedEvidenceSync(for: row) == .changed { found.insert(row.id) }
+            }
+            return found
+        }.value
+        guard !Task.isCancelled else { return }
         staleEvidence = stale
     }
 
@@ -950,11 +958,16 @@ final class ShelfTrayStore: ObservableObject {
         return parent
     }
 
+    func waitForStartupSweep() async {
+        await startupSweep?.value
+    }
+
     private func sweepOrphanedCopies() {
         let folder = copiesFolder
         let managed = items.filter { $0.source != nil }.map { $0.url.deletingLastPathComponent().lastPathComponent }
         let prepared = items.compactMap { $0.preparedCopy?.directory }
         let inUse = Set(managed + prepared)
+        let launchedAt = Date()
         startupSweep = Task.detached(priority: .background) {
             // Names, not URLs: contentsOfDirectory may hand back entries that
             // resolve through symlinks, so each sweep target is rebuilt under
@@ -963,6 +976,12 @@ final class ShelfTrayStore: ObservableObject {
             for name in names where !inUse.contains(name) {
                 let entry = folder.appendingPathComponent(name, isDirectory: true)
                 guard Self.ownedCopyDirectory(for: entry.appendingPathComponent("unused"), in: folder) != nil else { continue }
+                // Skip directories created after init so a delayed sweep never races a newer copy.
+                if let attrs = try? FileManager.default.attributesOfItem(atPath: entry.path),
+                   let modified = attrs[.modificationDate] as? Date,
+                   modified > launchedAt {
+                    continue
+                }
                 try? FileManager.default.removeItem(at: entry)
             }
         }

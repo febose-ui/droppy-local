@@ -205,7 +205,7 @@ final class BasketFeatureTests: XCTestCase {
     /// paths and — because the drop recorded the file's identity — any
     /// file that is not the moved original are all rejected without
     /// touching the row.
-    func testRelinkRejectsInvalidTargetsWithoutChangingTheRow() throws {
+    func testRelinkRejectsInvalidTargetsWithoutChangingTheRow() async throws {
         let (root, copies) = try makeFolders()
         let original = root.appendingPathComponent("original.txt")
         let movedDir = root.appendingPathComponent("Elsewhere", isDirectory: true)
@@ -226,6 +226,7 @@ final class BasketFeatureTests: XCTestCase {
         let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
                                    key: key, copiesFolderName: "BasketCopies0",
                                    moveTracker: .none)
+        await store.waitForStartupSweep()
         store.add([original, other])
         let pinnedID = try XCTUnwrap(store.items.first?.id)
         store.togglePin(id: pinnedID)
@@ -257,6 +258,7 @@ final class BasketFeatureTests: XCTestCase {
         let reopened = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
                                       key: key, copiesFolderName: "BasketCopies0",
                                    moveTracker: .none)
+        await reopened.waitForStartupSweep()
         XCTAssertEqual(reopened.items, before, "a rejected selection is never persisted")
 
         // The real moved file still relinks: identity matches across folders.
