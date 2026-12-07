@@ -299,7 +299,7 @@ struct IslandDayList: View {
     private var nowNextStrip: some View {
         let slots = calendar.nowAndNext(on: day, now: now)
         if slots.current != nil || slots.next != nil {
-            HStack(spacing: 10) {
+            VStack(spacing: 4) {
                 if let current = slots.current {
                     slot(L10n.s("Now"), current, detail: L10n.f("ends in %@", islandTimeLeft(current.end.timeIntervalSince(now))),
                          progress: progress(current), emphasised: true)
@@ -364,54 +364,46 @@ struct IslandDayList: View {
 
     private func slot(_ label: String, _ event: CalendarEntry, detail: String, progress: Double?, emphasised: Bool) -> some View {
         let tint = Color(hex: event.colorHex ?? "#3B82F6")
-        return HStack(spacing: 8) {
-            RoundedRectangle(cornerRadius: 1.5).fill(tint).frame(width: 3)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 5) {
-                    Text(label.uppercased())
-                        .font(.system(size: 9, weight: .bold))
-                        .tracking(0.6)
-                        .foregroundStyle(label == L10n.s("Now") ? Color(hex: 0x3B82F6) : DroppyUI.textTertiary)
-                    if let room = event.location, !room.isEmpty {
-                        Text(room)
-                            .font(.system(size: 9.5))
-                            .foregroundStyle(DroppyUI.textTertiary)
-                            .lineLimit(1)
-                    }
-                }
-                Text(event.title)
-                    .font(.system(size: emphasised ? 13 : 12, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                HStack(spacing: 6) {
-                    Text(detail)
-                        .font(.system(size: 10.5))
-                        .monospacedDigit()
-                        .foregroundStyle(DroppyUI.textSecondary)
-                        .lineLimit(1)
-                        // The bar is decoration; the time left is the point,
-                        // so the bar gives way first ("ends in 1h 2…" before).
-                        .layoutPriority(1)
-                    if let progress {
-                        GeometryReader { proxy in
-                            Capsule().fill(Color.white.opacity(0.1))
-                                .overlay(alignment: .leading) {
-                                    Capsule().fill(tint).frame(width: proxy.size.width * progress)
-                                }
-                        }
-                        .frame(height: 3)
-                        // The clock ticks every 30s; the bar glides to its new
-                        // length instead of stepping.
-                        .animation(reduceMotion ? nil : .easeOut(duration: 0.6), value: progress)
-                    }
-                }
-            }
-            Spacer(minLength: 0)
+        return HStack(spacing: 7) {
+            Text(label.uppercased())
+                .font(.system(size: 9.5, weight: .bold))
+                .tracking(0.5)
+                .foregroundStyle(label == L10n.s("Now") ? Color(hex: 0x3B82F6) : DroppyUI.textTertiary)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(minWidth: 36, alignment: .leading)
+            Text(event.title)
+                .font(.system(size: emphasised ? 12.5 : 12, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .layoutPriority(1)
+            Spacer(minLength: 4)
+            Text(detail)
+                .font(.system(size: 10.5, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(DroppyUI.textSecondary)
+                .lineLimit(1)
+                .fixedSize()
         }
-        .padding(.vertical, 5)
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.white.opacity(emphasised ? 0.07 : 0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(alignment: .bottom) {
+            if let progress {
+                GeometryReader { proxy in
+                    Capsule().fill(Color.white.opacity(0.1))
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(tint).frame(width: proxy.size.width * progress)
+                        }
+                }
+                .frame(height: 2)
+                .padding(.horizontal, 8)
+                .padding(.bottom, 2)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.6), value: progress)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .help(event.title)
     }
 
     private func chips(_ groups: [(category: ScheduleCategory, entries: [CalendarEntry])], active: ScheduleCategory?) -> some View {

@@ -1292,6 +1292,23 @@
         }
       }
     },
+    "%lld overdue · %lld due soon, open Homework": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld overdue · %lld due soon, open Homework"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld em atraso · %lld a vencer em breve, abrir Trabalhos de casa"
+          }
+        }
+      }
+    },
     "%lld pages": {
       "extractionState": "manual",
       "localizations": {
