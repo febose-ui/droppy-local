@@ -14,12 +14,20 @@ enum FastISO8601 {
             formatter.formatOptions = [.withInternetDateTime]
             return formatter
         }()
+        let sqliteUTC: DateFormatter = {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = TimeZone(secondsFromGMT: 0)
+            formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+            return formatter
+        }()
     }
 
     private static let lock = OSAllocatedUnfairLock(initialState: Formatters())
 
-    static func parse(_ text: String) -> Date? {
-        if let inner = text.utf8.withContiguousStorageIfAvailable(parseUTF8UTC), let date = inner {
+    static func parse(_ text: String, allowSpaceSeparator: Bool = false) -> Date? {
+        if let inner = text.utf8.withContiguousStorageIfAvailable({ parseUTF8($0, allowSpaceSeparator: allowSpaceSeparator) }),
+           let date = inner {
             return date
         }
         return lock.withLock { state in
@@ -27,14 +35,15 @@ enum FastISO8601 {
         }
     }
 
-    private static func parseUTF8UTC(_ bytes: UnsafeBufferPointer<UInt8>) -> Date? {
-        // Fast path for `YYYY-MM-DDTHH:MM:SSZ` and `YYYY-MM-DDTHH:MM:SS.f...Z`
+    private static func parseUTF8(_ bytes: UnsafeBufferPointer<UInt8>, allowSpaceSeparator: Bool) -> Date? {
+        // Fast path for `YYYY-MM-DD[T| ]HH:MM:SS[.f...][Z|[+-]HH:MM]`
         let count = bytes.count
-        guard count >= 20,
+        let minLength = allowSpaceSeparator ? 19 : 20
+        let validSeparator = bytes.count > 10 && (bytes[10] == 0x54 || (allowSpaceSeparator && bytes[10] == 0x20))
+        guard count >= minLength,
+              validSeparator,
               bytes[4] == 0x2D, bytes[7] == 0x2D,
-              bytes[10] == 0x54,
-              bytes[13] == 0x3A, bytes[16] == 0x3A,
-              bytes[count - 1] == 0x5A
+              bytes[13] == 0x3A, bytes[16] == 0x3A
         else {
             return nil
         }
@@ -82,18 +91,41 @@ enum FastISO8601 {
         }
         guard (1...maxDay).contains(day) else { return nil }
 
+        var pos = 19
         var fraction = 0.0
-        if count > 20 {
-            let fracDigits = count - 21
-            guard bytes[19] == 0x2E, fracDigits >= 1, fracDigits <= 9 else { return nil }
+        if pos < count, bytes[pos] == 0x2E {
+            pos += 1
+            let fracStart = pos
             var numerator = 0
             var scale = 1.0
-            for idx in 20..<(count - 1) {
-                guard let d = digit(idx) else { return nil }
+            while pos < count, let d = digit(pos) {
+                if pos - fracStart >= 9 { return nil }
                 numerator = numerator * 10 + d
                 scale *= 10.0
+                pos += 1
             }
+            guard pos > fracStart else { return nil }
             fraction = Double(numerator) / scale
+        }
+
+        let offsetSeconds: Int64
+        if pos == count {
+            guard allowSpaceSeparator else { return nil }
+            offsetSeconds = 0
+        } else if bytes[pos] == 0x5A, pos + 1 == count {
+            offsetSeconds = 0
+        } else if (bytes[pos] == 0x2B || bytes[pos] == 0x2D),
+                  pos + 6 == count,
+                  bytes[pos + 3] == 0x3A,
+                  let oh0 = digit(pos + 1), let oh1 = digit(pos + 2),
+                  let om0 = digit(pos + 4), let om1 = digit(pos + 5) {
+            let offsetHour = oh0 * 10 + oh1
+            let offsetMinute = om0 * 10 + om1
+            guard offsetHour <= 23, offsetMinute <= 59 else { return nil }
+            let sign: Int64 = bytes[pos] == 0x2D ? -1 : 1
+            offsetSeconds = sign * Int64(offsetHour * 3600 + offsetMinute * 60)
+        } else {
+            return nil
         }
 
         // Howard Hinnant's proleptic Gregorian `days_from_civil` (days since 1970-01-01).
@@ -103,8 +135,14 @@ enum FastISO8601 {
         let doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1
         let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
         let days = era * 146_097 + doe - 719_468
-        let wholeSeconds = Int64(days) * 86_400 + Int64(hour * 3600 + minute * 60 + second)
+        let wholeSeconds = Int64(days) * 86_400 + Int64(hour * 3600 + minute * 60 + second) - offsetSeconds
         return Date(timeIntervalSince1970: Double(wholeSeconds) + fraction)
+    }
+
+    static func sqliteUTCString(from date: Date) -> String {
+        lock.withLock { state in
+            state.sqliteUTC.string(from: date)
+        }
     }
 
     static func string(from date: Date, fractionalSeconds: Bool = true) -> String {
@@ -216,15 +254,22 @@ enum LapBuilder {
         )
     }
 
+    private static let isCommitRegex = try! NSRegularExpression(pattern: #"(^|[;&|\s])git(\s+-C\s+\S+)?\s+commit\b"#)
+    private static let commitHashRegex = try! NSRegularExpression(pattern: #"\[[^\]\s]+(?: \([^)]*\))? ([0-9a-f]{7,40})\]"#)
+
     static func isCommit(_ command: String) -> Bool {
-        command.range(of: #"(^|[;&|\s])git(\s+-C\s+\S+)?\s+commit\b"#, options: .regularExpression) != nil
+        guard command.contains("git"), command.contains("commit") else { return false }
+        let range = NSRange(location: 0, length: (command as NSString).length)
+        return isCommitRegex.firstMatch(in: command, range: range) != nil
     }
 
     /// "[main 1a2b3c4] Fix checkout" → "1a2b3c4".
     static func commitHash(_ output: String) -> String? {
-        guard let range = output.range(of: #"\[[^\]\s]+(?: \([^)]*\))? ([0-9a-f]{7,40})\]"#, options: .regularExpression) else { return nil }
-        let match = String(output[range])
-        return match.split(separator: " ").last.map { String($0.dropLast()) }
+        guard output.contains("["), output.contains("]") else { return nil }
+        let range = NSRange(location: 0, length: (output as NSString).length)
+        guard let match = commitHashRegex.firstMatch(in: output, range: range),
+              let hashRange = Range(match.range(at: 1), in: output) else { return nil }
+        return String(output[hashRange])
     }
 
     static func firstLine(_ text: String) -> String {

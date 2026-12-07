@@ -510,9 +510,7 @@ struct DropRecipeBatchReceipt: Equatable, Sendable {
     }
 
     static func timestamp(_ date: Date) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.string(from: date)
+        FastISO8601.string(from: date, fractionalSeconds: false)
     }
 
     static func safeText(_ raw: String) -> String {

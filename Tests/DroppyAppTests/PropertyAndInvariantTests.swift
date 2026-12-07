@@ -597,7 +597,7 @@ final class PropertyAndInvariantTests: XCTestCase {
             let actual = FastISO8601.parse(s)
             if let expected {
                 XCTAssertNotNil(actual, "Expected valid date for \(s)")
-                let tol = (tz == "Z" && fracCount > 3) ? 1.1e-3 : 1e-6
+                let tol = fracCount > 3 ? 1.1e-3 : 1e-6
                 XCTAssertEqual(actual?.timeIntervalSince1970 ?? -1, expected.timeIntervalSince1970, accuracy: tol, "Mismatch for \(s)")
             } else {
                 XCTAssertNil(actual, "Expected nil for \(s)")
@@ -660,5 +660,45 @@ final class PropertyAndInvariantTests: XCTestCase {
         for kind in ClipboardItemType.allCases where kind != .all {
             XCTAssertEqual(service.count(for: kind), service.items.filter { $0.type == kind }.count)
         }
+    }
+
+    func testSQLiteOffsetsCommitNotesAndFormatterInvariants() {
+        // SQLite space-separated timestamps & offsets
+        let bareSQLite = AntigravityReader.date("2026-11-10 12:19:26")
+        let fracOffsetSQLite = FastISO8601.parse("2026-11-10 12:19:26.450792+00:00", allowSpaceSeparator: true)
+        XCTAssertNotNil(bareSQLite)
+        XCTAssertNotNil(fracOffsetSQLite)
+        XCTAssertEqual((fracOffsetSQLite?.timeIntervalSince1970 ?? 0) - (bareSQLite?.timeIntervalSince1970 ?? 0), 0.450792, accuracy: 1e-6)
+        XCTAssertEqual(AntigravityReader.date("2026-11-10 12:19:26.450792+00:00"), bareSQLite)
+        XCTAssertNil(FastISO8601.parse("2026-11-10 12:19:26Z"))
+        XCTAssertEqual(AntigravityReader.date("2026-11-10 14:19:26+02:00"), bareSQLite)
+        XCTAssertEqual(DevinAgentReader.isoDate("2026-11-22T18:08:04.884834+00:00")?.timeIntervalSince1970 ?? -1,
+                       FastISO8601.parse("2026-11-22T18:08:04.884834Z")?.timeIntervalSince1970 ?? -2, accuracy: 1e-6)
+
+        // Commit detection & hash extraction parity
+        XCTAssertTrue(LapBuilder.isCommit("cd repo && git -C /tmp commit -m 'msg'"))
+        XCTAssertFalse(LapBuilder.isCommit("echo commit"))
+        XCTAssertEqual(LapBuilder.commitHash("[main (root-commit) 1a2b3c4] Initial commit"), "1a2b3c4")
+        XCTAssertNil(LapBuilder.commitHash("plain output without bracket hash"))
+        XCTAssertTrue(AgentHub.isCommit("git -C /Users/ops/repo commit --amend"))
+        XCTAssertFalse(AgentHub.isCommit("git status"))
+
+        // T3Step normalization
+        XCTAssertEqual(T3Step.commandWords(#"/bin/zsh -lc "swift test 2>&1 | tail""#), "swift test")
+        XCTAssertEqual(T3Step.toolWords("Edit /Users/me/app/File.swift"), "Editing File.swift")
+        XCTAssertEqual(T3Step.shortTitle("Updated /Users/me/dir/Sub.swift"), "Updated Sub.swift")
+
+        // Note text & checklist parsing
+        XCTAssertEqual(NoteText.displayTitle("Buy milk #Shopping #Errands-1"), "Buy milk")
+        XCTAssertEqual(NoteText.tags(in: "Fix #Bug_1 and #bug_1 and #URL"), ["bug_1", "url"])
+        let item = NoteText.checklistItem("  - [X]  Deploy build  ")
+        XCTAssertEqual(item?.text, "Deploy build")
+        XCTAssertEqual(item?.done, true)
+        XCTAssertNil(NoteText.checklistItem("plain line"))
+
+        // Calculator formatter trailing-zero trim without losing integer zeros
+        XCTAssertEqual(LauncherEvaluator.format(100.0), "100")
+        XCTAssertEqual(LauncherEvaluator.format(1.2500), "1.25")
+        XCTAssertEqual(LauncherEvaluator.format(0.0000123), "0.0000123")
     }
 }

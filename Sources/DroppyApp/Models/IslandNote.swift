@@ -155,10 +155,18 @@ struct NoteHandoff: Codable, Equatable {
 
 /// Text rules shared by the model and the page.
 enum NoteText {
+    private static let tagStripRegex = try! NSRegularExpression(pattern: #"(?:^|(?<=\s))#[\p{L}\p{N}][\p{L}\p{N}_-]*"#)
+    private static let tagCaptureRegex = try! NSRegularExpression(pattern: #"(?:^|(?<=\s))#([\p{L}\p{N}][\p{L}\p{N}_-]*)"#)
+
     /// The title as shown: `#tags` lifted out (they show as chips), spaces tidied.
     static func displayTitle(_ text: String) -> String {
-        let pattern = #"(?:^|(?<=\s))#[\p{L}\p{N}][\p{L}\p{N}_-]*"#
-        let stripped = text.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
+        let stripped: String
+        if text.contains("#") {
+            let nsRange = NSRange(location: 0, length: (text as NSString).length)
+            stripped = tagStripRegex.stringByReplacingMatches(in: text, range: nsRange, withTemplate: "")
+        } else {
+            stripped = text
+        }
         let tidy = stripped.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return tidy.isEmpty ? text : tidy
     }
@@ -176,11 +184,10 @@ enum NoteText {
 
     /// `#tags`: letters, digits, `-` and `_`, after a space or at the start; lower-cased, unique, in order.
     static func tags(in text: String) -> [String] {
-        let pattern = #"(?:^|(?<=\s))#([\p{L}\p{N}][\p{L}\p{N}_-]*)"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
-        let range = NSRange(text.startIndex..., in: text)
+        guard text.contains("#") else { return [] }
+        let range = NSRange(location: 0, length: (text as NSString).length)
         var seen = Set<String>()
-        return regex.matches(in: text, range: range).compactMap { match in
+        return tagCaptureRegex.matches(in: text, range: range).compactMap { match in
             guard let r = Range(match.range(at: 1), in: text) else { return nil }
             let tag = text[r].lowercased()
             return seen.insert(tag).inserted ? tag : nil

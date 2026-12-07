@@ -186,29 +186,15 @@ enum AntigravityReader {
         return path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
     }
 
-    /// "2026-11-10 12:19:26.450792+00:00", the format it stores.
+    /// "2026-11-10 12:19:26.450792+00:00", the format it stores (whole-second resolution).
     static func date(_ value: Any?) -> Date? {
-        guard let text = value as? String, text.count >= 19 else { return nil }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        guard var date = formatter.date(from: String(text.prefix(19))) else { return nil }
-        // Fractional seconds, then the offset (+00:00 in practice).
-        if let offset = text.range(of: #"[+-]\d{2}:\d{2}$"#, options: .regularExpression) {
-            let sign: Double = text[offset].hasPrefix("-") ? -1 : 1
-            let parts = text[offset].dropFirst().split(separator: ":").compactMap { Double($0) }
-            if parts.count == 2 { date.addTimeInterval(-sign * (parts[0] * 3600 + parts[1] * 60)) }
-        }
-        return date
+        guard let text = value as? String, text.count >= 19,
+              let parsed = FastISO8601.parse(text, allowSpaceSeparator: true) else { return nil }
+        return Date(timeIntervalSince1970: floor(parsed.timeIntervalSince1970))
     }
 
     static func stamp(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        return formatter.string(from: date)
+        FastISO8601.sqliteUTCString(from: date)
     }
 
     private static func truthy(_ value: Any?) -> Bool {
@@ -244,11 +230,9 @@ struct T3Step: Equatable {
 
     init?(object: [String: Any]) {
         guard let type = object["type"] as? String else { return nil }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         self.init(type: type, status: object["status"] as? String ?? "", title: object["title"] as? String ?? "",
                   input: object["input"] as? String, file: object["file"] as? String, operation: object["op"] as? String,
-                  at: (object["at"] as? String).flatMap { formatter.date(from: $0) })
+                  at: (object["at"] as? String).flatMap { FastISO8601.parse($0) })
     }
 
     /// Converts T3 turn items JSON (newest-first or oldest-first array of objects or JSON strings) into chronological ReplaySteps.
@@ -328,23 +312,54 @@ struct T3Step: Equatable {
         kind == "command" ? "needs your approval" : "has a question for you"
     }
 
+    private static let shellPrefixRegex = try! NSRegularExpression(pattern: #"^(/bin/)?(ba|z)?sh\s+-l?c\s+"#)
+    private static let subcommandRegex = try! NSRegularExpression(pattern: #"^[a-z][a-z0-9:_-]*$"#)
+    private static let shortPathRegex = try! NSRegularExpression(pattern: #"(?:/[^/\s]+)+/([^/\s]+)"#)
+    private static let shellSeparators = CharacterSet(charactersIn: "|;&\n")
+    private static let shellQuotes = CharacterSet(charactersIn: "\"' ")
+    private static let toolVerbs: [String: String] = [
+        "Read": "Reading", "Edit": "Editing", "Write": "Writing", "MultiEdit": "Editing",
+        "Grep": "Searching", "Glob": "Searching", "WebFetch": "Reading the web",
+        "WebSearch": "Searching the web", "Task": "Running a subagent", "Agent": "Running a subagent",
+        "TodoWrite": "Planning", "Skill": "Using a skill"
+    ]
+    private static let bareToolVerbs: Set<String> = [
+        "Searching", "Reading the web", "Searching the web", "Running a subagent", "Planning", "Using a skill"
+    ]
+
     /// `/bin/zsh -lc "swift test 2>&1 | tail"` reads as "swift test".
     static func commandWords(_ raw: String) -> String? {
         var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let range = text.range(of: #"^(/bin/)?(ba|z)?sh\s+-l?c\s+"#, options: .regularExpression) {
-            text = String(text[range.upperBound...]).trimmingCharacters(in: CharacterSet(charactersIn: "\"' "))
+        let nsRange = NSRange(location: 0, length: (text as NSString).length)
+        if let match = shellPrefixRegex.firstMatch(in: text, range: nsRange),
+           let range = Range(match.range, in: text) {
+            text = String(text[range.upperBound...]).trimmingCharacters(in: shellQuotes)
         }
         // The first command of a chain, without leading `cd x &&` or env assignments.
-        let first = text.components(separatedBy: CharacterSet(charactersIn: "|;&\n")).map { $0.trimmingCharacters(in: .whitespaces) }
+        let first = text.components(separatedBy: shellSeparators)
+            .lazy
+            .map { $0.trimmingCharacters(in: .whitespaces) }
             .first { !$0.isEmpty && !$0.hasPrefix("cd ") } ?? ""
-        let tokens = first.split(separator: " ").map(String.init).drop { $0.contains("=") && !$0.hasPrefix("-") }
-        guard let head = tokens.first else { return nil }
+        var head: String?
+        var second: String?
+        for tokenSub in first.split(separator: " ") {
+            if head == nil {
+                if tokenSub.contains("=") && !tokenSub.hasPrefix("-") { continue }
+                head = String(tokenSub)
+            } else {
+                second = String(tokenSub)
+                break
+            }
+        }
+        guard let head else { return nil }
         let name = URL(fileURLWithPath: head).lastPathComponent
         guard !name.isEmpty else { return nil }
         var words = [name]
-        if let next = tokens.dropFirst().first, next.count <= 16,
-           next.range(of: #"^[a-z][a-z0-9:_-]*$"#, options: .regularExpression) != nil {
-            words.append(next)
+        if let next = second, next.count <= 16 {
+            let nextRange = NSRange(location: 0, length: (next as NSString).length)
+            if subcommandRegex.firstMatch(in: next, range: nextRange) != nil {
+                words.append(next)
+            }
         }
         return SecretRedactor.redact(words.joined(separator: " "))
     }
@@ -353,19 +368,22 @@ struct T3Step: Equatable {
     static func toolWords(_ title: String) -> String? {
         let trimmed = title.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return nil }
-        let parts = trimmed.split(separator: " ", maxSplits: 1).map(String.init)
-        let verbs = ["Read": "Reading", "Edit": "Editing", "Write": "Writing", "MultiEdit": "Editing", "Grep": "Searching",
-                     "Glob": "Searching", "WebFetch": "Reading the web", "WebSearch": "Searching the web", "Task": "Running a subagent",
-                     "Agent": "Running a subagent", "TodoWrite": "Planning", "Skill": "Using a skill"]
-        guard let verb = verbs[parts[0]] else { return shortTitle(trimmed) }
-        if ["Searching", "Reading the web", "Searching the web", "Running a subagent", "Planning", "Using a skill"].contains(verb) { return verb }
+        let parts = trimmed.split(separator: " ", maxSplits: 1)
+        guard let verb = toolVerbs[String(parts[0])] else { return shortTitle(trimmed) }
+        if bareToolVerbs.contains(verb) { return verb }
         guard parts.count > 1 else { return verb }
-        return "\(verb) \(URL(fileURLWithPath: parts[1]).lastPathComponent)"
+        return "\(verb) \(URL(fileURLWithPath: String(parts[1])).lastPathComponent)"
     }
 
     /// Paths shortened to file names, cut to a row's length, secrets masked.
     static func shortTitle(_ title: String) -> String {
-        let shortened = title.replacingOccurrences(of: #"(?:/[^/\s]+)+/([^/\s]+)"#, with: "$1", options: .regularExpression)
+        let shortened: String
+        if title.contains("/") {
+            let nsRange = NSRange(location: 0, length: (title as NSString).length)
+            shortened = shortPathRegex.stringByReplacingMatches(in: title, range: nsRange, withTemplate: "$1")
+        } else {
+            shortened = title
+        }
         return SecretRedactor.redact(String(shortened.prefix(60)))
     }
 }

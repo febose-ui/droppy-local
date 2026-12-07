@@ -410,7 +410,11 @@ enum LauncherEvaluator {
         // "1 mg in kg" reads 0.000001 rather than rounding away to "0".
         let magnitude = abs(value)
         let leadingZeros = magnitude < 1 ? Int((-log10(magnitude)).rounded(.up)) - 1 : 0
-        let formatted = String(format: "%.\(min(4 + leadingZeros, 15))f", value)
-        return formatted.replacingOccurrences(of: "\\.?0+$", with: "", options: .regularExpression)
+        var formatted = String(format: "%.\(min(4 + leadingZeros, 15))f", value)
+        if formatted.contains(".") {
+            while formatted.last == "0" { formatted.removeLast() }
+            if formatted.last == "." { formatted.removeLast() }
+        }
+        return formatted
     }
 }
