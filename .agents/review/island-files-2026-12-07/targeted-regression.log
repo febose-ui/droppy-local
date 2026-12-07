@@ -1,0 +1,115 @@
+Building for debugging...
+[0/7] Write sources
+[1/7] Copying Localizable.xcstrings
+[2/7] Write sources
+[3/7] Write swift-version--58304C5D6DBC2206.txt
+[5/10] Emitting module DroppyApp
+/Users/ops/.t3/worktrees/droppy/dot-overnight-ui-droppy-feb5a4c90e7d35a8/Sources/DroppyApp/Views/Transform/DropRecipesWindowController.swift:1989:52: warning: mutation of captured var 'renderProbe' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+1987 |                 let jobCSV = job.content(format: .csv)
+1988 |                 var renderProbe = 0
+1989 |                 DropRecipeFS.setAccessProbe { _ in renderProbe += 1 }
+     |                                                    `- warning: mutation of captured var 'renderProbe' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+1990 |                 _ = DropRecipeJobReceipt(members: jobMembers).content(format: .text)
+1991 |                 _ = DropRecipeJobReceipt(members: jobMembers).content(format: .csv)
+
+/Users/ops/.t3/worktrees/droppy/dot-overnight-ui-droppy-feb5a4c90e7d35a8/Sources/DroppyApp/Views/Transform/DropRecipesWindowController.swift:2073:56: warning: mutation of captured var 'fsChecks' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+2071 |                     scopeRootRemovedInvalidates = scope.resolve(in: withoutRoot) == nil
+2072 |                     var fsChecks = 0
+2073 |                     DropRecipeFS.setAccessProbe { _ in fsChecks += 1 }
+     |                                                        `- warning: mutation of captured var 'fsChecks' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+2074 |                     let scopeSnapshot = DropRecipeRecentSearchSnapshot(batches: scope.members)
+2075 |                     let globalSnapshot = DropRecipeRecentSearchSnapshot(batches: receiptStore.batches)
+
+[#SendableClosureCaptures]: <https://docs.swift.org/compiler/documentation/diagnostics/sendable-closure-captures>
+[6/10] Compiling DroppyApp IslandFilesView.swift
+[7/10] Compiling DroppyApp SnapshotRenderer.swift
+[8/11] Compiling DroppyApp NotchHUDView.swift
+[8/13] Write Objects.LinkFileList
+[9/13] Linking DroppyApp
+[10/13] Applying DroppyApp
+[12/16] Emitting module DroppyAppTests
+/Users/ops/.t3/worktrees/droppy/dot-overnight-ui-droppy-feb5a4c90e7d35a8/Tests/DroppyAppTests/ClipLocateOriginalTests.swift:214:20: warning: reference to captured var 'gateOld' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+212 |         let probe = ClipFileProbe(
+213 |             matchesIdentity: { recorded, url in
+214 |                 if gateOld && url.standardizedFileURL.path == oldURL.standardizedFileURL.path {
+    |                    `- warning: reference to captured var 'gateOld' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+215 |                     oldEntered.signal()
+216 |                     oldGate.wait()
+
+/Users/ops/.t3/worktrees/droppy/dot-overnight-ui-droppy-feb5a4c90e7d35a8/Tests/DroppyAppTests/TrayRelinkHarnessTests.swift:527:73: warning: capture of 'p' with non-Sendable type 'NSSharingServicePicker' in a '@Sendable' closure [#SendableClosureCaptures]
+525 |             p.delegate = probe
+526 |             picker = p
+527 |             let close = Timer(timeInterval: 1.0, repeats: false) { _ in p.close() }
+    |                                                                         `- warning: capture of 'p' with non-Sendable type 'NSSharingServicePicker' in a '@Sendable' closure [#SendableClosureCaptures]
+528 |             RunLoop.main.add(close, forMode: .common)
+529 |             p.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
+
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSSharingService.h:256:12: note: class 'NSSharingServicePicker' does not conform to the 'Sendable' protocol
+254 | 
+255 | API_AVAILABLE(macos(10.8))
+256 | @interface NSSharingServicePicker : NSObject 
+    |            `- note: class 'NSSharingServicePicker' does not conform to the 'Sendable' protocol
+257 | 
+258 | @property (nullable, weak) id <NSSharingServicePickerDelegate> delegate;
+
+/Users/ops/.t3/worktrees/droppy/dot-overnight-ui-droppy-feb5a4c90e7d35a8/Tests/DroppyAppTests/ClipLocateOriginalTests.swift:239:17: warning: 'gateOld' mutated after capture by sendable closure
+208 |         let oldGate = Gate()
+209 |         let oldFinished = DispatchSemaphore(value: 0)
+210 |         var gateOld = false
+    |             `- note: variable defined here
+211 | 
+212 |         let probe = ClipFileProbe(
+213 |             matchesIdentity: { recorded, url in
+    |                              `- note: variable captured by sendable closure
+214 |                 if gateOld && url.standardizedFileURL.path == oldURL.standardizedFileURL.path {
+    |                    `- note: capturing use
+215 |                     oldEntered.signal()
+216 |                     oldGate.wait()
+    :
+237 |         // Only the already-in-flight background check stays blocked on `oldGate`;
+238 |         // live point-of-use `isMissing` inside `locateOriginal` runs normally.
+239 |         gateOld = false
+    |                 `- warning: 'gateOld' mutated after capture by sendable closure
+240 | 
+241 |         let view = IslandClipboardView(
+
+[#SendableClosureCaptures]: <https://docs.swift.org/compiler/documentation/diagnostics/sendable-closure-captures>
+[13/16] Compiling DroppyAppTests IslandFilesViewTests.swift
+[14/16] Compiling DroppyAppTests SwipeNavigationTests.swift
+[14/16] Write Objects.LinkFileList
+[15/16] Linking DroppyAppPackageTests
+Build complete! (5.97s)
+Test Suite 'Selected tests' started at 2026-12-07 02:58:16.297.
+Test Suite 'DroppyAppPackageTests.xctest' started at 2026-12-07 02:58:16.302.
+Test Suite 'IslandFilesViewTests' started at 2026-12-07 02:58:16.302.
+Test Case '-[DroppyAppTests.IslandFilesViewTests testCompactActionTargetsAndUnchangedActionWiring]' started.
+Test Case '-[DroppyAppTests.IslandFilesViewTests testCompactActionTargetsAndUnchangedActionWiring]' passed (0.002 seconds).
+Test Case '-[DroppyAppTests.IslandFilesViewTests testDisplayAndAccessibilityNamesUseFileNamesNeverDirectories]' started.
+Test Case '-[DroppyAppTests.IslandFilesViewTests testDisplayAndAccessibilityNamesUseFileNamesNeverDirectories]' passed (0.001 seconds).
+Test Case '-[DroppyAppTests.IslandFilesViewTests testHeaderAndScopeCopyIsCatalogedForPtPT]' started.
+Test Case '-[DroppyAppTests.IslandFilesViewTests testHeaderAndScopeCopyIsCatalogedForPtPT]' passed (0.004 seconds).
+Test Case '-[DroppyAppTests.IslandFilesViewTests testNarrowEmptyAndPopulatedRenderingHasNoClipboardPasteboardOrWindowSideEffects]' started.
+Test Case '-[DroppyAppTests.IslandFilesViewTests testNarrowEmptyAndPopulatedRenderingHasNoClipboardPasteboardOrWindowSideEffects]' passed (0.092 seconds).
+Test Case '-[DroppyAppTests.IslandFilesViewTests testTodayScopeKeepsOnlyFileClipsFromTheSameCalendarDayInSourceOrder]' started.
+Test Case '-[DroppyAppTests.IslandFilesViewTests testTodayScopeKeepsOnlyFileClipsFromTheSameCalendarDayInSourceOrder]' passed (0.000 seconds).
+Test Suite 'IslandFilesViewTests' passed at 2026-12-07 02:58:16.401.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.099 (0.100) seconds
+Test Suite 'SwipeNavigationTests' started at 2026-12-07 02:58:16.402.
+Test Case '-[DroppyAppTests.SwipeNavigationTests testFilesPageShowsOnlyFileClipsFromToday]' started.
+Test Case '-[DroppyAppTests.SwipeNavigationTests testFilesPageShowsOnlyFileClipsFromToday]' passed (0.000 seconds).
+Test Case '-[DroppyAppTests.SwipeNavigationTests testHorizontalSwipeMovesOnlyWithinTheThreePageJourney]' started.
+Test Case '-[DroppyAppTests.SwipeNavigationTests testHorizontalSwipeMovesOnlyWithinTheThreePageJourney]' passed (0.000 seconds).
+Test Case '-[DroppyAppTests.SwipeNavigationTests testSwipeDirectionEdgesMatchTravel]' started.
+Test Case '-[DroppyAppTests.SwipeNavigationTests testSwipeDirectionEdgesMatchTravel]' passed (0.000 seconds).
+Test Case '-[DroppyAppTests.SwipeNavigationTests testSwipeOrderIsMusicFilesThenClipboard]' started.
+Test Case '-[DroppyAppTests.SwipeNavigationTests testSwipeOrderIsMusicFilesThenClipboard]' passed (0.000 seconds).
+Test Suite 'SwipeNavigationTests' passed at 2026-12-07 02:58:16.402.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'DroppyAppPackageTests.xctest' passed at 2026-12-07 02:58:16.402.
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.100 (0.100) seconds
+Test Suite 'Selected tests' passed at 2026-12-07 02:58:16.402.
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.100 (0.106) seconds
+◇ Test run started.
+↳ Testing Library Version: 1902
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.

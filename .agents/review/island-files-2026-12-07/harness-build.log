@@ -1,0 +1,42 @@
+Building for production...
+[0/3] Write sources
+[1/3] Write swift-version--58304C5D6DBC2206.txt
+[3/4] Compiling DroppyApp AppDelegate.swift
+/Users/ops/.t3/worktrees/droppy/dot-overnight-ui-droppy-feb5a4c90e7d35a8/Sources/DroppyApp/Views/Transform/DropRecipesView.swift:785:63: warning: assuming you mean 'Optional<DropRecipeSession.JobRemainderHandoff.Unavailable>.none'; did you mean 'DropRecipeSession.JobRemainderHandoff.Unavailable.none' instead?
+ 783 |             return JobRemainderHandoff(records: [], unavailable: .otherJob)
+ 784 |         }
+ 785 |         return JobRemainderHandoff(records: [], unavailable: .none)
+     |                                                              |`- warning: assuming you mean 'Optional<DropRecipeSession.JobRemainderHandoff.Unavailable>.none'; did you mean 'DropRecipeSession.JobRemainderHandoff.Unavailable.none' instead?
+     |                                                              |- note: explicitly specify 'Optional' to silence this warning
+     |                                                              `- note: use 'DropRecipeSession.JobRemainderHandoff.Unavailable.none' instead
+ 786 |     }
+ 787 | 
+
+/Users/ops/.t3/worktrees/droppy/dot-overnight-ui-droppy-feb5a4c90e7d35a8/Sources/DroppyApp/Views/Transform/DropRecipesWindowController.swift:1987:21: warning: initialization of immutable value 'jobCSV' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
+1985 |                 let job = DropRecipeJobReceipt(members: jobMembers, recordSource: "archive")
+1986 |                 let jobText = job.content(format: .text)
+1987 |                 let jobCSV = job.content(format: .csv)
+     |                     `- warning: initialization of immutable value 'jobCSV' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
+1988 |                 var renderProbe = 0
+1989 |                 DropRecipeFS.setAccessProbe { _ in renderProbe += 1 }
+
+/Users/ops/.t3/worktrees/droppy/dot-overnight-ui-droppy-feb5a4c90e7d35a8/Sources/DroppyApp/Views/Transform/DropRecipesWindowController.swift:1989:52: warning: mutation of captured var 'renderProbe' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+1987 |                 let jobCSV = job.content(format: .csv)
+1988 |                 var renderProbe = 0
+1989 |                 DropRecipeFS.setAccessProbe { _ in renderProbe += 1 }
+     |                                                    `- warning: mutation of captured var 'renderProbe' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+1990 |                 _ = DropRecipeJobReceipt(members: jobMembers).content(format: .text)
+1991 |                 _ = DropRecipeJobReceipt(members: jobMembers).content(format: .csv)
+
+/Users/ops/.t3/worktrees/droppy/dot-overnight-ui-droppy-feb5a4c90e7d35a8/Sources/DroppyApp/Views/Transform/DropRecipesWindowController.swift:2073:56: warning: mutation of captured var 'fsChecks' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+2071 |                     scopeRootRemovedInvalidates = scope.resolve(in: withoutRoot) == nil
+2072 |                     var fsChecks = 0
+2073 |                     DropRecipeFS.setAccessProbe { _ in fsChecks += 1 }
+     |                                                        `- warning: mutation of captured var 'fsChecks' in concurrently-executing code; this is an error in the Swift 6 language mode [#SendableClosureCaptures]
+2074 |                     let scopeSnapshot = DropRecipeRecentSearchSnapshot(batches: scope.members)
+2075 |                     let globalSnapshot = DropRecipeRecentSearchSnapshot(batches: receiptStore.batches)
+
+[#SendableClosureCaptures]: <https://docs.swift.org/compiler/documentation/diagnostics/sendable-closure-captures>
+[3/5] Write Objects.LinkFileList
+[4/5] Linking DroppyApp
+Build complete! (78.42s)

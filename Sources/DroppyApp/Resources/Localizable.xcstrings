@@ -969,6 +969,57 @@
         }
       }
     },
+    "%lld file · today only": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld file · today only"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ficheiro · só de hoje"
+          }
+        }
+      }
+    },
+    "%lld files · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld files · %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ficheiros · %@"
+          }
+        }
+      }
+    },
+    "%lld files · today only": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld files · today only"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ficheiros · só de hoje"
+          }
+        }
+      }
+    },
     "%lld files selected": {
       "extractionState": "manual",
       "localizations": {
@@ -8235,6 +8286,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Larga ficheiros aqui ou no notch"
+          }
+        }
+      }
+    },
+    "Drop files here or on the notch for Clips.\nThe floating tray is separate from this list.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop files here or on the notch for Clips.\nThe floating tray is separate from this list."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Larga ficheiros aqui ou no notch para Clips.\nO tabuleiro flutuante é separado desta lista."
+          }
+        }
+      }
+    },
+    "Drop here for Clips": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop here for Clips"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Largar aqui para Clips"
+          }
+        }
+      }
+    },
+    "Drops go to Clips": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drops go to Clips"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficheiros largados vão para Clips"
           }
         }
       }
@@ -16336,6 +16438,40 @@
         }
       }
     },
+    "Opens Quick Look. Drag to copy this file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens Quick Look. Drag to copy this file."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre a Vista rápida. Arrasta para copiar este ficheiro."
+          }
+        }
+      }
+    },
+    "Opens the separate floating tray": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the separate floating tray"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre o tabuleiro flutuante independente."
+          }
+        }
+      }
+    },
     "Opens this note for editing": {
       "extractionState": "manual",
       "localizations": {
@@ -17738,6 +17874,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vista rápida"
+          }
+        }
+      }
+    },
+    "Quick Look %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quick Look %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista rápida de %@"
           }
         }
       }
@@ -23599,6 +23752,23 @@
         }
       }
     },
+    "Today only": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today only"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só de hoje"
+          }
+        }
+      }
+    },
     "Today · %@": {
       "extractionState": "manual",
       "localizations": {
@@ -23917,6 +24087,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lixo"
+          }
+        }
+      }
+    },
+    "Tray": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tray"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabuleiro"
+          }
+        }
+      }
+    },
+    "Tray is separate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tray is separate"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O tabuleiro é separado"
           }
         }
       }
@@ -29787,6 +29991,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Os ficheiros falhados foram substituídos nos seus caminhos e não serão repetidos automaticamente. Prepare os ficheiros que pretende executar."
+          }
+        }
+      }
+    },
+    "File %@, %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File %@, %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficheiro %@, %@"
           }
         }
       }

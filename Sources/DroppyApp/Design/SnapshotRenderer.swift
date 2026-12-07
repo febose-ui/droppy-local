@@ -98,7 +98,9 @@ enum SnapshotRenderer {
         island.isExpanded = true
         // Clips renders from fixtures further down, so the live copy history never reaches a PNG.
 
-        for tab in NotchHUDView.Tab.allCases where tab != .clipboard {
+        // Files and Clips render from fixed entries further down, so neither
+        // page ever reads the owner's real copy history for a PNG.
+        for tab in NotchHUDView.Tab.allCases where tab != .clipboard && tab != .files {
             render(
                 NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: tab),
                 size: notchSize(),
@@ -361,6 +363,50 @@ enum SnapshotRenderer {
             size: clipsPageSize,
             to: url.appendingPathComponent("clips-page.png")
         )
+
+        // Today's Files in the real island shell, still at the compact panel
+        // width. Its history is a separate fixture service: empty and populated
+        // renders are deterministic and never touch the owner's copies.
+        let filesDomain = AppRuntime.review?.root.appendingPathComponent("DroppyApp.SnapshotFiles").path ?? "DroppyApp.SnapshotFiles"
+        let filesDefaults = UserDefaults(suiteName: filesDomain)!
+        filesDefaults.removePersistentDomain(forName: filesDomain)
+        defer { filesDefaults.removePersistentDomain(forName: filesDomain) }
+        let emptyFiles = ClipboardService(startMonitoring: false, defaults: filesDefaults)
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .files, filesClipboard: emptyFiles),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-files.png")
+        )
+        let populatedFiles = ClipboardService(startMonitoring: false, defaults: filesDefaults)
+        let filesFixtureFolder = addFilesFixtures(to: populatedFiles)
+        defer { try? FileManager.default.removeItem(at: filesFixtureFolder) }
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .files, filesClipboard: populatedFiles),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-files-populated.png")
+        )
+        IslandFilesView.previewSelectedID = IslandFilesView.todaysFiles(from: populatedFiles.items).first?.id
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .files, filesClipboard: populatedFiles),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-files-selected.png")
+        )
+        IslandFilesView.previewSelectedID = nil
+        if AppRuntime.isIsolated {
+            let language = UserDefaults.droppy.string(forKey: SettingsKey.language)
+            L10n.applyOverride("pt-PT")
+            render(
+                NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .files, filesClipboard: emptyFiles),
+                size: notchSize(),
+                to: url.appendingPathComponent("notch-files-empty-pt.png")
+            )
+            render(
+                NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .files, filesClipboard: populatedFiles),
+                size: notchSize(),
+                to: url.appendingPathComponent("notch-files-populated-pt.png")
+            )
+            L10n.applyOverride(language)
+        }
 
         render(
             ScreenshotHUDView()
@@ -759,6 +805,40 @@ enum SnapshotRenderer {
             type: .all, text: "Physics Chapter 4: electric potential and capacitance",
             detail: "Copied text", date: ago(2), isPinned: true
         ))
+    }
+
+    /// Synthetic today's-files rows: several types, one very long pt-PT name,
+    /// plus yesterday/non-file entries that the page must leave out. The files
+    /// themselves are disposable zero-byte fixtures, never user data.
+    @discardableResult
+    private static func addFilesFixtures(to clipboard: ClipboardService) -> URL {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("DroppyFilesSnapshot-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let now = Date()
+        let startOfToday = Calendar.current.startOfDay(for: now)
+        // Never slip into yesterday near midnight: the populated render must be
+        // populated at whatever hour the snapshot is taken.
+        func ago(_ minutes: Double) -> Date { max(now.addingTimeInterval(-minutes * 60), startOfToday) }
+        func fixture(_ name: String) -> String {
+            let file = folder.appendingPathComponent(name)
+            if !FileManager.default.fileExists(atPath: file.path) {
+                FileManager.default.createFile(atPath: file.path, contents: Data())
+            }
+            return file.path
+        }
+        let rows: [(String, Date)] = [
+            ("orçamento-dezembro.xlsx", ago(190)),
+            ("Apontamentos de Matemática 9709 — diferenciação implícita e taxas de variação.pdf", ago(74)),
+            ("Relatório final de Geografia — erosão costeira, gestão do litoral e proteção das praias.pdf", ago(38)),
+            ("roteiro-estudo.txt", ago(12)),
+        ]
+        for (name, date) in rows {
+            clipboard.addItem(ClipboardItem(type: .files, text: fixture(name), detail: "Added file", date: date))
+        }
+        clipboard.addItem(ClipboardItem(type: .files, text: fixture("ontem.pdf"), detail: "Added file", date: startOfToday.addingTimeInterval(-1)))
+        clipboard.addItem(ClipboardItem(type: .all, text: "Isto é texto, não um ficheiro", detail: "Copied text", date: ago(4)))
+        return folder
     }
 
     /// `DROPPY_SNAPSHOT_WALLPAPER=<image>` lays a desktop under every render so

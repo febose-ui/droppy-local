@@ -85,6 +85,9 @@ struct NotchHUDView: View {
     @ObservedObject private var hub = AgentHub.shared
     @ObservedObject private var agentMonitor = AgentMonitor.shared
     let onExpand: (Bool) -> Void
+    /// Files page history source. The running app uses the shared store; snapshot
+    /// review injects fixtures so a render never reads the owner's copies.
+    let filesClipboard: ClipboardService?
     var onContentHeight: ((CGFloat) -> Void)?
     var onPreferredWidth: ((CGFloat) -> Void)?
     @State private var tab: Tab = .agents
@@ -94,11 +97,12 @@ struct NotchHUDView: View {
     @State private var lastCalendarRefresh = Date.distantPast
     @State private var prewarmingExpanded = false
 
-    init(store: DroppyStore, island: IslandState, screenModel: IslandScreenModel, onExpand: @escaping (Bool) -> Void, initialTab: Tab = .today, initialClipboard: Bool = false, onContentHeight: ((CGFloat) -> Void)? = nil, onPreferredWidth: ((CGFloat) -> Void)? = nil) {
+    init(store: DroppyStore, island: IslandState, screenModel: IslandScreenModel, onExpand: @escaping (Bool) -> Void, initialTab: Tab = .today, initialClipboard: Bool = false, filesClipboard: ClipboardService? = nil, onContentHeight: ((CGFloat) -> Void)? = nil, onPreferredWidth: ((CGFloat) -> Void)? = nil) {
         self.store = store
         self.island = island
         self.screenModel = screenModel
         self.onExpand = onExpand
+        self.filesClipboard = filesClipboard
         self.onContentHeight = onContentHeight
         self.onPreferredWidth = onPreferredWidth
         if initialClipboard {
@@ -339,7 +343,7 @@ struct NotchHUDView: View {
         case .notes:
             IslandNotesView(store: store, island: island)
         case .files:
-            IslandFilesView(clipboard: .shared, island: island)
+            IslandFilesView(clipboard: filesClipboard ?? .shared, island: island)
         case .clipboard:
             IslandClipboardView(clipboard: .shared, island: island, saveToNotes: { clip in
                 guard let draft = NoteCapture.draft(clip: clip) else { return }
