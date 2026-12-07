@@ -45,6 +45,9 @@ MainActor.assumeIsolated {
     AppRuntime.prepareReview()
     // Opt-in, isolated reviews only; exits here if isolation isn't certain.
     ReviewTrayRoute.preflightOrExit()
+    if QuickActionDropReview.runIfRequested() {
+        exit(0)
+    }
     if SnapshotRenderer.runIfRequested() {
         exit(0)
     }
