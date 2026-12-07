@@ -537,8 +537,9 @@ final class DropRecipeRecentSearchTests: XCTestCase {
             ShelfTrayStore(defaults: defaults, key: BasketSlots.storeKey(forSlot: $0),
                            copiesFolderName: BasketSlots.copiesFolderName(forSlot: $0))
         }
-        func token(_ report: DropRecipeItemReport) -> DropRecipeRecentOutputSelection {
-            DropRecipeRecentOutputSelection(batch: record, report: report, archiveRevision: history.archiveRevision)
+        let archiveRevision = history.archiveRevision
+        @Sendable func token(_ report: DropRecipeItemReport) -> DropRecipeRecentOutputSelection {
+            DropRecipeRecentOutputSelection(batch: record, report: report, archiveRevision: archiveRevision)
         }
 
         let topology = BasketSlotTopology.current(defaults: defaults)
@@ -1483,9 +1484,8 @@ final class DropRecipeRecentSearchTests: XCTestCase {
         XCTAssertEqual(store.items.count, 500)
 
         var beats: [Date] = []
-        var stop = false
         let heartbeat = Task { @MainActor in
-            while !stop {
+            while !Task.isCancelled {
                 beats.append(Date())
                 try? await Task.sleep(nanoseconds: 1_000_000)
             }
@@ -1493,7 +1493,7 @@ final class DropRecipeRecentSearchTests: XCTestCase {
         let start = Date()
         await store.refreshParkedEvidence()
         let elapsedMs = Date().timeIntervalSince(start) * 1000
-        stop = true
+        heartbeat.cancel()
         _ = await heartbeat.value
         var gapMs = 0.0
         for pair in zip(beats, beats.dropFirst()) {

@@ -45,9 +45,8 @@ final class DropRecipeFileTrayScaleTests: XCTestCase {
         let session = DropRecipeSession(store: store, historyStore: history)
 
         var beats: [Date] = []
-        var stop = false
         let heartbeat = Task { @MainActor in
-            while !stop {
+            while !Task.isCancelled {
                 beats.append(Date())
                 try? await Task.sleep(nanoseconds: 1_000_000)
             }
@@ -55,7 +54,7 @@ final class DropRecipeFileTrayScaleTests: XCTestCase {
         let stageStart = Date()
         let outcome = await session.reviewFileTrayItems(clipboard: clipboard, expectedItems: items, recipe: recipe)
         let stageElapsed = Date().timeIntervalSince(stageStart)
-        stop = true
+        heartbeat.cancel()
         _ = await heartbeat.value
         guard case .staged(let plan) = outcome, let batch = session.stagedBatch else {
             return XCTFail("500-file exact selection did not stage: \(outcome)")
@@ -140,9 +139,8 @@ final class DropRecipeFileTrayScaleTests: XCTestCase {
         }
         XCTAssertTrue(selections.allSatisfy { $0.signet != nil })
         beats.removeAll()
-        stop = false
         let basketHeartbeat = Task { @MainActor in
-            while !stop {
+            while !Task.isCancelled {
                 beats.append(Date())
                 try? await Task.sleep(nanoseconds: 1_000_000)
             }
@@ -154,7 +152,7 @@ final class DropRecipeFileTrayScaleTests: XCTestCase {
             defaults: basketDefaults, stores: basketStores
         )
         let basketElapsed = Date().timeIntervalSince(basketStart)
-        stop = true
+        basketHeartbeat.cancel()
         _ = await basketHeartbeat.value
         XCTAssertEqual(basketResult.addedCount, DropRecipeHistoryStore.maxReportsPerBatch)
         XCTAssertEqual(basketStores[0].items.count, DropRecipeHistoryStore.maxReportsPerBatch)
@@ -208,9 +206,8 @@ final class DropRecipeFileTrayScaleTests: XCTestCase {
         let recipeStore = DropRecipeStore(defaults: defaults)
         let recipe = recipeStore.create(name: "Render scale", destinationPath: root.path)
         var beats: [Date] = []
-        var stop = false
         let heartbeat = Task { @MainActor in
-            while !stop {
+            while !Task.isCancelled {
                 beats.append(Date())
                 try? await Task.sleep(nanoseconds: 1_000_000)
             }
@@ -224,7 +221,7 @@ final class DropRecipeFileTrayScaleTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
         let elapsed = Date().timeIntervalSince(start)
-        stop = true
+        heartbeat.cancel()
         _ = await heartbeat.value
         XCTAssertEqual(IslandFilesView.todaysFiles(from: clipboard.items).count, DropRecipeHistoryStore.maxReportsPerBatch)
         print(String(format: "DROP_FILES_RENDER machine=%@ rows=500 initial_ms=%.2f heartbeat_max_gap_ms=%.2f beats=%d",

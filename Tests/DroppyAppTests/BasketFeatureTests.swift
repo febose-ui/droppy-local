@@ -790,9 +790,8 @@ final class BasketFeatureTests: XCTestCase {
         let history = DropRecipeHistoryStore(fileURL: root.appendingPathComponent("history.json"))
         let session = DropRecipeSession(store: recipes, historyStore: history, revealOutputs: { _ in })
         var beats: [Date] = []
-        var stop = false
         let heartbeat = Task { @MainActor in
-            while !stop {
+            while !Task.isCancelled {
                 beats.append(Date())
                 try? await Task.sleep(nanoseconds: 1_000_000)
             }
@@ -800,7 +799,7 @@ final class BasketFeatureTests: XCTestCase {
         let started = Date()
         let outcome = await session.reviewBasketItems(store: basket, expectedItems: basket.items, topology: BasketSlotTopology.current(defaults: defaults), recipe: recipe)
         let elapsed = Date().timeIntervalSince(started)
-        stop = true
+        heartbeat.cancel()
         _ = await heartbeat.value
         guard case .staged(let largePlan) = outcome else { return XCTFail("large Basket did not stage: \(outcome)") }
         XCTAssertEqual(largePlan.items.count, 2000, "large explicit review must not truncate silently")

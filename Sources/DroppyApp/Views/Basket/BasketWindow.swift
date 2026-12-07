@@ -724,8 +724,21 @@ private struct BasketContent: View {
     private var reviewInRecipesControl: some View {
         VStack(alignment: .leading, spacing: 3) {
             Menu {
-                ForEach(model.recipeStore?.recipes ?? []) { recipe in
-                    Button(recipe.name) { chosenRecipe = recipe }
+                let recipes = model.recipeStore?.recipes ?? []
+                if recipes.isEmpty {
+                    Button(L10n.s("No saved recipes yet")) {}
+                        .disabled(true)
+                } else {
+                    ForEach(recipes) { recipe in
+                        Button {
+                            chosenRecipe = recipe
+                        } label: {
+                            HStack {
+                                Text(recipe.name)
+                                if chosenRecipe?.id == recipe.id { Image(systemName: "checkmark") }
+                            }
+                        }
+                    }
                 }
             } label: {
                 HStack(spacing: 4) {
@@ -844,7 +857,7 @@ private struct BasketContent: View {
                 .foregroundStyle(.white.opacity(0.55))
             Spacer()
             trayAction("checkmark.shield", checkingEvidence ? L10n.s("Checking…") : L10n.s("Check selected files")) { checkSelected() }
-                .disabled(actionBusy || checkingEvidence)
+                .disabled(actionBusy || checkingEvidence || !selectedItems.contains(where: { $0.outputSignet != nil }))
             trayAction("link", L10n.f("Copy local link · %@ · %@ · ⇧⌘S", LocalShareLink.limitsSummary, LocalShareLink.expirySummary)) { perform(.share) }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
                 .disabled(actionBusy || selectionHasMissing)

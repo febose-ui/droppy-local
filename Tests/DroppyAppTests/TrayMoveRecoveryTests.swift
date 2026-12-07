@@ -550,8 +550,10 @@ final class TrayMoveRecoveryTests: XCTestCase {
             calls += 1
             let picker = NSSharingServicePicker(items: [url])
             picker.delegate = probe
-            let close = Timer(timeInterval: 1.0, repeats: false) { _ in picker.close() }
-            RunLoop.main.add(close, forMode: .common)
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1))
+                picker.close()
+            }
             picker.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
         }
         RunLoop.main.run(until: Date().addingTimeInterval(2))
