@@ -11530,6 +11530,23 @@
         }
       }
     },
+    "Enter Full Screen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter Full Screen"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrar no ecrã completo"
+          }
+        }
+      }
+    },
     "Enter a note name.": {
       "extractionState": "manual",
       "localizations": {
@@ -11829,6 +11846,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Discos externos"
+          }
+        }
+      }
+    },
+    "Exit Full Screen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exit Full Screen"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sair do ecrã completo"
           }
         }
       }

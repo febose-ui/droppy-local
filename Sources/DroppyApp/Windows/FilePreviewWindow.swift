@@ -6,12 +6,22 @@ import QuickLookUI
 @MainActor
 final class FilePreviewWindow: NSObject, NSWindowDelegate {
     static let shared = FilePreviewWindow()
-    private var window: NSWindow?
+    private(set) var window: NSWindow?
     private var preview: QLPreviewView?
+    private var fullScreenButton: NSButton?
+    private var elevatedForFullScreen = false
 
     enum Failure: LocalizedError {
         case unavailable
         var errorDescription: String? { "This file is no longer available. Check its location in Finder." }
+    }
+
+    nonisolated static func preferredWindowStyle() -> NSWindow.StyleMask {
+        [.titled, .closable, .miniaturizable, .resizable]
+    }
+
+    nonisolated static func windowCollectionBehavior(isolated: Bool) -> NSWindow.CollectionBehavior {
+        isolated ? [.ignoresCycle] : [.fullScreenPrimary]
     }
 
     nonisolated static func validatedURL(_ url: URL) throws -> URL {
@@ -27,13 +37,20 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
             let file = try Self.validatedURL(url)
             if window == nil {
                 let frame = NSRect(x: 0, y: 0, width: 720, height: 520)
-                let style: NSWindow.StyleMask = [.titled, .closable, .resizable]
+                let style = Self.preferredWindowStyle()
                 // An isolated review must not put a window in front of the
                 // owner: the same window and preview, ordered in far off
                 // screen without activating the app.
-                let window = AppRuntime.isIsolated
-                    ? OffscreenReviewWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
-                    : NSWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
+                let window: NSWindow
+                if AppRuntime.isIsolated {
+                    window = OffscreenReviewWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
+                } else {
+                    let host = PreviewHostWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
+                    host.prepareFullScreen = { [weak self] in self?.elevateActivationPolicyForFullScreen() }
+                    window = host
+                }
+                window.collectionBehavior = Self.windowCollectionBehavior(isolated: AppRuntime.isIsolated)
+                window.minSize = NSSize(width: 420, height: 320)
                 window.isReleasedWhenClosed = false
                 window.delegate = self
                 if AppRuntime.isIsolated {
@@ -42,6 +59,7 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
                     window.setFrameOrigin(OffscreenReviewWindow.origin)
                 } else {
                     window.center()
+                    installFullScreenAccessory(on: window)
                 }
                 let preview = QLPreviewView(frame: frame, style: .normal)!
                 preview.autostarts = false
@@ -63,6 +81,72 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
         }
     }
 
+    @objc private func toggleFullScreenClicked(_ sender: Any?) {
+        window?.toggleFullScreen(sender)
+    }
+
+    private func installFullScreenAccessory(on window: NSWindow) {
+        let enterTitle = L10n.s("Enter Full Screen")
+        let button = NSButton(
+            image: NSImage(systemSymbolName: "arrow.up.left.and.arrow.down.right", accessibilityDescription: enterTitle) ?? NSImage(),
+            target: self,
+            action: #selector(toggleFullScreenClicked(_:))
+        )
+        button.bezelStyle = .accessoryBarAction
+        button.isBordered = false
+        button.toolTip = "\(enterTitle) (⌃⌘F)"
+        button.frame = NSRect(x: 0, y: 0, width: 28, height: 22)
+        let accessory = NSTitlebarAccessoryViewController()
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 34, height: 24))
+        button.frame.origin = NSPoint(x: 2, y: 1)
+        container.addSubview(button)
+        accessory.view = container
+        accessory.layoutAttribute = .trailing
+        window.addTitlebarAccessoryViewController(accessory)
+        fullScreenButton = button
+    }
+
+    private func updateFullScreenButton(isFullScreen: Bool) {
+        let symbol = isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+        let title = L10n.s(isFullScreen ? "Exit Full Screen" : "Enter Full Screen")
+        fullScreenButton?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+        fullScreenButton?.toolTip = "\(title) (⌃⌘F)"
+    }
+
+    /// Accessory apps cannot enter macOS Space full screen while `.accessory`,
+    /// so temporarily promote to `.regular` only while this preview is fullscreen.
+    private func elevateActivationPolicyForFullScreen() {
+        guard !AppRuntime.isIsolated,
+              ReviewTrayRoute.active == nil,
+              NSApp.activationPolicy() != .regular else { return }
+        elevatedForFullScreen = true
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func restoreActivationPolicyIfNeeded() {
+        guard elevatedForFullScreen else { return }
+        elevatedForFullScreen = false
+        guard !AppRuntime.isIsolated, ReviewTrayRoute.active == nil else { return }
+        let showDock = SettingsKey.bool(SettingsKey.dockIcon, default: AppVisibilityGuard.dockIconVisibleByDefault)
+        NSApp.setActivationPolicy(showDock ? .regular : .accessory)
+    }
+
+    func windowWillEnterFullScreen(_ notification: Notification) {
+        elevateActivationPolicyForFullScreen()
+        updateFullScreenButton(isFullScreen: true)
+    }
+
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) {
+        updateFullScreenButton(isFullScreen: false)
+        restoreActivationPolicyIfNeeded()
+    }
+
+    func windowDidExitFullScreen(_ notification: Notification) {
+        updateFullScreenButton(isFullScreen: false)
+        restoreActivationPolicyIfNeeded()
+    }
+
     /// Isolated reviews only: what the preview window is showing, and a
     /// picture of it, for `ReviewTrayRoute`.
     func reviewState() -> [String: Any]? {
@@ -82,11 +166,34 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        restoreActivationPolicyIfNeeded()
+        fullScreenButton = nil
         preview?.previewItem = nil
         preview?.close()
         window?.contentView = nil
         preview = nil
         window = nil
+    }
+}
+
+private final class PreviewHostWindow: NSWindow {
+    var prepareFullScreen: (() -> Void)?
+
+    override func toggleFullScreen(_ sender: Any?) {
+        if !styleMask.contains(.fullScreen) {
+            prepareFullScreen?()
+        }
+        super.toggleFullScreen(sender)
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if flags == [.command, .control],
+           event.charactersIgnoringModifiers?.lowercased() == "f" {
+            toggleFullScreen(nil)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
     }
 }
 

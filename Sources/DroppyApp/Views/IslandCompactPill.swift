@@ -450,21 +450,6 @@ struct HugWidth: Layout {
     }
 }
 
-/// Up to four orbs, one per session that is running or waiting, coloured by state.
-struct AgentPillOrbs: View {
-    let sessions: [AgentSession]
-
-    var body: some View {
-        let live = sessions.filter(\.isWorking).prefix(4)
-        HStack(spacing: -2) {
-            ForEach(Array(live)) { _ in
-                AgentOrb(state: .running, size: 5)
-                    .frame(width: 10, height: 10)
-            }
-        }
-    }
-}
-
 /// The right-hand side of a Live Activity on the closed notch.
 struct LiveActivityDetail: View {
     let activity: LiveActivityCenter.Activity

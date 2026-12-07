@@ -488,7 +488,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSMenuItem(title: L10n.s("Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v"),
             NSMenuItem(title: L10n.s("Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"),
         ])
-        submenu(L10n.s("View"), [NSMenuItem(title: L10n.s("Toggle Sidebar"), action: #selector(NSSplitViewController.toggleSidebar(_:)), keyEquivalent: "s")])
+        let fullScreen = NSMenuItem(title: L10n.s("Enter Full Screen"), action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        fullScreen.keyEquivalentModifierMask = [.command, .control]
+        submenu(L10n.s("View"), [
+            NSMenuItem(title: L10n.s("Toggle Sidebar"), action: #selector(NSSplitViewController.toggleSidebar(_:)), keyEquivalent: "s"),
+            fullScreen,
+        ])
         submenu(L10n.s("Window"), [NSMenuItem(title: L10n.s("Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"), NSMenuItem(title: L10n.s("Zoom"), action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")])
         submenu(L10n.s("Help"), HelpMenuPlan.makeItems(target: self))
         NSApp.mainMenu = main

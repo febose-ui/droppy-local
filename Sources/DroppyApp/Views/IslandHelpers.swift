@@ -122,17 +122,6 @@ struct IslandClock: View {
     }
 }
 
-struct IslandDate: View {
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
-            Text(context.date.formatted(.dateTime.weekday(.abbreviated).day()))
-                .font(DroppyUI.font(9.5, .semibold))
-                .foregroundStyle(.white.opacity(0.86))
-                .lineLimit(1)
-        }
-    }
-}
-
 struct NotchContentHeightKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {

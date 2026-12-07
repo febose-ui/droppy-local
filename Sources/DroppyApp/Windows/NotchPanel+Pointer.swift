@@ -166,7 +166,8 @@ extension NotchPanel {
     /// `NSMouseInRect` also excludes a rect's bottom and right edges, so
     /// screen picks use this too. Pure, so any actor can call it.
     nonisolated static func pointerHolds(_ mouse: NSPoint, frame: NSRect, margin: CGFloat = leaveMargin) -> Bool {
-        let area = frame.insetBy(dx: -margin, dy: -margin)
+        let area = frame.standardized.insetBy(dx: -margin, dy: -margin)
+        guard !area.isNull else { return false }
         return mouse.x >= area.minX && mouse.x <= area.maxX && mouse.y >= area.minY && mouse.y <= area.maxY
     }
 

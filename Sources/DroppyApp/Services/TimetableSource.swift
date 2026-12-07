@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Reads the school timetable that StudyEnhanced keeps in its local WebKit
 /// storage. Read-only: Droppy never writes to another app's data.
@@ -22,6 +23,19 @@ actor TimetableSource {
     /// it with the value it last published, so a fresh read is never held back
     /// by that throttle.
     private(set) var generation = 0
+    private static let dateTimeFormatterLock: OSAllocatedUnfairLock<DateFormatter> = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        return OSAllocatedUnfairLock(initialState: formatter)
+    }()
+
+    private static func parseLocalDateTime(_ stamp: String) -> Date? {
+        dateTimeFormatterLock.withLock { formatter in
+            if formatter.timeZone != .current { formatter.timeZone = .current }
+            return formatter.date(from: stamp)
+        }
+    }
 
     /// Injected `storagePaths` (tests) read no Canvas cache unless one is given,
     /// so a test never picks up the owner's real homework.
@@ -129,24 +143,28 @@ actor TimetableSource {
             return
         }
 
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = .current
-        formatter.dateFormat = "yyyy-MM-dd HH:mm"
-
         var loaded: [CalendarEntry] = []
+        loaded.reserveCapacity(parsed.count)
         // Two identical id-less slots would derive the same id; number repeats
         // in store order so each stays unique and stable across reads.
         var derivedCounts: [String: Int] = [:]
+        var dateCache: [String: Date] = [:]
+        func localDate(_ date: String, _ time: String) -> Date? {
+            let key = "\(date) \(time)"
+            if let hit = dateCache[key] { return hit }
+            guard let parsedDate = Self.parseLocalDateTime(key) else { return nil }
+            dateCache[key] = parsedDate
+            return parsedDate
+        }
         for item in parsed {
             guard let date = item["date"] as? String,
                   let startTime = item["startTime"] as? String,
                   let category = item["category"] as? String,
                   includedCategories.contains(category) else { continue }
-            guard let start = formatter.date(from: "\(date) \(startTime)") else { continue }
+            guard let start = localDate(date, startTime) else { continue }
 
             let endTime = item["endTime"] as? String ?? startTime
-            let end = formatter.date(from: "\(date) \(endTime)") ?? start.addingTimeInterval(3600)
+            let end = localDate(date, endTime) ?? start.addingTimeInterval(3600)
             let title = (item["title"] as? String ?? "Untitled").trimmingCharacters(in: .whitespacesAndNewlines)
             let location = (item["location"] as? String)?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
