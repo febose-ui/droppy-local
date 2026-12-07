@@ -790,6 +790,124 @@ final class DropRecipeRecentSearchTests: XCTestCase {
         }
     }
 
+
+    func testExactRecentBasketReviewSelectsOnlyExactBatchWithoutCopyingOrFallback() async throws {
+        let root = try makeFolder()
+        let outA = root.appendingPathComponent("OutA", isDirectory: true)
+        let outB = root.appendingPathComponent("OutB", isDirectory: true)
+        try FileManager.default.createDirectory(at: outA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outB, withIntermediateDirectories: true)
+        let sameA = outA.appendingPathComponent("shared-web.jpg")
+        let sameB = outB.appendingPathComponent("shared-web.jpg")
+        let foreignOut = root.appendingPathComponent("foreign-web.jpg")
+        try writeImage(to: sameA, width: 30, height: 30, color: .systemBlue)
+        try writeImage(to: sameB, width: 30, height: 30, color: .systemGreen)
+        try writeImage(to: foreignOut, width: 30, height: 30, color: .systemOrange)
+        let recipe = makeRecipe(destination: outA)
+        let a = report("a.png", output: sameA, status: .succeeded(outputURL: sameA, width: 30, height: 30))
+        let b = report("b.png", output: sameB, status: .succeeded(outputURL: sameB, width: 30, height: 30))
+        let legacy = DropRecipeItemReport(id: UUID(), sourceURL: root.appendingPathComponent("legacy.png"),
+                                          sourceName: "legacy.png", sourceIdentity: nil, outputIdentity: nil,
+                                          status: .succeeded(outputURL: foreignOut, width: 30, height: 30))
+        let failed = report("failed.png", status: .failed(reason: "write failed"))
+        let target = batch(recipe: recipe, reports: [a, legacy, b, failed])
+        let foreignReport = report("foreign.png", output: foreignOut, status: .succeeded(outputURL: foreignOut, width: 30, height: 30))
+        let foreign = batch(recipe: recipe, reports: [foreignReport])
+        let revision = 7
+
+        let exact = DropRecipeRecentSearchView.basketReviewSelections(for: target.id, in: [target, foreign], archiveRevision: revision)
+        XCTAssertEqual(exact.map(\.reportID), [a.id, b.id],
+                       "same-basename unrelated outputs remain distinct and in exact batch row order")
+        XCTAssertEqual(exact.map(\.batchID), [target.id, target.id])
+        XCTAssertFalse(exact.contains { $0.reportID == legacy.id }, "legacy rows without durable output identity are not offered")
+        XCTAssertFalse(exact.contains { $0.reportID == failed.id })
+        XCTAssertEqual(DropRecipeRecentOutputSelection.resolve(exact[0], in: [target, foreign])?.report.outputIdentity,
+                       FileIdentity.current(for: sameA))
+        XCTAssertEqual(DropRecipeRecentOutputSelection.resolve(exact[1], in: [target, foreign])?.report.outputIdentity,
+                       FileIdentity.current(for: sameB))
+        XCTAssertTrue(DropRecipeRecentSearchView.basketReviewSelections(for: foreign.id, in: [target], archiveRevision: revision).isEmpty,
+                      "a batch outside the selected scope produces no fallback row")
+        XCTAssertTrue(DropRecipeRecentSearchView.basketReviewSelections(for: UUID(), in: [target, foreign], archiveRevision: revision).isEmpty,
+                      "an absent batch never resolves to a different row")
+        XCTAssertEqual((0..<BasketSlots.maximum).flatMap { BasketDelivery.persistedItems(slot: $0, in: TestDefaults.make().defaults) }.count, 0,
+                       "constructing review tokens copies nothing into Basket")
+    }
+
+    func testExactRecentBasketReviewCapturesEnglishAndPortugueseOffscreen() async throws {
+        guard let shotDir = ProcessInfo.processInfo.environment["DROPPY_BASKET_REVIEW_SHOT_DIR"] else {
+            throw XCTSkip("set DROPPY_BASKET_REVIEW_SHOT_DIR for visual evidence")
+        }
+        let root = try makeFolder()
+        let outA = root.appendingPathComponent("OutA", isDirectory: true)
+        let outB = root.appendingPathComponent("OutB", isDirectory: true)
+        try FileManager.default.createDirectory(at: outA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outB, withIntermediateDirectories: true)
+        let sameA = outA.appendingPathComponent("shared-web.jpg")
+        let sameB = outB.appendingPathComponent("shared-web.jpg")
+        try writeImage(to: sameA, width: 32, height: 32, color: .systemBlue)
+        try writeImage(to: sameB, width: 32, height: 32, color: .systemGreen)
+        let recipe = makeRecipe(destination: outA)
+        let a = report("a.png", output: sameA, status: .succeeded(outputURL: sameA, width: 32, height: 32))
+        let b = report("b.png", output: sameB, status: .succeeded(outputURL: sameB, width: 32, height: 32))
+        let record = batch(recipe: recipe, reports: [a, b])
+        let historyFile = root.appendingPathComponent("recent-batches.v1.json")
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(DropRecipeHistoryStorage.Envelope(schemaVersion: 1, batches: [record])).write(to: historyFile, options: .atomic)
+        let defaults = TestDefaults.make().defaults
+        let recipeStore = DropRecipeStore(defaults: defaults)
+        let history = DropRecipeHistoryStore(fileURL: historyFile)
+        let session = DropRecipeSession(store: recipeStore, historyStore: history, revealOutputs: { _ in })
+        await session.ensureDraftLoaded()
+        await history.ensureLoaded()
+
+        let selections = DropRecipeRecentSearchView.basketReviewSelections(
+            for: record.id, in: history.batches, archiveRevision: history.archiveRevision
+        )
+        XCTAssertEqual(selections.count, 2)
+        // The card capture proves the entry point; the review capture is the
+        // exact state that entry point stages. Constructing the state directly
+        // avoids treating an offscreen SwiftUI lifecycle callback as physical
+        // keyboard or click evidence.
+        func makeCardView() -> DropRecipesQuickView {
+            DropRecipesQuickView(store: recipeStore, session: session, historyStore: history,
+                                 initialTab: .recent, initialExpandedBatchID: record.id,
+                                 onOpenSettings: {})
+        }
+        func makeReviewView() -> DropRecipesQuickView {
+            DropRecipesQuickView(store: recipeStore, session: session, historyStore: history,
+                                 initialTab: .recent, initialSearchOpen: true,
+                                 initialSelectedOutputs: selections,
+                                 initialExpandedBatchID: record.id, onOpenSettings: {})
+        }
+        let dir = URL(fileURLWithPath: shotDir, isDirectory: true)
+        L10n.applyOverride("en")
+        let (cardWindowEN, cardHostEN) = hostOffscreen(makeCardView(), size: CGSize(width: 420, height: 520))
+        try await settle(cardHostEN, in: cardWindowEN)
+        try capture(hosting: cardHostEN, to: dir.appendingPathComponent("exact-recent-basket-action-en.png"))
+        cardWindowEN.close()
+        let (enWindow, enHost) = hostOffscreen(makeReviewView(), size: CGSize(width: 420, height: 520))
+        try await settle(enHost, in: enWindow)
+        try capture(hosting: enHost, to: dir.appendingPathComponent("exact-recent-basket-review-en.png"))
+        enWindow.close()
+        L10n.applyOverride("pt-PT")
+        let (cardWindowPT, cardHostPT) = hostOffscreen(makeCardView(), size: CGSize(width: 420, height: 520))
+        try await settle(cardHostPT, in: cardWindowPT)
+        try capture(hosting: cardHostPT, to: dir.appendingPathComponent("exact-recent-basket-action-pt.png"))
+        cardWindowPT.close()
+        let (ptWindow, ptHost) = hostOffscreen(makeReviewView(), size: CGSize(width: 420, height: 520))
+        try await settle(ptHost, in: ptWindow)
+        try capture(hosting: ptHost, to: dir.appendingPathComponent("exact-recent-basket-review-pt.png"))
+        ptWindow.close()
+        L10n.applyOverride(nil)
+        let enLabel = L10n.f("Select output %@ for Basket", "OutA/shared-web.jpg")
+        XCTAssertFalse(enLabel.isEmpty)
+        for name in ["exact-recent-basket-action-en.png", "exact-recent-basket-review-en.png", "exact-recent-basket-action-pt.png", "exact-recent-basket-review-pt.png"] {
+            let attributes = try FileManager.default.attributesOfItem(atPath: dir.appendingPathComponent(name).path)
+            XCTAssertGreaterThan(attributes[.size] as? Int ?? 0, 10_000, "\(name) should be a real rendered surface")
+        }
+    }
+
     func testSeparateProcessSearchSmokeRevalidatesAndDoesNotResurrectClearedResults() throws {
         let executable = try builtExecutable()
         let root = try makeFolder()
@@ -881,6 +999,221 @@ final class DropRecipeRecentSearchTests: XCTestCase {
 
     // MARK: - Fixture helpers
 
+    func testInPlaceOutputEditBetweenReviewAndApprovalIsNotCopied() async throws {
+        // Ordinary-editor workflow: two same-named exports in different
+        // folders, both reviewed, then one is rewritten IN PLACE (same
+        // volume+file number — no replacement) before the deliberate approval.
+        let root = try makeFolder()
+        let outA = root.appendingPathComponent("OutA", isDirectory: true)
+        let outB = root.appendingPathComponent("OutB", isDirectory: true)
+        try FileManager.default.createDirectory(at: outA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outB, withIntermediateDirectories: true)
+        let sharedA = outA.appendingPathComponent("shared-web.jpg")
+        let sharedB = outB.appendingPathComponent("shared-web.jpg")
+        try writeImage(to: sharedA, width: 30, height: 30, color: .systemBlue)
+        try writeImage(to: sharedB, width: 30, height: 30, color: .systemGreen)
+        let recipe = makeRecipe(destination: outA)
+        let reportA = report("a.png", output: sharedA, status: .succeeded(outputURL: sharedA, width: 30, height: 30))
+        let reportB = report("b.png", output: sharedB, status: .succeeded(outputURL: sharedB, width: 30, height: 30))
+        let target = batch(recipe: recipe, reports: [reportA, reportB])
+        let history = DropRecipeHistoryStore(fileURL: root.appendingPathComponent("recent-batches.v1.json"))
+        history.apply(.init(revision: 1, batches: [target], warningKey: nil))
+        let defaults = TestDefaults.make().defaults
+        let stores = (0..<BasketSlots.maximum).map {
+            ShelfTrayStore(defaults: defaults, key: BasketSlots.storeKey(forSlot: $0),
+                           copiesFolderName: BasketSlots.copiesFolderName(forSlot: $0))
+        }
+
+        // The exact-batch review path, as reached from Open in Recent → Review
+        // outputs for Basket: signets represent what the user reviewed.
+        let selections = DropRecipeRecentSearchView.basketReviewSelections(
+            for: target.id, in: [target], archiveRevision: history.archiveRevision
+        ).map { $0.withCapturedSignet() }
+        XCTAssertEqual(selections.count, 2)
+        XCTAssertNotNil(selections.first?.signet, "the review surface captures bounded content evidence")
+
+        // Rewrite B in place: open+truncate keeps the same file number, so a
+        // stable-identity-only check cannot tell the content changed.
+        let identityBefore = FileIdentity.current(for: sharedB)
+        let edited = try XCTUnwrap("edited-in-place-after-review".data(using: .utf8))
+        let handle = try FileHandle(forWritingTo: sharedB)
+        try handle.truncate(atOffset: 0)
+        try handle.write(contentsOf: edited)
+        try handle.close()
+        XCTAssertEqual(FileIdentity.current(for: sharedB), identityBefore,
+                       "the edit must not replace the filesystem object, or this test reproduces nothing")
+        let contentB = try Data(contentsOf: sharedB)
+
+        let result = await BasketDelivery.addVerifiedOutputs(
+            selections: selections, historyStore: history, defaults: defaults, stores: stores
+        )
+
+        XCTAssertEqual(result.addedCount, 1, "only the untouched output may park")
+        XCTAssertEqual(result.addedPaths, [sharedA.path])
+        XCTAssertEqual(result.changedCount, 1, "the in-place edit must surface as changed, not copy")
+        XCTAssertEqual(result.accountedCount, result.requestedCount)
+        XCTAssertFalse(stores.flatMap(\.items).contains { $0.path == sharedB.path },
+                       "altered content must never be authenticated by the approval")
+        XCTAssertEqual(try Data(contentsOf: sharedB), contentB,
+                       "publication must not mutate the edited file either")
+
+        // Re-reviewing after the edit captures the new content honestly: the
+        // user can then deliberately park the edited file in exactly one slot,
+        // and a repeated approval does not duplicate it.
+        let reviewAgain = DropRecipeRecentSearchView.basketReviewSelections(
+            for: target.id, in: [target], archiveRevision: history.archiveRevision
+        ).map { $0.withCapturedSignet() }
+        let second = await BasketDelivery.addVerifiedOutputs(
+            selections: reviewAgain, historyStore: history, defaults: defaults, stores: stores
+        )
+        XCTAssertEqual(second.addedCount, 1)
+        XCTAssertEqual(second.alreadyPresentCount, 1, "the unaffected file dedupes against the first approval")
+        XCTAssertEqual(stores.flatMap(\.items).filter { $0.path == sharedB.path }.count, 1)
+        let third = await BasketDelivery.addVerifiedOutputs(
+            selections: reviewAgain, historyStore: history, defaults: defaults, stores: stores
+        )
+        XCTAssertEqual(third.addedCount, 0, "a retried approval must not duplicate outputs")
+        XCTAssertEqual(third.alreadyPresentCount, 2)
+        XCTAssertEqual(stores.flatMap(\.items).count, 2)
+    }
+
+    func testNewlyReviewedRowWithFailedCaptureCannotFallBackToIdentityOnly() async throws {
+        // A row reviewed on the real surface whose capture fails transiently
+        // must never silently publish through the legacy identity-only path.
+        // chmod 000 keeps the exact same filesystem object at the path, so
+        // stable identity verification passes both before and after — only the
+        // missing review evidence can refuse the copy.
+        let root = try makeFolder()
+        let outA = root.appendingPathComponent("OutA", isDirectory: true)
+        try FileManager.default.createDirectory(at: outA, withIntermediateDirectories: true)
+        let sharedA = outA.appendingPathComponent("shared-web.jpg")
+        let sharedB = outA.appendingPathComponent("sibling-web.jpg")
+        try writeImage(to: sharedA, width: 30, height: 30, color: .systemBlue)
+        try writeImage(to: sharedB, width: 30, height: 30, color: .systemGreen)
+        let recipe = makeRecipe(destination: outA)
+        let reportA = report("a.png", output: sharedA, status: .succeeded(outputURL: sharedA, width: 30, height: 30))
+        let reportB = report("b.png", output: sharedB, status: .succeeded(outputURL: sharedB, width: 30, height: 30))
+        let target = batch(recipe: recipe, reports: [reportA, reportB])
+        let history = DropRecipeHistoryStore(fileURL: root.appendingPathComponent("recent-batches.v1.json"))
+        history.apply(.init(revision: 1, batches: [target], warningKey: nil))
+        let defaults = TestDefaults.make().defaults
+        let stores = (0..<BasketSlots.maximum).map {
+            ShelfTrayStore(defaults: defaults, key: BasketSlots.storeKey(forSlot: $0),
+                           copiesFolderName: BasketSlots.copiesFolderName(forSlot: $0))
+        }
+
+        // Review-surface tokens for both rows. Capture runs while A is
+        // transiently unreadable: same inode throughout, no replacement.
+        let identityA = FileIdentity.current(for: sharedA)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: sharedA.path)
+        let tokens = DropRecipeRecentSearchView.basketReviewSelections(
+            for: target.id, in: [target], archiveRevision: history.archiveRevision
+        ).map { $0.withCapturedSignet() }
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: sharedA.path)
+        XCTAssertEqual(FileIdentity.current(for: sharedA), identityA,
+                       "the transient failure must not replace the filesystem object")
+        XCTAssertNil(tokens[0].signet, "capture genuinely failed while unreadable")
+        XCTAssertNotNil(tokens[1].signet, "the unaffected mixed row still captured")
+
+        let result = await BasketDelivery.addVerifiedOutputs(
+            selections: tokens, historyStore: history, defaults: defaults, stores: stores
+        )
+        XCTAssertEqual(result.addedPaths, [sharedB.path],
+                       "honest partial success: the signed row parks, the evidence-less row does not")
+        XCTAssertFalse(stores.flatMap(\.items).contains { $0.path == sharedA.path },
+                       "a newly reviewed row without evidence must never fall back to identity-only copying")
+        XCTAssertEqual(result.changedCount, 1, "the evidence-less row is reported as needing a new review")
+        XCTAssertEqual(result.accountedCount, result.requestedCount)
+
+        // A fresh review re-captures honestly; the deliberate approval then
+        // parks A exactly once and dedupes B — no double copy, no lost row.
+        let reviewed = DropRecipeRecentSearchView.basketReviewSelections(
+            for: target.id, in: [target], archiveRevision: history.archiveRevision
+        ).map { $0.withCapturedSignet() }
+        XCTAssertNotNil(reviewed[0].signet)
+        let approved = await BasketDelivery.addVerifiedOutputs(
+            selections: reviewed, historyStore: history, defaults: defaults, stores: stores
+        )
+        XCTAssertEqual(approved.addedCount, 1)
+        XCTAssertEqual(approved.addedPaths, [sharedA.path])
+        XCTAssertEqual(approved.alreadyPresentCount, 1)
+        XCTAssertEqual(stores.flatMap(\.items).count, 2)
+    }
+
+    func testRapidConsecutiveReviewsCancelAndReopenKeepEvidenceHonest() async throws {
+        let root = try makeFolder()
+        let outA = root.appendingPathComponent("OutA", isDirectory: true)
+        try FileManager.default.createDirectory(at: outA, withIntermediateDirectories: true)
+        let output = outA.appendingPathComponent("rapid-web.jpg")
+        try writeImage(to: output, width: 30, height: 30, color: .systemBlue)
+        let recipe = makeRecipe(destination: outA)
+        let reportA = report("a.png", output: output, status: .succeeded(outputURL: output, width: 30, height: 30))
+        let target = batch(recipe: recipe, reports: [reportA])
+        let history = DropRecipeHistoryStore(fileURL: root.appendingPathComponent("recent-batches.v1.json"))
+        history.apply(.init(revision: 1, batches: [target], warningKey: nil))
+        let defaults = TestDefaults.make().defaults
+        let stores = (0..<BasketSlots.maximum).map {
+            ShelfTrayStore(defaults: defaults, key: BasketSlots.storeKey(forSlot: $0),
+                           copiesFolderName: BasketSlots.copiesFolderName(forSlot: $0))
+        }
+        func reviewTokens() -> [DropRecipeRecentOutputSelection] {
+            DropRecipeRecentSearchView.basketReviewSelections(
+                for: target.id, in: [target], archiveRevision: history.archiveRevision
+            ).map { $0.withCapturedSignet() }
+        }
+
+        // Two rapid consecutive reviews: the first capture finishes, then the
+        // file is edited in place and the second review supersedes the first
+        // (the exact removeAll+append replacement the review surface performs).
+        let firstRound = reviewTokens()
+        XCTAssertNotNil(firstRound[0].signet)
+        let handle = try FileHandle(forWritingTo: output)
+        try handle.truncate(atOffset: 0)
+        try handle.write(contentsOf: Data("second-review-content".utf8))
+        try handle.close()
+        let secondRound = reviewTokens()
+
+        // Stale first-round evidence must never authenticate the newer content…
+        let staleAttempt = await BasketDelivery.addVerifiedOutputs(
+            selections: firstRound, historyStore: history, defaults: defaults, stores: stores
+        )
+        XCTAssertEqual(staleAttempt.addedCount, 0)
+        XCTAssertEqual(staleAttempt.changedCount, 1)
+        XCTAssertTrue(stores.flatMap(\.items).isEmpty)
+
+        // …while the superseding review honestly parks what the user last saw.
+        let freshApproval = await BasketDelivery.addVerifiedOutputs(
+            selections: secondRound, historyStore: history, defaults: defaults, stores: stores
+        )
+        XCTAssertEqual(freshApproval.addedCount, 1)
+        XCTAssertEqual(stores.flatMap(\.items).filter { $0.path == output.path }.count, 1)
+
+        // Cancel path: capture cancelled or never landed leaves rows marked but
+        // unsigned. Even if an approval is somehow attempted, nothing copies.
+        let cancelledReview = DropRecipeRecentSearchView.basketReviewSelections(
+            for: target.id, in: [target], archiveRevision: history.archiveRevision
+        ).map { $0.requiringEvidence() }
+        XCTAssertNil(cancelledReview[0].signet)
+        XCTAssertTrue(cancelledReview[0].evidenceRequired)
+        let cancelledAttempt = await BasketDelivery.addVerifiedOutputs(
+            selections: cancelledReview, historyStore: history, defaults: defaults, stores: stores
+        )
+        XCTAssertEqual(cancelledAttempt.addedCount, 0, "cancelled capture must never produce a copy")
+        XCTAssertEqual(cancelledAttempt.changedCount, 1)
+        XCTAssertEqual(stores.flatMap(\.items).filter { $0.path == output.path }.count, 1,
+                       "only the one deliberate approval is parked")
+
+        // Clean reopen/approval: the review surface rebuilds tokens from the
+        // current archive, captures, and a retried approval dedupes — no copy.
+        let reopened = reviewTokens()
+        let retry = await BasketDelivery.addVerifiedOutputs(
+            selections: reopened, historyStore: history, defaults: defaults, stores: stores
+        )
+        XCTAssertEqual(retry.addedCount, 0)
+        XCTAssertEqual(retry.alreadyPresentCount, 1)
+        XCTAssertEqual(stores.flatMap(\.items).count, 1)
+    }
+
     private func makeFolder() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("DropRecipeRecentSearch-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -971,6 +1304,452 @@ final class DropRecipeRecentSearchTests: XCTestCase {
     private func readJSONDict(_ url: URL) throws -> [String: Any] {
         let data = try Data(contentsOf: url)
         return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    func testParkedReviewedOutputEditedInPlaceIsInvisibleToExistingGuards() async throws {
+        // Post-parking staleness reproduction: a reviewed output is approved
+        // and parked, THEN rewritten in place. The parked row keeps the same
+        // volume+file number, so every existing Basket guard still treats it
+        // as the reviewed file — this test is expected to FAIL until parked
+        // rows carry and consult bounded content evidence.
+        let root = try makeFolder()
+        let outA = root.appendingPathComponent("OutA", isDirectory: true)
+        try FileManager.default.createDirectory(at: outA, withIntermediateDirectories: true)
+        let sharedA = outA.appendingPathComponent("shared-web.jpg")
+        let sharedB = outA.appendingPathComponent("sibling-web.jpg")
+        try writeImage(to: sharedA, width: 30, height: 30, color: .systemBlue)
+        try writeImage(to: sharedB, width: 30, height: 30, color: .systemGreen)
+        let recipe = makeRecipe(destination: outA)
+        let reportA = report("a.png", output: sharedA, status: .succeeded(outputURL: sharedA, width: 30, height: 30))
+        let reportB = report("b.png", output: sharedB, status: .succeeded(outputURL: sharedB, width: 30, height: 30))
+        let target = batch(recipe: recipe, reports: [reportA, reportB])
+        let history = DropRecipeHistoryStore(fileURL: root.appendingPathComponent("recent-batches.v1.json"))
+        history.apply(.init(revision: 1, batches: [target], warningKey: nil))
+        let defaults = TestDefaults.make().defaults
+        let stores = (0..<BasketSlots.maximum).map {
+            ShelfTrayStore(defaults: defaults, key: BasketSlots.storeKey(forSlot: $0),
+                           copiesFolderName: BasketSlots.copiesFolderName(forSlot: $0))
+        }
+        let selections = DropRecipeRecentSearchView.basketReviewSelections(
+            for: target.id, in: [target], archiveRevision: history.archiveRevision
+        ).map { $0.withCapturedSignet() }
+        let result = await BasketDelivery.addVerifiedOutputs(
+            selections: selections, historyStore: history, defaults: defaults, stores: stores
+        )
+        XCTAssertEqual(result.addedCount, 2)
+        let parked = try XCTUnwrap(stores.flatMap(\.items).first { $0.path == sharedA.path })
+
+        // Edit the parked file in place AFTER parking — the review↔approval
+        // boundary cannot cover this; only parked evidence could.
+        let identityBefore = FileIdentity.current(for: sharedA)
+        let handle = try FileHandle(forWritingTo: sharedA)
+        try handle.truncate(atOffset: 0)
+        try handle.write(contentsOf: try XCTUnwrap("edited-after-parking".data(using: .utf8)))
+        try handle.close()
+        XCTAssertEqual(FileIdentity.current(for: sharedA), identityBefore)
+
+        // Existing guards see nothing wrong: identity matches, the row is not
+        // missing, and drag/share re-resolution happily returns the altered file.
+        XCTAssertFalse(parked.isMissing())
+        XCTAssertNotNil(TrayShare.verifiedURL(for: parked, in: stores[result.slot ?? 0]))
+
+        // The evidence evaluation must instead surface the row as changed.
+        let status = await ShelfTrayStore.evaluateParkedEvidence(for: parked)
+        XCTAssertEqual(status, .changed,
+                       "an in-place post-parking edit must be distinguishable from ready")
+        let sibling = try XCTUnwrap(stores.flatMap(\.items).first { $0.path == sharedB.path })
+        let siblingStatus = await ShelfTrayStore.evaluateParkedEvidence(for: sibling)
+        XCTAssertEqual(siblingStatus, .ready, "the untouched sibling stays ready")
+    }
+
+    func testParkedEvidenceSurvivesRestartAndReReviewUpdatesOnlyChosenRows() async throws {
+        let root = try makeFolder()
+        let outA = root.appendingPathComponent("OutA", isDirectory: true)
+        try FileManager.default.createDirectory(at: outA, withIntermediateDirectories: true)
+        let fileA = outA.appendingPathComponent("same-web.jpg")
+        let fileB = outA.appendingPathComponent("same-web-2.jpg")
+        try writeImage(to: fileA, width: 30, height: 30, color: .systemBlue)
+        try writeImage(to: fileB, width: 30, height: 30, color: .systemGreen)
+        let recipe = makeRecipe(destination: outA)
+        let target = batch(recipe: recipe, reports: [
+            report("a.png", output: fileA, status: .succeeded(outputURL: fileA, width: 30, height: 30)),
+            report("b.png", output: fileB, status: .succeeded(outputURL: fileB, width: 30, height: 30)),
+        ])
+        let history = DropRecipeHistoryStore(fileURL: root.appendingPathComponent("recent-batches.v1.json"))
+        history.apply(.init(revision: 1, batches: [target], warningKey: nil))
+        let defaults = TestDefaults.make().defaults
+        let stores = (0..<BasketSlots.maximum).map {
+            ShelfTrayStore(defaults: defaults, key: BasketSlots.storeKey(forSlot: $0),
+                           copiesFolderName: BasketSlots.copiesFolderName(forSlot: $0))
+        }
+        let selections = DropRecipeRecentSearchView.basketReviewSelections(
+            for: target.id, in: [target], archiveRevision: history.archiveRevision
+        ).map { $0.withCapturedSignet() }
+        let result = await BasketDelivery.addVerifiedOutputs(
+            selections: selections, historyStore: history, defaults: defaults, stores: stores
+        )
+        XCTAssertEqual(result.addedCount, 2)
+        let slot = try XCTUnwrap(result.slot)
+
+        // Restart: a fresh store over the same persisted state keeps the evidence.
+        let restarted = ShelfTrayStore(defaults: defaults, key: BasketSlots.storeKey(forSlot: slot),
+                                       copiesFolderName: BasketSlots.copiesFolderName(forSlot: slot))
+        XCTAssertEqual(restarted.items.count, 2, "restart dedupe: exactly the two parked rows")
+        XCTAssertTrue(restarted.items.allSatisfy { $0.outputSignet != nil }, "evidence persists across restart")
+
+        // Edit ONLY fileA in place after parking; fileB stays as reviewed.
+        for url in [fileA] {
+            let h = try FileHandle(forWritingTo: url)
+            try h.truncate(atOffset: 0)
+            try h.write(contentsOf: try XCTUnwrap("post-parking-edit".data(using: .utf8)))
+            try h.close()
+        }
+        await restarted.refreshParkedEvidence()
+        let rowA = try XCTUnwrap(restarted.items.first { $0.path == fileA.path })
+        let rowB = try XCTUnwrap(restarted.items.first { $0.path == fileB.path })
+        XCTAssertEqual(restarted.staleEvidence, [rowA.id], "only the edited row is stale")
+        XCTAssertNil(TrayShare.verifiedURL(for: rowA, in: restarted),
+                     "the stale row cannot be dragged/shared/opened")
+        XCTAssertNotNil(TrayShare.verifiedURL(for: rowB, in: restarted),
+                        "the unaffected sibling stays usable")
+
+        // Re-review updates only the chosen row with fresh evidence.
+        let reReviewed = await restarted.reReviewParked(id: rowA.id)
+        XCTAssertTrue(reReviewed)
+        XCTAssertTrue(restarted.staleEvidence.isEmpty)
+        XCTAssertNotNil(TrayShare.verifiedURL(for: rowA, in: restarted),
+                        "re-reviewed row is usable again, now honestly matching its content")
+        let evidenceB = rowB.outputSignet
+        XCTAssertEqual(restarted.items.first { $0.path == fileB.path }?.outputSignet, evidenceB,
+                       "the sibling's evidence is untouched")
+
+        // Replacing the object (delete+recreate) surfaces through the existing
+        // Missing path, not the evidence path — no double-reporting.
+        try FileManager.default.removeItem(at: fileA)
+        try writeImage(to: fileA, width: 30, height: 30, color: .systemRed)
+        await restarted.refreshParkedEvidence()
+        XCTAssertTrue(restarted.staleEvidence.isEmpty,
+                      "a replaced file is missing, not stale")
+        XCTAssertTrue(restarted.items.first { $0.path == fileA.path }?.isMissing() ?? false)
+
+        // Legacy rows (ordinarily dropped, no evidence) are never condemned:
+        // they stay exactly as usable as they always were.
+        let legacyURL = outA.appendingPathComponent("ordinary-drop.txt")
+        try "ordinary".write(to: legacyURL, atomically: true, encoding: .utf8)
+        restarted.addIdentityTrackedDirectFiles([legacyURL])
+        let legacyRow = try XCTUnwrap(restarted.items.first { $0.path == legacyURL.path })
+        XCTAssertNil(legacyRow.outputSignet)
+        let legacyStatus = await ShelfTrayStore.evaluateParkedEvidence(for: legacyRow)
+        XCTAssertEqual(legacyStatus, .legacy, "no evidence means no claim either way")
+        let h = try FileHandle(forWritingTo: legacyURL)
+        try h.truncate(atOffset: 0)
+        try h.write(contentsOf: try XCTUnwrap("edited".data(using: .utf8)))
+        try h.close()
+        await restarted.refreshParkedEvidence()
+        XCTAssertFalse(restarted.staleEvidence.contains(legacyRow.id),
+                       "an edited legacy row is never promoted into the verified path")
+    }
+
+    func testParkedEvidenceRefreshAt500RowsStaysOffMainAndBounded() async throws {
+        // Scale check: the refresh pass over a full durable-cap slot must stay
+        // off the main actor and proportional to bounded reads, never row count
+        // times whole-file cost. Files carry a middle payload larger than the
+        // 128 KiB capture window, so whole-file reading would be measurably worse.
+        let root = try makeFolder()
+        let outA = root.appendingPathComponent("OutScale", isDirectory: true)
+        try FileManager.default.createDirectory(at: outA, withIntermediateDirectories: true)
+        let recipe = makeRecipe(destination: outA)
+        var reports: [DropRecipeItemReport] = []
+        var outputURLs: [URL] = []
+        let filler = String(repeating: "z", count: 256 * 1024)
+        for index in 0..<500 {
+            let url = outA.appendingPathComponent("out-\(index).txt")
+            try ("head-\(index)-" + filler).write(to: url, atomically: true, encoding: .utf8)
+            outputURLs.append(url)
+            reports.append(report("\(index).png", output: url,
+                                  status: .succeeded(outputURL: url, width: 30, height: 30)))
+        }
+        let target = batch(recipe: recipe, reports: reports)
+        let history = DropRecipeHistoryStore(fileURL: root.appendingPathComponent("recent-batches.v1.json"))
+        history.apply(.init(revision: 1, batches: [target], warningKey: nil))
+        let defaults = TestDefaults.make().defaults
+        let store = ShelfTrayStore(defaults: defaults, key: BasketSlots.storeKey(forSlot: 0),
+                                   copiesFolderName: BasketSlots.copiesFolderName(forSlot: 0))
+        var signets: [String: DropRecipeOutputSignet] = [:]
+        for url in outputURLs {
+            signets[url.path] = DropRecipeOutputSignet.capture(for: url)
+        }
+        store.addIdentityTrackedDirectFiles(outputURLs, signets: signets)
+        XCTAssertEqual(store.items.count, 500)
+
+        var beats: [Date] = []
+        var stop = false
+        let heartbeat = Task { @MainActor in
+            while !stop {
+                beats.append(Date())
+                try? await Task.sleep(nanoseconds: 1_000_000)
+            }
+        }
+        let start = Date()
+        await store.refreshParkedEvidence()
+        let elapsedMs = Date().timeIntervalSince(start) * 1000
+        stop = true
+        _ = await heartbeat.value
+        var gapMs = 0.0
+        for pair in zip(beats, beats.dropFirst()) {
+            gapMs = max(gapMs, pair.1.timeIntervalSince(pair.0) * 1000)
+        }
+        print(String(format: "PARKED_EVIDENCE_REFRESH_500 elapsed_ms=%.2f main_gap_ms=%.2f", elapsedMs, gapMs))
+        XCTAssertTrue(store.staleEvidence.isEmpty)
+        XCTAssertLessThan(gapMs, 50, "the refresh must never stall the main actor")
+    }
+
+    func testSameOpenBasketMutationCaughtOnlyByPreflight() async throws {
+        // Same-open-Basket gap: the appear-time refresh ran clean, THEN the
+        // user edits a parked file in place and immediately acts. The cached
+        // stale set cannot know — only a bounded preflight at action time can.
+        let root = try makeFolder()
+        let outA = root.appendingPathComponent("OutA", isDirectory: true)
+        try FileManager.default.createDirectory(at: outA, withIntermediateDirectories: true)
+        let fileA = outA.appendingPathComponent("shared-web.jpg")
+        let fileB = outA.appendingPathComponent("sibling-web.jpg")
+        try writeImage(to: fileA, width: 30, height: 30, color: .systemBlue)
+        try writeImage(to: fileB, width: 30, height: 30, color: .systemGreen)
+        let recipe = makeRecipe(destination: outA)
+        let target = batch(recipe: recipe, reports: [
+            report("a.png", output: fileA, status: .succeeded(outputURL: fileA, width: 30, height: 30)),
+            report("b.png", output: fileB, status: .succeeded(outputURL: fileB, width: 30, height: 30)),
+        ])
+        let history = DropRecipeHistoryStore(fileURL: root.appendingPathComponent("recent-batches.v1.json"))
+        history.apply(.init(revision: 1, batches: [target], warningKey: nil))
+        let defaults = TestDefaults.make().defaults
+        let stores = (0..<BasketSlots.maximum).map {
+            ShelfTrayStore(defaults: defaults, key: BasketSlots.storeKey(forSlot: $0),
+                           copiesFolderName: BasketSlots.copiesFolderName(forSlot: $0))
+        }
+        let selections = DropRecipeRecentSearchView.basketReviewSelections(
+            for: target.id, in: [target], archiveRevision: history.archiveRevision
+        ).map { $0.withCapturedSignet() }
+        let result = await BasketDelivery.addVerifiedOutputs(
+            selections: selections, historyStore: history, defaults: defaults, stores: stores
+        )
+        XCTAssertEqual(result.addedCount, 2)
+        let slot = try XCTUnwrap(result.slot)
+        let store = stores[slot]
+
+        // The Basket appears: refresh runs clean. THEN the mutation happens —
+        // the same window stays open, no second appearance ever comes.
+        await store.refreshParkedEvidence()
+        XCTAssertTrue(store.staleEvidence.isEmpty)
+        let h = try FileHandle(forWritingTo: fileA)
+        try h.truncate(atOffset: 0)
+        try h.write(contentsOf: try XCTUnwrap("edited-while-basket-open".data(using: .utf8)))
+        try h.close()
+
+        let rowA = try XCTUnwrap(store.items.first { $0.path == fileA.path })
+        let rowB = try XCTUnwrap(store.items.first { $0.path == fileB.path })
+
+        // The synchronous drag provider still resolves it — honestly
+        // unavoidable without I/O on that path; the boundary stays documented.
+        XCTAssertNotNil(TrayShare.verifiedURL(for: rowA, in: store))
+
+        // But every explicit action that can await must preflight: the altered
+        // row is caught NOW, the unaffected sibling proceeds, and the stale set
+        // is updated as a side effect so even the drag path stops offering it.
+        if case .success = await TrayShare.preflight(rowA, in: store) {
+            XCTFail("the in-place post-refresh edit must be caught by preflight")
+        }
+        XCTAssertEqual(store.staleEvidence, [rowA.id],
+                       "a caught row joins the stale set, so the sync drag path stops offering it too")
+        guard case .success(let urlB) = await TrayShare.preflight(rowB, in: store) else {
+            return XCTFail("the untouched sibling must pass preflight")
+        }
+        XCTAssertEqual(urlB, fileB)
+        XCTAssertNil(TrayShare.verifiedURL(for: rowA, in: store),
+                     "after preflight the synchronous provider also refuses the stale row")
+
+        // Rapid re-review race: the user accepts the edited content, then a
+        // preflight must pass against the NEW evidence — never auto-accepted,
+        // the user explicitly chose re-review.
+        let reReviewed = await store.reReviewParked(id: rowA.id)
+        XCTAssertTrue(reReviewed)
+        guard case .success = await TrayShare.preflight(rowA, in: store) else {
+            return XCTFail("a re-reviewed row matches its fresh evidence")
+        }
+
+        // Removal race: a row removed before the action resolves as removed,
+        // never as a dangling success.
+        store.remove(rowA)
+        if case .success = await TrayShare.preflight(rowA, in: store) {
+            XCTFail("a removed row must never resolve")
+        }
+
+        // Legacy rows: preflight performs no comparison and changes nothing.
+        let legacyURL = outA.appendingPathComponent("ordinary.txt")
+        try "ordinary".write(to: legacyURL, atomically: true, encoding: .utf8)
+        store.addIdentityTrackedDirectFiles([legacyURL])
+        let legacyRow = try XCTUnwrap(store.items.first { $0.path == legacyURL.path })
+        guard case .success = await TrayShare.preflight(legacyRow, in: store) else {
+            return XCTFail("a legacy row resolves exactly as before — no evidence, no new behavior")
+        }
+        XCTAssertFalse(store.staleEvidence.contains(legacyRow.id))
+    }
+
+    func testDragWithoutPreparationHandsLiveAlteredBytes() async throws {
+        // Residual-window reproduction: even after a clean preflight, the
+        // synchronous drag hands the LIVE path — a mutation before the drop
+        // is what the receiver gets. This test proves the window exists so
+        // the prepared-copy feature can close it.
+        let root = try makeFolder()
+        let outA = root.appendingPathComponent("OutA", isDirectory: true)
+        try FileManager.default.createDirectory(at: outA, withIntermediateDirectories: true)
+        let fileA = outA.appendingPathComponent("shared-web.txt")
+        try "reviewed-exact-bytes".write(to: fileA, atomically: true, encoding: .utf8)
+        let recipe = makeRecipe(destination: outA)
+        let target = batch(recipe: recipe, reports: [
+            report("a.png", output: fileA, status: .succeeded(outputURL: fileA, width: 30, height: 30)),
+        ])
+        let history = DropRecipeHistoryStore(fileURL: root.appendingPathComponent("recent-batches.v1.json"))
+        history.apply(.init(revision: 1, batches: [target], warningKey: nil))
+        let defaults = TestDefaults.make().defaults
+        let stores = (0..<BasketSlots.maximum).map {
+            ShelfTrayStore(defaults: defaults, key: BasketSlots.storeKey(forSlot: $0),
+                           copiesFolderName: BasketSlots.copiesFolderName(forSlot: $0))
+        }
+        let selections = DropRecipeRecentSearchView.basketReviewSelections(
+            for: target.id, in: [target], archiveRevision: history.archiveRevision
+        ).map { $0.withCapturedSignet() }
+        _ = await BasketDelivery.addVerifiedOutputs(
+            selections: selections, historyStore: history, defaults: defaults, stores: stores
+        )
+        let store = stores[0]
+        let rowA = try XCTUnwrap(store.items.first { $0.path == fileA.path })
+        guard case .success = await TrayShare.preflight(rowA, in: store) else {
+            return XCTFail("clean preflight expected before the mutation")
+        }
+        // The mutation lands after every possible check — the drag provider
+        // cannot re-inspect, so the receiver gets the altered bytes.
+        let h = try FileHandle(forWritingTo: fileA)
+        try h.truncate(atOffset: 0)
+        try h.write(contentsOf: try XCTUnwrap("post-check-mutation".data(using: .utf8)))
+        try h.close()
+        let dragged = try XCTUnwrap(TrayShare.verifiedURL(for: rowA, in: store))
+        let received = try String(contentsOf: dragged, encoding: .utf8)
+        XCTAssertEqual(received, "post-check-mutation",
+                       "reproduction: without preparation the receiver gets altered bytes")
+    }
+
+    func testPrepareDragCopyHandsExactVerifiedBytesIndependently() async throws {
+        let root = try makeFolder()
+        let outA = root.appendingPathComponent("OutA", isDirectory: true)
+        let outB = root.appendingPathComponent("OutB", isDirectory: true)
+        try FileManager.default.createDirectory(at: outA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outB, withIntermediateDirectories: true)
+        let fileA = outA.appendingPathComponent("shared-web.txt")
+        let fileB = outB.appendingPathComponent("shared-web.txt")
+        try "alpha-verified-bytes".write(to: fileA, atomically: true, encoding: .utf8)
+        try "beta-verified-bytes".write(to: fileB, atomically: true, encoding: .utf8)
+        let recipe = makeRecipe(destination: outA)
+        let target = batch(recipe: recipe, reports: [
+            report("a.png", output: fileA, status: .succeeded(outputURL: fileA, width: 30, height: 30)),
+            report("b.png", output: fileB, status: .succeeded(outputURL: fileB, width: 30, height: 30)),
+        ])
+        let history = DropRecipeHistoryStore(fileURL: root.appendingPathComponent("recent-batches.v1.json"))
+        history.apply(.init(revision: 1, batches: [target], warningKey: nil))
+        let defaults = TestDefaults.make().defaults
+        let stores = (0..<BasketSlots.maximum).map {
+            ShelfTrayStore(defaults: defaults, key: BasketSlots.storeKey(forSlot: $0),
+                           copiesFolderName: BasketSlots.copiesFolderName(forSlot: $0))
+        }
+        let selections = DropRecipeRecentSearchView.basketReviewSelections(
+            for: target.id, in: [target], archiveRevision: history.archiveRevision
+        ).map { $0.withCapturedSignet() }
+        _ = await BasketDelivery.addVerifiedOutputs(
+            selections: selections, historyStore: history, defaults: defaults, stores: stores
+        )
+        let store = stores[0]
+        let rowA = try XCTUnwrap(store.items.first { $0.path == fileA.path })
+        let rowB = try XCTUnwrap(store.items.first { $0.path == fileB.path })
+
+        // Explicit preparation of row A only — nothing automatic.
+        let outcome = await store.prepareDragCopy(id: rowA.id)
+        XCTAssertEqual(outcome, .prepared)
+        let preparedRow = try XCTUnwrap(store.items.first { $0.id == rowA.id })
+        let copyURL = try XCTUnwrap(store.preparedCopyURL(for: preparedRow))
+        XCTAssertEqual(copyURL.lastPathComponent, "shared-web.txt", "same basename preserved")
+        XCTAssertEqual(try String(contentsOf: copyURL, encoding: .utf8), "alpha-verified-bytes")
+        XCTAssertNil(store.preparedCopyURL(for: rowB), "the sibling is never prepared implicitly")
+        XCTAssertEqual(try String(contentsOf: fileA, encoding: .utf8), "alpha-verified-bytes",
+                       "preparation never mutates the original")
+
+        // Post-preparation mutation of the source: the drag now hands the
+        // COPY — exact verified bytes — with zero source inspection.
+        let h = try FileHandle(forWritingTo: fileA)
+        try h.truncate(atOffset: 0)
+        try h.write(contentsOf: try XCTUnwrap("post-preparation-mutation".data(using: .utf8)))
+        try h.close()
+        let handed = try XCTUnwrap(store.preparedCopyURL(for: store.items.first { $0.id == rowA.id }!))
+        XCTAssertEqual(try String(contentsOf: handed, encoding: .utf8), "alpha-verified-bytes",
+                       "the receiver gets the exact prepared bytes, immune to the edit")
+
+        // Re-review invalidates the prepared copy (its evidence is gone).
+        let reReviewed = await store.reReviewParked(id: rowA.id)
+        XCTAssertTrue(reReviewed)
+        XCTAssertNil(store.items.first { $0.id == rowA.id }?.preparedCopy,
+                     "re-review unlists the prepared copy")
+        // The copy bytes remain on disk (never deleted imperatively) — only
+        // unlisted for the next launch's orphan sweep.
+        XCTAssertTrue(FileManager.default.fileExists(atPath: copyURL.path),
+                      "a committed copy is never deleted while macOS may still read it")
+
+        // Legacy row: preparation is refused — no verified behavior is invented.
+        let legacyFile = outA.appendingPathComponent("ordinary.txt")
+        try "ordinary".write(to: legacyFile, atomically: true, encoding: .utf8)
+        store.addIdentityTrackedDirectFiles([legacyFile])
+        let legacyRow = try XCTUnwrap(store.items.first { $0.path == legacyFile.path })
+        let legacyOutcome = await store.prepareDragCopy(id: legacyRow.id)
+        XCTAssertEqual(legacyOutcome, .notEligible)
+        XCTAssertNil(store.items.first { $0.id == legacyRow.id }?.preparedCopy)
+
+        // Size class: a row beyond the single bounded class is honestly refused.
+        let bigFile = outA.appendingPathComponent("big.txt")
+        let bigData = Data(repeating: 0x61, count: Int(ShelfTrayStore.preparedDragCopyMaximumBytes) + 1)
+        try bigData.write(to: bigFile)
+        let bigRecipe = makeRecipe(destination: outA)
+        let bigTarget = batch(recipe: bigRecipe, reports: [
+            report("big.png", output: bigFile, status: .succeeded(outputURL: bigFile, width: 30, height: 30)),
+        ])
+        history.apply(.init(revision: 2, batches: [bigTarget, target], warningKey: nil))
+        let bigSelections = DropRecipeRecentSearchView.basketReviewSelections(
+            for: bigTarget.id, in: [bigTarget], archiveRevision: history.archiveRevision
+        ).map { $0.withCapturedSignet() }
+        _ = await BasketDelivery.addVerifiedOutputs(
+            selections: bigSelections, historyStore: history, defaults: defaults, stores: stores
+        )
+        let bigRow = try XCTUnwrap(store.items.first { $0.path == bigFile.path })
+        let bigOutcome = await store.prepareDragCopy(id: bigRow.id)
+        XCTAssertEqual(bigOutcome, .tooLarge)
+        XCTAssertNil(store.items.first { $0.id == bigRow.id }?.preparedCopy)
+
+        // Cancel invariant: whatever the timing, the committed state is always
+        // consistent — either fully prepared with exact bytes, or nothing.
+        let cancelOutcomeTask = Task { await store.prepareDragCopy(id: rowA.id) }
+        cancelOutcomeTask.cancel()
+        let cancelOutcome = await cancelOutcomeTask.value
+        let finalRow = store.items.first { $0.id == rowA.id }
+        if let copy = finalRow?.preparedCopy, let url = store.preparedCopyURL(for: finalRow!) {
+            _ = copy
+            XCTAssertEqual(try? Data(contentsOf: url), "post-preparation-mutation".data(using: .utf8),
+                           "a committed copy is always byte-complete for its evidence")
+        }
+        XCTAssertTrue([ShelfTrayStore.PrepareDragCopyOutcome.prepared, .cancelled, .stale].contains(cancelOutcome),
+                      "cancel resolves cleanly, never partially")
+
+        // Reset path: explicit user action returns the row to live dragging.
+        if finalRow?.preparedCopy != nil {
+            store.clearPreparedDragCopy(id: rowA.id)
+            XCTAssertNil(store.items.first { $0.id == rowA.id }?.preparedCopy)
+        }
     }
 
     private func writeImage(to url: URL, width: Int, height: Int, color: NSColor) throws {

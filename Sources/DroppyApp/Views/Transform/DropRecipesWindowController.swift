@@ -17,6 +17,8 @@ final class DropRecipesWindowController: NSObject, NSWindowDelegate {
     var onOpenSettings: () -> Void
 
     private var panel: NSPanel?
+    private var requestedInitialTab: DropRecipesQuickView.Tab = .run
+    private var requestedExpandedBatchID: UUID?
 
     init(
         store: DropRecipeStore? = nil,
@@ -39,12 +41,13 @@ final class DropRecipesWindowController: NSObject, NSWindowDelegate {
         panel?.isVisible == true
     }
 
-    func makeRootView(initialTab: DropRecipesQuickView.Tab = .run) -> DropRecipesQuickView {
+    func makeRootView(initialTab: DropRecipesQuickView.Tab = .run, initialExpandedBatchID: UUID? = nil) -> DropRecipesQuickView {
         DropRecipesQuickView(
             store: store,
             session: session,
             historyStore: historyStore,
             initialTab: initialTab,
+            initialExpandedBatchID: initialExpandedBatchID,
             onOpenSettings: onOpenSettings
         )
     }
@@ -72,12 +75,29 @@ final class DropRecipesWindowController: NSObject, NSWindowDelegate {
             created.center()
             panel = created
         }
-        panel?.contentViewController = NSHostingController(rootView: makeRootView())
+        let root = makeRootView(initialTab: requestedInitialTab, initialExpandedBatchID: requestedExpandedBatchID)
+        requestedInitialTab = .run
+        requestedExpandedBatchID = nil
+        panel?.contentViewController = NSHostingController(rootView: root)
         if activate {
             panel?.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
         } else {
             panel?.orderFrontRegardless()
+        }
+    }
+
+    /// Opens the exact durable Recent batch when it is still represented in the
+    /// bounded archive; returns false rather than opening a misleading fallback.
+    @discardableResult
+    func showRecentBatch(_ id: UUID, activate: Bool = true) -> Task<Bool, Never> {
+        Task { @MainActor in
+            await historyStore.ensureLoaded()
+            guard historyStore.batches.contains(where: { $0.id == id }) else { return false }
+            requestedInitialTab = .recent
+            requestedExpandedBatchID = id
+            show(activate: activate)
+            return true
         }
     }
 
@@ -119,6 +139,7 @@ struct DropRecipesQuickView: View {
     let initialSearchQuery: String
     let initialSelectedOutputs: [DropRecipeRecentOutputSelection]
     let initialBasketFeedback: BasketVerifiedOutputAdditionReport?
+    let initialExpandedBatchID: UUID?
 
     @State private var selectedTab: Tab
     @State private var isDropTargeted = false
@@ -129,6 +150,9 @@ struct DropRecipesQuickView: View {
     /// A Recent card's "View job results" asks the Find in Recent surface to
     /// open scoped to that batch's proven job; the surface consumes the id.
     @State private var jobScopeRequest: UUID?
+    /// A Recent card's Basket review request carries only the exact batch id;
+    /// the search surface reconstructs durable row tokens from the archive.
+    @State private var basketReviewRequest: UUID?
 
     init(
         store: DropRecipeStore,
@@ -139,6 +163,8 @@ struct DropRecipesQuickView: View {
         initialSearchQuery: String = "",
         initialSelectedOutputs: [DropRecipeRecentOutputSelection] = [],
         initialBasketFeedback: BasketVerifiedOutputAdditionReport? = nil,
+        initialExpandedBatchID: UUID? = nil,
+        initialBasketReviewRequest: UUID? = nil,
         onOpenSettings: @escaping () -> Void
     ) {
         self.store = store
@@ -149,6 +175,9 @@ struct DropRecipesQuickView: View {
         self.initialSearchQuery = initialSearchQuery
         self.initialSelectedOutputs = initialSelectedOutputs
         self.initialBasketFeedback = initialBasketFeedback
+        self.initialExpandedBatchID = initialExpandedBatchID
+        self._expandedBatchID = State(initialValue: initialExpandedBatchID)
+        self._basketReviewRequest = State(initialValue: initialBasketReviewRequest)
         self.onOpenSettings = onOpenSettings
     }
 
@@ -187,6 +216,10 @@ struct DropRecipesQuickView: View {
                     .padding(16)
                 }
                 .onChange(of: jobScopeRequest) { _, request in
+                    guard request != nil else { return }
+                    scrollProxy.scrollTo("recentTop", anchor: .top)
+                }
+                .onChange(of: basketReviewRequest) { _, request in
                     guard request != nil else { return }
                     scrollProxy.scrollTo("recentTop", anchor: .top)
                 }
@@ -370,6 +403,7 @@ struct DropRecipesQuickView: View {
                 onSaveRemaining: session.canSaveRemainingDraft ? { Task { await session.saveRemainingDraft(after: summary.id) } } : nil,
                 isSavingRemaining: session.isChangingDraft,
                 onReceipt: { receiptRequest = DropRecipeReceiptRequest.summary(summary) },
+                onOpenRecent: { _ = DropRecipesWindowController.shared.showRecentBatch(summary.id, activate: false) },
                 onReveal: { _ = session.revealSucceededOutputs(reviewing: summary.id) },
                 onDone: { session.clearBatch(reviewing: summary.id) }
             )
@@ -415,7 +449,8 @@ struct DropRecipesQuickView: View {
                                    initiallyOpen: initialSearchOpen, initialQuery: initialSearchQuery,
                                    initialSelectedOutputs: initialSelectedOutputs,
                                    initialBasketFeedback: initialBasketFeedback,
-                                   jobScopeRequest: $jobScopeRequest) {
+                                   jobScopeRequest: $jobScopeRequest,
+                                   basketReviewRequest: $basketReviewRequest) {
             selectedTab = .run
         }
 
@@ -638,13 +673,28 @@ struct DropRecipesQuickView: View {
                             .help(L10n.s("Reviewing checks the originals and destination. Nothing runs until you confirm."))
                             .disabled(!recentRemainderCanOpen(record))
                         }
+                        if batch.reports.contains(where: { report in
+                            guard report.outputIdentity != nil,
+                                  case .succeeded = report.status else { return false }
+                            return true
+                        }) {
+                            Button(L10n.s("Review outputs for Basket")) {
+                                basketReviewRequest = batch.id
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(DroppyUI.mint)
+                            .controlSize(.small)
+                            .keyboardShortcut("b", modifiers: .command)
+                            .help(L10n.s("Opens the explicit Basket review. Nothing is copied until you confirm."))
+                            .accessibilityLabel(L10n.s("Review outputs for Basket"))
+                            .accessibilityHint(L10n.s("Opens the explicit Basket review. Nothing is copied until you confirm."))
+                        }
                         if batch.succeededCount > 0 {
                             Button(L10n.s("Reveal in Finder")) {
                                 _ = session.revealBatchOutputs(batch)
                                 liveSnapshots[batch.id] = DropRecipeHistoryVerification.inspectBatch(batch)
                             }
-                            .buttonStyle(.borderedProminent)
-                            .tint(DroppyUI.mint)
+                            .buttonStyle(.bordered)
                             .controlSize(.small)
                         }
                         if batch.isInterrupted && batch.notAttemptedCount > 0 {
@@ -990,6 +1040,142 @@ enum DropRecipeRelaunchProbe {
         let dest = root.appendingPathComponent("Export", isDirectory: true)
         let srcA = root.appendingPathComponent("SourceA", isDirectory: true)
         let srcB = root.appendingPathComponent("SourceB", isDirectory: true)
+
+        if phase == "basket-evidence-seed" || phase == "basket-evidence-check" {
+            // Post-parking evidence fixture: real temp files, real
+            // addVerifiedOutputs publication, relaunch continuity across two
+            // processes sharing only the isolated defaults suite. Report:
+            // basket-evidence.json. Passed/failed counts are explicit.
+            func writeEvidenceReport(_ fields: [String: Any]) -> Int32 {
+                var report = fields
+                report["pid"] = ProcessInfo.processInfo.processIdentifier
+                report["active"] = NSApp.isActive
+                guard let data = try? JSONSerialization.data(withJSONObject: report, options: .sortedKeys),
+                      (try? data.write(to: root.appendingPathComponent("basket-evidence.json"), options: .atomic)) != nil else { return 91 }
+                return 0
+            }
+            let defaults = recipeStore.defaultsDomain
+            let key0 = BasketSlots.storeKey(forSlot: 0)
+            let outA = root.appendingPathComponent("EvOutA", isDirectory: true)
+            let outB = root.appendingPathComponent("EvOutB", isDirectory: true)
+            let fileA = outA.appendingPathComponent("shared-web.txt")
+            let fileB = outB.appendingPathComponent("shared-web.txt")
+            let legacyFile = outA.appendingPathComponent("ordinary-drop.txt")
+
+            if phase == "basket-evidence-seed" {
+                for dir in [outA, outB] { try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
+                try? Data("alpha-reviewed-content".utf8).write(to: fileA)
+                try? Data("beta-reviewed-content".utf8).write(to: fileB)
+                try? Data("ordinary".utf8).write(to: legacyFile)
+                guard let recipe = recipeStore.recipes.first else { return 92 }
+                func reportEntry(_ name: String, output: URL) -> DropRecipeItemReport {
+                    DropRecipeItemReport(id: UUID(), sourceURL: root.appendingPathComponent(name),
+                                         sourceName: name, sourceIdentity: nil,
+                                         outputIdentity: FileIdentity.current(for: output),
+                                         status: .succeeded(outputURL: output, width: 30, height: 30))
+                }
+                let batchRecord = DropRecipeBatchRecord(
+                    recipe: recipe,
+                    reports: [reportEntry("a.txt", output: fileA), reportEntry("b.txt", output: fileB)],
+                    wasCancelled: false
+                )
+                historyStore.apply(.init(revision: 1, batches: [batchRecord], warningKey: nil))
+                let selections = DropRecipeRecentSearchView.basketReviewSelections(
+                    for: batchRecord.id, in: [batchRecord], archiveRevision: historyStore.archiveRevision
+                ).map { $0.withCapturedSignet() }
+                guard selections.count == 2, selections.allSatisfy({ $0.signet != nil }) else { return 93 }
+                let stores = [ShelfTrayStore(defaults: defaults, key: key0,
+                                             copiesFolderName: BasketSlots.copiesFolderName(forSlot: 0))]
+                let result = await BasketDelivery.addVerifiedOutputs(
+                    selections: selections, historyStore: historyStore, defaults: defaults, stores: stores
+                )
+                // One ordinary, evidence-free row beside them: the legacy control.
+                stores[0].addIdentityTrackedDirectFiles([legacyFile])
+                defaults.synchronize()
+                return writeEvidenceReport([
+                    "phase": "seeded", "added": result.addedCount,
+                    "changedIdentity": result.changedCount, "rowCount": stores[0].items.count,
+                    "signedRows": stores[0].items.filter { $0.outputSignet != nil }.count,
+                ])
+            }
+
+            // CHECK: a new process over the same persisted state — relaunch
+            // continuity is inherent, not simulated.
+            let store = ShelfTrayStore(defaults: defaults, key: key0,
+                                       copiesFolderName: BasketSlots.copiesFolderName(forSlot: 0))
+            var passed = 0
+            var failed = 0
+            var failures: [String] = []
+            func expect(_ condition: Bool, _ name: String) {
+                if condition { passed += 1 } else { failed += 1; failures.append(name) }
+            }
+            guard let rowA = store.items.first(where: { $0.path == fileA.path }),
+                  let rowB = store.items.first(where: { $0.path == fileB.path }),
+                  let legacyRow = store.items.first(where: { $0.path == legacyFile.path }) else {
+                return writeEvidenceReport(["phase": "check", "passed": passed, "failed": 1, "failures": ["rows-missing-after-relaunch"]])
+            }
+            expect(rowA.outputSignet != nil && rowB.outputSignet != nil, "evidence-survives-relaunch")
+            expect(legacyRow.outputSignet == nil, "legacy-row-carries-no-evidence")
+            expect(rowA.path != rowB.path && rowA.name == rowB.name, "same-basename-distinct-directories")
+
+            // While-open mutation: rewrite row A in place (same filesystem
+            // object — verified by identical identity before/after).
+            let identityBefore = FileIdentity.current(for: fileA)
+            if let handle = try? FileHandle(forWritingTo: fileA) {
+                try? handle.truncate(atOffset: 0)
+                try? handle.write(contentsOf: Data("edited-while-open".utf8))
+                try? handle.close()
+            }
+            expect(FileIdentity.current(for: fileA) == identityBefore, "edit-is-truly-in-place")
+
+            // Preflight: the changed row is blocked, the untouched same-basename
+            // sibling in a different directory is used — honest partial success.
+            if case .success = await TrayShare.preflight(rowA, in: store) {
+                expect(false, "preflight-blocks-changed-row")
+            } else { expect(true, "preflight-blocks-changed-row") }
+            if case .success(let urlB) = await TrayShare.preflight(rowB, in: store) {
+                expect(urlB.path == fileB.path, "preflight-uses-untouched-sibling")
+            } else { expect(false, "preflight-uses-untouched-sibling") }
+            expect(store.staleEvidence == [rowA.id], "stale-set-is-exactly-the-changed-row")
+            expect(TrayShare.verifiedURL(for: rowA, in: store) == nil, "sync-drag-provider-refuses-after-preflight")
+            expect(TrayShare.verifiedURL(for: rowB, in: store) != nil, "sibling-still-usable")
+
+            // Explicit re-review clears ONLY that row; sibling evidence untouched.
+            let evidenceBBefore = rowB.outputSignet
+            let reReviewed = await store.reReviewParked(id: rowA.id)
+            expect(reReviewed, "re-review-succeeds")
+            expect(store.staleEvidence.isEmpty, "re-review-clears-only-stale-row")
+            expect(store.items.first(where: { $0.id == rowB.id })?.outputSignet == evidenceBBefore, "sibling-evidence-untouched")
+            if case .success = await TrayShare.preflight(rowA, in: store) {
+                expect(true, "re-reviewed-row-passes-preflight")
+            } else { expect(false, "re-reviewed-row-passes-preflight") }
+
+            // Atomic replacement: a NEW filesystem object at the same path is
+            // missing/replaced — never silently adopted as the reviewed content.
+            try? FileManager.default.removeItem(at: fileB)
+            try? Data("impostor-content".utf8).write(to: fileB)
+            let statusB = await ShelfTrayStore.evaluateParkedEvidence(for: rowB)
+            expect(statusB == .missing, "replaced-file-is-missing-not-changed")
+            expect(statusB != .ready, "replacement-never-silently-adopted")
+            expect(store.items.first(where: { $0.id == rowB.id })?.isMissing() == true, "missing-path-own-classification")
+
+            // Legacy control: an in-place edit to an evidence-free row is
+            // honestly undetected — classified legacy, never condemned.
+            if let handle = try? FileHandle(forWritingTo: legacyFile) {
+                try? handle.truncate(atOffset: 0)
+                try? handle.write(contentsOf: Data("legacy-edited".utf8))
+                try? handle.close()
+            }
+            let legacyStatus = await ShelfTrayStore.evaluateParkedEvidence(for: legacyRow)
+            expect(legacyStatus == .legacy, "edited-legacy-row-stays-legacy")
+            await store.refreshParkedEvidence()
+            expect(!store.staleEvidence.contains(legacyRow.id), "legacy-never-condemned")
+
+            return writeEvidenceReport([
+                "phase": "check", "passed": passed, "failed": failed, "failures": failures,
+                "staleCount": store.staleEvidence.count,
+            ])
+        }
 
         if phase == "basket-review-smoke" || phase == "basket-review-smoke-c" || phase == "basket-review-smoke-d" || phase == "basket-review-scoped" || phase == "basket-review-recipe-stale" || phase == "basket-review-cancel" {
             func writeReviewReport(_ fields: [String: Any]) -> Int32 {
@@ -2061,6 +2247,8 @@ enum DropRecipeRelaunchProbe {
                 var scopeAddReport: BasketVerifiedOutputAdditionReport?
                 var scopeDedupReport: BasketVerifiedOutputAdditionReport?
                 var scopeChangedReport: BasketVerifiedOutputAdditionReport?
+                var scopeInPlaceEditedReport: BasketVerifiedOutputAdditionReport?
+                var scopeInPlaceReReviewedReport: BasketVerifiedOutputAdditionReport?
                 // Slot 1 stays untouched by the main flow; only the explicit
                 // scoped selection below may add to it.
                 slot1CountBeforeScopeAdds = basketController.store(forSlot: 1).items.count
@@ -2106,6 +2294,39 @@ enum DropRecipeRelaunchProbe {
                             try? Data("tampered".utf8).write(to: changedURL, options: .atomic)
                             scopeChangedReport = await BasketDelivery.addVerifiedOutputs(
                                 selections: [changedPick], historyStore: receiptStore,
+                                destination: .slot(1, topology: scopeTopology), defaults: defaults)
+                        }
+                        // An ordinary editor rewriting in place keeps volume and
+                        // file number, so stable identity alone cannot refuse it.
+                        // The review signet must; a fresh review of the edited
+                        // content then parks exactly once without duplicating.
+                        var inPlaceCandidate: DropRecipeRecentOutputSelection?
+                        for member in scope.members {
+                            for report in member.reports
+                            where report.sourceName != "round-001.png" && report.sourceName != "round-002.png"
+                                 && report.sourceName != "round-500.png" && report.sourceName.hasPrefix("round-") {
+                                if case .succeeded = report.status {
+                                    inPlaceCandidate = DropRecipeRecentOutputSelection(batch: member, report: report,
+                                                                                       archiveRevision: revision)
+                                    break
+                                }
+                            }
+                            if inPlaceCandidate != nil { break }
+                        }
+                        if let inPlaceBase = inPlaceCandidate,
+                           case .succeeded(let editURL, _, _) = inPlaceBase.report.status {
+                            let reviewed = inPlaceBase.withCapturedSignet()
+                            if let handle = try? FileHandle(forWritingTo: editURL) {
+                                try? handle.truncate(atOffset: 0)
+                                try? handle.write(contentsOf: Data("edited-in-place".utf8))
+                                try? handle.close()
+                            }
+                            scopeInPlaceEditedReport = await BasketDelivery.addVerifiedOutputs(
+                                selections: [reviewed], historyStore: receiptStore,
+                                destination: .slot(1, topology: scopeTopology), defaults: defaults)
+                            let reReviewed = inPlaceBase.withCapturedSignet()
+                            scopeInPlaceReReviewedReport = await BasketDelivery.addVerifiedOutputs(
+                                selections: [reReviewed], historyStore: receiptStore,
                                 destination: .slot(1, topology: scopeTopology), defaults: defaults)
                         }
                     }
@@ -2281,6 +2502,10 @@ enum DropRecipeRelaunchProbe {
                     "scopeChangedChanged": scopeChangedReport?.changedCount ?? -1,
                     "scopeStaleAdded": scopeStaleReport?.addedCount ?? -1,
                     "scopeStaleChanged": scopeStaleReport?.changedCount ?? -1,
+                    "scopeInPlaceAdded": scopeInPlaceEditedReport?.addedCount ?? -1,
+                    "scopeInPlaceChanged": scopeInPlaceEditedReport?.changedCount ?? -1,
+                    "scopeInPlaceReAdded": scopeInPlaceReReviewedReport?.addedCount ?? -1,
+                    "scopeInPlaceReAlreadyPresent": scopeInPlaceReReviewedReport?.alreadyPresentCount ?? -1,
                     "scopeInvalidAfterClear": scopeInvalidAfterClear,
                     "remainderRecordCount": remainderRecordCount,
                     "remainderIsDraft": remainderIsDraft,
@@ -2325,6 +2550,145 @@ enum DropRecipeRelaunchProbe {
             ]
             report.merge(jobFields) { _, new in new }
             return writeRoundReport(report)
+        }
+
+        if phase.hasPrefix("filetray-draft-") {
+            func writeFileTrayReport(_ fields: [String: Any], name: String) -> Int32 {
+                var report = fields
+                report["pid"] = ProcessInfo.processInfo.processIdentifier
+                report["active"] = NSApp.isActive
+                guard let data = try? JSONSerialization.data(withJSONObject: report, options: .sortedKeys),
+                      (try? data.write(to: root.appendingPathComponent("\(name).json"), options: .atomic)) != nil else { return 66 }
+                return 0
+            }
+            func sha256Hex(_ url: URL) -> String? {
+                guard let data = try? Data(contentsOf: url) else { return nil }
+                return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+            }
+            func openSavedFileTrayDraft() async -> DropRecipeSession.StagedBatch? {
+                await session.ensureDraftLoaded()
+                guard case .saved(let draft) = session.draftState else { return nil }
+                await session.openDraft(draft)
+                return session.stagedBatch
+            }
+            let boardName = NSPasteboard.Name("DropRecipeFileTrayProbe.\(ProcessInfo.processInfo.processIdentifier)")
+            let clipboard = ClipboardService(startMonitoring: false, defaults: recipeStore.defaultsDomain,
+                                             pasteboard: NSPasteboard(name: boardName),
+                                             imagesDirectory: root.appendingPathComponent("ClipImages", isDirectory: true))
+
+            if phase == "filetray-draft-save" {
+                let files = ((try? FileManager.default.contentsOfDirectory(at: srcA, includingPropertiesForKeys: nil)) ?? [])
+                    .sorted { $0.lastPathComponent < $1.lastPathComponent }
+                guard files.count == 3 else { return 62 }
+                session.updateSelected { $0.destinationPath = dest.path }
+                guard let recipe = session.selectedRecipe else { return 63 }
+                clipboard.addFiles(files)
+                let items = clipboard.items
+                guard items.count == 3 else { return 64 }
+                // Deliberately exercise a non-filesystem order: second, first,
+                // then the unsupported text row. The draft must keep exactly this.
+                let expected = [items[1], items[0], items[2]]
+                let outcome = await session.reviewFileTrayItems(clipboard: clipboard, expectedItems: expected, recipe: recipe)
+                guard case .staged = outcome, let preview = session.stagedBatch else { return 65 }
+                let save = await session.saveStagedBatchAsDraft(reviewing: preview.id)
+                guard case .saved(let draft) = save else { return 66 }
+                let outputs = (try? FileManager.default.contentsOfDirectory(atPath: dest.path).sorted()) ?? []
+                return writeFileTrayReport([
+                    "purpose": draft.purpose == .stagedSelection ? "stagedSelection" : "wrong",
+                    "limit": draft.limit ?? -1,
+                    "order": draft.sources.map { URL(fileURLWithPath: $0.path).lastPathComponent },
+                    "ids": draft.sources.map(\.id.uuidString),
+                    "identitiesStable": draft.sources.allSatisfy { FileIdentity.isStable($0.identity) },
+                    "recipeMatches": draft.recipe == recipe,
+                    "destinationMatches": draft.recipe?.destinationURL?.standardizedFileURL.path == dest.standardizedFileURL.path,
+                    "stagedClosed": session.stagedBatch == nil,
+                    "startedJobs": session.startedJobCount,
+                    "outputsBeforeApproval": outputs
+                ], name: phase)
+            }
+
+            if phase == "filetray-draft-resume" {
+                guard let prior = try? JSONSerialization.jsonObject(with: Data(contentsOf: root.appendingPathComponent("filetray-draft-save.json"))) as? [String: Any],
+                      let preview = await openSavedFileTrayDraft(),
+                      case .saved(let draft) = session.draftState else { return 67 }
+                let outputsBefore = (try? FileManager.default.contentsOfDirectory(atPath: dest.path).sorted()) ?? []
+                let orderedNames = preview.inputs.map(\.url.lastPathComponent)
+                let exact = orderedNames == prior["order"] as? [String]
+                    && preview.inputs.map(\.id.uuidString) == prior["ids"] as? [String]
+                    && preview.inputs.map(\.capturedIdentity) == draft.sources.map { Optional($0.identity) }
+                let startedBefore = session.startedJobCount
+                guard exact, startedBefore == 0, let run = session.startRun(reviewing: preview.id) else { return 68 }
+                await run.value
+                let summary = session.phase.finishedSummary
+                let outputsAfter = (try? FileManager.default.contentsOfDirectory(atPath: dest.path).sorted()) ?? []
+                return writeFileTrayReport([
+                    "exactOrderIdentity": true,
+                    "originIsSavedDraft": preview.origin.draft == draft,
+                    "recipeMatchesDraft": preview.approvedRecipe == draft.recipe,
+                    "outputsBeforeApproval": outputsBefore,
+                    "startedBeforeApproval": startedBefore,
+                    "completed": summary?.succeededCount ?? -1,
+                    "skipped": summary?.skippedCount ?? -1,
+                    "cancelled": summary?.cancelledCount ?? -1,
+                    "unconfirmed": summary?.unconfirmedCount ?? -1,
+                    "notAttempted": summary?.notAttemptedCount ?? -1,
+                    "resultKind": summary.map { String(describing: DropRecipeResultKind(summary: $0)) } ?? "missing",
+                    "draftConsumed": session.draftState == .absent,
+                    "outputsAfterApproval": outputsAfter
+                ], name: phase)
+            }
+
+            if phase == "filetray-draft-kill-after-publish" {
+                guard let preview = await openSavedFileTrayDraft(),
+                      let run = session.startRun(reviewing: preview.id, afterPublishBeforeReceipt: { _, _ in
+                          Darwin._exit(0)
+                      }) else { return 69 }
+                await run.value
+                return 70
+            }
+
+            if phase == "filetray-draft-inspect" {
+                await session.ensureDraftLoaded()
+                await historyStore.ensureLoaded()
+                guard let interrupted = historyStore.batches.first(where: { $0.completionState == .interrupted }) else { return 71 }
+                let firstOutput = dest.appendingPathComponent(DropRecipePlanner.outputStem(for: interrupted.reports[0].sourceURL, suffix: interrupted.recipe.suffix) + "." + interrupted.recipe.outputFormat.fileExtension)
+                let firstHashBefore = sha256Hex(firstOutput)
+                let outputsBefore = (try? FileManager.default.contentsOfDirectory(atPath: dest.path).sorted()) ?? []
+                let preparation = session.prepareRunRemaining(for: interrupted)
+                guard case .staged = preparation, let preview = session.stagedBatch else { return 72 }
+                let linked = preview.jobID == interrupted.id && preview.jobPartIndex == 2
+                let stagedNames = preview.inputs.map(\.url.lastPathComponent)
+                let startedBefore = session.startedJobCount
+                guard linked, startedBefore == 0, let run = session.startRun(reviewing: preview.id) else { return 73 }
+                await run.value
+                let summary = session.phase.finishedSummary
+                let outputsAfter = (try? FileManager.default.contentsOfDirectory(atPath: dest.path).sorted()) ?? []
+                let reloaded = DropRecipeHistoryStore(fileURL: historyStore.fileURL)
+                await reloaded.ensureLoaded()
+                let rootRecord = reloaded.batches.first(where: { $0.id == interrupted.id })
+                let members = rootRecord.flatMap { DropRecipeJobReceipt.members(for: $0, in: reloaded.batches) }
+                return writeFileTrayReport([
+                    "interruptedID": interrupted.id.uuidString,
+                    "unconfirmedNames": interrupted.reports.filter { $0.status == .unconfirmed }.map(\.sourceName),
+                    "notAttemptedNames": interrupted.reports.filter { $0.status == .notAttempted }.map(\.sourceName),
+                    "outputsBeforeResume": outputsBefore,
+                    "firstOutputHashBefore": firstHashBefore as Any,
+                    "resumeJobLinked": linked,
+                    "resumePartIndex": preview.jobPartIndex ?? -1,
+                    "staged": stagedNames,
+                    "startedBeforeApproval": startedBefore,
+                    "completed": summary?.succeededCount ?? -1,
+                    "summaryJobIDMatches": summary?.jobID == interrupted.id,
+                    "summaryPartIndex": summary?.jobPartIndex ?? -1,
+                    "memberCount": members?.count ?? -1,
+                    "memberStates": members?.map(\.completionState.rawValue).joined(separator: ",") ?? "",
+                    "jobStatus": members.map { DropRecipeJobReceipt(members: $0, recordSource: "probe").status } ?? "missing",
+                    "outputsAfterResume": outputsAfter,
+                    "firstOutputUnchanged": sha256Hex(firstOutput) != nil && sha256Hex(firstOutput) == firstHashBefore,
+                    "draftConsumed": session.draftState == .absent
+                ], name: phase)
+            }
+            return 61
         }
 
         if phase.hasPrefix("draft-") {

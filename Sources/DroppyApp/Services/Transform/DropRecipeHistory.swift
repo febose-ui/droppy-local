@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Persisted snapshot of one completed, cancelled, in-progress, or interrupted
@@ -398,6 +399,67 @@ struct DropRecipeRecentSearchSnapshot: Sendable {
     }
 }
 
+/// Bounded content evidence for one reviewed output, captured off the main
+/// actor when the user reviews it and compared again at the publication
+/// boundary. A stable file identity (volume + file number) cannot notice an
+/// ordinary editor rewriting a file in place, because neither the volume nor
+/// the file number changes. The signet therefore records size, modification
+/// time and a digest of bounded head/tail windows — never more than 128 KiB
+/// per file per capture, no matter how large the output is.
+///
+/// Honest limits: this is review evidence, not archival byte identity. An
+/// edit confined to the unsampled middle of a very large file that also
+/// preserves size and modification time is outside what a bounded read can
+/// promise, as is any legacy row without a captured signet. Nothing here is
+/// computed for idle, notch, menu or search traffic — only when a review is
+/// open or an approval is being validated.
+struct DropRecipeOutputSignet: Equatable, Hashable, Sendable, Codable {
+    let size: UInt64
+    let modificationNanoseconds: Int64
+    let sampleDigest: String
+
+    private static let window = 64 * 1024
+
+    /// Captures the signet for the file at `url`; nil when the file cannot be
+    /// statted or read. Synchronous and bounded: callers run it off the main
+    /// actor, and total bytes read never exceed twice `window`.
+    static func capture(for url: URL) -> DropRecipeOutputSignet? {
+        let fresh = URL(fileURLWithPath: url.path)
+        guard let values = try? fresh.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]),
+              values.isRegularFile == true, let size = values.fileSize, let modified = values.contentModificationDate else {
+            return nil
+        }
+        guard let handle = try? FileHandle(forReadingFrom: fresh) else { return nil }
+        defer { try? handle.close() }
+        var digest = SHA256()
+        let sizeBytes = withUnsafeBytes(of: UInt64(size).bigEndian) { Data($0) }
+        digest.update(data: sizeBytes)
+        let total = UInt64(size)
+        let headLength = min(total, UInt64(window))
+        if headLength > 0 {
+            guard let head = try? handle.read(upToCount: Int(headLength)), head.count == Int(headLength) else { return nil }
+            digest.update(data: head)
+        }
+        if total > UInt64(window) {
+            let tailOffset = total > UInt64(window) * 2 ? total - UInt64(window) : UInt64(window)
+            let tailLength = total - tailOffset
+            if tailLength > 0 {
+                do {
+                    try handle.seek(toOffset: tailOffset)
+                    guard let tail = try handle.read(upToCount: Int(tailLength)), tail.count == Int(tailLength) else { return nil }
+                    digest.update(data: tail)
+                } catch { return nil }
+            }
+        }
+        let hex = digest.finalize().map { String(format: "%02x", $0) }.joined()
+        return DropRecipeOutputSignet(
+            size: total,
+            modificationNanoseconds: Int64((modified.timeIntervalSince1970 * 1_000_000_000).rounded()),
+            sampleDigest: hex
+        )
+    }
+}
+
 /// One intentional selection of a completed output row in Find in Recent.
 /// The embedded batch/report snapshots are clues from the row the user saw;
 /// publication never trusts them. At the Basket boundary both are resolved
@@ -409,12 +471,49 @@ struct DropRecipeRecentOutputSelection: Equatable, Hashable, Sendable {
     let batch: DropRecipeBatchRecord
     let report: DropRecipeItemReport
 
-    init(batch: DropRecipeBatchRecord, report: DropRecipeItemReport, archiveRevision: Int) {
+    /// Content evidence captured when this row was reviewed. Nil only for
+    /// selections reconstructed outside the review surface; publication still
+    /// applies every identity check to those, but cannot promise anything
+    /// about intervening in-place edits for them.
+    let signet: DropRecipeOutputSignet?
+    /// True for rows that passed through the deliberate review surface. When
+    /// it is set and `signet` is nil, the capture genuinely failed — the file
+    /// was unreadable or gone while the user reviewed it — and publication
+    /// must fail closed instead of falling back to identity-only copying.
+    /// Legacy/externally constructed selections leave it false and keep the
+    /// previous identity-only behavior, which promises nothing more.
+    let evidenceRequired: Bool
+
+    init(batch: DropRecipeBatchRecord, report: DropRecipeItemReport, archiveRevision: Int,
+         signet: DropRecipeOutputSignet? = nil, evidenceRequired: Bool = false) {
         self.batchID = batch.id
         self.reportID = report.id
         self.archiveRevision = archiveRevision
         self.batch = batch
         self.report = report
+        self.signet = signet
+        self.evidenceRequired = evidenceRequired
+    }
+
+    /// The same selection marked as needing review evidence, without any I/O.
+    func requiringEvidence() -> DropRecipeRecentOutputSelection {
+        guard !evidenceRequired else { return self }
+        return DropRecipeRecentOutputSelection(batch: batch, report: report, archiveRevision: archiveRevision,
+                                               signet: signet, evidenceRequired: true)
+    }
+
+    /// The same selection carrying freshly captured content evidence.
+    /// Synchronous and bounded — run off the main actor in production. When
+    /// capture fails the token still requires evidence, so the failure stays
+    /// pinned to the row instead of degrading into the legacy path.
+    func withCapturedSignet() -> DropRecipeRecentOutputSelection {
+        guard case .succeeded(let url, _, _) = report.status else {
+            return requiringEvidence()
+        }
+        return DropRecipeRecentOutputSelection(batch: batch, report: report,
+                                               archiveRevision: archiveRevision,
+                                               signet: DropRecipeOutputSignet.capture(for: url),
+                                               evidenceRequired: true)
     }
 
     static func == (lhs: Self, rhs: Self) -> Bool {

@@ -547,6 +547,7 @@ private struct BasketContent: View {
     @State private var selectedIDs: Set<UUID> = []
     @State private var actionBusy = false
     @State private var reviewFeedback: String?
+    @State private var checkingEvidence = false
     @State private var reviewInProgress = false
     @State private var chosenRecipe: DropRecipe?
     /// The folder header currently under the pointer during a file drop.
@@ -573,6 +574,10 @@ private struct BasketContent: View {
         .onChange(of: store.items.isEmpty) { _, empty in
             if empty { model.onEmptied() }
         }
+        // Explicit use only: the Basket appearing is the moment the user is
+        // about to act on parked rows, so the bounded evidence comparison runs
+        // here — never on a timer, never in idle/notch/menu/search paths.
+        .task { await store.refreshParkedEvidence() }
         .environment(\.colorScheme, .dark)
     }
 
@@ -838,6 +843,8 @@ private struct BasketContent: View {
                 .font(.system(size: 9, weight: .medium))
                 .foregroundStyle(.white.opacity(0.55))
             Spacer()
+            trayAction("checkmark.shield", checkingEvidence ? L10n.s("Checking…") : L10n.s("Check selected files")) { checkSelected() }
+                .disabled(actionBusy || checkingEvidence)
             trayAction("link", L10n.f("Copy local link · %@ · %@ · ⇧⌘S", LocalShareLink.limitsSummary, LocalShareLink.expirySummary)) { perform(.share) }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
                 .disabled(actionBusy || selectionHasMissing)
@@ -857,6 +864,33 @@ private struct BasketContent: View {
                 .disabled(actionBusy)
         }
         .padding(.horizontal, 4)
+    }
+
+    /// The explicit drag-safety path: platform drag cannot await, so the user
+    /// can ask for a bounded evidence check of the selected rows first. The
+    /// result updates the same stale set the drag provider consults — honest
+    /// at check time, never a guarantee about a later drag.
+    private func checkSelected() {
+        let rows = selectedItems.filter { $0.outputSignet != nil }
+        guard !rows.isEmpty, !checkingEvidence else { return }
+        checkingEvidence = true
+        Task { @MainActor in
+            defer { checkingEvidence = false }
+            var drifted = 0
+            for row in rows {
+                if Task.isCancelled { return }
+                if case .failure = await TrayShare.preflight(row, in: store) { drifted += 1 }
+            }
+            if drifted == 0 {
+                LiveActivityCenter.shared.announce(
+                    L10n.f("All %lld checked files match their review", rows.count),
+                    symbol: "checkmark.circle.fill", tint: "#34D399")
+            } else {
+                LiveActivityCenter.shared.announce(
+                    L10n.f("%lld of %lld files changed since review", drifted, rows.count),
+                    symbol: "exclamationmark.triangle.fill", tint: "#FF9F0A")
+            }
+        }
     }
 
     private func trayAction(_ symbol: String, _ help: String, action: @escaping () -> Void) -> some View {
@@ -879,11 +913,41 @@ private struct BasketContent: View {
 
     private func perform(_ action: TrayBatchAction) {
         let selected = selectedItems
-        let urls = selected.map(\.url)
-        guard !urls.isEmpty, !actionBusy, !selected.contains(where: { $0.isMissing() }) else { return }
+        guard !selected.isEmpty, !actionBusy, !selected.contains(where: { $0.isMissing() }) else { return }
         actionBusy = true
         Task { @MainActor in
             defer { actionBusy = false }
+            // Rows carrying reviewed evidence are preflighted before anything
+            // reads their content: drifted rows are excluded and surface as
+            // Changed, the unaffected rows still act, and the selection keeps
+            // the excluded rows so the user can decide about them. Nothing is
+            // silently dropped — the announcement carries exact counts.
+            var usable: [ShelfTrayStore.Item] = []
+            var excludedIDs: Set<UUID> = []
+            for row in selected {
+                if row.outputSignet != nil {
+                    if case .success = await TrayShare.preflight(row, in: store) {
+                        usable.append(row)
+                    } else { excludedIDs.insert(row.id) }
+                } else {
+                    usable.append(row)
+                }
+            }
+            let urls = usable.map(\.url)
+            let excluded = excludedIDs.count
+            if !urls.isEmpty, excluded > 0 {
+                LiveActivityCenter.shared.announce(
+                    L10n.f("%lld of %lld files used · %lld changed since review", urls.count, selected.count, excluded),
+                    symbol: "exclamationmark.triangle.fill", tint: "#FF9F0A")
+            }
+            guard !urls.isEmpty else {
+                if excluded > 0 {
+                    LiveActivityCenter.shared.announce(
+                        L10n.s("Changed files were not used. Review them again first."),
+                        symbol: "exclamationmark.triangle.fill", tint: "#FF9F0A")
+                }
+                return
+            }
             do {
                 let outputs: [URL]
                 let message: String
@@ -907,7 +971,9 @@ private struct BasketContent: View {
                     message = L10n.s("Packed into a folder")
                 }
                 store.add(outputs)
-                selectedIDs.removeAll()
+                // Excluded rows keep their selection: they still need the
+                // user's decision. A clean run clears as it always did.
+                selectedIDs = excludedIDs
                 LiveActivityCenter.shared.announce(message, symbol: "checkmark.circle.fill", tint: "#34D399")
             } catch {
                 LiveActivityCenter.shared.announce(error.localizedDescription, symbol: "exclamationmark.triangle.fill", tint: "#FF9F0A")

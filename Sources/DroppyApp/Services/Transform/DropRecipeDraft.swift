@@ -24,6 +24,12 @@ fileprivate enum DropRecipeMetadataValidation {
 /// A path plus a stable volume/file identity, not a permission grant or a
 /// relocatable bookmark. Droppy already runs with ordinary local file access.
 struct DropRecipeDraft: Codable, Equatable, Sendable {
+    enum Purpose: String, Codable, Equatable, Sendable {
+        /// Explicitly saved before any run: a complete reviewed selection,
+        /// not a multipart remainder and not evidence linked to a Recent job.
+        case stagedSelection
+    }
+
     static let maxFiles = 10_000
     static let maxBytes = 4 * 1024 * 1024
 
@@ -52,9 +58,13 @@ struct DropRecipeDraft: Codable, Equatable, Sendable {
     /// durable handoff so archived parts keep their true approval order even
     /// when finishedAt ties at second precision. Nil for pre-index drafts.
     let jobPartIndex: Int?
+    /// Absent in legacy/multipart drafts. Present only for an explicitly saved
+    /// pre-run reviewed selection so Recent job recovery never mistakes it for
+    /// an unproven multipart remainder.
+    let purpose: Purpose?
 
     static func make(recipe: DropRecipe, destinationIdentity: String?, inputs: [DropRecipeInput], limit: Int,
-                     jobID: UUID? = nil, jobPartIndex: Int? = nil) throws -> Self {
+                     jobID: UUID? = nil, jobPartIndex: Int? = nil, purpose: Purpose? = nil) throws -> Self {
         guard inputs.count <= maxFiles else { throw DropRecipeDraftError.limit }
         guard let destinationIdentity, let destination = recipe.destinationURL,
               FileIdentity.isStable(destinationIdentity),
@@ -67,7 +77,7 @@ struct DropRecipeDraft: Codable, Equatable, Sendable {
             return Source(id: input.id, path: input.url.path, identity: identity)
         }
         let draft = Self(version: 1, revision: UUID(), recipe: recipe, destinationIdentity: destinationIdentity,
-                         limit: limit, sources: sources, jobID: jobID, jobPartIndex: jobPartIndex)
+                         limit: limit, sources: sources, jobID: jobID, jobPartIndex: jobPartIndex, purpose: purpose)
         guard draft.isValid else { throw DropRecipeDraftError.identity }
         return draft
     }
@@ -75,7 +85,7 @@ struct DropRecipeDraft: Codable, Equatable, Sendable {
     /// An empty record is an atomic tombstone. It contains no paths or settings.
     static func empty() -> Self {
         Self(version: 1, revision: UUID(), recipe: nil, destinationIdentity: nil, limit: nil, sources: [],
-             jobID: nil, jobPartIndex: nil)
+             jobID: nil, jobPartIndex: nil, purpose: nil)
     }
 
     static func decode(_ data: Data) -> Self? {
@@ -87,7 +97,7 @@ struct DropRecipeDraft: Codable, Equatable, Sendable {
             guard Set(object.keys) == header else { return nil }
         } else {
             let required = header.union(["recipe", "destinationIdentity", "limit"])
-            let optional: Set<String> = ["jobID", "jobPartIndex"]
+            let optional: Set<String> = ["jobID", "jobPartIndex", "purpose"]
             guard Set(object.keys).isSuperset(of: required), Set(object.keys).isSubset(of: required.union(optional)),
                   let recipe = object["recipe"] as? [String: Any],
                   Set(recipe.keys) == ["id", "name", "maxEdge", "outputFormat", "quality", "suffix", "destinationPath"] else { return nil }
@@ -100,16 +110,17 @@ struct DropRecipeDraft: Codable, Equatable, Sendable {
         let remaining = sources.filter { !ids.contains($0.id) }
         guard !remaining.isEmpty else { return .empty() }
         return Self(version: 1, revision: UUID(), recipe: recipe, destinationIdentity: destinationIdentity,
-                    limit: limit, sources: remaining, jobID: jobID, jobPartIndex: jobPartIndex)
+                    limit: limit, sources: remaining, jobID: jobID, jobPartIndex: jobPartIndex, purpose: purpose)
     }
 
     var isValid: Bool {
         guard version == 1, sources.count <= Self.maxFiles else { return false }
-        if sources.isEmpty { return recipe == nil && destinationIdentity == nil && limit == nil && jobID == nil && jobPartIndex == nil }
+        if sources.isEmpty { return recipe == nil && destinationIdentity == nil && limit == nil && jobID == nil && jobPartIndex == nil && purpose == nil }
         guard let recipe, DropRecipeMetadataValidation.validRecipe(recipe),
               let destinationIdentity, DropRecipeMetadataValidation.validIdentity(destinationIdentity),
               let limit, (1...DropRecipeHistoryStore.maxReportsPerBatch).contains(limit) else { return false }
         guard jobPartIndex == nil || jobID != nil else { return false }
+        if purpose == .stagedSelection, jobID != nil || jobPartIndex != nil { return false }
         var ids = Set<UUID>()
         var paths = Set<String>()
         var identities = Set<String>()
@@ -189,7 +200,7 @@ struct DropRecipePartTransfer: Codable, Equatable, Sendable {
             guard Set(object.keys) == header else { return nil }
         } else {
             let required = header.union(["batchID", "state", "recipe", "destinationIdentity", "limit"])
-            let optional: Set<String> = ["jobID", "jobPartIndex"]
+            let optional: Set<String> = ["jobID", "jobPartIndex", "purpose"]
             guard Set(object.keys).isSuperset(of: required), Set(object.keys).isSubset(of: required.union(optional)),
                   let recipe = object["recipe"] as? [String: Any],
                   Set(recipe.keys) == ["id", "name", "maxEdge", "outputFormat", "quality", "suffix", "destinationPath"] else { return nil }

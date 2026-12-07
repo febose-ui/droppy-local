@@ -283,6 +283,18 @@ enum BasketDelivery {
         }.value
         let precheckVerified = precheckStatuses.filter(\.isVerified).count
 
+        // Content evidence captured in the same off-main pass: at most 128 KiB
+        // per file, only for rows the user reviewed with a signet. The
+        // publication boundary compares bytes of evidence, never file bytes.
+        let currentSignets: [UUID: DropRecipeOutputSignet] = await Task.detached(priority: .userInitiated) { () -> [UUID: DropRecipeOutputSignet] in
+            var result: [UUID: DropRecipeOutputSignet] = [:]
+            for selection in unique where selection.signet != nil {
+                guard case .succeeded(let url, _, _) = selection.report.status else { continue }
+                result[selection.reportID] = DropRecipeOutputSignet.capture(for: url)
+            }
+            return result
+        }.value
+
         beforePublication?()
 
         let revision = historyStore.archiveRevision
@@ -293,6 +305,11 @@ enum BasketDelivery {
             let reportID: UUID
             let url: URL
             let expectedIdentity: String
+            /// The evidence just verified equal to what the user reviewed;
+            /// it parks with the row so post-parking edits stay detectable.
+            /// Nil for intentionally legacy selections, which park as they
+            /// always did — identity-tracked, content-unverified.
+            let signet: DropRecipeOutputSignet?
         }
         var candidates: [Candidate] = []
 
@@ -314,7 +331,27 @@ enum BasketDelivery {
                 switch DropRecipeHistoryVerification.verifyFile(url: outputURL, expectedIdentity: resolved.report.outputIdentity) {
                 case .verified(let verifiedURL):
                     if let identity = resolved.report.outputIdentity {
-                        candidates.append(Candidate(reportID: resolved.report.id, url: verifiedURL, expectedIdentity: identity))
+                        // The identity is the same filesystem object, but an
+                        // ordinary in-place edit would still pass that check.
+                        // A reviewed selection carries the evidence captured
+                        // when the user saw the row; any drift means the copy
+                        // decision must be made again instead of authenticating
+                        // content nobody reviewed.
+                        if let reviewed = selection.signet {
+                            if currentSignets[selection.reportID] != reviewed {
+                                changed += 1
+                            } else {
+                                candidates.append(Candidate(reportID: resolved.report.id, url: verifiedURL, expectedIdentity: identity, signet: reviewed))
+                            }
+                        } else if selection.evidenceRequired {
+                            // Reviewed on the real surface but never signed:
+                            // the capture failed or never landed. Copying on
+                            // stable identity alone would authenticate content
+                            // nobody reviewed, so the row needs a fresh review.
+                            changed += 1
+                        } else {
+                            candidates.append(Candidate(reportID: resolved.report.id, url: verifiedURL, expectedIdentity: identity, signet: nil))
+                        }
                     } else {
                         changed += 1
                     }
@@ -413,16 +450,22 @@ enum BasketDelivery {
         var inserted: [ShelfTrayStore.Item] = []
         if !fresh.isEmpty, targetSlot >= 0 {
             let urls = fresh.map(\.url)
+            // The evidence the approval just verified parks with each row, so
+            // a post-parking edit is distinguishable from the reviewed content
+            // on later explicit use. Legacy rows simply carry none.
+            let signets = Dictionary(uniqueKeysWithValues: fresh.compactMap { token in
+                token.signet.map { (token.url.path, $0) }
+            })
             if let explicitStores, !explicitStores.isEmpty {
-                inserted = explicitStores[targetSlot].addIdentityTrackedDirectFiles(urls)
+                inserted = explicitStores[targetSlot].addIdentityTrackedDirectFiles(urls, signets: signets)
             } else if let controller = BasketController.active, controller.deliveryDomain === defaults {
-                inserted = controller.store(forSlot: targetSlot).addIdentityTrackedDirectFiles(urls)
+                inserted = controller.store(forSlot: targetSlot).addIdentityTrackedDirectFiles(urls, signets: signets)
             } else {
                 inserted = ShelfTrayStore(
                     defaults: defaults,
                     key: BasketSlots.storeKey(forSlot: targetSlot),
                     copiesFolderName: BasketSlots.copiesFolderName(forSlot: targetSlot)
-                ).addIdentityTrackedDirectFiles(urls)
+                ).addIdentityTrackedDirectFiles(urls, signets: signets)
             }
             if inserted.count < fresh.count {
                 alreadyPresent += fresh.count - inserted.count
