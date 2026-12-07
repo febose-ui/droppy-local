@@ -132,6 +132,27 @@ enum HomeworkBoard {
         return interval >= 0 && interval <= 24 * 3600
     }
 
+    enum RowUrgency: String, Equatable, Sendable {
+        case done, overdue, dueSoon, upcoming
+    }
+
+    static func rowUrgency(isDone: Bool, due: Date, now: Date) -> RowUrgency {
+        if isDone { return .done }
+        if due < now { return .overdue }
+        return isDueSoon(due: due, now: now) ? .dueSoon : .upcoming
+    }
+
+    enum EmptyState: String, Equatable, Sendable {
+        case noWork, filterEmpty, allComplete
+    }
+
+    static func emptyState(visiblePendingCount: Int, totalPendingCount: Int, doneCount: Int, tonightOnly: Bool) -> EmptyState? {
+        guard visiblePendingCount == 0 else { return nil }
+        if tonightOnly && totalPendingCount > 0 { return .filterEmpty }
+        guard totalPendingCount == 0 else { return nil }
+        return doneCount == 0 ? .noWork : .allComplete
+    }
+
     // MARK: Quick add
 
     /// "Essay plan fri #Geography" → ("Essay plan", "Geography", Friday 17:00).

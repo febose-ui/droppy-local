@@ -7,7 +7,7 @@ struct IslandHomeworkView: View {
     @ObservedObject var store: DroppyStore
     @ObservedObject var calendar: CalendarService
     @ObservedObject var island: IslandState
-    @ObservedObject private var revision = RevisionService.shared
+    @ObservedObject private var revision: RevisionService
 
     @State private var draft = ""
     @State private var showDone = false
@@ -17,10 +17,22 @@ struct IslandHomeworkView: View {
     @State private var expandedBrief: String?
     @FocusState private var composing: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let fixedNow: Date?
+
+    init(store: DroppyStore, calendar: CalendarService, island: IslandState, revision: RevisionService? = nil,
+         initialTonightFilter: Bool = false, initialDoneExpanded: Bool = false, fixedNow: Date? = nil) {
+        _store = ObservedObject(initialValue: store)
+        _calendar = ObservedObject(initialValue: calendar)
+        _island = ObservedObject(initialValue: island)
+        _revision = ObservedObject(initialValue: revision ?? RevisionService.shared)
+        _showTonight = State(initialValue: initialTonightFilter)
+        _showDone = State(initialValue: initialDoneExpanded)
+        self.fixedNow = fixedNow
+    }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
-            let now = context.date
+            let now = fixedNow ?? context.date
             let all = store.allHomework(calendar.homework)
             let pending = all.filter { !store.isDone($0) }
             let done = all.filter { store.isDone($0) }
@@ -48,7 +60,7 @@ struct IslandHomeworkView: View {
                         composer
                         list(
                             pending: HomeworkBoard.visiblePending(pending, tonightOnly: showTonight, now: now),
-                            done: done, now: now, anyPending: !pending.isEmpty
+                            done: done, now: now, totalPendingCount: pending.count, tonightOnly: showTonight
                         )
                     }
                 }
@@ -61,22 +73,35 @@ struct IslandHomeworkView: View {
     /// change. Tapping narrows the list to the tonight set; tapping again
     /// restores every group. It stays visible while on even at zero, so a last
     /// ticked-off item never leaves a filter you cannot switch off.
+    private func setTonightFilter(_ on: Bool) {
+        withAnimation(.easeOut(duration: 0.16)) { showTonight = on }
+        island.lastInteraction = Date()
+    }
+
     private func tonightChip(count: Int) -> some View {
         Button {
-            withAnimation(.easeOut(duration: 0.16)) { showTonight.toggle() }
-            island.lastInteraction = Date()
+            setTonightFilter(!showTonight)
         } label: {
-            Text(L10n.f("Tonight %lld", count))
-                .font(DroppyUI.font(9.5, .semibold))
-                .foregroundStyle(DroppyUI.amber)
-                .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(DroppyUI.amber.opacity(showTonight ? 0.28 : 0.14), in: Capsule())
-                .overlay {
-                    Capsule().strokeBorder(DroppyUI.amber.opacity(showTonight ? 0.5 : 0), lineWidth: 1)
+            HStack(spacing: 4) {
+                if showTonight {
+                    Image(systemName: "line.3.horizontal.decrease")
+                        .font(.system(size: 7.5, weight: .bold))
+                        .accessibilityHidden(true)
                 }
+                Text(L10n.f("Tonight %lld", count))
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .font(DroppyUI.font(9.5, .semibold))
+            .foregroundStyle(showTonight ? Color.black : DroppyUI.amber)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background(DroppyUI.amber.opacity(showTonight ? 0.9 : 0.14), in: Capsule())
+            .overlay {
+                Capsule().strokeBorder(DroppyUI.amber.opacity(showTonight ? 0 : 0.2), lineWidth: 1)
+            }
+            .frame(minHeight: 28)
+            .contentShape(Rectangle())
         }
         .buttonStyle(DroppyPressStyle())
         .accessibilityLabel(L10n.f("Tonight, %lld items", count))
@@ -140,8 +165,14 @@ struct IslandHomeworkView: View {
     // MARK: List
 
     @ViewBuilder
-    private func list(pending: [CalendarEntry], done: [CalendarEntry], now: Date, anyPending: Bool) -> some View {
-        if pending.isEmpty && done.isEmpty && !anyPending {
+    private func list(pending: [CalendarEntry], done: [CalendarEntry], now: Date, totalPendingCount: Int, tonightOnly: Bool) -> some View {
+        let emptyState = HomeworkBoard.emptyState(
+            visiblePendingCount: pending.count,
+            totalPendingCount: totalPendingCount,
+            doneCount: done.count,
+            tonightOnly: tonightOnly
+        )
+        if emptyState == .noWork {
             VStack(spacing: 6) {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 24))
@@ -158,18 +189,44 @@ struct IslandHomeworkView: View {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
                     if pending.isEmpty {
-                        // With Tonight on, the rest of the week is still to do.
-                        Text(anyPending ? L10n.s("Nothing left for tonight.") : L10n.s("Everything is done \u{2014} nice."))
-                            .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(DroppyUI.mint)
+                        if emptyState == .filterEmpty {
+                            HStack(spacing: 8) {
+                                // With Tonight on, the rest of the week is still to do.
+                                Text(L10n.s("Nothing left for tonight."))
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(DroppyUI.mint)
+                                Button {
+                                    setTonightFilter(false)
+                                } label: {
+                                    Text(L10n.s("Show all homework"))
+                                        .font(DroppyUI.font(10, .semibold))
+                                        .foregroundStyle(DroppyUI.amber)
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 4)
+                                        .background(DroppyUI.amber.opacity(0.14), in: Capsule())
+                                        .overlay {
+                                            Capsule().strokeBorder(DroppyUI.amber.opacity(0.28), lineWidth: 1)
+                                        }
+                                        .frame(minHeight: 28)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(DroppyPressStyle())
+                                .help(L10n.s("Show all homework"))
+                            }
                             .padding(.vertical, 6)
+                        } else if emptyState == .allComplete {
+                            Text(L10n.s("Everything is done \u{2014} nice."))
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(DroppyUI.mint)
+                                .padding(.vertical, 6)
+                        }
                     }
                     ForEach(HomeworkBoard.groups(pending, now: now), id: \.bucket) { group in
                         sectionHeader(L10n.s(group.bucket.title), count: group.items.count,
                                       tint: group.bucket == .overdue ? DroppyUI.test : DroppyUI.textSecondary)
                             .transition(ListMotion.fade)
                         ForEach(group.items) {
-                            row($0, now: now, overdue: group.bucket == .overdue)
+                            row($0, now: now)
                                 .transition(ListMotion.row)
                         }
                     }
@@ -184,15 +241,16 @@ struct IslandHomeworkView: View {
                                 Spacer(minLength: 0)
                             }
                             .foregroundStyle(DroppyUI.textTertiary)
+                            .frame(minHeight: 28)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(DroppyPressStyle())
                         .accessibilityLabel(L10n.f("Done, %lld items", done.count))
                         .accessibilityValue(showDone ? L10n.s("Expanded") : L10n.s("Collapsed"))
-                        .padding(.top, 8)
+                        .padding(.top, 4)
                         if showDone {
                             ForEach(done.sorted { $0.start > $1.start }) {
-                                row($0, now: now, overdue: false)
+                                row($0, now: now)
                                     .transition(ListMotion.row)
                             }
                         }
@@ -214,8 +272,8 @@ struct IslandHomeworkView: View {
     private func sectionHeader(_ title: String, count: Int, tint: Color) -> some View {
         sectionLabel(title, count: count, tint: tint)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 8)
-            .padding(.bottom, 2)
+            .padding(.top, 6)
+            .padding(.bottom, 1)
     }
 
     private func sectionLabel(_ title: String, count: Int, tint: Color) -> some View {
@@ -268,6 +326,8 @@ struct IslandHomeworkView: View {
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
                     .background(tint.opacity(0.14), in: Capsule())
+                    .frame(minHeight: 28)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(DroppyPressStyle())
             }
@@ -287,14 +347,16 @@ struct IslandHomeworkView: View {
         return L10n.f("%@ \u{00B7} revise %@", subject, revising.name)
     }
 
-    private func row(_ item: CalendarEntry, now: Date, overdue: Bool) -> some View {
+    private func row(_ item: CalendarEntry, now: Date) -> some View {
         let isDone = store.isDone(item)
         let subject = item.homeworkParts.subject ?? (HomeworkBoard.isLocal(item) ? L10n.s("My task") : L10n.s("General"))
         let color = Color(hex: HomeworkBoard.colorHex(forSubject: subject))
         let isLocal = HomeworkBoard.isLocal(item)
+        let urgency = HomeworkBoard.rowUrgency(isDone: isDone, due: item.start, now: now)
         // Overdue keeps its red treatment; work due in the next 24 hours gets
         // amber on the time so "due soon" shows on the row, not just the pill.
-        let dueSoon = !isDone && !overdue && HomeworkBoard.isDueSoon(due: item.start, now: now)
+        let isOverdue = urgency == .overdue
+        let dueSoon = urgency == .dueSoon
 
         let hasBrief = item.notes != nil || item.link != nil
         let showsBrief = hasBrief && expandedBrief == item.id
@@ -322,12 +384,14 @@ struct IslandHomeworkView: View {
             .accessibilityValue(isDone ? L10n.s("Done") : L10n.s("To do"))
             .help(isDone ? L10n.s("Mark as not done") : L10n.s("Mark done"))
 
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(item.homeworkDisplayTitle)
                     .font(.system(size: 13, weight: .medium))
                     .strikethrough(isDone)
                     .foregroundStyle(isDone ? .white.opacity(0.4) : .white)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 5) {
                     if item.isAssessment {
                         Text(L10n.s("TEST"))
@@ -347,12 +411,11 @@ struct IslandHomeworkView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture { if hasBrief { toggleBrief(item) } }
             .accessibilityAddTraits(hasBrief ? .isButton : [])
             .accessibilityHint(hasBrief ? (showsBrief ? L10n.s("Hide the assignment brief") : L10n.s("Show the assignment brief")) : "")
-
-            Spacer(minLength: 6)
 
             if isLocal && hovered == item.id {
                 Button {
@@ -361,6 +424,8 @@ struct IslandHomeworkView: View {
                     Image(systemName: "trash")
                         .font(.system(size: 10))
                         .foregroundStyle(DroppyUI.textTertiary)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityLabel(L10n.f("Delete task: %@", item.homeworkDisplayTitle))
@@ -368,25 +433,26 @@ struct IslandHomeworkView: View {
             }
 
             Text(islandDueLabel(item.start, now: now))
-                .font(.system(size: 11, weight: (overdue || dueSoon) ? .semibold : .regular))
+                .font(.system(size: 11, weight: (isOverdue || dueSoon) ? .semibold : .regular))
                 .monospacedDigit()
-                .foregroundStyle(overdue ? DroppyUI.test : (dueSoon ? DroppyUI.amber : DroppyUI.textSecondary))
+                .foregroundStyle(isOverdue ? DroppyUI.test : (dueSoon ? DroppyUI.amber : DroppyUI.textSecondary))
                 .lineLimit(1)
                 .fixedSize()
+                .layoutPriority(1)
         }
             if showsBrief {
                 brief(item, tint: color)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, 2)
         .padding(.horizontal, 8)
         .background {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(
                     LinearGradient(
                         colors: [
-                            (overdue ? DroppyUI.test : color).opacity(overdue ? 0.15 : (hovered == item.id ? 0.12 : 0.06)),
+                            (isOverdue ? DroppyUI.test : color).opacity(isOverdue ? 0.15 : (hovered == item.id ? 0.12 : 0.06)),
                             Color.white.opacity(hovered == item.id ? 0.03 : 0.012),
                         ],
                         startPoint: .leading, endPoint: .trailing
@@ -395,7 +461,7 @@ struct IslandHomeworkView: View {
         }
         .overlay {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder((overdue ? DroppyUI.test : color).opacity(overdue ? 0.24 : 0.1), lineWidth: 1)
+                .strokeBorder((isOverdue ? DroppyUI.test : color).opacity(isOverdue ? 0.24 : 0.1), lineWidth: 1)
         }
         .animation(reduceMotion ? nil : ListMotion.quick, value: hovered == item.id)
         .contentShape(Rectangle())
