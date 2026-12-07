@@ -1,10 +1,97 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Published while files are being dragged anywhere on the Mac.
 @MainActor
 final class FileDragState: ObservableObject {
     static let shared = FileDragState()
     @Published var isDragging = false
+}
+
+enum QuickActionDropAvailability: Equatable {
+    case available
+    case unknown
+    case unavailable
+}
+
+enum QuickActionDropFeedback: Equatable {
+    case idle
+    case highlighted
+    case unavailable
+
+    static func make(isTargeted: Bool, availability: QuickActionDropAvailability) -> Self {
+        guard isTargeted else { return .idle }
+        return availability == .unavailable ? .unavailable : .highlighted
+    }
+}
+
+enum QuickActionDropSupport {
+    private static let opaqueTypeIdentifiers: Set<String> = [
+        UTType.item.identifier,
+        UTType.content.identifier,
+        UTType.data.identifier,
+        UTType.url.identifier,
+        UTType.fileURL.identifier,
+    ]
+
+    static func availability(of action: QuickAction, providers: [NSItemProvider]) -> QuickActionDropAvailability {
+        availability(of: action, providerTypes: providers.map(\.registeredTypeIdentifiers))
+    }
+
+    static func availability(of action: QuickAction, providerTypes: [[String]]) -> QuickActionDropAvailability {
+        guard requiresTypedPayload(action) else { return .available }
+        var sawUnknown = false
+        var sawKnownUnsupported = false
+        for identifiers in providerTypes {
+            let types = knownContentTypes(in: identifiers)
+            if types.isEmpty {
+                sawUnknown = true
+                continue
+            }
+            if types.contains(where: { supports(action, type: $0) }) { return .available }
+            sawKnownUnsupported = true
+        }
+        if sawUnknown { return .unknown }
+        return sawKnownUnsupported ? .unavailable : .unknown
+    }
+
+    static func supports(_ action: QuickAction, type: UTType) -> Bool {
+        switch action {
+        case .convert:
+            type.conforms(to: .image) || type.conforms(to: .movie) || type.conforms(to: .audio)
+        case .ocr:
+            type.conforms(to: .image)
+        case .clips, .shareLink, .airDrop, .mail, .messages, .copy, .reveal, .trash, .transform:
+            true
+        }
+    }
+
+    static func knownContentTypes(in identifiers: [String]) -> [UTType] {
+        identifiers.compactMap(UTType.init).filter { !opaqueTypeIdentifiers.contains($0.identifier) }
+    }
+
+    private static func requiresTypedPayload(_ action: QuickAction) -> Bool {
+        action == .convert || action == .ocr
+    }
+}
+
+enum QuickActionTileMetrics {
+    static let size = CGSize(width: 42, height: 32)
+    static let spacing: CGFloat = 2
+    static let chromePadding: CGFloat = 3
+
+    static func rowWidth(tileCount: Int) -> CGFloat {
+        guard tileCount > 0 else { return 0 }
+        return CGFloat(tileCount) * size.width + CGFloat(tileCount - 1) * spacing
+    }
+
+    static func width(tileCount: Int) -> CGFloat {
+        rowWidth(tileCount: tileCount) + chromePadding * 2
+    }
+
+    static func scale(for feedback: QuickActionDropFeedback, reduceMotion: Bool) -> CGFloat {
+        feedback == .highlighted && !reduceMotion ? 1.08 : 1
+    }
 }
 
 /// The tiles that appear in a basket or the tray while a drag is under way:
@@ -17,38 +104,212 @@ struct QuickActionsBar: View {
     var body: some View {
         let tiles = QuickAction.parse(stored)
         if isEnabled, drag.isDragging, !tiles.isEmpty {
-            HStack(spacing: 2) {
-                ForEach(tiles) { QuickActionTile(action: $0) }
-            }
-            .padding(3)
-            .background(.black.opacity(0.55), in: Capsule())
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay { Capsule().strokeBorder(.white.opacity(0.22), lineWidth: 1) }
-            .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            QuickActionsBarPresentation(tiles: tiles)
+                .transition(.opacity.combined(with: .scale(scale: 0.9)))
         }
     }
 }
 
-private struct QuickActionTile: View {
+struct QuickActionsBarPresentation: View {
+    let tiles: [QuickAction]
+    let syntheticFeedback: [QuickAction: QuickActionDropFeedback]?
+    let reduceMotionOverride: Bool?
+    @State private var liveFeedback: [QuickAction: QuickActionDropFeedback] = [:]
+    @Environment(\.colorScheme) private var colorScheme
+
+    init(tiles: [QuickAction], syntheticFeedback: [QuickAction: QuickActionDropFeedback]? = nil, reduceMotionOverride: Bool? = nil) {
+        self.tiles = tiles
+        self.syntheticFeedback = syntheticFeedback
+        self.reduceMotionOverride = reduceMotionOverride
+    }
+
+    var body: some View {
+        VStack(spacing: 1) {
+            HStack(spacing: QuickActionTileMetrics.spacing) {
+                ForEach(tiles) { action in
+                    if let syntheticFeedback {
+                        QuickActionTileVisual(action: action, feedback: syntheticFeedback[action] ?? .idle, reduceMotionOverride: reduceMotionOverride)
+                    } else {
+                        QuickActionTile(action: action, feedback: liveBinding(for: action))
+                    }
+                }
+            }
+            Text(captionText)
+                .font(DroppyUI.font(9, .medium))
+                .foregroundStyle(captionColor)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 11)
+                .padding(.horizontal, 5)
+        }
+        .padding(QuickActionTileMetrics.chromePadding)
+        .frame(width: QuickActionTileMetrics.width(tileCount: tiles.count))
+        .background(chromeFill, in: Capsule())
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay { Capsule().strokeBorder(chromeStroke, lineWidth: 1) }
+    }
+
+    private var chromeFill: Color {
+        colorScheme == .dark ? .black.opacity(0.55) : .white.opacity(0.68)
+    }
+
+    private var chromeStroke: Color {
+        colorScheme == .dark ? .white.opacity(0.22) : .black.opacity(0.16)
+    }
+
+    private var activeFeedback: (action: QuickAction, state: QuickActionDropFeedback)? {
+        for action in tiles {
+            let state = feedback(for: action)
+            if state != .idle { return (action, state) }
+        }
+        return nil
+    }
+
+    private var captionText: String {
+        guard let activeFeedback else { return L10n.s("Drop on an action") }
+        switch activeFeedback.state {
+        case .idle:
+            return L10n.s("Drop on an action")
+        case .highlighted:
+            return activeFeedback.action.title
+        case .unavailable:
+            return L10n.f("%@ · %@", activeFeedback.action.title, L10n.s("Unavailable"))
+        }
+    }
+
+    private var captionColor: Color {
+        activeFeedback == nil ? Color.secondary : Color.primary
+    }
+
+    private func feedback(for action: QuickAction) -> QuickActionDropFeedback {
+        syntheticFeedback?[action] ?? liveFeedback[action] ?? .idle
+    }
+
+    private func liveBinding(for action: QuickAction) -> Binding<QuickActionDropFeedback> {
+        Binding(
+            get: { liveFeedback[action] ?? .idle },
+            set: { liveFeedback[action] = $0 }
+        )
+    }
+}
+
+struct QuickActionTileVisual: View {
     let action: QuickAction
-    @State private var isTargeted = false
+    let feedback: QuickActionDropFeedback
+    var reduceMotionOverride: Bool?
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+
+    private var reduceMotion: Bool { reduceMotionOverride ?? systemReduceMotion }
 
     var body: some View {
         Image(systemName: action.symbol)
-            .font(.system(size: 13, weight: .semibold))
-            // The transform tile opens a sheet rather than acting in place, so
-            // it carries the accent tint to set it apart from the other tiles.
-            .foregroundStyle(action == .transform ? DroppyUI.accent : .white)
-            .frame(width: 42, height: 32)
-            .background(.white.opacity(isTargeted ? 0.28 : 0), in: Capsule())
-            .scaleEffect(isTargeted ? 1.08 : 1)
-            .animation(.easeOut(duration: 0.12), value: isTargeted)
-            .contentShape(Capsule())
-            .onDrop(of: [.fileURL], isTargeted: $isTargeted) { providers in
-                let tile = action
-                return providers.loadFileURLs { FileActions.perform(tile, on: $0) }
+            .font(.system(size: 13, weight: feedback == .highlighted ? .bold : .semibold))
+            .foregroundStyle(iconColor.opacity(iconOpacity))
+            .frame(width: QuickActionTileMetrics.size.width, height: QuickActionTileMetrics.size.height)
+            .background(Color.primary.opacity(fillOpacity), in: Capsule())
+            .overlay {
+                Capsule().strokeBorder(
+                    Color.primary.opacity(strokeOpacity),
+                    style: StrokeStyle(lineWidth: feedback == .highlighted ? 1.5 : 1,
+                                       dash: feedback == .unavailable ? [3, 2] : [])
+                )
             }
-            .help(action.title)
+            .overlay(alignment: .bottom) {
+                if feedback == .highlighted {
+                    Capsule()
+                        .fill(Color.primary.opacity(0.9))
+                        .frame(width: 16, height: 2.5)
+                        .padding(.bottom, 4)
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if feedback == .unavailable {
+                    Image(systemName: "slash.circle.fill")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(Color.primary.opacity(0.72))
+                        .padding(3)
+                }
+            }
+            .scaleEffect(QuickActionTileMetrics.scale(for: feedback, reduceMotion: reduceMotion))
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: feedback)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(action.title)
+            .accessibilityHint(helpText)
+            .help(helpText)
+    }
+
+    private var iconColor: Color {
+        action == .transform && feedback != .unavailable ? DroppyUI.accent : .primary
+    }
+
+    private var iconOpacity: Double {
+        switch feedback {
+        case .idle: 0.86
+        case .highlighted: 1
+        case .unavailable: 0.48
+        }
+    }
+
+    private var fillOpacity: Double {
+        switch feedback {
+        case .idle: 0.06
+        case .highlighted: 0.18
+        case .unavailable: 0.03
+        }
+    }
+
+    private var strokeOpacity: Double {
+        switch feedback {
+        case .idle: 0.13
+        case .highlighted: 0.78
+        case .unavailable: 0.38
+        }
+    }
+
+    private var helpText: String {
+        feedback == .unavailable
+            ? L10n.f("%@ · %@", action.title, L10n.s("Not available for these files"))
+            : action.title
+    }
+}
+
+struct QuickActionTile: View {
+    let action: QuickAction
+    @Binding var feedback: QuickActionDropFeedback
+
+    var body: some View {
+        QuickActionTileVisual(action: action, feedback: feedback)
+            .contentShape(Capsule())
+            .onDrop(of: [.fileURL], delegate: QuickActionTileDropDelegate(action: action, feedback: $feedback))
+    }
+}
+
+struct QuickActionTileDropDelegate: DropDelegate {
+    let action: QuickAction
+    @Binding var feedback: QuickActionDropFeedback
+
+    func validateDrop(info: DropInfo) -> Bool {
+        info.hasItemsConforming(to: [UTType.fileURL.identifier])
+    }
+
+    func dropEntered(info: DropInfo) {
+        let availability = QuickActionDropSupport.availability(
+            of: action,
+            providers: info.itemProviders(for: [UTType.fileURL.identifier])
+        )
+        feedback = QuickActionDropFeedback.make(isTargeted: true, availability: availability)
+    }
+
+    func dropExited(info: DropInfo) {
+        feedback = .idle
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        feedback = .idle
+        let tile = action
+        let providers = info.itemProviders(for: [UTType.fileURL.identifier])
+        return providers.loadFileURLs { FileActions.perform(tile, on: $0) }
     }
 }
 

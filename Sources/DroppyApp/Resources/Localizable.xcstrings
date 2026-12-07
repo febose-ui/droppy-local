@@ -8255,6 +8255,23 @@
         }
       }
     },
+    "Drop on an action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop on an action"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Largue numa ação"
+          }
+        }
+      }
+    },
     "Drop text, a link or a file here to keep it in a note. Star one to keep it on the closed notch.": {
       "extractionState": "manual",
       "localizations": {
