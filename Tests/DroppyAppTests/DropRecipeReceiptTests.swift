@@ -377,6 +377,191 @@ final class DropRecipeReceiptTests: XCTestCase {
         }
     }
 
+    func testUncheckedJobReceiptDoesNotClaimEmptySnapshotMapIsACheck() throws {
+        let root = try makeFolder()
+        let srcA = root.appendingPathComponent("Folder A", isDirectory: true)
+        let srcB = root.appendingPathComponent("Folder B", isDirectory: true)
+        try FileManager.default.createDirectory(at: srcA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: srcB, withIntermediateDirectories: true)
+        let recipe = DropRecipe(name: "Duplicate job", maxEdge: 800, outputFormat: .jpeg,
+                                quality: 0.8, suffix: "-web", destinationPath: nil)
+        let first = batch(recipe: recipe, reports: [
+            report("duplicate.png", source: srcA.appendingPathComponent("duplicate.png"),
+                   status: .failed(reason: "write failed"))
+        ])
+        let second = batch(recipe: recipe, reports: [
+            report("duplicate.png", source: srcB.appendingPathComponent("duplicate.png"),
+                   status: .failed(reason: "write failed"))
+        ], finishedAt: Date(timeIntervalSince1970: 1_700_000_060), jobID: first.id, jobPartIndex: 2)
+        let members = try XCTUnwrap(DropRecipeJobReceipt.members(for: first, in: [first, second]))
+
+        let unchecked = DropRecipeJobReceipt(members: members, liveSnapshots: [:],
+                                             checkedAt: nil, recordSource: "archive")
+        XCTAssertFalse(unchecked.checkedFiles,
+                       "a fresh job receipt must not claim file verification before the explicit check")
+        XCTAssertNil(unchecked.checkedAt)
+        XCTAssertTrue(unchecked.warnings.contains { $0.key == "files_not_checked" })
+        XCTAssertTrue(unchecked.parts.flatMap(\.rows).allSatisfy { $0.verification == .notChecked })
+        let text = unchecked.content(format: .text)
+        XCTAssertTrue(text.contains("verification_scope=none"))
+        XCTAssertFalse(text.contains("verification_scope=explicit_user_check"))
+
+        let focus = DropRecipeReceiptRowFocus(batchID: second.id, reportID: second.reports[0].id)
+        let jobRequest = DropRecipeReceiptRequest.job(root: members[0], members: Array(members.dropFirst()),
+                                                      revision: 0, focusing: focus)
+        let focused = try XCTUnwrap(jobRequest.focusedRow())
+        XCTAssertEqual(focused.row.key, "p2-001")
+        XCTAssertEqual(focused.row.source, "duplicate.png (2)")
+        let jobText = DropRecipeJobReceipt(members: members, recordSource: "archive").content(format: .text)
+        let focusedLine = try XCTUnwrap(DropRecipeReceiptRowLocator.lineRange(
+            in: jobText, row: focused.row, format: .text))
+        XCTAssertTrue(String(jobText[focusedLine]).hasPrefix("p2-001.file "))
+    }
+
+    func testDuplicateSearchRowReceiptFocusResolvesExactRowAcrossRelaunch() async throws {
+        let root = try makeFolder()
+        let srcA = root.appendingPathComponent("Folder A", isDirectory: true)
+        let srcB = root.appendingPathComponent("Folder B", isDirectory: true)
+        let outA = root.appendingPathComponent("Out A", isDirectory: true)
+        let outB = root.appendingPathComponent("Out B", isDirectory: true)
+        for folder in [srcA, srcB, outA, outB] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        let duplicateA = srcA.appendingPathComponent("duplicate.png")
+        let duplicateB = srcB.appendingPathComponent("duplicate.png")
+        let siblingSource = srcB.appendingPathComponent("sibling.png")
+        let outputA = outA.appendingPathComponent("duplicate-web.jpg")
+        let siblingOutput = outB.appendingPathComponent("sibling-web.jpg")
+        try writeImage(to: duplicateA, width: 80, height: 80, color: .systemBlue)
+        try writeImage(to: duplicateB, width: 80, height: 80, color: .systemPurple)
+        try writeImage(to: siblingSource, width: 80, height: 80, color: .systemOrange)
+        try writeImage(to: outputA, width: 40, height: 40, type: .jpeg, color: .systemGreen)
+        try writeImage(to: siblingOutput, width: 32, height: 32, type: .jpeg, color: .systemYellow)
+        let recipe = DropRecipe(name: "Row focus", maxEdge: 800, outputFormat: .jpeg,
+                                quality: 0.8, suffix: "-web", destinationPath: outB.path)
+        let completedA = report("duplicate.png", source: duplicateA,
+                                status: .succeeded(outputURL: outputA, width: 40, height: 40),
+                                sourceIdentity: FileIdentity.current(for: duplicateA),
+                                outputIdentity: FileIdentity.current(for: outputA))
+        let sibling = report("sibling.png", source: siblingSource,
+                             status: .succeeded(outputURL: siblingOutput, width: 32, height: 32),
+                             sourceIdentity: FileIdentity.current(for: siblingSource),
+                             outputIdentity: FileIdentity.current(for: siblingOutput))
+        let failedB = report("duplicate.png", source: duplicateB,
+                             status: .failed(reason: "write failed"),
+                             sourceIdentity: FileIdentity.current(for: duplicateB))
+        let batchA = batch(recipe: recipe, reports: [completedA])
+        let batchB = batch(recipe: recipe, reports: [sibling, failedB],
+                           finishedAt: Date(timeIntervalSince1970: 1_700_000_060))
+        let archive = root.appendingPathComponent("DropRecipes", isDirectory: true)
+            .appendingPathComponent("recent-batches.v1.json")
+        try writeArchive([batchA, batchB], to: archive)
+
+        let firstHistory = DropRecipeHistoryStore(fileURL: archive)
+        await firstHistory.ensureLoaded()
+        let results = DropRecipeRecentSearch.search(batches: firstHistory.batches, query: "duplicate")
+        XCTAssertEqual(results.totalMatchCount, 2)
+        let matches = results.groups.flatMap(\.matches)
+        let failedMatch = try XCTUnwrap(matches.first {
+            $0.batchID == batchB.id && $0.report.id == failedB.id && $0.outcome == .failed
+        })
+        XCTAssertTrue(matches.contains { $0.batchID == batchA.id && $0.report.id == completedA.id && $0.outcome == .completed })
+
+        let request = DropRecipeReceiptRequest.archive(
+            batchB, revision: firstHistory.archiveRevision, focusing: failedMatch.report.id)
+        XCTAssertEqual(request.rowFocus?.batchID, batchB.id)
+        XCTAssertEqual(request.rowFocus?.reportID, failedB.id)
+        let focused = try XCTUnwrap(request.focusedRow())
+        XCTAssertEqual(focused.report, failedB)
+        XCTAssertEqual(focused.row.key, "002")
+        XCTAssertEqual(focused.row.outcome, .failed)
+        XCTAssertEqual(focused.row.source, "duplicate.png")
+
+        let uncheckedText = DropRecipeBatchReceipt(batch: batchB, recordSource: "archive").content(format: .text)
+        let uncheckedLine = try XCTUnwrap(DropRecipeReceiptRowLocator.lineRange(
+            in: uncheckedText, row: focused.row, format: .text))
+        XCTAssertTrue(String(uncheckedText[uncheckedLine]).hasPrefix("002.file "))
+        XCTAssertTrue(String(uncheckedText[uncheckedLine]).contains("outcome=failed"))
+        let uncheckedCSV = DropRecipeBatchReceipt(batch: batchB, recordSource: "archive").content(format: .csv)
+        let csvLine = try XCTUnwrap(DropRecipeReceiptRowLocator.lineRange(
+            in: uncheckedCSV, row: focused.row, format: .csv))
+        XCTAssertTrue(String(uncheckedCSV[csvLine]).hasPrefix("\"file\",\"002\""))
+
+        let reopened = DropRecipeHistoryStore(fileURL: archive)
+        await reopened.ensureLoaded()
+        XCTAssertEqual(Set(reopened.batches.map(\.id)), [batchA.id, batchB.id])
+        XCTAssertTrue(request.isCurrent(in: reopened))
+        let relaunchedFocus = try XCTUnwrap(request.focusedRow())
+        XCTAssertEqual(relaunchedFocus.row.key, "002")
+        XCTAssertEqual(relaunchedFocus.report, failedB)
+
+        try FileManager.default.removeItem(at: duplicateB)
+        let snapshot = DropRecipeHistoryVerification.inspectBatch(batchB)
+        let checkedFocus = try XCTUnwrap(request.focusedRow(liveSnapshots: [batchB.id: snapshot]))
+        XCTAssertEqual(checkedFocus.row.verification, .missingNow)
+        let checkedRows = DropRecipeBatchReceipt.rows(for: batchB, liveSnapshot: snapshot)
+        XCTAssertEqual(checkedRows.first?.key, "001")
+        XCTAssertEqual(checkedRows.first?.verification, .verifiedNow,
+                       "the unchanged sibling must not inherit the missing file's state")
+        let checkedText = DropRecipeBatchReceipt(
+            batch: batchB, liveSnapshot: snapshot, checkedAt: Date(), recordSource: "archive"
+        ).content(format: .text)
+        let checkedLine = try XCTUnwrap(DropRecipeReceiptRowLocator.lineRange(
+            in: checkedText, row: checkedFocus.row, format: .text))
+        XCTAssertTrue(String(checkedText[checkedLine]).contains("verification=missing_now"))
+
+        await reopened.clearAll()
+        XCTAssertFalse(request.isCurrent(in: reopened))
+    }
+
+    func testFocusedReceiptPreviewScrollsAndHighlightsExactRowOffscreen() async throws {
+        let root = try makeFolder()
+        let archive = root.appendingPathComponent("DropRecipes", isDirectory: true)
+            .appendingPathComponent("recent-batches.v1.json")
+        let recipe = DropRecipe(name: "Focused rows", maxEdge: 800, outputFormat: .jpeg,
+                                quality: 0.8, suffix: "-web", destinationPath: nil)
+        let reports = (0..<90).map { index in
+            report(String(format: "row-%03d.png", index), status: .failed(reason: "write failed"))
+        }
+        let target = reports[72]
+        let record = batch(recipe: recipe, reports: reports)
+        try writeArchive([record], to: archive)
+        let history = DropRecipeHistoryStore(fileURL: archive)
+        await history.ensureLoaded()
+        let request = DropRecipeReceiptRequest.archive(record, revision: history.archiveRevision, focusing: target.id)
+        let focusedRow = try XCTUnwrap(request.focusedRow()?.row)
+        let content = DropRecipeBatchReceipt(batch: record, recordSource: "archive").content(format: .text)
+        let lineRange = try XCTUnwrap(DropRecipeReceiptRowLocator.lineRange(
+            in: content, row: focusedRow, format: .text))
+        let nsRange = NSRange(lineRange, in: content)
+
+        let (window, host) = hostOffscreen(
+            DropRecipeReceiptPreviewView(historyStore: history, request: request),
+            size: CGSize(width: 560, height: 430)
+        )
+        try await settle(host, in: window)
+        XCTAssertLessThan(window.frame.origin.x, -1000, "focused receipt preview must stay offscreen")
+        let textView = try XCTUnwrap(findTextView(in: host))
+        XCTAssertEqual(textView.string, content)
+        var effectiveRange = NSRange()
+        XCTAssertNotNil(textView.textStorage?.attribute(.backgroundColor, at: nsRange.location,
+                                                        effectiveRange: &effectiveRange),
+                        "the exact receipt row should be visibly marked")
+        let layoutManager = try XCTUnwrap(textView.layoutManager)
+        let container = try XCTUnwrap(textView.textContainer)
+        layoutManager.ensureLayout(for: container)
+        let glyphRange = layoutManager.glyphRange(forCharacterRange: nsRange, actualCharacterRange: nil)
+        var rowRect = layoutManager.boundingRect(forGlyphRange: glyphRange, in: container)
+        rowRect = rowRect.offsetBy(dx: textView.textContainerInset.width,
+                                   dy: textView.textContainerInset.height)
+        XCTAssertTrue(textView.visibleRect.intersects(rowRect),
+                      "focused row \(focusedRow.key) should be scrolled into view")
+        if let shotDir = ProcessInfo.processInfo.environment["DROPPY_RECIPE_RECEIPT_SHOT_DIR"] {
+            try capture(hosting: host, to: URL(fileURLWithPath: shotDir)
+                .appendingPathComponent("receipt-focused-row.png"))
+        }
+    }
+
     func testJobReceiptCombinesOnlyProvenPartsAndKeepsCountsHonest() throws {
         let root = try makeFolder()
         let recipe = DropRecipe(name: "Multipart", maxEdge: 800, outputFormat: .jpeg,
@@ -1928,6 +2113,14 @@ final class DropRecipeReceiptTests: XCTestCase {
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         folders.append(url)
         return url
+    }
+
+    private func findTextView(in view: NSView) -> NSTextView? {
+        if let textView = view as? NSTextView { return textView }
+        for subview in view.subviews {
+            if let found = findTextView(in: subview) { return found }
+        }
+        return nil
     }
 
     private func hostOffscreen<V: View>(_ view: V, size: CGSize) -> (NSWindow, NSHostingView<V>) {

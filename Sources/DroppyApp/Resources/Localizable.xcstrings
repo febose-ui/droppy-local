@@ -33986,6 +33986,1128 @@
           }
         }
       }
+    },
+    "%@ · %lld×%lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld×%lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld×%lld"
+          }
+        }
+      }
+    },
+    "%lld matches": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld matches"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld correspondências"
+          }
+        }
+      }
+    },
+    "%lld of %lld matches shown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld matches shown"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de %lld correspondências apresentadas"
+          }
+        }
+      }
+    },
+    "1 match": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 match"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 correspondência"
+          }
+        }
+      }
+    },
+    "Batch actions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batch actions"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ações do lote"
+          }
+        }
+      }
+    },
+    "Exact export contents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exact export contents"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conteúdo exato da exportação"
+          }
+        }
+      }
+    },
+    "Files have not been re-checked. The archived outcome is not proof that they still exist.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files have not been re-checked. The archived outcome is not proof that they still exist."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os ficheiros não foram verificados novamente. O resultado arquivado não prova que ainda existem."
+          }
+        }
+      }
+    },
+    "Focused receipt row %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focused receipt row %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linha %@ do recibo em foco"
+          }
+        }
+      }
+    },
+    "Focused row": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focused row"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linha em foco"
+          }
+        }
+      }
+    },
+    "Full receipt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full receipt"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recibo completo"
+          }
+        }
+      }
+    },
+    "Missing now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing now"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em falta agora"
+          }
+        }
+      }
+    },
+    "More matches are hidden": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More matches are hidden"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais correspondências estão ocultas"
+          }
+        }
+      }
+    },
+    "Not applicable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not applicable"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não aplicável"
+          }
+        }
+      }
+    },
+    "Not checked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not checked"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não verificado"
+          }
+        }
+      }
+    },
+    "Not in part": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not in part"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não pertence à parte"
+          }
+        }
+      }
+    },
+    "Open the receipt with this file row focused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the receipt with this file row focused"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir o recibo com a linha deste ficheiro em foco"
+          }
+        }
+      }
+    },
+    "Opens the receipt with this file row focused.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the receipt with this file row focused."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre o recibo com a linha deste ficheiro em foco."
+          }
+        }
+      }
+    },
+    "Receipt for %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receipt for %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recibo de %@"
+          }
+        }
+      }
+    },
+    "Replaced now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replaced now"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Substituído agora"
+          }
+        }
+      }
+    },
+    "Search stays in memory. Files are checked only when you choose Reveal, retry, remaining files, or Check files now.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search stays in memory. Files are checked only when you choose Reveal, retry, remaining files, or Check files now."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A pesquisa permanece em memória. Os ficheiros só são verificados quando escolhe Revelar, repetir, ficheiros restantes ou Verificar ficheiros agora."
+          }
+        }
+      }
+    },
+    "Selected file": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected file"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficheiro selecionado"
+          }
+        }
+      }
+    },
+    "The explicit check could not find this recorded file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The explicit check could not find this recorded file."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A verificação explícita não encontrou este ficheiro registado."
+          }
+        }
+      }
+    },
+    "The explicit check could not verify this recorded file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The explicit check could not verify this recorded file."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A verificação explícita não conseguiu verificar este ficheiro registado."
+          }
+        }
+      }
+    },
+    "The explicit check found a different file at the recorded location.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The explicit check found a different file at the recorded location."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A verificação explícita encontrou um ficheiro diferente na localização registada."
+          }
+        }
+      }
+    },
+    "The recorded file identity was verified by the explicit check.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The recorded file identity was verified by the explicit check."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A identidade do ficheiro registado foi verificada pela verificação explícita."
+          }
+        }
+      }
+    },
+    "The selected file is summarized first; the export still contains the whole receipt.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected file is summarized first; the export still contains the whole receipt."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O ficheiro selecionado é resumido primeiro; a exportação continua a conter o recibo completo."
+          }
+        }
+      }
+    },
+    "This row has no file verification to perform.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This row has no file verification to perform."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta linha não tem verificação de ficheiro a realizar."
+          }
+        }
+      }
+    },
+    "Unrecorded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unrecorded"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não registado"
+          }
+        }
+      }
+    },
+    "Unverifiable now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unverifiable now"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossível de verificar agora"
+          }
+        }
+      }
+    },
+    "Verified now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verified now"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificado agora"
+          }
+        }
+      }
+    },
+    "%lld ready to save": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "%lld ready to save"
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "%lld prontos para guardar"
+                }
+            }
+        }
+    },
+    "%lld files are ready to save": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "%lld files are ready to save"
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "%lld ficheiros estão prontos para guardar"
+                }
+            }
+        }
+    },
+    "Destination": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Destination"
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Destino"
+                }
+            }
+        }
+    },
+    "No destination selected": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "No destination selected"
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Nenhum destino selecionado"
+                }
+            }
+        }
+    },
+    "Choose a destination before running this recipe.": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Choose a destination before running this recipe."
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Escolha um destino antes de executar esta receita."
+                }
+            }
+        }
+    },
+    "Review the exact output names before anything is written.": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Review the exact output names before anything is written."
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Reveja os nomes exatos dos ficheiros de saída antes de escrever qualquer coisa."
+                }
+            }
+        }
+    },
+    "%lld renamed · %lld skipped": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "%lld renamed · %lld skipped"
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "%lld renomeados · %lld ignorados"
+                }
+            }
+        }
+    },
+    "Collapse details": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Collapse details"
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Ocultar detalhes"
+                }
+            }
+        }
+    },
+    "Expand details": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Expand details"
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Mostrar detalhes"
+                }
+            }
+        }
+    },
+    "Ready to save": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Ready to save"
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Prontos para guardar"
+                }
+            }
+        }
+    },
+    "Will be renamed": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Will be renamed"
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Serão renomeados"
+                }
+            }
+        }
+    },
+    "Skipped files": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Skipped files"
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Ficheiros ignorados"
+                }
+            }
+        }
+    },
+    "Saved files": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Saved files"
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Ficheiros guardados"
+                }
+            }
+        }
+    },
+    "Failed files": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Failed files"
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Ficheiros com falha"
+                }
+            }
+        }
+    },
+    "Needs review": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Needs review"
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Requer revisão"
+                }
+            }
+        }
+    },
+    "Previewing retry includes only the failed files; nothing starts automatically.": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Previewing retry includes only the failed files; nothing starts automatically."
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Pré-visualizar a repetição inclui apenas os ficheiros com falha; nada começa automaticamente."
+                }
+            }
+        }
+    },
+    "Reveal opens only the saved output files in Finder.": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Reveal opens only the saved output files in Finder."
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Mostrar abre apenas os ficheiros de saída guardados no Finder."
+                }
+            }
+        }
+    },
+    "Opens the receipt for this batch.": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Opens the receipt for this batch."
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Abre o recibo deste lote."
+                }
+            }
+        }
+    },
+    "Stages only failed files for a new explicit preview.": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Stages only failed files for a new explicit preview."
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Prepara apenas os ficheiros com falha para uma nova pré-visualização explícita."
+                }
+            }
+        }
+    },
+    "Opens only successfully saved output files in Finder.": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Opens only successfully saved output files in Finder."
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Abre apenas os ficheiros de saída guardados com êxito no Finder."
+                }
+            }
+        }
+    },
+    "Starts only the files shown as ready in this preview.": {
+        "extractionState": "manual",
+        "localizations": {
+            "en": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Starts only the files shown as ready in this preview."
+                }
+            },
+            "pt-PT": {
+                "stringUnit": {
+                    "state": "translated",
+                    "value": "Inicia apenas os ficheiros mostrados como prontos nesta pré-visualização."
+                }
+            }
+        }
+    },
+    "%@ + %lld more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ + %lld more"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ + %lld mais"
+          }
+        }
+      }
+    },
+    "%lld files · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld files · %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ficheiros · %@"
+          }
+        }
+      }
+    },
+    "%lld files · multiple folders": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld files · multiple folders"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ficheiros · várias pastas"
+          }
+        }
+      }
+    },
+    "%@ · verified original": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · verified original"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · original verificado"
+          }
+        }
+      }
+    },
+    "%@ · original unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · original unavailable"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · original indisponível"
+          }
+        }
+      }
+    },
+    "%@ · recorded original": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · recorded original"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · original registado"
+          }
+        }
+      }
+    },
+    "%@ · legacy path record": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · legacy path record"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · registo antigo por caminho"
+          }
+        }
+      }
+    },
+    "%@ · legacy path unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · legacy path unavailable"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · caminho antigo indisponível"
+          }
+        }
+      }
+    },
+    "Cached copy · not the live original": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cached copy · not the live original"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cópia em cache · não é o original ativo"
+          }
+        }
+      }
+    },
+    "Cached copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cached copy"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cópia em cache"
+          }
+        }
+      }
+    },
+    "Multiple folders": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multiple folders"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Várias pastas"
+          }
+        }
+      }
+    },
+    "Locate…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locate…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Localizar…"
+          }
+        }
+      }
+    },
+    "More options for %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More options for %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais opções para %@"
+          }
+        }
+      }
+    },
+    "Opens a file picker and adds the selected files to Clips.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens a file picker and adds the selected files to Clips."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre um seletor de ficheiros e adiciona os ficheiros selecionados aos Clips."
+          }
+        }
+      }
+    },
+    "Choose the moved original file explicitly.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the moved original file explicitly."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolhe explicitamente o ficheiro original movido."
+          }
+        }
+      }
     }
   },
   "version": "1"
