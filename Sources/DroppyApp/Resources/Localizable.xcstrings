@@ -4552,6 +4552,23 @@
         }
       }
     },
+    "Calculator error: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculator error: %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erro da calculadora: %@"
+          }
+        }
+      }
+    },
     "Calendars": {
       "extractionState": "manual",
       "localizations": {
@@ -5645,6 +5662,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Limpar após largar · Ligado"
+          }
+        }
+      }
+    },
+    "Clear all": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear all"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpar tudo"
           }
         }
       }
@@ -7426,6 +7460,23 @@
         }
       }
     },
+    "Decimal point": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decimal point"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponto decimal"
+          }
+        }
+      }
+    },
     "Default": {
       "extractionState": "manual",
       "localizations": {
@@ -7811,6 +7862,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Os ecrãs aparecem após o primeiro Iniciar — o macOS pede a permissão nessa altura."
+          }
+        }
+      }
+    },
+    "Divide": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Divide"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dividir"
           }
         }
       }
@@ -8674,6 +8742,23 @@
         }
       }
     },
+    "Empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empty"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vazio"
+          }
+        }
+      }
+    },
     "Empty the clipboard history when Droppy quits. Pinned clips stay.": {
       "extractionState": "manual",
       "localizations": {
@@ -9041,6 +9126,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Exportar…"
+          }
+        }
+      }
+    },
+    "Expression": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expression"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expressão"
           }
         }
       }
@@ -11901,6 +12003,23 @@
         }
       }
     },
+    "Left parenthesis": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left parenthesis"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parêntese esquerdo"
+          }
+        }
+      }
+    },
     "Lets Droppy control Music and Spotify.": {
       "extractionState": "manual",
       "localizations": {
@@ -12150,6 +12269,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "As taxas em direto precisam de ligação à internet — nenhuma taxa de câmbio é apresentada offline."
+          }
+        }
+      }
+    },
+    "Live result": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live result"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resultado em direto"
           }
         }
       }
@@ -13255,6 +13391,23 @@
         }
       }
     },
+    "Minus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minus"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menos"
+          }
+        }
+      }
+    },
     "Missing": {
       "extractionState": "manual",
       "localizations": {
@@ -13573,6 +13726,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Atalhos do Multi-Basket"
+          }
+        }
+      }
+    },
+    "Multiply": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multiply"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multiplicar"
           }
         }
       }
@@ -14201,6 +14371,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nenhum clip encontrado em %@"
+          }
+        }
+      }
+    },
+    "No current result": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No current result"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem resultado atual"
           }
         }
       }
@@ -16879,6 +17066,23 @@
         }
       }
     },
+    "Percent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Percent"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Percentagem"
+          }
+        }
+      }
+    },
     "Permissions": {
       "localizations": {
         "en": {
@@ -17269,6 +17473,23 @@
         }
       }
     },
+    "Plus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais"
+          }
+        }
+      }
+    },
     "Portuguese": {
       "extractionState": "manual",
       "localizations": {
@@ -17332,6 +17553,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Asserção de energia ativa"
+          }
+        }
+      }
+    },
+    "Power operator": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Power operator"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Operador de potência"
           }
         }
       }
@@ -19065,6 +19303,23 @@
         }
       }
     },
+    "Right parenthesis": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right parenthesis"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parêntese direito"
+          }
+        }
+      }
+    },
     "Right-click Notch": {
       "extractionState": "manual",
       "localizations": {
@@ -19247,6 +19502,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Segura, sem avaliação de código"
+          }
+        }
+      }
+    },
+    "Safe, no code evaluation · result updates as you press keys": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safe, no code evaluation · result updates as you press keys"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segura, sem avaliação de código · o resultado é atualizado ao premir as teclas"
           }
         }
       }
@@ -22340,6 +22612,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tocar num mosaico para o alterar ou remover, ou em + para adicionar um. Aparecem enquanto arrasta ficheiros."
+          }
+        }
+      }
+    },
+    "Tap the keypad": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the keypad"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima uma tecla"
           }
         }
       }
