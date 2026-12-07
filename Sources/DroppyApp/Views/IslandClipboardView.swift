@@ -413,7 +413,7 @@ struct IslandClipboardView: View {
 
     private func cardHeader(_ item: ClipboardItem, kind: ClipKind, onArt: Bool, availability status: ClipFileAvailability) -> some View {
         let ink: Color = onArt ? .black : Color.primary
-        let fill: Color = onArt ? Color.primary.opacity(0.92) : Color.primary.opacity(0.1)
+        let fill: Color = onArt ? .white.opacity(0.92) : Color.primary.opacity(0.1)
         return HStack(spacing: 3) {
             if showTitles || (showTags && item.tag != nil) {
                 HStack(spacing: 3) {

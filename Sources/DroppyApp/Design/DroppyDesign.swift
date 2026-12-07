@@ -529,6 +529,7 @@ struct PillTabBar<Item: Hashable & Identifiable>: View {
                                         Capsule(style: .continuous)
                                             .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
                                     }
+                                    .clipShape(Capsule(style: .continuous))
                             }
                         }
                 }
@@ -540,6 +541,7 @@ struct PillTabBar<Item: Hashable & Identifiable>: View {
         .overlay {
             Capsule(style: .continuous).strokeBorder(DroppyUI.stroke, lineWidth: 1)
         }
+        .clipShape(Capsule(style: .continuous))
     }
 }
 

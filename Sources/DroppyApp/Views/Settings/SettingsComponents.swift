@@ -761,6 +761,7 @@ struct SToast: View {
                 }
             }
             .overlay { Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1) }
+            .clipShape(Capsule())
             // A toast appears without focus, so VoiceOver would never reach it.
             .onAppear { AccessibilityNotification.Announcement(text).post() }
     }

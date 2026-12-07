@@ -303,6 +303,7 @@ struct DropRecipeReceiptPreviewView: View {
             .padding(.vertical, 3)
             .background(verificationTint(verification).opacity(0.12), in: Capsule())
             .overlay(Capsule().strokeBorder(verificationTint(verification).opacity(0.36), lineWidth: 1))
+            .clipShape(Capsule())
     }
 
     private func verificationTitle(_ verification: DropRecipeBatchReceipt.Verification) -> String {

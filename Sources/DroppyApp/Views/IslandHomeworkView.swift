@@ -100,6 +100,7 @@ struct IslandHomeworkView: View {
             .overlay {
                 Capsule().strokeBorder(DroppyUI.amber.opacity(showTonight ? 0 : 0.2), lineWidth: 1)
             }
+            .clipShape(Capsule())
             .frame(minHeight: 28)
             .contentShape(Rectangle())
         }
@@ -207,6 +208,7 @@ struct IslandHomeworkView: View {
                                         .overlay {
                                             Capsule().strokeBorder(DroppyUI.amber.opacity(0.28), lineWidth: 1)
                                         }
+                                        .clipShape(Capsule())
                                         .frame(minHeight: 28)
                                         .contentShape(Rectangle())
                                 }
