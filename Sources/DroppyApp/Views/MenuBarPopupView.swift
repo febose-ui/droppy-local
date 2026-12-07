@@ -8,28 +8,58 @@ final class DisplaySummary: ObservableObject {
 /// The menu-bar popup is now the home of the Command Center tile board. The
 /// three callbacks supplied by AppDelegate are unchanged, so the lazy menu
 /// panel keeps the same presentation contract; appearance and preferences
-/// live in the Settings window and stay one click away through the gear.
+/// live in the Settings window and stay one click away through Settings….
+@MainActor
 struct MenuBarPopupView: View {
     @ObservedObject var store: DroppyStore
     @ObservedObject var displays: DisplaySummary
-    @ObservedObject var recipeStore: DropRecipeStore = .shared
-    @ObservedObject var recipeSession: DropRecipeSession = .shared
-    @ObservedObject private var shortcuts = ShortcutCenter.shared
-    @ObservedObject private var stats = SystemStatsService.shared
+    @ObservedObject var recipeStore: DropRecipeStore
+    @ObservedObject var recipeSession: DropRecipeSession
+    @ObservedObject private var shortcuts: ShortcutCenter
+    @ObservedObject private var stats: SystemStatsService
     @ObservedObject private var l10n = L10n.shared
-    @ObservedObject var presentation = CommandCenterPresentation()
+    @ObservedObject var presentation: CommandCenterPresentation
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let onShowNotch: () -> Void
     let onQuit: () -> Void
     var onOpenSettings: () -> Void = {}
     var onBoardHeightChange: ((CGFloat) -> Void)? = nil
     var onOpenDropRecipes: () -> Void = {}
+    private let commandCenterModel: CommandCenterModel?
+
+    @MainActor init(store: DroppyStore,
+         displays: DisplaySummary,
+         recipeStore: DropRecipeStore? = nil,
+         recipeSession: DropRecipeSession? = nil,
+         shortcuts: ShortcutCenter? = nil,
+         stats: SystemStatsService? = nil,
+         commandCenterModel: CommandCenterModel? = nil,
+         presentation: CommandCenterPresentation = CommandCenterPresentation(),
+         onShowNotch: @escaping () -> Void,
+         onQuit: @escaping () -> Void,
+         onOpenSettings: @escaping () -> Void = {},
+         onBoardHeightChange: ((CGFloat) -> Void)? = nil,
+         onOpenDropRecipes: @escaping () -> Void = {}) {
+        _store = ObservedObject(wrappedValue: store)
+        _displays = ObservedObject(wrappedValue: displays)
+        _recipeStore = ObservedObject(wrappedValue: recipeStore ?? .shared)
+        _recipeSession = ObservedObject(wrappedValue: recipeSession ?? .shared)
+        _shortcuts = ObservedObject(wrappedValue: shortcuts ?? .shared)
+        _stats = ObservedObject(wrappedValue: stats ?? .shared)
+        _presentation = ObservedObject(wrappedValue: presentation)
+        self.onShowNotch = onShowNotch
+        self.onQuit = onQuit
+        self.onOpenSettings = onOpenSettings
+        self.onBoardHeightChange = onBoardHeightChange
+        self.onOpenDropRecipes = onOpenDropRecipes
+        self.commandCenterModel = commandCenterModel
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
             preview
-            CommandCenterBoard(store: store, onBoardHeightChange: onBoardHeightChange)
+            CommandCenterBoard(store: store, onBoardHeightChange: onBoardHeightChange, model: commandCenterModel)
             dropRecipesRow
             statsStrip
             footer
@@ -61,44 +91,57 @@ struct MenuBarPopupView: View {
         .preferredColorScheme(.dark)
     }
 
+    private var openShortcutSummary: String {
+        shortcuts.combos[.toggleIsland].map { L10n.f("%@ to open", $0.display) } ?? L10n.s("Open from the menu bar")
+    }
+
     private var header: some View {
         HStack(spacing: 10) {
             Image(systemName: store.menuIcon.symbol)
-                .font(.system(size: 18, weight: .medium))
+                .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(store.accentColor)
-                .frame(width: 38, height: 38)
-                .background(store.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(L10n.s("Your island")).font(DroppyUI.font(16, .semibold)).tracking(-0.4)
-                Text(L10n.s("A little space for your day."))
-                    .font(DroppyUI.font(10))
+                .frame(width: 34, height: 34)
+                .background(store.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.s("Your island"))
+                    .font(DroppyUI.font(DroppyUI.TextSize.title, .semibold))
+                    .tracking(-0.3)
+                Text(openShortcutSummary)
+                    .font(DroppyUI.font(DroppyUI.TextSize.body))
                     .foregroundStyle(DroppyUI.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
-            Spacer()
-            Button(action: onOpenSettings) {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(DroppyUI.textSecondary)
-                    .frame(width: 30, height: 30)
-                    .modifier(HoverRowStyle(radius: 10))
-            }
-            .help(L10n.s("Settings"))
-            .accessibilityLabel(L10n.s("Open settings"))
+            .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: onShowNotch) {
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .frame(width: 30, height: 30)
-                    .modifier(HoverRowStyle(radius: 10))
+                HStack(spacing: 5) {
+                    Text(L10n.s("Open island"))
+                        .font(DroppyUI.font(DroppyUI.TextSize.body, .semibold))
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 10, weight: .bold))
+                }
+                .foregroundStyle(DroppyUI.text)
+                .padding(.horizontal, 10)
+                .frame(minWidth: 74, minHeight: 30)
+                .background(store.accentColor.opacity(0.24), in: Capsule(style: .continuous))
+                .overlay {
+                    Capsule(style: .continuous)
+                        .strokeBorder(store.accentColor.opacity(0.48), lineWidth: 1)
+                }
+                .contentShape(Capsule(style: .continuous))
             }
+            .modifier(HoverSheen(radius: 99, amount: 0.08))
             .help(L10n.f("Open island · %@", shortcuts.combos[.toggleIsland]?.display ?? L10n.s("No shortcut")))
             .accessibilityLabel(L10n.s("Open island"))
+            .accessibilityValue(openShortcutSummary)
         }
     }
 
     /// The live pill preview is kept exactly as it was: it is the one glance at
     /// the island's current finish and pinned note from the menu bar.
     private var preview: some View {
-        Button(action: onShowNotch) {
+        let noteText = store.pinnedNote?.text ?? L10n.s("Room for what matters")
+        return Button(action: onShowNotch) {
             VStack(alignment: .leading, spacing: 13) {
                 HStack {
                     Label(L10n.s("LIVE PREVIEW"), systemImage: "circle.fill")
@@ -107,18 +150,23 @@ struct MenuBarPopupView: View {
                     Spacer()
                     Text(store.finish.name).font(DroppyUI.font(9)).foregroundStyle(DroppyUI.textSecondary)
                 }
-                HStack(spacing: 7) {
+                HStack(alignment: .top, spacing: 7) {
                     Image(systemName: store.pinnedNote == nil ? "sparkles" : "pin.fill")
                         .foregroundStyle(store.accentColor)
-                    Text(store.pinnedNote?.text ?? L10n.s("Room for what matters"))
-                        .lineLimit(1)
+                        .padding(.top, 1)
+                    Text(noteText)
+                        .lineLimit(2)
+                        .truncationMode(.tail)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .font(DroppyUI.font(11, .medium))
-                    Spacer(minLength: 4)
                     TimelineView(.periodic(from: .now, by: 30)) { context in
                         Text(context.date.formatted(date: .omitted, time: .shortened))
                             .font(DroppyUI.font(10, .medium).monospacedDigit())
                             .foregroundStyle(DroppyUI.textSecondary)
                     }
+                    .fixedSize()
                 }
                 .padding(12)
                 .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 13))
@@ -130,6 +178,8 @@ struct MenuBarPopupView: View {
         }
         .modifier(HoverSheen(radius: 16, amount: 0.05))
         .help(L10n.s("Open island"))
+        .accessibilityLabel(L10n.s("Open island"))
+        .accessibilityValue(noteText)
     }
 
     /// Everyday entry point for Drop Recipes. Reads only in-memory session and
@@ -223,51 +273,87 @@ struct MenuBarPopupView: View {
     /// A thin real-state strip. It no longer owns a whole card; the board is
     /// the popup's main content.
     private var statsStrip: some View {
-        HStack(spacing: 8) {
+        let cpuPercent = Int((stats.cpuUsageFraction * 100).rounded())
+        return HStack(spacing: 12) {
             if stats.battery.hasBattery {
-                HStack(spacing: 4) {
-                    Image(systemName: stats.battery.symbolName)
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(stats.battery.isCharging ? DroppyUI.mint : DroppyUI.textSecondary)
-                    Text("\(stats.battery.level)%")
-                        .font(DroppyUI.font(9, .semibold))
-                        .monospacedDigit()
-                }
+                statItem(
+                    icon: stats.battery.symbolName,
+                    tint: stats.battery.isCharging ? DroppyUI.mint : DroppyUI.textSecondary,
+                    text: "\(stats.battery.level)%"
+                )
             }
-            HStack(spacing: 4) {
-                Image(systemName: "cpu")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(store.accentColor)
-                Text(L10n.f("%lld%% CPU", Int((stats.cpuUsageFraction * 100).rounded())))
-                    .font(DroppyUI.font(9, .semibold))
-                    .monospacedDigit()
-            }
-            HStack(spacing: 4) {
-                Image(systemName: "memorychip")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(Color(hex: "#64D2FF"))
-                Text(stats.memory.formatted)
-                    .font(DroppyUI.font(9, .semibold))
-            }
+            statItem(
+                icon: "cpu",
+                tint: store.accentColor,
+                text: L10n.f("%lld%% CPU", cpuPercent)
+            )
+            statItem(
+                icon: "memorychip",
+                tint: Color(hex: "#64D2FF"),
+                text: stats.memory.formatted
+            )
             Spacer(minLength: 2)
         }
-        .font(DroppyUI.font(9))
-        .foregroundStyle(DroppyUI.textSecondary)
-        .frame(height: 16)
+        .font(DroppyUI.font(DroppyUI.TextSize.body, .semibold))
+        .foregroundStyle(DroppyUI.text.opacity(0.68))
+        .frame(height: 22)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.s("System status"))
+        .accessibilityValue(statsAccessibilityValue(cpuPercent: cpuPercent))
+    }
+
+    private func statItem(icon: String, tint: Color, text: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(tint)
+            Text(text)
+                .monospacedDigit()
+        }
+    }
+
+    private func statsAccessibilityValue(cpuPercent: Int) -> String {
+        var parts: [String] = []
+        if stats.battery.hasBattery {
+            parts.append(
+                stats.battery.isCharging
+                    ? L10n.f("Battery %lld percent, charging", stats.battery.level)
+                    : L10n.f("Battery %lld percent", stats.battery.level)
+            )
+        }
+        parts.append(L10n.f("CPU %lld%%", cpuPercent))
+        parts.append(L10n.f("Memory %@", stats.memory.formatted))
+        return parts.joined(separator: ", ")
     }
 
     private var footer: some View {
-        HStack {
+        HStack(spacing: 10) {
             Label(displays.count == 1 ? L10n.f("%lld display", displays.count) : L10n.f("%lld displays", displays.count), systemImage: "display")
-            Spacer()
-            Text(shortcuts.combos[.toggleIsland].map { L10n.f("%@ to open", $0.display) } ?? L10n.s("Open from the menu bar"))
-            Spacer()
-            Button(L10n.s("Settings…"), action: onOpenSettings)
+                .font(DroppyUI.font(DroppyUI.TextSize.body, .medium))
                 .foregroundStyle(DroppyUI.textSecondary)
-            Button(L10n.s("Quit"), action: onQuit)
-                .foregroundStyle(DroppyUI.textSecondary)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            utilityButton(
+                title: L10n.s("Settings…"),
+                action: onOpenSettings,
+                accessibilityLabel: L10n.s("Open settings")
+            )
+            utilityButton(
+                title: L10n.s("Quit"),
+                action: onQuit,
+                accessibilityLabel: L10n.s("Quit Droppy Local")
+            )
         }
-        .font(DroppyUI.font(9))
-        .foregroundStyle(DroppyUI.textTertiary)
+        .frame(minHeight: 30)
+    }
+
+    private func utilityButton(title: String, action: @escaping () -> Void, accessibilityLabel: String) -> some View {
+        Button(title, action: action)
+            .font(DroppyUI.font(DroppyUI.TextSize.body, .medium))
+            .foregroundStyle(DroppyUI.text.opacity(0.72))
+            .padding(.horizontal, 6)
+            .frame(minHeight: 28)
+            .contentShape(Rectangle())
+            .accessibilityLabel(accessibilityLabel)
     }
 }

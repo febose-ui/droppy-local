@@ -1,0 +1,32 @@
+{
+  "captures" : [
+    {
+      "appearance" : "dark",
+      "file" : "menu-popup-standard-dark.png",
+      "height" : 442,
+      "variant" : "standard",
+      "width" : 360
+    },
+    {
+      "appearance" : "light",
+      "file" : "menu-popup-standard-light.png",
+      "height" : 442,
+      "variant" : "standard",
+      "width" : 360
+    },
+    {
+      "appearance" : "dark",
+      "file" : "menu-popup-long-dark.png",
+      "height" : 452,
+      "variant" : "long",
+      "width" : 360
+    },
+    {
+      "appearance" : "light",
+      "file" : "menu-popup-long-light.png",
+      "height" : 452,
+      "variant" : "long",
+      "width" : 360
+    }
+  ]
+}
