@@ -8266,6 +8266,23 @@
         }
       }
     },
+    "Completed focus blocks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed focus blocks"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blocos de concentração concluídos"
+          }
+        }
+      }
+    },
     "Completed, cancelled, and interrupted runs appear here and stay available after Droppy relaunches.": {
       "localizations": {
         "en": {
@@ -30219,6 +30236,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hora de uma pausa."
+          }
+        }
+      }
+    },
+    "Time remaining": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time remaining"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tempo restante"
           }
         }
       }
