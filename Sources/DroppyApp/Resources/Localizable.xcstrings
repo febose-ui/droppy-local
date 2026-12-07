@@ -3082,6 +3082,23 @@
         }
       }
     },
+    "Annotate screenshot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annotate screenshot"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anotar captura de ecrã"
+          }
+        }
+      }
+    },
     "Annotate · %@": {
       "extractionState": "manual",
       "localizations": {
@@ -6106,6 +6123,23 @@
         }
       }
     },
+    "Close screenshot preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close screenshot preview"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar pré-visualização da captura de ecrã"
+          }
+        }
+      }
+    },
     "Close session": {
       "extractionState": "manual",
       "localizations": {
@@ -6913,6 +6947,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copiar ligação local · %@ · %@ · ⇧⌘S"
+          }
+        }
+      }
+    },
+    "Copy screenshot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy screenshot"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar captura de ecrã"
           }
         }
       }
@@ -17010,6 +17061,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fixar %@"
+          }
+        }
+      }
+    },
+    "Pin screenshot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pin screenshot"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixar captura de ecrã"
           }
         }
       }
