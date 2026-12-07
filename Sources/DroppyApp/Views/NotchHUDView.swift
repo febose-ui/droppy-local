@@ -339,7 +339,7 @@ struct NotchHUDView: View {
         case .notes:
             IslandNotesView(store: store, island: island)
         case .files:
-            IslandFilesView(clipboard: .shared, island: island)
+            IslandFilesView(clipboard: .shared, island: island, recipeStore: .shared)
         case .clipboard:
             IslandClipboardView(clipboard: .shared, island: island, saveToNotes: { clip in
                 guard let draft = NoteCapture.draft(clip: clip) else { return }

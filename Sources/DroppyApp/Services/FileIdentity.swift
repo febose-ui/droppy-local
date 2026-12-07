@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// Which file a recorded path meant, checked again later so a different
@@ -66,6 +67,37 @@ enum FileIdentity {
     static func legacyFileNumber(_ recorded: String) -> UInt64? {
         guard let data = Data(base64Encoded: recorded), data.count == 16 else { return nil }
         return data.prefix(8).reversed().reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
+    }
+
+
+    /// Resolves the current path of an already-open descriptor on the same volume.
+    static func currentPath(ofInode inode: UInt64, onVolumeOf probePath: String) -> String? {
+        var probe = URL(fileURLWithPath: probePath).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: probe.path), probe.path != "/" {
+            probe.deleteLastPathComponent()
+        }
+        var volume = statfs()
+        guard statfs(probe.path, &volume) == 0 else { return nil }
+        var fsid = volume.f_fsid
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        guard fsgetpath(&buffer, buffer.count, &fsid, inode) >= 0 else { return nil }
+        return String(cString: buffer)
+    }
+
+    /// Resolves the current path for a recorded identity on the captured volume.
+    static func currentPath(for recorded: String, onVolumeOf probePath: String) -> String? {
+        guard let fileNumber = stableFileNumber(of: recorded) else { return nil }
+        return currentPath(ofInode: fileNumber, onVolumeOf: probePath)
+    }
+
+    /// File number stable enough to hand to fsgetpath, when the format records one.
+    static func stableFileNumber(of recorded: String) -> UInt64? {
+        if recorded.hasPrefix(prefix) {
+            let parts = recorded.dropFirst(prefix.count).split(separator: ":", omittingEmptySubsequences: false)
+            guard parts.count == 2 else { return nil }
+            return UInt64(parts[1])
+        }
+        return legacyFileNumber(recorded)
     }
 
     /// A URL with nothing cached. A URL keeps the resource values it has

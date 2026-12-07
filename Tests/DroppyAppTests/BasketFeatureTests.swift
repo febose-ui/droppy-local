@@ -1182,8 +1182,15 @@ final class BasketFeatureTests: XCTestCase {
         XCTAssertEqual(resume["scopeStaleAdded"] as? Int, 0)
         XCTAssertEqual(resume["scopeStaleChanged"] as? Int, 2,
                        "cleared archive invalidates pinned selections: changed, no fallback")
+        XCTAssertEqual(resume["scopeInPlaceAdded"] as? Int, 0,
+                       "an in-place edit after review must never be parked on the stale evidence")
+        XCTAssertEqual(resume["scopeInPlaceChanged"] as? Int, 1)
+        XCTAssertEqual(resume["scopeInPlaceReAdded"] as? Int, 1,
+                       "a fresh review of the edited content parks it deliberately")
+        XCTAssertEqual(resume["scopeInPlaceReAlreadyPresent"] as? Int, 0)
         XCTAssertEqual(resume["scopeInvalidAfterClear"] as? Bool, true)
-        XCTAssertEqual(resume["scopeSlot1Count"] as? Int, 2)
+        XCTAssertEqual(resume["scopeSlot1Count"] as? Int, 3,
+                       "round-001, the deduped round-500, and the deliberately re-reviewed edited round-003")
         XCTAssertEqual(resume["scopeSlot1HasRound001"] as? Bool, true)
         XCTAssertEqual(resume["scopeSlot2PinnedPreserved"] as? Bool, true)
 

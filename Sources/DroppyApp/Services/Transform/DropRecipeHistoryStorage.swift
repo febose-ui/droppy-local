@@ -236,13 +236,13 @@ actor DropRecipeHistoryStorage {
     }
 
     func saveDraft(recipe: DropRecipe, destinationIdentity: String?, inputs: [DropRecipeInput], limit: Int,
-                   jobID: UUID? = nil, jobPartIndex: Int? = nil,
+                   jobID: UUID? = nil, jobPartIndex: Int? = nil, purpose: DropRecipeDraft.Purpose? = nil,
                    replacing previous: DropRecipeDraft?) throws -> DropRecipeDraft {
         guard active == nil, loadDraft() == (previous.map(DraftState.saved) ?? .absent) else {
             throw DropRecipeDraftError.stale
         }
         let proposed = try DropRecipeDraft.make(recipe: recipe, destinationIdentity: destinationIdentity, inputs: inputs,
-                                                 limit: limit, jobID: jobID, jobPartIndex: jobPartIndex)
+                                                 limit: limit, jobID: jobID, jobPartIndex: jobPartIndex, purpose: purpose)
         switch inspectTransfer() {
         case .absent:
             break

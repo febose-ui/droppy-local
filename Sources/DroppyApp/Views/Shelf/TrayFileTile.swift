@@ -33,6 +33,10 @@ struct TrayFileTile: View {
     }
 
     private var missing: Bool { item.isMissing() }
+    /// Parked through the reviewed flow and since altered: unusable until
+    /// re-reviewed, exactly like a missing file, but with its own label.
+    private var stale: Bool { tray.staleEvidence.contains(item.id) }
+    private var unavailable: Bool { missing || stale }
     private var canRelink: Bool { tray.canRelink(item) }
 
     var body: some View {
@@ -40,7 +44,7 @@ struct TrayFileTile: View {
             Image(nsImage: NSWorkspace.shared.icon(forFile: item.path))
                 .resizable()
                 .frame(width: 44, height: 44)
-                .opacity(missing ? 0.45 : 1)
+                .opacity(unavailable ? 0.45 : 1)
                 .overlay(alignment: .topLeading) {
                     if item.copyFailed {
                         Image(systemName: "exclamationmark.triangle.fill")
@@ -50,7 +54,7 @@ struct TrayFileTile: View {
                 }
             Text(item.name)
                 .font(.system(size: 9, weight: .medium))
-                .foregroundStyle(.white.opacity(missing ? 0.45 : 0.8))
+                .foregroundStyle(.white.opacity(unavailable ? 0.45 : 0.8))
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(width: 66)
@@ -63,6 +67,22 @@ struct TrayFileTile: View {
                     .accessibilityLabel(notice.detail)
                     .opacity(notice.offersLocate ? 0 : 1)
                     .accessibilityHidden(notice.offersLocate)
+            } else if item.preparedCopy != nil {
+                Text(L10n.s("Copy"))
+                    .font(.system(size: 7, weight: .bold))
+                    .foregroundStyle(DroppyUI.accent)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1)
+                    .background(DroppyUI.accent.opacity(0.12), in: Capsule())
+                    .help(L10n.s("Drag hands the prepared copy: the exact verified bytes, unaffected by later edits."))
+            } else if stale {
+                Text(L10n.s("Changed"))
+                    .font(.system(size: 7, weight: .bold))
+                    .foregroundStyle(DroppyUI.amber)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1)
+                    .background(DroppyUI.amber.opacity(0.12), in: Capsule())
+                    .help(L10n.s("This file changed after it was reviewed. Review it again or remove it."))
             } else if missing {
                 Text(L10n.s("Missing"))
                     .font(.system(size: 7, weight: .bold))
@@ -81,12 +101,17 @@ struct TrayFileTile: View {
         .overlay {
             TrayDragSource(url: item.url, onClick: onSelect, onDragEnded: { operation in
                 tray.clearAfterDelivery(operation)
-            }, fileAvailable: !missing,
+            }, fileAvailable: !unavailable,
             // Re-resolve through the store at gesture time: the row may have
             // been relinked (fresh path) or its file replaced on disk since
             // this tile last rendered.
             urlProvider: {
-                TrayShare.verifiedURL(for: item, in: tray).map { [$0] } ?? []
+                // A committed prepared copy is handed off as-is: the exact
+                // verified bytes, independent of any later source edit, and
+                // the provider performs zero inspection of the source. Rows
+                // without one resolve the live reference exactly as before.
+                if let prepared = tray.preparedCopyURL(for: item) { return [prepared] }
+                return TrayShare.verifiedURL(for: item, in: tray).map { [$0] } ?? []
             },
             onSourceView: { sourceBox.view = $0 }, itemID: item.id,
             noticeHelp: notice?.detail) {
@@ -157,6 +182,24 @@ struct TrayFileTile: View {
             // the tile last rendered and can be stale if Finder changed the
             // file since.
             let gone = item.isMissing()
+            if tray.staleEvidence.contains(item.id) {
+                Button(L10n.s("Review current contents")) {
+                    Task { _ = await tray.reReviewParked(id: item.id) }
+                }
+                Button(L10n.s("Remove from Basket")) { tray.remove(item) }
+                Divider()
+            }
+            if item.outputSignet != nil, item.isDirectReference {
+                if item.preparedCopy != nil {
+                    Button(L10n.s("Use live file for drag")) { tray.clearPreparedDragCopy(id: item.id) }
+                    Divider()
+                } else {
+                    Button(L10n.s("Prepare copy to drag")) {
+                        Task { _ = await tray.prepareDragCopy(id: item.id) }
+                    }
+                    Divider()
+                }
+            }
             if tray.canRelink(item) {
                 Button(L10n.s("Locate File…")) { locateFile() }
                 Divider()
@@ -225,6 +268,20 @@ struct TrayFileTile: View {
     /// moved file that Locate File can find remembers the action so the
     /// notice's button can continue it.
     private func perform(_ action: TrayFileAction) {
+        // Explicit actions can await, so rows carrying reviewed evidence are
+        // preflighted first: a mutation after the window appeared is caught
+        // now instead of silently using the altered content. Legacy rows take
+        // the same synchronous resolve they always did.
+        guard item.outputSignet != nil else { performResolved(action) ; return }
+        Task { @MainActor in
+            switch await TrayShare.preflight(item, in: tray) {
+            case .success: performResolved(action)
+            case .failure(let reason): updateNotice(TrayShare.feedback(for: reason), blocking: action)
+            }
+        }
+    }
+
+    private func performResolved(_ action: TrayFileAction) {
         switch action {
         case .share:
             updateNotice(TrayShare.share(item: item, in: tray, anchor: sourceBox.view).feedback, blocking: action)

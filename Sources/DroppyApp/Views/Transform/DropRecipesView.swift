@@ -186,6 +186,21 @@ final class DropRecipeSession: ObservableObject {
         case staged(DropRecipePlan, DropRecipeHistoryVerification.RemainderInspection)
     }
 
+    enum StagedDraftSaveBlocker: Equatable {
+        case busy
+        case durableHandoff
+        case multipartPreview
+        case tooLarge
+        case invalidRecipeOrDestination
+        case unverifiedIdentity(count: Int)
+    }
+
+    enum StagedDraftSaveOutcome: Equatable {
+        case saved(DropRecipeDraft)
+        case blocked(StagedDraftSaveBlocker)
+        case failed
+    }
+
     enum BasketReviewScope: Equatable, Sendable {
         case basket
         case file(UUID, name: String)
@@ -512,6 +527,108 @@ final class DropRecipeSession: ObservableObject {
         return .staged(result.plan)
     }
 
+
+    typealias FileTrayReviewHandoff = BasketReviewHandoff
+
+    /// True when a Clips/Files entry is a file reference rather than copied pixels.
+    static func isFileTrayBacked(_ item: ClipboardItem) -> Bool {
+        (item.type == .files || item.type == .images)
+            && item.detail != ClipboardService.copiedImageDetail
+            && !item.fileURLs.isEmpty
+    }
+
+    /// Exact staged inputs for file-tray entries. Recorded identities are never
+    /// refreshed or guessed here: a missing or mismatched identity stays unverified.
+    static func fileTrayInputs(from items: [ClipboardItem]) -> [DropRecipeInput] {
+        var inputs: [DropRecipeInput] = []
+        for item in items {
+            let urls = item.fileURLs
+            let ids = item.fileIDs
+            for (index, url) in urls.enumerated() {
+                let identity = ids?.count == urls.count ? ids?[index] : nil
+                inputs.append(DropRecipeInput(url: url, capturedIdentity: identity))
+            }
+        }
+        return inputs
+    }
+
+    private static func exactFileTraySelection(_ expectedItems: [ClipboardItem], in clipboard: ClipboardService) -> Bool {
+        guard !expectedItems.isEmpty, Set(expectedItems.map(\.id)).count == expectedItems.count else { return false }
+        // One pass over the tray instead of a scan per expected row: at the
+        // 500-entry cap the quadratic version stalled the main actor for
+        // multiple frames before the preparing state could even appear.
+        var byID: [UUID: ClipboardItem] = [:]
+        byID.reserveCapacity(clipboard.items.count)
+        for item in clipboard.items where byID[item.id] == nil { byID[item.id] = item }
+        for expected in expectedItems {
+            guard byID[expected.id] == expected else { return false }
+        }
+        return true
+    }
+
+    /// Deliberate handoff of the exact file rows chosen on the notch Files page.
+    /// The caller supplies the chosen rows in their review order and the exact
+    /// recipe object shown there. Nothing executes or changes the global recipe
+    /// selection; the preview opens only after the snapshot is validated again.
+    @discardableResult
+    func reviewFileTrayItems(
+        clipboard: ClipboardService,
+        expectedItems: [ClipboardItem],
+        recipe chosenRecipe: DropRecipe?
+    ) async -> FileTrayReviewHandoff {
+        guard canReplaceStaging, stagedBatch == nil else { return .busy }
+        await ensureDraftLoaded()
+        guard canReplaceStaging, stagedBatch == nil else { return .busy }
+        let draftOccupied: Bool
+        switch draftState {
+        case .saved, .unreadable: draftOccupied = true
+        default: draftOccupied = false
+        }
+        guard !draftOccupied, !hasUnresolvedTransfer else { return .busy }
+        guard let chosenRecipe else { return .noRecipe }
+        guard let recipe = store.recipes.first(where: { $0.id == chosenRecipe.id }),
+              recipe == chosenRecipe else { return .recipeChanged }
+        guard Self.exactFileTraySelection(expectedItems, in: clipboard),
+              expectedItems.allSatisfy(Self.isFileTrayBacked) else { return .changed }
+        let inputs = Self.fileTrayInputs(from: expectedItems)
+        guard !inputs.isEmpty else { return .empty }
+
+        let generation = nextStagingGeneration()
+        basketReviewWasCancelled = false
+        isPreparingBasketReview = true
+        let work = Task.detached(priority: .userInitiated) { () -> (inputs: [DropRecipeInput], plan: DropRecipePlan)? in
+            let planned = DropRecipePlanner.plan(recipe: recipe, inputs: inputs, verifyInputs: true, classifyInputStates: true)
+            return Task.isCancelled ? nil : (inputs, planned)
+        }
+        basketReviewTask = work
+        let result = await work.value
+        let wasCancelled = basketReviewWasCancelled
+        basketReviewTask = nil
+        isPreparingBasketReview = false
+        basketReviewWasCancelled = false
+        if wasCancelled { return .cancelled }
+        guard generation == stagingGeneration, let result else { return .cancelled }
+
+        let freshDraft = await historyStore.storage.loadDraft()
+        let freshTransfer = await historyStore.storage.inspectTransfer()
+        draftState = freshDraft
+        transferInspection = freshTransfer
+        let freshDraftOccupied: Bool
+        switch freshDraft {
+        case .saved, .unreadable: freshDraftOccupied = true
+        default: freshDraftOccupied = false
+        }
+        guard generation == stagingGeneration else { return .changed }
+        guard canReplaceStaging, stagedBatch == nil, !freshDraftOccupied, !hasUnresolvedTransfer else { return .busy }
+        guard Self.exactFileTraySelection(expectedItems, in: clipboard) else { return .changed }
+        guard let currentRecipe = store.recipes.first(where: { $0.id == chosenRecipe.id }),
+              currentRecipe == chosenRecipe else { return .recipeChanged }
+        showPreview(StagedBatch(approvedRecipe: recipe, inputs: result.inputs, plan: result.plan))
+        return .staged(result.plan)
+    }
+
+    func cancelReviewPreparation() { cancelBasketReview() }
+
     func cancelBasketReview() {
         basketReviewWasCancelled = true
         basketReviewTask?.cancel()
@@ -589,6 +706,91 @@ final class DropRecipeSession: ObservableObject {
         draftLoadTask = nil
     }
 
+    /// Whether this fresh, non-multipart preview can be explicitly persisted
+    /// as one reviewed selection in the existing local draft store.
+    func stagedDraftSaveBlocker(for batch: StagedBatch) -> StagedDraftSaveBlocker? {
+        guard !phase.isRunning, activeTask == nil, !isChangingDraft, !isReviewingPart, !isPicking,
+              pendingPart == nil, !hasUnresolvedTransfer else { return .busy }
+        switch draftState {
+        case .saved, .unreadable: return .busy
+        case .absent, .none: break
+        }
+        guard !batch.origin.usesDurableHandoff else { return .durableHandoff }
+        guard batch.plan.part == nil, batch.plan.readyOverflowCount == 0 else { return .multipartPreview }
+        guard batch.inputs.count <= DropRecipeHistoryStore.maxReportsPerBatch else { return .tooLarge }
+        guard batch.plan.validationIssues.isEmpty,
+              let destinationIdentity = batch.plan.destinationIdentity,
+              FileIdentity.isStable(destinationIdentity) else { return .invalidRecipeOrDestination }
+        let unverified = batch.inputs.filter { input in
+            guard let identity = input.capturedIdentity else { return true }
+            return !FileIdentity.isStable(identity)
+        }.count
+        guard unverified == 0 else { return .unverifiedIdentity(count: unverified) }
+        return nil
+    }
+
+    static func stagedDraftSaveBlockerMessage(_ blocker: StagedDraftSaveBlocker) -> String {
+        switch blocker {
+        case .busy:
+            L10n.s("Finish the current recipe work before saving this selection.")
+        case .durableHandoff:
+            L10n.s("This preview is already backed by a saved draft or interrupted-part record.")
+        case .multipartPreview:
+            L10n.s("Review and run a part first; its remaining files can then be saved.")
+        case .tooLarge:
+            L10n.f("Saving a reviewed selection is limited to %lld files. Review a part instead.", DropRecipeHistoryStore.maxReportsPerBatch)
+        case .invalidRecipeOrDestination:
+            L10n.s("Fix the recipe or destination before saving this selection.")
+        case .unverifiedIdentity(let count):
+            L10n.f("%lld files don’t have a verifiable identity, so this selection can’t be saved safely.", count)
+        }
+    }
+
+    /// Explicitly saves the exact currently reviewed fresh selection. The draft
+    /// stores every staged row in order — including rows currently skipped for
+    /// a precise reason — using the immutable recipe/destination snapshot. On
+    /// success the volatile preview closes so the durable draft card is the
+    /// single continuation path; nothing runs or is reauthorized.
+    @discardableResult
+    func saveStagedBatchAsDraft(reviewing id: UUID) async -> StagedDraftSaveOutcome {
+        guard let batch = stagedBatch, batch.id == id else { return .blocked(.busy) }
+        await ensureDraftLoaded()
+        guard stagedBatch == batch else { return .blocked(.busy) }
+        if let blocker = stagedDraftSaveBlocker(for: batch) {
+            actionNotice = ActionNotice(kind: .warning, message: Self.stagedDraftSaveBlockerMessage(blocker))
+            return .blocked(blocker)
+        }
+        isChangingDraft = true
+        defer { isChangingDraft = false }
+        do {
+            // Use the full row count as the part limit rather than the number
+            // currently ready: an inaccessible file that later becomes readable
+            // is still part of the exact saved selection and must reappear.
+            let draft = try await historyStore.storage.saveDraft(
+                recipe: batch.approvedRecipe,
+                destinationIdentity: batch.plan.destinationIdentity,
+                inputs: batch.inputs,
+                limit: batch.inputs.count,
+                purpose: .stagedSelection,
+                replacing: nil
+            )
+            guard stagedBatch == batch else {
+                // The write is valid durable state; do not hide it because the
+                // volatile preview changed concurrently.
+                draftState = .saved(draft)
+                return .saved(draft)
+            }
+            draftState = .saved(draft)
+            nextStagingGeneration()
+            stagedBatch = nil
+            actionNotice = ActionNotice(kind: .info, message: L10n.s("Reviewed selection saved. Open the saved draft to review it again; nothing runs automatically."))
+            return .saved(draft)
+        } catch {
+            await reportDraftError(error)
+            return .failed
+        }
+    }
+
     func saveRemainingDraft(after id: UUID) async {
         guard phase.finishedSummary?.id == id, let pendingPart, canSaveRemainingDraft else { return }
         isChangingDraft = true
@@ -645,7 +847,7 @@ final class DropRecipeSession: ObservableObject {
         }
         await replacePartPreview(recipe: recipe, inputs: draft.sources.map(\.input), expected: draft.destinationIdentity,
                                  limit: limit, origin: .savedDraft(draft), jobID: draft.jobID,
-                                 jobPartIndex: draft.jobPartIndex)?.value
+                                 jobPartIndex: draft.jobPartIndex, classifyInputStates: true)?.value
     }
 
     func openTransfer(_ transfer: DropRecipePartTransfer) async {
@@ -663,7 +865,7 @@ final class DropRecipeSession: ObservableObject {
         }
         await replacePartPreview(recipe: recipe, inputs: transfer.inputs, expected: transfer.destinationIdentity,
                                  limit: limit, origin: .interruptedTransfer(transfer), jobID: transfer.jobID,
-                                 jobPartIndex: transfer.jobPartIndex)?.value
+                                 jobPartIndex: transfer.jobPartIndex, classifyInputStates: true)?.value
     }
 
     func discardTransfer(expected: DropRecipeHistoryStorage.TransferInspection) async {
@@ -736,7 +938,9 @@ final class DropRecipeSession: ObservableObject {
         var sawOtherJob = false
         switch draftState {
         case .saved(let draft):
-            if draft.jobID == rootID {
+            if draft.purpose == .stagedSelection {
+                break
+            } else if draft.jobID == rootID {
                 records.append(.draft(draft))
             } else if draft.jobID == nil {
                 sawUnproven = true
@@ -833,8 +1037,8 @@ final class DropRecipeSession: ObservableObject {
 
     private func replacePartPreview(recipe: DropRecipe, inputs: [DropRecipeInput], expected: String?,
                                     limit: Int, origin: StagedOrigin, jobID: UUID? = nil,
-                                    jobPartIndex: Int? = nil) -> Task<Void, Never>? {
-        planPart(recipe: recipe, inputs: inputs, expected: expected, limit: limit) { [weak self] plan in
+                                    jobPartIndex: Int? = nil, classifyInputStates: Bool = false) -> Task<Void, Never>? {
+        planPart(recipe: recipe, inputs: inputs, expected: expected, limit: limit, classifyInputStates: classifyInputStates) { [weak self] plan in
             self?.showPreview(StagedBatch(approvedRecipe: recipe, inputs: inputs, plan: plan, origin: origin,
                                           jobID: jobID, jobPartIndex: jobPartIndex))
             return nil
@@ -842,13 +1046,14 @@ final class DropRecipeSession: ObservableObject {
     }
 
     private func planPart(recipe: DropRecipe, inputs: [DropRecipeInput], expected: String?, limit: Int,
+                          classifyInputStates: Bool = false,
                           apply: @escaping @MainActor (DropRecipePlan) -> Task<Void, Never>?) -> Task<Void, Never>? {
         guard !isReviewingPart else { return nil }
         let generation = nextStagingGeneration()
         isReviewingPart = true
         let task = Task { [weak self] in
             let worker = Task.detached(priority: .userInitiated) {
-                DropRecipePlanner.plan(recipe: recipe, inputs: inputs, expectedDestinationIdentity: expected, partLimit: limit)
+                DropRecipePlanner.plan(recipe: recipe, inputs: inputs, expectedDestinationIdentity: expected, partLimit: limit, classifyInputStates: classifyInputStates)
             }
             let plan = await withTaskCancellationHandler {
                 await worker.value
@@ -996,11 +1201,17 @@ final class DropRecipeSession: ObservableObject {
             excludedNames: inspection.excludedNotAttempted.map(\.sourceName),
             unconfirmedNames: inspection.unconfirmedNames
         )
+        // A later run cannot edit the interrupted receipt, so the explicitly
+        // approved remainder is a continuation of that exact job. Roots are
+        // implicitly part 1; pre-index continuations stay honestly unordered.
+        let finishedIndex = batch.jobPartIndex ?? (batch.jobID == nil ? 1 : nil)
         showPreview(StagedBatch(
             approvedRecipe: batch.recipe,
             inputs: inspection.eligibleInputs,
             plan: planned,
-            origin: .runRemaining(context)
+            origin: .runRemaining(context),
+            jobID: batch.jobID ?? batch.id,
+            jobPartIndex: finishedIndex.map { $0 + 1 }
         ))
         return .staged(planned, inspection)
     }
@@ -1496,6 +1707,9 @@ struct DropRecipePreviewCard: View {
     let onPreviewPart: (Int) -> Void
     let onChoosePartDestination: () -> Void
     let isReviewingPart: Bool
+    let onSaveDraft: () -> Void
+    let saveDraftBlocker: DropRecipeSession.StagedDraftSaveBlocker?
+    let isChangingDraft: Bool
     @State private var partSizeText: String
 
     init(
@@ -1513,6 +1727,9 @@ struct DropRecipePreviewCard: View {
         self.onRun = { session.startRun(reviewing: batch.id) }
         self.onPreviewPart = { session.previewPart(limit: $0, reviewing: batch.id) }
         self.onChoosePartDestination = { session.choosePartDestination(reviewing: batch.id) }
+        self.onSaveDraft = { Task { await session.saveStagedBatchAsDraft(reviewing: batch.id) } }
+        self.saveDraftBlocker = session.stagedDraftSaveBlocker(for: batch)
+        self.isChangingDraft = session.isChangingDraft
         self._partSizeText = State(initialValue: String(batch.plan.part?.limit ?? DropRecipeHistoryStore.maxReportsPerBatch))
     }
 
@@ -1694,7 +1911,7 @@ struct DropRecipePreviewCard: View {
                     .background(DroppyUI.amber.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
 
-                if !origin.usesDurableHandoff, let drift {
+                if let drift {
                     driftBanner(drift)
                 }
 
@@ -1713,7 +1930,19 @@ struct DropRecipePreviewCard: View {
 
                 Divider().opacity(0.25)
 
+                if let saveDraftBlocker {
+                    Text(DropRecipeSession.stagedDraftSaveBlockerMessage(saveDraftBlocker))
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(SettingsMetrics.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 HStack {
+                    if !origin.usesDurableHandoff, plan.part == nil, plan.readyOverflowCount == 0 {
+                        Button(L10n.s("Save Draft"), action: onSaveDraft)
+                            .disabled(saveDraftBlocker != nil || isChangingDraft)
+                            .help(saveDraftBlocker.map(DropRecipeSession.stagedDraftSaveBlockerMessage) ?? L10n.s("Save this reviewed selection without running it"))
+                    }
                     if isPartPreview {
                         if origin.transfer != nil {
                             Button(L10n.s("Close Part Preview"), action: onClear)
@@ -2152,10 +2381,12 @@ struct DropRecipeSummaryCard: View {
     var onSaveRemaining: (() -> Void)? = nil
     var isSavingRemaining = false
     var onReceipt: (() -> Void)? = nil
+    var onOpenRecent: (() -> Void)? = nil
     let onReveal: () -> Void
     let onDone: () -> Void
 
     private var wasStopped: Bool { summary.notAttemptedCount > 0 || summary.unconfirmedCount > 0 }
+    private var resultKind: DropRecipeResultKind { DropRecipeResultKind(summary: summary) }
 
     private var countsText: String {
         if wasStopped {
@@ -2174,11 +2405,10 @@ struct DropRecipeSummaryCard: View {
         SCard {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: wasStopped || summary.wasCancelled ? "stop.circle.fill" : (summary.failedCount > 0 && summary.succeededCount == 0 ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"))
-                        .foregroundStyle(wasStopped || summary.wasCancelled ? DroppyUI.amber : (summary.failedCount > 0 && summary.succeededCount == 0 ? .red : DroppyUI.mint))
+                    Image(systemName: resultKind == .success ? "checkmark.circle.fill" : (resultKind == .blocked ? "exclamationmark.triangle.fill" : "stop.circle.fill"))
+                        .foregroundStyle(resultKind == .success ? DroppyUI.mint : (resultKind == .blocked ? .red : DroppyUI.amber))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(wasStopped ? L10n.s("Batch stopped") : (summary.wasCancelled ? L10n.s("Recipe cancelled")
-                             : (pendingPartCount > 0 ? L10n.s("Part complete") : L10n.s("Recipe complete"))))
+                        Text(pendingPartCount > 0 && resultKind == .success ? L10n.s("Part complete") : resultKind.title)
                             .font(.system(size: 13, weight: .semibold))
                         Text(summary.recipeName)
                             .font(.system(size: 11))
@@ -2248,6 +2478,12 @@ struct DropRecipeSummaryCard: View {
                 Divider().opacity(0.25)
 
                 HStack(spacing: 8) {
+                    if let onOpenRecent {
+                        Button(L10n.s("Open in Recent"), action: onOpenRecent)
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .accessibilityHint(L10n.s("Open the finished batch in Recent"))
+                    }
                     if let onReceipt, DropRecipeReceiptRequest.summary(summary) != nil {
                         Button(L10n.s("Receipt…"), action: onReceipt)
                             .buttonStyle(.bordered)
@@ -2292,6 +2528,9 @@ struct DropRecipeRecentSearchView: View {
     /// Parent surfaces (the Recent batch cards) ask this view to open scoped
     /// to one proven job by writing a batch id here; the view consumes it.
     let jobScopeRequest: Binding<UUID?>
+    /// Exact expanded-batch request to review that batch's durable successful
+    /// outputs in the explicit Basket selection panel. Consumed once.
+    let basketReviewRequest: Binding<UUID?>
 
     @State private var isOpen = false
     @State private var query = ""
@@ -2304,6 +2543,7 @@ struct DropRecipeRecentSearchView: View {
     // never loses selections made in another visible group.
     @State private var selectedOutputs: [DropRecipeRecentOutputSelection]
     @State private var basketAdditionInProgress = false
+    @State private var signetCaptureTask: Task<Void, Never>?
     @State private var basketFeedback: BasketVerifiedOutputAdditionReport?
     @State private var selectedDestinationSlot = -1
     @State private var explicitDestinationTopology: BasketSlotTopology?
@@ -2324,12 +2564,14 @@ struct DropRecipeRecentSearchView: View {
          initialBasketFeedback: BasketVerifiedOutputAdditionReport? = nil,
          initialJobScope: DropRecipeJobResultsScope? = nil,
          jobScopeRequest: Binding<UUID?> = .constant(nil),
+         basketReviewRequest: Binding<UUID?> = .constant(nil),
          onStaged: @escaping () -> Void = {}) {
         self.session = session
         self.historyStore = historyStore ?? session.historyStore
         self.compact = compact
         self.onStaged = onStaged
         self.jobScopeRequest = jobScopeRequest
+        self.basketReviewRequest = basketReviewRequest
         self._isOpen = State(initialValue: initiallyOpen)
         self._query = State(initialValue: initialQuery)
         self._filter = State(initialValue: initialFilter)
@@ -2557,11 +2799,54 @@ struct DropRecipeRecentSearchView: View {
                 openJobScope(batchID: batchID)
                 jobScopeRequest.wrappedValue = nil
             }
+            .task { consumeBasketReviewRequest() }
+            .onChange(of: basketReviewRequest.wrappedValue) { _, _ in
+                consumeBasketReviewRequest()
+            }
         }
         }
         .sheet(item: $receiptRequest) { request in
             DropRecipeReceiptPreviewView(historyStore: historyStore, request: request)
         }
+    }
+
+    /// Durable successful rows eligible for Basket review from exactly the
+    /// requested batch as represented in the current scoped archive. Legacy
+    /// rows without output identity are omitted; callers outside the scope
+    /// produce no fallback selection.
+    static func basketReviewSelections(
+        for batchID: UUID,
+        in batches: [DropRecipeBatchRecord],
+        archiveRevision: Int
+    ) -> [DropRecipeRecentOutputSelection] {
+        guard let batch = batches.first(where: { $0.id == batchID }) else { return [] }
+        return batch.reports.compactMap { report in
+            guard report.outputIdentity != nil,
+                  case .succeeded = report.status else { return nil }
+            return DropRecipeRecentOutputSelection(batch: batch, report: report, archiveRevision: archiveRevision)
+        }
+    }
+
+    /// Turns an exact Recent-batch request into reviewable selection tokens.
+    /// This never copies: the user still sees the output names and destination
+    /// picker, can deselect rows, and must press the explicit add button. Rows
+    /// outside the current job scope are ignored rather than substituted.
+    private func consumeBasketReviewRequest() {
+        guard let batchID = basketReviewRequest.wrappedValue else { return }
+        basketReviewRequest.wrappedValue = nil
+        let selections = Self.basketReviewSelections(
+            for: batchID, in: scopedBatches, archiveRevision: historyStore.archiveRevision
+        )
+        guard !selections.isEmpty else { return }
+        selectedOutputs.removeAll { $0.batchID == batchID }
+        selectedOutputs.append(contentsOf: selections)
+        basketFeedback = nil
+        query = ""
+        filter = .completed
+        isOpen = true
+        searchFocused = false
+        refreshDestinationContext()
+        captureOutputSignets()
     }
 
     private func open() {
@@ -2934,8 +3219,8 @@ struct DropRecipeRecentSearchView: View {
                     .buttonStyle(.plain)
                     .disabled(basketAdditionInProgress || report.outputIdentity == nil)
                     .accessibilityLabel(selectionContains(reportID: report.id)
-                                        ? L10n.s("Remove output from Basket selection")
-                                        : L10n.s("Select output for Basket"))
+                                        ? L10n.f("Remove output %@ from Basket selection", basketOutputDisplayName(report))
+                                        : L10n.f("Select output %@ for Basket", basketOutputDisplayName(report)))
                     .accessibilityHint(report.outputIdentity == nil
                                        ? L10n.s("This older row has no durable output identity.")
                                        : L10n.s("The file is checked again before entering Basket."))
@@ -3049,7 +3334,10 @@ struct DropRecipeRecentSearchView: View {
                 .fixedSize()
                 .accessibilityLabel(L10n.s("Choose Basket destination"))
             }
-            .onAppear { refreshDestinationContext() }
+            .onAppear {
+                refreshDestinationContext()
+                captureOutputSignets()
+            }
             HStack(spacing: 8) {
                 Button(L10n.s("Add verified outputs to Basket")) { addSelectedOutputsToBasket() }
                     .buttonStyle(.borderedProminent)
@@ -3080,6 +3368,12 @@ struct DropRecipeRecentSearchView: View {
                                      ? DroppyUI.mint : DroppyUI.amber)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(basketFeedbackSummary(basketFeedback))
+                if basketFeedback.changedCount > 0 {
+                    Text(L10n.s("Changed files were not copied. Review them again to park their current contents."))
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(DroppyUI.amber)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 ForEach(basketFeedback.duplicateLocations) { location in
                     Text(L10n.f("%@ already in %@", duplicateName(for: location.reportID), BasketSlots.label(forSlot: location.slot)))
                         .font(.system(size: 9.5))
@@ -3156,8 +3450,37 @@ struct DropRecipeRecentSearchView: View {
         return url.lastPathComponent
     }
 
+    private func basketOutputDisplayName(_ report: DropRecipeItemReport) -> String {
+        guard case .succeeded(let url, _, _) = report.status else { return report.sourceName }
+        return url.lastPathComponent
+    }
+
     private func selectionContains(reportID: UUID) -> Bool {
         selectedOutputs.contains { $0.reportID == reportID }
+    }
+
+    /// Off-main capture of bounded content evidence for every reviewed row
+    /// that lacks it. Fired from the review surface whenever the deliberate
+    /// selection changes — never from idle, menu or search traffic. The
+    /// approval action awaits the in-flight capture so even the fastest click
+    /// publishes only evidence gathered while the review was on screen.
+    private func captureOutputSignets() {
+        guard selectedOutputs.contains(where: { $0.signet == nil }) else { return }
+        signetCaptureTask?.cancel()
+        // Marking is synchronous and free of I/O: every row visible in this
+        // review requires evidence from this moment, even if the bounded
+        // capture is cancelled, loses the race with a rapid re-review, or the
+        // file is unreadable exactly while it runs.
+        selectedOutputs = selectedOutputs.map { $0.requiringEvidence() }
+        let pending = selectedOutputs
+        signetCaptureTask = Task {
+            let captured = await Task.detached(priority: .userInitiated) {
+                pending.map { $0.withCapturedSignet() }
+            }.value
+            guard !Task.isCancelled else { return }
+            let byID = Dictionary(uniqueKeysWithValues: captured.map { ($0.reportID, $0) })
+            selectedOutputs = selectedOutputs.map { byID[$0.reportID] ?? $0 }
+        }
     }
 
     private func toggleOutputSelection(batch: DropRecipeBatchRecord, report: DropRecipeItemReport) {
@@ -3170,13 +3493,13 @@ struct DropRecipeRecentSearchView: View {
         }
         basketFeedback = nil
         refreshDestinationContext()
+        captureOutputSignets()
     }
 
     private func addSelectedOutputsToBasket() {
         guard !basketAdditionInProgress, !selectedOutputs.isEmpty else { return }
         basketAdditionInProgress = true
         basketFeedback = nil
-        let selections = selectedOutputs
         let defaults = session.store.defaultsDomain
         let history = historyStore
         let destination: BasketVerifiedOutputDestination
@@ -3186,8 +3509,12 @@ struct DropRecipeRecentSearchView: View {
             destination = .automatic
         }
         Task {
+            // A click that outran the off-main capture still waits for the
+            // evidence gathered from this review instead of publishing
+            // unexamined content.
+            await signetCaptureTask?.value
             let report = await BasketDelivery.addVerifiedOutputs(
-                selections: selections,
+                selections: selectedOutputs,
                 historyStore: history,
                 destination: destination,
                 defaults: defaults
@@ -3683,6 +4010,7 @@ struct DropRecipesSection: View {
                         onSaveRemaining: session.canSaveRemainingDraft ? { Task { await session.saveRemainingDraft(after: summary.id) } } : nil,
                         isSavingRemaining: session.isChangingDraft,
                         onReceipt: { receiptRequest = DropRecipeReceiptRequest.summary(summary) },
+                        onOpenRecent: { _ = DropRecipesWindowController.shared.showRecentBatch(summary.id, activate: false) },
                         onReveal: { _ = session.revealSucceededOutputs(reviewing: summary.id) },
                         onDone: { session.clearBatch(reviewing: summary.id) }
                     )
