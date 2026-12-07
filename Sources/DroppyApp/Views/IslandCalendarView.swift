@@ -459,6 +459,7 @@ struct IslandDayList: View {
                                         .font(.system(size: 11, weight: .semibold))
                                         .foregroundStyle(tint(group.category))
                                         .frame(height: Self.headerHeight)
+                                        .id("section-\(group.category.rawValue)")
                                         .transition(ListMotion.fade)
                                 }
                                 ForEach(group.entries) { event in
@@ -483,8 +484,15 @@ struct IslandDayList: View {
                 // not at 08:30 with the afternoon out of sight.
                 .task(id: upcoming?.id) {
                     guard fitted < Self.minRowHeight, let id = upcoming?.id else { return }
+                    guard groups.first?.entries.first?.id != id else { return }
+                    let targetID: AnyHashable = if showsHeaders,
+                        let group = groups.first(where: { $0.entries.prefix(2).contains(where: { $0.id == id }) }) {
+                        "section-\(group.category.rawValue)"
+                    } else {
+                        id
+                    }
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) {
-                        scroll.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.12))
+                        scroll.scrollTo(targetID, anchor: .top)
                     }
                 }
             }
