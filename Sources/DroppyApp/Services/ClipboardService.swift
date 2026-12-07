@@ -333,7 +333,7 @@ public final class ClipboardService: ObservableObject {
 
     public func count(for type: ClipboardItemType) -> Int {
         if type == .all { return items.count }
-        return items.filter { $0.type == type }.count
+        return items.reduce(0) { $0 + ($1.type == type ? 1 : 0) }
     }
 
     public func addItem(_ item: ClipboardItem) {

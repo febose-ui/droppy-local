@@ -840,8 +840,7 @@ actor AgentActivityReader {
     /// returned — on a large projection database the old shape ran them for
     /// every run in the window before discarding most of them.
     static func t3Query(since: Date, liveColumns: String) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let stamp = FastISO8601.string(from: since, fractionalSeconds: true)
         return """
         SELECT r.thread_id AS id, r.status AS status, r.provider AS provider, r.requested_at AS requested, \
         r.completed_at AS completed, t.title AS title, t.created_at AS created, p.title AS project, p.workspace_root AS root, \
@@ -852,7 +851,7 @@ actor AgentActivityReader {
         \(liveColumns) \
         FROM (SELECT run_id, thread_id, status, provider, requested_at, completed_at \
           FROM orchestration_v2_projection_runs \
-          WHERE requested_at >= '\(formatter.string(from: since))' \
+          WHERE requested_at >= '\(stamp)' \
           ORDER BY requested_at DESC LIMIT 60) r \
         JOIN orchestration_v2_projection_threads t ON t.thread_id = r.thread_id AND t.deleted_at IS NULL \
         LEFT JOIN projection_projects p ON p.project_id = t.project_id \
@@ -892,12 +891,22 @@ actor AgentActivityReader {
     }
 
     /// Collapses markdown clutter and whitespace into one readable, redacted reply line.
+    private static let codeFenceRegex = try! NSRegularExpression(pattern: #"```[\s\S]*?```"#)
+    private static let markdownNoiseRegex = try! NSRegularExpression(pattern: #"[`*_#>]"#)
+    private static let whitespaceRegex = try! NSRegularExpression(pattern: #"\s+"#)
+    private static let xmlTagRegex = try! NSRegularExpression(pattern: #"<([A-Za-z_][\w-]*)[^>]*>[\s\S]*?</\1>"#)
+    private static let imageAttachmentRegex = try! NSRegularExpression(pattern: #"\[(Attached image|Image)[^\]]*\]"#)
+
+    private static func replacing(_ regex: NSRegularExpression, in text: String, with replacement: String) -> String {
+        let nsRange = NSRange(location: 0, length: (text as NSString).length)
+        return regex.stringByReplacingMatches(in: text, range: nsRange, withTemplate: replacement)
+    }
+
     static func cleanReply(_ raw: String, limit: Int = 180) -> String? {
-        let noFences = raw.replacingOccurrences(of: #"```[\s\S]*?```"#, with: " ", options: .regularExpression)
+        let noFences = replacing(codeFenceRegex, in: raw, with: " ")
         let stripped = cleanPrompt(noFences) ?? ""
-        let trimmed = stripped
-            .replacingOccurrences(of: #"[`*_#>]"#, with: "", options: .regularExpression)
-            .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+        let noMarkdown = replacing(markdownNoiseRegex, in: stripped, with: "")
+        let trimmed = replacing(whitespaceRegex, in: noMarkdown, with: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         let redacted = SecretRedactor.redact(trimmed)
@@ -935,10 +944,9 @@ actor AgentActivityReader {
 
     /// Drops the tags and attachment notes tools add around what the person typed.
     static func cleanPrompt(_ raw: String) -> String? {
-        let cleaned = raw
-            .replacingOccurrences(of: #"<([A-Za-z_][\w-]*)[^>]*>[\s\S]*?</\1>"#, with: " ", options: .regularExpression)
-            .replacingOccurrences(of: #"\[(Attached image|Image)[^\]]*\]"#, with: " ", options: .regularExpression)
-            .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+        let noTags = replacing(xmlTagRegex, in: raw, with: " ")
+        let noImages = replacing(imageAttachmentRegex, in: noTags, with: " ")
+        let cleaned = replacing(whitespaceRegex, in: noImages, with: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return cleaned.isEmpty ? nil : cleaned
     }
@@ -950,9 +958,7 @@ actor AgentActivityReader {
 
     private static func date(_ value: Any?) -> Date? {
         guard let text = value as? String else { return nil }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.date(from: text)
+        return FastISO8601.parse(text)
     }
 }
 

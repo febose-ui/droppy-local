@@ -1,4 +1,118 @@
 import Foundation
+import os
+
+/// Thread-safe cached ISO-8601 parser and formatter with a lock-free ASCII UTC fast path.
+enum FastISO8601 {
+    private struct Formatters: @unchecked Sendable {
+        let fractional: ISO8601DateFormatter = {
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            return formatter
+        }()
+        let plain: ISO8601DateFormatter = {
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime]
+            return formatter
+        }()
+    }
+
+    private static let lock = OSAllocatedUnfairLock(initialState: Formatters())
+
+    static func parse(_ text: String) -> Date? {
+        if let inner = text.utf8.withContiguousStorageIfAvailable(parseUTF8UTC), let date = inner {
+            return date
+        }
+        return lock.withLock { state in
+            state.fractional.date(from: text) ?? state.plain.date(from: text)
+        }
+    }
+
+    private static func parseUTF8UTC(_ bytes: UnsafeBufferPointer<UInt8>) -> Date? {
+        // Fast path for `YYYY-MM-DDTHH:MM:SSZ` and `YYYY-MM-DDTHH:MM:SS.f...Z`
+        let count = bytes.count
+        guard count >= 20,
+              bytes[4] == 0x2D, bytes[7] == 0x2D,
+              bytes[10] == 0x54,
+              bytes[13] == 0x3A, bytes[16] == 0x3A,
+              bytes[count - 1] == 0x5A
+        else {
+            return nil
+        }
+
+        @inline(__always)
+        func digit(_ index: Int) -> Int? {
+            let b = bytes[index]
+            guard b >= 0x30 && b <= 0x39 else { return nil }
+            return Int(b - 0x30)
+        }
+
+        guard let y0 = digit(0), let y1 = digit(1), let y2 = digit(2), let y3 = digit(3),
+              let m0 = digit(5), let m1 = digit(6),
+              let d0 = digit(8), let d1 = digit(9),
+              let h0 = digit(11), let h1 = digit(12),
+              let min0 = digit(14), let min1 = digit(15),
+              let s0 = digit(17), let s1 = digit(18)
+        else {
+            return nil
+        }
+
+        let year = y0 * 1000 + y1 * 100 + y2 * 10 + y3
+        let month = m0 * 10 + m1
+        let day = d0 * 10 + d1
+        let hour = h0 * 10 + h1
+        let minute = min0 * 10 + min1
+        let second = s0 * 10 + s1
+
+        guard year >= 1600,
+              (1...12).contains(month),
+              hour <= 23, minute <= 59, second <= 59
+        else {
+            return nil
+        }
+
+        let maxDay: Int
+        switch month {
+        case 2:
+            let isLeap = (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
+            maxDay = isLeap ? 29 : 28
+        case 4, 6, 9, 11:
+            maxDay = 30
+        default:
+            maxDay = 31
+        }
+        guard (1...maxDay).contains(day) else { return nil }
+
+        var fraction = 0.0
+        if count > 20 {
+            let fracDigits = count - 21
+            guard bytes[19] == 0x2E, fracDigits >= 1, fracDigits <= 9 else { return nil }
+            var numerator = 0
+            var scale = 1.0
+            for idx in 20..<(count - 1) {
+                guard let d = digit(idx) else { return nil }
+                numerator = numerator * 10 + d
+                scale *= 10.0
+            }
+            fraction = Double(numerator) / scale
+        }
+
+        // Howard Hinnant's proleptic Gregorian `days_from_civil` (days since 1970-01-01).
+        let adjYear = year - (month <= 2 ? 1 : 0)
+        let era = adjYear / 400
+        let yoe = adjYear - era * 400
+        let doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1
+        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        let days = era * 146_097 + doe - 719_468
+        let wholeSeconds = Int64(days) * 86_400 + Int64(hour * 3600 + minute * 60 + second)
+        return Date(timeIntervalSince1970: Double(wholeSeconds) + fraction)
+    }
+
+    static func string(from date: Date, fractionalSeconds: Bool = true) -> String {
+        lock.withLock { state in
+            fractionalSeconds ? state.fractional.string(from: date) : state.plain.string(from: date)
+        }
+    }
+}
 
 /// One thing that happened in an agent session, read from its own log.
 struct LogEvent: Equatable, Sendable {
@@ -447,15 +561,9 @@ actor SessionLapReader {
 
     // MARK: Parsing
 
-    private static let iso: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter
-    }()
-
     static func date(_ value: Any?) -> Date? {
         guard let text = value as? String else { return nil }
-        return iso.date(from: text) ?? ISO8601DateFormatter().date(from: text)
+        return FastISO8601.parse(text)
     }
 
     private struct LogChunk {
