@@ -106,12 +106,105 @@ enum ShortcutListFilter {
     }
 }
 
-struct ShortcutsPane: View {
-    @EnvironmentObject private var model: SettingsModel
-    @ObservedObject private var launcher = LauncherCenter.shared
-    @ObservedObject private var center = ShortcutCenter.shared
-    /// The same key the toolbar menu writes, so the list and the menu agree.
-    @AppStorage(ShortcutListFilter.key, store: .droppy) private var filter = "All"
+struct ShortcutBindingPresentation: Equatable {
+    enum State: Equatable {
+        case assigned, unassigned, advisory, conflict
+    }
+
+    let state: State
+    let combo: KeyCombo?
+    let statusText: String
+
+    var isAssigned: Bool { combo != nil }
+
+    static func make(for action: ShortcutAction,
+                     combos: [ShortcutAction: KeyCombo],
+                     refused: Set<ShortcutAction>) -> ShortcutBindingPresentation {
+        let combo = combos[action]
+        if let combo, refused.contains(action) {
+            return ShortcutBindingPresentation(state: .conflict, combo: combo,
+                                               statusText: HotKeyAdvisor.refusalNote(for: combo))
+        }
+        if let combo, let advisory = HotKeyAdvisor.advisories(for: combo).first {
+            return ShortcutBindingPresentation(state: .advisory, combo: combo,
+                                               statusText: advisory.message)
+        }
+        if combo != nil {
+            return ShortcutBindingPresentation(state: .assigned, combo: combo,
+                                               statusText: L10n.s("Shortcut assigned"))
+        }
+        return ShortcutBindingPresentation(state: .unassigned, combo: nil,
+                                           statusText: L10n.s("No shortcut assigned"))
+    }
+}
+
+enum ShortcutPanePresentation {
+    static let orderedGroups: [ShortcutGroup] = [.shelf, .basket, .multiBasket, .clipboard]
+
+    static func groupTitle(_ group: ShortcutGroup) -> String {
+        switch group {
+        case .shelf: L10n.s("Shelf")
+        case .basket: L10n.s("Basket")
+        case .multiBasket: L10n.s("Multi-Basket")
+        case .clipboard: L10n.s("Clipboard")
+        }
+    }
+
+    static func groupSymbol(_ group: ShortcutGroup) -> String {
+        switch group {
+        case .shelf: "rectangle.topthird.inset.filled"
+        case .basket: "basket.fill"
+        case .multiBasket: "square.grid.2x2.fill"
+        case .clipboard: "doc.on.clipboard.fill"
+        }
+    }
+
+    static func assignedCount(in group: ShortcutGroup, combos: [ShortcutAction: KeyCombo]) -> Int {
+        group.actions.count { combos[$0] != nil }
+    }
+
+    static func assignedSummary(assigned: Int, total: Int) -> String {
+        L10n.f("%d of %d assigned", assigned, total)
+    }
+}
+
+enum ShortcutPaneLayout {
+    static func width(for available: CGFloat) -> CGFloat {
+        guard available < SettingsMetrics.contentWidth else { return SettingsMetrics.contentWidth }
+        return min(available, max(240, available - 16))
+    }
+}
+
+private struct ShortcutSettingsPalette {
+    let scheme: ColorScheme
+
+    var page: Color { scheme == .dark ? SettingsMetrics.background : Color(hex: "#F2F2F5") }
+    var card: Color { scheme == .dark ? SettingsMetrics.card : Color.white }
+    var cardStroke: Color { scheme == .dark ? .white.opacity(0.035) : .black.opacity(0.08) }
+    var separator: Color { scheme == .dark ? SettingsMetrics.separator : .black.opacity(0.08) }
+    var secondary: Color { scheme == .dark ? SettingsMetrics.secondary : .black.opacity(0.56) }
+    var tertiary: Color { scheme == .dark ? SettingsMetrics.tertiary : .black.opacity(0.36) }
+    var success: Color { scheme == .dark ? DroppyUI.mint : Color(hex: "#1F8A3A") }
+    var warning: Color { scheme == .dark ? DroppyUI.amber : Color(hex: "#9A4E00") }
+    var iconTile: Color { scheme == .dark ? .white.opacity(0.1) : .black.opacity(0.06) }
+}
+
+@MainActor
+struct ShortcutSettingsContent: View {
+    @ObservedObject private var center: ShortcutCenter
+    @ObservedObject private var launcher: LauncherCenter
+    let filter: String
+    let openGroup: (ShortcutGroup) -> Void
+
+    init(center: ShortcutCenter,
+         launcher: LauncherCenter,
+         filter: String,
+         openGroup: @escaping (ShortcutGroup) -> Void) {
+        _center = ObservedObject(wrappedValue: center)
+        _launcher = ObservedObject(wrappedValue: launcher)
+        self.filter = filter
+        self.openGroup = openGroup
+    }
 
     private var filteredActions: [ShortcutAction] {
         ShortcutAction.allCases.filter {
@@ -119,56 +212,453 @@ struct ShortcutsPane: View {
         }
     }
 
+    private func actions(in group: ShortcutGroup) -> [ShortcutAction] {
+        group.actions.filter { filteredActions.contains($0) }
+    }
+
     var body: some View {
-        SPage {
-            SHero(route: .shortcuts, subtitle: L10n.s("All of Droppy’s key combinations, together."))
-            SSection(title: L10n.s("Shortcuts"), trailingSpace: 0) {
-                VStack(spacing: 10) {
-                    SCard { SLinkRow(title: L10n.s("Shelf"), subtitle: L10n.s("Open the shelf at a chosen widget."), iconRoute: .shelf) { model.shortcutSheet = .shelf } }
-                    SCard { SLinkRow(title: L10n.s("Basket"), subtitle: L10n.s("Call the basket mid-drag and move between baskets."), iconRoute: .basket) { model.shortcutSheet = .basket } }
-                    SCard { SLinkRow(title: L10n.s("Clipboard"), subtitle: L10n.s("Open your history and act on what’s selected."), iconRoute: .clipboard) { model.shortcutSheet = .clipboard } }
-                }
-            }
-            SSection(title: L10n.s("All shortcuts"), subtitle: L10n.s("Filtered by the toolbar menu: All, Assigned or Unassigned.")) {
-                SCard {
-                    if filteredActions.isEmpty {
-                        SRow(title: L10n.s("Nothing here"), subtitle: L10n.s("No shortcut matches this filter.")) { EmptyView() }
-                    } else {
-                        ForEach(filteredActions) { action in
-                            SRow(title: action.title,
-                                 subtitle: ShortcutCenter.rowSubtitle(for: action,
-                                                                      combos: center.combos,
-                                                                      refused: center.refused)) {
-                                ShortcutField(target: .action(action))
-                            }
-                        }
+        ShortcutSettingsPage {
+            ShortcutHero()
+            ShortcutRecorderGuide()
+                .padding(.bottom, 20)
+            ShortcutSection(title: L10n.s("Shortcut groups"),
+                            subtitle: L10n.s("Open a focused group, or edit a binding directly below."),
+                            trailingSpace: 24) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 8)], spacing: 8) {
+                    ForEach(ShortcutPanePresentation.orderedGroups) { group in
+                        ShortcutGroupButton(group: group, center: center, action: { openGroup(group) })
                     }
                 }
             }
-            SSection(title: L10n.s("Pulse launcher"), subtitle: L10n.s("A keyboard-first search across apps, files and settings.")) {
-                SCard {
-                    SRow(title: L10n.s("Enable Pulse"), subtitle: L10n.s("Stays off until you turn it on."), symbol: "bolt.horizontal.circle") {
-                        Toggle("", isOn: Binding(
-                            get: { launcher.isEnabled },
-                            set: { launcher.setEnabled($0) }
-                        ))
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                        .controlSize(.mini)
-                    }
-                    SRow(title: L10n.s("Open Pulse"), subtitle: L10n.s("Global shortcut; needs Pulse enabled."), symbol: "command") {
-                        ShortcutField(target: .launcher)
-                    }
-                    if let advisory = launcher.hotkeyAdvisories.first {
-                        SRow(title: L10n.s("Shortcut conflict"), subtitle: advisory.message,
-                             symbol: "exclamationmark.triangle") { EmptyView() }
-                    }
-                    if let failure = launcher.registrationFailure {
-                        SRow(title: L10n.s("Shortcut unavailable"), subtitle: failure, symbol: "exclamationmark.triangle")
-                            { EmptyView() }
+            ShortcutSection(title: L10n.s("All shortcuts"),
+                            subtitle: L10n.s("Use the toolbar filter to show every shortcut, only assigned ones, or only gaps."),
+                            trailingSpace: 24) {
+                allShortcuts
+            }
+            ShortcutSection(title: L10n.s("Pulse launcher"),
+                            subtitle: L10n.s("A keyboard-first search across apps, files and settings."),
+                            trailingSpace: 0) {
+                ShortcutPulseCard(center: center, launcher: launcher)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var allShortcuts: some View {
+        if filteredActions.isEmpty {
+            ShortcutCard {
+                ShortcutEmptyRow(title: L10n.s("Nothing here"),
+                                 subtitle: L10n.s("No shortcut matches this filter."))
+            }
+        } else {
+            VStack(spacing: 10) {
+                ForEach(ShortcutPanePresentation.orderedGroups) { group in
+                    let actions = actions(in: group)
+                    if !actions.isEmpty {
+                        ShortcutActionGroupCard(group: group, actions: actions, center: center, launcher: launcher)
                     }
                 }
             }
+        }
+    }
+}
+
+private struct ShortcutSettingsPage<Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        let palette = ShortcutSettingsPalette(scheme: colorScheme)
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) { content() }
+                    .frame(width: ShortcutPaneLayout.width(for: proxy.size.width), alignment: .leading)
+                    .padding(.top, 20)
+                    .padding(.bottom, 24)
+                    .frame(maxWidth: .infinity)
+            }
+            .background(palette.page.ignoresSafeArea())
+        }
+    }
+}
+
+private struct ShortcutHero: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let palette = ShortcutSettingsPalette(scheme: colorScheme)
+        VStack(spacing: 0) {
+            SettingsTile(route: .shortcuts, size: 64)
+            Text(SettingsRoute.shortcuts.localizedTitle)
+                .font(.system(size: 24, weight: .bold))
+                .padding(.top, 13)
+            Text(L10n.s("All of Droppy’s key combinations, together."))
+                .font(.system(size: 13))
+                .foregroundStyle(palette.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.top, 5)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 32)
+    }
+}
+
+private struct ShortcutRecorderGuide: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let palette = ShortcutSettingsPalette(scheme: colorScheme)
+        HStack(alignment: .center, spacing: 10) {
+            Image(systemName: "keyboard")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(DroppyUI.accent)
+                .frame(width: 30, height: 30)
+                .background(palette.iconTile, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.s("Recording shortcuts"))
+                    .font(.system(size: 12, weight: .semibold))
+                Text(L10n.s("Click a key tile, then press the new combination. Delete clears it; Escape cancels."))
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(palette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(palette.cardStroke, lineWidth: 1)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(L10n.f("%@ %@", L10n.s("Recording shortcuts"), L10n.s("Click a key tile, then press the new combination. Delete clears it; Escape cancels.")))
+    }
+}
+
+private struct ShortcutSection<Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    var title: String?
+    var subtitle: String?
+    var trailingSpace: CGFloat = 29
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        let palette = ShortcutSettingsPalette(scheme: colorScheme)
+        VStack(alignment: .leading, spacing: 11) {
+            if let title {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.system(size: 13, weight: .bold))
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.system(size: 13))
+                            .foregroundStyle(palette.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.leading, 10)
+            }
+            content()
+        }
+        .padding(.bottom, trailingSpace)
+    }
+}
+
+private struct ShortcutCard<Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        let palette = ShortcutSettingsPalette(scheme: colorScheme)
+        VStack(spacing: 0) { content() }
+            .background(palette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(palette.cardStroke, lineWidth: 1)
+            }
+    }
+}
+
+private struct ShortcutSeparator: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Rectangle()
+            .fill(ShortcutSettingsPalette(scheme: colorScheme).separator)
+            .frame(height: 1)
+            .padding(.horizontal, 10)
+    }
+}
+
+private struct ShortcutGroupButton: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let group: ShortcutGroup
+    let center: ShortcutCenter
+    let action: () -> Void
+
+    var body: some View {
+        let palette = ShortcutSettingsPalette(scheme: colorScheme)
+        let assigned = ShortcutPanePresentation.assignedCount(in: group, combos: center.combos)
+        let total = group.actions.count
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: ShortcutPanePresentation.groupSymbol(group))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 30, height: 30)
+                    .background(DroppyUI.accent, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(ShortcutPanePresentation.groupTitle(group))
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
+                    Text(ShortcutPanePresentation.assignedSummary(assigned: assigned, total: total))
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.secondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(palette.tertiary)
+            }
+            .padding(.horizontal, 10)
+            .frame(minHeight: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(palette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(palette.cardStroke, lineWidth: 1)
+        }
+        .accessibilityLabel(L10n.f("Edit %@", group.title))
+        .accessibilityValue(ShortcutPanePresentation.assignedSummary(assigned: assigned, total: total))
+        .accessibilityHint(L10n.s("Opens a focused shortcut editor."))
+    }
+}
+
+private struct ShortcutActionGroupCard: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let group: ShortcutGroup
+    let actions: [ShortcutAction]
+    let center: ShortcutCenter
+    let launcher: LauncherCenter
+
+    var body: some View {
+        let palette = ShortcutSettingsPalette(scheme: colorScheme)
+        let assigned = ShortcutPanePresentation.assignedCount(in: group, combos: center.combos)
+        ShortcutCard {
+            HStack(spacing: 8) {
+                Text(ShortcutPanePresentation.groupTitle(group))
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer(minLength: 8)
+                Text(ShortcutPanePresentation.assignedSummary(assigned: assigned, total: group.actions.count))
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.secondary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+            .padding(.bottom, 7)
+            ShortcutSeparator()
+            ForEach(actions) { action in
+                if action.id != actions.first?.id { ShortcutSeparator() }
+                ShortcutBindingRow(action: action,
+                                   presentation: ShortcutBindingPresentation.make(for: action,
+                                                                                  combos: center.combos,
+                                                                                  refused: center.refused),
+                                   center: center,
+                                   launcher: launcher)
+            }
+        }
+    }
+}
+
+private struct ShortcutBindingRow: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let action: ShortcutAction
+    let presentation: ShortcutBindingPresentation
+    let center: ShortcutCenter
+    let launcher: LauncherCenter
+
+    private func statusColor(_ palette: ShortcutSettingsPalette) -> Color {
+        switch presentation.state {
+        case .assigned: palette.success
+        case .unassigned: palette.tertiary
+        case .advisory, .conflict: palette.warning
+        }
+    }
+
+    var body: some View {
+        let palette = ShortcutSettingsPalette(scheme: colorScheme)
+        let status = statusColor(palette)
+        HStack(alignment: .center, spacing: 10) {
+            Circle()
+                .fill(status)
+                .frame(width: 7, height: 7)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(action.title)
+                    .font(.system(size: 13))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Text(presentation.statusText)
+                    .font(.system(size: 11))
+                    .foregroundStyle(presentation.state == .assigned ? palette.secondary : status)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            ShortcutField(target: .action(action), center: center, launcher: launcher)
+                .fixedSize()
+                .layoutPriority(1)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .frame(minHeight: 46)
+    }
+}
+
+private struct ShortcutEmptyRow: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        let palette = ShortcutSettingsPalette(scheme: colorScheme)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.system(size: 13))
+            Text(subtitle)
+                .font(.system(size: 11))
+                .foregroundStyle(palette.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 12)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct ShortcutControlRow<Trailing: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let title: String
+    var subtitle: String?
+    var symbol: String?
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        let palette = ShortcutSettingsPalette(scheme: colorScheme)
+        HStack(alignment: .center, spacing: 10) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.secondary)
+                    .frame(width: 15)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 13))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.system(size: 11))
+                        .foregroundStyle(palette.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            trailing()
+                .fixedSize()
+                .layoutPriority(1)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .frame(minHeight: subtitle == nil ? 38 : 46)
+    }
+}
+
+private struct ShortcutStatusRow: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let title: String
+    let message: String
+
+    var body: some View {
+        let palette = ShortcutSettingsPalette(scheme: colorScheme)
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 11))
+                .foregroundStyle(palette.warning)
+                .frame(width: 15)
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 13))
+                Text(message)
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+}
+
+private struct ShortcutPulseCard: View {
+    let center: ShortcutCenter
+    let launcher: LauncherCenter
+
+    var body: some View {
+        ShortcutCard {
+            ShortcutControlRow(title: L10n.s("Enable Pulse"),
+                               subtitle: L10n.s("Stays off until you turn it on."),
+                               symbol: "bolt.horizontal.circle") {
+                Toggle("", isOn: Binding(
+                    get: { launcher.isEnabled },
+                    set: { launcher.setEnabled($0) }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .accessibilityLabel(L10n.s("Enable Pulse"))
+                .help(L10n.s("Turn Pulse on or off."))
+            }
+            ShortcutSeparator()
+            ShortcutControlRow(title: L10n.s("Open Pulse"),
+                               subtitle: L10n.s("Global shortcut; needs Pulse enabled."),
+                               symbol: "command") {
+                ShortcutField(target: .launcher, center: center, launcher: launcher)
+            }
+            if let advisory = launcher.hotkeyAdvisories.first {
+                ShortcutSeparator()
+                ShortcutStatusRow(title: L10n.s("Shortcut conflict"), message: advisory.message)
+            }
+            if let failure = launcher.registrationFailure {
+                ShortcutSeparator()
+                ShortcutStatusRow(title: L10n.s("Shortcut unavailable"), message: failure)
+            }
+        }
+    }
+}
+
+@MainActor
+struct ShortcutsPane: View {
+    @EnvironmentObject private var model: SettingsModel
+    @ObservedObject private var launcher: LauncherCenter
+    @ObservedObject private var center: ShortcutCenter
+    /// The same key the toolbar menu writes, so the list and the menu agree.
+    @AppStorage(ShortcutListFilter.key, store: .droppy) private var filter = "All"
+
+    init(center: ShortcutCenter = .shared, launcher: LauncherCenter = .shared) {
+        _center = ObservedObject(wrappedValue: center)
+        _launcher = ObservedObject(wrappedValue: launcher)
+    }
+
+    var body: some View {
+        ShortcutSettingsContent(center: center, launcher: launcher, filter: filter) { group in
+            model.shortcutSheet = group
         }
     }
 }

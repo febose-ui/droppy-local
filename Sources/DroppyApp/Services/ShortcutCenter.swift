@@ -313,13 +313,23 @@ enum ShortcutRecorderTarget {
     case launcher
 }
 
+@MainActor
 struct ShortcutField: View {
     let target: ShortcutRecorderTarget
-    @ObservedObject private var center = ShortcutCenter.shared
-    @ObservedObject private var launcher = LauncherCenter.shared
+    @ObservedObject private var center: ShortcutCenter
+    @ObservedObject private var launcher: LauncherCenter
     @ObservedObject private var l10n = L10n.shared
+    @Environment(\.colorScheme) private var colorScheme
     @State private var isRecording = false
     @State private var monitor: Any?
+
+    init(target: ShortcutRecorderTarget,
+         center: ShortcutCenter = .shared,
+         launcher: LauncherCenter = .shared) {
+        self.target = target
+        _center = ObservedObject(wrappedValue: center)
+        _launcher = ObservedObject(wrappedValue: launcher)
+    }
 
     private var combo: KeyCombo? {
         switch target {
@@ -328,17 +338,73 @@ struct ShortcutField: View {
         }
     }
 
+    private var targetTitle: String {
+        switch target {
+        case .action(let action): return action.title
+        case .launcher: return L10n.s("Pulse launcher")
+        }
+    }
+
+    private var statusNote: String? {
+        guard case .action(let action) = target else { return nil }
+        return center.conflictNote(for: action) ?? center.advisories(for: action).first?.message
+    }
+
+    private var instructions: String {
+        L10n.s("Click, then press the new key combination. While recording, Delete clears it and Escape cancels.")
+    }
+
+    private var helpText: String {
+        if let combo {
+            return L10n.f("Shortcut %@. Click to change it.", combo.display)
+        }
+        return L10n.s("No shortcut assigned. Click, then press the keys.")
+    }
+
+    static func accessibilityValue(isRecording: Bool, combo: KeyCombo?) -> String {
+        if isRecording { return L10n.s("Recording") }
+        return combo?.display ?? L10n.s("No shortcut assigned")
+    }
+
+    private var accessibilityHint: String {
+        guard let statusNote else { return instructions }
+        return L10n.f("%@ %@", statusNote, instructions)
+    }
+
+    private var controlFill: Color {
+        switch (colorScheme, isRecording) {
+        case (.dark, true): return .white.opacity(0.16)
+        case (.dark, false): return .white.opacity(0.08)
+        case (_, true): return .black.opacity(0.12)
+        case (_, false): return .black.opacity(0.055)
+        }
+    }
+
+    private var controlStroke: Color {
+        if isRecording { return DroppyUI.accent }
+        return colorScheme == .dark ? .white.opacity(0.07) : .black.opacity(0.1)
+    }
+
     var body: some View {
         Button(action: toggleRecording) {
             Text(isRecording ? L10n.s("Press keys…") : combo?.display ?? L10n.s("Record"))
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(isRecording || combo == nil ? .secondary : .primary)
-                .frame(minWidth: 110)
-                .frame(height: 24)
-                .background(.white.opacity(isRecording ? 0.16 : 0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .foregroundStyle(isRecording ? DroppyUI.accent : combo == nil ? .secondary : .primary)
+                .lineLimit(1)
+                .frame(minWidth: 104)
+                .frame(height: 26)
+                .background(controlFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(controlStroke, lineWidth: isRecording ? 1.5 : 1)
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(L10n.f("Shortcut for %@", targetTitle))
+        .accessibilityValue(Self.accessibilityValue(isRecording: isRecording, combo: combo))
+        .accessibilityHint(accessibilityHint)
+        .help(helpText)
         .onDisappear(perform: stop)
         .id(l10n.revision)
     }
