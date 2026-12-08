@@ -153,6 +153,10 @@ struct UsageReport: Equatable, Sendable {
 }
 
 enum UsageFormatting {
+    static func compactTotalOrDash(_ counts: TokenCounts) -> String {
+        counts.isEmpty ? "—" : compact(counts.total)
+    }
+
     static func compact(_ count: Int) -> String {
         let sign = count < 0 ? "-" : ""
         let absCount = abs(count)

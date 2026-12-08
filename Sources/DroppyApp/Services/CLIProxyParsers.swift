@@ -41,12 +41,14 @@ extension CLIProxyClient {
             let accountField = stringValue(row["account"])
             let label = stringValue(row["label"])
             let displayCandidate = label ?? email ?? accountField ?? cleanedFileName(rawName)
-            let displayName = displayCandidate.isEmpty ? canonicalProvider(rawProvider) : displayCandidate
+            let displayName = displayCandidate.isEmpty
+                ? canonicalProvider(rawProvider)
+                : CLIProxyPrivacy.maskedAccountDisplay(displayCandidate)
 
             let disabled = boolValue(row["disabled"]) ?? false
             let unavailable = boolValue(row["unavailable"]) ?? false
             let statusStr = stringValue(row["status"])?.lowercased() ?? ""
-            let statusMsg = stringValue(row["status_message"]) ?? stringValue(row["message"])
+            let statusMsg = CLIProxyPrivacy.redactedText(stringValue(row["status_message"]) ?? stringValue(row["message"]))
 
             let status: CLIProxyAccountStatus
             if disabled {
@@ -200,7 +202,7 @@ extension CLIProxyClient {
         // Deduplicate by id preserving order
         var seen: Set<String> = []
         let unique = windows.filter { seen.insert($0.id).inserted }
-        let err = stringValue(dict["error"]) ?? stringValue(dict["message"])
+        let err = CLIProxyPrivacy.redactedText(stringValue(dict["error"]) ?? stringValue(dict["message"]))
         return ParsedQuotaDetails(windows: unique, plan: plan, errorMessage: err)
     }
 

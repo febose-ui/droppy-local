@@ -103,6 +103,30 @@ final class CLIProxyParserFixtureTests: XCTestCase {
         XCTAssertEqual(disabled.account.status, .disabled)
     }
 
+    func testAccountEmailsAndCredentialLikeNamesAreMasked() throws {
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-08T10:00:00Z"))
+        let parsed = CLIProxyClient.parseAuthFiles(from: Data(Recorded.authFiles.utf8), now: now)
+        let claude = try XCTUnwrap(parsed.first { $0.account.id == "idx-claude" })
+        XCTAssertEqual(claude.account.displayName, "c•••@e•••.test")
+        XCTAssertFalse(claude.account.displayName.contains("claude-user@example.test"))
+
+        XCTAssertEqual(CLIProxyPrivacy.maskedAccountDisplay("codex-team-example"), "codex-team-example")
+        XCTAssertFalse(CLIProxyPrivacy.maskedAccountDisplay("Claude claude-user@example.test work").contains("claude-user@example.test"))
+        let token = "sk-example1234567890abcdef"
+        let maskedToken = CLIProxyPrivacy.maskedAccountDisplay(token)
+        XCTAssertFalse(maskedToken.contains(token))
+        XCTAssertTrue(maskedToken.hasPrefix("••••"))
+    }
+
+    func testStatusAndQuotaMessagesRedactEmailsAndTokens() {
+        let secret = "sk-example1234567890abcdef"
+        let redacted = CLIProxyPrivacy.redactedText("invalid grant for claude-user@example.test using \(secret)")
+        XCTAssertNotNil(redacted)
+        XCTAssertFalse(redacted?.contains("claude-user@example.test") ?? true)
+        XCTAssertFalse(redacted?.contains(secret) ?? true)
+        XCTAssertTrue(redacted?.contains("invalid grant") ?? false)
+    }
+
     func testRecordedProviderEnvelopeFixturesParseQuotas() throws {
         let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-08T10:00:00Z"))
 

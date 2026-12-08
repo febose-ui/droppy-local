@@ -37783,6 +37783,23 @@
         }
       }
     },
+    "Quota unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quota unavailable"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quota indisponível"
+          }
+        }
+      }
+    },
     "No quota windows reported for this account.": {
       "extractionState": "manual",
       "localizations": {

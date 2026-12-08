@@ -163,6 +163,10 @@ final class UsageReportTests: XCTestCase {
         XCTAssertEqual(UsageFormatting.compact(1_250), "1.3K")
         XCTAssertEqual(UsageFormatting.compact(12_000), "12K")
         XCTAssertEqual(UsageFormatting.compact(2_450_000), "2.5M")
+        XCTAssertEqual(UsageFormatting.compactTotalOrDash(TokenCounts()), "—")
+        var counts = TokenCounts()
+        counts.output = 842
+        XCTAssertEqual(UsageFormatting.compactTotalOrDash(counts), "842")
 
         let model = SettingsModel()
         let report = UsageReport.empty(window: .sevenDays)

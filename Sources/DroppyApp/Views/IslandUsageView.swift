@@ -228,7 +228,18 @@ struct IslandUsageView: View {
                 statusView(for: account)
             }
 
-            if !account.windows.isEmpty {
+            if account.windows.isEmpty {
+                HStack(spacing: DroppyUI.Space.s) {
+                    Text("—")
+                        .font(DroppyUI.number(11, .semibold))
+                        .foregroundStyle(DroppyUI.textTertiary)
+                    Text(account.quotaUnavailableMessage)
+                        .font(DroppyUI.font(10.5))
+                        .foregroundStyle(DroppyUI.textTertiary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+            } else {
                 VStack(spacing: 5) {
                     ForEach(account.windows) { win in
                         gaugeRow(win, now: referenceDate)
@@ -290,7 +301,7 @@ struct IslandUsageView: View {
     private var summaryBar: some View {
         HStack(spacing: DroppyUI.Space.s) {
             HStack(spacing: 5) {
-                Text(report.tokens.isEmpty ? "0 tok" : L10n.f("%@ tok", UsageFormatting.compact(report.tokens.total)))
+                Text(report.tokens.isEmpty ? "—" : L10n.f("%@ tok", UsageFormatting.compact(report.tokens.total)))
                     .font(DroppyUI.number(11, .semibold))
                     .foregroundStyle(DroppyUI.text)
                 Text("·")
@@ -350,7 +361,8 @@ struct IslandUsageView: View {
     }
 
     private func metaSubtitle(for account: CLIProxyAccountLimit) -> String {
-        if case .unavailable = account.status, let err = account.quotaError ?? (account.windows.isEmpty ? "invalid grant" : nil) {
+        if case .unavailable(let message) = account.status {
+            let err = account.quotaError ?? message ?? L10n.s("Quota unavailable")
             return "\(account.provider) · \(err)"
         }
         if let plan = account.plan, !plan.isEmpty {

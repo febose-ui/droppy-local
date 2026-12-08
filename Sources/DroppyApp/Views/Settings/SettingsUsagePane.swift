@@ -269,9 +269,15 @@ struct SettingsUsagePane: View {
             }
 
             if account.windows.isEmpty {
-                Text(account.quotaError ?? L10n.s("No quota windows reported for this account."))
-                    .font(.system(size: 11))
-                    .foregroundStyle(SettingsMetrics.tertiary)
+                HStack(spacing: 8) {
+                    Text("—")
+                        .font(.system(size: 11, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(SettingsMetrics.tertiary)
+                    Text(account.quotaUnavailableMessage)
+                        .font(.system(size: 11))
+                        .foregroundStyle(SettingsMetrics.tertiary)
+                }
             } else {
                 ForEach(account.windows) { win in
                     quotaBarRow(win, now: referenceDate)
@@ -322,8 +328,8 @@ struct SettingsUsagePane: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 metricCard(
                     title: L10n.s("Total tokens"),
-                    value: report.tokens.isEmpty ? "0" : UsageFormatting.compact(report.tokens.total),
-                    detail: L10n.f("In %@ · Cache %@ · Out %@",
+                    value: UsageFormatting.compactTotalOrDash(report.tokens),
+                    detail: report.tokens.isEmpty ? "—" : L10n.f("In %@ · Cache %@ · Out %@",
                                    UsageFormatting.compact(report.tokens.input),
                                    UsageFormatting.compact(report.tokens.cachedRead + report.tokens.cacheWrite),
                                    UsageFormatting.compact(report.tokens.output)),

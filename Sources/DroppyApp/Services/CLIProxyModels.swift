@@ -85,6 +85,10 @@ struct CLIProxyAccountLimit: Identifiable, Equatable, Sendable {
     let status: CLIProxyAccountStatus
     let windows: [CLIProxyLimitWindow]
     let quotaError: String?
+
+    var quotaUnavailableMessage: String {
+        quotaError ?? L10n.s("No quota windows reported for this account.")
+    }
 }
 
 struct CLIProxySnapshot: Equatable, Sendable {
