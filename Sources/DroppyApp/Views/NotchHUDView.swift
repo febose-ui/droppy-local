@@ -132,7 +132,6 @@ struct NotchHUDView: View {
                 expandedPanel
                     .opacity(prewarmingExpanded && !island.isPanelMounted ? 0 : 1)
                     .allowsHitTesting(!prewarmingExpanded || island.isPanelMounted)
-                    .id(prewarmingExpanded)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -214,7 +213,9 @@ struct NotchHUDView: View {
     static let closedCalendarPollSeconds: TimeInterval = 60
 
     private func refreshCalendar() {
-        lastCalendarRefresh = Date()
+        let now = Date()
+        guard IslandCalendarRefreshPolicy.shouldRefresh(lastRefresh: lastCalendarRefresh, now: now) else { return }
+        lastCalendarRefresh = now
         Task { await calendar.refreshIfAuthorized() }
     }
 
@@ -370,6 +371,14 @@ struct NotchHUDView: View {
     private var pendingHomework: [CalendarEntry] { store.pendingHomework(store.allHomework(calendar.homework)) }
 }
 
+
+enum IslandCalendarRefreshPolicy {
+    static let duplicateWindow: TimeInterval = 2
+
+    static func shouldRefresh(lastRefresh: Date, now: Date) -> Bool {
+        now.timeIntervalSince(lastRefresh) >= duplicateWindow
+    }
+}
 
 enum IslandPrewarmPolicy {
     static func enabled(environment: [String: String]) -> Bool {

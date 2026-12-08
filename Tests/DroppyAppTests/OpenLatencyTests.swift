@@ -68,6 +68,17 @@ final class OpenLatencyTests: XCTestCase {
         XCTAssertEqual(ValidationRecorder.islandOpenFields(display: 12_345)["display"], "12345")
     }
 
+    func testCalendarRefreshInsideTheDuplicateWindowIsSkipped() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        XCTAssertFalse(IslandCalendarRefreshPolicy.shouldRefresh(
+            lastRefresh: now.addingTimeInterval(-1.9), now: now
+        ))
+        XCTAssertTrue(IslandCalendarRefreshPolicy.shouldRefresh(
+            lastRefresh: now.addingTimeInterval(-2.0), now: now
+        ))
+        XCTAssertTrue(IslandCalendarRefreshPolicy.shouldRefresh(lastRefresh: .distantPast, now: now))
+    }
+
     func testIslandPrewarmDefaultsOnAndZeroOptsOutForMeasurement() {
         XCTAssertTrue(IslandPrewarmPolicy.enabled(environment: [:]))
         XCTAssertTrue(IslandPrewarmPolicy.enabled(environment: ["DROPPY_ISLAND_PREWARM": "1"]))

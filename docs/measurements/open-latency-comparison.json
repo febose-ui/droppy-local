@@ -1,0 +1,59 @@
+{
+  "after": {
+    "binary_sha256": "2a32f0b538d2e4d7600e31a373b17fa683887285acb7e85570c3a6fb2a63a169",
+    "bundle_identifier": "local.febose.droppy.relay1after",
+    "committed": {
+      "max_ms": 19.05,
+      "mean_ms": 9.89,
+      "min_ms": 6.67,
+      "n": 50,
+      "p50_ms": 9.9,
+      "p95_ms": 11.86
+    },
+    "first_committed_ms": 10.63,
+    "first_opened_ms": 55.51,
+    "opened": {
+      "max_ms": 55.51,
+      "mean_ms": 1.58,
+      "min_ms": 0.3,
+      "n": 50,
+      "p50_ms": 0.47,
+      "p95_ms": 0.76
+    },
+    "source": "/tmp/droppy-relay1-open-after/Droppy Relay1 After.app (release build with item 8 changes)"
+  },
+  "before": {
+    "binary_sha256": "814bfa7f22ca1d0eda54a1ad157706fc4803166c48984f11da111c715d09b4b8",
+    "bundle_identifier": "local.febose.droppy.relay1before",
+    "committed": {
+      "max_ms": 14.76,
+      "mean_ms": 12.74,
+      "min_ms": 10.49,
+      "n": 50,
+      "p50_ms": 12.51,
+      "p95_ms": 14.45
+    },
+    "first_committed_ms": 10.49,
+    "first_opened_ms": 60.62,
+    "opened": {
+      "max_ms": 60.62,
+      "mean_ms": 5.14,
+      "min_ms": 3.44,
+      "n": 50,
+      "p50_ms": 3.82,
+      "p95_ms": 4.67
+    },
+    "source": "/tmp/droppy-relay1-open-before/Droppy Relay1 Before.app (release binary preserved before item 8 edits)"
+  },
+  "delta_after_minus_before": {
+    "committed_mean_ms": -2.85,
+    "committed_p50_ms": -2.61,
+    "committed_p95_ms": -2.59,
+    "opened_mean_ms": -3.56,
+    "opened_p50_ms": -3.35,
+    "opened_p95_ms": -3.91
+  },
+  "generated": "2026-12-08T22:11:14+0000",
+  "method": "scripts/probe-open-latency.py, 50 observed opens at 0.25 s cadence through the real toggleIsland path; scratch non-isolated release bundles with distinct bundle identifiers; owner-installed app untouched",
+  "scope": "Latency is measured inside the app from trigger receipt to each stop signal. IPC transit and WindowServer compositing are excluded. The first trigger in each run is a cold first open; p95 mainly describes repeated opens."
+}
