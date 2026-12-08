@@ -104,12 +104,12 @@ struct ShareSheet: View {
             actions
             if let statusText {
                 Text(statusText)
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.font(.body))
                     .foregroundStyle(DroppyUI.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(18)
+        .padding(DroppyUI.Space.xl)
         .frame(width: 360, alignment: .leading)
         .notchSurface(corner: DroppyUI.rPanel)
     }
@@ -118,16 +118,16 @@ struct ShareSheet: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.s("Share"))
-                    .font(DroppyUI.display(DroppyUI.TextSize.title))
+                    .font(DroppyUI.display(DroppyUI.TypeScale.title))
                     .foregroundStyle(DroppyUI.text)
                 Text(L10n.s("One zip, copied, then send it your way."))
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.font(.body))
                     .foregroundStyle(DroppyUI.textSecondary)
             }
             Spacer()
             Button { close() } label: {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 15))
+                    .font(DroppyUI.font(.title))
                     .foregroundStyle(DroppyUI.textSecondary)
             }
             .buttonStyle(DroppyPressStyle())
@@ -136,50 +136,50 @@ struct ShareSheet: View {
     }
 
     private func row(_ item: ShareItem) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: DroppyUI.Space.md) {
             Image(systemName: item.isDirectory ? "folder.fill" : "doc.fill")
-                .font(.system(size: 16))
+                .font(DroppyUI.font(.title))
                 .foregroundStyle(DroppyUI.accent)
                 .frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
-                    .font(DroppyUI.font(12, .medium))
+                    .font(DroppyUI.font(.callout, .medium))
                     .foregroundStyle(DroppyUI.text)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Text(item.isDirectory ? L10n.s("Folder") : L10n.s("File"))
-                    .font(DroppyUI.font(DroppyUI.TextSize.caption))
+                    .font(DroppyUI.font(.caption))
                     .foregroundStyle(DroppyUI.textTertiary)
             }
             Spacer()
             Text(ShareSize.formatted(item.size))
-                .font(DroppyUI.number(11))
+                .font(DroppyUI.number(DroppyUI.TypeScale.body))
                 .foregroundStyle(DroppyUI.textSecondary)
         }
-        .padding(10)
+        .padding(DroppyUI.Space.md)
         .notchSurface()
     }
 
     private var totalRow: some View {
         HStack {
             Text(L10n.f(items.count == 1 ? "%lld item" : "%lld items", items.count))
-                .font(DroppyUI.font(11, .medium))
+                .font(DroppyUI.font(.body, .medium))
                 .foregroundStyle(DroppyUI.textSecondary)
             Spacer()
             Text(ShareSize.formatted(totalSize))
-                .font(DroppyUI.number(12, .semibold))
+                .font(DroppyUI.number(DroppyUI.TypeScale.callout, .semibold))
                 .foregroundStyle(DroppyUI.text)
         }
     }
 
     private var actions: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: DroppyUI.Space.sm) {
             Button { zipAndCopy() } label: {
                 HStack(spacing: 7) {
                     Image(systemName: "doc.zipper")
                     Text(items.count > 1 ? L10n.f("Zip %lld items and copy", items.count) : L10n.s("Zip and copy"))
                 }
-                .font(DroppyUI.font(12, .semibold))
+                .font(DroppyUI.font(.callout, .semibold))
                 .frame(maxWidth: .infinity)
                 .frame(height: 30)
             }
@@ -197,20 +197,20 @@ struct ShareSheet: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {
                         Text(HostedShare.label)
-                            .font(DroppyUI.font(12, .medium))
+                            .font(DroppyUI.font(.callout, .medium))
                             .foregroundStyle(DroppyUI.text)
                         Spacer()
                         Image(systemName: "clock.arrow.circlepath")
-                            .font(.system(size: 12))
+                            .font(DroppyUI.font(.body))
                             .foregroundStyle(DroppyUI.textTertiary)
                     }
                     Text(HostedShare.reason)
-                        .font(DroppyUI.font(DroppyUI.TextSize.caption))
+                        .font(DroppyUI.font(.caption))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
+                .padding(DroppyUI.Space.md)
             }
             .buttonStyle(DroppyPressStyle())
             .notchSurface()

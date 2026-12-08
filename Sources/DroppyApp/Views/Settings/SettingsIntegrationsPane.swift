@@ -90,7 +90,7 @@ struct IntegrationsPane: View {
                 .font(.system(size: 28, weight: .semibold))
                 .foregroundStyle(DroppyUI.accent)
                 .frame(width: 64, height: 64)
-                .background(SettingsMetrics.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(SettingsMetrics.card, in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
             Text(L10n.s("Integrations"))
                 .font(.system(size: 24, weight: .bold))
                 .padding(.top, 13)

@@ -67,7 +67,7 @@ struct IslandUsageView: View {
             return (L10n.f("%lld accounts", snap.accounts.count), DroppyUI.textSecondary)
         }
         if cliProxy.hasKey && cliProxy.isLoading {
-            return (L10n.s("Syncing"), Color(hex: "#64D2FF"))
+            return (L10n.s("Syncing"), DroppyUI.cyan)
         }
         return (report.tokens.isEmpty ? L10n.s("Local") : UsageFormatting.compact(report.tokens.total), DroppyUI.textTertiary)
     }
@@ -79,7 +79,7 @@ struct IslandUsageView: View {
                 NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.usage)
             } label: {
                 Image(systemName: "arrow.up.forward.app")
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(DroppyUI.font(.caption, .semibold))
                     .foregroundStyle(DroppyUI.textSecondary)
                     .frame(width: 22, height: 22)
                     .background(DroppyUI.cardRaised, in: Circle())
@@ -102,7 +102,7 @@ struct IslandUsageView: View {
                         ProgressView().controlSize(.mini)
                     } else {
                         Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 10.5, weight: .semibold))
+                            .font(DroppyUI.font(.caption, .semibold))
                     }
                 }
                 .foregroundStyle(DroppyUI.textSecondary)
@@ -149,22 +149,22 @@ struct IslandUsageView: View {
                     NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.usage)
                 }
                 .buttonStyle(.plain)
-                .font(DroppyUI.font(11, .semibold))
-                .foregroundStyle(Color(hex: "#0D0D10"))
+                .font(DroppyUI.font(.body, .semibold))
+                .foregroundStyle(DroppyUI.charcoal)
                 .padding(.horizontal, DroppyUI.Space.m)
                 .frame(height: 24)
                 .background(.white.opacity(0.92), in: Capsule())
             }
             .padding(DroppyUI.Space.m)
-            .notchSurface(tint: Color(hex: "#38BDF8"))
+            .notchSurface(tint: DroppyUI.info)
         } else {
             if let error = cliProxy.errorMessage {
                 HStack(spacing: DroppyUI.Space.s) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 11))
+                        .font(DroppyUI.font(.body))
                         .foregroundStyle(DroppyUI.amber)
                     Text(error)
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.font(.body))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(2)
                 }
@@ -212,13 +212,13 @@ struct IslandUsageView: View {
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(account.displayName)
-                        .font(DroppyUI.font(12, .semibold))
+                        .font(DroppyUI.font(.body, .semibold))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                         .truncationMode(.middle)
 
                     Text(metaSubtitle(for: account))
-                        .font(DroppyUI.font(10.5))
+                        .font(DroppyUI.font(.caption))
                         .foregroundStyle(subtitleColor(for: account))
                         .lineLimit(1)
                 }
@@ -338,14 +338,14 @@ struct IslandUsageView: View {
         switch account.status {
         case .active:
             if account.windows.isEmpty {
-                CapsText(L10n.s("Connected"), tint: DroppyUI.textTertiary, size: 9)
+                CapsText(L10n.s("Connected"), tint: DroppyUI.textTertiary, size: DroppyUI.TypeScale.micro)
             }
         case .coolingDown:
-            CapsText(L10n.s("Cooldown"), tint: DroppyUI.amber, size: 9)
+            CapsText(L10n.s("Cooldown"), tint: DroppyUI.amber, size: DroppyUI.TypeScale.micro)
         case .disabled:
-            CapsText(L10n.s("Off"), tint: DroppyUI.textTertiary, size: 9)
+            CapsText(L10n.s("Off"), tint: DroppyUI.textTertiary, size: DroppyUI.TypeScale.micro)
         case .unavailable:
-            CapsText(L10n.s("Error"), tint: DroppyUI.test, size: 9)
+            CapsText(L10n.s("Error"), tint: DroppyUI.test, size: DroppyUI.TypeScale.micro)
         }
     }
 

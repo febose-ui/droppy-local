@@ -15,10 +15,10 @@ enum NotchType {
 /// "5 RUNNING", "RUNNING · EDITING CHECKOUT.TS": uppercase monospace text.
 struct CapsText: View {
     let text: String
-    var tint: Color = .white.opacity(0.5)
-    var size: CGFloat = 10.5
+    var tint: Color = DroppyUI.textTertiary
+    var size: CGFloat = DroppyUI.TypeScale.caption
 
-    init(_ text: String, tint: Color = .white.opacity(0.5), size: CGFloat = 10.5) {
+    init(_ text: String, tint: Color = DroppyUI.textTertiary, size: CGFloat = DroppyUI.TypeScale.caption) {
         self.text = text
         self.tint = tint
         self.size = size
@@ -26,7 +26,7 @@ struct CapsText: View {
 
     var body: some View {
         Text(text.uppercased())
-            .font(NotchType.caps(size))
+            .font(NotchType.caps(DroppyUI.snapTypeSize(size)))
             .tracking(NotchType.capsTracking)
             .foregroundStyle(tint)
             .lineLimit(1)
@@ -49,11 +49,11 @@ enum OrbMood: Equatable {
 
     var tint: Color {
         switch self {
-        case .idle: Color(hex: "#A9C4FF")
+        case .idle: DroppyUI.idleBlue
         case .working: DroppyUI.rest
         case .waiting: DroppyUI.amber
         case .error: DroppyUI.test
-        case .done: Color(hex: "#34D399")
+        case .done: DroppyUI.doneGreen
         }
     }
 }
@@ -284,10 +284,10 @@ struct NotchCard: ViewModifier {
         content
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(hex: "#0F1013"), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .background(DroppyUI.panel, in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .strokeBorder(highlight?.opacity(0.45) ?? .white.opacity(0.09), lineWidth: 1)
+                RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                    .strokeBorder(highlight?.opacity(0.45) ?? DroppyUI.stroke, lineWidth: 1)
             }
     }
 }

@@ -181,7 +181,7 @@ struct CalculatorDropletView: View {
     private func errorRow(_ error: CalculatorError) -> some View {
         HStack(spacing: 5) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 9, weight: .semibold))
+                .font(DroppyUI.font(.micro, .semibold))
             Text(error.message)
                 .font(DroppyUI.font(9.5))
                 .lineLimit(1)

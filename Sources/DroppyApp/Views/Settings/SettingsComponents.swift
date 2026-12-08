@@ -5,13 +5,13 @@ import UniformTypeIdentifiers
 enum SettingsMetrics {
     static let contentWidth: CGFloat = 704
     static let innerWidth: CGFloat = 684
-    // Sampled from the recording.
-    static let background = Color(hex: "#181818")
-    static let card = Color(hex: "#1C1C1C")
-    static let separator = Color.white.opacity(0.06)
-    static let chip = Color(hex: "#2A2A2A")
-    static let secondary = Color.white.opacity(0.55)
-    static let tertiary = Color.white.opacity(0.32)
+    // Sampled from the recording, lifted onto WCAG-verified tokens.
+    static let background = DroppyUI.surface
+    static let card = DroppyUI.surfaceCard
+    static let separator = DroppyUI.separator
+    static let chip = DroppyUI.raised
+    static let secondary = DroppyUI.textSecondary
+    static let tertiary = DroppyUI.textTertiary
 }
 
 // MARK: - Page shells
@@ -120,7 +120,7 @@ struct SCard<Content: View>: View {
         VStack(spacing: 0) { content() }
             .padding(.top, -1)
             .background(SettingsMetrics.card)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
             .padding(.bottom, bottomGap)
     }
 }
@@ -135,19 +135,19 @@ struct SComingLaterNotice: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "clock.arrow.circlepath")
                 .font(.system(size: 15))
-                .foregroundStyle(Color(hex: "#F0B249"))
+                .foregroundStyle(DroppyUI.amber)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 3) {
                 Text(L10n.s(notice.title))
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DroppyUI.font(.callout, .semibold))
                 Text(L10n.s(notice.detail))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.font(.body))
                     .foregroundStyle(SettingsMetrics.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(12)
-        .background(SettingsMetrics.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(SettingsMetrics.card, in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(L10n.f("%@. %@", notice.title, notice.detail))
     }
@@ -289,7 +289,7 @@ struct SMenu: View {
                     Text(L10n.s(selection)).font(.system(size: 13))
                 }
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 8, weight: .bold))
+                    .font(DroppyUI.font(.micro, .bold))
                     .foregroundStyle(.white.opacity(0.85))
                     .frame(width: 18, height: 18)
                     .background(SettingsMetrics.chip, in: Circle())
@@ -328,8 +328,8 @@ struct SFlatButtonStyle: ButtonStyle {
             .padding(.horizontal, prominent ? 14 : 12)
             .frame(height: prominent ? 26 : 25)
             .background(
-                prominent ? Color(hex: "#1070FD") : SettingsMetrics.chip,
-                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                prominent ? DroppyUI.linkBlue : SettingsMetrics.chip,
+                in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous)
             )
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
@@ -363,7 +363,7 @@ struct SSetUp: View {
             HStack(spacing: 7) {
                 Text(label)
                 if chevron {
-                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
+                    Image(systemName: "chevron.right").font(DroppyUI.font(.micro, .bold))
                 }
             }
         }
@@ -569,7 +569,7 @@ struct SSliderRow: View {
                         .fixedSize()
                         .padding(.horizontal, 10)
                         .frame(height: 26)
-                        .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
                 } else {
                     Text(value(current))
                         .font(.system(size: 13))
@@ -604,7 +604,7 @@ struct SSpeedRow: View {
                             .font(.system(size: 12))
                             .frame(width: 30, height: 22)
                             .foregroundStyle(.white)
-                            .background(speed == index ? Color(hex: "#0A6CE8") : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                            .background(speed == index ? DroppyUI.linkBlue : .clear, in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -612,7 +612,7 @@ struct SSpeedRow: View {
                     .accessibilityAddTraits(speed == index ? .isSelected : [])
                 }
             }
-            .background(SettingsMetrics.chip.opacity(0.7), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .background(SettingsMetrics.chip.opacity(0.7), in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
         }
     }
 }
@@ -701,8 +701,8 @@ struct SThumbRow: View {
                                 CloudBanner(width: thumbWidth, height: thumbHeight, seed: 11 + index, radius: 8) { choice.notch }
                                     .padding(2)
                                     .overlay {
-                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                            .strokeBorder(selection == choice.id ? Color(hex: "#0A84FF") : .clear, lineWidth: 2.5)
+                                        RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
+                                            .strokeBorder(selection == choice.id ? DroppyUI.linkBlue : .clear, lineWidth: 2.5)
                                     }
                                 Text(L10n.s(choice.id))
                                     .font(.system(size: 11, weight: selection == choice.id ? .semibold : .regular))
@@ -745,22 +745,22 @@ struct SBlockRow<Content: View>: View {
 
 struct SToast: View {
     let text: String
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Text(text)
-            .font(.system(size: 12, weight: .medium))
-            .padding(.horizontal, 14)
+            .font(DroppyUI.font(.body, .medium))
+            .padding(.horizontal, DroppyUI.Space.l)
             .frame(height: 30)
-            // Reduce Transparency: a solid chip instead of the frosted material.
-            .background {
-                if reduceTransparency {
-                    Capsule().fill(Color(hex: "#1C1C1E"))
-                } else {
-                    Capsule().fill(.ultraThinMaterial)
-                }
-            }
-            .overlay { Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1) }
+            // Unified backdrop handles native glass, scrim, Reduce Transparency charcoal, and Increase Contrast border.
+            .background(
+                DroppySurfaceBackdrop(
+                    mode: .glass(clear: false, scrim: 0.45),
+                    cornerRadius: 99,
+                    showsBorder: false
+                )
+            )
+            .overlay { Capsule().strokeBorder(DroppyUI.strokeColor(contrast: contrast), lineWidth: 1) }
             .clipShape(Capsule())
             // A toast appears without focus, so VoiceOver would never reach it.
             .onAppear { AccessibilityNotification.Announcement(text).post() }

@@ -195,7 +195,7 @@ struct SettingsRootView: View {
             }
         case .about:
             HStack(spacing: 5) {
-                Image(systemName: "checkmark.seal.fill").foregroundStyle(Color(hex: "#30D158"))
+                Image(systemName: "checkmark.seal.fill").foregroundStyle(DroppyUI.successBright)
                 Text(version).font(.system(size: 13, weight: .semibold))
             }
             .padding(.horizontal, 8)

@@ -17,7 +17,7 @@ struct IslandFilesView: View {
     @State private var reviewFeedback: String?
     @State private var reviewInProgress = false
 
-    private static let tint = Color(hex: "#64D2FF")
+    private static let tint = DroppyUI.cyan
     static let actionTargetSize: CGFloat = 28
     static let trayTargetWidth: CGFloat = 58
     /// Snapshot-only selected row; unset in the running app.
@@ -104,13 +104,13 @@ struct IslandFilesView: View {
         .overlay {
             if isDropTargeted {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
                         .strokeBorder(Self.tint, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
                     VStack(spacing: 5) {
                         Image(systemName: "doc.on.clipboard")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(DroppyUI.font(.callout, .semibold))
                         Text(L10n.s("Drops go to Clips"))
-                            .font(DroppyUI.font(11, .semibold))
+                            .font(DroppyUI.font(.body, .semibold))
                     }
                     .foregroundStyle(Self.tint)
                     .padding(.horizontal, 14)
@@ -134,9 +134,9 @@ struct IslandFilesView: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: "tray.and.arrow.down.fill")
-                    .font(.system(size: 9.5, weight: .semibold))
+                    .font(DroppyUI.font(.micro, .semibold))
                 Text(L10n.s("Tray"))
-                    .font(DroppyUI.font(9.5, .semibold))
+                    .font(DroppyUI.font(.micro, .semibold))
                     .lineLimit(1)
             }
             .foregroundStyle(Self.tint)
@@ -163,13 +163,13 @@ struct IslandFilesView: View {
     }
 
     private var recipeMenu: some View {
-        let accent = Color(hex: "#BF5AF2")
+        let accent = DroppyUI.violet
         let hasRecipe = chosenRecipe != nil
         return Menu {
             recipeMenuItems
         } label: {
             Image(systemName: "wand.and.sparkles")
-                .font(.system(size: 10, weight: .semibold))
+                .font(DroppyUI.font(.caption, .semibold))
                 .foregroundStyle(accent)
                 .frame(width: Self.actionTargetSize, height: Self.actionTargetSize)
                 .background(hasRecipe ? accent.opacity(0.18) : Color.white.opacity(0.065), in: Circle())
@@ -247,18 +247,18 @@ struct IslandFilesView: View {
                 .layoutPriority(1)
             scopeLabel("tray.and.arrow.down", L10n.s("Tray is separate"))
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, DroppyUI.Space.s)
         .frame(height: 22)
-        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
     private func scopeLabel(_ symbol: String, _ text: String) -> some View {
-        HStack(spacing: 4) {
+        HStack(spacing: DroppyUI.Space.xs) {
             Image(systemName: symbol)
-                .font(.system(size: 8, weight: .semibold))
+                .font(DroppyUI.font(.micro, .semibold))
             Text(text)
-                .font(DroppyUI.font(9.5, .medium))
+                .font(DroppyUI.font(.micro, .medium))
                 .lineLimit(1)
         }
         .foregroundStyle(DroppyUI.textTertiary)
@@ -266,9 +266,9 @@ struct IslandFilesView: View {
 
     private var selectionStrip: some View {
         VStack(spacing: 3) {
-            HStack(spacing: 6) {
+            HStack(spacing: DroppyUI.Space.s) {
                 Text(L10n.f("%lld selected", selectedFiles.count))
-                    .font(DroppyUI.font(9, .semibold))
+                    .font(DroppyUI.font(.micro, .semibold))
                     .foregroundStyle(DroppyUI.textSecondary)
                 Spacer(minLength: 3)
                 if chosenRecipe == nil, !recipeStore.recipes.isEmpty {
@@ -276,8 +276,8 @@ struct IslandFilesView: View {
                         recipeMenuItems
                     } label: {
                         Label(L10n.s("Choose recipe"), systemImage: "wand.and.sparkles")
-                            .font(DroppyUI.font(9, .semibold))
-                            .foregroundStyle(Color(hex: "#BF5AF2"))
+                            .font(DroppyUI.font(.micro, .semibold))
+                            .foregroundStyle(DroppyUI.violet)
                     }
                     .menuStyle(.button)
                     .buttonStyle(.plain)
@@ -288,7 +288,7 @@ struct IslandFilesView: View {
                     startReview(selectedFiles)
                 } label: {
                     Text(L10n.s("Review in Drop Recipes"))
-                        .font(DroppyUI.font(9, .semibold))
+                        .font(DroppyUI.font(.micro, .semibold))
                 }
                 .buttonStyle(DroppyPressStyle())
                 .disabled(reviewInProgress)
@@ -298,25 +298,25 @@ struct IslandFilesView: View {
                     reviewFeedback = nil
                 }
                 .buttonStyle(DroppyPressStyle())
-                .font(DroppyUI.font(9))
+                .font(DroppyUI.font(.micro))
             }
             if let recipe = chosenRecipe {
                 Text(L10n.f("Recipe: %@ · %@", recipe.name, recipe.destinationURL?.path ?? L10n.s("No destination folder")))
-                    .font(DroppyUI.font(8))
+                    .font(DroppyUI.font(.micro))
                     .foregroundStyle(DroppyUI.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
             if let reviewFeedback {
                 Text(reviewFeedback)
-                    .font(DroppyUI.font(8))
+                    .font(DroppyUI.font(.micro))
                     .foregroundStyle(DroppyUI.textTertiary)
                     .lineLimit(2)
             }
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, DroppyUI.Space.s)
         .padding(.vertical, 5)
-        .background(Color(white: 0.115), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Color(white: 0.115), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         .padding(.horizontal, 2)
     }
 
@@ -370,7 +370,7 @@ struct IslandFilesView: View {
         return HStack(spacing: 8) {
             Button { toggleSelection(item) } label: {
                 Image(systemName: batchSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(DroppyUI.font(.body, .semibold))
                     .foregroundStyle(batchSelected ? Self.tint : DroppyUI.textTertiary)
             }
             .buttonStyle(.plain)
@@ -380,14 +380,14 @@ struct IslandFilesView: View {
                 .resizable()
                 .frame(width: 22, height: 22)
                 .padding(3)
-                .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(Self.displayName(for: item))
-                    .font(DroppyUI.font(11, .semibold))
+                    .font(DroppyUI.font(.body, .semibold))
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Text(item.timeFormatted)
-                    .font(DroppyUI.font(9.5))
+                    .font(DroppyUI.font(.micro))
                     .foregroundStyle(DroppyUI.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -395,19 +395,19 @@ struct IslandFilesView: View {
             Spacer(minLength: 4)
             quickLookButton(item, url: url)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .modifier(HoverRowStyle(base: selected ? 0.105 : 0.05, hover: selected ? 0.13 : 0.085, radius: 10))
+        .padding(.horizontal, DroppyUI.Space.s)
+        .padding(.vertical, DroppyUI.Space.s)
+        .modifier(HoverRowStyle(base: selected ? 0.105 : 0.05, hover: selected ? 0.13 : 0.085, radius: DroppyUI.rSmall))
         .overlay {
             if selected {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
                     .strokeBorder(Self.tint.opacity(0.72), lineWidth: 1)
                     .allowsHitTesting(false)
             }
         }
         .overlay(alignment: .leading) {
             if selected {
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                Capsule(style: .continuous)
                     .fill(Self.tint)
                     .frame(width: 3)
                     .padding(.vertical, 7)
@@ -451,7 +451,7 @@ struct IslandFilesView: View {
             FilePreviewWindow.shared.show(url)
         } label: {
             Image(systemName: "eye")
-                .font(.system(size: 10, weight: .semibold))
+                .font(DroppyUI.font(.caption, .semibold))
                 .foregroundStyle(Color.white.opacity(0.78))
                 .frame(width: Self.actionTargetSize, height: Self.actionTargetSize)
                 .background(Color.white.opacity(0.065), in: Circle())

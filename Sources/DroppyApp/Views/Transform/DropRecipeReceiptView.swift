@@ -63,10 +63,10 @@ struct DropRecipeReceiptPreviewView: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "doc.text")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(DroppyUI.font(.title, .semibold))
                     .foregroundStyle(accentColor)
                     .frame(width: 32, height: 32)
-                    .background(accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .background(accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.s(isJob ? "Job receipt" : "Batch receipt"))
                         .font(.system(size: 15, weight: .semibold))
@@ -86,12 +86,12 @@ struct DropRecipeReceiptPreviewView: View {
 
             if !isCurrent {
                 Text(L10n.s("This Recent record changed. Close and reopen the receipt."))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.font(.body))
                     .foregroundStyle(warningColor)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(9)
+                    .padding(DroppyUI.Space.md)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(warningColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .background(warningColor.opacity(0.12), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
             }
 
             if let focusedReceipt {
@@ -264,14 +264,14 @@ struct DropRecipeReceiptPreviewView: View {
         .padding([.top, .trailing, .bottom], 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(alignment: .leading) {
-            RoundedRectangle(cornerRadius: 2, style: .continuous)
+            Capsule()
                 .fill(receiptOutcomeTint(focused.row.outcome))
                 .frame(width: 4)
-                .padding(.leading, 8)
+                .padding(.leading, DroppyUI.Space.sm)
         }
-        .background(Color.primary.opacity(0.032), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .background(Color.primary.opacity(0.032), in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
+            RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
         )
         .accessibilityElement(children: .combine)

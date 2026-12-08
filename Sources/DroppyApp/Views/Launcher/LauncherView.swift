@@ -21,12 +21,13 @@ struct LauncherView: View {
         }
         .id(l10n.revision)
         .frame(width: 640, height: 460)
-        .background(Color(hex: "#0B0B0E"))
-        .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous)
-                .strokeBorder(DroppyUI.stroke, lineWidth: 1)
-        }
+        .background(
+            DroppySurfaceBackdrop(
+                mode: .charcoal,
+                cornerRadius: DroppyUI.rWindow,
+                showsBorder: true
+            )
+        )
         .onAppear { isSearching = true }
         .onExitCommand { center.close() }
     }
@@ -41,7 +42,7 @@ struct LauncherView: View {
                 set: { center.setQuery($0) }
             ))
             .textFieldStyle(.plain)
-            .font(DroppyUI.font(15))
+            .font(DroppyUI.font(.title))
             .foregroundStyle(DroppyUI.text)
             .focused($isSearching)
             .onSubmit { submit() }
@@ -50,7 +51,7 @@ struct LauncherView: View {
             .onKeyPress(.return) { submit(); return .handled }
             .onKeyPress(.escape) { center.close(); return .handled }
             Text(L10n.s("esc"))
-                .font(DroppyUI.font(9.5, .semibold))
+                .font(DroppyUI.font(.micro, .semibold))
                 .foregroundStyle(DroppyUI.textTertiary)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 3)
@@ -77,18 +78,18 @@ struct LauncherView: View {
                     .foregroundStyle(DroppyUI.accent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(display.title)
-                        .font(DroppyUI.display(15, .semibold))
+                        .font(DroppyUI.display(.title, .semibold))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                     if let detail = display.detail {
                         Text(detail)
-                            .font(DroppyUI.font(9.5))
+                            .font(DroppyUI.font(.micro))
                             .foregroundStyle(DroppyUI.textSecondary)
                     }
                 }
                 Spacer(minLength: 0)
                 Text(L10n.s("↵ copy"))
-                    .font(DroppyUI.font(9.5))
+                    .font(DroppyUI.font(.micro))
                     .foregroundStyle(DroppyUI.textTertiary)
             }
             .padding(.horizontal, 18)
@@ -119,11 +120,11 @@ struct LauncherView: View {
     }
 
     private func sectionHeader(_ group: LauncherGroup) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: DroppyUI.Space.s) {
             Image(systemName: group.symbol)
-                .font(.system(size: 9))
+                .font(DroppyUI.font(.micro))
             Text(group.title.uppercased())
-                .font(DroppyUI.font(9.5, .semibold))
+                .font(DroppyUI.font(.micro, .semibold))
             Spacer()
         }
         .foregroundStyle(DroppyUI.textTertiary)
@@ -142,12 +143,12 @@ struct LauncherView: View {
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.title)
-                        .font(DroppyUI.font(12.5, .medium))
+                        .font(DroppyUI.font(.callout, .medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                     if let subtitle = item.subtitle, !subtitle.isEmpty {
                         Text(subtitle)
-                            .font(DroppyUI.font(9.5))
+                            .font(DroppyUI.font(.micro))
                             .foregroundStyle(DroppyUI.textTertiary)
                             .lineLimit(1)
                     }
@@ -155,7 +156,7 @@ struct LauncherView: View {
                 Spacer(minLength: 0)
                 if selected {
                     Image(systemName: "return")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(DroppyUI.font(.caption, .semibold))
                         .foregroundStyle(DroppyUI.textTertiary)
                 }
             }
@@ -174,11 +175,11 @@ struct LauncherView: View {
                 .font(.system(size: 26))
                 .foregroundStyle(DroppyUI.textTertiary)
             Text(center.query.isEmpty ? L10n.s("Type to search with Pulse") : L10n.f("No matches for “%@”", center.query))
-                .font(DroppyUI.font(12))
+                .font(DroppyUI.font(.body))
                 .foregroundStyle(DroppyUI.textSecondary)
             if center.query.isEmpty {
                 Text(L10n.s("Try an app, a file, a setting, or maths like 12 * (3 + 4)."))
-                    .font(DroppyUI.font(9.5))
+                    .font(DroppyUI.font(.micro))
                     .foregroundStyle(DroppyUI.textTertiary)
             }
         }
@@ -187,13 +188,13 @@ struct LauncherView: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: DroppyUI.Space.l) {
             hint(L10n.s("↑↓"), L10n.s("navigate"))
             hint(L10n.s("↩"), L10n.s("open"))
             hint(L10n.s("esc"), L10n.s("close"))
             Spacer()
             Text(L10n.s("Pulse"))
-                .font(DroppyUI.font(9.5, .semibold))
+                .font(DroppyUI.font(.micro, .semibold))
                 .foregroundStyle(DroppyUI.textTertiary)
         }
         .padding(.horizontal, 18)

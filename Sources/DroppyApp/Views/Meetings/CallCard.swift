@@ -19,10 +19,10 @@ struct CallCard: View {
         VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
             HStack(spacing: 10) {
                 Image(systemName: session.provider.symbolName)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(DroppyUI.font(.title, .semibold))
                     .foregroundStyle(DroppyUI.accent)
                     .frame(width: 30, height: 30)
-                    .background(DroppyUI.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .background(DroppyUI.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(session.title)
@@ -71,7 +71,7 @@ struct CallCard: View {
 
         Button {
             // The only side-effecting path in this module.
-            withAnimation(.easeOut(duration: 0.14)) {
+            withAnimation(DroppyMotion.state(DroppyMotion.fast)) {
                 lastResult = executor.perform(control, on: session)
             }
         } label: {

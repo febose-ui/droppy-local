@@ -489,10 +489,54 @@ enum SnapshotRenderer {
         )
 
         render(
-            IslandBackground(finish: .dynamic, cornerRadius: 24, tint: .blue, artwork: DropletArtwork.appIcon)
+            IslandBackground(finish: .dynamic, cornerRadius: DroppyUI.rPanel, tint: .blue, artwork: DropletArtwork.appIcon)
                 .frame(width: 460, height: 140),
             size: CGSize(width: 460, height: 140),
             to: url.appendingPathComponent("island-tinted.png")
+        )
+
+        // Accessibility states (Reduce Transparency, Increased Contrast, Reduce Motion)
+        // plus Command Center, Launcher, and Basket offscreen snapshots for UI system QA.
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .agents)
+                .environment(\.droppyReduceTransparencyOverride, true),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-agents-reduce-transparency.png")
+        )
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .agents)
+                .environment(\.droppyContrastOverride, .increased),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-agents-increase-contrast.png")
+        )
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .agents)
+                .environment(\.droppyReduceMotionOverride, true),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-agents-reduce-motion.png")
+        )
+        render(
+            CommandCenterBoard(store: store)
+                .frame(width: 332, height: 220)
+                .padding(DroppyUI.Space.m)
+                .background(DroppySurfaceBackdrop(mode: .charcoal, cornerRadius: DroppyUI.rWindow, showsBorder: true)),
+            size: CGSize(width: 352, height: 240),
+            to: url.appendingPathComponent("command-center.png")
+        )
+        let previewLauncher = LauncherCenter.shared
+        render(
+            LauncherView(center: previewLauncher),
+            size: CGSize(width: 640, height: 460),
+            to: url.appendingPathComponent("launcher.png")
+        )
+        let basketTray = ShelfTrayStore(defaults: previewDefaults)
+        basketTray.add(["/etc/hosts", "/System/Applications/Notes.app"].map(URL.init(fileURLWithPath:)))
+        let basketModel = BasketModel(store: basketTray)
+        render(
+            BasketView(model: basketModel)
+                .frame(width: BasketPanel.fullSize.width, height: BasketPanel.fullSize.height),
+            size: BasketPanel.fullSize,
+            to: url.appendingPathComponent("basket-files.png")
         )
 
         let previewCalendar = CalendarService()
@@ -575,7 +619,7 @@ enum SnapshotRenderer {
             render(
                 IslandTodayView(store: store, calendar: previewCalendar, open: { _ in }, initialDay: wednesday)
                     .padding(14)
-                    .background(IslandBackground(finish: .dynamic, cornerRadius: 24)),
+                    .background(IslandBackground(finish: .dynamic, cornerRadius: DroppyUI.rPanel)),
                 size: CGSize(width: 460, height: IslandPageMetrics.totalHeight + 28),
                 to: url.appendingPathComponent("schedule-day.png")
             )
@@ -909,7 +953,7 @@ enum SnapshotRenderer {
                     .padding(.horizontal, ShelfMetrics.schoolInset)
                     .padding(.bottom, 22)
                     .frame(width: size.width, height: size.height, alignment: .top)
-                    .background(IslandBackground(finish: .dynamic, cornerRadius: 24)),
+                    .background(IslandBackground(finish: .dynamic, cornerRadius: DroppyUI.rPanel)),
                 size: size,
                 to: url.appendingPathComponent(name)
             )

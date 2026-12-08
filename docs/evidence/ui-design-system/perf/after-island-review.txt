@@ -1,0 +1,9 @@
+0.09 347x32 expanded=false mounted=false
+programmatic-open nap-held=true
+1.08 460x491 expanded=true mounted=true
+1.66 460x491 expanded=false mounted=true
+1.98 299x32 expanded=false mounted=false
+programmatic-reopen nap-held=true
+2.63 460x491 expanded=true mounted=true
+5.37 460x491 expanded=false mounted=true
+5.70 299x32 expanded=false mounted=false

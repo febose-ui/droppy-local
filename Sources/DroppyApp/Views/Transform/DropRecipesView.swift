@@ -1621,9 +1621,9 @@ struct DropRecipeWorkflowCard<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) { content() }
-            .background(DropRecipeWorkflowUI.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(DropRecipeWorkflowUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
                     .strokeBorder(DropRecipeWorkflowUI.cardStroke, lineWidth: 1)
             )
     }
@@ -2255,7 +2255,7 @@ struct DropRecipePreviewCard: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Image(systemName: "arrow.right")
-                    .font(.system(size: 9))
+                    .font(DroppyUI.font(.micro))
                     .foregroundStyle(Color.secondary)
                 Text(proposed)
                     .font(.system(size: 11.5, weight: .medium))
@@ -2630,10 +2630,10 @@ struct DropRecipeSummaryCard: View {
                 .foregroundStyle(tint)
                 .monospacedDigit()
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 8)
+        .padding(.horizontal, DroppyUI.Space.md)
+        .padding(.vertical, DroppyUI.Space.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tint.opacity(0.075), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .background(tint.opacity(0.075), in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
@@ -3030,7 +3030,7 @@ struct DropRecipeRecentSearchView: View {
                                 .monospacedDigit()
                             if searchResults.omittedMatchCount > 0 {
                                 Image(systemName: "ellipsis")
-                                    .font(.system(size: 9, weight: .bold))
+                                    .font(DroppyUI.font(.micro, .bold))
                                     .foregroundStyle(warningColor)
                                     .accessibilityLabel(L10n.s("More matches are hidden"))
                             }
@@ -3121,9 +3121,9 @@ struct DropRecipeRecentSearchView: View {
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
                     .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
             )
             .task(id: isOpen) {
@@ -3380,9 +3380,9 @@ struct DropRecipeRecentSearchView: View {
                 .foregroundStyle(Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(9)
+        .padding(DroppyUI.Space.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
     }
 
     /// The scoped saved-remainder handoff: only a durable draft or explicitly
@@ -3418,9 +3418,9 @@ struct DropRecipeRecentSearchView: View {
                 }
             }
         }
-        .padding(9)
+        .padding(DroppyUI.Space.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
     }
 
     private func jobRemainderRecord(_ record: DropRecipeSession.JobRemainderRecord) -> some View {
@@ -3673,9 +3673,9 @@ struct DropRecipeRecentSearchView: View {
                         .accessibilityHint(L10n.s("Opens the receipt with this file row focused."))
                     }
                     if let outputName = match.outputName {
-                        HStack(spacing: 4) {
+                        HStack(spacing: DroppyUI.Space.xs) {
                             Image(systemName: "arrow.right")
-                                .font(.system(size: 8, weight: .bold))
+                                .font(DroppyUI.font(.micro, .bold))
                                 .foregroundStyle(Color.secondary)
                             Text(outputName)
                                 .font(.system(size: 10.5))
@@ -3866,9 +3866,9 @@ struct DropRecipeRecentSearchView: View {
                 }
             }
         }
-        .padding(9)
+        .padding(DroppyUI.Space.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
     }
 
     private var selectionSummary: String {

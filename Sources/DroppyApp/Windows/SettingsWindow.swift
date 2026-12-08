@@ -142,9 +142,11 @@ enum SettingsReview {
     /// -settings.language pt-PT` writes `settings-<route>.png` and exits.
     private static func renderEveryRoute(to url: URL) {
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        let isLight = ProcessInfo.processInfo.environment["DROPPY_SETTINGS_SCHEME"] == "light"
+        let colorScheme: ColorScheme = isLight ? .light : .dark
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        app.appearance = NSAppearance(named: .darkAqua)
+        app.appearance = NSAppearance(named: isLight ? .aqua : .darkAqua)
         let domain = AppRuntime.review?.root.appendingPathComponent("DroppyApp.SettingsReview").path ?? "DroppyApp.SettingsReview"
         let defaults = UserDefaults(suiteName: domain)!
         defaults.removePersistentDomain(forName: domain)
@@ -152,17 +154,17 @@ enum SettingsReview {
         let model = SettingsModel()
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
         let size = CGSize(width: SettingsMetrics.contentWidth, height: 2000)
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -30_000, y: -30_000), size: size),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-        window.appearance = NSAppearance(named: .darkAqua)
-        window.setFrame(NSRect(origin: .zero, size: size), display: true)
+        window.appearance = NSAppearance(named: isLight ? .aqua : .darkAqua)
+        window.setFrame(NSRect(origin: NSPoint(x: -30_000, y: -30_000), size: size), display: true)
 
         for route in SettingsRoute.allCases {
             let root = SettingsRootView.pane(route, model: model, store: store,
                                              version: version, onReplayIntro: {})
                 .environmentObject(model)
-                .preferredColorScheme(.dark)
-                .background(SettingsMetrics.background)
+                .preferredColorScheme(colorScheme)
+                .background(isLight ? DroppyUI.lightPageSurface : SettingsMetrics.background)
                 .frame(width: size.width, height: size.height)
             let host = NSHostingController(rootView: root)
             window.contentView = host.view

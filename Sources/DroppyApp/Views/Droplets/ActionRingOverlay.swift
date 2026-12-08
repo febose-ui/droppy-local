@@ -139,7 +139,7 @@ private struct ActionRingOverlayView: View {
                         .font(DroppyUI.font(11, .semibold))
                         .foregroundStyle(DroppyUI.text)
                     Text(L10n.s("Release to choose"))
-                        .font(DroppyUI.font(9))
+                        .font(DroppyUI.font(.micro))
                         .foregroundStyle(DroppyUI.textTertiary)
                 }
 
@@ -152,9 +152,9 @@ private struct ActionRingOverlayView: View {
                         Button { service.select(action) } label: {
                             VStack(spacing: 3) {
                                 Image(systemName: action.symbol)
-                                    .font(.system(size: 14, weight: .semibold))
+                                    .font(DroppyUI.font(.callout, .semibold))
                                 Text(L10n.s(action.title))
-                                    .font(DroppyUI.font(9))
+                                    .font(DroppyUI.font(.micro))
                             }
                             .frame(width: 52, height: 46)
                             .foregroundStyle(hovered == index ? .white : DroppyUI.text)

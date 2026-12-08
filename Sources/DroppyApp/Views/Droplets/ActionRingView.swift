@@ -31,7 +31,7 @@ struct ActionRingView: View {
                                     Image(systemName: action.symbol)
                                         .font(.system(size: 14, weight: .semibold))
                                     Text(L10n.s(action.title))
-                                        .font(DroppyUI.font(9))
+                                        .font(DroppyUI.font(.micro))
                                 }
                                 .frame(width: 52, height: 46)
                                 .foregroundStyle(DroppyUI.text)

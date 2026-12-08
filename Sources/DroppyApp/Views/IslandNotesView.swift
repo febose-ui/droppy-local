@@ -109,13 +109,13 @@ struct IslandNotesView: View {
     var body: some View {
         IslandPageTemplate(
             icon: "note.text",
-            iconTint: Color(hex: 0xFBBF24),
+            iconTint: DroppyUI.warningWarm,
             title: L10n.s("Notes"),
             subtitle: "",
             card: { notesCard }
         )
         .tag(NoteDue.headerTag(store.notes),
-             tint: pendingCount == 0 ? Color(hex: "#5FD49A") : DroppyUI.amber)
+             tint: pendingCount == 0 ? DroppyUI.doneGreen : DroppyUI.amber)
         .onChange(of: editing) { _, new in
             island.isEditingText = Self.keepsIslandOpen(field: new, noteExpanded: expandedID != nil)
             island.lastInteraction = Date()
@@ -148,11 +148,11 @@ struct IslandNotesView: View {
             }
         }
         .onChange(of: store.noteRemovals.last?.id) { _, latest in
-            withAnimation(.snappy(duration: 0.2)) { undoBarID = latest }
+            withAnimation(DroppyMotion.move()) { undoBarID = latest }
             guard let latest else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.undoBarSeconds) {
                 guard undoBarID == latest else { return }
-                withAnimation(.easeOut(duration: 0.2)) { undoBarID = nil }
+                withAnimation(DroppyMotion.state()) { undoBarID = nil }
             }
         }
         .background {
@@ -176,35 +176,35 @@ struct IslandNotesView: View {
     }
 
     private var dropHint: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: DroppyUI.Space.s) {
             Image(systemName: "square.and.arrow.down.on.square").font(.system(size: 22, weight: .light))
-            Text(L10n.s("Drop to make a note")).font(.system(size: 13, weight: .semibold))
-            Text(L10n.s("Text, a link or files: they're kept with the note")).font(.system(size: 11)).opacity(0.6)
+            Text(L10n.s("Drop to make a note")).font(DroppyUI.font(.callout, .semibold))
+            Text(L10n.s("Text, a link or files: they're kept with the note")).font(DroppyUI.font(.body)).opacity(0.68)
         }
         .foregroundStyle(DroppyUI.amber)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
                 .strokeBorder(DroppyUI.amber.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
         }
         .allowsHitTesting(false)
     }
 
     private var undoBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: DroppyUI.Space.m) {
             Image(systemName: "trash")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.55))
+                .font(DroppyUI.font(.body, .semibold))
+                .foregroundStyle(DroppyUI.textSecondary)
                 .accessibilityHidden(true)
             Text(store.noteRemovals.last?.label ?? L10n.s("Deleted"))
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.85))
-            Text("\u{00B7}").foregroundStyle(.white.opacity(0.3))
+                .font(DroppyUI.font(.body, .medium))
+                .foregroundStyle(DroppyUI.text)
+            Text("\u{00B7}").foregroundStyle(DroppyUI.textTertiary)
             Button(action: undo) {
                 HStack(spacing: 5) {
-                    Text(L10n.s("Undo")).font(.system(size: 12, weight: .semibold))
-                    Text("\u{2318}Z").font(.system(size: 10.5, weight: .medium).monospaced()).opacity(0.6)
+                    Text(L10n.s("Undo")).font(DroppyUI.font(.body, .semibold))
+                    Text("\u{2318}Z").font(DroppyUI.mono(DroppyUI.TypeScale.caption, .medium)).opacity(0.68)
                 }
                 .foregroundStyle(DroppyUI.amber)
             }
@@ -213,13 +213,13 @@ struct IslandNotesView: View {
         }
         .lineLimit(1)
         .fixedSize()
-        .padding(.horizontal, 14)
+        .padding(.horizontal, DroppyUI.Space.l)
         .frame(height: 30)
-        .background(Color(hex: 0x1C1C1F), in: Capsule())
-        .overlay(Capsule().strokeBorder(.white.opacity(0.09), lineWidth: 1))
+        .background(DroppyUI.surfaceCard, in: Capsule())
+        .overlay(Capsule().strokeBorder(DroppyUI.stroke, lineWidth: 1))
         .clipShape(Capsule())
         .shadow(color: .black.opacity(0.5), radius: 10, y: 3)
-        .padding(.bottom, 4)
+        .padding(.bottom, DroppyUI.Space.xs)
     }
 
     private func undo() {
@@ -244,8 +244,8 @@ struct IslandNotesView: View {
                                 Text(tagFilter.map { tag in
                                     query.isEmpty ? L10n.f("No notes tagged #%@", tag) : L10n.f("No notes tagged #%@ match", tag)
                                 } ?? L10n.f("No notes match \u{201C}%@\u{201D}", query))
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(.white.opacity(0.45))
+                                    .font(DroppyUI.font(.body))
+                                    .foregroundStyle(DroppyUI.textTertiary)
                                     .frame(maxWidth: .infinity)
                                     .padding(.top, 24)
                             }
@@ -265,11 +265,11 @@ struct IslandNotesView: View {
                     .bottomScrollFade()
                     .onChange(of: expandedID) { _, id in
                         guard let id else { return }
-                        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .top) }
+                        withAnimation(DroppyMotion.state(reduceMotion: reduceMotion)) { proxy.scrollTo(id, anchor: .top) }
                     }
                     .onChange(of: selectedID) { _, id in
                         guard let id else { return }
-                        withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(id) }
+                        withAnimation(DroppyMotion.state(DroppyMotion.fast, reduceMotion: reduceMotion)) { proxy.scrollTo(id) }
                     }
                     .focusable()
                     .focused($editing, equals: .list)
@@ -304,7 +304,7 @@ struct IslandNotesView: View {
         .overlay {
             if let id = handoffNoteID, let note = store.notes.first(where: { $0.id == id }) {
                 HandoffChooser(note: note, recentFolders: recentFolders, onCancel: {
-                    withAnimation(.snappy(duration: 0.18)) { handoffNoteID = nil }
+                    withAnimation(DroppyMotion.move(reduceMotion: reduceMotion)) { handoffNoteID = nil }
                     island.isEditingText = false
                 }, onStart: { tool, folder in
                     startHandoff(note, tool: tool, folder: folder)
@@ -342,9 +342,9 @@ struct IslandNotesView: View {
 
     static func tint(for group: NoteDue.Group) -> Color {
         switch group {
-        case .overdue: Color(hex: "#FF6B6B")
+        case .overdue: DroppyUI.danger
         case .today: DroppyUI.amber
-        case .upcoming, .anytime: .white.opacity(0.45)
+        case .upcoming, .anytime: DroppyUI.textTertiary
         }
     }
 
@@ -366,8 +366,8 @@ struct IslandNotesView: View {
                         withAnimation(ListMotion.animation(reduceMotion: reduceMotion)) { doneExpanded.toggle() }
                     } label: {
                         Text(hidden > 0 ? L10n.f("Show %lld more", hidden) : L10n.s("Show less"))
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.5))
+                            .font(DroppyUI.font(.body, .medium))
+                            .foregroundStyle(DroppyUI.textSecondary)
                     }
                     .buttonStyle(DroppyPressStyle())
                     .accessibilityValue(doneExpanded ? L10n.s("Expanded") : L10n.s("Collapsed"))
@@ -385,12 +385,12 @@ struct IslandNotesView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Text(title)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(DroppyUI.font(.body, .semibold))
                         .foregroundStyle(tint)
                     Text("\(total ?? notes.count)")
-                        .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                        .font(DroppyUI.font(.caption, .semibold).monospacedDigit())
                         .contentTransition(.numericText())
-                        .foregroundStyle(.white.opacity(0.35))
+                        .foregroundStyle(DroppyUI.textTertiary)
                         .padding(.horizontal, 5)
                         .frame(height: 15)
                         .background(.white.opacity(0.07), in: Capsule())
@@ -452,13 +452,13 @@ struct IslandNotesView: View {
     private var composer: some View {
         HStack(spacing: 8) {
             Image(systemName: "plus.circle.fill")
-                .font(.system(size: 15))
-                .foregroundStyle(editing == .draft ? Color(hex: 0xFBBF24) : .white.opacity(0.3))
+                .font(DroppyUI.font(.title))
+                .foregroundStyle(editing == .draft ? DroppyUI.warningWarm : DroppyUI.textTertiary)
 
-            TextField("", text: $draft, prompt: Text(L10n.s("Add a note or to-do\u{2026}")).foregroundStyle(.white.opacity(0.35)))
+            TextField("", text: $draft, prompt: Text(L10n.s("Add a note or to-do\u{2026}")).foregroundStyle(DroppyUI.textTertiary))
                 .textFieldStyle(.plain)
-                .font(.system(size: 13))
-                .foregroundStyle(.white)
+                .font(DroppyUI.font(.callout))
+                .foregroundStyle(DroppyUI.text)
                 .focused($editing, equals: .draft)
                 .onSubmit(addNote)
                 .onExitCommand { enterList() }
@@ -473,17 +473,17 @@ struct IslandNotesView: View {
                     // SwiftUI's key handlers, so it's read from the text.)
                     if let match = Self.dateTurnedDown(old: old, new: text, dismissed: dismissedPhrase) {
                         draft = old
-                        withAnimation(.snappy(duration: 0.15)) { dismissedPhrase = match }
+                        withAnimation(DroppyMotion.move(response: DroppyMotion.fast)) { dismissedPhrase = match }
                     }
                 }
 
             if let match = draftMatch {
                 Button {
-                    withAnimation(.snappy(duration: 0.15)) { dismissedPhrase = match.phrase }
+                    withAnimation(DroppyMotion.move(response: DroppyMotion.fast)) { dismissedPhrase = match.phrase }
                 } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "calendar").font(.system(size: 9.5, weight: .semibold))
-                        Text(NoteDue.label(due: match.dueAt, hasTime: match.hasTime)).font(.system(size: 11, weight: .semibold))
+                    HStack(spacing: DroppyUI.Space.xs) {
+                        Image(systemName: "calendar").font(DroppyUI.font(.micro, .semibold))
+                        Text(NoteDue.label(due: match.dueAt, hasTime: match.hasTime)).font(DroppyUI.font(.body, .semibold))
                     }
                     .foregroundStyle(DroppyUI.amber)
                     .padding(.horizontal, 7)
@@ -500,8 +500,8 @@ struct IslandNotesView: View {
 
             Button { important.toggle() } label: {
                 Image(systemName: important ? "star.fill" : "star")
-                    .font(.system(size: 12))
-                    .foregroundStyle(important ? DroppyUI.amber : .white.opacity(0.3))
+                    .font(DroppyUI.font(.body))
+                    .foregroundStyle(important ? DroppyUI.amber : DroppyUI.textTertiary)
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 24, height: 24)
             }
@@ -513,10 +513,10 @@ struct IslandNotesView: View {
             if !trimmedDraft.isEmpty {
                 Button(action: addNote) {
                     Image(systemName: "arrow.up")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(DroppyUI.font(.caption, .bold))
                         .foregroundStyle(AgentInk.onBright)
                         .frame(width: 22, height: 22)
-                        .background(Color(hex: 0xFBBF24), in: Circle())
+                        .background(DroppyUI.warningWarm, in: Circle())
                 }
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityLabel(L10n.s("Add note"))
@@ -524,37 +524,37 @@ struct IslandNotesView: View {
                 .transition(.scale.combined(with: .opacity))
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, DroppyUI.Space.m)
         .frame(height: 38)
-        .background(.white.opacity(editing == .draft ? 0.07 : 0.045), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(.white.opacity(editing == .draft ? 0.07 : 0.045), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(editing == .draft ? Color(hex: 0xFBBF24).opacity(0.45) : .white.opacity(0.06), lineWidth: 1)
+            RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
+                .strokeBorder(editing == .draft ? DroppyUI.warningWarm.opacity(0.45) : DroppyUI.stroke, lineWidth: 1)
         }
-        .animation(.easeOut(duration: 0.15), value: editing == .draft)
-        .animation(.snappy(duration: 0.18), value: trimmedDraft.isEmpty)
-        .animation(.snappy(duration: 0.18), value: draftMatch?.phrase)
+        .animation(DroppyMotion.state(DroppyMotion.fast, reduceMotion: reduceMotion), value: editing == .draft)
+        .animation(DroppyMotion.move(response: DroppyMotion.base, reduceMotion: reduceMotion), value: trimmedDraft.isEmpty)
+        .animation(DroppyMotion.move(response: DroppyMotion.base, reduceMotion: reduceMotion), value: draftMatch?.phrase)
     }
 
     private var searchRow: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.white.opacity(editing == .search ? 0.7 : 0.35))
-            TextField("", text: $query, prompt: Text(L10n.s("Search notes")).foregroundStyle(.white.opacity(0.3)))
+                .font(DroppyUI.font(.body, .semibold))
+                .foregroundStyle(editing == .search ? DroppyUI.textSecondary : DroppyUI.textTertiary)
+            TextField("", text: $query, prompt: Text(L10n.s("Search notes")).foregroundStyle(DroppyUI.textTertiary))
                 .textFieldStyle(.plain)
-                .font(.system(size: 12))
-                .foregroundStyle(.white)
+                .font(DroppyUI.font(.body))
+                .foregroundStyle(DroppyUI.text)
                 .focused($editing, equals: .search)
                 .onExitCommand {
                     if query.isEmpty { searchShown = false; enterList() } else { query = "" }
                 }
                 .onSubmit { enterList() }
             if let tagFilter {
-                Button { withAnimation(.snappy(duration: 0.15)) { self.tagFilter = nil } } label: {
-                    HStack(spacing: 4) {
-                        Text("#" + tagFilter).font(.system(size: 11, weight: .semibold))
-                        Image(systemName: "xmark").font(.system(size: 8, weight: .bold))
+                Button { withAnimation(DroppyMotion.move(response: DroppyMotion.fast, reduceMotion: reduceMotion)) { self.tagFilter = nil } } label: {
+                    HStack(spacing: DroppyUI.Space.xs) {
+                        Text("#" + tagFilter).font(DroppyUI.font(.body, .semibold))
+                        Image(systemName: "xmark").font(DroppyUI.font(.micro, .bold))
                             .accessibilityHidden(true)
                     }
                     .foregroundStyle(TagChip.tint)
@@ -568,35 +568,35 @@ struct IslandNotesView: View {
             }
             if !query.isEmpty {
                 Text("\(ordered.pending.count + ordered.done.count)")
-                    .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.4))
+                    .font(DroppyUI.font(.caption, .semibold).monospacedDigit())
+                    .foregroundStyle(DroppyUI.textTertiary)
                 Button { query = "" } label: {
-                    Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(.white.opacity(0.35))
+                    Image(systemName: "xmark.circle.fill").font(DroppyUI.font(.body)).foregroundStyle(DroppyUI.textTertiary)
                 }
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityLabel(L10n.s("Clear search"))
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, DroppyUI.Space.m)
         .frame(height: 30)
-        .background(.white.opacity(editing == .search ? 0.06 : 0.035), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(.white.opacity(editing == .search ? 0.06 : 0.035), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
     }
 
     private var emptyState: some View {
         VStack(spacing: 8) {
             Image(systemName: "square.and.pencil")
                 .font(.system(size: 22, weight: .light))
-                .foregroundStyle(Color(hex: 0xFBBF24).opacity(0.8))
+                .foregroundStyle(DroppyUI.warningWarm.opacity(0.85))
                 .accessibilityHidden(true)
             Text(L10n.s("Nothing here yet"))
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.9))
+                .font(DroppyUI.font(.callout, .semibold))
+                .foregroundStyle(DroppyUI.text)
             VStack(spacing: 5) {
                 Text(L10n.s("Type above and press Return. Add a time in plain words, like \u{201C}call mum tomorrow 5pm\u{201D}, \u{201C}fri\u{201D} or \u{201C}in 2h\u{201D}, and it becomes the due date."))
                 Text(L10n.s("Drop text, a link or a file here to keep it in a note. Star one to keep it on the closed notch."))
             }
-            .font(.system(size: 11.5))
-            .foregroundStyle(.white.opacity(0.5))
+            .font(DroppyUI.font(.body))
+            .foregroundStyle(DroppyUI.textSecondary)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: 320)
@@ -609,8 +609,8 @@ struct IslandNotesView: View {
             mutate { store.clearCompletedNotes() }
         } label: {
             Text(L10n.s("Clear"))
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.5))
+                .font(DroppyUI.font(.body, .medium))
+                .foregroundStyle(DroppyUI.textSecondary)
         }
         .buttonStyle(DroppyPressStyle())
         .accessibilityLabel(L10n.s("Clear completed notes"))
@@ -871,8 +871,8 @@ struct NoteRow: View {
         HStack(alignment: .center, spacing: 10) {
             Button { act(.toggleDone) } label: {
                 Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 16))
-                    .foregroundStyle(note.isCompleted ? Color(hex: "#5FD49A") : .white.opacity(hovering ? 0.5 : 0.3))
+                    .font(DroppyUI.font(.title))
+                    .foregroundStyle(note.isCompleted ? DroppyUI.doneGreen : .white.opacity(hovering ? 0.56 : 0.36))
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
@@ -885,9 +885,9 @@ struct NoteRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(NoteText.displayTitle(note.text))
-                    .font(.system(size: 13))
+                    .font(DroppyUI.font(.callout))
                     .strikethrough(note.isCompleted, color: .white.opacity(0.35))
-                    .foregroundStyle(.white.opacity(note.isCompleted ? 0.4 : 0.95))
+                    .foregroundStyle(note.isCompleted ? DroppyUI.textTertiary : DroppyUI.text)
                     .lineLimit(2)
                 if hasFacts { facts }
             }
@@ -902,8 +902,8 @@ struct NoteRow: View {
             if note.isImportant || showsControls {
                 Button { act(.toggleStar) } label: {
                     Image(systemName: note.isImportant ? "star.fill" : "star")
-                        .font(.system(size: 12))
-                        .foregroundStyle(note.isImportant ? DroppyUI.amber : .white.opacity(0.4))
+                        .font(DroppyUI.font(.body))
+                        .foregroundStyle(note.isImportant ? DroppyUI.amber : DroppyUI.textTertiary)
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
@@ -921,18 +921,18 @@ struct NoteRow: View {
                 .accessibilityHidden(!showsControls)
         }
         .padding(.vertical, 9)
-        .padding(.horizontal, 10)
-        .notchSurface(tint: isShown ? Color(hex: 0xFBBF24) : nil,
-                      highlighted: hovering || isSelected, corner: 12)
+        .padding(.horizontal, DroppyUI.Space.m)
+        .notchSurface(tint: isShown ? DroppyUI.warningWarm : nil,
+                      highlighted: hovering || isSelected, corner: DroppyUI.rSmall)
         .overlay {
             if isSelected || isShown {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(isSelected ? Color.white.opacity(0.34) : Color(hex: 0xFBBF24).opacity(0.4),
+                RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
+                    .strokeBorder(isSelected ? Color.white.opacity(0.34) : DroppyUI.warningWarm.opacity(0.4),
                                   lineWidth: 1)
             }
         }
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.15), value: hovering)
+        .animation(DroppyMotion.state(DroppyMotion.fast), value: hovering)
     }
 
     /// "Done 2h ago" on a finished note.
@@ -945,8 +945,8 @@ struct NoteRow: View {
         HStack(spacing: 8) {
             if let doneAgo {
                 Label(doneAgo, systemImage: "checkmark")
-                    .font(.system(size: 10.5, weight: .medium).monospacedDigit())
-                    .foregroundStyle(Color(hex: "#5FD49A").opacity(0.75))
+                    .font(DroppyUI.font(.caption, .medium).monospacedDigit())
+                    .foregroundStyle(DroppyUI.doneGreen.opacity(0.82))
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
             }
@@ -955,8 +955,8 @@ struct NoteRow: View {
             if !note.checklist.isEmpty {
                 let complete = note.checklistDone == note.checklist.count
                 Label("\(note.checklistDone)/\(note.checklist.count)", systemImage: complete ? "checklist.checked" : "checklist")
-                    .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(complete ? Color(hex: "#5FD49A") : .white.opacity(0.5))
+                    .font(DroppyUI.font(.caption, .semibold).monospacedDigit())
+                    .foregroundStyle(complete ? DroppyUI.doneGreen : DroppyUI.textSecondary)
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
             }
@@ -965,17 +965,17 @@ struct NoteRow: View {
             }
             ForEach(note.attachments.prefix(2)) { AttachmentChip(attachment: $0) }
             if note.attachments.count > 2 {
-                Text("+\(note.attachments.count - 2)").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
+                Text("+\(note.attachments.count - 2)").font(DroppyUI.font(.caption, .semibold)).foregroundStyle(DroppyUI.textTertiary)
             }
             if isShown {
                 Label(L10n.s("On the closed notch"), systemImage: "pin.fill")
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(Color(hex: 0xFBBF24).opacity(0.85))
+                    .font(DroppyUI.font(.caption, .medium))
+                    .foregroundStyle(DroppyUI.warningWarm.opacity(0.88))
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
             } else if let bodyPreview, note.attachments.isEmpty {
                 Text(bodyPreview)
-                    .font(.system(size: 11))
+                    .font(DroppyUI.font(.body))
                     .foregroundStyle(.white.opacity(0.4))
                     .lineLimit(1)
             }
@@ -986,17 +986,17 @@ struct NoteRow: View {
     /// and once it has finished, Mark done ticks the note.
     private func handoffChip(_ status: NoteHandoffs.Status, tool: String) -> some View {
         let tint: Color = switch status {
-        case .running: Color(hex: "#5FD49A")
+        case .running: DroppyUI.doneGreen
         case .waiting: DroppyUI.amber
-        case .finished: Color(hex: "#7CC4FA")
-        case .starting, .unknown: .white.opacity(0.5)
+        case .finished: DroppyUI.idleBlue
+        case .starting, .unknown: DroppyUI.textSecondary
         }
-        return HStack(spacing: 6) {
+        return HStack(spacing: DroppyUI.Space.s) {
             Button { act(.openHandoff) } label: {
-                HStack(spacing: 4) {
+                HStack(spacing: DroppyUI.Space.xs) {
                     AgentToolTile(tool: tool, size: 13)
                     Text(NoteHandoffs.label(status, tool: tool))
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .font(DroppyUI.font(.caption, .semibold))
                         .lineLimit(1)
                 }
                 .foregroundStyle(tint)
@@ -1007,11 +1007,11 @@ struct NoteRow: View {
             if status == .finished {
                 Button { act(.toggleDone) } label: {
                     Text(L10n.s("Mark done"))
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .font(DroppyUI.font(.caption, .semibold))
                         .foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, 7)
                         .frame(height: 17)
-                        .background(Color(hex: "#5FD49A"), in: Capsule())
+                        .background(DroppyUI.doneGreen, in: Capsule())
                 }
                 .buttonStyle(DroppyPressStyle())
                 .fixedSize()
@@ -1045,7 +1045,7 @@ struct NoteRow: View {
             Button(L10n.s("Delete"), role: .destructive) { act(.delete) }
         } label: {
             Image(systemName: "ellipsis")
-                .font(.system(size: 11, weight: .bold))
+                .font(DroppyUI.font(.body, .bold))
                 .foregroundStyle(.white.opacity(0.45))
                 .frame(width: 22, height: 22)
         }
@@ -1072,14 +1072,14 @@ struct DueChip: View {
 
     var body: some View {
         let tint: Color = switch urgency {
-        case .overdue: Color(hex: "#FF6B6B")
+        case .overdue: DroppyUI.danger
         case .today: DroppyUI.amber
-        default: .white.opacity(0.55)
+        default: DroppyUI.textSecondary
         }
         HStack(spacing: 3) {
             Image(systemName: urgency == .overdue ? "exclamationmark.circle.fill" : "calendar")
-                .font(.system(size: 9, weight: .semibold))
-            Text(label).font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                .font(DroppyUI.font(.micro, .semibold))
+            Text(label).font(DroppyUI.font(.caption, .semibold).monospacedDigit())
         }
         .foregroundStyle(tint)
         .padding(.horizontal, 6)
@@ -1100,7 +1100,7 @@ struct NoteReorderDrop: DropDelegate {
 
     func dropEntered(info: DropInfo) {
         guard let dragging, dragging != target else { return }
-        withAnimation(.snappy(duration: 0.18)) { _ = store.moveNote(dragging, to: target) }
+        withAnimation(DroppyMotion.move(response: DroppyMotion.base)) { _ = store.moveNote(dragging, to: target) }
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
@@ -1127,34 +1127,34 @@ struct HandoffChooser: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(L10n.s("Hand to an agent")).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                Text(L10n.s("Hand to an agent")).font(DroppyUI.display(.title, .semibold)).foregroundStyle(DroppyUI.text)
                 Spacer()
                 Button(action: onCancel) {
-                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.5))
+                    Image(systemName: "xmark").font(DroppyUI.font(.caption, .bold)).foregroundStyle(DroppyUI.textSecondary)
                 }
                 .buttonStyle(DroppyPressStyle())
                 .keyboardShortcut(.cancelAction)
                 .accessibilityLabel(L10n.s("Close"))
             }
             Text(note.text)
-                .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(0.7))
+                .font(DroppyUI.font(.body))
+                .foregroundStyle(DroppyUI.textSecondary)
                 .lineLimit(2)
 
             HStack(spacing: 8) {
                 ForEach(NoteHandoffs.tools, id: \.self) { candidate in
                     let available = installed.contains(candidate)
                     Button { tool = candidate } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DroppyUI.Space.s) {
                             AgentToolTile(tool: candidate.rawValue, size: 16)
-                            Text(candidate.rawValue).font(.system(size: 11.5, weight: .semibold))
+                            Text(candidate.rawValue).font(DroppyUI.font(.body, .semibold))
                         }
                         .foregroundStyle(.white.opacity(available ? 0.95 : 0.35))
                         .padding(.horizontal, 9)
                         .frame(height: 30)
-                        .background(.white.opacity(tool == candidate ? 0.12 : 0.04), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .background(.white.opacity(tool == candidate ? 0.12 : 0.04), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
                         .overlay {
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
                                 .strokeBorder(tool == candidate ? DroppyUI.amber.opacity(0.6) : .clear, lineWidth: 1)
                         }
                     }
@@ -1172,39 +1172,39 @@ struct HandoffChooser: View {
                 if !recentFolders.isEmpty { Divider() }
                 Button(L10n.s("Choose\u{2026}"), action: chooseFolder)
             } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "folder").font(.system(size: 11))
+                HStack(spacing: DroppyUI.Space.s) {
+                    Image(systemName: "folder").font(DroppyUI.font(.body))
                     Text(folder.map { $0.replacingOccurrences(of: AppRuntime.home.path, with: "~") } ?? L10n.s("Choose a project folder"))
-                        .font(.system(size: 12))
+                        .font(DroppyUI.font(.body))
                         .lineLimit(1)
                         .truncationMode(.head)
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 9))
+                    Image(systemName: "chevron.up.chevron.down").font(DroppyUI.font(.micro))
                 }
-                .foregroundStyle(.white.opacity(folder == nil ? 0.5 : 0.9))
-                .padding(.horizontal, 10)
+                .foregroundStyle(.white.opacity(folder == nil ? 0.56 : 0.92))
+                .padding(.horizontal, DroppyUI.Space.m)
                 .frame(height: 30)
-                .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
 
             Text(L10n.f("Starts %@ in Terminal in that folder, with the note (body, checklist and links) as the task. The note follows the session.", tool.rawValue))
-                .font(.system(size: 10.5))
-                .foregroundStyle(.white.opacity(0.4))
+                .font(DroppyUI.font(.caption))
+                .foregroundStyle(DroppyUI.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack {
                 Spacer()
                 Button(L10n.s("Cancel"), action: onCancel)
                     .buttonStyle(DroppyPressStyle())
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .font(DroppyUI.font(.body, .medium))
+                    .foregroundStyle(DroppyUI.textSecondary)
                 Button {
                     if let folder { onStart(tool, URL(fileURLWithPath: folder)) }
                 } label: {
-                    Text(L10n.s("Start")).font(.system(size: 12, weight: .semibold)).foregroundStyle(AgentInk.onBright)
-                        .padding(.horizontal, 14).frame(height: 28)
+                    Text(L10n.s("Start")).font(DroppyUI.font(.body, .semibold)).foregroundStyle(AgentInk.onBright)
+                        .padding(.horizontal, DroppyUI.Space.l).frame(height: 28)
                         .background(DroppyUI.amber.opacity(folder == nil || !installed.contains(tool) ? 0.35 : 1), in: Capsule())
                 }
                 .buttonStyle(DroppyPressStyle())
@@ -1212,9 +1212,9 @@ struct HandoffChooser: View {
                 .keyboardShortcut(.defaultAction)
             }
         }
-        .padding(14)
-        .background(Color(hex: 0x141416), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 1) }
+        .padding(DroppyUI.Space.l)
+        .background(DroppyUI.panel, in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous).strokeBorder(DroppyUI.stroke, lineWidth: 1) }
         .shadow(color: .black.opacity(0.6), radius: 16, y: 6)
         .frame(maxHeight: .infinity, alignment: .center)
         .background(Color.black.opacity(0.55).onTapGesture(perform: onCancel))
@@ -1242,7 +1242,7 @@ struct HandoffChooser: View {
 
 /// A `#tag` from a note; a click shows only notes with it (again shows all).
 struct TagChip: View {
-    static let tint = Color(hex: "#C4A7FF")
+    static let tint = DroppyUI.violet
     let tag: String
     var active = false
     let action: () -> Void
@@ -1250,7 +1250,7 @@ struct TagChip: View {
     var body: some View {
         Button(action: action) {
             Text("#" + tag)
-                .font(.system(size: 10.5, weight: .semibold))
+                .font(DroppyUI.font(.caption, .semibold))
                 .foregroundStyle(Self.tint.opacity(active ? 1 : 0.85))
                 .padding(.horizontal, 6)
                 .frame(height: 17)

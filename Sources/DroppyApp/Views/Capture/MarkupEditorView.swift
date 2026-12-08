@@ -31,7 +31,7 @@ public struct MarkupEditorView: View {
 
             ZStack {
                 RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
-                    .fill(Color(hex: 0x050506))
+                    .fill(DroppyUI.pureBlack)
                 GeometryReader { geo in
                     canvas(geo: geo)
                 }
@@ -153,7 +153,7 @@ public struct MarkupEditorView: View {
                         .frame(width: 30, height: 26)
                         .background(
                             (tool == item ? Color.white : Color.white.opacity(0.08)),
-                            in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous)
                         )
                 }
                 .buttonStyle(DroppyPressStyle())

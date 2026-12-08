@@ -66,9 +66,9 @@ struct AntigravityTasksView: View {
                         AgentLauncher.open(tool: .antigravity, fallback: {})
                     } label: {
                         Label(L10n.s("New task"), systemImage: "plus")
-                            .font(DroppyUI.font(11, .semibold))
+                            .font(DroppyUI.font(.body, .semibold))
                             .frame(maxWidth: .infinity, minHeight: 29)
-                            .background(DroppyUI.cardRaised, in: RoundedRectangle(cornerRadius: 9))
+                            .background(DroppyUI.cardRaised, in: RoundedRectangle(cornerRadius: DroppyUI.rXS))
                     }
                     .buttonStyle(DroppyPressStyle())
                     .help(L10n.s("Start a task in Antigravity"))
@@ -129,18 +129,18 @@ struct AntigravityTasksView: View {
     private func taskButton(_ task: AntigravityTask) -> some View {
         let active = task.id == selected?.id
         return Button { selectedID = task.id } label: {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: DroppyUI.Space.xs) {
                 Text(SecretRedactor.redact(task.session.task))
-                    .font(DroppyUI.font(11.5, .semibold))
+                    .font(DroppyUI.font(.body, .semibold))
                     .lineLimit(1)
                 Label(status(task.session), systemImage: "circle.fill")
-                    .font(DroppyUI.font(9.5, .medium))
+                    .font(DroppyUI.font(.micro, .medium))
                     .foregroundStyle(tint(task.session))
                     .lineLimit(1)
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, DroppyUI.Space.s)
             .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
-            .background(active ? DroppyUI.cardRaised : .clear, in: RoundedRectangle(cornerRadius: 9))
+            .background(active ? DroppyUI.cardRaised : .clear, in: RoundedRectangle(cornerRadius: DroppyUI.rXS))
             .contentShape(Rectangle())
         }
         .buttonStyle(DroppyPressStyle())
@@ -154,10 +154,10 @@ struct AntigravityTasksView: View {
                 AgentToolTile(tool: AgentSession.Tool.antigravity.rawValue, size: 23)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(SecretRedactor.redact(task.session.task))
-                        .font(DroppyUI.font(13, .semibold))
+                        .font(DroppyUI.font(.callout, .semibold))
                         .lineLimit(2)
                     Text(SecretRedactor.redact(task.session.project))
-                        .font(DroppyUI.font(10))
+                        .font(DroppyUI.font(.caption))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                 }
@@ -201,21 +201,21 @@ struct AntigravityTasksView: View {
             ForEach(task.session.recentSteps.suffix(4)) { step in updateCopy(SecretRedactor.redact(step.text)) }
         }
         ForEach(updates) { update in
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: DroppyUI.Space.xs) {
                 Text(L10n.f("Step %lld", update.id))
-                    .font(DroppyUI.font(10, .semibold))
+                    .font(DroppyUI.font(.caption, .semibold))
                     .foregroundStyle(DroppyUI.mint)
                 updateCopy(update.text)
             }
-            .padding(8)
+            .padding(DroppyUI.Space.s)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: 9))
+            .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rXS))
         }
     }
 
     private func updateCopy(_ text: String) -> some View {
         Text(text)
-            .font(DroppyUI.font(11.5))
+            .font(DroppyUI.font(.body))
             .foregroundStyle(DroppyUI.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -226,9 +226,9 @@ struct AntigravityTasksView: View {
             metric(L10n.s("Last update"), task.updated.formatted(.relative(presentation: .named)))
             metric(L10n.s("Tasks shown"), tasks.count.formatted())
         }
-        .padding(8)
+        .padding(DroppyUI.Space.s)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: 9))
+        .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rXS))
         .accessibilityElement(children: .contain)
     }
 

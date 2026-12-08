@@ -78,7 +78,7 @@ struct AgentSessionSheet: View {
                 // An Undo question opening low in the list scrolls into view.
                 .onChange(of: confirming, initial: true) { _, id in
                     guard let id else { return }
-                    withAnimation(.snappy(duration: 0.25)) { proxy.scrollTo(id, anchor: .bottom) }
+                    withAnimation(DroppyMotion.move()) { proxy.scrollTo(id, anchor: .bottom) }
                 }
             }
             .bottomScrollFade(14)
@@ -118,14 +118,14 @@ struct AgentSessionSheet: View {
                         .foregroundStyle(DroppyUI.textTertiary)
                         .monospacedDigit()
                 }
-                .font(DroppyUI.font(11, .medium))
+                .font(DroppyUI.font(.body, .medium))
                 .lineLimit(1)
-                .animation(.easeInOut(duration: 0.25), value: status)
+                .animation(DroppyMotion.state(), value: status)
             }
             Spacer(minLength: DroppyUI.Space.s)
             Button(action: onClose) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(DroppyUI.font(.micro, .bold))
                     .foregroundStyle(DroppyUI.textSecondary)
                     .frame(width: 22, height: 22)
                     .background(DroppyUI.card, in: Circle())
@@ -377,7 +377,7 @@ private struct StepLine: View {
                     .fill(tint.opacity(0.16))
                     .frame(width: 12, height: 12)
                 Image(systemName: symbol)
-                    .font(.system(size: 8.5, weight: .semibold))
+                    .font(DroppyUI.font(.micro, .semibold))
                     .foregroundStyle(tint)
             }
             .frame(width: 16)

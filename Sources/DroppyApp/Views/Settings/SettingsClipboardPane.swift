@@ -67,11 +67,11 @@ struct ClipboardPane: View {
                                 .labelsHidden()
                                 .controlSize(.small)
                             Text(sizeCapMB == 0 ? L10n.s("Off") : L10n.f("%lld MB", sizeCapMB))
-                                .font(.system(size: 13))
+                                .font(DroppyUI.font(.callout))
                                 .fixedSize()
-                                .padding(.horizontal, 10)
+                                .padding(.horizontal, DroppyUI.Space.md)
                                 .frame(height: 26)
-                                .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
                         }
                     }
                     SMenuRow(title: L10n.s("Pinned entries"), help: L10n.s("Where pinned entries sort."), key: "clipboard.pinnedOrder", options: ["Before favorites", "After favorites"], selected: "Before favorites")
@@ -112,16 +112,16 @@ struct ClipboardPane: View {
                         .controlSize(.mini)
                     }
                     if clipboard.historyUnavailable {
-                        HStack(alignment: .top, spacing: 10) {
+                        HStack(alignment: .top, spacing: DroppyUI.Space.md) {
                             Image(systemName: "exclamationmark.triangle.fill")
-                                .font(.system(size: 15))
-                                .foregroundStyle(Color(hex: "#F0B249"))
+                                .font(DroppyUI.font(.title))
+                                .foregroundStyle(DroppyUI.amber)
                                 .frame(width: 18)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(L10n.s("History can’t be decrypted"))
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(DroppyUI.font(.callout, .semibold))
                                 Text(L10n.s("The saved clips were left untouched. Without the Keychain key they cannot be recovered, so nothing is shown rather than a made-up value."))
-                                    .font(.system(size: 11))
+                                    .font(DroppyUI.font(.body))
                                     .foregroundStyle(SettingsMetrics.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -218,16 +218,16 @@ struct SyncProblemNotice: View {
     let problem: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: DroppyUI.Space.md) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 15))
-                .foregroundStyle(Color(hex: "#F0B249"))
+                .font(DroppyUI.font(.title))
+                .foregroundStyle(DroppyUI.amber)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 3) {
                 Text(L10n.s("Sync couldn’t save"))
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DroppyUI.font(.callout, .semibold))
                 Text(problem)
-                    .font(.system(size: 11))
+                    .font(DroppyUI.font(.body))
                     .foregroundStyle(SettingsMetrics.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -241,19 +241,19 @@ struct SyncProblemNotice: View {
 struct ClipCardsMock: View {
     var body: some View {
         HStack(spacing: 7) {
-            card(selected: true, kind: L10n.s("Screenshot"), symbol: "circle.fill", tint: Color(hex: "#60A5FA")) {
+            card(selected: true, kind: L10n.s("Screenshot"), symbol: "circle.fill", tint: DroppyUI.linkBlue) {
                 Image(systemName: "photo").font(.system(size: 26)).foregroundStyle(.white.opacity(0.4))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            card(kind: L10n.s("Text"), symbol: "minus", tint: Color(hex: "#FBBF24")) {
+            card(kind: L10n.s("Text"), symbol: "minus", tint: DroppyUI.warningWarm) {
                 sample(L10n.s("Meeting moved to three, notes are in the shared folder."))
             }
-            card(kind: L10n.s("Work"), symbol: "circle.fill", tint: Color(hex: "#60A5FA")) {
+            card(kind: L10n.s("Work"), symbol: "circle.fill", tint: DroppyUI.linkBlue) {
                 sample(L10n.s("Back up the project before Friday and tag the release."))
             }
         }
         .padding(7)
-        .background(.black, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(.black, in: RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
         .padding(.horizontal, 12)
         .padding(.top, 50)
         .padding(.bottom, -14)
@@ -261,18 +261,18 @@ struct ClipCardsMock: View {
 
     private func sample(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 9, weight: .medium))
-            .foregroundStyle(.white)
+            .font(DroppyUI.font(.micro, .medium))
+            .foregroundStyle(DroppyUI.text)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(10)
+            .padding(DroppyUI.Space.m)
     }
 
     private func card<Content: View>(selected: Bool = false, kind: String, symbol: String, tint: Color, @ViewBuilder content: () -> Content) -> some View {
         ZStack(alignment: .bottom) {
             content()
-            HStack(spacing: 4) {
-                Image(systemName: symbol).font(.system(size: 6)).foregroundStyle(tint)
-                Text(kind).font(.system(size: 8, weight: .bold)).foregroundStyle(.white)
+            HStack(spacing: DroppyUI.Space.xs) {
+                Image(systemName: symbol).font(DroppyUI.font(.micro)).foregroundStyle(tint)
+                Text(kind).font(DroppyUI.font(.micro, .bold)).foregroundStyle(DroppyUI.text)
             }
             .padding(.horizontal, 8)
             .frame(height: 18)
@@ -280,9 +280,9 @@ struct ClipCardsMock: View {
             .padding(.bottom, 4)
         }
         .frame(maxWidth: .infinity)
-        .background(Color(hex: "#1A1A1A"), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(DroppyUI.surfaceCard, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
                 .strokeBorder(selected ? .white.opacity(0.9) : .white.opacity(0.12), lineWidth: selected ? 2 : 1)
         }
     }

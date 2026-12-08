@@ -9,16 +9,16 @@ struct DropletDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: DroppyUI.Space.md) {
+            HStack(spacing: DroppyUI.Space.md) {
                 SettingsTile(symbol: symbol, colors: colors, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(detail.title).font(DroppyUI.display(15)).foregroundStyle(Color.white)
-                    Text(L10n.s("Droplet Store")).font(.system(size: 10, weight: .medium)).foregroundStyle(SettingsMetrics.tertiary)
+                    Text(detail.title).font(DroppyUI.font(.title)).foregroundStyle(DroppyUI.text)
+                    Text(L10n.s("Droplet Store")).font(DroppyUI.font(.caption, .medium)).foregroundStyle(SettingsMetrics.tertiary)
                 }
                 Spacer()
                 Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+                    Image(systemName: "xmark").font(DroppyUI.font(.caption, .bold))
                         .foregroundStyle(SettingsMetrics.secondary)
                         .frame(width: 24, height: 24)
                         .background(SettingsMetrics.chip, in: Circle())
@@ -28,7 +28,7 @@ struct DropletDetailSheet: View {
             }
 
             Text(detail.summary)
-                .font(.system(size: 12))
+                .font(DroppyUI.font(.callout))
                 .foregroundStyle(SettingsMetrics.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -93,31 +93,31 @@ private struct AIStatsDetail: View {
                 (L10n.s("Step-ins"), "\(summary.stepIns)"),
                 (L10n.s("Commits"), "\(summary.commits)"),
             ]
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: DroppyUI.Space.sm) {
                 ForEach(numbers, id: \.0) { label, value in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(label).font(.system(size: 10)).foregroundStyle(SettingsMetrics.tertiary)
-                        Text(value).font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.white)
+                        Text(label).font(DroppyUI.font(.caption)).foregroundStyle(SettingsMetrics.tertiary)
+                        Text(value).font(DroppyUI.font(.title, .semibold)).foregroundStyle(DroppyUI.text)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(10)
-                    .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .padding(DroppyUI.Space.md)
+                    .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
                 }
             }
             if let leverage = summary.leverage {
                 Text(L10n.f("Leverage %.1f×  ·  %lld sessions in the last 7 days", leverage, summary.sessions))
-                    .font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                    .font(DroppyUI.font(.body)).foregroundStyle(SettingsMetrics.secondary)
             } else {
                 Text(L10n.f("%lld sessions in the last 7 days · hands-on time was not measured", summary.sessions))
-                    .font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                    .font(DroppyUI.font(.body)).foregroundStyle(SettingsMetrics.secondary)
             }
             Button(L10n.s("Open all Usage…")) {
                 NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.usage)
                 onOpenUsage()
             }
             .buttonStyle(.plain)
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(Color(hex: "#5B8DF6"))
+            .font(DroppyUI.font(.callout, .medium))
+            .foregroundStyle(DroppyUI.linkBlue)
         }
         .task {
             let since = Date().addingTimeInterval(-7 * 86400)
@@ -140,38 +140,38 @@ private struct MarketsDetail: View {
     @ObservedObject private var markets = MarketService.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: DroppyUI.Space.md) {
             SToggleRow(L10n.s("Market quotes"), key: MarketService.enabledKey, on: false,
                        help: L10n.s("Off by default. Requests only NVDA, GOOGL, BTC and ETH from public endpoints."))
             if enabled {
                 if markets.quotes.isEmpty {
                     Text(markets.errorMessage ?? (markets.isFetching ? L10n.s("Loading quotes…") : L10n.s("No quotes yet.")))
-                        .font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                        .font(DroppyUI.font(.body)).foregroundStyle(SettingsMetrics.secondary)
                 } else {
                     ForEach(markets.quotes) { quote in
                         HStack {
-                            Text(quote.symbol).font(.system(size: 12, weight: .semibold)).frame(width: 48, alignment: .leading)
-                            Text(String(format: "$%.2f", quote.price)).font(.system(size: 12)).monospacedDigit()
+                            Text(quote.symbol).font(DroppyUI.font(.callout, .semibold)).frame(width: 48, alignment: .leading)
+                            Text(String(format: "$%.2f", quote.price)).font(DroppyUI.font(.callout)).monospacedDigit()
                             Spacer()
                             if let change = quote.changePercent {
                                 Text(String(format: "%+.2f%%", change))
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(change >= 0 ? Color(hex: "#34C759") : Color(hex: "#FF6B6B"))
+                                    .font(DroppyUI.font(.body, .medium))
+                                    .foregroundStyle(change >= 0 ? DroppyUI.successBright : DroppyUI.danger)
                             }
                         }
                     }
                     if let error = markets.errorMessage {
-                        Text(error).font(.system(size: 10)).foregroundStyle(SettingsMetrics.tertiary)
+                        Text(error).font(DroppyUI.font(.caption)).foregroundStyle(SettingsMetrics.tertiary)
                     }
                 }
                 HStack {
                     Button(L10n.s("Refresh")) { Task { await markets.fetch(force: true) } }
                         .buttonStyle(.plain)
-                        .foregroundStyle(Color(hex: "#5B8DF6"))
+                        .foregroundStyle(DroppyUI.linkBlue)
                         .disabled(markets.isFetching)
                     Spacer()
                     Text(L10n.f("Cached for %llds · no key, no account", Int(MarketService.cacheSeconds)))
-                        .font(.system(size: 10)).foregroundStyle(SettingsMetrics.tertiary)
+                        .font(DroppyUI.font(.caption)).foregroundStyle(SettingsMetrics.tertiary)
                 }
             }
         }
@@ -210,19 +210,19 @@ struct AudioControlDetail: View {
     })
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(L10n.s("System output")).font(.system(size: 11, weight: .semibold)).foregroundStyle(SettingsMetrics.secondary)
+        VStack(alignment: .leading, spacing: DroppyUI.Space.sm) {
+            Text(L10n.s("System output")).font(DroppyUI.font(.body, .semibold)).foregroundStyle(SettingsMetrics.secondary)
             if snapshot.devices.isEmpty {
                 Text(loading ? L10n.s("Reading output devices…") : L10n.s("No output devices found."))
-                    .font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                    .font(DroppyUI.font(.body)).foregroundStyle(SettingsMetrics.secondary)
             } else {
                 ForEach(snapshot.devices) { device in
-                    HStack(spacing: 8) {
+                    HStack(spacing: DroppyUI.Space.sm) {
                         Image(systemName: device.symbolName).frame(width: 18)
-                        Text(device.name).font(.system(size: 12)).lineLimit(1)
+                        Text(device.name).font(DroppyUI.font(.callout)).lineLimit(1)
                         Spacer()
                         if device.id == snapshot.current {
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(hex: "#34C759"))
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(DroppyUI.successBright)
                         } else {
                             Button(L10n.s("Use")) {
                                 let id = device.id
@@ -233,16 +233,16 @@ struct AudioControlDetail: View {
                                 }
                             }
                             .buttonStyle(.plain)
-                            .foregroundStyle(Color(hex: "#5B8DF6"))
+                            .foregroundStyle(DroppyUI.linkBlue)
                         }
                     }
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(DroppyUI.text)
                 }
             }
             Text(ComingLater.audioControl.detail)
-                .font(.system(size: 10)).foregroundStyle(SettingsMetrics.tertiary)
+                .font(DroppyUI.font(.caption)).foregroundStyle(SettingsMetrics.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 4)
+                .padding(.top, DroppyUI.Space.xs)
         }
         .overlay {
             if loading && !snapshot.devices.isEmpty { ProgressView().controlSize(.small) }
@@ -270,9 +270,9 @@ private struct ThawDetail: View {
             SToggleRow(L10n.s("Agent icon"), key: "settings.agents.menuBarItem", on: false, help: L10n.s("Hides Droppy's agent menu bar item."))
             SToggleRow(L10n.s("Clips icon"), key: SettingsKey.clipboardMenuBar, on: false, help: L10n.s("Hides Droppy's clipboard menu bar item."))
             Text(L10n.s("macOS has no public API to hide other apps' menu bar icons. These switches affect only Droppy Local."))
-                .font(.system(size: 10)).foregroundStyle(SettingsMetrics.tertiary)
+                .font(DroppyUI.font(.caption)).foregroundStyle(SettingsMetrics.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 4)
+                .padding(.top, DroppyUI.Space.xs)
         }
     }
 }
@@ -285,23 +285,23 @@ private struct WindowListDetail: View {
     @State private var loader = OffMainValueLoader(load: { WindowList.onScreen() })
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DroppyUI.Space.sm) {
             if windows.isEmpty {
                 Text(loading ? L10n.s("Reading the window list…") : L10n.s("No named windows are on screen right now."))
-                    .font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                    .font(DroppyUI.font(.body)).foregroundStyle(SettingsMetrics.secondary)
             } else {
                 ForEach(windows.prefix(12)) { window in
-                    HStack(spacing: 8) {
+                    HStack(spacing: DroppyUI.Space.sm) {
                         Image(systemName: "app.dashed").frame(width: 18)
-                        Text(window.owner).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.white)
-                        Text(window.title).font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary).lineLimit(1)
+                        Text(window.owner).font(DroppyUI.font(.body, .semibold)).foregroundStyle(DroppyUI.text)
+                        Text(window.title).font(DroppyUI.font(.body)).foregroundStyle(SettingsMetrics.secondary).lineLimit(1)
                     }
                 }
             }
             Text(DropletDetail.dockDoor.summary)
-                .font(.system(size: 10)).foregroundStyle(SettingsMetrics.tertiary)
+                .font(DroppyUI.font(.caption)).foregroundStyle(SettingsMetrics.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 4)
+                .padding(.top, DroppyUI.Space.xs)
         }
         .overlay {
             if loading && !windows.isEmpty { ProgressView().controlSize(.small) }
@@ -322,17 +322,17 @@ private struct NearbyShareDetail: View {
     let onOpenClips: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: DroppyUI.Space.md) {
             Text(L10n.s("Select a file clip in Clips and choose Nearby share to send it with AirDrop — no account, no server."))
-                .font(.system(size: 12)).foregroundStyle(SettingsMetrics.secondary)
+                .font(DroppyUI.font(.callout)).foregroundStyle(SettingsMetrics.secondary)
             Button(L10n.s("Open Clips")) {
                 NotificationCenter.default.post(name: .droppyOpenPage, object: nil, userInfo: ["tab": "clipboard"])
                 onOpenClips()
             }
             .buttonStyle(.plain)
-            .foregroundStyle(Color(hex: "#5B8DF6"))
+            .foregroundStyle(DroppyUI.linkBlue)
             Text(L10n.s("This uses Apple's AirDrop sharing service, not the LocalSend peer protocol. Nothing is sent by this pane itself."))
-                .font(.system(size: 10)).foregroundStyle(SettingsMetrics.tertiary)
+                .font(DroppyUI.font(.caption)).foregroundStyle(SettingsMetrics.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

@@ -14,11 +14,11 @@ public struct ScreenshotHUDView: View {
         HStack(alignment: .center, spacing: 10) {
             // Thumbnail
             ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color(hex: 0x1E1E22))
+                RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
+                    .fill(DroppyUI.raised)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
+                        RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
+                            .strokeBorder(DroppyUI.stroke, lineWidth: 0.5)
                     )
 
                 if let img = monitor.latestScreenshot?.image {
@@ -26,27 +26,27 @@ public struct ScreenshotHUDView: View {
                         .resizable()
                         .scaledToFit()
                         .frame(width: 70, height: 46)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
                 } else {
                     Image(systemName: "photo")
                         .font(.system(size: 20))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(DroppyUI.textSecondary)
                 }
             }
             .frame(width: 72, height: 48)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: DroppyUI.Space.xs) {
                 // Text Info
-                HStack(spacing: 6) {
+                HStack(spacing: DroppyUI.Space.s) {
                     Text(L10n.s("Screenshot"))
-                        .font(DroppyUI.font(13, .bold))
-                        .foregroundStyle(.white)
+                        .font(DroppyUI.font(.callout, .bold))
+                        .foregroundStyle(DroppyUI.text)
                         .fixedSize()
 
                     Text(monitor.annotationNotice ?? monitor.latestScreenshot?.extractedText ?? monitor.latestScreenshot?.filename ?? "")
-                        .font(DroppyUI.font(9))
-                        .foregroundStyle(monitor.annotationNotice == nil ? Color.white.opacity(0.5) : DroppyUI.mint)
+                        .font(DroppyUI.font(.micro))
+                        .foregroundStyle(monitor.annotationNotice == nil ? DroppyUI.textSecondary : DroppyUI.mint)
                         .lineLimit(1)
 
                     Spacer(minLength: 0)
@@ -66,26 +66,25 @@ public struct ScreenshotHUDView: View {
                 monitor.dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.68))
+                    .font(DroppyUI.font(.micro, .bold))
+                    .foregroundStyle(DroppyUI.textSecondary)
                     .frame(width: 28, height: 28)
-                    .background(Color.white.opacity(0.08), in: Circle())
+                    .background(DroppyUI.card, in: Circle())
                     .contentShape(Circle())
             }
             .buttonStyle(DroppyPressStyle())
             .help(L10n.s("Close"))
             .accessibilityLabel(L10n.s("Close screenshot preview"))
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, DroppyUI.Space.l)
         .padding(.vertical, 8)
         .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(Color(hex: 0x0E0F12).opacity(0.96))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
-                )
-                .shadow(color: .black.opacity(0.6), radius: 16, y: 6)
+            DroppySurfaceBackdrop(
+                mode: .charcoal,
+                cornerRadius: DroppyUI.rPanel,
+                showsBorder: true
+            )
+            .shadow(color: .black.opacity(0.6), radius: 16, y: 6)
         )
         .onHover { monitor.isHovered = $0 }
     }
@@ -154,10 +153,10 @@ public struct ScreenshotHUDView: View {
             }
         } label: {
             Image(systemName: "camera.viewfinder")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.white.opacity(0.85))
+                .font(DroppyUI.font(.caption, .bold))
+                .foregroundStyle(DroppyUI.text)
                 .frame(width: 28, height: 28)
-                .background(Color.white.opacity(0.1), in: Circle())
+                .background(DroppyUI.cardRaised, in: Circle())
                 .contentShape(Circle())
         }
         .menuIndicator(.hidden)
@@ -174,14 +173,14 @@ public struct ScreenshotHUDView: View {
         } label: {
             if showsTitle {
                 Text(L10n.s("Copy"))
-                    .font(DroppyUI.font(10, .bold))
+                    .font(DroppyUI.font(.caption, .bold))
                     .foregroundStyle(.black)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, DroppyUI.Space.l)
+                    .padding(.vertical, DroppyUI.Space.s)
                     .background(Color.white, in: Capsule())
             } else {
                 Image(systemName: "doc.on.doc")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(DroppyUI.font(.caption, .bold))
                     .foregroundStyle(.black)
                     .frame(width: 28, height: 28)
                     .background(Color.white, in: Circle())
@@ -195,10 +194,10 @@ public struct ScreenshotHUDView: View {
     private func iconActionButton(_ systemName: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.white.opacity(0.85))
+                .font(DroppyUI.font(.caption, .bold))
+                .foregroundStyle(DroppyUI.text)
                 .frame(width: 28, height: 28)
-                .background(Color.white.opacity(0.1), in: Circle())
+                .background(DroppyUI.cardRaised, in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(DroppyPressStyle())
@@ -224,12 +223,12 @@ public struct ScreenshotHUDView: View {
     private func pillButton(_ title: String, accessibilityLabel: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(DroppyUI.font(9.5, .medium))
-                .foregroundStyle(.white.opacity(0.85))
+                .font(DroppyUI.font(.micro, .medium))
+                .foregroundStyle(DroppyUI.text)
                 .lineLimit(1)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(Color.white.opacity(0.1), in: Capsule())
+                .padding(.horizontal, DroppyUI.Space.m)
+                .padding(.vertical, DroppyUI.Space.s)
+                .background(DroppyUI.cardRaised, in: Capsule())
         }
         .buttonStyle(DroppyPressStyle())
         .accessibilityLabel(accessibilityLabel)

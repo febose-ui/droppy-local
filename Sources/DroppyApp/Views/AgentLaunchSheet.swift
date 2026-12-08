@@ -45,7 +45,7 @@ struct AgentLaunchSheet: View {
                 Spacer()
                 Button(action: onCancel) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(DroppyUI.font(.micro, .bold))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .frame(width: 22, height: 22)
                         .background(DroppyUI.card, in: Circle())
@@ -142,11 +142,11 @@ struct AgentLaunchSheet: View {
             Button(L10n.s("Choose\u{2026}"), action: chooseFolder)
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: "folder").font(.system(size: 11))
+                Image(systemName: "folder").font(DroppyUI.font(.body))
                 Text(folder.map { $0.replacingOccurrences(of: AppRuntime.home.path, with: "~") } ?? L10n.s("Choose a project folder"))
-                    .font(DroppyUI.font(12)).lineLimit(1).truncationMode(.head)
+                    .font(DroppyUI.font(.body)).lineLimit(1).truncationMode(.head)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.up.chevron.down").font(.system(size: 9))
+                Image(systemName: "chevron.up.chevron.down").font(DroppyUI.font(.micro))
             }
             .foregroundStyle(.white.opacity(folder == nil ? 0.5 : 0.9))
             .padding(.horizontal, 10)

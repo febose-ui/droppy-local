@@ -54,7 +54,7 @@ struct EmojiPickerView: View {
                                         .font(.system(size: 20))
                                         .frame(maxWidth: .infinity, minHeight: 32)
                                         .background(Color.white.opacity(0.05),
-                                                    in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                                    in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
                                 }
                                 .buttonStyle(DroppyPressStyle())
                                 .help(entry.name)

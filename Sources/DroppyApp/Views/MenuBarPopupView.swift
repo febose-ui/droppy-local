@@ -67,15 +67,18 @@ struct MenuBarPopupView: View {
         .buttonStyle(DroppyPressStyle())
         .foregroundStyle(DroppyUI.text)
         .id(l10n.revision)
-        .padding(14)
+        .padding(DroppyUI.Space.l)
         .frame(width: 360)
         .fixedSize(horizontal: false, vertical: true)
-        .background {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(DroppyUI.window)
-        }
-        .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(DroppyUI.strokeStrong, lineWidth: 1) }
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(
+            DroppySurfaceBackdrop(
+                mode: .charcoal,
+                cornerRadius: DroppyUI.rPanel,
+                showsBorder: false
+            )
+        )
+        .overlay { RoundedRectangle(cornerRadius: DroppyUI.rPanel).strokeBorder(DroppyUI.strokeStrong, lineWidth: 1) }
+        .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rPanel, style: .continuous))
         .scaleEffect(presentation.presented ? 1 : IslandMotion.menuStartScale(reduceMotion: reduceMotion), anchor: .top)
         .opacity(presentation.presented ? 1 : IslandMotion.menuStartOpacity(reduceMotion: reduceMotion))
         .offset(y: presentation.presented ? 0 : IslandMotion.menuHiddenYOffset(reduceMotion: reduceMotion))
@@ -101,7 +104,7 @@ struct MenuBarPopupView: View {
                 .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(store.accentColor)
                 .frame(width: 34, height: 34)
-                .background(store.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .background(store.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.s("Your island"))
                     .font(DroppyUI.font(DroppyUI.TextSize.title, .semibold))
@@ -118,7 +121,7 @@ struct MenuBarPopupView: View {
                     Text(L10n.s("Open island"))
                         .font(DroppyUI.font(DroppyUI.TextSize.body, .semibold))
                     Image(systemName: "arrow.up.right")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(DroppyUI.font(.caption, .bold))
                 }
                 .foregroundStyle(DroppyUI.text)
                 .padding(.horizontal, 10)
@@ -146,10 +149,10 @@ struct MenuBarPopupView: View {
             VStack(alignment: .leading, spacing: 13) {
                 HStack {
                     Label(L10n.s("LIVE PREVIEW"), systemImage: "circle.fill")
-                        .font(DroppyUI.font(8, .semibold)).tracking(1)
+                        .font(DroppyUI.font(.micro, .semibold)).tracking(1)
                         .foregroundStyle(DroppyUI.textSecondary)
                     Spacer()
-                    Text(store.finish.name).font(DroppyUI.font(9)).foregroundStyle(DroppyUI.textSecondary)
+                    Text(store.finish.name).font(DroppyUI.font(.micro)).foregroundStyle(DroppyUI.textSecondary)
                 }
                 HStack(alignment: .top, spacing: 7) {
                     Image(systemName: store.pinnedNote == nil ? "sparkles" : "pin.fill")
@@ -161,23 +164,23 @@ struct MenuBarPopupView: View {
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .font(DroppyUI.font(11, .medium))
+                        .font(DroppyUI.font(.body, .medium))
                     TimelineView(.periodic(from: .now, by: 30)) { context in
                         Text(context.date.formatted(date: .omitted, time: .shortened))
-                            .font(DroppyUI.font(10, .medium).monospacedDigit())
+                            .font(DroppyUI.font(.caption, .medium).monospacedDigit())
                             .foregroundStyle(DroppyUI.textSecondary)
                     }
                     .fixedSize()
                 }
-                .padding(12)
-                .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 13))
-                .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(DroppyUI.stroke, lineWidth: 1) }
+                .padding(DroppyUI.Space.m)
+                .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: DroppyUI.innerRadius(outer: DroppyUI.rTile, padding: DroppyUI.Space.xs)))
+                .overlay { RoundedRectangle(cornerRadius: DroppyUI.innerRadius(outer: DroppyUI.rTile, padding: DroppyUI.Space.xs)).strokeBorder(DroppyUI.stroke, lineWidth: 1) }
             }
-            .padding(14)
-            .background(IslandBackground(finish: store.finish, cornerRadius: 16, tint: store.accentColor))
-            .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(DroppyUI.stroke, lineWidth: 1) }
+            .padding(DroppyUI.Space.l)
+            .background(IslandBackground(finish: store.finish, cornerRadius: DroppyUI.rTile, tint: store.accentColor))
+            .overlay { RoundedRectangle(cornerRadius: DroppyUI.rTile).strokeBorder(DroppyUI.stroke, lineWidth: 1) }
         }
-        .modifier(HoverSheen(radius: 16, amount: 0.05))
+        .modifier(HoverSheen(radius: DroppyUI.rTile, amount: 0.05))
         .help(L10n.s("Open island"))
         .accessibilityLabel(L10n.s("Open island"))
         .accessibilityValue(noteText)
@@ -214,16 +217,16 @@ struct MenuBarPopupView: View {
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(DroppyUI.textTertiary)
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, DroppyUI.Space.m)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
                     .strokeBorder(DroppyUI.stroke, lineWidth: 1)
             }
         }
-        .modifier(HoverSheen(radius: 12, amount: 0.05))
+        .modifier(HoverSheen(radius: DroppyUI.rSmall, amount: 0.05))
         .help(L10n.s("Open Drop Recipes"))
         .accessibilityLabel(L10n.f("Drop Recipes: %@", dropRecipesSubtitle(status)))
     }
@@ -290,7 +293,7 @@ struct MenuBarPopupView: View {
             )
             statItem(
                 icon: "memorychip",
-                tint: Color(hex: "#64D2FF"),
+                tint: DroppyUI.cyan,
                 text: stats.memory.formatted
             )
             Spacer(minLength: 2)
@@ -306,7 +309,7 @@ struct MenuBarPopupView: View {
     private func statItem(icon: String, tint: Color, text: String) -> some View {
         HStack(spacing: 5) {
             Image(systemName: icon)
-                .font(.system(size: 10, weight: .semibold))
+                .font(DroppyUI.font(.caption, .semibold))
                 .foregroundStyle(tint)
             Text(text)
                 .monospacedDigit()

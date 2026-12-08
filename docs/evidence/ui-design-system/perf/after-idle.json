@@ -1,0 +1,48 @@
+{
+  "samples": 12,
+  "columns": [
+    "elapsed_s",
+    "cpu_percent",
+    "interrupt_wakeups_s",
+    "package_idle_wakeups_s",
+    "footprint_mib",
+    "resident_mib",
+    "billed_energy_counter_delta"
+  ],
+  "cpu_percent": {
+    "min": 0.00042,
+    "median": 0.0009599999999999999,
+    "max": 0.01141,
+    "mean": 0.0018
+  },
+  "interrupt_wakeups_s": {
+    "min": 1.19876,
+    "median": 1.1995049999999998,
+    "max": 1.59894,
+    "mean": 1.2989
+  },
+  "package_idle_wakeups_s": {
+    "min": 0.0,
+    "median": 0.0,
+    "max": 0.39959,
+    "mean": 0.0832
+  },
+  "footprint_mib": {
+    "min": 28.86,
+    "median": 28.876,
+    "max": 28.97,
+    "mean": 28.8875
+  },
+  "resident_mib": {
+    "min": 80.812,
+    "median": 90.8125,
+    "max": 93.812,
+    "mean": 91.1875
+  },
+  "billed_energy_counter_delta": {
+    "min": 0.0,
+    "median": 0.0,
+    "max": 34156327.0,
+    "mean": 2848068.75
+  }
+}

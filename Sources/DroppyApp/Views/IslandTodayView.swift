@@ -92,7 +92,7 @@ struct IslandTodayView: View {
                 title: L10n.s("Schedule"),
                 subtitle: "",
                 trailingHeader: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: DroppyUI.Space.s) {
                         if !ScheduleHomeworkUrgency.segments(overdue: overdue, dueSoon: dueSoon).isEmpty {
                             Button {
                                 open(.homework)
@@ -106,7 +106,7 @@ struct IslandTodayView: View {
                     }
                 },
                 card: {
-                    VStack(spacing: 6) {
+                    VStack(spacing: DroppyUI.Space.s) {
                         dayNavigationBar(now: now, isToday: isToday)
                         // A ZStack so the outgoing and incoming day overlap while
                         // one slides out and the other in, instead of sharing the
@@ -115,7 +115,7 @@ struct IslandTodayView: View {
                             IslandDayList(store: store, calendar: calendar, day: selected, now: now,
                                           filter: $filter, jump: { go(to: $0) })
                                 .id(Calendar.current.startOfDay(for: selected))
-                                .transition(ListMotion.slide(forward: forward))
+                                .transition(DroppyMotion.transition(slide: forward ? .trailing : .leading, reduceMotion: reduceMotion))
                         }
                     }
                 }
@@ -157,9 +157,9 @@ struct IslandTodayView: View {
                 }
                 HStack(spacing: 3) {
                     Image(systemName: segment.icon)
-                        .font(.system(size: 8, weight: .bold))
+                        .font(DroppyUI.font(.micro, .bold))
                     Text(segment.text)
-                        .font(DroppyUI.font(9.5, .semibold))
+                        .font(DroppyUI.font(.micro, .semibold))
                 }
                 .foregroundStyle(segment.kind == .overdue ? DroppyUI.test : DroppyUI.amber)
             }
@@ -174,17 +174,17 @@ struct IslandTodayView: View {
     private func dayNavigationBar(now: Date, isToday: Bool) -> some View {
         HStack(spacing: ScheduleDayNavigationLayout.spacing) {
             dayStepButton("chevron.left", days: -1)
-            HStack(spacing: 6) {
+            HStack(spacing: DroppyUI.Space.s) {
                 Spacer(minLength: 0)
                 if isToday {
-                    CapsText(L10n.s("Today"), tint: Color(hex: "#5B8DEF"), size: 9)
-                        .padding(.horizontal, 6)
+                    CapsText(L10n.s("Today"), tint: DroppyUI.indigo, size: DroppyUI.TypeScale.micro)
+                        .padding(.horizontal, DroppyUI.Space.s)
                         .padding(.vertical, 2)
-                        .background(Color(hex: "#5B8DEF").opacity(0.14), in: Capsule())
+                        .background(DroppyUI.indigo.opacity(0.14), in: Capsule())
                 }
                 Text(selected.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                    .font(DroppyUI.font(12, .semibold))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .font(DroppyUI.font(.body, .semibold))
+                    .foregroundStyle(DroppyUI.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                     .layoutPriority(1)
@@ -196,11 +196,11 @@ struct IslandTodayView: View {
                     go(to: now)
                 } label: {
                     Text(L10n.s("Today"))
-                        .font(DroppyUI.font(11, .semibold))
-                        .foregroundStyle(.white.opacity(0.88))
-                        .padding(.horizontal, 10)
+                        .font(DroppyUI.font(.body, .semibold))
+                        .foregroundStyle(DroppyUI.text)
+                        .padding(.horizontal, DroppyUI.Space.m)
                         .frame(height: ScheduleDayNavigationLayout.returnTargetHeight)
-                        .background(Color.white.opacity(0.09), in: Capsule())
+                        .background(DroppyUI.cardRaised, in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(DroppyPressStyle())
@@ -216,10 +216,10 @@ struct IslandTodayView: View {
             go(to: moved)
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(.white.opacity(0.88))
+                .font(DroppyUI.font(.body, .bold))
+                .foregroundStyle(DroppyUI.text)
                 .frame(width: ScheduleDayNavigationLayout.targetSize, height: ScheduleDayNavigationLayout.targetSize)
-                .background(Color.white.opacity(0.08), in: Circle())
+                .background(DroppyUI.cardRaised, in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(DroppyPressStyle())
@@ -232,10 +232,10 @@ struct IslandTodayView: View {
         if stats.battery.hasBattery {
             HStack(spacing: 3) {
                 Image(systemName: stats.battery.symbolName)
-                    .font(.system(size: 8, weight: .bold))
+                    .font(DroppyUI.font(.micro, .bold))
                     .foregroundStyle(stats.battery.isCharging ? DroppyUI.mint : DroppyUI.textTertiary)
                 Text(L10n.f("%lld%%", stats.battery.level))
-                    .font(DroppyUI.font(8.5, .semibold))
+                    .font(DroppyUI.font(.micro, .semibold))
                     .foregroundStyle(DroppyUI.textSecondary)
             }
             .accessibilityElement(children: .combine)

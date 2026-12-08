@@ -135,7 +135,7 @@ struct QuickActionsBarPresentation: View {
                 }
             }
             Text(captionText)
-                .font(DroppyUI.font(9, .medium))
+                .font(DroppyUI.font(.micro, .medium))
                 .foregroundStyle(captionColor)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -145,13 +145,13 @@ struct QuickActionsBarPresentation: View {
         }
         .padding(QuickActionTileMetrics.chromePadding)
         .frame(width: QuickActionTileMetrics.width(tileCount: tiles.count))
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .background(chromeFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
+        .background(chromeFill, in: RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous)
                 .strokeBorder(chromeStroke, lineWidth: 1)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
     }
 
     private var chromeFill: Color {
@@ -234,7 +234,7 @@ struct QuickActionTileVisual: View {
             .overlay(alignment: .topTrailing) {
                 if feedback == .unavailable {
                     Image(systemName: "slash.circle.fill")
-                        .font(.system(size: 8, weight: .bold))
+                        .font(DroppyUI.font(.micro, .bold))
                         .foregroundStyle(Color.primary.opacity(0.72))
                         .padding(3)
                 }
