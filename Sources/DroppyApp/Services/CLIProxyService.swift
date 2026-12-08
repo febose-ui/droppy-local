@@ -436,13 +436,27 @@ actor CLIProxyClient {
         guard let http = response as? HTTPURLResponse else {
             throw CLIProxyError.unexpectedResponse
         }
-        if http.statusCode == 401 || http.statusCode == 403 {
+        if http.statusCode == 401 {
+            throw CLIProxyError.unauthorized
+        }
+        if http.statusCode == 403 {
+            if let message = Self.extractErrorMessage(from: data) {
+                throw CLIProxyError.unreachable(message)
+            }
             throw CLIProxyError.unauthorized
         }
         guard (200..<300).contains(http.statusCode) else {
-            throw CLIProxyError.unreachable("HTTP \(http.statusCode)")
+            let detail = Self.extractErrorMessage(from: data) ?? "HTTP \(http.statusCode)"
+            throw CLIProxyError.unreachable(detail)
         }
         return data
+    }
+
+    private static func extractErrorMessage(from data: Data) -> String? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let message = stringValue(root["error"]) ?? stringValue(root["message"])
+        else { return nil }
+        return message
     }
 
     // MARK: - Parsers
