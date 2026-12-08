@@ -101,6 +101,8 @@ final class CLIProxyServiceTests: XCTestCase {
 
             case "/v0/management/api-call":
                 let body = (try? JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any]) ?? [:]
+                let headerDict = body["header"] as? [String: String]
+                XCTAssertEqual(headerDict?["Authorization"], "Bearer $TOKEN$")
                 let authIndex = body["auth_index"] as? String
                 if authIndex == "idx-claude" {
                     let upstream = #"{"five_hour":{"utilization":25.0,"resets_at":"2026-12-08T12:00:00Z"},"seven_day":{"utilization":40.0,"resets_at":"2026-12-12T10:00:00Z"}}"#
@@ -158,6 +160,27 @@ final class CLIProxyServiceTests: XCTestCase {
 
         let headers = await recorder.seenAuthHeaders
         XCTAssertTrue(headers.contains("Bearer test-mgmt-key"))
+    }
+
+    func testAntigravityPoolingLowUtilizationAndModelQuotaSignals() throws {
+        let now = ISO8601DateFormatter().date(from: "2026-12-08T10:00:00Z")!
+
+        // Low utilization (< 1%) stays 99.5% left, not 50%
+        let oauthEnvelope = Data(#"{"status_code":200,"body":"{\"five_hour\":{\"utilization\":0.5,\"resets_at\":\"2026-12-08T12:00:00Z\"}}"}"#.utf8)
+        let oauthParsed = try XCTUnwrap(CLIProxyClient.parseAnthropicOAuthUsage(envelopeData: oauthEnvelope, now: now))
+        XCTAssertEqual(oauthParsed.windows.first?.remainingPercent, 100)
+
+        // Antigravity fetchAvailableModels groups into Claude, Gemini, Gemini Flash
+        let agEnvelope = Data(#"{"status_code":200,"body":{"models":{"claude-opus-5-5-high":{"quotaInfo":{"remainingFraction":0.64,"resetTime":"2026-12-08T15:00:00Z"}},"claude-sonnet-5-5-high":{"quotaInfo":{"remainingFraction":0.80,"resetTime":"2026-12-08T15:00:00Z"}},"gemini-3-flash":{"quotaInfo":{"remainingFraction":0.95,"resetTime":"2026-12-08T15:00:00Z"}}}}}"#.utf8)
+        let agParsed = try XCTUnwrap(CLIProxyClient.parseAntigravityModels(envelopeData: agEnvelope, now: now))
+        XCTAssertEqual(agParsed.windows.map(\.label), ["Claude", "Gemini Flash"])
+        XCTAssertEqual(agParsed.windows.map(\.remainingPercent), [64, 95])
+
+        // Passive `model_quotas` unified headers + `id_token.plan_type`
+        let authFilesData = Data(#"{"files":[{"name":"claude.json","provider":"claude","model_quotas":{"claude-opus-5-5":{"signals":{"Anthropic-Ratelimit-Unified-5h-Utilization":"0.12","Anthropic-Ratelimit-Unified-7d-Utilization":"0.09"}}}},{"name":"codex.json","provider":"codex","id_token":{"plan_type":"team"}}]}"#.utf8)
+        let parsedAccounts = CLIProxyClient.parseAuthFiles(from: authFilesData, now: now)
+        XCTAssertEqual(parsedAccounts[0].account.windows.map(\.remainingPercent), [88, 91])
+        XCTAssertEqual(parsedAccounts[1].account.plan, "team")
     }
 
     @MainActor
