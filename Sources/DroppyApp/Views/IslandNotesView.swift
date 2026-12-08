@@ -600,6 +600,19 @@ struct IslandNotesView: View {
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: 320)
+            Button {
+                island.makeKey()
+                editing = .draft
+            } label: {
+                Text(L10n.s("Write a note"))
+                    .font(DroppyUI.font(11, .semibold))
+                    .foregroundStyle(Color.black.opacity(0.85))
+                    .padding(.horizontal, DroppyUI.Space.ml)
+                    .frame(height: 28)
+                    .background(.white.opacity(0.92), in: Capsule())
+            }
+            .buttonStyle(DroppyPressStyle())
+            .padding(.top, DroppyUI.Space.xxs)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

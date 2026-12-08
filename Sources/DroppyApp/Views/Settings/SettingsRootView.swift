@@ -108,8 +108,26 @@ struct SettingsRootView: View {
             Section(L10n.s("Droplets")) {
                 ForEach(SettingsRoute.dropletRows.filter(model.matches)) { row($0) }
             }
+            if sidebarSearchHasNoResults {
+                Section {
+                    SettingsEmptyResults(
+                        title: L10n.s("No settings found"),
+                        subtitle: L10n.s("Try a different word, or clear the search."),
+                        actionTitle: L10n.s("Clear search"),
+                        action: { model.search = "" }
+                    )
+                    .listRowBackground(Color.clear)
+                }
+            }
         }
         .listStyle(.sidebar)
+    }
+
+    private var sidebarSearchHasNoResults: Bool {
+        let query = model.search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return false }
+        let all = SettingsRoute.sidebarGroups.flatMap(\.self) + SettingsRoute.dropletRows + [.account]
+        return !all.contains(where: model.matches)
     }
 
     private func row(_ route: SettingsRoute) -> some View {

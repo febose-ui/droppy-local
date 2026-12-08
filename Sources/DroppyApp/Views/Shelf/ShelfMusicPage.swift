@@ -65,7 +65,21 @@ struct ShelfMusicPage: View {
                 } else {
                     VStack(spacing: 10) {
                         if player.errorMessage != nil { MediaRecoveryRow(player: player) }
-                        notes
+                        if player.source == nil {
+                            EmptyState(
+                                icon: "music.note",
+                                title: L10n.s("Nothing playing"),
+                                subtitle: L10n.s("Open Music or Spotify and the controls, artwork and lyrics appear here."),
+                                actionTitle: L10n.s("Open Music"),
+                                action: {
+                                    if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Music") {
+                                        NSWorkspace.shared.openApplication(at: url, configuration: .init())
+                                    }
+                                }
+                            )
+                        } else {
+                            notes
+                        }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .transition(.opacity)

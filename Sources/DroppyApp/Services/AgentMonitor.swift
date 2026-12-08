@@ -95,6 +95,9 @@ final class AgentMonitor: ObservableObject {
     static let shared = AgentMonitor()
 
     @Published private(set) var sessions: [AgentSession] = []
+    /// False only until the first reader pass lands, so the page can say it is
+    /// scanning instead of flashing an empty state and then replacing it.
+    @Published private(set) var hasCompletedInitialScan = false
     /// Changes only when the count or the lead task does, so the pill and
     /// menu bar don't redraw on every poll.
     @Published private(set) var summary: AgentSummary?
@@ -137,6 +140,7 @@ final class AgentMonitor: ObservableObject {
         let waiting = latest.filter { $0.waitingFor != nil }
         if !hasLoaded { announcer.markWaiting(waiting, now: Date()) }
         hasLoaded = true
+        if !hasCompletedInitialScan { hasCompletedInitialScan = true }
         if latest != sessions { sessions = latest }
         let newSummary = AgentSummary(latest)
         if newSummary != summary { summary = newSummary }
@@ -222,6 +226,7 @@ final class AgentMonitor: ObservableObject {
         previewMode = true
         sessions = items
         summary = AgentSummary(items)
+        hasCompletedInitialScan = true
     }
 }
 

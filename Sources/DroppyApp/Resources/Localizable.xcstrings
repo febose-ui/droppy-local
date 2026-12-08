@@ -120,6 +120,23 @@
         }
       }
     },
+    "%@ + %lld more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ + %lld more"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ + %lld mais"
+          }
+        }
+      }
+    },
     "%@ Pick a different shortcut — %@ keeps it.": {
       "extractionState": "manual",
       "localizations": {
@@ -609,6 +626,23 @@
         }
       }
     },
+    "%@ tok": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tok"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tok"
+          }
+        }
+      }
+    },
     "%@ types a non-breaking space in every app.": {
       "extractionState": "manual",
       "localizations": {
@@ -743,6 +777,23 @@
         }
       }
     },
+    "%@ · %lld×%lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld×%lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld×%lld"
+          }
+        }
+      }
+    },
     "%@ · Ready to run": {
       "localizations": {
         "en": {
@@ -792,6 +843,40 @@
         }
       }
     },
+    "%@ · legacy path record": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · legacy path record"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · registo antigo por caminho"
+          }
+        }
+      }
+    },
+    "%@ · legacy path unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · legacy path unavailable"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · caminho antigo indisponível"
+          }
+        }
+      }
+    },
     "%@ · missing": {
       "extractionState": "manual",
       "localizations": {
@@ -809,6 +894,40 @@
         }
       }
     },
+    "%@ · original unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · original unavailable"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · original indisponível"
+          }
+        }
+      }
+    },
+    "%@ · recorded original": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · recorded original"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · original registado"
+          }
+        }
+      }
+    },
     "%@ · revise %@": {
       "extractionState": "manual",
       "localizations": {
@@ -822,6 +941,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · rever %@"
+          }
+        }
+      }
+    },
+    "%@ · verified original": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · verified original"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · original verificado"
           }
         }
       }
@@ -978,6 +1114,23 @@
         }
       }
     },
+    "%lld accounts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld accounts"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld contas"
+          }
+        }
+      }
+    },
     "%lld added": {
       "extractionState": "manual",
       "localizations": {
@@ -1080,6 +1233,23 @@
         }
       }
     },
+    "%lld batches · %lld files processed · %lld tracked folders": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld batches · %lld files processed · %lld tracked folders"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld lotes · %lld ficheiros processados · %lld pastas monitorizadas"
+          }
+        }
+      }
+    },
     "%lld cancelled": {
       "localizations": {
         "en": {
@@ -1143,6 +1313,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld clips"
+          }
+        }
+      }
+    },
+    "%lld commits": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld commits"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld commits"
           }
         }
       }
@@ -1316,6 +1503,23 @@
         }
       }
     },
+    "%lld files are ready to save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld files are ready to save"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ficheiros estão prontos para guardar"
+          }
+        }
+      }
+    },
     "%lld files don’t have a verifiable identity, so this selection can’t be saved safely.": {
       "extractionState": "manual",
       "localizations": {
@@ -1363,6 +1567,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld ficheiros · %@"
+          }
+        }
+      }
+    },
+    "%lld files · multiple folders": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld files · multiple folders"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ficheiros · várias pastas"
           }
         }
       }
@@ -1435,6 +1656,23 @@
         }
       }
     },
+    "%lld hidden folder(s) excluded from totals.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld hidden folder(s) excluded from totals."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld pasta(s) oculta(s) excluída(s) dos totais."
+          }
+        }
+      }
+    },
     "%lld homework due %@": {
       "extractionState": "manual",
       "localizations": {
@@ -1482,6 +1720,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld sem atividade"
+          }
+        }
+      }
+    },
+    "%lld in window · %lld open · %lld important": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld in window · %lld open · %lld important"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld no período · %lld abertas · %lld importantes"
+          }
+        }
+      }
+    },
+    "%lld in window · %lld pinned · %lld images · %lld files": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld in window · %lld pinned · %lld images · %lld files"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld no período · %lld fixados · %lld imagens · %lld ficheiros"
           }
         }
       }
@@ -1583,6 +1855,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld itens do Lixo bloqueados ou em utilização ficaram."
+          }
+        }
+      }
+    },
+    "%lld matches": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld matches"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld correspondências"
           }
         }
       }
@@ -1737,6 +2026,23 @@
         }
       }
     },
+    "%lld of %lld matches shown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld matches shown"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de %lld correspondências apresentadas"
+          }
+        }
+      }
+    },
     "%lld outputs selected": {
       "extractionState": "manual",
       "localizations": {
@@ -1872,6 +2178,23 @@
         }
       }
     },
+    "%lld ready to save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ready to save"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld prontos para guardar"
+          }
+        }
+      }
+    },
     "%lld ready · %lld renamed · %lld skipped": {
       "extractionState": "manual",
       "localizations": {
@@ -1901,6 +2224,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld ficheiros restantes não puderam ser confirmados como originais (em falta ou substituídos) e foram excluídos. Prepare-os manualmente para voltar a executar."
+          }
+        }
+      }
+    },
+    "%lld renamed · %lld skipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld renamed · %lld skipped"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld renomeados · %lld ignorados"
           }
         }
       }
@@ -2053,6 +2393,40 @@
         }
       }
     },
+    "%lld sess": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sess"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sess"
+          }
+        }
+      }
+    },
+    "%lld sessions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sessions"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sessões"
+          }
+        }
+      }
+    },
     "%lld sessions in the last 7 days · hands-on time was not measured": {
       "extractionState": "manual",
       "localizations": {
@@ -2099,6 +2473,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld preparados · %lld ignorados"
+          }
+        }
+      }
+    },
+    "%lld step-ins": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld step-ins"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld intervenções"
           }
         }
       }
@@ -2288,6 +2679,40 @@
         }
       }
     },
+    "%lld%% left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld%% left"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld%% restante"
+          }
+        }
+      }
+    },
+    "%lld%% low": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld%% low"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld%% baixo"
+          }
+        }
+      }
+    },
     "%lld%% · Charging": {
       "extractionState": "manual",
       "localizations": {
@@ -2335,6 +2760,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld/%lld concluídos"
+          }
+        }
+      }
+    },
+    "%lldm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lldm"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lldm"
           }
         }
       }
@@ -2423,6 +2865,23 @@
         }
       }
     },
+    "1 match": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 match"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 correspondência"
+          }
+        }
+      }
+    },
     "1 month": {
       "extractionState": "manual",
       "localizations": {
@@ -2453,6 +2912,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 saída selecionada"
+          }
+        }
+      }
+    },
+    "1 session": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 session"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 sessão"
           }
         }
       }
@@ -2490,6 +2966,23 @@
         }
       }
     },
+    "1d": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1d"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1d"
+          }
+        }
+      }
+    },
     "2 hours": {
       "localizations": {
         "en": {
@@ -2502,6 +2995,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "2 horas"
+          }
+        }
+      }
+    },
+    "30 days": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 days"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 dias"
           }
         }
       }
@@ -2522,6 +3032,23 @@
         }
       }
     },
+    "30d": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30d"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30d"
+          }
+        }
+      }
+    },
     "4 hours": {
       "localizations": {
         "en": {
@@ -2534,6 +3061,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "4 horas"
+          }
+        }
+      }
+    },
+    "5h limit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5h limit"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limite 5h"
+          }
+        }
+      }
+    },
+    "7 days": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 days"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 dias"
+          }
+        }
+      }
+    },
+    "7d": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7d"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7d"
+          }
+        }
+      }
+    },
+    "7d limit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7d limit"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limite 7d"
           }
         }
       }
@@ -2991,6 +3586,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Acessibilidade"
+          }
+        }
+      }
+    },
+    "Account limits": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account limits"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limites das contas"
+          }
+        }
+      }
+    },
+    "Account limits, tokens, and local activity on this Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account limits, tokens, and local activity on this Mac"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limites das contas, tokens e atividade local neste Mac"
           }
         }
       }
@@ -3767,6 +4396,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Todos os atalhos"
+          }
+        }
+      }
+    },
+    "All time": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All time"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo o período"
           }
         }
       }
@@ -5104,6 +5750,23 @@
         }
       }
     },
+    "Batch actions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batch actions"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ações do lote"
+          }
+        }
+      }
+    },
     "Batch history couldn’t be encoded for saving.": {
       "localizations": {
         "en": {
@@ -5841,6 +6504,91 @@
         }
       }
     },
+    "By agent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By agent"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por agente"
+          }
+        }
+      }
+    },
+    "By model": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By model"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por modelo"
+          }
+        }
+      }
+    },
+    "By project": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By project"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por projeto"
+          }
+        }
+      }
+    },
+    "CLIProxyAPI rejected the management key (HTTP 401/403).": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CLIProxyAPI rejected the management key (HTTP 401/403)."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O CLIProxyAPI rejeitou a chave de gestão (HTTP 401/403)."
+          }
+        }
+      }
+    },
+    "CLIProxyAPI returned an unexpected response.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CLIProxyAPI returned an unexpected response."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O CLIProxyAPI devolveu uma resposta inesperada."
+          }
+        }
+      }
+    },
     "COMMAND CENTER": {
       "extractionState": "manual",
       "localizations": {
@@ -5870,6 +6618,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "CPU %lld%%"
+          }
+        }
+      }
+    },
+    "Cached copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cached copy"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cópia em cache"
+          }
+        }
+      }
+    },
+    "Cached copy · not the live original": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cached copy · not the live original"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cópia em cache · não é o original ativo"
           }
         }
       }
@@ -5921,6 +6703,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Erro da calculadora: %@"
+          }
+        }
+      }
+    },
+    "Calendar access is off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar access is off"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acesso ao Calendário desativado"
           }
         }
       }
@@ -6867,6 +7666,23 @@
         }
       }
     },
+    "Choose a destination before running this recipe.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a destination before running this recipe."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha um destino antes de executar esta receita."
+          }
+        }
+      }
+    },
     "Choose a destination folder": {
       "extractionState": "manual",
       "localizations": {
@@ -7167,6 +7983,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Escolher as combinações de teclas para isto."
+          }
+        }
+      }
+    },
+    "Choose the moved original file explicitly.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the moved original file explicitly."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolhe explicitamente o ficheiro original movido."
           }
         }
       }
@@ -7909,6 +8742,23 @@
         }
       }
     },
+    "Clips are locked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clips are locked"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os clips estão bloqueados"
+          }
+        }
+      }
+    },
     "Clips icon": {
       "extractionState": "manual",
       "localizations": {
@@ -8139,6 +8989,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Atraso até recolher"
+          }
+        }
+      }
+    },
+    "Collapse details": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapse details"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar detalhes"
           }
         }
       }
@@ -8513,6 +9380,40 @@
         }
       }
     },
+    "Connect CLIProxyAPI": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect CLIProxyAPI"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligar CLIProxyAPI"
+          }
+        }
+      }
+    },
+    "Connect CLIProxyAPI to see remaining quotas for all your accounts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect CLIProxyAPI to see remaining quotas for all your accounts."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liga o CLIProxyAPI para veres as quotas restantes de todas as tuas contas."
+          }
+        }
+      }
+    },
     "Connect adds Droppy's hook to the agent's own settings (~/.claude/settings.json, ~/.codex/hooks.json) and backs the file up first. Other hooks stay as they are.": {
       "extractionState": "manual",
       "localizations": {
@@ -8543,6 +9444,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ligado"
+          }
+        }
+      }
+    },
+    "Connected to CLIProxyAPI": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected to CLIProxyAPI"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligado ao CLIProxyAPI"
+          }
+        }
+      }
+    },
+    "Connected to CLIProxyAPI, but no accounts are configured there yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected to CLIProxyAPI, but no accounts are configured there yet."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligado ao CLIProxyAPI, mas ainda não há contas configuradas lá."
+          }
+        }
+      }
+    },
+    "Connected · %lld account(s)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected · %lld account(s)"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligado · %lld conta(s)"
           }
         }
       }
@@ -8611,6 +9563,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Conetividade"
+          }
+        }
+      }
+    },
+    "Connect…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligar…"
           }
         }
       }
@@ -8751,6 +9720,40 @@
         }
       }
     },
+    "Cooldown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cooldown"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em pausa"
+          }
+        }
+      }
+    },
+    "Cooling down": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cooling down"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em pausa"
+          }
+        }
+      }
+    },
     "Copied": {
       "extractionState": "manual",
       "localizations": {
@@ -8885,6 +9888,23 @@
         }
       }
     },
+    "Copy a Markdown summary without local file paths": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy a Markdown summary without local file paths"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia um resumo em Markdown sem caminhos locais de ficheiros"
+          }
+        }
+      }
+    },
     "Copy clip": {
       "extractionState": "manual",
       "localizations": {
@@ -8949,6 +9969,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copiar recibo"
+          }
+        }
+      }
+    },
+    "Copy report": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy report"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar relatório"
           }
         }
       }
@@ -9378,6 +10415,23 @@
         }
       }
     },
+    "Couldn’t reach CLIProxyAPI (%@).": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t reach CLIProxyAPI (%@)."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível contactar o CLIProxyAPI (%@)."
+          }
+        }
+      }
+    },
     "Couldn’t relink": {
       "extractionState": "manual",
       "localizations": {
@@ -9593,6 +10647,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Predefinição"
+          }
+        }
+      }
+    },
+    "Default CLIProxyAPI address on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default CLIProxyAPI address on this Mac."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Endereço predefinido do CLIProxyAPI neste Mac."
           }
         }
       }
@@ -9884,6 +10955,23 @@
         }
       }
     },
+    "Destination": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destination"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destino"
+          }
+        }
+      }
+    },
     "Destination folder": {
       "extractionState": "manual",
       "localizations": {
@@ -9964,6 +11052,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Detalhes"
+          }
+        }
+      }
+    },
+    "Disabled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disabled"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desativada"
           }
         }
       }
@@ -10540,6 +11645,23 @@
         }
       }
     },
+    "Drop Recipes & folders": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop Recipes & folders"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receitas e pastas"
+          }
+        }
+      }
+    },
     "Drop Recipes already has unfinished work. Review or clear it there first.": {
       "extractionState": "manual",
       "localizations": {
@@ -10842,6 +11964,23 @@
         }
       }
     },
+    "Droppy can't read your timetable or Calendar events. Turn access on, then retry.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Droppy can't read your timetable or Calendar events. Turn access on, then retry."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Droppy não consegue ler o teu horário nem os eventos do Calendário. Ativa o acesso e tenta novamente."
+          }
+        }
+      }
+    },
     "Droppy can’t access this file.": {
       "extractionState": "manual",
       "localizations": {
@@ -10974,6 +12113,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "O Droppy parou depois de guardar a transferência desta parte, mas antes de escrever o diário de recuperação. Não foi exportado nenhum ficheiro. Reveja a parte novamente ou descarte o registo."
+          }
+        }
+      }
+    },
+    "Droppy workspace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Droppy workspace"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Área de trabalho Droppy"
           }
         }
       }
@@ -11580,6 +12736,23 @@
         }
       }
     },
+    "Enter a valid http:// or https:// address for CLIProxyAPI.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid http:// or https:// address for CLIProxyAPI."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introduz um endereço http:// ou https:// válido para o CLIProxyAPI."
+          }
+        }
+      }
+    },
     "Enter an expression": {
       "extractionState": "manual",
       "localizations": {
@@ -11593,6 +12766,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Introduza uma expressão"
+          }
+        }
+      }
+    },
+    "Enter your CLIProxyAPI management key to connect.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter your CLIProxyAPI management key to connect."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introduz a tua chave de gestão do CLIProxyAPI para ligar."
+          }
+        }
+      }
+    },
+    "Error": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Error"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erro"
           }
         }
       }
@@ -11731,6 +12938,23 @@
         }
       }
     },
+    "Exact export contents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exact export contents"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conteúdo exato da exportação"
+          }
+        }
+      }
+    },
     "Excluded apps": {
       "extractionState": "manual",
       "localizations": {
@@ -11744,6 +12968,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apps excluídas"
+          }
+        }
+      }
+    },
+    "Exit Full Screen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exit Full Screen"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sair do ecrã completo"
+          }
+        }
+      }
+    },
+    "Expand details": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expand details"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar detalhes"
           }
         }
       }
@@ -11850,23 +13108,6 @@
         }
       }
     },
-    "Exit Full Screen": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exit Full Screen"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sair do ecrã completo"
-          }
-        }
-      }
-    },
     "Extract 7z / RAR": {
       "extractionState": "manual",
       "localizations": {
@@ -11897,6 +13138,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Falhou"
+          }
+        }
+      }
+    },
+    "Failed files": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed files"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficheiros com falha"
           }
         }
       }
@@ -12149,6 +13407,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Os ficheiros mudaram antes de a pré-visualização poder ser preparada."
+          }
+        }
+      }
+    },
+    "Files have not been re-checked. The archived outcome is not proof that they still exist.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files have not been re-checked. The archived outcome is not proof that they still exist."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os ficheiros não foram verificados novamente. O resultado arquivado não prova que ainda existem."
           }
         }
       }
@@ -12474,6 +13749,40 @@
         }
       }
     },
+    "Focused receipt row %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focused receipt row %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linha %@ do recibo em foco"
+          }
+        }
+      }
+    },
+    "Focused row": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focused row"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linha em foco"
+          }
+        }
+      }
+    },
     "Fog": {
       "extractionState": "manual",
       "localizations": {
@@ -12504,6 +13813,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pasta"
+          }
+        }
+      }
+    },
+    "Folder names only; full paths stay off exports.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folder names only; full paths stay off exports."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apenas nomes de pastas; os caminhos completos ficam fora das exportações."
           }
         }
       }
@@ -12725,6 +14051,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "De %@ · %@"
+          }
+        }
+      }
+    },
+    "Full receipt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full receipt"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recibo completo"
           }
         }
       }
@@ -13704,6 +15047,23 @@
         }
       }
     },
+    "Homework and deadlines can't be read until Calendar access is on.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Homework and deadlines can't be read until Calendar access is on."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os trabalhos e prazos não podem ser lidos até o acesso ao Calendário estar ativo."
+          }
+        }
+      }
+    },
     "Hover the notch, use its shortcut, or open it from the menu bar or Dock.": {
       "localizations": {
         "en": {
@@ -14090,6 +15450,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Importar…"
+          }
+        }
+      }
+    },
+    "In %@ · Cache %@ · Out %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In %@ · Cache %@ · Out %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ent %@ · Cache %@ · Saída %@"
           }
         }
       }
@@ -14922,6 +16299,23 @@
         }
       }
     },
+    "Key saved in Keychain. Tap Refresh to load account limits.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key saved in Keychain. Tap Refresh to load account limits."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chave guardada no Porta-chaves. Clica em Atualizar para carregar os limites das contas."
+          }
+        }
+      }
+    },
     "Keyboard Shortcuts…": {
       "localizations": {
         "en": {
@@ -15278,6 +16672,23 @@
         }
       }
     },
+    "Leverage %.1f×": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leverage %.1f×"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alavancagem %.1f×"
+          }
+        }
+      }
+    },
     "Leverage %.1f×  ·  %lld sessions in the last 7 days": {
       "extractionState": "manual",
       "localizations": {
@@ -15497,6 +16908,23 @@
         }
       }
     },
+    "Live quotas from your local CLIProxyAPI accounts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live quotas from your local CLIProxyAPI accounts."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quotas em tempo real das tuas contas locais do CLIProxyAPI."
+          }
+        }
+      }
+    },
     "Live rates need an internet connection — no exchange rate shown offline.": {
       "extractionState": "manual",
       "localizations": {
@@ -15565,6 +16993,23 @@
         }
       }
     },
+    "Loading homework…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading homework…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A carregar os trabalhos…"
+          }
+        }
+      }
+    },
     "Loading quotes…": {
       "extractionState": "manual",
       "localizations": {
@@ -15594,6 +17039,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "A carregar lotes recentes…"
+          }
+        }
+      }
+    },
+    "Loading schedule…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading schedule…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A carregar o horário…"
+          }
+        }
+      }
+    },
+    "Local": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local"
           }
         }
       }
@@ -15699,6 +17178,23 @@
         }
       }
     },
+    "Local items saved on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local items saved on this Mac."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Itens locais guardados neste Mac."
+          }
+        }
+      }
+    },
     "Local link copied": {
       "extractionState": "manual",
       "localizations": {
@@ -15729,6 +17225,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Só local · este Mac · sem expiração"
+          }
+        }
+      }
+    },
+    "Local usage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local usage"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilização local"
           }
         }
       }
@@ -15831,6 +17344,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Localizar original…"
+          }
+        }
+      }
+    },
+    "Locate…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locate…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Localizar…"
           }
         }
       }
@@ -16018,6 +17548,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pausa longa"
+          }
+        }
+      }
+    },
+    "Looking for agents…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for agents…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À procura de agentes…"
           }
         }
       }
@@ -16325,6 +17872,40 @@
         }
       }
     },
+    "Manage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerir"
+          }
+        }
+      }
+    },
+    "Management key": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Management key"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chave de gestão"
+          }
+        }
+      }
+    },
     "Manual": {
       "extractionState": "manual",
       "localizations": {
@@ -16457,6 +18038,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "O lado máximo deve estar entre 64 e 16384 píxeis."
+          }
+        }
+      }
+    },
+    "Measured only on hooked sessions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Measured only on hooked sessions"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Medido apenas em sessões ligadas por hook"
           }
         }
       }
@@ -16801,6 +18399,23 @@
         }
       }
     },
+    "Missing now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing now"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em falta agora"
+          }
+        }
+      }
+    },
     "Mode": {
       "extractionState": "manual",
       "localizations": {
@@ -16865,6 +18480,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mais informação"
+          }
+        }
+      }
+    },
+    "More matches are hidden": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More matches are hidden"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais correspondências estão ocultas"
+          }
+        }
+      }
+    },
+    "More options for %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More options for %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais opções para %@"
           }
         }
       }
@@ -17089,6 +18738,23 @@
         }
       }
     },
+    "Multiple folders": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multiple folders"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Várias pastas"
+          }
+        }
+      }
+    },
     "Multiply": {
       "extractionState": "manual",
       "localizations": {
@@ -17272,6 +18938,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Precisa de reparação: o hook está desatualizado"
+          }
+        }
+      }
+    },
+    "Needs review": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs review"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requer revisão"
           }
         }
       }
@@ -17701,6 +19384,23 @@
         }
       }
     },
+    "No agent activity in this window.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No agent activity in this window."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem atividade de agentes neste período."
+          }
+        }
+      }
+    },
     "No agents running": {
       "extractionState": "manual",
       "localizations": {
@@ -17832,6 +19532,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sem pasta de destino"
+          }
+        }
+      }
+    },
+    "No destination selected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No destination selected"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum destino selecionado"
+          }
+        }
+      }
+    },
+    "No droplets found": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No droplets found"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum droplet encontrado"
           }
         }
       }
@@ -18040,6 +19774,23 @@
         }
       }
     },
+    "No model token logs in this window.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No model token logs in this window."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem registos de tokens de modelos neste período."
+          }
+        }
+      }
+    },
     "No more lessons": {
       "extractionState": "manual",
       "localizations": {
@@ -18243,6 +19994,40 @@
         }
       }
     },
+    "No project activity in this window.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No project activity in this window."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem atividade de projetos neste período."
+          }
+        }
+      }
+    },
+    "No quota windows reported for this account.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No quota windows reported for this account."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem janelas de quota comunicadas para esta conta."
+          }
+        }
+      }
+    },
     "No quotes yet.": {
       "extractionState": "manual",
       "localizations": {
@@ -18357,6 +20142,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sem aulas: %@"
+          }
+        }
+      }
+    },
+    "No settings found": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No settings found"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma definição encontrada"
           }
         }
       }
@@ -18632,6 +20434,23 @@
         }
       }
     },
+    "Not applicable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not applicable"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não aplicável"
+          }
+        }
+      }
+    },
     "Not available for these files": {
       "extractionState": "manual",
       "localizations": {
@@ -18645,6 +20464,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Não disponível para estes ficheiros"
+          }
+        }
+      }
+    },
+    "Not checked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not checked"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não verificado"
           }
         }
       }
@@ -18679,6 +20515,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Não controlável"
+          }
+        }
+      }
+    },
+    "Not in part": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not in part"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não pertence à parte"
           }
         }
       }
@@ -18982,6 +20835,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nada para fazer esta noite."
+          }
+        }
+      }
+    },
+    "Nothing matches this search and filter.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing matches this search and filter."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada corresponde a esta pesquisa e filtro."
+          }
+        }
+      }
+    },
+    "Nothing playing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing playing"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada a reproduzir"
           }
         }
       }
@@ -19813,6 +21700,23 @@
         }
       }
     },
+    "Open Clipboard Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Clipboard Settings"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir definições da Área de transferência"
+          }
+        }
+      }
+    },
     "Open Clips": {
       "extractionState": "manual",
       "localizations": {
@@ -19912,6 +21816,23 @@
         }
       }
     },
+    "Open Music": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Music"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir o Music"
+          }
+        }
+      }
+    },
     "Open Music or Spotify": {
       "extractionState": "manual",
       "localizations": {
@@ -19925,6 +21846,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir o Music ou o Spotify"
+          }
+        }
+      }
+    },
+    "Open Music or Spotify and the controls, artwork and lyrics appear here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Music or Spotify and the controls, artwork and lyrics appear here."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abra o Music ou o Spotify e os controlos, a capa e a letra aparecem aqui."
           }
         }
       }
@@ -19976,6 +21914,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir vista Now Playing de bloqueio"
+          }
+        }
+      }
+    },
+    "Open Permissions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Permissions"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Permissões"
           }
         }
       }
@@ -20080,6 +22035,23 @@
         }
       }
     },
+    "Open Usage in Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Usage in Settings"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Utilização nas Definições"
+          }
+        }
+      }
+    },
     "Open a focused group, or edit a binding directly below.": {
       "extractionState": "manual",
       "localizations": {
@@ -20093,6 +22065,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir um grupo específico ou editar um atalho diretamente abaixo."
+          }
+        }
+      }
+    },
+    "Open all Usage…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open all Usage…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir toda a Utilização…"
           }
         }
       }
@@ -20400,6 +22389,23 @@
         }
       }
     },
+    "Open the receipt with this file row focused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the receipt with this file row focused"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir o recibo com a linha deste ficheiro em foco"
+          }
+        }
+      }
+    },
     "Open the shelf at a chosen widget.": {
       "extractionState": "manual",
       "localizations": {
@@ -20568,6 +22574,23 @@
         }
       }
     },
+    "Opens a file picker and adds the selected files to Clips.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens a file picker and adds the selected files to Clips."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre um seletor de ficheiros e adiciona os ficheiros selecionados aos Clips."
+          }
+        }
+      }
+    },
     "Opens a focused shortcut editor.": {
       "extractionState": "manual",
       "localizations": {
@@ -20602,6 +22625,23 @@
         }
       }
     },
+    "Opens only successfully saved output files in Finder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens only successfully saved output files in Finder."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre apenas os ficheiros de saída guardados com êxito no Finder."
+          }
+        }
+      }
+    },
     "Opens the explicit Basket review. Nothing is copied until you confirm.": {
       "extractionState": "manual",
       "localizations": {
@@ -20615,6 +22655,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abre a revisão explícita do Basket. Nada é copiado até confirmar."
+          }
+        }
+      }
+    },
+    "Opens the receipt for this batch.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the receipt for this batch."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre o recibo deste lote."
+          }
+        }
+      }
+    },
+    "Opens the receipt with this file row focused.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the receipt with this file row focused."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre o recibo com a linha deste ficheiro em foco."
           }
         }
       }
@@ -20835,6 +22909,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Em atraso · %@"
+          }
+        }
+      }
+    },
+    "Overview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overview"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resumo"
           }
         }
       }
@@ -21121,6 +23212,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cole um guião ou abra um ficheiro de texto para começar."
+          }
+        }
+      }
+    },
+    "Paste management key": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste management key"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colar chave de gestão"
           }
         }
       }
@@ -22189,6 +24297,23 @@
         }
       }
     },
+    "Previewing retry includes only the failed files; nothing starts automatically.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previewing retry includes only the failed files; nothing starts automatically."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pré-visualizar a repetição inclui apenas os ficheiros com falha; nada começa automaticamente."
+          }
+        }
+      }
+    },
     "Previous day": {
       "extractionState": "manual",
       "localizations": {
@@ -22304,6 +24429,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cópias de ficheiros protegidos"
+          }
+        }
+      }
+    },
+    "Proxy address": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proxy address"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Endereço do proxy"
           }
         }
       }
@@ -22679,6 +24821,23 @@
         }
       }
     },
+    "Quota unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quota unavailable"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quota indisponível"
+          }
+        }
+      }
+    },
     "Rain": {
       "extractionState": "manual",
       "localizations": {
@@ -22848,6 +25007,57 @@
         }
       }
     },
+    "Read locally from CLIProxyAPI, Claude Code, Codex, T3 Code logs, and Droppy storage on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read locally from CLIProxyAPI, Claude Code, Codex, T3 Code logs, and Droppy storage on this Mac."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lido localmente a partir do CLIProxyAPI, registos do Claude Code, Codex, T3 Code e do armazenamento do Droppy neste Mac."
+          }
+        }
+      }
+    },
+    "Read locally from Claude Code, Codex, T3 Code logs, and Droppy storage on this Mac. Nothing leaves your device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read locally from Claude Code, Codex, T3 Code logs, and Droppy storage on this Mac. Nothing leaves your device."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lido localmente a partir dos registos do Claude Code, Codex, T3 Code e do armazenamento do Droppy neste Mac. Nada sai do dispositivo."
+          }
+        }
+      }
+    },
+    "Reading account limits from CLIProxyAPI…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading account limits from CLIProxyAPI…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A ler os limites das contas do CLIProxyAPI…"
+          }
+        }
+      }
+    },
     "Reading devices…": {
       "extractionState": "manual",
       "localizations": {
@@ -22965,6 +25175,23 @@
         }
       }
     },
+    "Ready to save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready to save"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prontos para guardar"
+          }
+        }
+      }
+    },
     "Receipt copied": {
       "extractionState": "manual",
       "localizations": {
@@ -22995,6 +25222,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Falha ao exportar recibo"
+          }
+        }
+      }
+    },
+    "Receipt for %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receipt for %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recibo de %@"
           }
         }
       }
@@ -23584,6 +25828,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Atualizar níveis de bateria"
+          }
+        }
+      }
+    },
+    "Refresh usage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh usage"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar utilização"
           }
         }
       }
@@ -24327,6 +26588,23 @@
         }
       }
     },
+    "Replaced now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replaced now"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Substituído agora"
+          }
+        }
+      }
+    },
     "Replay": {
       "extractionState": "manual",
       "localizations": {
@@ -24425,6 +26703,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Repor as preferências desta janela?"
+          }
+        }
+      }
+    },
+    "Resets in %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resets in %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reinicia em %@"
           }
         }
       }
@@ -24565,6 +26860,23 @@
         }
       }
     },
+    "Retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tentar novamente"
+          }
+        }
+      }
+    },
     "Retry failed preview": {
       "localizations": {
         "en": {
@@ -24645,6 +26957,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mostrar no Finder"
+          }
+        }
+      }
+    },
+    "Reveal opens only the saved output files in Finder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reveal opens only the saved output files in Finder."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar abre apenas os ficheiros de saída guardados no Finder."
           }
         }
       }
@@ -24846,6 +27175,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rever restante guardado"
+          }
+        }
+      }
+    },
+    "Review the exact output names before anything is written.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review the exact output names before anything is written."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reveja os nomes exatos dos ficheiros de saída antes de escrever qualquer coisa."
           }
         }
       }
@@ -25585,6 +27931,23 @@
         }
       }
     },
+    "Saved files": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved files"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficheiros guardados"
+          }
+        }
+      }
+    },
     "Saved outputs are no longer on disk.": {
       "localizations": {
         "en": {
@@ -26067,6 +28430,23 @@
         }
       }
     },
+    "Search stays in memory. Files are checked only when you choose Reveal, retry, remaining files, or Check files now.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search stays in memory. Files are checked only when you choose Reveal, retry, remaining files, or Check files now."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A pesquisa permanece em memória. Os ficheiros só são verificados quando escolhe Revelar, repetir, ficheiros restantes ou Verificar ficheiros agora."
+          }
+        }
+      }
+    },
     "See and change what Droppy can access.": {
       "extractionState": "manual",
       "localizations": {
@@ -26080,6 +28460,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ver e alterar aquilo a que o Droppy pode aceder."
+          }
+        }
+      }
+    },
+    "See remaining quotas for all your accounts here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See remaining quotas for all your accounts here."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vê aqui as quotas restantes de todas as tuas contas."
           }
         }
       }
@@ -26182,6 +28579,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Selecionar saída para o Basket"
+          }
+        }
+      }
+    },
+    "Selected file": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected file"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficheiro selecionado"
           }
         }
       }
@@ -26335,6 +28749,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Token de sessão"
+          }
+        }
+      }
+    },
+    "Sessions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessions"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessões"
           }
         }
       }
@@ -26671,6 +29102,23 @@
         }
       }
     },
+    "Shipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shipped"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entregue"
+          }
+        }
+      }
+    },
     "Short break": {
       "extractionState": "manual",
       "localizations": {
@@ -26959,6 +29407,23 @@
         }
       }
     },
+    "Show all (%lld)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all (%lld)"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar tudo (%lld)"
+          }
+        }
+      }
+    },
     "Show all batches": {
       "extractionState": "manual",
       "localizations": {
@@ -26972,6 +29437,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mostrar todos os lotes"
+          }
+        }
+      }
+    },
+    "Show all droplets": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all droplets"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar todos os droplets"
           }
         }
       }
@@ -27006,6 +29488,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mostrar todas as notas"
+          }
+        }
+      }
+    },
+    "Show fewer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show fewer"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar menos"
           }
         }
       }
@@ -27499,6 +29998,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ignorado"
+          }
+        }
+      }
+    },
+    "Skipped files": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skipped files"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficheiros ignorados"
           }
         }
       }
@@ -28060,6 +30576,23 @@
         }
       }
     },
+    "Stages only failed files for a new explicit preview.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stages only failed files for a new explicit preview."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prepara apenas os ficheiros com falha para uma nova pré-visualização explícita."
+          }
+        }
+      }
+    },
     "Star (S)": {
       "extractionState": "manual",
       "localizations": {
@@ -28345,6 +30878,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inicia o %@ no Terminal nessa pasta, com a nota (corpo, lista de verificação e links) como tarefa. A nota segue a sessão."
+          }
+        }
+      }
+    },
+    "Starts only the files shown as ready in this preview.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts only the files shown as ready in this preview."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia apenas os ficheiros mostrados como prontos nesta pré-visualização."
           }
         }
       }
@@ -28738,6 +31288,23 @@
         }
       }
     },
+    "Stored only in this Mac’s Keychain (local.febose.droppy.cliproxy).": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stored only in this Mac’s Keychain (local.febose.droppy.cliproxy)."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardada apenas no Porta-chaves deste Mac (local.febose.droppy.cliproxy)."
+          }
+        }
+      }
+    },
     "Strong": {
       "extractionState": "manual",
       "localizations": {
@@ -29005,6 +31572,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "A sincronização usa a Apple Account configurada no macOS. Esta conta local não inicia sessão no Droppy nem sincroniza o perfil."
+          }
+        }
+      }
+    },
+    "Syncing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Syncing"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A sincronizar"
           }
         }
       }
@@ -29890,6 +32474,57 @@
         }
       }
     },
+    "The explicit check could not find this recorded file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The explicit check could not find this recorded file."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A verificação explícita não encontrou este ficheiro registado."
+          }
+        }
+      }
+    },
+    "The explicit check could not verify this recorded file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The explicit check could not verify this recorded file."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A verificação explícita não conseguiu verificar este ficheiro registado."
+          }
+        }
+      }
+    },
+    "The explicit check found a different file at the recorded location.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The explicit check found a different file at the recorded location."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A verificação explícita encontrou um ficheiro diferente na localização registada."
+          }
+        }
+      }
+    },
     "The file couldn’t be read.": {
       "extractionState": "manual",
       "localizations": {
@@ -30107,6 +32742,23 @@
         }
       }
     },
+    "The recorded file identity was verified by the explicit check.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The recorded file identity was verified by the explicit check."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A identidade do ficheiro registado foi verificada pela verificação explícita."
+          }
+        }
+      }
+    },
     "The recovery journal couldn’t be retired. Check Recent before trying again.": {
       "localizations": {
         "en": {
@@ -30237,6 +32889,23 @@
         }
       }
     },
+    "The saved history can't be decrypted with the Keychain key available now. Nothing was overwritten.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved history can't be decrypted with the Keychain key available now. Nothing was overwritten."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O histórico guardado não pode ser desencriptado com a chave do Keychain disponível agora. Nada foi substituído."
+          }
+        }
+      }
+    },
     "The saved remainder belongs to a different job.": {
       "extractionState": "manual",
       "localizations": {
@@ -30318,6 +32987,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Não foi possível capturar o ecrã."
+          }
+        }
+      }
+    },
+    "The selected file is summarized first; the export still contains the whole receipt.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected file is summarized first; the export still contains the whole receipt."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O ficheiro selecionado é resumido primeiro; a exportação continua a conter o recibo completo."
           }
         }
       }
@@ -31130,6 +33816,23 @@
         }
       }
     },
+    "This row has no file verification to perform.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This row has no file verification to perform."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta linha não tem verificação de ficheiro a realizar."
+          }
+        }
+      }
+    },
     "This uses Apple's AirDrop sharing service, not the LocalSend peer protocol. Nothing is sent by this pane itself.": {
       "extractionState": "manual",
       "localizations": {
@@ -31245,6 +33948,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hora de uma pausa."
+          }
+        }
+      }
+    },
+    "Time range": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time range"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intervalo de tempo"
           }
         }
       }
@@ -31485,6 +34205,40 @@
         }
       }
     },
+    "Tokens": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tokens"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tokens"
+          }
+        }
+      }
+    },
+    "Tokens, agent laps, and local activity on this Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tokens, agent laps, and local activity on this Mac"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tokens, voltas de agentes e atividade local neste Mac"
+          }
+        }
+      }
+    },
     "Tomorrow": {
       "extractionState": "manual",
       "localizations": {
@@ -31600,6 +34354,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Superior direito"
+          }
+        }
+      }
+    },
+    "Total tokens": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total tokens"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total de tokens"
           }
         }
       }
@@ -31922,6 +34693,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tentar novamente"
+          }
+        }
+      }
+    },
+    "Try a different word, or clear the search.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try a different word, or clear the search."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tente outra palavra ou limpe a pesquisa."
           }
         }
       }
@@ -32620,6 +35408,23 @@
         }
       }
     },
+    "Unrecorded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unrecorded"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não registado"
+          }
+        }
+      }
+    },
     "Unstar (S)": {
       "extractionState": "manual",
       "localizations": {
@@ -32666,6 +35471,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Até %@"
+          }
+        }
+      }
+    },
+    "Unverifiable now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unverifiable now"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossível de verificar agora"
           }
         }
       }
@@ -32816,6 +35638,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Utilização"
+          }
+        }
+      }
+    },
+    "Usage & Limits": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage & Limits"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilização e limites"
+          }
+        }
+      }
+    },
+    "Usage report copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage report copied"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relatório de utilização copiado"
           }
         }
       }
@@ -33068,6 +35924,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vault aberto: %@."
+          }
+        }
+      }
+    },
+    "Verified now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verified now"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificado agora"
           }
         }
       }
@@ -34087,6 +36960,23 @@
         }
       }
     },
+    "Will be renamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Will be renamed"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Serão renomeados"
+          }
+        }
+      }
+    },
     "Window": {
       "extractionState": "manual",
       "localizations": {
@@ -34218,6 +37108,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "A processar os ficheiros…"
+          }
+        }
+      }
+    },
+    "Write a note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write a note"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escrever uma nota"
           }
         }
       }
@@ -35034,6 +37941,23 @@
         }
       }
     },
+    "in %@ · cache %@ · out %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "in %@ · cache %@ · out %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ent %@ · cache %@ · saída %@"
+          }
+        }
+      }
+    },
     "instant appear shake sensitivity auto-hide sync shelf multi-basket keyboard shortcuts": {
       "extractionState": "manual",
       "localizations": {
@@ -35442,6 +38366,40 @@
         }
       }
     },
+    "usage limits quota cliproxy tokens claude codex t3 sessions laps leverage commits stats clips notes recipes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "usage limits quota cliproxy tokens claude codex t3 sessions laps leverage commits stats clips notes recipes"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "utilizacao limites quota cliproxy tokens claude codex t3 sessoes voltas alavancagem commits estatisticas clips notas receitas"
+          }
+        }
+      }
+    },
+    "usage tokens claude codex t3 sessions laps leverage commits stats clips notes recipes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "usage tokens claude codex t3 sessions laps leverage commits stats clips notes recipes"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "utilizacao tokens claude codex t3 sessoes voltas alavancagem commits estatisticas clips notas receitas"
+          }
+        }
+      }
+    },
     "using %@": {
       "extractionState": "manual",
       "localizations": {
@@ -35671,2709 +38629,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "⌘Z"
-          }
-        }
-      }
-    },
-    "%@ · %lld×%lld": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · %lld×%lld"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · %lld×%lld"
-          }
-        }
-      }
-    },
-    "%lld matches": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld matches"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld correspondências"
-          }
-        }
-      }
-    },
-    "%lld of %lld matches shown": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld of %lld matches shown"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld de %lld correspondências apresentadas"
-          }
-        }
-      }
-    },
-    "1 match": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 match"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 correspondência"
-          }
-        }
-      }
-    },
-    "Batch actions": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Batch actions"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ações do lote"
-          }
-        }
-      }
-    },
-    "Exact export contents": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exact export contents"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conteúdo exato da exportação"
-          }
-        }
-      }
-    },
-    "Files have not been re-checked. The archived outcome is not proof that they still exist.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Files have not been re-checked. The archived outcome is not proof that they still exist."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os ficheiros não foram verificados novamente. O resultado arquivado não prova que ainda existem."
-          }
-        }
-      }
-    },
-    "Focused receipt row %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Focused receipt row %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Linha %@ do recibo em foco"
-          }
-        }
-      }
-    },
-    "Focused row": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Focused row"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Linha em foco"
-          }
-        }
-      }
-    },
-    "Full receipt": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Full receipt"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recibo completo"
-          }
-        }
-      }
-    },
-    "Missing now": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Missing now"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Em falta agora"
-          }
-        }
-      }
-    },
-    "More matches are hidden": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "More matches are hidden"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mais correspondências estão ocultas"
-          }
-        }
-      }
-    },
-    "Not applicable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not applicable"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não aplicável"
-          }
-        }
-      }
-    },
-    "Not checked": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not checked"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não verificado"
-          }
-        }
-      }
-    },
-    "Not in part": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not in part"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não pertence à parte"
-          }
-        }
-      }
-    },
-    "Open the receipt with this file row focused": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open the receipt with this file row focused"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abrir o recibo com a linha deste ficheiro em foco"
-          }
-        }
-      }
-    },
-    "Opens the receipt with this file row focused.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opens the receipt with this file row focused."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre o recibo com a linha deste ficheiro em foco."
-          }
-        }
-      }
-    },
-    "Receipt for %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Receipt for %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recibo de %@"
-          }
-        }
-      }
-    },
-    "Replaced now": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Replaced now"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Substituído agora"
-          }
-        }
-      }
-    },
-    "Search stays in memory. Files are checked only when you choose Reveal, retry, remaining files, or Check files now.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search stays in memory. Files are checked only when you choose Reveal, retry, remaining files, or Check files now."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A pesquisa permanece em memória. Os ficheiros só são verificados quando escolhe Revelar, repetir, ficheiros restantes ou Verificar ficheiros agora."
-          }
-        }
-      }
-    },
-    "Selected file": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Selected file"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ficheiro selecionado"
-          }
-        }
-      }
-    },
-    "The explicit check could not find this recorded file.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The explicit check could not find this recorded file."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A verificação explícita não encontrou este ficheiro registado."
-          }
-        }
-      }
-    },
-    "The explicit check could not verify this recorded file.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The explicit check could not verify this recorded file."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A verificação explícita não conseguiu verificar este ficheiro registado."
-          }
-        }
-      }
-    },
-    "The explicit check found a different file at the recorded location.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The explicit check found a different file at the recorded location."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A verificação explícita encontrou um ficheiro diferente na localização registada."
-          }
-        }
-      }
-    },
-    "The recorded file identity was verified by the explicit check.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The recorded file identity was verified by the explicit check."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A identidade do ficheiro registado foi verificada pela verificação explícita."
-          }
-        }
-      }
-    },
-    "The selected file is summarized first; the export still contains the whole receipt.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The selected file is summarized first; the export still contains the whole receipt."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O ficheiro selecionado é resumido primeiro; a exportação continua a conter o recibo completo."
-          }
-        }
-      }
-    },
-    "This row has no file verification to perform.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This row has no file verification to perform."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esta linha não tem verificação de ficheiro a realizar."
-          }
-        }
-      }
-    },
-    "Unrecorded": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unrecorded"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não registado"
-          }
-        }
-      }
-    },
-    "Unverifiable now": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unverifiable now"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Impossível de verificar agora"
-          }
-        }
-      }
-    },
-    "Verified now": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verified now"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verificado agora"
-          }
-        }
-      }
-    },
-    "%lld ready to save": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld ready to save"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld prontos para guardar"
-          }
-        }
-      }
-    },
-    "%lld files are ready to save": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld files are ready to save"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld ficheiros estão prontos para guardar"
-          }
-        }
-      }
-    },
-    "Destination": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Destination"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Destino"
-          }
-        }
-      }
-    },
-    "No destination selected": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No destination selected"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nenhum destino selecionado"
-          }
-        }
-      }
-    },
-    "Choose a destination before running this recipe.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a destination before running this recipe."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escolha um destino antes de executar esta receita."
-          }
-        }
-      }
-    },
-    "Review the exact output names before anything is written.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Review the exact output names before anything is written."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reveja os nomes exatos dos ficheiros de saída antes de escrever qualquer coisa."
-          }
-        }
-      }
-    },
-    "%lld renamed · %lld skipped": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld renamed · %lld skipped"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld renomeados · %lld ignorados"
-          }
-        }
-      }
-    },
-    "Collapse details": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Collapse details"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ocultar detalhes"
-          }
-        }
-      }
-    },
-    "Expand details": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Expand details"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostrar detalhes"
-          }
-        }
-      }
-    },
-    "Ready to save": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ready to save"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prontos para guardar"
-          }
-        }
-      }
-    },
-    "Will be renamed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Will be renamed"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Serão renomeados"
-          }
-        }
-      }
-    },
-    "Skipped files": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skipped files"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ficheiros ignorados"
-          }
-        }
-      }
-    },
-    "Saved files": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saved files"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ficheiros guardados"
-          }
-        }
-      }
-    },
-    "Failed files": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Failed files"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ficheiros com falha"
-          }
-        }
-      }
-    },
-    "Needs review": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Needs review"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Requer revisão"
-          }
-        }
-      }
-    },
-    "Previewing retry includes only the failed files; nothing starts automatically.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Previewing retry includes only the failed files; nothing starts automatically."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pré-visualizar a repetição inclui apenas os ficheiros com falha; nada começa automaticamente."
-          }
-        }
-      }
-    },
-    "Reveal opens only the saved output files in Finder.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reveal opens only the saved output files in Finder."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostrar abre apenas os ficheiros de saída guardados no Finder."
-          }
-        }
-      }
-    },
-    "Opens the receipt for this batch.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opens the receipt for this batch."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre o recibo deste lote."
-          }
-        }
-      }
-    },
-    "Stages only failed files for a new explicit preview.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stages only failed files for a new explicit preview."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prepara apenas os ficheiros com falha para uma nova pré-visualização explícita."
-          }
-        }
-      }
-    },
-    "Opens only successfully saved output files in Finder.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opens only successfully saved output files in Finder."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre apenas os ficheiros de saída guardados com êxito no Finder."
-          }
-        }
-      }
-    },
-    "Starts only the files shown as ready in this preview.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Starts only the files shown as ready in this preview."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inicia apenas os ficheiros mostrados como prontos nesta pré-visualização."
-          }
-        }
-      }
-    },
-    "%@ + %lld more": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ + %lld more"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ + %lld mais"
-          }
-        }
-      }
-    },
-    "%lld files · multiple folders": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld files · multiple folders"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld ficheiros · várias pastas"
-          }
-        }
-      }
-    },
-    "%@ · verified original": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · verified original"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · original verificado"
-          }
-        }
-      }
-    },
-    "%@ · original unavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · original unavailable"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · original indisponível"
-          }
-        }
-      }
-    },
-    "%@ · recorded original": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · recorded original"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · original registado"
-          }
-        }
-      }
-    },
-    "%@ · legacy path record": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · legacy path record"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · registo antigo por caminho"
-          }
-        }
-      }
-    },
-    "%@ · legacy path unavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · legacy path unavailable"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · caminho antigo indisponível"
-          }
-        }
-      }
-    },
-    "Cached copy · not the live original": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cached copy · not the live original"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cópia em cache · não é o original ativo"
-          }
-        }
-      }
-    },
-    "Cached copy": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cached copy"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cópia em cache"
-          }
-        }
-      }
-    },
-    "Multiple folders": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Multiple folders"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Várias pastas"
-          }
-        }
-      }
-    },
-    "Locate…": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Locate…"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Localizar…"
-          }
-        }
-      }
-    },
-    "More options for %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "More options for %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mais opções para %@"
-          }
-        }
-      }
-    },
-    "Opens a file picker and adds the selected files to Clips.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opens a file picker and adds the selected files to Clips."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre um seletor de ficheiros e adiciona os ficheiros selecionados aos Clips."
-          }
-        }
-      }
-    },
-    "Choose the moved original file explicitly.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose the moved original file explicitly."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escolhe explicitamente o ficheiro original movido."
-          }
-        }
-      }
-    },
-    "%@ tok": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ tok"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ tok"
-          }
-        }
-      }
-    },
-    "%lld batches · %lld files processed · %lld tracked folders": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld batches · %lld files processed · %lld tracked folders"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld lotes · %lld ficheiros processados · %lld pastas monitorizadas"
-          }
-        }
-      }
-    },
-    "%lld commits": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld commits"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld commits"
-          }
-        }
-      }
-    },
-    "%lld hidden folder(s) excluded from totals.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld hidden folder(s) excluded from totals."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld pasta(s) oculta(s) excluída(s) dos totais."
-          }
-        }
-      }
-    },
-    "%lld in window · %lld open · %lld important": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld in window · %lld open · %lld important"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld no período · %lld abertas · %lld importantes"
-          }
-        }
-      }
-    },
-    "%lld in window · %lld pinned · %lld images · %lld files": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld in window · %lld pinned · %lld images · %lld files"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld no período · %lld fixados · %lld imagens · %lld ficheiros"
-          }
-        }
-      }
-    },
-    "%lld sessions": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld sessions"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld sessões"
-          }
-        }
-      }
-    },
-    "%lld step-ins": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld step-ins"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld intervenções"
-          }
-        }
-      }
-    },
-    "1 session": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 session"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 sessão"
-          }
-        }
-      }
-    },
-    "30 days": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "30 days"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "30 dias"
-          }
-        }
-      }
-    },
-    "7 days": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "7 days"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "7 dias"
-          }
-        }
-      }
-    },
-    "All time": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All time"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todo o período"
-          }
-        }
-      }
-    },
-    "By agent": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "By agent"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Por agente"
-          }
-        }
-      }
-    },
-    "By model": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "By model"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Por modelo"
-          }
-        }
-      }
-    },
-    "By project": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "By project"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Por projeto"
-          }
-        }
-      }
-    },
-    "Copy a Markdown summary without local file paths": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy a Markdown summary without local file paths"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copia um resumo em Markdown sem caminhos locais de ficheiros"
-          }
-        }
-      }
-    },
-    "Copy report": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy report"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copiar relatório"
-          }
-        }
-      }
-    },
-    "Drop Recipes & folders": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Drop Recipes & folders"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Receitas e pastas"
-          }
-        }
-      }
-    },
-    "Droppy workspace": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Droppy workspace"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Área de trabalho Droppy"
-          }
-        }
-      }
-    },
-    "Folder names only; full paths stay off exports.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Folder names only; full paths stay off exports."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apenas nomes de pastas; os caminhos completos ficam fora das exportações."
-          }
-        }
-      }
-    },
-    "In %@ · Cache %@ · Out %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In %@ · Cache %@ · Out %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ent %@ · Cache %@ · Saída %@"
-          }
-        }
-      }
-    },
-    "Leverage %.1f×": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leverage %.1f×"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alavancagem %.1f×"
-          }
-        }
-      }
-    },
-    "Local items saved on this Mac.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Local items saved on this Mac."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Itens locais guardados neste Mac."
-          }
-        }
-      }
-    },
-    "Manage": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manage"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gerir"
-          }
-        }
-      }
-    },
-    "Measured only on hooked sessions": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Measured only on hooked sessions"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Medido apenas em sessões ligadas por hook"
-          }
-        }
-      }
-    },
-    "No agent activity in this window.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No agent activity in this window."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sem atividade de agentes neste período."
-          }
-        }
-      }
-    },
-    "No model token logs in this window.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No model token logs in this window."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sem registos de tokens de modelos neste período."
-          }
-        }
-      }
-    },
-    "No project activity in this window.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No project activity in this window."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sem atividade de projetos neste período."
-          }
-        }
-      }
-    },
-    "Open all Usage…": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open all Usage…"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abrir toda a Utilização…"
-          }
-        }
-      }
-    },
-    "Overview": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Overview"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resumo"
-          }
-        }
-      }
-    },
-    "Read locally from Claude Code, Codex, T3 Code logs, and Droppy storage on this Mac. Nothing leaves your device.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Read locally from Claude Code, Codex, T3 Code logs, and Droppy storage on this Mac. Nothing leaves your device."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lido localmente a partir dos registos do Claude Code, Codex, T3 Code e do armazenamento do Droppy neste Mac. Nada sai do dispositivo."
-          }
-        }
-      }
-    },
-    "Refresh usage": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Refresh usage"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Atualizar utilização"
-          }
-        }
-      }
-    },
-    "Shipped": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shipped"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entregue"
-          }
-        }
-      }
-    },
-    "Show all (%lld)": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show all (%lld)"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostrar tudo (%lld)"
-          }
-        }
-      }
-    },
-    "Show fewer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show fewer"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostrar menos"
-          }
-        }
-      }
-    },
-    "Time range": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Time range"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Intervalo de tempo"
-          }
-        }
-      }
-    },
-    "Tokens, agent laps, and local activity on this Mac": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tokens, agent laps, and local activity on this Mac"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tokens, voltas de agentes e atividade local neste Mac"
-          }
-        }
-      }
-    },
-    "Total tokens": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Total tokens"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Total de tokens"
-          }
-        }
-      }
-    },
-    "Usage report copied": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usage report copied"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Relatório de utilização copiado"
-          }
-        }
-      }
-    },
-    "in %@ · cache %@ · out %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "in %@ · cache %@ · out %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ent %@ · cache %@ · saída %@"
-          }
-        }
-      }
-    },
-    "usage tokens claude codex t3 sessions laps leverage commits stats clips notes recipes": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "usage tokens claude codex t3 sessions laps leverage commits stats clips notes recipes"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "utilizacao tokens claude codex t3 sessoes voltas alavancagem commits estatisticas clips notas receitas"
-          }
-        }
-      }
-    },
-    "%lld%% left": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld%% left"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld%% restante"
-          }
-        }
-      }
-    },
-    "Account limits": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Account limits"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Limites das contas"
-          }
-        }
-      }
-    },
-    "Account limits, tokens, and local activity on this Mac": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Account limits, tokens, and local activity on this Mac"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Limites das contas, tokens e atividade local neste Mac"
-          }
-        }
-      }
-    },
-    "CLIProxyAPI rejected the management key (HTTP 401/403).": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "CLIProxyAPI rejected the management key (HTTP 401/403)."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O CLIProxyAPI rejeitou a chave de gestão (HTTP 401/403)."
-          }
-        }
-      }
-    },
-    "CLIProxyAPI returned an unexpected response.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "CLIProxyAPI returned an unexpected response."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O CLIProxyAPI devolveu uma resposta inesperada."
-          }
-        }
-      }
-    },
-    "Connect CLIProxyAPI to see remaining quotas for all your accounts.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connect CLIProxyAPI to see remaining quotas for all your accounts."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Liga o CLIProxyAPI para veres as quotas restantes de todas as tuas contas."
-          }
-        }
-      }
-    },
-    "Connected to CLIProxyAPI": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connected to CLIProxyAPI"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ligado ao CLIProxyAPI"
-          }
-        }
-      }
-    },
-    "Connected to CLIProxyAPI, but no accounts are configured there yet.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connected to CLIProxyAPI, but no accounts are configured there yet."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ligado ao CLIProxyAPI, mas ainda não há contas configuradas lá."
-          }
-        }
-      }
-    },
-    "Connected · %lld account(s)": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connected · %lld account(s)"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ligado · %lld conta(s)"
-          }
-        }
-      }
-    },
-    "Cooling down": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cooling down"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Em pausa"
-          }
-        }
-      }
-    },
-    "Couldn’t reach CLIProxyAPI (%@).": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn’t reach CLIProxyAPI (%@)."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não foi possível contactar o CLIProxyAPI (%@)."
-          }
-        }
-      }
-    },
-    "Default CLIProxyAPI address on this Mac.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Default CLIProxyAPI address on this Mac."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Endereço predefinido do CLIProxyAPI neste Mac."
-          }
-        }
-      }
-    },
-    "Disabled": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Disabled"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desativada"
-          }
-        }
-      }
-    },
-    "Enter a valid http:// or https:// address for CLIProxyAPI.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter a valid http:// or https:// address for CLIProxyAPI."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Introduz um endereço http:// ou https:// válido para o CLIProxyAPI."
-          }
-        }
-      }
-    },
-    "Enter your CLIProxyAPI management key to connect.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter your CLIProxyAPI management key to connect."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Introduz a tua chave de gestão do CLIProxyAPI para ligar."
-          }
-        }
-      }
-    },
-    "Key saved in Keychain. Tap Refresh to load account limits.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Key saved in Keychain. Tap Refresh to load account limits."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chave guardada no Porta-chaves. Clica em Atualizar para carregar os limites das contas."
-          }
-        }
-      }
-    },
-    "Live quotas from your local CLIProxyAPI accounts.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live quotas from your local CLIProxyAPI accounts."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quotas em tempo real das tuas contas locais do CLIProxyAPI."
-          }
-        }
-      }
-    },
-    "Management key": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Management key"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chave de gestão"
-          }
-        }
-      }
-    },
-    "Quota unavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quota unavailable"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quota indisponível"
-          }
-        }
-      }
-    },
-    "No quota windows reported for this account.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No quota windows reported for this account."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sem janelas de quota comunicadas para esta conta."
-          }
-        }
-      }
-    },
-    "Paste management key": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paste management key"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Colar chave de gestão"
-          }
-        }
-      }
-    },
-    "Proxy address": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Proxy address"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Endereço do proxy"
-          }
-        }
-      }
-    },
-    "Read locally from CLIProxyAPI, Claude Code, Codex, T3 Code logs, and Droppy storage on this Mac.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Read locally from CLIProxyAPI, Claude Code, Codex, T3 Code logs, and Droppy storage on this Mac."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lido localmente a partir do CLIProxyAPI, registos do Claude Code, Codex, T3 Code e do armazenamento do Droppy neste Mac."
-          }
-        }
-      }
-    },
-    "Reading account limits from CLIProxyAPI…": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reading account limits from CLIProxyAPI…"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A ler os limites das contas do CLIProxyAPI…"
-          }
-        }
-      }
-    },
-    "Resets in %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resets in %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reinicia em %@"
-          }
-        }
-      }
-    },
-    "Stored only in this Mac’s Keychain (local.febose.droppy.cliproxy).": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stored only in this Mac’s Keychain (local.febose.droppy.cliproxy)."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guardada apenas no Porta-chaves deste Mac (local.febose.droppy.cliproxy)."
-          }
-        }
-      }
-    },
-    "usage limits quota cliproxy tokens claude codex t3 sessions laps leverage commits stats clips notes recipes": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "usage limits quota cliproxy tokens claude codex t3 sessions laps leverage commits stats clips notes recipes"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "utilizacao limites quota cliproxy tokens claude codex t3 sessoes voltas alavancagem commits estatisticas clips notas receitas"
-          }
-        }
-      }
-    },
-    "%lld accounts": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld accounts"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld contas"
-          }
-        }
-      }
-    },
-    "%lld sess": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld sess"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld sess"
-          }
-        }
-      }
-    },
-    "%lld%% low": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld%% low"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld%% baixo"
-          }
-        }
-      }
-    },
-    "%lldm": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lldm"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lldm"
-          }
-        }
-      }
-    },
-    "1d": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1d"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1d"
-          }
-        }
-      }
-    },
-    "30d": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "30d"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "30d"
-          }
-        }
-      }
-    },
-    "7d": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "7d"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "7d"
-          }
-        }
-      }
-    },
-    "Connect CLIProxyAPI": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connect CLIProxyAPI"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ligar CLIProxyAPI"
-          }
-        }
-      }
-    },
-    "Connect…": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connect…"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ligar…"
-          }
-        }
-      }
-    },
-    "Local": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Local"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Local"
-          }
-        }
-      }
-    },
-    "Local usage": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Local usage"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Utilização local"
-          }
-        }
-      }
-    },
-    "Open Usage in Settings": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Usage in Settings"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abrir Utilização nas Definições"
-          }
-        }
-      }
-    },
-    "See remaining quotas for all your accounts here.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "See remaining quotas for all your accounts here."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vê aqui as quotas restantes de todas as tuas contas."
-          }
-        }
-      }
-    },
-    "Sessions": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sessions"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sessões"
-          }
-        }
-      }
-    },
-    "Syncing": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syncing"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A sincronizar"
-          }
-        }
-      }
-    },
-    "Tokens": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tokens"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tokens"
-          }
-        }
-      }
-    },
-    "Usage & Limits": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usage & Limits"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Utilização e limites"
-          }
-        }
-      }
-    },
-    "5h limit": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "5h limit"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Limite 5h"
-          }
-        }
-      }
-    },
-    "7d limit": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "7d limit"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Limite 7d"
-          }
-        }
-      }
-    },
-    "Cooldown": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cooldown"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Em pausa"
-          }
-        }
-      }
-    },
-    "Calendar access is off": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Calendar access is off"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Acesso ao Calendário desativado"
-          }
-        }
-      }
-    },
-    "Droppy can't read your timetable or Calendar events. Turn access on, then retry.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Droppy can't read your timetable or Calendar events. Turn access on, then retry."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Droppy não consegue ler o teu horário nem os eventos do Calendário. Ativa o acesso e tenta novamente."
-          }
-        }
-      }
-    },
-    "Open Permissions": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Permissions"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abrir Permissões"
-          }
-        }
-      }
-    },
-    "Retry": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retry"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tentar novamente"
-          }
-        }
-      }
-    },
-    "Loading schedule…": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Loading schedule…"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A carregar o horário…"
-          }
-        }
-      }
-    },
-    "Error": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Error"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erro"
           }
         }
       }

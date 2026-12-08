@@ -263,10 +263,16 @@ struct IslandAgentsView: View {
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 if rows.isEmpty && hub.pending.isEmpty {
-                    AgentsEmptyState { withAnimation(quickMotion) { showsLaunch = true } }
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 280)
-                        .transition(.opacity)
+                    if monitor.hasCompletedInitialScan {
+                        AgentsEmptyState { withAnimation(quickMotion) { showsLaunch = true } }
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 280)
+                            .transition(.opacity)
+                    } else {
+                        QuietLoadingState(title: L10n.s("Looking for agents…"))
+                            .frame(height: 280)
+                            .transition(.opacity)
+                    }
                 }
                 ForEach(items) { item in
                     switch item {

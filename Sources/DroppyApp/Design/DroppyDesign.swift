@@ -574,6 +574,24 @@ struct EmptyState: View {
     }
 }
 
+/// A restrained loading state for fixed-height island panels: visible enough
+/// that the page is never blank, quiet enough not to compete with the content.
+struct QuietLoadingState: View {
+    let title: String
+
+    var body: some View {
+        HStack(spacing: DroppyUI.Space.sm) {
+            ProgressView().controlSize(.small)
+            Text(title)
+                .font(DroppyUI.font(11))
+                .foregroundStyle(DroppyUI.textSecondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(title)
+    }
+}
+
 // MARK: - Shared player bits
 
 struct PlayerProgressBar: View {

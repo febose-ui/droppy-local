@@ -251,10 +251,23 @@ struct DropletStorePane: View {
                 .frame(height: 0)
 
                 hero
-                LazyVStack(spacing: 0) {
-                    ForEach(visible) { DropletRow(item: $0) { selectedDetail = $0 } }
+                if visible.isEmpty {
+                    SettingsEmptyResults(
+                        title: L10n.s("No droplets found"),
+                        subtitle: L10n.s("Nothing matches this search and filter."),
+                        actionTitle: L10n.s("Show all droplets"),
+                        action: {
+                            model.storeQuery = ""
+                            model.storeFilter = .all
+                        }
+                    )
+                    .padding(.top, 14)
+                } else {
+                    LazyVStack(spacing: 0) {
+                        ForEach(visible) { DropletRow(item: $0) { selectedDetail = $0 } }
+                    }
+                    .padding(.top, 14)
                 }
-                .padding(.top, 14)
 
             }
             .frame(maxWidth: 903)

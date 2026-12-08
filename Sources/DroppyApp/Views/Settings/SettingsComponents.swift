@@ -156,6 +156,41 @@ struct SComingLaterNotice: View {
     }
 }
 
+/// A compact empty-results card for searchable Settings pages. Static
+/// preference panes do not need artificial load/error machinery, but a search
+/// that filters everything away still explains itself and offers the way back.
+struct SettingsEmptyResults: View {
+    let title: String
+    let subtitle: String
+    let actionTitle: String
+    let action: () -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(SettingsMetrics.tertiary)
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+            Text(subtitle)
+                .font(.system(size: 11))
+                .foregroundStyle(SettingsMetrics.secondary)
+                .multilineTextAlignment(.center)
+            Button(actionTitle, action: action)
+                .buttonStyle(.plain)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Color(hex: "#5B8DF6"))
+                .padding(.horizontal, 12)
+                .frame(height: 24)
+                .background(Color(hex: "#5B8DF6").opacity(0.14), in: Capsule())
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 28)
+        .padding(.horizontal, 20)
+        .background(SettingsMetrics.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
 // MARK: - Rows
 
 struct SInfo: View {

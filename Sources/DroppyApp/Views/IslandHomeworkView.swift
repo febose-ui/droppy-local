@@ -56,17 +56,48 @@ struct IslandHomeworkView: View {
                     }
                 },
                 card: {
-                    VStack(spacing: 8) {
-                        composer
-                        list(
-                            pending: HomeworkBoard.visiblePending(pending, tonightOnly: showTonight, now: now),
-                            done: done, now: now, totalPendingCount: pending.count, tonightOnly: showTonight
-                        )
+                    let loadState = ScheduleLoadState(accessDenied: calendar.accessDenied,
+                                                      isLoading: calendar.isLoading,
+                                                      hasLoadedRange: calendar.loadedRange != nil)
+                    if loadState == .ready {
+                        VStack(spacing: 8) {
+                            composer
+                            list(
+                                pending: HomeworkBoard.visiblePending(pending, tonightOnly: showTonight, now: now),
+                                done: done, now: now, totalPendingCount: pending.count, tonightOnly: showTonight
+                            )
+                        }
+                    } else {
+                        homeworkStateCard(loadState)
                     }
                 }
             )
         }
         .task { await revision.refresh() }
+    }
+
+    @ViewBuilder
+    private func homeworkStateCard(_ state: ScheduleLoadState) -> some View {
+        switch state {
+        case .loading:
+            QuietLoadingState(title: L10n.s("Loading homework…"))
+        case .permissionDenied:
+            EmptyState(
+                icon: "calendar.badge.exclamationmark",
+                title: L10n.s("Calendar access is off"),
+                subtitle: L10n.s("Homework and deadlines can't be read until Calendar access is on."),
+                actionTitle: L10n.s("Open Permissions"),
+                action: {
+                    NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.permissions)
+                },
+                secondaryActionTitle: L10n.s("Retry"),
+                secondaryAction: {
+                    Task { await calendar.refresh() }
+                }
+            )
+        case .ready:
+            EmptyView()
+        }
     }
 
     /// A compact toggle beside the existing counts — no new section, no height

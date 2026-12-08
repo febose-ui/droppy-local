@@ -723,6 +723,14 @@ public final class ClipboardService: ObservableObject {
         saveItems()
     }
 
+    /// Re-reads persisted history after the owner repairs or restores the
+    /// Keychain key. The encrypted bytes are never rewritten by this path.
+    func reloadHistory() {
+        historyUnavailable = false
+        loadItems()
+        pruneExpired()
+    }
+
     private func loadItems() {
         let stored: Data?
         if isEncryptionEnabled, let encryption {

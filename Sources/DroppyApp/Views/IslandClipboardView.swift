@@ -76,6 +76,27 @@ enum ClipIntakePresentation {
     }
 }
 
+/// Recoverable encrypted-history failure shown wherever file clips are read.
+/// It gives one direct retry and one route to the encryption controls; the
+/// saved ciphertext is left untouched unless recovery succeeds.
+struct ClipboardHistoryRecoveryState: View {
+    let retry: () -> Void
+
+    var body: some View {
+        EmptyState(
+            icon: "lock.trianglebadge.exclamationmark",
+            title: L10n.s("Clips are locked"),
+            subtitle: L10n.s("The saved history can't be decrypted with the Keychain key available now. Nothing was overwritten."),
+            actionTitle: L10n.s("Retry"),
+            action: retry,
+            secondaryActionTitle: L10n.s("Open Clipboard Settings"),
+            secondaryAction: {
+                NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.clipboard)
+            }
+        )
+    }
+}
+
 /// The Clips tab: copy history and files on one card. Drop files anywhere on the
 /// page or pick them with +. Tap a clip to copy it again, and drag a file clip out
 /// to another app. Files are kept by path; one that has since moved shows as Missing.
@@ -234,7 +255,9 @@ struct IslandClipboardView: View {
         return VStack(spacing: 8) {
             searchField
             if showFilters { filterPills }
-            if clipboard.items.isEmpty {
+            if clipboard.historyUnavailable {
+                ClipboardHistoryRecoveryState(retry: clipboard.reloadHistory)
+            } else if clipboard.items.isEmpty {
                 emptyState
             } else if filtered.isEmpty {
                 EmptyState(icon: "magnifyingglass", title: L10n.s("No matching clips"), subtitle: L10n.s("Try another search or filter"))
