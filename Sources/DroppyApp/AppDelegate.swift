@@ -295,6 +295,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ) { [weak self] _ in
             Task { @MainActor in self?.applySettings() }
         }
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.didExitFullScreenNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.applySettings() }
+        }
         if ProcessInfo.processInfo.environment["DROPPY_OPEN_SETTINGS"] != nil {
             openSettings()
         }
