@@ -216,7 +216,7 @@ struct IslandClipboardView: View {
     ) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 9.5, weight: .semibold))
+                .font(DroppyUI.font(9.5, .semibold))
                 .foregroundStyle(tint)
                 .frame(width: 24, height: 24)
                 .background(Color.primary.opacity(0.06), in: Circle())
@@ -242,7 +242,7 @@ struct IslandClipboardView: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                         ForEach(filtered) { clipCard($0) }
                     }
-                    .padding(2)
+                    .padding(DroppyUI.Space.xxs)
                 }
             } else {
                 ScrollView(.vertical, showsIndicators: true) {
@@ -260,7 +260,7 @@ struct IslandClipboardView: View {
     private var searchField: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 9))
+                .font(DroppyUI.font(9))
                 .foregroundStyle(Color.secondary)
             TextField(L10n.s("Search clips"), text: $clipboard.searchQuery)
                 .textFieldStyle(.plain)
@@ -268,8 +268,8 @@ struct IslandClipboardView: View {
                 .foregroundStyle(Color.primary)
                 .focused($searchFocused)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
+        .padding(.horizontal, DroppyUI.Space.sm)
+        .padding(.vertical, DroppyUI.Space.xs)
         .background(Color.primary.opacity(searchFocused ? 0.08 : 0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -299,8 +299,8 @@ struct IslandClipboardView: View {
                             .foregroundStyle(isSelected ? Self.inverseInk.opacity(0.7) : Color.secondary)
                     }
                     .foregroundStyle(isSelected ? Self.inverseInk : Color.primary)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
+                    .padding(.horizontal, DroppyUI.Space.sm)
+                    .padding(.vertical, DroppyUI.Space.xs)
                     .background(isSelected ? Color.primary : Color.primary.opacity(0.06), in: Capsule())
                 }
                 .buttonStyle(DroppyPressStyle())
@@ -314,7 +314,7 @@ struct IslandClipboardView: View {
         VStack(spacing: 7) {
             Spacer(minLength: 0)
             Image(systemName: "tray.and.arrow.down")
-                .font(.system(size: 24, weight: .light))
+                .font(DroppyUI.font(24, .light))
                 .foregroundStyle(Color.secondary)
             Text(L10n.s("Nothing here yet"))
                 .font(DroppyUI.font(11, .semibold))
@@ -326,8 +326,8 @@ struct IslandClipboardView: View {
                 Text(L10n.s("Choose files…"))
                     .font(DroppyUI.font(9, .bold))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
+                    .padding(.horizontal, DroppyUI.Space.ml)
+                    .padding(.vertical, DroppyUI.Space.xs)
                     .background(Self.tint, in: Capsule())
             }
             .buttonStyle(DroppyPressStyle())
@@ -348,13 +348,13 @@ struct IslandClipboardView: View {
             .overlay {
                 VStack(spacing: 6) {
                     Image(systemName: "arrow.down.doc.fill")
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(DroppyUI.font(18, .semibold))
                     Text(L10n.s("Drop to add to Clips"))
                         .font(DroppyUI.font(10, .semibold))
                 }
                 .foregroundStyle(Self.tint)
             }
-            .padding(4)
+            .padding(DroppyUI.Space.xs)
             .allowsHitTesting(false)
     }
 
@@ -421,29 +421,29 @@ struct IslandClipboardView: View {
                         Image(nsImage: icon).resizable().frame(width: 11, height: 11)
                     }
                     Text(showTags ? (item.tag ?? kind.label) : kind.label)
-                        .font(.system(size: 8.5, weight: .semibold))
+                        .font(DroppyUI.font(8.5, .semibold))
                         .foregroundStyle(ink)
                     Text(L10n.f("\u{00B7} %@", ClipKind.ago(item.date)))
-                        .font(.system(size: 8.5))
+                        .font(DroppyUI.font(8.5))
                         .foregroundStyle(ink.opacity(0.55))
                 }
                 .lineLimit(1)
-                .padding(.horizontal, 5)
+                .padding(.horizontal, DroppyUI.Space.xs)
                 .frame(height: 17)
                 .background(fill, in: Capsule())
             }
             Spacer(minLength: 0)
             if item.isStarred {
-                Image(systemName: "star.fill").font(.system(size: 7.5)).foregroundStyle(DroppyUI.amber)
+                Image(systemName: "star.fill").font(DroppyUI.font(7.5)).foregroundStyle(DroppyUI.amber)
                     .accessibilityHidden(true)
             }
             if item.isPinned {
-                Image(systemName: "pin.fill").font(.system(size: 7.5)).foregroundStyle(onArt ? .black.opacity(0.7) : Color.primary)
+                Image(systemName: "pin.fill").font(DroppyUI.font(7.5)).foregroundStyle(onArt ? .black.opacity(0.7) : Color.primary)
                     .accessibilityHidden(true)
             }
             Menu { clipMenu(item, availability: status) } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 8, weight: .bold))
+                    .font(DroppyUI.font(8, .bold))
                     .foregroundStyle(ink.opacity(0.8))
                     .frame(width: 20, height: 17)
                     .background(fill, in: Capsule())
@@ -453,7 +453,7 @@ struct IslandClipboardView: View {
             .fixedSize()
             .accessibilityLabel(L10n.s("More options for this clip"))
         }
-        .padding(5)
+        .padding(DroppyUI.Space.xs)
     }
 
     @ViewBuilder
@@ -473,7 +473,7 @@ struct IslandClipboardView: View {
                         .truncationMode(.middle)
                 }
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, DroppyUI.Space.sm)
             .padding(.top, 28)
         } else {
             switch kind {
@@ -486,10 +486,10 @@ struct IslandClipboardView: View {
                         .clipped()
                 } else {
                     Image(systemName: "photo")
-                        .font(.system(size: 20, weight: .medium))
+                        .font(DroppyUI.font(20, .medium))
                         .foregroundStyle(Color.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .padding(.top, 6)
+                        .padding(.top, DroppyUI.Space.s)
                 }
             case .file:
                 // Type-based icon from the filename extension only; never calls
@@ -499,28 +499,28 @@ struct IslandClipboardView: View {
                     .resizable()
                     .frame(width: 34, height: 34)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.top, 6)
+                    .padding(.top, DroppyUI.Space.s)
             case .link:
                 Image(systemName: "link")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DroppyUI.font(13, .semibold))
                     .foregroundStyle(Color.primary)
                     .frame(width: 30, height: 30)
                     .background(Color(hex: "#3B5BFF"), in: Circle())
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.top, 6)
+                    .padding(.top, DroppyUI.Space.s)
             case .color(let hex):
                 Text(hex)
                     .font(.system(size: 13, weight: .bold, design: .rounded))
                     .foregroundStyle(kind.swatchInk)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.top, 6)
+                    .padding(.top, DroppyUI.Space.s)
             case .text, .code:
                 Text(item.previewText)
                     .font(kind == .code ? Font.system(size: 9, design: .monospaced) : DroppyUI.font(9.5, .medium))
                     .foregroundStyle(Color.primary)
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, DroppyUI.Space.sm)
                     .padding(.top, 28)
-                    .padding(.bottom, 20)
+                    .padding(.bottom, DroppyUI.Space.xl)
             }
         }
     }
@@ -536,11 +536,11 @@ struct IslandClipboardView: View {
                     Button { performLocateOriginal(item) } label: {
                         HStack(spacing: 3) {
                             Image(systemName: "magnifyingglass")
-                                .font(.system(size: 7.5, weight: .semibold))
+                                .font(DroppyUI.font(7.5, .semibold))
                             Text(L10n.s("Locate Original…"))
                         }
                         .foregroundStyle(DroppyUI.amber)
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, DroppyUI.Space.s)
                         .frame(height: 15)
                         .background(DroppyUI.amber.opacity(0.14), in: Capsule())
                     }
@@ -588,17 +588,17 @@ struct IslandClipboardView: View {
                     .frame(maxWidth: .infinity, alignment: kind == .link ? .leading : .center)
             }
         }
-        .font(.system(size: 8.5, weight: .medium))
+        .font(DroppyUI.font(8.5, .medium))
         .lineLimit(1)
-        .padding(.horizontal, 8)
-        .padding(.bottom, 6)
+        .padding(.horizontal, DroppyUI.Space.sm)
+        .padding(.bottom, DroppyUI.Space.s)
     }
 
     private func footerPill(_ text: String, strong: Bool) -> some View {
         Text(text)
-            .font(.system(size: 8.5, weight: .semibold))
+            .font(DroppyUI.font(8.5, .semibold))
             .foregroundStyle(strong ? .white : Color.primary)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, DroppyUI.Space.s)
             .frame(height: 15)
             .background(strong ? AnyShapeStyle(Self.tint) : AnyShapeStyle(Color.primary.opacity(0.12)), in: Capsule())
     }
@@ -673,7 +673,7 @@ struct IslandClipboardView: View {
 
         return HStack(spacing: 8) {
             Image(systemName: iconName(for: item))
-                .font(.system(size: 10, weight: .semibold))
+                .font(DroppyUI.font(10, .semibold))
                 .foregroundStyle(item.isPinned ? Self.tint : Color.secondary)
                 .frame(width: 16, height: 28)
 
@@ -701,10 +701,10 @@ struct IslandClipboardView: View {
                 if clipboard.canLocateOriginal(item) {
                     Button { performLocateOriginal(item) } label: {
                         Label(L10n.s("Locate…"), systemImage: "magnifyingglass")
-                            .font(.system(size: 8, weight: .semibold))
+                            .font(DroppyUI.font(8, .semibold))
                             .foregroundStyle(DroppyUI.amber)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
+                            .padding(.horizontal, DroppyUI.Space.s)
+                            .padding(.vertical, DroppyUI.Space.xxs)
                             .background(DroppyUI.amber.opacity(0.12), in: Capsule())
                     }
                     .buttonStyle(DroppyPressStyle())
@@ -735,7 +735,7 @@ struct IslandClipboardView: View {
 
             Menu { clipMenu(item, availability: status) } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 8.5, weight: .bold))
+                    .font(DroppyUI.font(8.5, .bold))
                     .foregroundStyle(Color.secondary)
                     .frame(width: 20, height: 20)
                     .contentShape(Rectangle())
@@ -745,8 +745,8 @@ struct IslandClipboardView: View {
             .accessibilityLabel(L10n.f("More options for %@", title))
             .help(L10n.s("More options for this clip"))
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
+        .padding(.horizontal, DroppyUI.Space.sm)
+        .padding(.vertical, DroppyUI.Space.xs)
         .modifier(HoverRowStyle(base: item.isPinned ? 0.07 : 0.035))
         .background { shareAnchor(item) }
         .contentShape(Rectangle())
@@ -766,7 +766,7 @@ struct IslandClipboardView: View {
     private func rowButton(_ symbol: String, tint: Color, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 8.5, weight: .semibold))
+                .font(DroppyUI.font(8.5, .semibold))
                 .foregroundStyle(tint)
                 .frame(width: 20, height: 20)
                 .contentShape(Rectangle())

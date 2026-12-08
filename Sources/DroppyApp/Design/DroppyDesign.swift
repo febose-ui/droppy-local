@@ -23,7 +23,8 @@ enum DroppyUI {
     static let test = Color(hex: "#FF6B6B")
 
     // Surfaces
-    static let window = Color(hex: "#08080B")
+    static let windowRGB: UInt32 = 0x08080B
+    static let window = Color(hex: windowRGB)
     static let panel = Color(hex: "#101015")
     /// Cards sit a little proud of the black island. Lifted from 0.045/0.075
     /// so rows read as separate panes without changing any layout.
@@ -34,9 +35,12 @@ enum DroppyUI {
     static let strokeStrong = Color.white.opacity(0.2)
 
     // Type
-    static let text = Color.white.opacity(0.96)
-    static let textSecondary = Color.white.opacity(0.56)
-    static let textTertiary = Color.white.opacity(0.42)
+    static let textOpacity: Double = 0.96
+    static let textSecondaryOpacity: Double = 0.56
+    static let textTertiaryOpacity: Double = 0.5
+    static let text = Color.white.opacity(textOpacity)
+    static let textSecondary = Color.white.opacity(textSecondaryOpacity)
+    static let textTertiary = Color.white.opacity(textTertiaryOpacity)
 
     // Radii
     static let rWindow: CGFloat = 20
@@ -45,16 +49,21 @@ enum DroppyUI {
     static let rTile: CGFloat = 14
     static let rSmall: CGFloat = 10
 
-    /// Spacing: four steps, so gaps inside cards and between them stay in rhythm.
+    /// Spacing: one even rhythm, so gaps inside cards and between them stay in step.
     enum Space {
         /// Between an icon and its label, or two lines of one block.
+        static let xxs: CGFloat = 2
         static let xs: CGFloat = 4
         /// Between items in a row or rows in a list.
         static let s: CGFloat = 6
+        static let sm: CGFloat = 8
         /// Inside a card, and between a card's sections.
         static let m: CGFloat = 10
+        static let ml: CGFloat = 12
         /// Between cards and page sections.
         static let l: CGFloat = 14
+        static let xl: CGFloat = 20
+        static let xxl: CGFloat = 24
     }
 
     // Type: the site's own faces. Inter for interface text, Inter Tight for
@@ -89,6 +98,16 @@ enum DroppyUI {
     static func number(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
         DroppyFonts.font(size >= 13.5 ? .interTight : .inter, size: max(size, TextSize.caption), weight: weight)
             .monospacedDigit()
+    }
+
+    enum Motion {
+        static let quick = Animation.snappy(duration: 0.2)
+        static let rowReorder = Animation.spring(response: 0.38, dampingFraction: 0.86)
+        static let fade = Animation.easeInOut(duration: 0.25)
+
+        static func adaptive(_ animation: Animation, reduceMotion: Bool) -> Animation? {
+            reduceMotion ? nil : animation
+        }
     }
 }
 
@@ -197,6 +216,43 @@ enum DroppyFonts {
         case .black: 900
         default: 400
         }
+    }
+}
+
+enum WCAGContrast {
+    static func compositedWhite(alpha: Double, over background: UInt32) -> (red: Double, green: Double, blue: Double) {
+        let back = rgb(background)
+        return (
+            alpha + (1 - alpha) * back.red,
+            alpha + (1 - alpha) * back.green,
+            alpha + (1 - alpha) * back.blue
+        )
+    }
+
+    static func compositedBlack(alpha: Double, over background: UInt32) -> (red: Double, green: Double, blue: Double) {
+        let back = rgb(background)
+        return ((1 - alpha) * back.red, (1 - alpha) * back.green, (1 - alpha) * back.blue)
+    }
+
+    static func ratio(foreground: (red: Double, green: Double, blue: Double), background: UInt32) -> Double {
+        let fg = luminance(foreground)
+        let bg = luminance(rgb(background))
+        return (max(fg, bg) + 0.05) / (min(fg, bg) + 0.05)
+    }
+
+    static func rgb(_ hex: UInt32) -> (red: Double, green: Double, blue: Double) {
+        (
+            Double((hex >> 16) & 0xFF) / 255,
+            Double((hex >> 8) & 0xFF) / 255,
+            Double(hex & 0xFF) / 255
+        )
+    }
+
+    static func luminance(_ color: (red: Double, green: Double, blue: Double)) -> Double {
+        func channel(_ value: Double) -> Double {
+            value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(color.red) + 0.7152 * channel(color.green) + 0.0722 * channel(color.blue)
     }
 }
 
