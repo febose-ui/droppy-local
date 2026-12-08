@@ -4,6 +4,42 @@ import XCTest
 @testable import DroppyApp
 
 final class MotionPolishTests: XCTestCase {
+    func testSharedMotionTokensDisableAnimationUnderReduceMotion() {
+        XCTAssertNil(DroppyUI.Motion.adaptive(DroppyUI.Motion.quick, reduceMotion: true))
+        XCTAssertNil(DroppyUI.Motion.adaptive(DroppyUI.Motion.rowReorder, reduceMotion: true))
+        XCTAssertNil(DroppyUI.Motion.adaptive(DroppyUI.Motion.fade, reduceMotion: true))
+        XCTAssertNotNil(DroppyUI.Motion.adaptive(DroppyUI.Motion.quick, reduceMotion: false))
+        XCTAssertNotNil(DroppyUI.Motion.adaptive(DroppyUI.Motion.rowReorder, reduceMotion: false))
+        XCTAssertNotNil(DroppyUI.Motion.adaptive(DroppyUI.Motion.fade, reduceMotion: false))
+    }
+
+    func testListMotionDisablesAnimationUnderReduceMotion() {
+        XCTAssertNil(ListMotion.animation(reduceMotion: true))
+        XCTAssertNil(ListMotion.animation(ListMotion.quick, reduceMotion: true))
+        XCTAssertNotNil(ListMotion.animation(reduceMotion: false))
+        XCTAssertNotNil(ListMotion.animation(ListMotion.quick, reduceMotion: false))
+    }
+
+    func testCoreIslandPagesRouteDirectMotionThroughReduceMotion() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        for relative in [
+            "Sources/DroppyApp/Views/IslandNotesView.swift",
+            "Sources/DroppyApp/Views/IslandHomeworkView.swift",
+            "Sources/DroppyApp/Views/IslandClipboardView.swift",
+            "Sources/DroppyApp/Views/IslandCompactPill.swift",
+        ] {
+            let source = try String(contentsOf: root.appendingPathComponent(relative))
+            XCTAssertFalse(source.contains("withAnimation(."), "\(relative) has direct withAnimation motion")
+            let directImplicit = source.split(separator: "\n").contains { line in
+                line.contains(".animation(") && !line.contains("ListMotion.animation(")
+            }
+            XCTAssertFalse(directImplicit, "\(relative) has direct implicit animation motion")
+        }
+    }
+
     func testIslandOpensSlowerThanItCloses() {
         let base = 0.35
         let opening = IslandMotion.panelTiming(baseResponse: base, opening: true)
@@ -371,7 +407,7 @@ final class MotionPolishTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
         let player = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Windows/FloatingPlayerPanel.swift"))
-        let basket = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Views/Basket/BasketWindow.swift"))
+        let basket = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Views/Basket/BasketWindowController.swift"))
         XCTAssertFalse(player.contains("animator().setFrame"))
         XCTAssertFalse(basket.contains("animator().setFrame"))
         XCTAssertFalse(player.contains("display: true"),

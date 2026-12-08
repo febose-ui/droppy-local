@@ -36,6 +36,7 @@ struct IslandCompactPill: View {
     /// Each wing's content at its natural width (capped at `contentCap`).
     @State private var leftWidth: CGFloat = 0
     @State private var rightWidth: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Padding at the pill's outer ends, and the gap kept clear of the notch.
     static let outerPad: CGFloat = 10
@@ -239,7 +240,7 @@ struct IslandCompactPill: View {
                 }
                 .id(leftID)
                 .transition(.opacity)
-                .animation(.easeOut(duration: 0.18), value: leftID)
+                .animation(ListMotion.animation(.easeOut(duration: 0.18), reduceMotion: reduceMotion), value: leftID)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { leftWidth = $0 }
                 .padding(.leading, Self.outerPad)
@@ -338,7 +339,7 @@ struct IslandCompactPill: View {
                                         }
                                     }
                                     .frame(maxWidth: 96, alignment: .trailing)
-                                    .animation(.easeOut(duration: 0.3), value: schedule.shortText)
+                                    .animation(ListMotion.animation(.easeOut(duration: 0.3), reduceMotion: reduceMotion), value: schedule.shortText)
                                     .help(schedule.longText)
                                     .accessibilityElement(children: .ignore)
                                     .accessibilityLabel(schedule.longText)
@@ -361,7 +362,7 @@ struct IslandCompactPill: View {
                 }
                 .id(rightID)
                 .transition(.opacity)
-                .animation(.easeOut(duration: 0.18), value: rightID)
+                .animation(ListMotion.animation(.easeOut(duration: 0.18), reduceMotion: reduceMotion), value: rightID)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rightWidth = $0 }
                 .padding(.trailing, Self.outerPad)
@@ -407,7 +408,7 @@ struct IslandCompactPill: View {
             .accessibilityHint(L10n.s("Tap the pill to expand the island"))
             .accessibilityAction(named: L10n.text("Open island")) { onExpand(true) }
             .onHover { hovering in
-                withAnimation(.easeOut(duration: 0.18)) { pillHovering = hovering }
+                withAnimation(ListMotion.animation(.easeOut(duration: 0.18), reduceMotion: reduceMotion)) { pillHovering = hovering }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
@@ -416,10 +417,10 @@ struct IslandCompactPill: View {
         // pill collapses to the icon and dot until it's answered.
         .task(id: hub.pending.first?.id) {
             guard let id = hub.pending.first?.id else { announcedApproval = nil; return }
-            withAnimation(.snappy(duration: 0.25)) { announcedApproval = id }
+            withAnimation(ListMotion.animation(.snappy(duration: 0.25), reduceMotion: reduceMotion)) { announcedApproval = id }
             try? await Task.sleep(for: .seconds(3))
             guard !Task.isCancelled else { return }
-            withAnimation(.snappy(duration: 0.3)) { announcedApproval = nil }
+            withAnimation(ListMotion.animation(.snappy(duration: 0.3), reduceMotion: reduceMotion)) { announcedApproval = nil }
         }
     }
 }
@@ -516,6 +517,7 @@ struct WorkingAgentIcons: View {
 /// The subject's dot on the pill. During a lesson a ring around it fills as
 /// the lesson runs, so how far through you are reads at a glance.
 struct LessonProgressDot: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let color: Color
     /// 0…1 through the current lesson; nil when the entry is still to come.
     let progress: Double?
@@ -528,7 +530,7 @@ struct LessonProgressDot: View {
                     .trim(from: 0, to: progress)
                     .stroke(color, style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .animation(.easeOut(duration: 0.6), value: progress)
+                    .animation(ListMotion.animation(.easeOut(duration: 0.6), reduceMotion: reduceMotion), value: progress)
             }
             Circle()
                 .fill(color)

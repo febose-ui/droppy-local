@@ -148,11 +148,11 @@ struct IslandNotesView: View {
             }
         }
         .onChange(of: store.noteRemovals.last?.id) { _, latest in
-            withAnimation(.snappy(duration: 0.2)) { undoBarID = latest }
+            withAnimation(ListMotion.animation(.snappy(duration: 0.2), reduceMotion: reduceMotion)) { undoBarID = latest }
             guard let latest else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.undoBarSeconds) {
                 guard undoBarID == latest else { return }
-                withAnimation(.easeOut(duration: 0.2)) { undoBarID = nil }
+                withAnimation(ListMotion.animation(.easeOut(duration: 0.2), reduceMotion: reduceMotion)) { undoBarID = nil }
             }
         }
         .background {
@@ -265,11 +265,11 @@ struct IslandNotesView: View {
                     .bottomScrollFade()
                     .onChange(of: expandedID) { _, id in
                         guard let id else { return }
-                        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .top) }
+                        withAnimation(ListMotion.animation(.easeOut(duration: 0.2), reduceMotion: reduceMotion)) { proxy.scrollTo(id, anchor: .top) }
                     }
                     .onChange(of: selectedID) { _, id in
                         guard let id else { return }
-                        withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(id) }
+                        withAnimation(ListMotion.animation(.easeOut(duration: 0.12), reduceMotion: reduceMotion)) { proxy.scrollTo(id) }
                     }
                     .focusable()
                     .focused($editing, equals: .list)
@@ -304,7 +304,7 @@ struct IslandNotesView: View {
         .overlay {
             if let id = handoffNoteID, let note = store.notes.first(where: { $0.id == id }) {
                 HandoffChooser(note: note, recentFolders: recentFolders, onCancel: {
-                    withAnimation(.snappy(duration: 0.18)) { handoffNoteID = nil }
+                    withAnimation(ListMotion.animation(.snappy(duration: 0.18), reduceMotion: reduceMotion)) { handoffNoteID = nil }
                     island.isEditingText = false
                 }, onStart: { tool, folder in
                     startHandoff(note, tool: tool, folder: folder)
@@ -473,13 +473,13 @@ struct IslandNotesView: View {
                     // SwiftUI's key handlers, so it's read from the text.)
                     if let match = Self.dateTurnedDown(old: old, new: text, dismissed: dismissedPhrase) {
                         draft = old
-                        withAnimation(.snappy(duration: 0.15)) { dismissedPhrase = match }
+                        withAnimation(ListMotion.animation(.snappy(duration: 0.15), reduceMotion: reduceMotion)) { dismissedPhrase = match }
                     }
                 }
 
             if let match = draftMatch {
                 Button {
-                    withAnimation(.snappy(duration: 0.15)) { dismissedPhrase = match.phrase }
+                    withAnimation(ListMotion.animation(.snappy(duration: 0.15), reduceMotion: reduceMotion)) { dismissedPhrase = match.phrase }
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "calendar").font(DroppyUI.font(9.5, .semibold))
@@ -531,9 +531,9 @@ struct IslandNotesView: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(editing == .draft ? Color(hex: 0xFBBF24).opacity(0.45) : .white.opacity(0.06), lineWidth: 1)
         }
-        .animation(.easeOut(duration: 0.15), value: editing == .draft)
-        .animation(.snappy(duration: 0.18), value: trimmedDraft.isEmpty)
-        .animation(.snappy(duration: 0.18), value: draftMatch?.phrase)
+        .animation(ListMotion.animation(.easeOut(duration: 0.15), reduceMotion: reduceMotion), value: editing == .draft)
+        .animation(ListMotion.animation(.snappy(duration: 0.18), reduceMotion: reduceMotion), value: trimmedDraft.isEmpty)
+        .animation(ListMotion.animation(.snappy(duration: 0.18), reduceMotion: reduceMotion), value: draftMatch?.phrase)
     }
 
     private var searchRow: some View {
@@ -551,7 +551,7 @@ struct IslandNotesView: View {
                 }
                 .onSubmit { enterList() }
             if let tagFilter {
-                Button { withAnimation(.snappy(duration: 0.15)) { self.tagFilter = nil } } label: {
+                Button { withAnimation(ListMotion.animation(.snappy(duration: 0.15), reduceMotion: reduceMotion)) { self.tagFilter = nil } } label: {
                     HStack(spacing: 4) {
                         Text("#" + tagFilter).font(DroppyUI.font(11, .semibold))
                         Image(systemName: "xmark").font(DroppyUI.font(8, .bold))
@@ -652,9 +652,9 @@ struct IslandNotesView: View {
         case .snooze(let option): NoteReminders.shared.snooze(note.id, option)
         case .handOff:
             island.isEditingText = true
-            withAnimation(.snappy(duration: 0.18)) { handoffNoteID = note.id }
+            withAnimation(ListMotion.animation(.snappy(duration: 0.18), reduceMotion: reduceMotion)) { handoffNoteID = note.id }
         case .filterTag(let tag):
-            withAnimation(.snappy(duration: 0.15)) { tagFilter = tagFilter == tag ? nil : tag }
+            withAnimation(ListMotion.animation(.snappy(duration: 0.15), reduceMotion: reduceMotion)) { tagFilter = tagFilter == tag ? nil : tag }
         case .openHandoff:
             guard let handoff = note.handoff, let session = NoteHandoffs.session(for: handoff, in: agents.sessions) else { return }
             AgentLauncher.open(session, fallback: {})
@@ -693,7 +693,7 @@ struct IslandNotesView: View {
             }
             LiveActivityCenter.shared.announce(message, symbol: "exclamationmark.triangle.fill", tint: "#FF6B6B")
         }
-        withAnimation(.snappy(duration: 0.18)) { handoffNoteID = nil }
+        withAnimation(ListMotion.animation(.snappy(duration: 0.18), reduceMotion: reduceMotion)) { handoffNoteID = nil }
         island.isEditingText = false
     }
 
@@ -786,7 +786,7 @@ struct IslandNotesView: View {
         if let open = expandedID, !collapse(open) { return }
         editTitle = note.text
         confirmDeleteID = nil
-        withAnimation(.snappy(duration: 0.2)) { expandedID = note.id }
+        withAnimation(ListMotion.animation(.snappy(duration: 0.2), reduceMotion: reduceMotion)) { expandedID = note.id }
         island.isEditingText = true
         // Focus once the field exists; setting it in this same update does nothing.
         DispatchQueue.main.async { editing = .title(note.id) }
@@ -801,11 +801,11 @@ struct IslandNotesView: View {
             return true
         }
         guard let tidy = Self.tidiedOnClose(note, title: editTitle) else {
-            withAnimation(.snappy(duration: 0.15)) { confirmDeleteID = id }
+            withAnimation(ListMotion.animation(.snappy(duration: 0.15), reduceMotion: reduceMotion)) { confirmDeleteID = id }
             return false
         }
         store.updateNote(id: id) { $0 = tidy }
-        withAnimation(.snappy(duration: 0.2)) {
+        withAnimation(ListMotion.animation(.snappy(duration: 0.2), reduceMotion: reduceMotion)) {
             expandedID = nil
             confirmDeleteID = nil
         }

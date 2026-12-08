@@ -74,7 +74,7 @@ struct IslandHomeworkView: View {
     /// restores every group. It stays visible while on even at zero, so a last
     /// ticked-off item never leaves a filter you cannot switch off.
     private func setTonightFilter(_ on: Bool) {
-        withAnimation(.easeOut(duration: 0.16)) { showTonight = on }
+        withAnimation(ListMotion.animation(.easeOut(duration: 0.16), reduceMotion: reduceMotion)) { showTonight = on }
         island.lastInteraction = Date()
     }
 
@@ -157,7 +157,7 @@ struct IslandHomeworkView: View {
 
     private func add() {
         guard !trimmedDraft.isEmpty else { return }
-        withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
+        withAnimation(ListMotion.animation(.spring(response: 0.26, dampingFraction: 0.82), reduceMotion: reduceMotion)) {
             if store.addLocalTask(from: trimmedDraft) != nil { draft = "" }
         }
         island.lastInteraction = Date()
@@ -234,7 +234,7 @@ struct IslandHomeworkView: View {
                     }
                     if !done.isEmpty {
                         Button {
-                            withAnimation(.easeOut(duration: 0.16)) { showDone.toggle() }
+                            withAnimation(ListMotion.animation(.easeOut(duration: 0.16), reduceMotion: reduceMotion)) { showDone.toggle() }
                         } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: showDone ? "chevron.down" : "chevron.right")
@@ -371,7 +371,7 @@ struct IslandHomeworkView: View {
                 .shadow(color: color.opacity(isDone ? 0 : 0.4), radius: 4)
 
             Button {
-                withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) { store.toggleHomeworkDone(item) }
+                withAnimation(ListMotion.animation(.spring(response: 0.26, dampingFraction: 0.82), reduceMotion: reduceMotion)) { store.toggleHomeworkDone(item) }
                 island.lastInteraction = Date()
             } label: {
                 Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
@@ -421,7 +421,7 @@ struct IslandHomeworkView: View {
 
             if isLocal && hovered == item.id {
                 Button {
-                    withAnimation(.easeOut(duration: 0.16)) { store.removeLocalTask(item) }
+                    withAnimation(ListMotion.animation(.easeOut(duration: 0.16), reduceMotion: reduceMotion)) { store.removeLocalTask(item) }
                 } label: {
                     Image(systemName: "trash")
                         .font(DroppyUI.font(10))
@@ -465,7 +465,7 @@ struct IslandHomeworkView: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder((isOverdue ? DroppyUI.test : color).opacity(isOverdue ? 0.24 : 0.1), lineWidth: 1)
         }
-        .animation(reduceMotion ? nil : ListMotion.quick, value: hovered == item.id)
+        .animation(ListMotion.animation(ListMotion.quick, reduceMotion: reduceMotion), value: hovered == item.id)
         .contentShape(Rectangle())
         .onHover { hovered = $0 ? item.id : (hovered == item.id ? nil : hovered) }
         .contextMenu {

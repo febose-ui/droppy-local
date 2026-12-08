@@ -111,6 +111,7 @@ struct IslandClipboardView: View {
     @State private var nearbyCapability: ClipNearbyCapability
     @State private var isDropTargeted = false
     @FocusState private var searchFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("settings.clipboard.layout", store: .droppy) private var layout = "New clipboard"
     @AppStorage("settings.clipboard.showFilters", store: .droppy) private var showFilters = false
     @AppStorage("settings.clipboard.showTitles", store: .droppy) private var showTitles = true
@@ -178,7 +179,7 @@ struct IslandClipboardView: View {
             availability.cancelAll()
             sourceIcons.stopObserving()
         }
-        .animation(.spring(response: SettingsKey.springResponse(forKey: "settings.clipboard.animationSpeed"), dampingFraction: 0.85), value: clipboard.filteredItems.map(\.id))
+        .animation(ListMotion.animation(.spring(response: SettingsKey.springResponse(forKey: "settings.clipboard.animationSpeed"), dampingFraction: 0.85), reduceMotion: reduceMotion), value: clipboard.filteredItems.map(\.id))
     }
 
     // MARK: Header
@@ -275,7 +276,7 @@ struct IslandClipboardView: View {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .strokeBorder(Self.tint.opacity(searchFocused ? 0.5 : 0), lineWidth: 1)
         }
-        .animation(.easeOut(duration: 0.15), value: searchFocused)
+        .animation(ListMotion.animation(.easeOut(duration: 0.15), reduceMotion: reduceMotion), value: searchFocused)
     }
 
     private var filterPills: some View {
@@ -287,7 +288,7 @@ struct IslandClipboardView: View {
                     let newIndex = ClipboardItemType.allCases.firstIndex(of: type) ?? 0
                     filterInsertion = newIndex >= oldIndex ? .trailing : .leading
                     filterRemoval = newIndex >= oldIndex ? .leading : .trailing
-                    withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                    withAnimation(ListMotion.animation(.spring(response: 0.25, dampingFraction: 0.8), reduceMotion: reduceMotion)) {
                         clipboard.selectedFilter = type
                     }
                 } label: {
@@ -831,11 +832,11 @@ struct IslandClipboardView: View {
             LiveActivityCenter.shared.announce(L10n.s("A file is missing. Check its location in Finder."), symbol: "doc.badge.ellipsis", tint: "#FF9F0A")
             return
         }
-        withAnimation(.easeOut(duration: 0.12)) { copiedID = item.id }
+        withAnimation(ListMotion.animation(.easeOut(duration: 0.12), reduceMotion: reduceMotion)) { copiedID = item.id }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(1.2))
             guard copiedID == item.id else { return }
-            withAnimation(.easeOut(duration: 0.12)) { copiedID = nil }
+            withAnimation(ListMotion.animation(.easeOut(duration: 0.12), reduceMotion: reduceMotion)) { copiedID = nil }
         }
     }
 

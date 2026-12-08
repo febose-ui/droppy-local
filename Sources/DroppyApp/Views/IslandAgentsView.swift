@@ -19,6 +19,17 @@ struct IslandAgentsView: View {
     /// The finished or stuck row being handed to another agent.
     @State private var handOffRowID: String?
     @ObservedObject private var handoffs = AgentHandoffs.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var quickMotion: Animation? {
+        DroppyUI.Motion.adaptive(DroppyUI.Motion.quick, reduceMotion: reduceMotion)
+    }
+    private var rowReorderMotion: Animation? {
+        DroppyUI.Motion.adaptive(DroppyUI.Motion.rowReorder, reduceMotion: reduceMotion)
+    }
+    private var fadeMotion: Animation? {
+        DroppyUI.Motion.adaptive(DroppyUI.Motion.fade, reduceMotion: reduceMotion)
+    }
 
     init(island: IslandState? = nil, showsLaunch: Bool = false, detailRowID: String? = nil) {
         self.island = island
@@ -88,14 +99,14 @@ struct IslandAgentsView: View {
                             AgentLaunchSheet(title: L10n.s("Hand to\u{2026}"), context: L10n.f("From %@ \u{00B7} %@", row.toolName, row.title),
                                              initialTask: handoffTask(for: row), initialFolder: repo(of: row),
                                              excluding: tool(of: row), recentFolders: recentFolders, island: island,
-                                             onCancel: { withAnimation(.snappy(duration: 0.2)) { handOffRowID = nil } },
+                                             onCancel: { withAnimation(quickMotion) { handOffRowID = nil } },
                                              onStart: { request in handOff(row, request) })
                                 .frame(maxHeight: .infinity, alignment: .top)
                                 .transition(.opacity.combined(with: .scale(scale: 0.98)))
                         }
                         if showsLaunch {
                             AgentLaunchSheet(title: L10n.s("New agent"), recentFolders: recentFolders, island: island,
-                                             onCancel: { withAnimation(.snappy(duration: 0.2)) { showsLaunch = false } },
+                                             onCancel: { withAnimation(quickMotion) { showsLaunch = false } },
                                              onStart: { request in launch(request) })
                                 .frame(maxHeight: .infinity, alignment: .top)
                                 .transition(.opacity.combined(with: .scale(scale: 0.98)))
@@ -118,7 +129,7 @@ struct IslandAgentsView: View {
     }
 
     private var newButton: some View {
-        Button { withAnimation(.snappy(duration: 0.2)) { showsLaunch = true } } label: {
+        Button { withAnimation(quickMotion) { showsLaunch = true } } label: {
             Label(L10n.s("New"), systemImage: "plus")
                 .font(DroppyUI.font(11, .semibold))
                 .foregroundStyle(DroppyUI.text.opacity(0.9))
@@ -252,7 +263,7 @@ struct IslandAgentsView: View {
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 if rows.isEmpty && hub.pending.isEmpty {
-                    AgentsEmptyState { withAnimation(.snappy(duration: 0.2)) { showsLaunch = true } }
+                    AgentsEmptyState { withAnimation(quickMotion) { showsLaunch = true } }
                         .frame(maxWidth: .infinity)
                         .frame(height: 280)
                         .transition(.opacity)
@@ -288,9 +299,9 @@ struct IslandAgentsView: View {
             .padding(.bottom, DroppyUI.Space.s)
         }
         .bottomScrollFade()
-        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: items.map(\.key))
-        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: orphans.map(\.id))
-        .animation(.easeInOut(duration: 0.25), value: rows.isEmpty)
+        .animation(rowReorderMotion, value: items.map(\.key))
+        .animation(rowReorderMotion, value: orphans.map(\.id))
+        .animation(fadeMotion, value: rows.isEmpty)
     }
 
     private func openSheet(_ row: AgentRowModel) {
@@ -298,7 +309,7 @@ struct IslandAgentsView: View {
             antigravityID = session.nativeSessionID?.lowercased() ?? session.id
             showsAntigravity = true
         } else {
-            withAnimation(.snappy(duration: 0.2)) { detailRowID = row.id }
+            withAnimation(quickMotion) { detailRowID = row.id }
         }
     }
 
@@ -360,7 +371,7 @@ struct IslandAgentsView: View {
             canJump: row.monitor != nil || pid(of: row) != nil,
             canStop: canStop(row),
             steerReceipt: row.hookID.flatMap { hub.receipts[$0] },
-            onClose: { withAnimation(.snappy(duration: 0.2)) { detailRowID = nil } },
+            onClose: { withAnimation(quickMotion) { detailRowID = nil } },
             onUndo: { checkpoint in if let id = row.hookID { hub.undo(to: checkpoint, agent: id) } },
             onOpenLink: { link in openLink(link, rows: rows) },
             onOpenTerminal: { openTerminal(row) },
@@ -426,14 +437,14 @@ struct IslandAgentsView: View {
         LiveActivityCenter.shared.announce(stopped ? L10n.f("Stopped %@", name) : L10n.f("Couldn't stop %@", name),
                                            symbol: stopped ? "stop.fill" : "exclamationmark.triangle.fill",
                                            tint: stopped ? "#FF6B6B" : "#FBBF24")
-        if stopped { withAnimation(.snappy(duration: 0.2)) { detailRowID = nil } }
+        if stopped { withAnimation(quickMotion) { detailRowID = nil } }
     }
 
     private func actions(for row: AgentRowModel) -> [AgentRowAction] {
         var actions = [AgentRowAction(symbol: "terminal", title: L10n.s("Open terminal")) { openTerminal(row) }]
         if [.done, .observing, .stuck, .errored].contains(row.state) {
             actions.append(AgentRowAction(symbol: "arrowshape.turn.up.right", title: L10n.s("Hand to\u{2026}")) {
-                withAnimation(.snappy(duration: 0.2)) { handOffRowID = row.id }
+                withAnimation(quickMotion) { handOffRowID = row.id }
             })
         }
         if let session = row.monitor, row.state == .done || row.state == .observing, AgentTerminalLauncher.canResume(session) {
@@ -469,7 +480,7 @@ struct IslandAgentsView: View {
             if let hookID = row.hookID {
                 hub.noteHandoff(from: hookID, text: L10n.f("Handed to %@ \u{00B7} %@", request.tool.rawValue, AgentHandoffs.firstLine(request.task)))
             }
-            withAnimation(.snappy(duration: 0.2)) { handOffRowID = nil }
+            withAnimation(quickMotion) { handOffRowID = nil }
             LiveActivityCenter.shared.announce(L10n.f("Handed to %@", request.tool.rawValue), symbol: "arrowshape.turn.up.right.fill", tint: "#FBBF24")
         case .failure(let error):
             report(error, tool: request.tool)
@@ -479,7 +490,7 @@ struct IslandAgentsView: View {
     /// The other end of a hand-off: its sheet.
     private func openLink(_ link: AgentSessionLink, rows: [AgentRowModel]) {
         guard let id = link.rowID, rows.contains(where: { $0.id == id }) else { return }
-        withAnimation(.snappy(duration: 0.2)) { detailRowID = id }
+        withAnimation(quickMotion) { detailRowID = id }
     }
 
     private func resume(_ session: AgentSession) {
@@ -492,7 +503,7 @@ struct IslandAgentsView: View {
     private func launch(_ request: AgentLaunchRequest) {
         switch AgentTerminalLauncher.start(tool: request.tool, task: request.task, folder: request.folder, ownWorktree: request.ownWorktree) {
         case .success:
-            withAnimation(.snappy(duration: 0.2)) { showsLaunch = false }
+            withAnimation(quickMotion) { showsLaunch = false }
             LiveActivityCenter.shared.announce(L10n.f("Started %@", request.tool.rawValue), symbol: "play.fill", tint: DroppyUI.restHex)
         case .failure(let error):
             report(error, tool: request.tool)

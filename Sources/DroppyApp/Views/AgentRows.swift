@@ -65,6 +65,11 @@ struct AgentRowIcon: View {
 struct AgentRowSummary: View {
     let row: AgentRowModel
     let now: Date
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var fadeMotion: Animation? {
+        DroppyUI.Motion.adaptive(DroppyUI.Motion.fade, reduceMotion: reduceMotion)
+    }
 
     var body: some View {
         let quiet = row.state == .done || row.state == .observing
@@ -96,14 +101,14 @@ struct AgentRowSummary: View {
                         .lineLimit(1)
                         .contentTransition(.opacity)
                 }
-                .animation(.easeInOut(duration: 0.25), value: status)
+                .animation(fadeMotion, value: status)
                 Text(last)
                     .font(DroppyUI.font(11))
                     .foregroundStyle(DroppyUI.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .contentTransition(.opacity)
-                    .animation(.easeInOut(duration: 0.25), value: last)
+                    .animation(fadeMotion, value: last)
             }
         }
         .accessibilityElement(children: .combine)
