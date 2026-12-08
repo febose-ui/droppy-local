@@ -1,0 +1,162 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+// MARK: - Shared presentation components (reused by Settings and everyday runner)
+
+enum DropRecipeWorkflowUI {
+    static let accent = Color(nsColor: .systemGreen)
+    static let warning = Color(nsColor: .systemOrange)
+    static let danger = Color(nsColor: .systemRed)
+    static let card = Color(nsColor: .controlBackgroundColor)
+    static let cardStroke = Color.primary.opacity(0.09)
+    static let quietFill = Color.primary.opacity(0.035)
+}
+
+struct DropRecipeWorkflowCard<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) { content() }
+            .background(DropRecipeWorkflowUI.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(DropRecipeWorkflowUI.cardStroke, lineWidth: 1)
+            )
+    }
+}
+
+struct DropRecipeProgressiveSection<Content: View>: View {
+    let title: String
+    let count: Int
+    let systemImage: String
+    let tint: Color
+    let initiallyExpanded: Bool
+    @ViewBuilder var content: () -> Content
+    @State private var expanded: Bool
+
+    init(title: String, count: Int, systemImage: String, tint: Color,
+         initiallyExpanded: Bool, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.count = count
+        self.systemImage = systemImage
+        self.tint = tint
+        self.initiallyExpanded = initiallyExpanded
+        self.content = content
+        self._expanded = State(initialValue: initiallyExpanded)
+    }
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $expanded) {
+            VStack(alignment: .leading, spacing: 6) { content() }
+                .padding(.top, 6)
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(tint)
+                Text(title)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color.primary)
+                Spacer(minLength: 6)
+                Text(String(count))
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .monospacedDigit()
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(tint.opacity(0.12), in: Capsule())
+            }
+        }
+        .tint(Color.secondary)
+        .accessibilityHint(expanded ? L10n.s("Collapse details") : L10n.s("Expand details"))
+    }
+}
+
+struct DropRecipeNoticeBanner: View {
+    let notice: DropRecipeSession.ActionNotice
+    let onDismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: notice.kind == .warning ? "exclamationmark.triangle.fill" : "info.circle.fill")
+                .font(.system(size: 11.5))
+                .foregroundStyle(notice.kind == .warning ? DroppyUI.amber : DroppyUI.mint)
+            Text(notice.message)
+                .font(.system(size: 11))
+                .foregroundStyle(notice.kind == .warning ? DroppyUI.amber : Color.primary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.s("Dismiss notice"))
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            (notice.kind == .warning ? DroppyUI.amber : DroppyUI.mint).opacity(0.11),
+            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+        )
+    }
+}
+
+struct DropRecipeDropZone: View {
+    let recipeName: String
+    var compact: Bool = false
+    @Binding var isTargeted: Bool
+    let onDrop: ([NSItemProvider]) -> Bool
+    let onChooseFiles: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(
+                    isTargeted ? DropRecipeWorkflowUI.accent : Color.primary.opacity(0.22),
+                    style: StrokeStyle(lineWidth: 1.5, dash: [7, 5])
+                )
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(isTargeted ? DroppyUI.mint.opacity(0.08) : DropRecipeWorkflowUI.quietFill)
+                )
+                .frame(height: compact ? 96 : 110)
+                .overlay {
+                    VStack(spacing: 5) {
+                        Image(systemName: "wand.and.stars")
+                            .font(.system(size: compact ? 18 : 20))
+                            .foregroundStyle(isTargeted ? DropRecipeWorkflowUI.accent : Color.primary)
+                        Text(L10n.f("Drop PNG or JPEG files for %@", recipeName))
+                            .font(.system(size: compact ? 12.5 : 13, weight: .semibold))
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                        Text(L10n.s("Preview filenames first. Originals are never modified."))
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color.secondary)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                    }
+                    .padding(.horizontal, 12)
+                }
+                .onDrop(of: [.fileURL], isTargeted: $isTargeted, perform: onDrop)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(L10n.f("Drop PNG or JPEG files for %@", recipeName))
+
+            HStack {
+                if compact {
+                    Button(action: onChooseFiles) {
+                        Label(L10n.s("Choose screenshots…"), systemImage: "photo.on.rectangle.angled")
+                            .font(.system(size: 12, weight: .medium))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.regular)
+                } else {
+                    SLooseButton(title: L10n.s("Choose screenshots…"), action: onChooseFiles)
+                }
+                Spacer()
+            }
+        }
+    }
+}
