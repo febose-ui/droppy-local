@@ -283,12 +283,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // this is a no-op; see OpenLatencyProbe for the gate.
         installOpenProbe()
         startupPhase("observers-probe")
-        setupHotkeys()
-        startupPhase("hotkeys")
+        startupPhase("hotkeys-deferred")
         startDisplaySync()
         showIntroIfNeeded()
         startupPhase("display-intro")
-        applySettings()
+        applySettings(includeServiceSettings: false)
         startupPhase("apply-settings")
         settingsObserver = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: nil, queue: .main
@@ -343,6 +342,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func startDeferredStartupServices() async {
         var phaseBegan = ProcessInfo.processInfo.systemUptime
+        // Global chords and folder/watch services are important, but none of
+        // them lays out the first island frame. Registering them after the
+        // launch path keeps their IO and event-tap setup out of startup-ready;
+        // a quarter-second deferral is not user-visible for a global shortcut.
+        setupHotkeys()
+        applyServiceSettings()
         func deferredPhase(_ name: String) {
             let now = ProcessInfo.processInfo.systemUptime
             ValidationRecorder.event("deferred-startup-phase", fields: [
@@ -427,16 +432,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Pushes the Settings window's choices onto the live app.
-    private func applySettings() {
+    private func applySettings(includeServiceSettings: Bool = true) {
         if IslandDisplays.choice != panelChoice, !notchPanels.isEmpty { setupNotchPanels() }
         AgentMonitor.shared.settingsChanged()
         basket?.applySettings()
         NotchCover.shared.apply()
-        ClipboardSync.shared.apply()
         LyricsService.shared.settingsChanged()
-        ScreenshotMonitorService.shared.applySettings()
-        TrackedFolders.shared.applySettings()
-        ShortcutCenter.shared.reloadIfChanged()
+        if includeServiceSettings { applyServiceSettings() }
         applyClipboardStatusItem()
         // Setting isVisible writes to defaults itself, which would land back here.
         let visibility = AppVisibilityGuard.resolved(
@@ -457,6 +459,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.setActivationPolicy(visibility.dock ? .regular : .accessory)
         }
         notchPanels.forEach { $0.applySettings() }
+    }
+
+    /// Settings for services that are not needed to construct the first
+    /// island frame. Preference changes still apply them immediately; only
+    /// the initial launch defers this once.
+    private func applyServiceSettings() {
+        ClipboardSync.shared.apply()
+        ScreenshotMonitorService.shared.applySettings()
+        TrackedFolders.shared.applySettings()
+        ShortcutCenter.shared.reloadIfChanged()
     }
 
     @objc private func openSettings(_ sender: Any? = nil) {

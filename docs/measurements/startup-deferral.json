@@ -1,0 +1,33 @@
+{
+  "after_startup_ready_ms": {
+    "max": 34.81333333184011,
+    "mean": 34.15211666142568,
+    "median": 34.15829164441675,
+    "min": 33.56099998927675,
+    "n": 5,
+    "values": [
+      34.81333333184011,
+      34.17329167132266,
+      33.56099998927675,
+      34.05466667027213,
+      34.15829164441675
+    ]
+  },
+  "before_startup_ready_ms": {
+    "max": 40.40616666316055,
+    "mean": 35.162791658270486,
+    "median": 33.781083329813555,
+    "min": 31.301124981837347,
+    "n": 3,
+    "values": [
+      40.40616666316055,
+      31.301124981837347,
+      33.781083329813555
+    ]
+  },
+  "change": "Global hotkey registration plus clipboard-sync, screenshot, tracked-folder and shortcut settings moved out of applicationDidFinishLaunching into the existing 250 ms deferred-service task.",
+  "delta_mean_ms": -1.0106749968448057,
+  "generated": "2026-12-08T23:53:12+00:00",
+  "label": "startup-deferral-retry2",
+  "scope": "Isolated debug app shell, temporary review root, no installed app or real input. startup-ready is measured inside the process from applicationDidFinishLaunching start to the end of the launch path; deferred services are intentionally outside it."
+}
