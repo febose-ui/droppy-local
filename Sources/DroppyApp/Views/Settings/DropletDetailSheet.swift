@@ -68,7 +68,7 @@ struct DropletDetailSheet: View {
     @ViewBuilder
     private var content: some View {
         switch detail {
-        case .aiStats: AIStatsDetail()
+        case .aiStats: AIStatsDetail(onOpenUsage: { dismiss() })
         case .markets: MarketsDetail()
         case .audioControl: AudioControlDetail()
         case .thaw: ThawDetail()
@@ -81,6 +81,7 @@ struct DropletDetailSheet: View {
 // MARK: - AI Stats
 
 private struct AIStatsDetail: View {
+    let onOpenUsage: () -> Void
     @State private var summary = AgentStatsSummary.empty
     @State private var loaded = false
 
@@ -110,6 +111,13 @@ private struct AIStatsDetail: View {
                 Text(L10n.f("%lld sessions in the last 7 days · hands-on time was not measured", summary.sessions))
                     .font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
             }
+            Button(L10n.s("Open all Usage…")) {
+                NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.usage)
+                onOpenUsage()
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(Color(hex: "#5B8DF6"))
         }
         .task {
             let since = Date().addingTimeInterval(-7 * 86400)

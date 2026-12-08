@@ -133,6 +133,7 @@ struct SettingsRootView: View {
                      onStoreScroll: @escaping (CGFloat) -> Void = { _ in }) -> some View {
         switch route {
         case .account: LocalAccountPane()
+        case .usage: SettingsUsagePane(store: store)
         case .general: GeneralPane(store: store)
         case .store: DropletStorePane(onScroll: onStoreScroll)
         case .shelf: ShelfPane(store: store)

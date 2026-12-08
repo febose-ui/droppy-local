@@ -1,0 +1,175 @@
+import XCTest
+import SwiftUI
+@testable import DroppyApp
+
+final class UsageReportTests: XCTestCase {
+    private var tempRoot: URL!
+
+    override func setUp() {
+        super.setUp()
+        tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("DroppyUsageTests-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: tempRoot)
+        super.tearDown()
+    }
+
+    func testClaudeStreamingChunksDeduplicateByMessageID() async throws {
+        let projectsDir = tempRoot.appendingPathComponent(".claude/projects/-Users-dev-shop", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectsDir, withIntermediateDirectories: true)
+
+        let sessionFile = projectsDir.appendingPathComponent("sess-1.jsonl")
+        let lines = [
+            #"{"type":"user","cwd":"/Users/dev/shop","timestamp":"2026-12-08T10:00:00Z"}"#,
+            // Streaming partial chunk for msg_1
+            #"{"type":"assistant","cwd":"/Users/dev/shop","timestamp":"2026-12-08T10:00:05Z","message":{"id":"msg_1","model":"claude-opus-5-5","usage":{"input_tokens":10,"cache_read_input_tokens":1000,"cache_creation_input_tokens":500,"output_tokens":4}}}"#,
+            // Final chunk for the same msg_1 with full output_tokens — must replace chunk 1, not sum
+            #"{"type":"assistant","cwd":"/Users/dev/shop","timestamp":"2026-12-08T10:00:08Z","message":{"id":"msg_1","model":"claude-opus-5-5","usage":{"input_tokens":10,"cache_read_input_tokens":1000,"cache_creation_input_tokens":500,"output_tokens":200}}}"#,
+            // Synthetic error entry must be ignored
+            #"{"type":"assistant","cwd":"/Users/dev/shop","timestamp":"2026-12-08T10:00:09Z","message":{"id":"msg_2","model":"<synthetic>","usage":{"input_tokens":99,"output_tokens":99}}}"#,
+        ]
+        try lines.joined(separator: "\n").write(to: sessionFile, atomically: true, encoding: .utf8)
+
+        let now = ISO8601DateFormatter().date(from: "2026-12-08T12:00:00Z")!
+        let reader = UsageReader(
+            claudeRoots: { [self.tempRoot.appendingPathComponent(".claude")] },
+            codexRoot: tempRoot.appendingPathComponent(".codex/sessions"),
+            hiddenFolders: { [] },
+            lapsLoader: { _, _, _ in UsageReader.LapSources(hook: [], log: [], hosted: []) }
+        )
+
+        let report = await reader.report(window: .today, now: now)
+        XCTAssertEqual(report.tokens, TokenCounts(input: 10, cachedRead: 1000, cacheWrite: 500, output: 200))
+        XCTAssertEqual(report.byAgent.first?.name, "Claude Code")
+        XCTAssertEqual(report.byModel.first?.name, "claude-opus-5-5")
+        XCTAssertEqual(report.byProject.first?.name, "shop")
+    }
+
+    func testCodexCumulativeTokensComputeUncachedMinusCachedDeltasAndIgnoreRepeats() async throws {
+        let codexDir = tempRoot.appendingPathComponent(".codex/sessions/2026/12/08", isDirectory: true)
+        try FileManager.default.createDirectory(at: codexDir, withIntermediateDirectories: true)
+
+        let file = codexDir.appendingPathComponent("rollout-1.jsonl")
+        let lines = [
+            #"{"timestamp":"2026-12-08T09:00:00Z","type":"session_meta","payload":{"cwd":"/Users/dev/api-server"}}"#,
+            #"{"timestamp":"2026-12-08T09:00:01Z","type":"turn_context","payload":{"model":"gpt-6.2-sol"}}"#,
+            // Turn 1: input_tokens (43917) includes cached_input_tokens (15744); uncached = 28173
+            #"{"timestamp":"2026-12-08T09:00:10Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":43917,"cached_input_tokens":15744,"cache_write_input_tokens":0,"output_tokens":96,"total_tokens":44013}}}}"#,
+            // Duplicate trailing emission with identical totals must be ignored
+            #"{"timestamp":"2026-12-08T09:00:11Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":43917,"cached_input_tokens":15744,"cache_write_input_tokens":0,"output_tokens":96,"total_tokens":44013}}}}"#,
+            // Turn 2: cumulative rises to input 50000 (cached 20000), output 300 => delta input 6083, delta cached 4256 => uncached delta 1827, output delta 204
+            #"{"timestamp":"2026-12-08T09:01:00Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":50000,"cached_input_tokens":20000,"cache_write_input_tokens":0,"output_tokens":300,"total_tokens":50300}}}}"#,
+        ]
+        try lines.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+
+        let now = ISO8601DateFormatter().date(from: "2026-12-08T12:00:00Z")!
+        let reader = UsageReader(
+            claudeRoots: { [] },
+            codexRoot: tempRoot.appendingPathComponent(".codex/sessions"),
+            hiddenFolders: { [] },
+            lapsLoader: { _, _, _ in UsageReader.LapSources(hook: [], log: [], hosted: []) }
+        )
+
+        let report = await reader.report(window: .today, now: now)
+        XCTAssertEqual(report.tokens.input, 30_000)
+        XCTAssertEqual(report.tokens.cachedRead, 20_000)
+        XCTAssertEqual(report.tokens.cacheWrite, 0)
+        XCTAssertEqual(report.tokens.output, 300)
+        XCTAssertEqual(report.tokens.total, 50_300)
+        XCTAssertEqual(report.byModel.first?.name, "gpt-6.2-sol")
+        XCTAssertEqual(report.byProject.first?.name, "api-server")
+    }
+
+    func testHiddenFoldersAndWindowCutoffsExcludePrivateAndOldWork() async throws {
+        let projectsDir = tempRoot.appendingPathComponent(".claude/projects/mixed", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectsDir, withIntermediateDirectories: true)
+
+        let now = ISO8601DateFormatter().date(from: "2026-12-08T15:00:00Z")!
+        let sessionFile = projectsDir.appendingPathComponent("sess-mix.jsonl")
+        let lines = [
+            // Hidden folder entry today
+            #"{"type":"assistant","cwd":"/Users/dev/secret-vault","timestamp":"2026-12-08T14:00:00Z","message":{"id":"m_hidden","model":"claude-opus-5-5","usage":{"input_tokens":5000,"output_tokens":500}}}"#,
+            // Old visible entry (20 days ago)
+            #"{"type":"assistant","cwd":"/Users/dev/droppy","timestamp":"2026-11-18T14:00:00Z","message":{"id":"m_old","model":"claude-opus-5-5","usage":{"input_tokens":200,"output_tokens":50}}}"#,
+            // Recent visible entry today
+            #"{"type":"assistant","cwd":"/Users/dev/droppy","timestamp":"2026-12-08T14:30:00Z","message":{"id":"m_today","model":"claude-opus-5-5","usage":{"input_tokens":100,"output_tokens":25}}}"#,
+        ]
+        try lines.joined(separator: "\n").write(to: sessionFile, atomically: true, encoding: .utf8)
+
+        let hiddenHookLap = Lap(
+            id: "hook-hidden",
+            kind: .claude,
+            repoPath: "/Users/dev/secret-vault",
+            task: "Secret",
+            startedAt: now.addingTimeInterval(-600),
+            endedAt: now.addingTimeInterval(-300),
+            agentSeconds: 300,
+            handsOnSeconds: 30,
+            stepIns: 1,
+            commits: ["abc1234"],
+            filesModified: 1,
+            steps: []
+        )
+        let visibleHookLap = Lap(
+            id: "hook-visible",
+            kind: .claude,
+            repoPath: "/Users/dev/droppy",
+            task: "Build Usage UI",
+            startedAt: now.addingTimeInterval(-1200),
+            endedAt: now.addingTimeInterval(-60),
+            agentSeconds: 600,
+            handsOnSeconds: 120,
+            stepIns: 2,
+            commits: ["def5678"],
+            filesModified: 3,
+            steps: []
+        )
+
+        let reader = UsageReader(
+            claudeRoots: { [self.tempRoot.appendingPathComponent(".claude")] },
+            codexRoot: tempRoot.appendingPathComponent(".codex/sessions"),
+            hiddenFolders: { ["/Users/dev/secret-vault"] },
+            lapsLoader: { _, _, _ in
+                UsageReader.LapSources(hook: [hiddenHookLap, visibleHookLap], log: [], hosted: [])
+            }
+        )
+
+        let today = await reader.report(window: .today, now: now)
+        XCTAssertEqual(today.tokens.total, 125)
+        XCTAssertEqual(today.summary.sessions, 1)
+        XCTAssertEqual(today.summary.commits, 1)
+        XCTAssertEqual(today.hiddenFolderCount, 1)
+        XCTAssertEqual(today.byProject.map(\.name), ["droppy"])
+
+        // Switching window hits cache without re-parsing unchanged JSONL file
+        let thirtyDays = await reader.report(window: .thirtyDays, now: now)
+        XCTAssertEqual(thirtyDays.tokens.total, 375)
+        let parses = await reader.parseCountForTesting
+        XCTAssertEqual(parses, 1)
+
+        // Export never exposes full user directory paths or hidden folder names
+        let markdown = thirtyDays.markdownSummary
+        XCTAssertFalse(markdown.contains("/Users/dev"))
+        XCTAssertFalse(markdown.contains("secret-vault"))
+        XCTAssertTrue(markdown.contains("droppy"))
+    }
+
+    @MainActor
+    func testCompactFormattingAndEmptyPaneRender() {
+        XCTAssertEqual(UsageFormatting.compact(842), "842")
+        XCTAssertEqual(UsageFormatting.compact(1_250), "1.3K")
+        XCTAssertEqual(UsageFormatting.compact(12_000), "12K")
+        XCTAssertEqual(UsageFormatting.compact(2_450_000), "2.5M")
+
+        let model = SettingsModel()
+        let report = UsageReport.empty(window: .sevenDays)
+        let view = SettingsUsagePane(previewReport: report).environmentObject(model)
+        let host = NSHostingView(rootView: view)
+        host.frame = NSRect(x: 0, y: 0, width: SettingsMetrics.contentWidth, height: 900)
+        host.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThan(host.fittingSize.height, 200)
+    }
+}

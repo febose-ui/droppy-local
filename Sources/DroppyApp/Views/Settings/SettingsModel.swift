@@ -3,9 +3,9 @@ import SwiftUI
 /// Every destination in the Settings window. `appearance` and `permissions`
 /// are sub-pages of General; the sidebar keeps General highlighted for them.
 enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
-    case general, store, shelf, basket, clipboard, lockScreen, shortcuts, liveActivities, about
+    case general, account, usage, store, shelf, basket, clipboard, lockScreen, shortcuts, liveActivities, about
     case audioControl, converter, dropletsParity, integrations
-    case appearance, permissions, account
+    case appearance, permissions
 
     var id: String { rawValue }
 
@@ -16,6 +16,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
     var title: String {
         switch self {
         case .account: "Local Account"
+        case .usage: "Usage"
         case .general: "General"
         case .store: "Droplet Store"
         case .shelf: "Shelf"
@@ -37,6 +38,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
     var symbol: String {
         switch self {
         case .account: "person.crop.circle.fill"
+        case .usage: "chart.bar.xaxis"
         case .general: "gearshape.fill"
         case .store: "drop.fill"
         case .shelf: "tray.fill"
@@ -58,6 +60,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
     var tint: [Color] {
         switch self {
         case .account: [Color(hex: "#34D399"), Color(hex: "#0F766E")]
+        case .usage: [Color(hex: "#38BDF8"), Color(hex: "#2563EB")]
         case .general: [Color(hex: "#8E8E93"), Color(hex: "#5E5E63")]
         case .store: [Color(hex: "#5B5BF0"), Color(hex: "#7C3AED")]
         case .shelf: [Color(hex: "#6366F1"), Color(hex: "#4338CA")]
@@ -93,6 +96,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
     var keywords: String {
         switch self {
         case .account: "profile local account name delete sync icloud"
+        case .usage: "usage tokens claude codex t3 sessions laps leverage commits stats clips notes recipes"
         case .general: "power stay awake duration sleep launch login visibility menu bar dock icon appearance permissions notch right-click reveal haptic mission control screenshots watch folder hide apps file handling auto-remove protect originals quick actions automation text images smart export tracked folders"
         case .store: "droplets install community plugins local handbook repository"
         case .dropletsParity: "droplets timer weather calculator window snap voice transcribe ring emoji translate camera breather batteries teleprompter text capture obsidian cleaner"
@@ -112,7 +116,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
     }
 
     static let sidebarGroups: [[SettingsRoute]] = [
-        [.general, .account, .store],
+        [.general, .account, .usage, .store],
         [.shelf, .basket, .clipboard, .lockScreen],
         [.shortcuts, .liveActivities, .about],
     ]
