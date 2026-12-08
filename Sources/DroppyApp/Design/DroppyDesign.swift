@@ -528,6 +528,10 @@ struct EmptyState: View {
     let icon: String
     let title: String
     var subtitle: String?
+    var actionTitle: String?
+    var action: (() -> Void)?
+    var secondaryActionTitle: String?
+    var secondaryAction: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 10) {
@@ -543,6 +547,27 @@ struct EmptyState: View {
                     .foregroundStyle(DroppyUI.textSecondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 260)
+            }
+            if let actionTitle, let action {
+                HStack(spacing: DroppyUI.Space.sm) {
+                    Button(actionTitle, action: action)
+                        .buttonStyle(DroppyPressStyle())
+                        .font(DroppyUI.font(11, .semibold))
+                        .foregroundStyle(Color(hex: "#0D0D10"))
+                        .padding(.horizontal, DroppyUI.Space.ml)
+                        .frame(height: 28)
+                        .background(.white.opacity(0.92), in: Capsule())
+                    if let secondaryActionTitle, let secondaryAction {
+                        Button(secondaryActionTitle, action: secondaryAction)
+                            .buttonStyle(DroppyPressStyle())
+                            .font(DroppyUI.font(11, .semibold))
+                            .foregroundStyle(DroppyUI.textSecondary)
+                            .padding(.horizontal, DroppyUI.Space.ml)
+                            .frame(height: 28)
+                            .background(DroppyUI.cardRaised, in: Capsule())
+                    }
+                }
+                .padding(.top, DroppyUI.Space.xxs)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

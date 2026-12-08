@@ -46,6 +46,37 @@ final class IslandTodaySurfaceTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(ScheduleDayNavigationLayout.returnTargetHeight, 24)
     }
 
+
+    func testScheduleLoadStatePrioritisesPermissionRecoveryThenLoading() {
+        XCTAssertEqual(
+            ScheduleLoadState(accessDenied: true, isLoading: true, hasLoadedRange: false),
+            .permissionDenied
+        )
+        XCTAssertEqual(
+            ScheduleLoadState(accessDenied: false, isLoading: true, hasLoadedRange: true),
+            .loading
+        )
+        XCTAssertEqual(
+            ScheduleLoadState(accessDenied: false, isLoading: false, hasLoadedRange: false),
+            .loading
+        )
+        XCTAssertEqual(
+            ScheduleLoadState(accessDenied: false, isLoading: false, hasLoadedRange: true),
+            .ready
+        )
+    }
+
+    func testSeededSchedulePreviewIsReadyRatherThanStuckLoading() {
+        let service = CalendarService()
+        service.seedForPreview([])
+        XCTAssertEqual(
+            ScheduleLoadState(accessDenied: service.accessDenied,
+                              isLoading: service.isLoading,
+                              hasLoadedRange: service.loadedRange != nil),
+            .ready
+        )
+    }
+
     func testPinnedSyntheticSurfaceRendersAtRealColumnWidth() throws {
         let calendar = Calendar.current
         let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 10, minute: 20)))

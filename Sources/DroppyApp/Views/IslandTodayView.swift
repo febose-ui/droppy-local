@@ -51,6 +51,23 @@ enum ScheduleDayNavigationLayout {
     static let returnTargetHeight: CGFloat = 24
 }
 
+
+enum ScheduleLoadState: Equatable {
+    case loading
+    case permissionDenied
+    case ready
+
+    init(accessDenied: Bool, isLoading: Bool, hasLoadedRange: Bool) {
+        if accessDenied {
+            self = .permissionDenied
+        } else if isLoading || !hasLoadedRange {
+            self = .loading
+        } else {
+            self = .ready
+        }
+    }
+}
+
 /// The island's landing tab: the selected day's timetable, filling the page.
 /// The header steps one day at a time, jumps back to today, and shows homework due soon.
 struct IslandTodayView: View {
@@ -85,6 +102,9 @@ struct IslandTodayView: View {
             let pending = store.allHomework(calendar.homework).filter { !store.isDone($0) }
             let overdue = HomeworkBoard.overdueCount(pending, now: now)
             let dueSoon = HomeworkBoard.dueSoonCount(pending, now: now)
+            let loadState = ScheduleLoadState(accessDenied: calendar.accessDenied,
+                                              isLoading: calendar.isLoading,
+                                              hasLoadedRange: calendar.loadedRange != nil)
 
             IslandPageTemplate(
                 icon: "calendar",
@@ -106,17 +126,21 @@ struct IslandTodayView: View {
                     }
                 },
                 card: {
-                    VStack(spacing: 6) {
-                        dayNavigationBar(now: now, isToday: isToday)
-                        // A ZStack so the outgoing and incoming day overlap while
-                        // one slides out and the other in, instead of sharing the
-                        // card's height between them.
-                        ZStack {
-                            IslandDayList(store: store, calendar: calendar, day: selected, now: now,
-                                          filter: $filter, jump: { go(to: $0) })
-                                .id(Calendar.current.startOfDay(for: selected))
-                                .transition(ListMotion.slide(forward: forward))
+                    if loadState == .ready {
+                        VStack(spacing: 6) {
+                            dayNavigationBar(now: now, isToday: isToday)
+                            // A ZStack so the outgoing and incoming day overlap while
+                            // one slides out and the other in, instead of sharing the
+                            // card's height between them.
+                            ZStack {
+                                IslandDayList(store: store, calendar: calendar, day: selected, now: now,
+                                              filter: $filter, jump: { go(to: $0) })
+                                    .id(Calendar.current.startOfDay(for: selected))
+                                    .transition(ListMotion.slide(forward: forward))
+                            }
                         }
+                    } else {
+                        scheduleStateCard(loadState)
                     }
                 }
             )
@@ -127,6 +151,36 @@ struct IslandTodayView: View {
         .onChange(of: calendar.accessGranted) { _, granted in
             guard granted else { return }
             Task { await calendar.refresh(weekContaining: selected) }
+        }
+    }
+
+    @ViewBuilder
+    private func scheduleStateCard(_ state: ScheduleLoadState) -> some View {
+        switch state {
+        case .loading:
+            HStack(spacing: DroppyUI.Space.sm) {
+                ProgressView().controlSize(.small)
+                Text(L10n.s("Loading schedule…"))
+                    .font(DroppyUI.font(11))
+                    .foregroundStyle(DroppyUI.textSecondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .permissionDenied:
+            EmptyState(
+                icon: "calendar.badge.exclamationmark",
+                title: L10n.s("Calendar access is off"),
+                subtitle: L10n.s("Droppy can't read your timetable or Calendar events. Turn access on, then retry."),
+                actionTitle: L10n.s("Open Permissions"),
+                action: {
+                    NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.permissions)
+                },
+                secondaryActionTitle: L10n.s("Retry"),
+                secondaryAction: {
+                    Task { await calendar.refresh(weekContaining: selected) }
+                }
+            )
+        case .ready:
+            EmptyView()
         }
     }
 

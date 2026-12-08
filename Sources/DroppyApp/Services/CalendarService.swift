@@ -36,6 +36,7 @@ final class CalendarService: ObservableObject {
     @Published private(set) var lookahead: [CalendarEntry] = []
     @Published private(set) var accessGranted = false
     @Published private(set) var accessDenied = false
+    @Published private(set) var isLoading = false
     @Published private(set) var loadedRange: DateInterval?
 
     private let store = EKEventStore()
@@ -178,6 +179,10 @@ final class CalendarService: ObservableObject {
             return
         }
 
+        isLoading = true
+        defer {
+            if ticket == requestID { isLoading = false }
+        }
         guard await ensureAccess(), ticket == requestID, !Task.isCancelled else { return }
         let today = calendarStartOfToday()
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: today)!
@@ -221,8 +226,10 @@ final class CalendarService: ObservableObject {
         // Homework lives in its own published list (fed by the timetable source
         // at refresh time), so previews must seed it too or they show live data.
         homework = items.filter { $0.category == "canvas-homework" }
+        loadedRange = DateInterval(start: .distantPast, end: .distantFuture)
         accessGranted = true
         accessDenied = false
+        isLoading = false
     }
 
     private func ensureAccess() async -> Bool {
