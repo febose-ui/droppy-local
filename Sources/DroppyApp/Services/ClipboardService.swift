@@ -3,172 +3,11 @@ import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// File identity and existence reads used by Clips availability checks.
-/// Production reads disk through `FileIdentity` and `FileManager`; tests
-/// inject a deterministic slow or controllable double without touching a real
-/// remote share.
-struct ClipFileProbe: Sendable {
-    var matchesIdentity: @Sendable (String, URL) -> Bool?
-    var fileExists: @Sendable (String) -> Bool
-    var isDirectory: @Sendable (String) -> Bool
-
-    init(
-        matchesIdentity: @escaping @Sendable (String, URL) -> Bool?,
-        fileExists: @escaping @Sendable (String) -> Bool,
-        isDirectory: @escaping @Sendable (String) -> Bool = { ClipFileProbe.liveIsDirectory($0) }
-    ) {
-        self.matchesIdentity = matchesIdentity
-        self.fileExists = fileExists
-        self.isDirectory = isDirectory
-    }
-
-    static func liveIsDirectory(_ path: String) -> Bool {
-        var dir: ObjCBool = false
-        return FileManager.default.fileExists(atPath: path, isDirectory: &dir) && dir.boolValue
-    }
-
-    static let live = ClipFileProbe(
-        matchesIdentity: { FileIdentity.matches($0, $1) },
-        fileExists: { FileManager.default.fileExists(atPath: $0) },
-        isDirectory: { liveIsDirectory($0) }
-    )
-}
-
-public enum ClipboardItemType: String, Codable, CaseIterable, Sendable {
-    case all
-    case images
-    case files
-    case code
-}
-
-public struct ClipboardItem: Identifiable, Codable, Equatable, Sendable {
-    public let id: UUID
-    public let type: ClipboardItemType
-    public let text: String
-    public let detail: String?
-    public let date: Date
-    public var isStarred: Bool
-    public var isPinned: Bool
-    public var previewBase64: String?
-    /// Sanitized RTF for a rich copy. `text` remains the plain-text fallback,
-    /// so entries saved before this field existed still load and paste.
-    public var richRTFBase64: String?
-    /// The app it was copied in, when that's known.
-    public var sourceBundleID: String?
-    /// A label of the user's, from the row's context menu.
-    public var tag: String?
-    /// All URLs in a Finder copy, unique and in order. Absent in older saved
-    /// entries and single files; `text` is then the only path.
-    public let filePaths: [String]?
-    public var fileURLs: [URL] {
-        guard type == .files || type == .images else { return [] }
-        return (filePaths ?? [text]).map { URL(fileURLWithPath: $0) }
-    }
-    /// Which file each `fileURLs` entry was when it was copied or added
-    /// (`FileIdentity`), in the same order. Set only when every one could be
-    /// read. Absent on older entries, copied-image data, screenshots and
-    /// imports, which keep the plain does-the-path-exist check; a file
-    /// already at a historical path is never taken as proof of identity.
-    public let fileIDs: [String]?
-
-    /// The clip's files, only while every path still holds the file that
-    /// was copied; nil otherwise, and for clips that aren't files. With
-    /// recorded identities a moved, deleted or replaced member fails the
-    /// whole clip, so a group is never half-offered or offered with a
-    /// stand-in. An identity that can't be read counts as a failure.
-    public var verifiedFileURLs: [URL]? {
-        verifiedFileURLs(using: .live)
-    }
-
-    nonisolated func verifiedFileURLs(using probe: ClipFileProbe) -> [URL]? {
-        let urls = fileURLs
-        guard !urls.isEmpty else { return nil }
-        guard let fileIDs else {
-            return urls.allSatisfy { probe.fileExists($0.path) } ? urls : nil
-        }
-        guard fileIDs.count == urls.count else { return nil }
-        for (url, id) in zip(urls, fileIDs) where probe.matchesIdentity(id, url) != true { return nil }
-        return urls
-    }
-
-    /// Identities for `paths`, or nil unless every one could be read.
-    nonisolated static func identities(of paths: [String]) -> [String]? {
-        let ids = paths.compactMap { FileIdentity.current(for: URL(fileURLWithPath: $0)) }
-        return ids.isEmpty || ids.count != paths.count ? nil : ids
-    }
-
-    func hasSameContent(as other: ClipboardItem) -> Bool {
-        type == other.type && text == other.text && filePaths == other.filePaths
-    }
-
-    /// Unique paths in their original order, or nil unless there are at least
-    /// two. A single file is never a group, so it stores nil like older entries.
-    nonisolated static func groupPaths(_ paths: [String]?) -> [String]? {
-        guard let paths else { return nil }
-        var seen = Set<String>()
-        let unique = paths.filter { seen.insert($0).inserted }
-        return unique.count > 1 ? unique : nil
-    }
-
-    /// Files and images keep their path in `text`; show just the name.
-    public var previewText: String {
-        switch type {
-        case .files, .images:
-            if fileURLs.count > 1 { return "\(fileURLs.count) files" }
-            return detail == ClipboardService.copiedImageDetail ? "Image" : (text as NSString).lastPathComponent
-        default: return text
-        }
-    }
-
-    /// Plain text is stored as `.all`, which is also the "everything" filter.
-    public var typeLabel: String {
-        switch type {
-        case .all: "Text"
-        case .images: "Image"
-        case .files: "File"
-        case .code: "Code"
-        }
-    }
-    public var timeFormatted: String {
-        date.formatted(date: .omitted, time: .shortened)
-    }
-
-    public init(
-        id: UUID = UUID(),
-        type: ClipboardItemType,
-        text: String,
-        detail: String? = nil,
-        date: Date = Date(),
-        isStarred: Bool = false,
-        isPinned: Bool = false,
-        previewBase64: String? = nil,
-        richRTFBase64: String? = nil,
-        sourceBundleID: String? = nil,
-        tag: String? = nil,
-        filePaths: [String]? = nil,
-        fileIDs: [String]? = nil
-    ) {
-        self.id = id
-        self.type = type
-        self.text = text
-        self.detail = detail
-        self.date = date
-        self.isStarred = isStarred
-        self.isPinned = isPinned
-        self.previewBase64 = previewBase64
-        self.richRTFBase64 = richRTFBase64
-        self.sourceBundleID = sourceBundleID
-        self.tag = tag
-        self.filePaths = Self.groupPaths(filePaths)
-        self.fileIDs = fileIDs
-    }
-}
-
 @MainActor
 public final class ClipboardService: ObservableObject {
     public static let shared = ClipboardService()
 
-    @Published public private(set) var items: [ClipboardItem] = []
+    @Published public internal(set) var items: [ClipboardItem] = []
     @Published public var searchQuery: String = ""
     @Published public var selectedFilter: ClipboardItemType = .all
     @Published public var isPaused: Bool = false
@@ -565,7 +404,7 @@ public final class ClipboardService: ObservableObject {
     /// they sit at the tail — exactly where this trims. Without `protecting`, a
     /// full history discarded the whole import (including a sync merge) as soon
     /// as it arrived, while the older clips it was meant to replace stayed.
-    private func trim(protecting: Set<UUID> = []) {
+    func trim(protecting: Set<UUID> = []) {
         // Evict oldest-first by capture date (earliest array offset breaks
         // ties) without mutating pinned clips or the newly arrived batch.
         let excess = items.count - historyLimit
@@ -647,7 +486,7 @@ public final class ClipboardService: ObservableObject {
     /// cap. `protecting` is the clip just captured: its own arrival must never
     /// evict it, even if it alone is larger than the cap. The age retention and
     /// the entry-count limit stay independent — this only looks at bytes.
-    private func enforceSizeCap(protecting: Set<UUID> = []) {
+    func enforceSizeCap(protecting: Set<UUID> = []) {
         guard let capBytes = sizeCapBytes else { return } // 0 = no cap
         var total: Int64 = 0
         var evictable: [(offset: Int, item: ClipboardItem, footprint: Int64)] = []
@@ -924,7 +763,7 @@ public final class ClipboardService: ObservableObject {
         }
     }
 
-    private func saveItems() {
+    func saveItems() {
         // An undecryptable history is never overwritten by an empty rewrite.
         if !isEncryptionEnabled, historyUnavailable,
            defaults.data(forKey: Self.encryptedStorageKey) != nil { return }
@@ -1009,72 +848,5 @@ public final class ClipboardService: ObservableObject {
             historyUnavailable = true
             return "The saved history couldn’t be decrypted. It was left encrypted, not replaced."
         }
-    }
-}
-
-// MARK: - Import and sync
-
-extension ClipboardService {
-    /// Texts from another clipboard app's export: a JSON array of strings, or of
-    /// objects carrying the text under a common key, or plain text with clips
-    /// separated by blank lines. Empty entries are dropped; order is kept.
-    nonisolated static func parseImport(_ data: Data) -> [String] {
-        let keys = ["text", "string", "content", "value", "plainText", "body"]
-        func texts(in json: Any) -> [String]? {
-            if let strings = json as? [String] { return strings }
-            if let objects = json as? [[String: Any]] {
-                return objects.compactMap { object in keys.lazy.compactMap { object[$0] as? String }.first }
-            }
-            if let wrapper = json as? [String: Any] {
-                for value in wrapper.values { if let found = texts(in: value), !found.isEmpty { return found } }
-            }
-            return nil
-        }
-        let raw: [String]
-        if let json = try? JSONSerialization.jsonObject(with: data), let found = texts(in: json) {
-            raw = found
-        } else if let string = String(data: data, encoding: .utf8) {
-            raw = string.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n\n")
-        } else {
-            raw = []
-        }
-        return raw.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-    }
-
-    /// Adds text clips behind the current history, skipping any already saved.
-    /// The new batch is kept even when the history is at its limit: older
-    /// unpinned clips make room for it. Returns how many were added.
-    @discardableResult
-    func importTexts(_ texts: [String], detail: String = "Imported", date: Date = Date()) -> Int {
-        importClips(texts.map { text in
-            let type: ClipboardItemType = text.contains("func ") || text.contains("import ") || text.contains("class ") ? .code : .all
-            return ClipboardItem(type: type, text: text, detail: detail, date: date)
-        })
-    }
-
-    /// The same import path, for importers that already built clips with a
-    /// source app and detail. Deduplication, protection and saving stay here.
-    @discardableResult
-    func importClips(_ clips: [ClipboardItem]) -> Int {
-        // Identity here must match `hasSameContent`: a path copied as text and
-        // the file at that path are different clips. Deduping on `text` alone
-        // let a file clip swallow an incoming text clip of the same string.
-        func identity(_ item: ClipboardItem) -> String { "\(item.type.rawValue)\u{0}\(item.text)" }
-        var known = Set(items.map(identity))
-        var added = 0
-        var addedIDs = Set<UUID>()
-        for candidate in clips where !known.contains(identity(candidate)) {
-            known.insert(identity(candidate))
-            items.append(candidate)
-            addedIDs.insert(candidate.id)
-            added += 1
-        }
-        guard added > 0 else { return 0 }
-        // The batch being imported is never evicted by its own arrival, neither
-        // by the entry-count limit nor by the byte cap.
-        trim(protecting: addedIDs)
-        enforceSizeCap(protecting: addedIDs)
-        saveItems()
-        return added
     }
 }

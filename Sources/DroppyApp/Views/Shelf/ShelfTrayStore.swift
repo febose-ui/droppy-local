@@ -307,22 +307,6 @@ final class ShelfTrayStore: ObservableObject {
     /// the refresh itself.
     @Published private(set) var staleEvidence: Set<UUID> = []
 
-    /// Bounded off-main comparison of one row's current content against its
-    /// parked evidence. No evidence means legacy: not ready, not stale.
-    nonisolated private static func evaluateParkedEvidenceSync(for item: Item) -> ParkedEvidence {
-        guard FileManager.default.fileExists(atPath: item.path) else { return .missing }
-        if item.isDirectReference, let fileID = item.fileID,
-           FileIdentity.matches(fileID, item.url) != true { return .missing }
-        guard let evidence = item.outputSignet else { return .legacy }
-        guard let current = DropRecipeOutputSignet.capture(for: item.url) else { return .missing }
-        return current == evidence ? .ready : .changed
-    }
-
-    nonisolated static func evaluateParkedEvidence(for item: Item) async -> ParkedEvidence {
-        await Task.detached(priority: .userInitiated) {
-            evaluateParkedEvidenceSync(for: item)
-        }.value
-    }
 
     /// One bounded pass over the rows that carry evidence, storing the ids of
     /// rows whose content no longer matches what was reviewed. Rows without
@@ -519,17 +503,6 @@ final class ShelfTrayStore: ObservableObject {
         addFiles(files, now: now, folderID: info.id, pinned: true)
     }
 
-    nonisolated private static func isDirectory(_ url: URL) -> Bool {
-        (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? url.hasDirectoryPath
-    }
-
-    /// Hidden names and downloads still in progress stay out, with the same
-    /// suffix filter the tracked-folder watcher uses.
-    private static func settledFiles(in folder: URL) -> [URL] {
-        let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
-            .filter { !$0.hasPrefix(".") && TrackedFolders.isSettled($0) }
-        return names.sorted().map { folder.appendingPathComponent($0) }.filter { !isDirectory($0) }
-    }
 
     /// Copied off the main thread: a dropped folder can be large.
     func addCopies(of urls: [URL], now: Date = Date(), folderID: String? = nil, pinned: Bool = false) async {
@@ -564,22 +537,6 @@ final class ShelfTrayStore: ObservableObject {
         if removed { save() }
     }
 
-    nonisolated private static func copyFiles(_ fresh: [URL], to folder: URL, now: Date) async -> [Item] {
-        await Task.detached(priority: .utility) {
-            fresh.compactMap { url in
-                let directory = folder.appendingPathComponent(UUID().uuidString, isDirectory: true)
-                let destination = directory.appendingPathComponent(url.lastPathComponent)
-                do {
-                    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                    try FileManager.default.copyItem(at: url, to: destination)
-                    return Item(path: destination.path, added: now, source: url.path)
-                } catch {
-                    try? FileManager.default.removeItem(at: directory)
-                    return nil
-                }
-            }
-        }.value
-    }
 
     /// Reads dropped files from a drag; false when it holds none.
     @discardableResult
@@ -831,100 +788,12 @@ final class ShelfTrayStore: ObservableObject {
         try? FileManager.default.removeItem(at: directory)
     }
 
-    /// The file's identity (`FileIdentity`): stable across renames and
-    /// moves on the volume, restarts and remounts. Nil when the file can't
-    /// be stat'd (already gone, no access).
-    nonisolated static func fileIdentifier(for url: URL) -> String? {
-        FileIdentity.current(for: url)
-    }
-
-    /// The identity entries recorded before `FileIdentity` v2. Its volume
-    /// half changes on every mount; kept for tests of saved entries.
-    nonisolated static func legacyResourceIdentifier(for url: URL) -> String? {
-        FileIdentity.legacy(for: url)
-    }
-
-    /// A bookmark to the file, as Finder aliases use. Nil when the file
-    /// can't be bookmarked (gone, no access).
-    nonisolated static func bookmark(for url: URL) -> Data? {
-        try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
-    }
-
-    nonisolated static func inode(for url: URL) -> UInt64? {
-        var info = stat()
-        guard stat(url.path, &info) == 0 else { return nil }
-        return UInt64(info.st_ino)
-    }
-
-    /// Where an inode lives now on the volume that holds `path` (or its
-    /// nearest existing ancestor). `fsgetpath` maps volume + inode to a path
-    /// without opening the file, so no folder-access prompt is involved.
-    nonisolated static func currentPath(ofInode inode: UInt64, onVolumeOf path: String) -> String? {
-        var probe = URL(fileURLWithPath: path).deletingLastPathComponent()
-        while !FileManager.default.fileExists(atPath: probe.path), probe.path != "/" {
-            probe.deleteLastPathComponent()
-        }
-        var volume = statfs()
-        guard statfs(probe.path, &volume) == 0 else { return nil }
-        var fsid = volume.f_fsid
-        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-        guard fsgetpath(&buffer, buffer.count, &fsid, inode) >= 0 else { return nil }
-        return String(cString: buffer)
-    }
 
     /// Store the move-tracking marks for the file now at `url`.
     private func track(_ index: Int, at url: URL) {
         let mark = moveTracker.mark(url)
         items[index].bookmark = mark.bookmark ?? items[index].bookmark
         items[index].inode = mark.inode ?? items[index].inode
-    }
-
-    /// Where a renamed or moved file lives now. A rename is found by
-    /// scanning the recorded parent directory; a move to another folder on
-    /// the same volume by resolving the entry's bookmark, and — when that
-    /// lands on a different file now at the old path — by the recorded
-    /// inode. Every candidate must carry the recorded identity, must not be
-    /// the entry's own path or one another entry already holds (compared
-    /// after resolving symlinks, since lookups return /private/var forms),
-    /// and must not be a folder. A file in a Trash is never reclaimed
-    /// automatically: putting it there was a decision, and Locate File can
-    /// still bring a pinned entry back.
-    nonisolated static func relocatedPath(for item: Item, occupiedPaths: Set<String>) -> String? {
-        guard let fileID = item.fileID else { return nil }
-        func real(_ path: String) -> String { URL(fileURLWithPath: path).resolvingSymlinksInPath().path }
-        let own = real(item.path)
-        let taken = Set(occupiedPaths.map(real))
-        func accepts(_ candidate: URL) -> Bool {
-            let path = real(candidate.standardizedFileURL.path)
-            return path != own && !taken.contains(path) && !isInTrash(path)
-                && !isDirectory(candidate) && FileIdentity.matches(fileID, URL(fileURLWithPath: path)) == true
-        }
-        let parent = URL(fileURLWithPath: item.path).deletingLastPathComponent()
-        if let names = try? FileManager.default.contentsOfDirectory(atPath: parent.path) {
-            for name in names {
-                let candidate = parent.appendingPathComponent(name)
-                if accepts(candidate) { return candidate.path }
-            }
-        }
-        if let bookmark = item.bookmark {
-            var stale = false
-            if let resolved = try? URL(resolvingBookmarkData: bookmark, options: [.withoutUI, .withoutMounting],
-                                       relativeTo: nil, bookmarkDataIsStale: &stale),
-               resolved.isFileURL, accepts(resolved) {
-                return resolved.standardizedFileURL.path
-            }
-        }
-        if let inode = item.inode, let found = currentPath(ofInode: inode, onVolumeOf: item.path),
-           accepts(URL(fileURLWithPath: found)) {
-            return found
-        }
-        return nil
-    }
-
-    /// Inside a user or volume Trash folder.
-    nonisolated static func isInTrash(_ path: String) -> Bool {
-        let components = URL(fileURLWithPath: path).pathComponents
-        return components.contains(".Trash") || components.contains(".Trashes")
     }
 
     /// Action-time recovery for one entry: a direct reference whose file
@@ -945,18 +814,6 @@ final class ShelfTrayStore: ObservableObject {
         return true
     }
 
-    /// Persisted paths are untrusted. Only direct UUID directories we own may
-    /// be removed, and neither the root nor the directory may redirect IO.
-    nonisolated static func ownedCopyDirectory(for file: URL, in folder: URL) -> URL? {
-        let root = folder.standardizedFileURL
-        let parent = file.standardizedFileURL.deletingLastPathComponent()
-        guard parent.deletingLastPathComponent() == root,
-              UUID(uuidString: parent.lastPathComponent) != nil,
-              (try? root.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false,
-              (try? parent.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey]).isSymbolicLink) == false,
-              (try? parent.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { return nil }
-        return parent
-    }
 
     func waitForStartupSweep() async {
         await startupSweep?.value
@@ -1010,43 +867,14 @@ final class ShelfTrayStore: ObservableObject {
         }
     }
 
-    /// Makes a folder identity from a name. No IO: callers keep the value and
-    /// save it with the tray.
-    static func newFolder(name: String, path: String? = nil) -> Folder {
-        Folder(id: "folder-\(UUID().uuidString)", name: name, path: path ?? name)
-    }
-
-    /// Pure: items in any of `ids`, distinct by path and in store order.
-    nonisolated static func gather(ids: Set<String>, from items: [Item], into result: inout [Item]) {
-        var seen = Set(result.map(\.path))
-        for item in items where item.folderID.map({ ids.contains($0) }) ?? false {
-            guard seen.insert(item.path).inserted else { continue }
-            result.append(item)
-        }
-    }
 
     func gather(ids: Set<String>, into result: inout [Item]) {
         Self.gather(ids: ids, from: items, into: &result)
     }
 
-    /// Pure: the members of one folder, distinct by path.
-    nonisolated static func members(inFolder id: String, from items: [Item]) -> [Item] {
-        var result: [Item] = []
-        gather(ids: [id], from: items, into: &result)
-        return result
-    }
 
     func items(inFolder id: String) -> [Item] { Self.members(inFolder: id, from: items) }
 
-    /// Pure: drops these folder headers and clears `folderID` on their items.
-    /// Source files are not touched.
-    @discardableResult
-    static func removeFolder(_ id: String, folders: inout [Folder], from items: inout [Item]) -> [Item] {
-        let removed = members(inFolder: id, from: items)
-        folders.removeAll { $0.id == id }
-        items.removeAll { $0.folderID == id }
-        return removed
-    }
 
     func removeFolder(_ id: String) {
         var currentFolders = folders
@@ -1059,39 +887,6 @@ final class ShelfTrayStore: ObservableObject {
         saveFolders()
     }
 
-    // MARK: - Optional floating-tray sync
-
-    /// Bounded union: primary entries keep their order, a duplicate identity
-    /// keeps the pin from either side. `source` (the original behind a private
-    /// copy) is the identity, so a copied and a direct entry of one file stay
-    /// a single entry.
-    static func union(_ primary: [Item], _ secondary: [Item], limit: Int = ShelfTrayStore.syncLimit) -> [Item] {
-        var result: [Item] = []
-        var indexByKey: [String: Int] = [:]
-        for item in primary + secondary {
-            let identity = item.source ?? item.path
-            if let index = indexByKey[identity] {
-                if item.pinned && !result[index].pinned { result[index].pinned = true }
-                continue
-            }
-            indexByKey[identity] = result.count
-            result.append(item)
-        }
-        return Array(result.prefix(max(0, limit)))
-    }
-
-    static func unionPaths(_ primary: [String], _ secondary: [String], limit: Int = ShelfTrayStore.syncLimit) -> [String] {
-        var seen = Set<String>()
-        return (primary + secondary).filter { seen.insert($0).inserted }.prefix(max(0, limit)).map { $0 }
-    }
-
-    static func unionFolders(_ primary: [Folder], _ secondary: [Folder], limit: Int = ShelfTrayStore.syncLimit) -> [Folder] {
-        var ids = Set<String>()
-        var paths = Set<String>()
-        return (primary + secondary)
-            .filter { ids.insert($0.id).inserted && paths.insert($0.path).inserted }
-            .prefix(max(0, limit)).map { $0 }
-    }
 
     func prune(now: Date = Date()) {
         var relinked = false
@@ -1179,30 +974,4 @@ final class ShelfTrayStore: ObservableObject {
         defaults.set(data, forKey: ownKey)
     }
 
-}
-
-/// The tray surface's folder layout: a section per folder with its members,
-/// then the loose files. Pure so the view and its tests share the grouping.
-enum TrayFolderGrouping {
-    struct Section: Identifiable, Equatable {
-        /// `nil` marks the loose-files section, which always renders last.
-        let folder: ShelfTrayStore.Folder?
-        let items: [ShelfTrayStore.Item]
-        var id: String { folder?.id ?? "loose" }
-    }
-
-    static func sections(folders: [ShelfTrayStore.Folder], items: [ShelfTrayStore.Item]) -> [Section] {
-        var result: [Section] = []
-        for folder in folders {
-            let members = ShelfTrayStore.members(inFolder: folder.id, from: items)
-            // An emptied group leaves no header to drop onto; the folder row
-            // itself stays in `folders` until it is removed or gains members.
-            guard !members.isEmpty else { continue }
-            result.append(Section(folder: folder, items: members))
-        }
-        let grouped = Set(folders.map(\.id))
-        let loose = items.filter { $0.folderID.map { !grouped.contains($0) } ?? true }
-        if !loose.isEmpty { result.append(Section(folder: nil, items: loose)) }
-        return result
-    }
 }
