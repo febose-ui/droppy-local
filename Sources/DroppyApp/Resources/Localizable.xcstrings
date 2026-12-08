@@ -3302,6 +3302,23 @@
         }
       }
     },
+    "A fuller media card with a stronger alert state.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A fuller media card with a stronger alert state."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um cartão de multimédia mais completo com um estado de alerta mais forte."
+          }
+        }
+      }
+    },
     "A keyboard-first search across apps, files and settings.": {
       "extractionState": "manual",
       "localizations": {
@@ -3484,6 +3501,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Um checkout separado num novo ramo droppy/, para que os agentes não editem os mesmos ficheiros"
+          }
+        }
+      }
+    },
+    "A small JSON-RPC server for approved local tools. It never connects to the internet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A small JSON-RPC server for approved local tools. It never connects to the internet."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um pequeno servidor JSON-RPC para ferramentas locais aprovadas. Nunca se liga à internet."
           }
         }
       }
@@ -4025,6 +4059,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Endereço"
+          }
+        }
+      }
+    },
+    "Adds a compact agent status menu while any agent session is visible.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adds a compact agent status menu while any agent session is visible."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adiciona um menu compacto de estado dos agentes enquanto houver uma sessão visível."
           }
         }
       }
@@ -14766,6 +14817,23 @@
         }
       }
     },
+    "High Alert and animated artwork": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "High Alert and animated artwork"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alerta em destaque e capa animada"
+          }
+        }
+      }
+    },
     "High quality": {
       "extractionState": "manual",
       "localizations": {
@@ -15212,6 +15280,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unidade desconhecida."
+          }
+        }
+      }
+    },
+    "Ideas being explored, not settings in this build.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ideas being explored, not settings in this build."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ideias em exploração, não definições nesta versão."
           }
         }
       }
@@ -34019,6 +34104,23 @@
         }
       }
     },
+    "Timer, battery and connection status in the lock-style surface.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timer, battery and connection status in the lock-style surface."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estado do temporizador, bateria e ligação na superfície estilo bloqueio."
+          }
+        }
+      }
+    },
     "Timers": {
       "extractionState": "manual",
       "localizations": {
@@ -36110,6 +36212,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Volume"
+          }
+        }
+      }
+    },
+    "Volume and brightness along the screen edge.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume and brightness along the screen edge."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume e brilho ao longo da margem do ecrã."
           }
         }
       }

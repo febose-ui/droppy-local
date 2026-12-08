@@ -46,44 +46,13 @@ struct LockScreenPane: View {
             }
             SComingLaterNotice(notice: ComingLater.lockScreen)
                 .padding(.bottom, 18)
-            SSection(title: L10n.s("Design preview — coming later"), subtitle: L10n.s("Everything below is disabled because this build does not draw on the secure lock screen."), trailingSpace: 11) { EmptyView() }
-            Group {
-                VStack(spacing: 10) {
-                    SCard {
-                        SToggleRow(L10n.s("High Alert"), key: "lock.highAlert", on: true)
-                        SToggleRow(L10n.s("Fullscreen animated artwork"), key: "lock.artwork", on: true)
-                    }
-                    SCard { SLinkRow(title: L10n.s("Now Playing"), subtitle: L10n.s("The media card on the lock screen and its position.")) }
-                }
-                .padding(.bottom, 29)
-                SSection(title: L10n.s("Edge sliders")) {
-                    SCard {
-                        SToggleRow(L10n.s("Volume slider"), key: "lock.volume", on: true, help: L10n.s("Slide along the edge to change volume."), symbol: "speaker.wave.2.fill")
-                        SToggleRow(L10n.s("Brightness slider"), key: "lock.brightness", on: true, help: L10n.s("Slide along the edge to change brightness."), symbol: "sun.max.fill")
-                    }
-                }
-                SSection(title: L10n.s("Behavior")) {
-                    SCard {
-                        SToggleRow(L10n.s("Keep visible during screensaver"), key: "lock.screensaver", help: L10n.s("Stay on screen while the screensaver runs."))
-                        SSliderRow(L10n.s("Keep screen awake"), key: "lock.awake", range: 0...60, initial: 0, snap: 5) { value in
-                            value == 0 ? L10n.s("Off") : "\(Int(value))m"
-                        }
-                    }
-                }
-                SSection(title: L10n.s("Widget backgrounds")) {
-                    SCard {
-                        SToggleRow(L10n.s("Darker timer background"), key: "lock.darkTimer", symbol: "circle.lefthalf.filled")
-                        SToggleRow(L10n.s("Darker high alert background"), key: "lock.darkAlert", symbol: "circle.lefthalf.filled")
-                    }
-                }
-                SSection(title: L10n.s("Small widgets"), trailingSpace: 0) {
-                    SCard { SToggleRow(L10n.s("Status widgets row"), key: "lock.statusRow", help: L10n.s("Battery and connection icons in one row."), symbol: "square.grid.2x2.fill") }
+            SSection(title: L10n.s("Design preview — coming later"), subtitle: L10n.s("Ideas being explored, not settings in this build."), trailingSpace: 11) {
+                SCard {
+                    SRow(title: L10n.s("High Alert and animated artwork"), subtitle: L10n.s("A fuller media card with a stronger alert state.")) { EmptyView() }
+                    SRow(title: L10n.s("Edge sliders"), subtitle: L10n.s("Volume and brightness along the screen edge.")) { EmptyView() }
+                    SRow(title: L10n.s("Small widgets"), subtitle: L10n.s("Timer, battery and connection status in the lock-style surface.")) { EmptyView() }
                 }
             }
-            // No reader exists for any lock.* key; the rows are kept for later
-            // but must not offer a switch that pretends to do something.
-            .disabled(true)
-            .opacity(0.6)
         }
     }
 }

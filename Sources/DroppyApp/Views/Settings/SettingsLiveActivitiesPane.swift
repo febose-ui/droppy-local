@@ -57,7 +57,8 @@ struct LiveActivitiesPane: View {
             }
             SSection(title: L10n.s("Agents")) {
                 SCard {
-                    SToggleRow(L10n.s("Show agent menu bar item"), key: AgentMenuBarItem.enabledKey, on: AgentMenuBarItem.enabledByDefault)
+                    SToggleRow(L10n.s("Show agent menu bar item"), key: AgentMenuBarItem.enabledKey, on: AgentMenuBarItem.enabledByDefault,
+                               help: L10n.s("Adds a compact agent status menu while any agent session is visible."))
                     SToggleRow(L10n.s("Show task in menu bar title"), key: "settings.agents.taskInMenuBar", on: false,
                                help: L10n.s("Uses more menu bar space. The task is always available in the menu and tooltip."))
                     ForEach(AgentSession.Tool.allCases, id: \.self) { tool in

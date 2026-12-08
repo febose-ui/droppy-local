@@ -14,7 +14,7 @@ struct IntegrationsPane: View {
                 SCard {
                     SToggleRow(L10n.s("Enable local MCP server"), key: IntegrationSettings.mcpEnabledKey, on: false,
                                subtitle: L10n.s("Off by default. Start the server only when you need it."),
-                               help: L10n.s("A small JSON-RPC server for local tools. It never connects to the internet."),
+                               help: L10n.s("A small JSON-RPC server for approved local tools. It never connects to the internet."),
                                symbol: "network")
                     if enabled && server.isRunning {
                         SRow(title: L10n.s("Address"), subtitle: L10n.s("Loopback only")) {
