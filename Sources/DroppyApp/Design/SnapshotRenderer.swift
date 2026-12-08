@@ -180,7 +180,7 @@ enum SnapshotRenderer {
                                 command: "psql production -f migrate.sql"),
                 ApprovalRequest(requestId: "r2", agentId: "s-a", agentType: .claude, repoPath: "/Users/me/shop", tool: "Bash",
                                 command: "npm test -- checkout"),
-            ], overlaps: [AgentOverlap(file: "/Users/me/shop/src/checkout.ts", agents: ["s-a", "s-b"], date: t, latest: "s-b")])
+            ])
         }
         approvalHub()
         render(

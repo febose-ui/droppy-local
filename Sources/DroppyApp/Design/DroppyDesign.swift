@@ -275,31 +275,11 @@ extension NSImage {
 
 // MARK: - Droplet artwork
 //
-// The droplet icons shipped on getdroppy.app are the real product art, so the
-// app uses the same files instead of look-alike SF Symbols.
+// The bundled Droppy icon is shared by the intro, Settings and snapshots.
+// `resourceURL` also resolves the bundled fonts when running from source.
 
 enum DropletArtwork {
-    private static let map: [String: String] = [
-        "nowPlaying": "now-playing-132",
-        "calendar": "calendar-132",
-        "notes": "notes-132",
-        "pomodoro": "pomodoro-132",
-        "system": "system-stats-132",
-        "lyrics": "lyrics-132",
-        "agents": "agents-132",
-        "weather": "weather-132",
-        "live": "live-activities-132",
-    ]
-
     private static let cache = NSCache<NSString, NSImage>()
-
-    static func image(for id: String) -> NSImage? {
-        if let cached = cache.object(forKey: id as NSString) { return cached }
-        guard let file = map[id], let url = resourceURL(named: file, extension: "png") else { return nil }
-        guard let image = NSImage(contentsOf: url) else { return nil }
-        cache.setObject(image, forKey: id as NSString)
-        return image
-    }
 
     static var appIcon: NSImage? {
         if let cached = cache.object(forKey: "droppy" as NSString) { return cached }
@@ -340,34 +320,6 @@ enum DropletArtwork {
             return candidate
         }
         return nil
-    }
-}
-
-// MARK: - Surfaces
-
-struct DroppyWindowBackground: View {
-    var body: some View {
-        ZStack {
-            DroppyUI.window
-            RadialGradient(
-                colors: [DroppyUI.blue.opacity(0.30), .clear],
-                center: UnitPoint(x: 0.18, y: -0.08),
-                startRadius: 0,
-                endRadius: 720
-            )
-            RadialGradient(
-                colors: [Color(hex: "#7B6BFF").opacity(0.16), .clear],
-                center: UnitPoint(x: 0.92, y: 1.05),
-                startRadius: 0,
-                endRadius: 620
-            )
-            LinearGradient(
-                colors: [.clear, .black.opacity(0.35)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-        .ignoresSafeArea()
     }
 }
 

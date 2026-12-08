@@ -227,7 +227,7 @@ final class CalculatorDropletUsabilityTests: XCTestCase {
 
     private func hostSurface(service: CalculatorDropletService, outerWidth: CGFloat, contentWidth: CGFloat, hostPadding: Bool) -> some View {
         ZStack(alignment: .top) {
-            DroppyWindowBackground()
+            DroppyUI.window
             CalculatorDropletView(service: service)
                 .frame(width: contentWidth)
                 .padding(.top, hostPadding ? 14 : 0)

@@ -27,9 +27,9 @@
     <key>NSAppleEventsUsageDescription</key>
     <string>Droppy Local controls playback and volume in Music and Spotify. Only if you turn on Browser playback, it reads the title and address of the front tab in Safari or Chromium browsers.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Droppy Local listens when you tap the microphone in Ask. Speech is recognised on this Mac.</string>
+    <string>Droppy Local listens only while you use the Voice Transcribe droplet. Speech is recognised on this Mac.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
-    <string>Droppy Local turns what you say in Ask into text, on this Mac only.</string>
+    <string>Droppy Local turns what you say in Voice Transcribe into text, on this Mac only.</string>
     <key>NSCalendarsFullAccessUsageDescription</key>
     <string>Droppy Local shows today's events beside the notch.</string>
     <key>NSLocationWhenInUseUsageDescription</key>

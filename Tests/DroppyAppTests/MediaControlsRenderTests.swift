@@ -11,7 +11,6 @@ final class MediaControlsRenderTests: XCTestCase {
                     TransportControls(player: player)
                     PlayerProgressBar(player: player)
                     HomeWaveform(isPlaying: false, tint: .white).frame(height: 20)
-                    LiveWaveform().frame(height: 20)
                 }
                 .padding().frame(width: 320)
                 .environment(\.colorScheme, scheme)

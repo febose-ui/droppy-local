@@ -198,7 +198,9 @@ struct AgentPrivacySettings: View {
         if (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.isEmpty == true {
             try? FileManager.default.removeItem(at: folder)
         }
-        UserDefaults.droppy.removeObject(forKey: LapEdits.key)
+        // The deleted Laps page stored trims/splits/hides here; clear that
+        // legacy data too even though the feature and its model are gone.
+        UserDefaults.droppy.removeObject(forKey: "laps.edits.v1")
         status = L10n.s("Lap data deleted.")
     }
 }

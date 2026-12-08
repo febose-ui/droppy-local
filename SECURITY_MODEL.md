@@ -9,7 +9,7 @@ Native macOS notch app (Swift/SwiftUI) that monitors coding agents and approves 
 - **DL-AgentIPC:** Unix socket `/tmp/notchagent.sock`, protocol and hub — `Services/Agents/AgentIPCServer.swift`, `AgentProtocol.swift`, `AgentHub.swift`.
 - **DL-Hook:** `bin/agent-hook` (Python) and its installer `Services/Agents/AgentHookInstaller.swift`.
 - **DL-Approvals:** always-allow rules and approval UI — `Services/Agents/AlwaysAllowRules.swift`, `Views/IslandAgentsView.swift`.
-- **DL-AgentData:** readers of agent session files, replay/lap storage, export and redaction — `AgentMonitor.swift`, `AgentStoreReaders.swift`, `GrokAgentReader.swift`, `LapRecorder.swift`, `LapExport.swift`, `SecretRedactor.swift`, `AgentGit.swift`, `AgentTerminalLauncher.swift`.
+- **DL-AgentData:** readers of agent session files, replay/lap storage and redaction — `AgentMonitor.swift`, `AgentStoreReaders.swift`, `GrokAgentReader.swift`, `LapRecorder.swift`, `SecretRedactor.swift`, `AgentGit.swift`, `AgentTerminalLauncher.swift`.
 - **DL-App:** the rest of the app — clipboard (incl. iCloud sync), file actions, lyrics/market/network fetches, settings — `Sources/DroppyApp/` outside `Services/Agents`.
 
 ## Trust boundaries and entry points

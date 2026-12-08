@@ -68,20 +68,6 @@ struct PendingApproval: Identifiable, Equatable {
     }
 }
 
-/// Two agents editing the same file.
-struct AgentOverlap: Identifiable, Equatable {
-    let file: String
-    let agents: [String]
-    let date: Date
-    /// The agent that edited it last: the one Hold asks to stand off.
-    var latest: String? = nil
-    /// Found from logs and `git status` rather than the hook.
-    var observed = false
-    /// Display names by agent id, for agents the hook doesn't know.
-    var names: [String: String] = [:]
-    var id: String { file }
-}
-
 /// A short line after a decision: "Approved · Codex resumed".
 struct HubConfirmation: Equatable {
     let text: String
@@ -114,7 +100,6 @@ final class AgentHub: ObservableObject {
     @Published private(set) var pending: [PendingApproval] = []
     @Published private(set) var sessions: [String: HookSession] = [:]
     @Published private(set) var receipts: [String: SteerReceipt] = [:]
-    @Published private(set) var overlaps: [AgentOverlap] = []
     @Published private(set) var rules: [AlwaysAllowRule]
     @Published private(set) var isListening = false
     /// "While you were gone", after an idle stretch with agent activity.
@@ -123,14 +108,12 @@ final class AgentHub: ObservableObject {
 
     /// Hook sessions that have been quiet this long are dropped.
     static let sessionLifetime: TimeInterval = 6 * 3600
-    static let overlapWindow: TimeInterval = 30 * 60
 
     private let store: AlwaysAllowStore
     private let now: () -> Date
     private var server: AgentIPCServer?
     private var connections: [UUID: AgentConnection] = [:]
     private var queuedSteers: [String: [SteerCommand]] = [:]
-    private var edits: [String: [(agent: String, date: Date)]] = [:]
     /// Step ids keep increasing across launches, so stored steps never collide.
     private var nextStep = Int(Date().timeIntervalSince1970 * 1000)
     private var recorder: LapRecorder?
@@ -445,97 +428,9 @@ final class AgentHub: ObservableObject {
         if count > 1 { confirmation = HubConfirmation(text: L10n.f("Approved %lld · agents resumed", count), date: now()) }
     }
 
-    // MARK: Overlaps
-
-    func dismissOverlap(_ file: String) {
-        overlaps.removeAll { $0.file == file }
-        dismissed.insert(file)
-    }
-
-    /// Files whose overlap warning was dismissed; git-found ones stay quiet.
-    private var dismissed: Set<String> = []
-
-    /// Whether Hold can reach the agent that edited the file last.
-    func canHold(_ overlap: AgentOverlap) -> Bool {
-        overlap.latest.map(canSteer) ?? false
-    }
-
-    /// Asks the agent that edited last to leave the file alone, and clears the warning.
-    func hold(_ overlap: AgentOverlap) {
-        guard let agent = overlap.latest, canSteer(agent) else { return }
-        let name = URL(fileURLWithPath: overlap.file).lastPathComponent
-        steer(agent, text: "Another agent is editing \(name) (\(overlap.file)) at the same time. Stop changing that file and work on something else until the user says to continue.")
-        dismissOverlap(overlap.file)
-        confirmation = HubConfirmation(text: L10n.f("Hold sent · %@ will leave %@ alone", sessions[agent]?.kind.shortName ?? L10n.s("Agent"), name), date: now())
-    }
-
-    /// Every agent on the file that can be steered.
-    func steerableAgents(on overlap: AgentOverlap) -> [String] {
-        overlap.agents.filter(canSteer)
-    }
-
-    /// You take the file: every steerable agent on it is asked to leave it alone.
-    func claim(_ overlap: AgentOverlap) {
-        let agents = steerableAgents(on: overlap)
-        guard !agents.isEmpty else { return }
-        let name = URL(fileURLWithPath: overlap.file).lastPathComponent
-        for agent in agents {
-            steer(agent, text: "The user is taking over \(name) (\(overlap.file)). Stop changing that file and work on something else until the user says to continue.")
-        }
-        dismissOverlap(overlap.file)
-        confirmation = HubConfirmation(text: L10n.f("Claimed %@ · %@ will leave it alone", name, agents.count == 1 ? L10n.s("1 agent") : L10n.f("%lld agents", agents.count)), date: now())
-    }
-
-    // MARK: Stop everything
-
-    /// Every agent Droppy is tracking that can be stopped: waiting approvals
-    /// (denied), steerable hook sessions (told to stop) and running agents
-    /// with a process (interrupted with SIGINT, as Ctrl-C would).
-    struct StopPlan: Equatable {
-        var approvals: Int
-        var steers: [String]
-        var processes: [Int32]
-        var unreachable: [String]
-        var total: Int { approvals + Set(steers).count + processes.count }
-    }
-
-    func stopPlan(sessions monitored: [AgentSession]) -> StopPlan {
-        let waitingAgents = Set(pending.map(\.request.agentId))
-        let steers = sessions.values
-            .filter { $0.kind.canSteer && $0.state == .running && !waitingAgents.contains($0.id) }
-            .map(\.id)
-        let hookedNative = Set(sessions.keys.map { $0.lowercased() })
-        var processes: [Int32] = []
-        var unreachable: [String] = []
-        for session in monitored where session.isWorking && session.processID != getpid() {
-            if let pid = session.processID, pid > 1 {
-                processes.append(pid)
-            } else if session.nativeSessionID.map({ !hookedNative.contains($0) }) ?? true {
-                unreachable.append(L10n.f("%@ in %@", session.tool.rawValue, session.project))
-            }
-        }
-        return StopPlan(approvals: pending.count, steers: steers, processes: Array(Set(processes)).sorted(), unreachable: unreachable)
-    }
-
-    /// Carries out `plan`. `signal` is injectable for tests.
-    @discardableResult
-    func stopEverything(_ plan: StopPlan, signal: (Int32) -> Bool = { kill($0, SIGINT) == 0 }) -> Int {
-        let message = "Stopped from Droppy. Stop what you're doing and wait for the user."
-        for item in pending { decide(item.id, .deny, message: message) }
-        for id in Set(plan.steers) { steer(id, text: message) }
-        let interrupted = plan.processes.filter(signal).count
-        let stopped = plan.approvals + Set(plan.steers).count + interrupted
-        let text = plan.unreachable.isEmpty
-            ? L10n.f("Stopped %lld · everything Droppy is tracking", stopped)
-            : L10n.f("Stopped %lld · everything Droppy is tracking · %lld can't be reached", stopped, plan.unreachable.count)
-        confirmation = HubConfirmation(text: text, date: now())
-        return stopped
-    }
-
-    /// Stops one agent the way Stop everything does: its waiting approval is
-    /// denied, else a running hooked agent is told to stop, else its process
-    /// gets SIGINT (as Ctrl-C would). Never Droppy itself. `signal` is
-    /// injectable for tests.
+    /// Stops one agent: its waiting approval is denied, else a running
+    /// hooked agent is told to stop, else its process gets SIGINT (as Ctrl-C
+    /// would). Never Droppy itself. `signal` is injectable for tests.
     @discardableResult
     func stop(agent hookID: String?, pid: Int32?, signal: (Int32) -> Bool = { kill($0, SIGINT) == 0 }) -> Bool {
         let message = "Stopped from Droppy. Stop what you're doing and wait for the user."
@@ -554,18 +449,6 @@ final class AgentHub: ObservableObject {
         }
         confirmation = HubConfirmation(text: stopped ? L10n.s("Stopped") : L10n.s("Couldn't reach it to stop"), date: now())
         return stopped
-    }
-
-    // MARK: Overlaps from git
-
-    /// Overlaps found by reading session logs against `git status`: replaces
-    /// the previous batch, keeps the ones the hook saw.
-    func noteObservedOverlaps(_ found: [AgentOverlap]) {
-        let date = now()
-        overlaps.removeAll { $0.observed || date.timeIntervalSince($0.date) >= Self.overlapWindow }
-        for overlap in found where !overlaps.contains(where: { $0.file == overlap.file }) && !dismissed.contains(overlap.file) {
-            overlaps.append(overlap)
-        }
     }
 
     func removeRule(_ rule: AlwaysAllowRule) {
@@ -642,7 +525,6 @@ final class AgentHub: ObservableObject {
             } else if ["Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch"].contains(tool) {
                 appendStep(.edit, L10n.f("Edited %@", names.isEmpty ? L10n.s("files") : names.joined(separator: ", ")), to: id)
                 update(id) { $0.filesSinceCommit.formUnion(files) }
-                noteEdits(files, by: id)
             } else if tool == "Read" {
                 appendStep(.read, L10n.f("Read %@", names.first ?? L10n.s("a file")), to: id)
             } else if !tool.isEmpty {
@@ -682,18 +564,6 @@ final class AgentHub: ObservableObject {
 
     private static func isShell(_ tool: String) -> Bool { AlwaysAllowRule.isShell(tool) }
 
-    private func noteEdits(_ files: [String], by agent: String) {
-        let date = now()
-        for file in files {
-            var touches = (edits[file] ?? []).filter { date.timeIntervalSince($0.date) < Self.overlapWindow && $0.agent != agent }
-            touches.append((agent, date))
-            edits[file] = touches
-            let agents = Array(Set(touches.map(\.agent))).sorted()
-            overlaps.removeAll { $0.file == file || date.timeIntervalSince($0.date) >= Self.overlapWindow }
-            if agents.count > 1 { overlaps.append(AgentOverlap(file: file, agents: agents, date: date, latest: agent)) }
-        }
-    }
-
     // MARK: Sessions
 
     private func touch(_ id: String, kind: AgentKind, repo: String, pid: Int32?) {
@@ -731,10 +601,9 @@ final class AgentHub: ObservableObject {
 
     // MARK: Previews
 
-    func seedForPreview(sessions: [HookSession], pending: [ApprovalRequest], overlaps: [AgentOverlap] = [], receipts: [String: SteerReceipt] = [:]) {
+    func seedForPreview(sessions: [HookSession], pending: [ApprovalRequest], receipts: [String: SteerReceipt] = [:]) {
         self.sessions = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0) })
         self.pending = pending.map { PendingApproval(request: $0, receivedAt: now(), connectionID: UUID()) }
-        self.overlaps = overlaps
         self.receipts = receipts
     }
 }
