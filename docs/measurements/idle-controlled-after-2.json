@@ -1,17 +1,17 @@
 {
   "tag": "after-2",
-  "invocation": "scripts/measure-idle-controlled.sh run after-2 --pid 81911 --note clean launch; agents pill off via launch arg to isolate orb-animation confound from after-1 --force",
+  "invocation": "scripts/measure-idle-controlled.sh run after-2 --pid 46717 --note relay1 after repeat 2: isolated offscreen review app, island closed, no media control --force",
   "sampler": "scripts/idle-sample.c (proc_pid_rusage, CLOCK_MONOTONIC, 5 s cadence, read-only)",
   "sampler_exit_code": 0,
-  "pid": 81911,
-  "droppy_command": "/Users/ops/droppy/build/Droppy Local.app/Contents/MacOS/DroppyApp -settings.live.agents 0",
+  "pid": 46717,
+  "droppy_command": ".build/release/DroppyApp",
   "build": {
     "kind": "other",
-    "app_path": "/Users/ops/droppy/build/Droppy Local.app",
-    "bundle_id": "local.febose.droppy",
-    "version": "1.0.0",
-    "git_commit": "45c3ef574452da46972460e88cabb3b49c2bb077",
-    "binary_sha256": "8e6d17d0a74e151ba07f2f0d57554908c15cf0ed541692dd2ff4fbd4db6e2bde"
+    "app_path": "",
+    "bundle_id": "",
+    "version": "",
+    "git_commit": "2f74f1b587ffa2ff6ac218281c701a7d2ce0cade",
+    "binary_sha256": ""
   },
   "host": {
     "macos": "26.6.1", "build": "25G76",
@@ -21,11 +21,11 @@
   "context": {
     "other_players_running_before": {"Spotify": true, "Music": false},
     "other_players_running_after": {"Spotify": true, "Music": false},
-    "notable_process_counts_before": {"claude": 0, "codex": 0, "node": 6},
-    "notable_process_counts_after": {"claude": 0, "codex": 0, "node": 6},
+    "notable_process_counts_before": {"claude": 0, "codex": 0, "node": 5},
+    "notable_process_counts_after": {"claude": 0, "codex": 0, "node": 10},
     "apps_started_by_probe": [],
     "apps_quit_by_probe": [],
-    "operator_note": "clean launch; agents pill off via launch arg to isolate orb-animation confound from after-1"
+    "operator_note": "relay1 after repeat 2: isolated offscreen review app, island closed, no media control"
   },
   "protocol": {
     "requested_samples": 120,
@@ -34,7 +34,7 @@
     "warmup_samples_discarded": 12,
     "warmup_seconds_discarded": 60,
     "warmup_reason": "The first N samples absorb launch/settle effects, first-touch page faults and sampler startup; discarding them makes footprint_first a settled, comparable baseline across phases. Raw CSV keeps all samples.",
-    "started": "2026-11-22T01:16:17+0000", "finished": "2026-11-22T01:26:18+0000"
+    "started": "2026-12-08T21:46:49+0000", "finished": "2026-12-08T21:56:50+0000"
   },
   "valid": true,
   "validity_notes": "",
@@ -42,25 +42,25 @@
     "total_samples": 120,
     "warmup_discarded": 12,
     "samples_used": 108,
-    "elapsed_s": 600.897,
-    "cpu_mean_percent": 0.02132,
-    "cpu_max_percent": 0.07876,
-    "wakeup_mean_s": 6.0241,
-    "wakeup_max_s": 7.7841,
-    "package_idle_wakeup_mean_s": 1.3294,
-    "footprint_first_mib": 29.032,
-    "footprint_last_mib": 32.798,
-    "footprint_min_mib": 29.032,
-    "footprint_max_mib": 32.798,
-    "footprint_drift_mib": 3.766,
-    "resident_mean_mib": 98.873,
-    "cpu_ci95_low_percent": 0.01948,
-    "cpu_ci95_high_percent": 0.02316
+    "elapsed_s": 600.507,
+    "cpu_mean_percent": 0.00144,
+    "cpu_max_percent": 0.01293,
+    "wakeup_mean_s": 1.2859,
+    "wakeup_max_s": 1.9980,
+    "package_idle_wakeup_mean_s": 0.1129,
+    "footprint_first_mib": 28.767,
+    "footprint_last_mib": 28.751,
+    "footprint_min_mib": 28.704,
+    "footprint_max_mib": 28.829,
+    "footprint_drift_mib": -0.016,
+    "resident_mean_mib": 80.220,
+    "cpu_ci95_low_percent": 0.00096,
+    "cpu_ci95_high_percent": 0.00191
   },
   "confidence_interval_95": {
     "cpu_percent": {
-      "low": 0.01948,
-      "high": 0.02316
+      "low": 0.00096,
+      "high": 0.00191
     },
     "method": "mean +/- 1.96 * SEM over retained samples (sample SD / sqrt(n))",
     "caveat": "Five-second samples are autocorrelated, so this interval overstates precision. The primary confidence statement is the min/max across the two repeated runs in idle-controlled-comparison.json."

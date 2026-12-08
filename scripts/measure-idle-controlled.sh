@@ -293,7 +293,7 @@ cmd_summarize() {
 
   local tmp
   tmp="$(mktemp -d "${TMPDIR:-/tmp}droppy-compare.XXXXXX")"
-  trap 'rm -rf "$tmp"' EXIT
+  trap "rm -rf '$tmp'" EXIT
 
   local phase csv tag names warnings=""
   for phase in before after; do

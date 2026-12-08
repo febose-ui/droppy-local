@@ -1,0 +1,73 @@
+{
+  "generated": "2026-12-08T21:57:36+0000",
+  "warmup_samples": 12, "samples_per_run": 120, "seconds_per_run": 600,
+  "primary_confidence": "min/max across repeated runs of the same phase; per-run 95% CIs overstate precision because 5 s samples are autocorrelated",
+  "warnings": "",
+  "before": {
+    "runs": ["idle-controlled-before-1","idle-controlled-before-2"], "run_count": 2,
+    "confidence_range_min_max": {
+      "cpu_mean_percent": {"min": 0.00164, "max": 0.00260},
+      "cpu_max_percent": {"min": 0.01261, "max": 0.04785},
+      "wakeup_mean_s": {"min": 1.27430, "max": 1.30040},
+      "wakeup_max_s": {"min": 1.79820, "max": 1.99640},
+      "package_idle_wakeup_mean_s": {"min": 0.08320, "max": 0.14800},
+      "footprint_first_mib": {"min": 28.12600, "max": 28.45400},
+      "footprint_last_mib": {"min": 28.34500, "max": 28.36000},
+      "footprint_min_mib": {"min": 28.12600, "max": 28.34500},
+      "footprint_max_mib": {"min": 28.48500, "max": 28.48500},
+      "footprint_drift_mib": {"min": -0.09400, "max": 0.21900}
+    },
+    "mean_of_runs": {
+      "cpu_mean_percent": 0.00212,
+      "cpu_max_percent": 0.03023,
+      "wakeup_mean_s": 1.28735,
+      "wakeup_max_s": 1.89730,
+      "package_idle_wakeup_mean_s": 0.11560,
+      "footprint_first_mib": 28.29000,
+      "footprint_last_mib": 28.35250,
+      "footprint_min_mib": 28.23550,
+      "footprint_max_mib": 28.48500,
+      "footprint_drift_mib": 0.06250
+    }
+  },
+  "after": {
+    "runs": ["idle-controlled-after-1","idle-controlled-after-2"], "run_count": 2,
+    "confidence_range_min_max": {
+      "cpu_mean_percent": {"min": 0.00132, "max": 0.00144},
+      "cpu_max_percent": {"min": 0.01293, "max": 0.01315},
+      "wakeup_mean_s": {"min": 1.28590, "max": 1.28790},
+      "wakeup_max_s": {"min": 1.99790, "max": 1.99800},
+      "package_idle_wakeup_mean_s": {"min": 0.01850, "max": 0.11290},
+      "footprint_first_mib": {"min": 28.72000, "max": 28.76700},
+      "footprint_last_mib": {"min": 28.75100, "max": 28.82900},
+      "footprint_min_mib": {"min": 28.65700, "max": 28.70400},
+      "footprint_max_mib": {"min": 28.82900, "max": 28.82900},
+      "footprint_drift_mib": {"min": -0.01600, "max": 0.10900}
+    },
+    "mean_of_runs": {
+      "cpu_mean_percent": 0.00138,
+      "cpu_max_percent": 0.01304,
+      "wakeup_mean_s": 1.28690,
+      "wakeup_max_s": 1.99795,
+      "package_idle_wakeup_mean_s": 0.06570,
+      "footprint_first_mib": 28.74350,
+      "footprint_last_mib": 28.79000,
+      "footprint_min_mib": 28.68050,
+      "footprint_max_mib": 28.82900,
+      "footprint_drift_mib": 0.04650
+    }
+  },
+  "delta_after_minus_before_mean": {
+    "cpu_mean_percent": -0.00074,
+    "cpu_max_percent": -0.01719,
+    "wakeup_mean_s": -0.00045,
+    "wakeup_max_s": 0.10065,
+    "package_idle_wakeup_mean_s": -0.04990,
+    "footprint_first_mib": 0.45350,
+    "footprint_last_mib": 0.43750,
+    "footprint_min_mib": 0.44500,
+    "footprint_max_mib": 0.34400,
+    "footprint_drift_mib": -0.01600
+  },
+  "interpretation": "Observational per-process data on one host; ordinary desktop activity is not suppressed. Footprint_first is measured after the warm-up discard so both phases share a settled baseline. These ranges describe repeatability of this probe, not a whole-app performance claim or a demonstrated cause."
+}
