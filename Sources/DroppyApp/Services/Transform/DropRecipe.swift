@@ -375,12 +375,15 @@ struct DropRecipeInput: Identifiable, Equatable, Sendable {
 }
 
 enum DropRecipeSkipReason: String, Codable, CaseIterable, Sendable {
-    case symbolicLink, missing, folder, notRegularFile, unsupportedImage, unverifiedIdentity, changedIdentity, duplicate, copyFailed
+    case symbolicLink, missing, moved, replaced, inaccessible, folder, notRegularFile, unsupportedImage, unverifiedIdentity, changedIdentity, duplicate, copyFailed
 
     var message: String {
         switch self {
         case .symbolicLink: L10n.s("Symbolic links are skipped for safety.")
         case .missing: L10n.s("File no longer exists.")
+        case .moved: L10n.s("File moved from its recorded location.")
+        case .replaced: L10n.s("A different file now uses this path.")
+        case .inaccessible: L10n.s("Droppy can’t access this file.")
         case .folder: L10n.s("Folders aren’t supported by image recipes.")
         case .notRegularFile: L10n.s("Only regular PNG and JPEG files are supported.")
         case .unsupportedImage: L10n.s("Only PNG and JPEG images are supported.")
@@ -453,7 +456,8 @@ enum DropRecipePlanner {
         inputs: [DropRecipeInput],
         expectedDestinationIdentity: String? = nil,
         partLimit: Int? = nil,
-        verifyInputs: Bool = false
+        verifyInputs: Bool = false,
+        classifyInputStates: Bool = false
     ) -> DropRecipePlan {
         var issues = recipe.validationIssues()
         let destDir = recipe.destinationURL
@@ -467,14 +471,15 @@ enum DropRecipePlanner {
         }
         let ext = recipe.outputFormat.fileExtension
         var reservedLower = Set<String>()
+        var nextNumberByStemLower: [String: Int] = [:]
         var seenIdentities = Set<String>()
         var selected = 0
         var deferred = 0
 
         let planned: [DropRecipePlanItem] = inputs.compactMap { input in
-            guard partLimit == nil || !Task.isCancelled else { return nil }
+            guard !Task.isCancelled else { return nil }
             let name = input.url.lastPathComponent
-            if let reason = unsupportedReason(for: input, verifyIdentity: partLimit != nil || verifyInputs) {
+            if let reason = unsupportedReason(for: input, verifyIdentity: partLimit != nil || verifyInputs, classifyInputStates: classifyInputStates) {
                 return DropRecipePlanItem(id: input.id, input: input, sourceName: name, outcome: .unsupported(reason: reason))
             }
             if (partLimit != nil || verifyInputs), let identity = input.capturedIdentity, !seenIdentities.insert(identity).inserted {
@@ -486,7 +491,13 @@ enum DropRecipePlanner {
             }
             selected += 1
             let stem = outputStem(for: input.url, suffix: recipe.suffix)
-            let allocation = allocateFilename(stem: stem, ext: ext, in: destDir, reservedLower: &reservedLower)
+            let allocation = allocateFilename(
+                stem: stem,
+                ext: ext,
+                in: destDir,
+                reservedLower: &reservedLower,
+                nextNumberByStemLower: &nextNumberByStemLower
+            )
             let targetURL = (destDir ?? input.url.deletingLastPathComponent()).appendingPathComponent(allocation.filename)
             return DropRecipePlanItem(
                 id: input.id,
@@ -512,48 +523,74 @@ enum DropRecipePlanner {
         in directory: URL?,
         reservedLower: inout Set<String>
     ) -> (filename: String, renamed: Bool) {
-        var number = 1
+        var nextByStem: [String: Int] = [:]
+        return allocateFilename(stem: stem, ext: ext, in: directory, reservedLower: &reservedLower, nextNumberByStemLower: &nextByStem)
+    }
+
+    static func allocateFilename(
+        stem: String,
+        ext: String,
+        in directory: URL?,
+        reservedLower: inout Set<String>,
+        nextNumberByStemLower: inout [String: Int]
+    ) -> (filename: String, renamed: Bool) {
+        let stemKey = "\(stem.lowercased()).\(ext.lowercased())"
+        var number = max(1, nextNumberByStemLower[stemKey] ?? 1)
         while true {
             let candidate = number == 1 ? "\(stem).\(ext)" : "\(stem)-\(number).\(ext)"
             let lower = candidate.lowercased()
             if !reservedLower.contains(lower),
                directory.map({ DropRecipeFS.entryExists(path: $0.appendingPathComponent(candidate).path) }) != true {
                 reservedLower.insert(lower)
+                nextNumberByStemLower[stemKey] = number + 1
                 return (candidate, number > 1)
             }
             number += 1
         }
     }
 
-    static func unsupportedReason(for input: DropRecipeInput, verifyIdentity: Bool = false) -> DropRecipeSkipReason? {
+    static func unsupportedReason(
+        for input: DropRecipeInput,
+        verifyIdentity: Bool = false,
+        classifyInputStates: Bool = false
+    ) -> DropRecipeSkipReason? {
         if input.copyFailed { return .copyFailed }
         let path = input.url.path
-        if DropRecipeFS.isSymbolicLink(path: path) {
-            return .symbolicLink
-        }
+        if DropRecipeFS.isSymbolicLink(path: path) { return .symbolicLink }
         var st = stat()
         guard lstat(path, &st) == 0 else {
+            if classifyInputStates, movedOriginalPath(for: input) != nil { return .moved }
             return .missing
         }
         let kind = st.st_mode & S_IFMT
-        if kind == S_IFDIR {
-            return .folder
-        }
-        if kind != S_IFREG {
-            return .notRegularFile
-        }
+        if kind == S_IFDIR { return .folder }
+        if kind != S_IFREG { return .notRegularFile }
         let ext = input.url.pathExtension.lowercased()
-        guard supportedExtensions.contains(ext) else {
-            return .unsupportedImage
-        }
-        guard let identity = input.capturedIdentity else {
-            return .unverifiedIdentity
-        }
+        guard supportedExtensions.contains(ext) else { return .unsupportedImage }
+        guard let identity = input.capturedIdentity else { return .unverifiedIdentity }
+        if classifyInputStates, access(path, R_OK) != 0 { return .inaccessible }
         if verifyIdentity, !FileIdentity.isStable(identity) { return .unverifiedIdentity }
-        if verifyIdentity, FileIdentity.matches(identity, input.url) != true {
-            return .changedIdentity
+        if verifyIdentity {
+            switch FileIdentity.matches(identity, input.url) {
+            case .some(true): return nil
+            case .some(false): return classifyInputStates ? .replaced : .changedIdentity
+            case .none: return classifyInputStates ? .inaccessible : .changedIdentity
+            }
         }
         return nil
+    }
+
+    /// Detects that the exact captured file still exists elsewhere without following it.
+    private static func movedOriginalPath(for input: DropRecipeInput) -> String? {
+        guard let recorded = input.capturedIdentity,
+              let found = FileIdentity.currentPath(for: recorded, onVolumeOf: input.url.path) else { return nil }
+        let candidate = URL(fileURLWithPath: found).standardizedFileURL
+        guard candidate.resolvingSymlinksInPath().path != input.url.resolvingSymlinksInPath().path,
+              !DropRecipeFS.isSymbolicLink(path: candidate.path),
+              FileIdentity.matches(recorded, candidate) == true else { return nil }
+        var st = stat()
+        guard lstat(candidate.path, &st) == 0, (st.st_mode & S_IFMT) == S_IFREG else { return nil }
+        return candidate.path
     }
 }
 
@@ -767,6 +804,35 @@ struct DropRecipeSummary: Identifiable, Codable, Equatable, Sendable {
     }
     var unconfirmedCount: Int {
         reports.filter { $0.status == .unconfirmed }.count
+    }
+}
+
+
+enum DropRecipeResultKind: Equatable, Sendable {
+    case success, partial, cancelled, blocked, interrupted
+
+    init(summary: DropRecipeSummary) {
+        if summary.notAttemptedCount > 0 || summary.unconfirmedCount > 0 {
+            self = .interrupted
+        } else if summary.wasCancelled || summary.cancelledCount > 0 {
+            self = .cancelled
+        } else if summary.succeededCount == 0 {
+            self = .blocked
+        } else if summary.failedCount + summary.skippedCount + summary.cancelledCount > 0 {
+            self = .partial
+        } else {
+            self = .success
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .success: L10n.s("Recipe succeeded")
+        case .partial: L10n.s("Recipe partially completed")
+        case .cancelled: L10n.s("Recipe cancelled")
+        case .blocked: L10n.s("Recipe blocked")
+        case .interrupted: L10n.s("Batch stopped")
+        }
     }
 }
 

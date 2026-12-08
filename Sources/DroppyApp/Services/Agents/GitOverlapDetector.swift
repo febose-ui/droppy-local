@@ -12,12 +12,12 @@ enum GitOverlapDetector {
         let since = now.addingTimeInterval(-window)
         let active = laps.filter { $0.endedAt >= since && !$0.editedPaths.isEmpty }
         var found: [AgentOverlap] = []
-        for (repo, group) in Dictionary(grouping: active, by: \.repoPath) where Set(group.map(\.id)).count > 1 {
+        for (repo, group) in Dictionary(grouping: active, by: \.repoPath) where hasDistinctIDs(group, \.id) {
             var editors: [String: [(lap: Lap, date: Date)]] = [:]
             for lap in group {
                 for (path, date) in lap.editedPaths where date >= since { editors[path, default: []].append((lap, date)) }
             }
-            let shared = editors.filter { Set($0.value.map(\.lap.id)).count > 1 }
+            let shared = editors.filter { hasDistinctIDs($0.value, \.lap.id) }
             guard !shared.isEmpty else { continue }
             let changed = dirty(repo)
             for (path, edits) in shared where changed.contains(path) {
@@ -45,5 +45,11 @@ enum GitOverlapDetector {
             result.insert((top as NSString).appendingPathComponent(name))
         }
         return result
+    }
+
+    private static func hasDistinctIDs<T>(_ items: [T], _ id: (T) -> String) -> Bool {
+        guard let first = items.first else { return false }
+        let firstID = id(first)
+        return items.dropFirst().contains { id($0) != firstID }
     }
 }

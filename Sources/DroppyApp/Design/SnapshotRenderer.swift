@@ -20,6 +20,10 @@ enum SnapshotRenderer {
         previewDefaults.removePersistentDomain(forName: previewDomain)
         defer { previewDefaults.removePersistentDomain(forName: previewDomain) }
         let store = DroppyStore(defaults: previewDefaults)
+        if ProcessInfo.processInfo.environment["DROPPY_SNAPSHOT_SCHEDULE_ONLY"] == "1" {
+            renderTodayScheduleFixtures(store: store, to: url)
+            return true
+        }
         let accountModel = SettingsModel()
         render(LocalAccountPane().environmentObject(accountModel).preferredColorScheme(.dark), size: CGSize(width: 704, height: 900), to: url.appendingPathComponent("settings-local-account.png"))
         render(IntroView(openIsland: {}, openSettings: {}), size: CGSize(width: 500, height: 460), to: url.appendingPathComponent("intro-welcome.png"))
@@ -98,7 +102,9 @@ enum SnapshotRenderer {
         island.isExpanded = true
         // Clips renders from fixtures further down, so the live copy history never reaches a PNG.
 
-        for tab in NotchHUDView.Tab.allCases where tab != .clipboard {
+        // Files and Clips render from fixed entries further down, so neither
+        // page ever reads the owner's real copy history for a PNG.
+        for tab in NotchHUDView.Tab.allCases where tab != .clipboard && tab != .files {
             render(
                 NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: tab),
                 size: notchSize(),
@@ -202,6 +208,52 @@ enum SnapshotRenderer {
             to: url.appendingPathComponent("notch-agents-empty.png")
         )
         AgentMonitor.shared.seedForPreview(seededAgents)
+        render(
+            IslandUsageView(
+                cliProxy: .preview(snapshot: CLIProxySnapshot(
+                    fetchedAt: t,
+                    baseURL: "http://127.0.0.1:8317",
+                    accounts: [
+                        CLIProxyAccountLimit(id: "ag", authIndex: "1", rawName: "", displayName: "ops@antigravity.dev", provider: "Antigravity", plan: "Pro", status: .active, windows: [
+                            CLIProxyLimitWindow(id: "claude", label: "Claude", remainingFraction: 1.0, resetAt: t.addingTimeInterval(5 * 3600), remainingSeconds: 5 * 3600),
+                            CLIProxyLimitWindow(id: "flash", label: "Gemini Flash", remainingFraction: 1.0, resetAt: t.addingTimeInterval(5 * 3600), remainingSeconds: 5 * 3600),
+                        ], quotaError: nil),
+                        CLIProxyAccountLimit(id: "claude", authIndex: "2", rawName: "", displayName: "ops@anthropic.local", provider: "Claude", plan: nil, status: .active, windows: [
+                            CLIProxyLimitWindow(id: "5h", label: "5h session", remainingFraction: 0.52, resetAt: t.addingTimeInterval(3 * 3600 + 1260), remainingSeconds: 12060),
+                            CLIProxyLimitWindow(id: "7d", label: "7d weekly", remainingFraction: 0.84, resetAt: t.addingTimeInterval(4 * 86400), remainingSeconds: 4 * 86400),
+                        ], quotaError: nil),
+                        CLIProxyAccountLimit(id: "codex1", authIndex: "3", rawName: "", displayName: "personal@openai.local", provider: "Codex", plan: "plus", status: .active, windows: [
+                            CLIProxyLimitWindow(id: "p1", label: "5h session", remainingFraction: 1.0, resetAt: t.addingTimeInterval(18000), remainingSeconds: 18000),
+                            CLIProxyLimitWindow(id: "p2", label: "7d limit", remainingFraction: 0.23, resetAt: t.addingTimeInterval(163052), remainingSeconds: 163052),
+                        ], quotaError: nil),
+                        CLIProxyAccountLimit(id: "codex2", authIndex: "4", rawName: "", displayName: "team@openai.local", provider: "Codex", plan: "team", status: .active, windows: [
+                            CLIProxyLimitWindow(id: "p3", label: "5h session", remainingFraction: 0.28, resetAt: t.addingTimeInterval(12061), remainingSeconds: 12061),
+                            CLIProxyLimitWindow(id: "p4", label: "7d limit", remainingFraction: 0.19, resetAt: t.addingTimeInterval(166113), remainingSeconds: 166113),
+                        ], quotaError: nil),
+                        CLIProxyAccountLimit(id: "devin", authIndex: "5", rawName: "", displayName: "devin-main", provider: "Devin", plan: nil, status: .active, windows: [], quotaError: nil),
+                    ],
+                    proxyRequests: 42,
+                    proxyTokens: 1_240_000
+                )),
+                previewReport: UsageReport(
+                    window: .today,
+                    generatedAt: t,
+                    summary: AgentStatsSummary(agentMinutes: 48, handsOnMinutes: 6, stepIns: 4, commits: 3, sessions: 12),
+                    tokens: TokenCounts(input: 45_000, cachedRead: 1_100_000, cacheWrite: 12_000, output: 83_000),
+                    byAgent: [],
+                    byModel: [],
+                    byProject: [],
+                    workspace: .empty,
+                    hiddenFolderCount: 0
+                )
+            )
+            .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
+            .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
+            .background(Color.black),
+            size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
+            to: url.appendingPathComponent("notch-usage-accounts.png")
+        )
+
         render(
             IslandAgentsView(showsLaunch: true)
                 .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
@@ -362,6 +414,50 @@ enum SnapshotRenderer {
             to: url.appendingPathComponent("clips-page.png")
         )
 
+        // Today's Files in the real island shell, still at the compact panel
+        // width. Its history is a separate fixture service: empty and populated
+        // renders are deterministic and never touch the owner's copies.
+        let filesDomain = AppRuntime.review?.root.appendingPathComponent("DroppyApp.SnapshotFiles").path ?? "DroppyApp.SnapshotFiles"
+        let filesDefaults = UserDefaults(suiteName: filesDomain)!
+        filesDefaults.removePersistentDomain(forName: filesDomain)
+        defer { filesDefaults.removePersistentDomain(forName: filesDomain) }
+        let emptyFiles = ClipboardService(startMonitoring: false, defaults: filesDefaults)
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .files, filesClipboard: emptyFiles),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-files.png")
+        )
+        let populatedFiles = ClipboardService(startMonitoring: false, defaults: filesDefaults)
+        let filesFixtureFolder = addFilesFixtures(to: populatedFiles)
+        defer { try? FileManager.default.removeItem(at: filesFixtureFolder) }
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .files, filesClipboard: populatedFiles),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-files-populated.png")
+        )
+        IslandFilesView.previewSelectedID = IslandFilesView.todaysFiles(from: populatedFiles.items).first?.id
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .files, filesClipboard: populatedFiles),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-files-selected.png")
+        )
+        IslandFilesView.previewSelectedID = nil
+        if AppRuntime.isIsolated {
+            let language = UserDefaults.droppy.string(forKey: SettingsKey.language)
+            L10n.applyOverride("pt-PT")
+            render(
+                NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .files, filesClipboard: emptyFiles),
+                size: notchSize(),
+                to: url.appendingPathComponent("notch-files-empty-pt.png")
+            )
+            render(
+                NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .files, filesClipboard: populatedFiles),
+                size: notchSize(),
+                to: url.appendingPathComponent("notch-files-populated-pt.png")
+            )
+            L10n.applyOverride(language)
+        }
+
         render(
             ScreenshotHUDView()
                 .frame(width: 440)
@@ -393,10 +489,54 @@ enum SnapshotRenderer {
         )
 
         render(
-            IslandBackground(finish: .dynamic, cornerRadius: 24, tint: .blue, artwork: DropletArtwork.appIcon)
+            IslandBackground(finish: .dynamic, cornerRadius: DroppyUI.rPanel, tint: .blue, artwork: DropletArtwork.appIcon)
                 .frame(width: 460, height: 140),
             size: CGSize(width: 460, height: 140),
             to: url.appendingPathComponent("island-tinted.png")
+        )
+
+        // Accessibility states (Reduce Transparency, Increased Contrast, Reduce Motion)
+        // plus Command Center, Launcher, and Basket offscreen snapshots for UI system QA.
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .agents)
+                .environment(\.droppyReduceTransparencyOverride, true),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-agents-reduce-transparency.png")
+        )
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .agents)
+                .environment(\.droppyContrastOverride, .increased),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-agents-increase-contrast.png")
+        )
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .agents)
+                .environment(\.droppyReduceMotionOverride, true),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-agents-reduce-motion.png")
+        )
+        render(
+            CommandCenterBoard(store: store)
+                .frame(width: 332, height: 220)
+                .padding(DroppyUI.Space.m)
+                .background(DroppySurfaceBackdrop(mode: .charcoal, cornerRadius: DroppyUI.rWindow, showsBorder: true)),
+            size: CGSize(width: 352, height: 240),
+            to: url.appendingPathComponent("command-center.png")
+        )
+        let previewLauncher = LauncherCenter.shared
+        render(
+            LauncherView(center: previewLauncher),
+            size: CGSize(width: 640, height: 460),
+            to: url.appendingPathComponent("launcher.png")
+        )
+        let basketTray = ShelfTrayStore(defaults: previewDefaults)
+        basketTray.add(["/etc/hosts", "/System/Applications/Notes.app"].map(URL.init(fileURLWithPath:)))
+        let basketModel = BasketModel(store: basketTray)
+        render(
+            BasketView(model: basketModel)
+                .frame(width: BasketPanel.fullSize.width, height: BasketPanel.fullSize.height),
+            size: BasketPanel.fullSize,
+            to: url.appendingPathComponent("basket-files.png")
         )
 
         let previewCalendar = CalendarService()
@@ -479,7 +619,7 @@ enum SnapshotRenderer {
             render(
                 IslandTodayView(store: store, calendar: previewCalendar, open: { _ in }, initialDay: wednesday)
                     .padding(14)
-                    .background(IslandBackground(finish: .dynamic, cornerRadius: 24)),
+                    .background(IslandBackground(finish: .dynamic, cornerRadius: DroppyUI.rPanel)),
                 size: CGSize(width: 460, height: IslandPageMetrics.totalHeight + 28),
                 to: url.appendingPathComponent("schedule-day.png")
             )
@@ -739,6 +879,91 @@ enum SnapshotRenderer {
         return true
     }
 
+    private static func renderTodayScheduleFixtures(store: DroppyStore, to url: URL) {
+        let calendar = Calendar.current
+        guard let fixedNow = calendar.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 10, minute: 20)) else { return }
+        let firstDay = calendar.startOfDay(for: fixedNow)
+
+        func date(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+            let dayStart = calendar.date(byAdding: .day, value: day, to: firstDay) ?? firstDay
+            return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: dayStart) ?? dayStart
+        }
+
+        func lesson(_ id: String, _ title: String, day: Int = 0, start: (Int, Int), end: (Int, Int),
+                    category: String, color: String, location: String? = nil) -> CalendarEntry {
+            CalendarEntry(
+                id: id, title: title,
+                start: date(day, start.0, start.1), end: date(day, end.0, end.1),
+                isAllDay: false, calendarName: "Synthetic School", colorHex: color,
+                location: location, category: category
+            )
+        }
+
+        func homework(_ id: String, _ title: String, subject: String, day: Int, _ hour: Int, _ minute: Int = 0) -> CalendarEntry {
+            let due = date(day, hour, minute)
+            return CalendarEntry(
+                id: id, title: "\(title) [Grade 11 A Level \(subject)]",
+                start: due, end: due,
+                isAllDay: false, calendarName: "Synthetic School", colorHex: "#FF9F0A",
+                location: nil, category: "canvas-homework"
+            )
+        }
+
+        let longLessons = [
+            lesson("fixture-physics", "Physics — Practical Investigation of Electric Potential, Capacitance and Circuits",
+                   start: (8, 30), end: (9, 30), category: "sch-physics", color: "#FF453A", location: "Lab 3"),
+            lesson("fixture-current", "A Level Mathematics — Pure Mathematics: Advanced Trigonometry, Functions and Modelling",
+                   start: (9, 40), end: (10, 35), category: "sch-maths", color: "#8B5CF6", location: "Z2.10"),
+            lesson("fixture-next", "A Level Computer Science — Data Structures, Algorithms and Advanced Programming Project",
+                   start: (10, 45), end: (11, 35), category: "sch-computer-science", color: "#0A84FF", location: "Z2.09"),
+            lesson("fixture-lunch", "Lunch", start: (12, 30), end: (13, 15), category: "sch-lunch", color: "#FF2D92"),
+            lesson("fixture-geography", "Geography — Globalisation, Regeneration and Changing Places Fieldwork",
+                   start: (14, 45), end: (15, 45), category: "sch-geography", color: "#32D74B", location: "Z2.04"),
+        ]
+
+        let mixedHomework = [
+            homework("fixture-overdue-1", "Rivers essay final draft", subject: "Geography", day: 0, 8, 15),
+            homework("fixture-overdue-2", "Trigonometry corrections", subject: "Mathematics (Year 1)", day: 0, 9, 50),
+            homework("fixture-soon-1", "Programming project milestone", subject: "Computer Science", day: 0, 16, 30),
+            homework("fixture-soon-2", "Case study comparison", subject: "Geography", day: 1, 9, 0),
+            homework("fixture-soon-3", "Past paper timed section", subject: "Mathematics (Year 1)", day: 1, 17, 0),
+        ]
+
+        let dueSoonOnly = longLessons + [
+            homework("fixture-one-soon", "Programming project milestone", subject: "Computer Science", day: 0, 16, 30)
+        ]
+
+        let emptyDayLookahead = [
+            lesson("fixture-wed-maths", "Mathematics — Vectors and Proof", day: 2,
+                   start: (8, 45), end: (9, 45), category: "sch-maths", color: "#8B5CF6", location: "Z2.10"),
+            lesson("fixture-wed-physics", "Physics — Required Practical Analysis", day: 2,
+                   start: (10, 0), end: (11, 0), category: "sch-physics", color: "#FF453A", location: "Lab 3"),
+            lesson("fixture-wed-geography", "Geography — Changing Places", day: 2,
+                   start: (11, 45), end: (12, 45), category: "sch-geography", color: "#32D74B", location: "Z2.04"),
+        ]
+
+        let topInset: CGFloat = 32
+        let size = CGSize(width: ShelfMetrics.schoolWidth, height: ShelfMetrics.pageHeight(topInset: topInset))
+        func renderSchedule(_ name: String, entries: [CalendarEntry], day: Date) {
+            let service = CalendarService()
+            service.seedForPreview(entries)
+            render(
+                IslandTodayView(store: store, calendar: service, open: { _ in }, initialDay: day, previewNow: fixedNow)
+                    .padding(.top, topInset + 8)
+                    .padding(.horizontal, ShelfMetrics.schoolInset)
+                    .padding(.bottom, 22)
+                    .frame(width: size.width, height: size.height, alignment: .top)
+                    .background(IslandBackground(finish: .dynamic, cornerRadius: DroppyUI.rPanel)),
+                size: size,
+                to: url.appendingPathComponent(name)
+            )
+        }
+
+        renderSchedule("schedule-today-mixed.png", entries: longLessons + mixedHomework, day: fixedNow)
+        renderSchedule("schedule-today-due-soon.png", entries: dueSoonOnly, day: fixedNow)
+        renderSchedule("schedule-empty-day.png", entries: emptyDayLookahead, day: date(1, 12))
+    }
+
     private static func notchSize() -> CGSize {
         let geometry = NotchDetector.geometry()
         return CGSize(width: min(460, geometry.expandedFrame.width), height: geometry.expandedFrame.height)
@@ -759,6 +984,40 @@ enum SnapshotRenderer {
             type: .all, text: "Physics Chapter 4: electric potential and capacitance",
             detail: "Copied text", date: ago(2), isPinned: true
         ))
+    }
+
+    /// Synthetic today's-files rows: several types, one very long pt-PT name,
+    /// plus yesterday/non-file entries that the page must leave out. The files
+    /// themselves are disposable zero-byte fixtures, never user data.
+    @discardableResult
+    private static func addFilesFixtures(to clipboard: ClipboardService) -> URL {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("DroppyFilesSnapshot-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let now = Date()
+        let startOfToday = Calendar.current.startOfDay(for: now)
+        // Never slip into yesterday near midnight: the populated render must be
+        // populated at whatever hour the snapshot is taken.
+        func ago(_ minutes: Double) -> Date { max(now.addingTimeInterval(-minutes * 60), startOfToday) }
+        func fixture(_ name: String) -> String {
+            let file = folder.appendingPathComponent(name)
+            if !FileManager.default.fileExists(atPath: file.path) {
+                FileManager.default.createFile(atPath: file.path, contents: Data())
+            }
+            return file.path
+        }
+        let rows: [(String, Date)] = [
+            ("orçamento-dezembro.xlsx", ago(190)),
+            ("Apontamentos de Matemática 9709 — diferenciação implícita e taxas de variação.pdf", ago(74)),
+            ("Relatório final de Geografia — erosão costeira, gestão do litoral e proteção das praias.pdf", ago(38)),
+            ("roteiro-estudo.txt", ago(12)),
+        ]
+        for (name, date) in rows {
+            clipboard.addItem(ClipboardItem(type: .files, text: fixture(name), detail: "Added file", date: date))
+        }
+        clipboard.addItem(ClipboardItem(type: .files, text: fixture("ontem.pdf"), detail: "Added file", date: startOfToday.addingTimeInterval(-1)))
+        clipboard.addItem(ClipboardItem(type: .all, text: "Isto é texto, não um ficheiro", detail: "Copied text", date: ago(4)))
+        return folder
     }
 
     /// `DROPPY_SNAPSHOT_WALLPAPER=<image>` lays a desktop under every render so
@@ -813,7 +1072,7 @@ enum SnapshotRenderer {
             defer: false
         )
         window.contentView = hosting
-        window.setFrame(NSRect(origin: .zero, size: size), display: true)
+        window.setFrame(NSRect(origin: NSPoint(x: -30_000, y: -30_000), size: size), display: true)
         window.orderFrontRegardless()
         hosting.layoutSubtreeIfNeeded()
         window.displayIfNeeded()

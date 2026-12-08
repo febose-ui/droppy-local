@@ -82,7 +82,7 @@ final class SettingsWiringTests: XCTestCase {
     func testSidebarInventoryIsTheWholeSettingsWindow() {
         let sidebar = SettingsRoute.sidebarGroups.flatMap { $0 } + SettingsRoute.dropletRows
         XCTAssertEqual(sidebar, [
-            .general, .account, .store,
+            .general, .account, .usage, .store,
             .shelf, .basket, .clipboard, .lockScreen,
             .shortcuts, .liveActivities, .about,
             .audioControl, .converter, .dropletsParity, .integrations,

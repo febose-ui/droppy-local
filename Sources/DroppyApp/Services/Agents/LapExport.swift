@@ -176,13 +176,12 @@ enum LapExport {
     }
 
     private static func json(_ laps: [Lap], level: Level) -> String {
-        let iso = ISO8601DateFormatter()
         let objects: [[String: Any]] = laps.map { lap in
             var object: [String: Any] = [
                 "agent": lap.kind.rawValue,
                 "project": clean(lap.project),
-                "started_at": iso.string(from: lap.startedAt),
-                "ended_at": iso.string(from: lap.endedAt),
+                "started_at": FastISO8601.string(from: lap.startedAt, fractionalSeconds: false),
+                "ended_at": FastISO8601.string(from: lap.endedAt, fractionalSeconds: false),
                 "agent_minutes": minutes(lap.agentSeconds),
                 "hands_on_minutes": lap.handsOnSeconds.map { minutes($0) as Any } ?? NSNull(),
                 "step_ins": lap.stepIns,
@@ -196,7 +195,8 @@ enum LapExport {
             }
             if level == .replay {
                 object["steps"] = lap.steps.map { step -> [String: Any] in
-                    var row: [String: Any] = ["kind": step.kind.rawValue, "text": clean(step.text), "at": iso.string(from: step.date)]
+                    var row: [String: Any] = ["kind": step.kind.rawValue, "text": clean(step.text),
+                                                "at": FastISO8601.string(from: step.date, fractionalSeconds: false)]
                     if let code = step.exitCode { row["exit_code"] = code }
                     return row
                 }

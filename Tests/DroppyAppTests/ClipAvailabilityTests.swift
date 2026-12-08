@@ -1,4 +1,5 @@
 import AppKit
+import os
 import SwiftUI
 import UniformTypeIdentifiers
 import XCTest
@@ -347,17 +348,16 @@ final class ClipAvailabilityTests: XCTestCase {
         // refresh launches check #2 which finishes fast (true/available), then
         // check #1 completes late. Check #1 must NOT overwrite check #2.
         let gated = GatedProbeDouble()
-        let lock = NSLock()
-        var callNumber = 0
+        let callCounter = OSAllocatedUnfairLock(initialState: 0)
         let firstEntered = DispatchSemaphore(value: 0)
         let releaseFirst = DispatchSemaphore(value: 0)
         let firstFinished = DispatchSemaphore(value: 0)
 
         gated.setHandler(forPath: fileA.path) { _, _ in
-            lock.lock()
-            callNumber += 1
-            let n = callNumber
-            lock.unlock()
+            let n = callCounter.withLock { value -> Int in
+                value += 1
+                return value
+            }
             if n == 1 {
                 firstEntered.signal()
                 releaseFirst.wait()

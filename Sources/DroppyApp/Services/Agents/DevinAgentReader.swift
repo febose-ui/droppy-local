@@ -137,11 +137,7 @@ enum DevinAgentReader {
 
     /// "2026-11-22T18:08:04.884834+00:00" — the format live_row_times stores.
     static func isoDate(_ text: String) -> Date? {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: text) { return date }
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: text)
+        FastISO8601.parse(text)
     }
 
     private static func number(_ value: Any?) -> Double? {

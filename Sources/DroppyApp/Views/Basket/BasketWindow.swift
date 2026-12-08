@@ -547,13 +547,14 @@ private struct BasketContent: View {
     @State private var selectedIDs: Set<UUID> = []
     @State private var actionBusy = false
     @State private var reviewFeedback: String?
+    @State private var checkingEvidence = false
     @State private var reviewInProgress = false
     @State private var chosenRecipe: DropRecipe?
     /// The folder header currently under the pointer during a file drop.
     @State private var folderDropTarget: String?
 
-    private let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
-    private let well = RoundedRectangle(cornerRadius: 16, style: .continuous)
+    private let shape = RoundedRectangle(cornerRadius: DroppyUI.rPanel, style: .continuous)
+    private let well = RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
 
     var body: some View {
         Group {
@@ -562,8 +563,8 @@ private struct BasketContent: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .scaleEffect(model.presentationScale, anchor: .top)
         .opacity(model.presentationOpacity)
-        .background(Color.black, in: shape)
-        .overlay { shape.strokeBorder(.white.opacity(isDropTargeted ? 0.4 : 0.1), lineWidth: 1) }
+        .background(DroppySurfaceBackdrop(mode: .solid, cornerRadius: DroppyUI.rPanel))
+        .overlay { shape.strokeBorder(.white.opacity(isDropTargeted ? 0.4 : 0.12), lineWidth: 1) }
         .contentShape(shape)
         .onHover { model.onPointer($0) }
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { store.accept($0) }
@@ -573,6 +574,10 @@ private struct BasketContent: View {
         .onChange(of: store.items.isEmpty) { _, empty in
             if empty { model.onEmptied() }
         }
+        // Explicit use only: the Basket appearing is the moment the user is
+        // about to act on parked rows, so the bounded evidence comparison runs
+        // here — never on a timer, never in idle/notch/menu/search paths.
+        .task { await store.refreshParkedEvidence() }
         .environment(\.colorScheme, .dark)
     }
 
@@ -583,11 +588,11 @@ private struct BasketContent: View {
                 .foregroundStyle(.white.opacity(0.8))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             Text("\(store.items.count)")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.white)
+                .font(DroppyUI.font(.caption, .bold))
+                .foregroundStyle(DroppyUI.text)
                 .frame(minWidth: 16, minHeight: 16)
-                .background(Color(hex: "#1219ED"), in: Circle())
-                .padding(6)
+                .background(DroppyUI.blue, in: Circle())
+                .padding(DroppyUI.Space.s)
         }
     }
 
@@ -610,10 +615,10 @@ private struct BasketContent: View {
 
     private var header: some View {
         let dragURLs = store.massDragURLs()
-        return HStack(spacing: 6) {
-            Image(systemName: "basket.fill").font(.system(size: 11))
+        return HStack(spacing: DroppyUI.Space.s) {
+            Image(systemName: "basket.fill").font(DroppyUI.font(.body))
             Text(store.items.isEmpty ? L10n.s("Basket") : L10n.f(store.items.count == 1 ? "%lld file" : "%lld files", store.items.count))
-                .font(.system(size: 12, weight: .semibold))
+                .font(DroppyUI.font(.body, .semibold))
             Spacer()
             if store.canUndoClear {
                 Button {
@@ -621,7 +626,7 @@ private struct BasketContent: View {
                     LiveActivityCenter.shared.announce(L10n.s("Tray clear undone"), symbol: "arrow.uturn.backward", tint: "#34D399")
                 } label: {
                     Image(systemName: "arrow.uturn.backward")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(DroppyUI.font(.caption, .bold))
                         .frame(width: 20, height: 20)
                         .background(.white.opacity(0.12), in: Circle())
                 }
@@ -637,7 +642,7 @@ private struct BasketContent: View {
             }
             Button(action: model.onClose) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(DroppyUI.font(.micro, .bold))
                     .frame(width: 20, height: 20)
                     .background(.white.opacity(0.12), in: Circle())
                     .contentShape(Circle())
@@ -690,7 +695,7 @@ private struct BasketContent: View {
     private var clearAfterDropToggle: some View {
         Button { store.clearAfterDrop.toggle() } label: {
             Image(systemName: store.clearAfterDrop ? "trash.circle.fill" : "trash.circle")
-                .font(.system(size: 13))
+                .font(DroppyUI.font(.callout))
                 .foregroundStyle(.white.opacity(store.clearAfterDrop ? 0.95 : 0.5))
                 .frame(width: 20, height: 20)
         }
@@ -719,8 +724,21 @@ private struct BasketContent: View {
     private var reviewInRecipesControl: some View {
         VStack(alignment: .leading, spacing: 3) {
             Menu {
-                ForEach(model.recipeStore?.recipes ?? []) { recipe in
-                    Button(recipe.name) { chosenRecipe = recipe }
+                let recipes = model.recipeStore?.recipes ?? []
+                if recipes.isEmpty {
+                    Button(L10n.s("No saved recipes yet")) {}
+                        .disabled(true)
+                } else {
+                    ForEach(recipes) { recipe in
+                        Button {
+                            chosenRecipe = recipe
+                        } label: {
+                            HStack {
+                                Text(recipe.name)
+                                if chosenRecipe?.id == recipe.id { Image(systemName: "checkmark") }
+                            }
+                        }
+                    }
                 }
             } label: {
                 HStack(spacing: 4) {
@@ -729,10 +747,10 @@ private struct BasketContent: View {
                         .lineLimit(1)
                     Spacer()
                 }
-                .font(.system(size: 10, weight: .medium))
+                .font(DroppyUI.font(.caption, .medium))
                 .padding(.vertical, 3)
                 .padding(.horizontal, 5)
-                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L10n.s("Choose recipe"))
@@ -740,10 +758,10 @@ private struct BasketContent: View {
                 startReview(items: store.items, scope: .basket, label: L10n.s("Whole Basket"))
             } label: {
                 Label(L10n.s("Review in Drop Recipes"), systemImage: "wand.and.sparkles")
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(DroppyUI.font(.caption, .semibold))
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-                    .background(DroppyUI.mint.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .padding(.vertical, DroppyUI.Space.xs)
+                    .background(DroppyUI.mint.opacity(0.18), in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
             }
             .buttonStyle(.plain)
             .foregroundStyle(DroppyUI.mint)
@@ -755,15 +773,15 @@ private struct BasketContent: View {
                     reviewFeedback = L10n.s("Review cancelled.")
                     reviewInProgress = false
                 }
-                .font(.system(size: 9, weight: .semibold))
+                .font(DroppyUI.font(.micro, .semibold))
                 .buttonStyle(.plain)
                 .foregroundStyle(DroppyUI.amber)
                 .accessibilityLabel(L10n.s("Cancel review"))
             }
             if let reviewFeedback {
                 Text(reviewFeedback)
-                    .font(.system(size: 9))
-                    .foregroundStyle(.white.opacity(0.62))
+                    .font(DroppyUI.font(.micro))
+                    .foregroundStyle(DroppyUI.textSecondary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -795,9 +813,9 @@ private struct BasketContent: View {
     private var emptyState: some View {
         VStack(spacing: 5) {
             Image(systemName: "basket.fill").font(.system(size: 21))
-            Text(L10n.s("Drop files here")).font(.system(size: 12, weight: .semibold))
+            Text(L10n.s("Drop files here")).font(DroppyUI.font(.body, .semibold))
         }
-        .foregroundStyle(.white.opacity(0.45))
+        .foregroundStyle(DroppyUI.textTertiary)
     }
 
     private var files: some View {
@@ -835,9 +853,11 @@ private struct BasketContent: View {
     private var selectionActions: some View {
         HStack(spacing: 6) {
             Text(L10n.f(selectedItems.count == 1 ? "%lld selected" : "%lld selected", selectedItems.count))
-                .font(.system(size: 9, weight: .medium))
-                .foregroundStyle(.white.opacity(0.55))
+                .font(DroppyUI.font(.micro, .medium))
+                .foregroundStyle(DroppyUI.textSecondary)
             Spacer()
+            trayAction("checkmark.shield", checkingEvidence ? L10n.s("Checking…") : L10n.s("Check selected files")) { checkSelected() }
+                .disabled(actionBusy || checkingEvidence || !selectedItems.contains(where: { $0.outputSignet != nil }))
             trayAction("link", L10n.f("Copy local link · %@ · %@ · ⇧⌘S", LocalShareLink.limitsSummary, LocalShareLink.expirySummary)) { perform(.share) }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
                 .disabled(actionBusy || selectionHasMissing)
@@ -851,7 +871,7 @@ private struct BasketContent: View {
                 .keyboardShortcut("p", modifiers: [.command, .shift])
                 .disabled(actionBusy || selectionHasMissing)
             Button(L10n.s("Clear")) { selectedIDs.removeAll() }
-                .font(.system(size: 9, weight: .semibold))
+                .font(DroppyUI.font(.micro, .semibold))
                 .buttonStyle(DroppyPressStyle())
                 .keyboardShortcut(.escape, modifiers: [])
                 .disabled(actionBusy)
@@ -859,10 +879,37 @@ private struct BasketContent: View {
         .padding(.horizontal, 4)
     }
 
+    /// The explicit drag-safety path: platform drag cannot await, so the user
+    /// can ask for a bounded evidence check of the selected rows first. The
+    /// result updates the same stale set the drag provider consults — honest
+    /// at check time, never a guarantee about a later drag.
+    private func checkSelected() {
+        let rows = selectedItems.filter { $0.outputSignet != nil }
+        guard !rows.isEmpty, !checkingEvidence else { return }
+        checkingEvidence = true
+        Task { @MainActor in
+            defer { checkingEvidence = false }
+            var drifted = 0
+            for row in rows {
+                if Task.isCancelled { return }
+                if case .failure = await TrayShare.preflight(row, in: store) { drifted += 1 }
+            }
+            if drifted == 0 {
+                LiveActivityCenter.shared.announce(
+                    L10n.f("All %lld checked files match their review", rows.count),
+                    symbol: "checkmark.circle.fill", tint: "#34D399")
+            } else {
+                LiveActivityCenter.shared.announce(
+                    L10n.f("%lld of %lld files changed since review", drifted, rows.count),
+                    symbol: "exclamationmark.triangle.fill", tint: "#FF9F0A")
+            }
+        }
+    }
+
     private func trayAction(_ symbol: String, _ help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 10, weight: .semibold))
+                .font(DroppyUI.font(.caption, .semibold))
                 .frame(width: 22, height: 20)
                 .background(.white.opacity(0.1), in: Capsule())
         }
@@ -879,11 +926,41 @@ private struct BasketContent: View {
 
     private func perform(_ action: TrayBatchAction) {
         let selected = selectedItems
-        let urls = selected.map(\.url)
-        guard !urls.isEmpty, !actionBusy, !selected.contains(where: { $0.isMissing() }) else { return }
+        guard !selected.isEmpty, !actionBusy, !selected.contains(where: { $0.isMissing() }) else { return }
         actionBusy = true
         Task { @MainActor in
             defer { actionBusy = false }
+            // Rows carrying reviewed evidence are preflighted before anything
+            // reads their content: drifted rows are excluded and surface as
+            // Changed, the unaffected rows still act, and the selection keeps
+            // the excluded rows so the user can decide about them. Nothing is
+            // silently dropped — the announcement carries exact counts.
+            var usable: [ShelfTrayStore.Item] = []
+            var excludedIDs: Set<UUID> = []
+            for row in selected {
+                if row.outputSignet != nil {
+                    if case .success = await TrayShare.preflight(row, in: store) {
+                        usable.append(row)
+                    } else { excludedIDs.insert(row.id) }
+                } else {
+                    usable.append(row)
+                }
+            }
+            let urls = usable.map(\.url)
+            let excluded = excludedIDs.count
+            if !urls.isEmpty, excluded > 0 {
+                LiveActivityCenter.shared.announce(
+                    L10n.f("%lld of %lld files used · %lld changed since review", urls.count, selected.count, excluded),
+                    symbol: "exclamationmark.triangle.fill", tint: "#FF9F0A")
+            }
+            guard !urls.isEmpty else {
+                if excluded > 0 {
+                    LiveActivityCenter.shared.announce(
+                        L10n.s("Changed files were not used. Review them again first."),
+                        symbol: "exclamationmark.triangle.fill", tint: "#FF9F0A")
+                }
+                return
+            }
             do {
                 let outputs: [URL]
                 let message: String
@@ -907,7 +984,9 @@ private struct BasketContent: View {
                     message = L10n.s("Packed into a folder")
                 }
                 store.add(outputs)
-                selectedIDs.removeAll()
+                // Excluded rows keep their selection: they still need the
+                // user's decision. A clean run clears as it always did.
+                selectedIDs = excludedIDs
                 LiveActivityCenter.shared.announce(message, symbol: "checkmark.circle.fill", tint: "#34D399")
             } catch {
                 LiveActivityCenter.shared.announce(error.localizedDescription, symbol: "exclamationmark.triangle.fill", tint: "#FF9F0A")
@@ -926,26 +1005,26 @@ private struct BasketContent: View {
     private func folderHeader(_ folder: ShelfTrayStore.Folder, members: Int) -> some View {
         let pinned = store.pinnedFolders.contains(folder.path)
         return HStack(spacing: 5) {
-            Image(systemName: "folder.fill").font(.system(size: 10))
+            Image(systemName: "folder.fill").font(DroppyUI.font(.caption))
             Text(folder.name)
-                .font(.system(size: 10, weight: .semibold))
+                .font(DroppyUI.font(.caption, .semibold))
                 .lineLimit(1)
                 .truncationMode(.middle)
             Text(String(members))
-                .font(.system(size: 9))
-                .foregroundStyle(.white.opacity(0.45))
+                .font(DroppyUI.font(.micro))
+                .foregroundStyle(DroppyUI.textTertiary)
             Spacer()
             if pinned {
                 Image(systemName: "pin.fill")
-                    .font(.system(size: 8))
+                    .font(DroppyUI.font(.micro))
                     .foregroundStyle(DroppyUI.amber)
             }
         }
-        .foregroundStyle(.white.opacity(0.75))
-        .padding(.horizontal, 6)
-        .padding(.vertical, 4)
+        .foregroundStyle(DroppyUI.textSecondary)
+        .padding(.horizontal, DroppyUI.Space.s)
+        .padding(.vertical, DroppyUI.Space.xs)
         .background(.white.opacity(folderDropTarget == folder.id ? 0.14 : 0.04),
-                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
         .contentShape(Rectangle())
         .contextMenu {
             Button(L10n.s("Review folder in Drop Recipes")) {

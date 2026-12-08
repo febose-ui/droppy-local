@@ -53,8 +53,11 @@ enum QuickAction: String, CaseIterable, Identifiable {
         // A hand-edited or older saved string can repeat a tile. The editor
         // lists tiles by their raw value, so a duplicate would give two rows
         // the same identity. Keep only the first occurrence of each tile.
-        return stored.split(separator: ",").compactMap { QuickAction(rawValue: String($0)) }
-            .filter { seen.insert($0).inserted }
+        return Array(
+            stored.split(separator: ",").compactMap { QuickAction(rawValue: String($0)) }
+                .filter { seen.insert($0).inserted }
+                .prefix(maximumTiles)
+        )
     }
 
     static func serialize(_ tiles: [QuickAction]) -> String {

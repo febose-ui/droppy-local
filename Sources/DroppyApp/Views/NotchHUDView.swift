@@ -9,6 +9,7 @@ struct NotchHUDView: View {
     /// Declaration order is pager order. Agents leads, ahead of the shelf.
     enum Tab: String, CaseIterable, Identifiable {
         case agents
+        case usage
         case today
         case homework
         case notes
@@ -26,6 +27,7 @@ struct NotchHUDView: View {
             case .homework: "checklist"
             case .notes: "note.text"
             case .agents: "sparkles"
+            case .usage: "chart.bar.xaxis"
             case .clipboard: "doc.on.clipboard.fill"
             }
         }
@@ -38,6 +40,7 @@ struct NotchHUDView: View {
             case .homework: "Homework"
             case .notes: "Notes"
             case .agents: "Agents"
+            case .usage: "Usage"
             case .clipboard: "Clips"
             }
         }
@@ -50,6 +53,7 @@ struct NotchHUDView: View {
             case .homework: "Homework & Tasks"
             case .notes: "Notes & To-dos"
             case .agents: "Agents"
+            case .usage: "Usage & Limits"
             case .clipboard: "Clipboard History"
             }
         }
@@ -58,12 +62,13 @@ struct NotchHUDView: View {
         var tint: Color {
             switch self {
             case .agents: DroppyUI.mint
-            case .today: Color(hex: "#5B8DEF")
+            case .usage: DroppyUI.info
+            case .today: DroppyUI.indigo
             case .homework: DroppyUI.amber
-            case .notes: Color(hex: "#FBBF24")
-            case .files: Color(hex: "#64D2FF")
-            case .clipboard: Color(hex: "#6E8BF2")
-            case .shelf: .white.opacity(0.7)
+            case .notes: DroppyUI.warningWarm
+            case .files: DroppyUI.cyan
+            case .clipboard: DroppyUI.accent
+            case .shelf: DroppyUI.textSecondary
             }
         }
     }
@@ -84,7 +89,11 @@ struct NotchHUDView: View {
     @ObservedObject private var calendar = CalendarService.shared
     @ObservedObject private var hub = AgentHub.shared
     @ObservedObject private var agentMonitor = AgentMonitor.shared
+    @ObservedObject private var cliProxy = CLIProxyStore.shared
     let onExpand: (Bool) -> Void
+    /// Files page history source. The running app uses the shared store; snapshot
+    /// review injects fixtures so a render never reads the owner's copies.
+    let filesClipboard: ClipboardService?
     var onContentHeight: ((CGFloat) -> Void)?
     var onPreferredWidth: ((CGFloat) -> Void)?
     @State private var tab: Tab = .agents
@@ -94,11 +103,12 @@ struct NotchHUDView: View {
     @State private var lastCalendarRefresh = Date.distantPast
     @State private var prewarmingExpanded = false
 
-    init(store: DroppyStore, island: IslandState, screenModel: IslandScreenModel, onExpand: @escaping (Bool) -> Void, initialTab: Tab = .today, initialClipboard: Bool = false, onContentHeight: ((CGFloat) -> Void)? = nil, onPreferredWidth: ((CGFloat) -> Void)? = nil) {
+    init(store: DroppyStore, island: IslandState, screenModel: IslandScreenModel, onExpand: @escaping (Bool) -> Void, initialTab: Tab = .today, initialClipboard: Bool = false, filesClipboard: ClipboardService? = nil, onContentHeight: ((CGFloat) -> Void)? = nil, onPreferredWidth: ((CGFloat) -> Void)? = nil) {
         self.store = store
         self.island = island
         self.screenModel = screenModel
         self.onExpand = onExpand
+        self.filesClipboard = filesClipboard
         self.onContentHeight = onContentHeight
         self.onPreferredWidth = onPreferredWidth
         if initialClipboard {
@@ -285,7 +295,7 @@ struct NotchHUDView: View {
     }
 
     /// The agent parts lead the pager, ahead of the shelf, as in Aria.
-    static let agentTabs: [Tab] = [.agents]
+    static let agentTabs: [Tab] = [.agents, .usage]
 
     private var agentsLead: Bool { !AgentVisibility.enabled(in: .droppy).isEmpty }
 
@@ -303,7 +313,8 @@ struct NotchHUDView: View {
             caption: item.shortLabel,
             // Calendar days, not 86 400 s: on a clock-change day those differ.
             badge: item == .homework && !HomeworkBoard.tonight(pendingHomework, now: Date()).isEmpty
-                || item == .agents && (!hub.pending.isEmpty || agentMonitor.sessions.contains { $0.waitingFor != nil }),
+                || item == .agents && (!hub.pending.isEmpty || agentMonitor.sessions.contains { $0.waitingFor != nil })
+                || item == .usage && (cliProxy.snapshot?.accounts.flatMap(\.windows).contains { $0.remainingPercent <= 15 } ?? false),
             tint: item.tint
         ) { select(item) }
     }
@@ -334,12 +345,14 @@ struct NotchHUDView: View {
             })
         case .agents:
             IslandAgentsView(island: island)
+        case .usage:
+            IslandUsageView(island: island)
         case .homework:
             IslandHomeworkView(store: store, calendar: calendar, island: island)
         case .notes:
             IslandNotesView(store: store, island: island)
         case .files:
-            IslandFilesView(clipboard: .shared, island: island)
+            IslandFilesView(clipboard: filesClipboard ?? .shared, island: island, recipeStore: .shared)
         case .clipboard:
             IslandClipboardView(clipboard: .shared, island: island, saveToNotes: { clip in
                 guard let draft = NoteCapture.draft(clip: clip) else { return }

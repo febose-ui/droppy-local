@@ -133,6 +133,7 @@ struct SettingsRootView: View {
                      onStoreScroll: @escaping (CGFloat) -> Void = { _ in }) -> some View {
         switch route {
         case .account: LocalAccountPane()
+        case .usage: SettingsUsagePane(store: store)
         case .general: GeneralPane(store: store)
         case .store: DropletStorePane(onScroll: onStoreScroll)
         case .shelf: ShelfPane(store: store)
@@ -194,7 +195,7 @@ struct SettingsRootView: View {
             }
         case .about:
             HStack(spacing: 5) {
-                Image(systemName: "checkmark.seal.fill").foregroundStyle(Color(hex: "#30D158"))
+                Image(systemName: "checkmark.seal.fill").foregroundStyle(DroppyUI.successBright)
                 Text(version).font(.system(size: 13, weight: .semibold))
             }
             .padding(.horizontal, 8)

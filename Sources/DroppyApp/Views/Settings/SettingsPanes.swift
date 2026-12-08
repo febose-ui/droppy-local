@@ -158,7 +158,7 @@ struct GeneralPane: View {
             NotchMock(bottomRadius: 7)
                 .fill(.black)
                 .frame(width: 84, height: 23)
-                .overlay { Image(systemName: symbol).font(.system(size: 8)).foregroundStyle(.white) }
+                .overlay { Image(systemName: symbol).font(DroppyUI.font(.micro)).foregroundStyle(DroppyUI.text) }
             Spacer()
         }
     }

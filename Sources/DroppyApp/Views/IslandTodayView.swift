@@ -1,5 +1,56 @@
 import SwiftUI
 
+enum ScheduleHomeworkUrgency {
+    enum Kind: Equatable {
+        case overdue, dueSoon
+    }
+
+    struct Segment: Equatable {
+        let kind: Kind
+        let count: Int
+
+        var icon: String {
+            switch kind {
+            case .overdue: "exclamationmark.circle.fill"
+            case .dueSoon: "clock"
+            }
+        }
+
+        var text: String {
+            switch kind {
+            case .overdue: L10n.f("%lld overdue", count)
+            case .dueSoon: L10n.f("%lld due soon", count)
+            }
+        }
+    }
+
+    static func segments(overdue: Int, dueSoon: Int) -> [Segment] {
+        [
+            overdue > 0 ? Segment(kind: .overdue, count: overdue) : nil,
+            dueSoon > 0 ? Segment(kind: .dueSoon, count: dueSoon) : nil,
+        ].compactMap { $0 }
+    }
+
+    static func accessibilityLabel(overdue: Int, dueSoon: Int) -> String? {
+        switch (overdue > 0, dueSoon > 0) {
+        case (true, true):
+            L10n.f("%lld overdue · %lld due soon, open Homework", overdue, dueSoon)
+        case (true, false):
+            L10n.f("%lld overdue, open Homework", overdue)
+        case (false, true):
+            L10n.f("%lld due soon, open Homework", dueSoon)
+        case (false, false):
+            nil
+        }
+    }
+}
+
+enum ScheduleDayNavigationLayout {
+    static let targetSize: CGFloat = 28
+    static let spacing: CGFloat = 8
+    static let returnTargetHeight: CGFloat = 24
+}
+
 /// The island's landing tab: the selected day's timetable, filling the page.
 /// The header steps one day at a time, jumps back to today, and shows homework due soon.
 struct IslandTodayView: View {
@@ -17,16 +68,19 @@ struct IslandTodayView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// `initialDay` lets snapshots open on another day; the island always starts on today.
-    init(store: DroppyStore, calendar: CalendarService, open: @escaping (NotchHUDView.Tab) -> Void, initialDay: Date? = nil) {
+    private let previewNow: Date?
+
+    init(store: DroppyStore, calendar: CalendarService, open: @escaping (NotchHUDView.Tab) -> Void, initialDay: Date? = nil, previewNow: Date? = nil) {
         self.store = store
         self.calendar = calendar
         self.open = open
-        _selected = State(initialValue: initialDay ?? Date())
+        self.previewNow = previewNow
+        _selected = State(initialValue: initialDay ?? previewNow ?? Date())
     }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            let now = context.date
+            let now = previewNow ?? context.date
             let isToday = Calendar.current.isDate(selected, inSameDayAs: now)
             let pending = store.allHomework(calendar.homework).filter { !store.isDone($0) }
             let overdue = HomeworkBoard.overdueCount(pending, now: now)
@@ -36,53 +90,33 @@ struct IslandTodayView: View {
                 icon: "calendar",
                 iconTint: store.accentColor,
                 title: L10n.s("Schedule"),
-                subtitle: isToday ? L10n.f("Today \u{00B7} %@", selected.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))) : selected.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)),
+                subtitle: "",
                 trailingHeader: {
-                    HStack(spacing: 6) {
-                        // Overdue work wins the one pill slot: it needs you more,
-                        // and calling it "due soon" after the deadline is wrong.
-                        if overdue > 0 || dueSoon > 0 {
+                    HStack(spacing: DroppyUI.Space.s) {
+                        if !ScheduleHomeworkUrgency.segments(overdue: overdue, dueSoon: dueSoon).isEmpty {
                             Button {
                                 open(.homework)
                             } label: {
-                                if overdue > 0 {
-                                    TagPill(text: L10n.f("%lld overdue", overdue), tint: DroppyUI.test)
-                                } else {
-                                    TagPill(text: L10n.f("%lld due soon", dueSoon), tint: DroppyUI.amber)
-                                }
+                                homeworkUrgencyPill(overdue: overdue, dueSoon: dueSoon)
                             }
                             .buttonStyle(DroppyPressStyle())
-                            .accessibilityLabel(overdue > 0
-                                ? L10n.f("%lld overdue, open Homework", overdue)
-                                : L10n.f("%lld due soon, open Homework", dueSoon))
+                            .accessibilityLabel(ScheduleHomeworkUrgency.accessibilityLabel(overdue: overdue, dueSoon: dueSoon) ?? L10n.s("Homework"))
                         }
-                        if !isToday {
-                            Button {
-                                go(to: now)
-                            } label: {
-                                Text(L10n.s("Today"))
-                                    .font(DroppyUI.font(8, .semibold))
-                                    .foregroundStyle(.white.opacity(0.85))
-                                    .padding(.horizontal, 7)
-                                    .padding(.vertical, 3)
-                                    .background(Color.white.opacity(0.08), in: Capsule())
-                            }
-                            .buttonStyle(DroppyPressStyle())
-                        }
-                        dayStepButton("chevron.left", days: -1)
-                        dayStepButton("chevron.right", days: 1)
                         batteryPill
                     }
                 },
                 card: {
-                    // A ZStack so the outgoing and incoming day overlap while
-                    // one slides out and the other in, instead of sharing the
-                    // card's height between them.
-                    ZStack {
-                        IslandDayList(store: store, calendar: calendar, day: selected, now: now,
-                                      filter: $filter, jump: { go(to: $0) })
-                            .id(Calendar.current.startOfDay(for: selected))
-                            .transition(ListMotion.slide(forward: forward))
+                    VStack(spacing: DroppyUI.Space.s) {
+                        dayNavigationBar(now: now, isToday: isToday)
+                        // A ZStack so the outgoing and incoming day overlap while
+                        // one slides out and the other in, instead of sharing the
+                        // card's height between them.
+                        ZStack {
+                            IslandDayList(store: store, calendar: calendar, day: selected, now: now,
+                                          filter: $filter, jump: { go(to: $0) })
+                                .id(Calendar.current.startOfDay(for: selected))
+                                .transition(DroppyMotion.transition(slide: forward ? .trailing : .leading, reduceMotion: reduceMotion))
+                        }
                     }
                 }
             )
@@ -111,19 +145,86 @@ struct IslandTodayView: View {
         }
     }
 
+    private func homeworkUrgencyPill(overdue: Int, dueSoon: Int) -> some View {
+        let segments = ScheduleHomeworkUrgency.segments(overdue: overdue, dueSoon: dueSoon)
+        let tint = overdue > 0 ? DroppyUI.test : DroppyUI.amber
+        return HStack(spacing: 4) {
+            ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
+                if index > 0 {
+                    Text("·")
+                        .font(DroppyUI.font(9.5, .semibold))
+                        .foregroundStyle(DroppyUI.textTertiary)
+                }
+                HStack(spacing: 3) {
+                    Image(systemName: segment.icon)
+                        .font(DroppyUI.font(.micro, .bold))
+                    Text(segment.text)
+                        .font(DroppyUI.font(.micro, .semibold))
+                }
+                .foregroundStyle(segment.kind == .overdue ? DroppyUI.test : DroppyUI.amber)
+            }
+        }
+        .lineLimit(1)
+        .fixedSize(horizontal: true, vertical: false)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .background(tint.opacity(0.14), in: Capsule())
+    }
+
+    private func dayNavigationBar(now: Date, isToday: Bool) -> some View {
+        HStack(spacing: ScheduleDayNavigationLayout.spacing) {
+            dayStepButton("chevron.left", days: -1)
+            HStack(spacing: DroppyUI.Space.s) {
+                Spacer(minLength: 0)
+                if isToday {
+                    CapsText(L10n.s("Today"), tint: DroppyUI.indigo, size: DroppyUI.TypeScale.micro)
+                        .padding(.horizontal, DroppyUI.Space.s)
+                        .padding(.vertical, 2)
+                        .background(DroppyUI.indigo.opacity(0.14), in: Capsule())
+                }
+                Text(selected.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                    .font(DroppyUI.font(.body, .semibold))
+                    .foregroundStyle(DroppyUI.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .layoutPriority(1)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity)
+            if !isToday {
+                Button {
+                    go(to: now)
+                } label: {
+                    Text(L10n.s("Today"))
+                        .font(DroppyUI.font(.body, .semibold))
+                        .foregroundStyle(DroppyUI.text)
+                        .padding(.horizontal, DroppyUI.Space.m)
+                        .frame(height: ScheduleDayNavigationLayout.returnTargetHeight)
+                        .background(DroppyUI.cardRaised, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(DroppyPressStyle())
+            }
+            dayStepButton("chevron.right", days: 1)
+        }
+        .frame(height: ScheduleDayNavigationLayout.targetSize)
+    }
+
     private func dayStepButton(_ symbol: String, days: Int) -> some View {
         Button {
             guard let moved = Calendar.current.date(byAdding: .day, value: days, to: selected) else { return }
             go(to: moved)
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: 8, weight: .bold))
-                .foregroundStyle(.white.opacity(0.85))
-                .frame(width: 18, height: 18)
-                .background(Color.white.opacity(0.08), in: Circle())
+                .font(DroppyUI.font(.body, .bold))
+                .foregroundStyle(DroppyUI.text)
+                .frame(width: ScheduleDayNavigationLayout.targetSize, height: ScheduleDayNavigationLayout.targetSize)
+                .background(DroppyUI.cardRaised, in: Circle())
+                .contentShape(Circle())
         }
         .buttonStyle(DroppyPressStyle())
         .accessibilityLabel(days < 0 ? L10n.s("Previous day") : L10n.s("Next day"))
+        .help(days < 0 ? L10n.s("Previous day") : L10n.s("Next day"))
     }
 
     @ViewBuilder
@@ -131,10 +232,10 @@ struct IslandTodayView: View {
         if stats.battery.hasBattery {
             HStack(spacing: 3) {
                 Image(systemName: stats.battery.symbolName)
-                    .font(.system(size: 8, weight: .bold))
+                    .font(DroppyUI.font(.micro, .bold))
                     .foregroundStyle(stats.battery.isCharging ? DroppyUI.mint : DroppyUI.textTertiary)
                 Text(L10n.f("%lld%%", stats.battery.level))
-                    .font(DroppyUI.font(8.5, .semibold))
+                    .font(DroppyUI.font(.micro, .semibold))
                     .foregroundStyle(DroppyUI.textSecondary)
             }
             .accessibilityElement(children: .combine)

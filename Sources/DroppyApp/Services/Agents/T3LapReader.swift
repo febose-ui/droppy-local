@@ -56,9 +56,7 @@ actor T3LapReader {
     }
 
     private static func stamp(_ since: Date) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.string(from: since)
+        FastISO8601.string(from: since, fractionalSeconds: true)
     }
 
     private static func runFilter(stamp: String) -> String {

@@ -185,17 +185,26 @@ actor ReworkReader {
         if let hit = cache[key] { return hit }
         var files = Set<String>()
         for hash in hashes {
-            files.formUnion(Self.git(repo, ["show", "--name-only", "--format=", hash]).split(separator: "\n").map(String.init))
+            for line in Self.git(repo, ["show", "--name-only", "--format=", hash]).split(separator: "\n") {
+                files.insert(String(line))
+            }
         }
         guard !files.isEmpty else { cache[key] = .some(nil); return nil }
-        let iso = ISO8601DateFormatter()
-        let log = Self.git(repo, ["log", "--since=\(iso.string(from: endedAt))", "--until=\(iso.string(from: endedAt.addingTimeInterval(Self.window)))",
+        let sinceStamp = FastISO8601.string(from: endedAt, fractionalSeconds: false)
+        let untilStamp = FastISO8601.string(from: endedAt.addingTimeInterval(Self.window), fractionalSeconds: false)
+        let log = Self.git(repo, ["log", "--since=\(sinceStamp)", "--until=\(untilStamp)",
                                    "--name-only", "--format=@%H"])
         var touched = Set<String>()
-        var current = ""
-        for line in log.split(separator: "\n").map(String.init) {
-            if line.hasPrefix("@") { current = String(line.dropFirst()); continue }
-            if !hashes.contains(where: { current.hasPrefix($0) }) { touched.insert(line) }
+        var isOwnCommit = false
+        for line in log.split(separator: "\n") {
+            if line.hasPrefix("@") {
+                let commitHash = line.dropFirst()
+                isOwnCommit = hashes.contains { commitHash.hasPrefix($0) }
+                continue
+            }
+            if !isOwnCommit {
+                touched.insert(String(line))
+            }
         }
         let share = Double(files.intersection(touched).count) / Double(files.count)
         cache[key] = share

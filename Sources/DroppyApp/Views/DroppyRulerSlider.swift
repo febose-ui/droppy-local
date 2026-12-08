@@ -5,7 +5,7 @@ public struct DroppyRulerSlider: View {
     var range: ClosedRange<Double> = 0...100
     var step: Double = 1.0
     var majorStep: Double = 10.0
-    var tintColor: Color = Color(hex: 0x34D399) // Emerald
+    var tintColor: Color = Color.green // overridden cleanly in init via DroppyUI.doneGreen
     var isMutedStyle: Bool = false
     var showsReadout: Bool = true
     var formatReadout: ((Double) -> String)?
@@ -18,7 +18,7 @@ public struct DroppyRulerSlider: View {
         range: ClosedRange<Double> = 0...100,
         step: Double = 1.0,
         majorStep: Double = 10.0,
-        tintColor: Color = Color(hex: 0x34D399),
+        tintColor: Color? = nil,
         isMutedStyle: Bool = false,
         showsReadout: Bool = true,
         formatReadout: ((Double) -> String)? = nil
@@ -27,7 +27,7 @@ public struct DroppyRulerSlider: View {
         self.range = range
         self.step = step
         self.majorStep = majorStep
-        self.tintColor = tintColor
+        self.tintColor = tintColor ?? DroppyUI.doneGreen
         self.isMutedStyle = isMutedStyle
         self.showsReadout = showsReadout
         self.formatReadout = formatReadout
@@ -35,7 +35,7 @@ public struct DroppyRulerSlider: View {
 
     private var activeColor: Color {
         if isMutedStyle || value <= range.lowerBound {
-            return Color(hex: 0xEF4444) // Red
+            return DroppyUI.dangerStrong // Red
         }
         return tintColor
     }
@@ -75,7 +75,7 @@ public struct DroppyRulerSlider: View {
                             VStack(spacing: 3) {
                                 if isVisibleNumber {
                                     Text("\(Int(tickVal))")
-                                        .font(.system(size: 7.5, weight: .semibold, design: .rounded))
+                                        .font(.system(size: DroppyUI.TypeScale.micro, weight: .semibold, design: .rounded))
                                         .foregroundStyle(activeColor.opacity(0.75))
                                         // The pointer stands over this row; hide the
                                         // number it would cut through.
@@ -88,7 +88,7 @@ public struct DroppyRulerSlider: View {
                                     Spacer().frame(height: 10)
                                 }
 
-                                RoundedRectangle(cornerRadius: 1)
+                                Capsule()
                                     .fill(activeColor.opacity(isMajor ? 0.9 : 0.45))
                                     .frame(width: isMajor ? 1.5 : 1, height: isMajor ? 14 : 9)
                             }
@@ -117,7 +117,7 @@ public struct DroppyRulerSlider: View {
 
                         // Pointer triangle
                         Image(systemName: "triangle.fill")
-                            .font(.system(size: 7))
+                            .font(DroppyUI.font(.micro))
                             .foregroundStyle(activeColor)
                             .rotationEffect(.degrees(0))
                     }

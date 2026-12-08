@@ -9,86 +9,242 @@ import SwiftUI
 // white-on-black type. The app should feel like the marketing site stood up.
 
 enum DroppyUI {
-    // Brand
+    // Brand & semantic colour roles
     static let blue = Color(hex: "#1219ED")
     static let blueDeep = Color(hex: "#0A0C8F")
+    static let blueBright = Color(hex: "#3A40F0")
     static let accent = Color(hex: "#6E7BF2")
     static let pink = Color(hex: "#FF2D92")
     static let mint = Color(hex: "#32D74B")
+    static let success = Color(hex: "#32D74B")
+    static let successBright = Color(hex: "#30D158")
+    static let doneGreen = Color(hex: "#34D399")
     static let amber = Color(hex: "#FF9F0A")
+    static let warning = Color(hex: "#FF9F0A")
+    static let warningWarm = Color(hex: "#FBBF24")
     /// Focus timer's rest phase; kept apart from the (green) default accent.
     static let restHex = "#64D2FF"
     static let rest = Color(hex: restHex)
+    static let cyan = Color(hex: "#64D2FF")
+    static let info = Color(hex: "#38BDF8")
+    static let indigo = Color(hex: "#5B8DEF")
+    static let linkBlue = Color(hex: "#5B8DEF")
+    static let violet = Color(hex: "#8B5CF6")
+    static let idleBlue = Color(hex: "#A9C4FF")
     /// Tests and exams: one consistent red so they stand out from homework.
     static let test = Color(hex: "#FF6B6B")
+    static let danger = Color(hex: "#FF6B6B")
+    static let dangerStrong = Color(hex: "#EF4444")
 
-    // Surfaces
-    static let window = Color(hex: "#08080B")
+    // Surfaces & borders
+    static let charcoal = Color(hex: "#0B0B0D")
+    static let pureBlack = Color(hex: "#000000")
+    static let window = Color(hex: "#0B0B0D")
     static let panel = Color(hex: "#101015")
+    static let surface = Color(hex: "#181818")
+    static let surfaceCard = Color(hex: "#1C1C1C")
+    static let raised = Color(hex: "#2A2A2A")
+    static let lightPageSurface = Color(hex: "#F2F2F5")
+    static let lightSuccess = Color(hex: "#1F8A3A")
+    static let lightWarning = Color(hex: "#9A4E00")
+    static let sunken = Color.black.opacity(0.35)
     /// Cards sit a little proud of the black island. Lifted from 0.045/0.075
     /// so rows read as separate panes without changing any layout.
     static let card = Color.white.opacity(0.065)
     static let cardRaised = Color.white.opacity(0.105)
     static let cardSunken = Color.black.opacity(0.35)
+    static let separator = Color.white.opacity(0.08)
     static let stroke = Color.white.opacity(0.12)
-    static let strokeStrong = Color.white.opacity(0.2)
+    static let strokeStrong = Color.white.opacity(0.22)
 
-    // Type
+    // Type — WCAG 2.1 AA >= 4.5:1 verified on #1C1C1C, #2A2A2A, and #0B0B0D
     static let text = Color.white.opacity(0.96)
-    static let textSecondary = Color.white.opacity(0.56)
-    static let textTertiary = Color.white.opacity(0.42)
+    static let textSecondary = Color.white.opacity(0.72)
+    static let textTertiary = Color.white.opacity(0.56)
 
-    // Radii
+    static func textColor(for scheme: ColorScheme, contrast: ColorSchemeContrast) -> Color {
+        if scheme == .light {
+            return .black.opacity(contrast == .increased ? 0.96 : 0.88)
+        }
+        return .white.opacity(contrast == .increased ? 1.0 : 0.96)
+    }
+
+    static func textSecondaryColor(for scheme: ColorScheme, contrast: ColorSchemeContrast) -> Color {
+        if scheme == .light {
+            return .black.opacity(contrast == .increased ? 0.78 : 0.64)
+        }
+        return .white.opacity(contrast == .increased ? 0.86 : 0.72)
+    }
+
+    static func textTertiaryColor(for scheme: ColorScheme, contrast: ColorSchemeContrast) -> Color {
+        if scheme == .light {
+            return .black.opacity(contrast == .increased ? 0.68 : 0.56)
+        }
+        return .white.opacity(contrast == .increased ? 0.74 : 0.56)
+    }
+
+    static func strokeColor(contrast: ColorSchemeContrast, strong: Bool = false) -> Color {
+        if contrast == .increased {
+            return .white.opacity(strong ? 0.45 : 0.30)
+        }
+        return .white.opacity(strong ? 0.22 : 0.12)
+    }
+
+    // Radii & concentric helper
     static let rWindow: CGFloat = 20
     static let rPanel: CGFloat = 22
     static let rCard: CGFloat = 18
     static let rTile: CGFloat = 14
     static let rSmall: CGFloat = 10
+    static let rXS: CGFloat = 8
 
-    /// Spacing: four steps, so gaps inside cards and between them stay in rhythm.
+    static func innerRadius(outer: CGFloat, padding: CGFloat, minimum: CGFloat = rXS) -> CGFloat {
+        max(minimum, outer - padding)
+    }
+
+    /// Spacing: six steps, so gaps inside cards, between them, and around panes stay in rhythm.
     enum Space {
         /// Between an icon and its label, or two lines of one block.
         static let xs: CGFloat = 4
         /// Between items in a row or rows in a list.
         static let s: CGFloat = 6
+        static let sm: CGFloat = s
         /// Inside a card, and between a card's sections.
         static let m: CGFloat = 10
+        static let md: CGFloat = m
         /// Between cards and page sections.
         static let l: CGFloat = 14
+        static let lg: CGFloat = l
+        /// Around sheets, section headings, and dialog containers.
+        static let xl: CGFloat = 18
+        /// Page outer padding and large hero separation.
+        static let xxl: CGFloat = 24
     }
 
     // Type: the site's own faces. Inter for interface text, Inter Tight for
-    // titles and figures, on a short scale so sizes don't drift. Anything
-    // requested below the scale snaps up; nothing renders under 9.5pt.
+    // titles and figures, on a 6-step scale so sizes don't drift. Nothing
+    // renders under 9.5pt.
+    enum TypeScale {
+        static let micro: CGFloat = 9.5
+        static let caption: CGFloat = 10.5
+        static let body: CGFloat = 11.5
+        static let callout: CGFloat = 13.0
+        static let title: CGFloat = 15.5
+        static let hero: CGFloat = 22.0
+    }
+
+    enum TextStep {
+        case micro, caption, body, callout, title, hero
+
+        var size: CGFloat {
+            switch self {
+            case .micro: TypeScale.micro
+            case .caption: TypeScale.caption
+            case .body: TypeScale.body
+            case .callout: TypeScale.callout
+            case .title: TypeScale.title
+            case .hero: TypeScale.hero
+            }
+        }
+    }
+
     enum TextSize {
-        static let caption: CGFloat = 9.5
-        static let body: CGFloat = 11
-        static let emphasis: CGFloat = 12.5
-        static let title: CGFloat = 15
+        static let micro: CGFloat = TypeScale.micro
+        static let caption: CGFloat = TypeScale.caption
+        static let body: CGFloat = TypeScale.body
+        static let emphasis: CGFloat = TypeScale.callout
+        static let title: CGFloat = TypeScale.title
+        static let hero: CGFloat = TypeScale.hero
+    }
+
+    static func font(_ step: TextStep, _ weight: Font.Weight = .regular) -> Font {
+        step == .title || step == .hero
+            ? DroppyFonts.font(.interTight, size: step.size, weight: weight)
+            : DroppyFonts.font(.inter, size: step.size, weight: weight)
+    }
+
+    static func display(_ step: TextStep, _ weight: Font.Weight = .semibold) -> Font {
+        DroppyFonts.font(.interTight, size: step.size, weight: weight)
+    }
+
+    static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .system(size: snapTypeSize(size), weight: weight, design: .monospaced)
+    }
+
+    static func snapTypeSize(_ size: CGFloat) -> CGFloat {
+        switch size {
+        case ..<10.0: TypeScale.micro
+        case ..<11.0: TypeScale.caption
+        case ..<12.25: TypeScale.body
+        case ..<14.25: TypeScale.callout
+        case ..<18.5: TypeScale.title
+        default: TypeScale.hero
+        }
     }
 
     static func font(_ size: CGFloat, _ weight: Font.Weight = .regular, rounded: Bool = false) -> Font {
-        let snapped: CGFloat
-        switch size {
-        case ..<9: snapped = TextSize.caption
-        case ..<10.75: snapped = size <= 9.5 ? TextSize.caption : TextSize.body
-        case ..<12: snapped = TextSize.body
-        case ..<13.5: snapped = TextSize.emphasis
-        default: return display(max(size, TextSize.title), weight)
+        let snapped = snapTypeSize(size)
+        if snapped >= TypeScale.title {
+            return display(snapped, weight)
         }
         return DroppyFonts.font(.inter, size: snapped, weight: weight)
     }
 
     /// Titles: Inter Tight, like `.section-heading` on the site.
     static func display(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
-        DroppyFonts.font(.interTight, size: size, weight: weight)
+        DroppyFonts.font(.interTight, size: snapTypeSize(size), weight: weight)
     }
 
     /// Clocks, counts and times: Inter Tight with tabular figures so digits
     /// don't jitter as they change.
     static func number(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
-        DroppyFonts.font(size >= 13.5 ? .interTight : .inter, size: max(size, TextSize.caption), weight: weight)
+        let snapped = snapTypeSize(size)
+        return DroppyFonts.font(snapped >= TypeScale.title ? .interTight : .inter, size: snapped, weight: weight)
             .monospacedDigit()
+    }
+}
+
+/// Shared WCAG 2.1 contrast calculation so colour tokens are verified in tests.
+enum WCAGContrast {
+    static func relativeLuminance(sRGBRed r: Double, green g: Double, blue b: Double) -> Double {
+        func linearize(_ c: Double) -> Double {
+            c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b)
+    }
+
+    static func ratio(foreground: (r: Double, g: Double, b: Double, a: Double),
+                      background: (r: Double, g: Double, b: Double)) -> Double {
+        let alpha = min(max(foreground.a, 0), 1)
+        let r = foreground.r * alpha + background.r * (1 - alpha)
+        let g = foreground.g * alpha + background.g * (1 - alpha)
+        let b = foreground.b * alpha + background.b * (1 - alpha)
+        let l1 = relativeLuminance(sRGBRed: r, green: g, blue: b)
+        let l2 = relativeLuminance(sRGBRed: background.r, green: background.g, blue: background.b)
+        let lighter = max(l1, l2)
+        let darker = min(l1, l2)
+        return (lighter + 0.05) / (darker + 0.05)
+    }
+}
+
+/// Unified motion tokens: 3 durations (fast 0.12, base 0.20, slow 0.30) and
+/// 2 curves (snappy ease for state changes, spring for spatial movement),
+/// with Reduce Motion converting movement into crisp fades.
+enum DroppyMotion {
+    static let fast: Double = 0.12
+    static let base: Double = 0.20
+    static let slow: Double = 0.30
+
+    static func state(_ duration: Double = base, reduceMotion: Bool = false) -> Animation {
+        reduceMotion ? .easeInOut(duration: fast) : .easeOut(duration: duration)
+    }
+
+    static func move(response: Double = base, dampingFraction: Double = 0.86, reduceMotion: Bool = false) -> Animation {
+        reduceMotion ? .easeInOut(duration: fast) : .spring(response: response, dampingFraction: dampingFraction)
+    }
+
+    static func transition(slide edge: Edge, reduceMotion: Bool) -> AnyTransition {
+        reduceMotion ? .opacity : .move(edge: edge).combined(with: .opacity)
     }
 }
 
@@ -343,132 +499,146 @@ enum DropletArtwork {
     }
 }
 
-struct DropletGlyph: View {
-    let id: String
-    var size: CGFloat = 44
-    var symbol: String = "circle.fill"
-    var tint: Color = DroppyUI.accent
+// MARK: - Accessibility test overrides
 
-    var body: some View {
-        Group {
-            if let image = DropletArtwork.image(for: id) {
-                Image(nsImage: image)
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fit)
-            } else {
-                RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [tint.opacity(0.95), tint.opacity(0.45)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .overlay {
-                        Image(systemName: symbol)
-                            .font(.system(size: size * 0.42, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.92))
-                    }
-            }
-        }
-        .frame(width: size, height: size)
-    }
+private struct DroppyReduceTransparencyOverrideKey: EnvironmentKey {
+    static let defaultValue: Bool? = nil
 }
 
-struct DroppyMark: View {
-    var size: CGFloat = 28
+private struct DroppyReduceMotionOverrideKey: EnvironmentKey {
+    static let defaultValue: Bool? = nil
+}
 
-    var body: some View {
-        Image(systemName: "square.stack.3d.up")
-            .font(.system(size: size * 0.65, weight: .medium))
-            .foregroundStyle(DroppyUI.textSecondary)
-            .frame(width: size, height: size)
+private struct DroppyContrastOverrideKey: EnvironmentKey {
+    static let defaultValue: ColorSchemeContrast? = nil
+}
+
+extension EnvironmentValues {
+    var droppyReduceTransparencyOverride: Bool? {
+        get { self[DroppyReduceTransparencyOverrideKey.self] }
+        set { self[DroppyReduceTransparencyOverrideKey.self] = newValue }
+    }
+
+    var droppyReduceMotionOverride: Bool? {
+        get { self[DroppyReduceMotionOverrideKey.self] }
+        set { self[DroppyReduceMotionOverrideKey.self] = newValue }
+    }
+
+    var droppyContrastOverride: ColorSchemeContrast? {
+        get { self[DroppyContrastOverrideKey.self] }
+        set { self[DroppyContrastOverrideKey.self] = newValue }
     }
 }
 
 // MARK: - Surfaces
 
 struct DroppyWindowBackground: View {
+    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
+    @Environment(\.droppyReduceTransparencyOverride) private var reduceTransparencyOverride
+    @Environment(\.colorSchemeContrast) private var systemContrast
+    @Environment(\.droppyContrastOverride) private var contrastOverride
+    private var reduceTransparency: Bool { reduceTransparencyOverride ?? systemReduceTransparency }
+    private var contrast: ColorSchemeContrast { contrastOverride ?? systemContrast }
+
     var body: some View {
         ZStack {
-            DroppyUI.window
-            RadialGradient(
-                colors: [DroppyUI.blue.opacity(0.30), .clear],
-                center: UnitPoint(x: 0.18, y: -0.08),
-                startRadius: 0,
-                endRadius: 720
-            )
-            RadialGradient(
-                colors: [Color(hex: "#7B6BFF").opacity(0.16), .clear],
-                center: UnitPoint(x: 0.92, y: 1.05),
-                startRadius: 0,
-                endRadius: 620
-            )
-            LinearGradient(
-                colors: [.clear, .black.opacity(0.35)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+            DroppyUI.charcoal
+            if !reduceTransparency {
+                RadialGradient(
+                    colors: [DroppyUI.blue.opacity(contrast == .increased ? 0.22 : 0.30), .clear],
+                    center: UnitPoint(x: 0.18, y: -0.08),
+                    startRadius: 0,
+                    endRadius: 720
+                )
+                RadialGradient(
+                    colors: [DroppyUI.accent.opacity(contrast == .increased ? 0.12 : 0.18), .clear],
+                    center: UnitPoint(x: 0.92, y: 1.05),
+                    startRadius: 0,
+                    endRadius: 620
+                )
+                LinearGradient(
+                    colors: [.clear, .black.opacity(0.35)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
         }
         .ignoresSafeArea()
     }
 }
 
-/// The near-black card used across the site: subtle fill, hairline border and a
-/// soft top highlight so it reads as glass rather than a flat rectangle.
-struct GlassCard<Content: View>: View {
-    var padding: CGFloat = 16
-    var radius: CGFloat = DroppyUI.rCard
-    var fill: Color = DroppyUI.card
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        content()
-            .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(fill)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [.white.opacity(0.045), .clear],
-                                    startPoint: .top,
-                                    endPoint: .center
-                                )
-                            )
-                    }
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(DroppyUI.stroke, lineWidth: 1)
-            }
+/// Shared backdrop resolver used by the notch panel, command center, launcher,
+/// menu popup, floating panels, and toasts. Guarantees opaque charcoal fallback
+/// under Reduce Transparency and high-contrast borders under Increased Contrast.
+struct DroppySurfaceBackdrop: View {
+    enum Mode {
+        case charcoal
+        case solid
+        case glass(clear: Bool = false, scrim: Double = 0.56)
+        case tinted(Color, scrim: Double = 0.62)
     }
-}
 
-struct IconBadge: View {
-    let symbol: String
-    var tint: Color = DroppyUI.accent
-    var size: CGFloat = 28
+    let mode: Mode
+    var cornerRadius: CGFloat = DroppyUI.rPanel
+    var showsBorder: Bool = false
+
+    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
+    @Environment(\.droppyReduceTransparencyOverride) private var reduceTransparencyOverride
+    @Environment(\.colorSchemeContrast) private var systemContrast
+    @Environment(\.droppyContrastOverride) private var contrastOverride
+    private var reduceTransparency: Bool { reduceTransparencyOverride ?? systemReduceTransparency }
+    private var contrast: ColorSchemeContrast { contrastOverride ?? systemContrast }
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-            .fill(tint.opacity(0.16))
-            .frame(width: size, height: size)
-            .overlay {
-                Image(systemName: symbol)
-                    .font(.system(size: size * 0.44, weight: .semibold))
-                    .foregroundStyle(tint)
+        ZStack {
+            surfaceFill
+            if showsBorder {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(DroppyUI.strokeColor(contrast: contrast), lineWidth: contrast == .increased ? 1.25 : 1)
+                    .allowsHitTesting(false)
             }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+    }
+
+    @ViewBuilder
+    private var surfaceFill: some View {
+        switch mode {
+        case .solid:
+            DroppyUI.pureBlack
+        case .charcoal:
+            DroppyUI.charcoal
+        case .glass(let clear, let scrim):
+            if reduceTransparency {
+                DroppyUI.charcoal
+            } else {
+                ZStack {
+                    GlassBackdrop(cornerRadius: cornerRadius, clear: clear)
+                    // Calibrated dark scrim guarantees >= 4.5:1 text contrast over
+                    // light desktop wallpapers or translucent offscreen hosts.
+                    Color.black.opacity(contrast == .increased ? min(0.84, scrim + 0.18) : scrim)
+                }
+            }
+        case .tinted(let tint, let scrim):
+            if reduceTransparency {
+                DroppyUI.charcoal.overlay(tint.opacity(0.12))
+            } else {
+                ZStack {
+                    GlassBackdrop(cornerRadius: cornerRadius, clear: false)
+                    Color.black.opacity(contrast == .increased ? min(0.84, scrim + 0.18) : scrim)
+                    tint.opacity(0.10)
+                }
+            }
+        }
     }
 }
 
 // MARK: - Controls
 
 struct DroppyButtonStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.droppyReduceMotionOverride) private var reduceMotionOverride
+    private var reduceMotion: Bool { reduceMotionOverride ?? systemReduceMotion }
     enum Kind { case primary, glass, ghost }
 
     var kind: Kind = .glass
@@ -490,13 +660,13 @@ struct DroppyButtonStyle: ButtonStyle {
             }
             .opacity(configuration.isPressed ? 0.78 : 1)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : DroppyMotion.state(DroppyMotion.fast, reduceMotion: reduceMotion), value: configuration.isPressed)
     }
 
     private var background: AnyShapeStyle {
         switch kind {
         case .primary:
-            AnyShapeStyle(LinearGradient(colors: [DroppyUI.blue, Color(hex: "#3A40F0")], startPoint: .top, endPoint: .bottom))
+            AnyShapeStyle(LinearGradient(colors: [DroppyUI.blue, DroppyUI.blueBright], startPoint: .top, endPoint: .bottom))
         case .glass:
             AnyShapeStyle(Color.white.opacity(0.07))
         case .ghost:
@@ -505,80 +675,22 @@ struct DroppyButtonStyle: ButtonStyle {
     }
 }
 
-struct PillTabBar<Item: Hashable & Identifiable>: View {
-    let items: [Item]
-    let title: (Item) -> String
-    @Binding var selection: Item
-
-    var body: some View {
-        HStack(spacing: 3) {
-            ForEach(items) { item in
-                Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) { selection = item }
-                } label: {
-                    Text(title(item))
-                        .font(DroppyUI.font(11, .semibold))
-                        .foregroundStyle(selection == item ? DroppyUI.text : DroppyUI.textSecondary)
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 6)
-                        .background {
-                            if selection == item {
-                                Capsule(style: .continuous)
-                                    .fill(Color.white.opacity(0.10))
-                                    .overlay {
-                                        Capsule(style: .continuous)
-                                            .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
-                                    }
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(3)
-        .background(DroppyUI.cardSunken, in: Capsule(style: .continuous))
-        .overlay {
-            Capsule(style: .continuous).strokeBorder(DroppyUI.stroke, lineWidth: 1)
-        }
-    }
-}
-
-struct SectionHeading: View {
-    let title: String
-    var subtitle: String?
-    var trailing: AnyView?
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(DroppyUI.display(16, .semibold))
-                    .tracking(-0.2)
-                    .foregroundStyle(DroppyUI.text)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(DroppyUI.font(11))
-                        .foregroundStyle(DroppyUI.textSecondary)
-                }
-            }
-            Spacer(minLength: 12)
-            if let trailing { trailing }
-        }
-    }
-}
-
 /// A compact switch in Droppy's own type, rather than the system control.
 struct DroppySwitchStyle: ToggleStyle {
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.droppyReduceMotionOverride) private var reduceMotionOverride
+    private var reduceMotion: Bool { reduceMotionOverride ?? systemReduceMotion }
+
     func makeBody(configuration: Configuration) -> some View {
         Button {
-            withAnimation(.spring(response: 0.24, dampingFraction: 0.8)) {
+            withAnimation(DroppyMotion.move(response: DroppyMotion.base, dampingFraction: 0.84, reduceMotion: reduceMotion)) {
                 configuration.isOn.toggle()
             }
         } label: {
             Capsule(style: .continuous)
                 .fill(
                     configuration.isOn
-                        ? AnyShapeStyle(LinearGradient(colors: [DroppyUI.blue, Color(hex: "#3A40F0")], startPoint: .leading, endPoint: .trailing))
+                        ? AnyShapeStyle(LinearGradient(colors: [DroppyUI.blue, DroppyUI.blueBright], startPoint: .leading, endPoint: .trailing))
                         : AnyShapeStyle(Color.white.opacity(0.13))
                 )
                 .frame(width: 32, height: 18)
@@ -602,18 +714,18 @@ struct TagPill: View {
     var icon: String?
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: DroppyUI.Space.xs) {
             if let icon {
-                Image(systemName: icon).font(.system(size: 8, weight: .bold))
+                Image(systemName: icon).font(DroppyUI.font(.micro, .bold))
             }
-            Text(text).font(DroppyUI.font(9.5, .semibold))
+            Text(text).font(DroppyUI.font(.micro, .semibold))
         }
         // A pill is one line: in a crowded header "9 overdue" used to wrap onto
         // two lines and stretch the capsule instead of the subtitle giving way.
         .lineLimit(1)
         .fixedSize(horizontal: true, vertical: false)
         .foregroundStyle(tint)
-        .padding(.horizontal, 7)
+        .padding(.horizontal, DroppyUI.Space.s)
         .padding(.vertical, 3)
         .background(tint.opacity(0.14), in: Capsule())
     }
@@ -624,8 +736,14 @@ struct TagPill: View {
 struct HoverRowStyle: ViewModifier {
     var base: Double = 0.035
     var hover: Double = 0.085
-    var radius: CGFloat = 7
+    var radius: CGFloat = DroppyUI.rXS
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.droppyReduceMotionOverride) private var reduceMotionOverride
+    @Environment(\.colorSchemeContrast) private var systemContrast
+    @Environment(\.droppyContrastOverride) private var contrastOverride
     @State private var hovering = false
+    private var reduceMotion: Bool { reduceMotionOverride ?? systemReduceMotion }
+    private var contrast: ColorSchemeContrast { contrastOverride ?? systemContrast }
 
     func body(content: Content) -> some View {
         content
@@ -633,9 +751,18 @@ struct HoverRowStyle: ViewModifier {
                 .white.opacity(hovering ? hover : base),
                 in: RoundedRectangle(cornerRadius: radius, style: .continuous)
             )
+            .overlay {
+                if hovering && contrast == .increased {
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .strokeBorder(DroppyUI.strokeColor(contrast: contrast), lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
+            }
             .contentShape(Rectangle())
             .onHover { entering in
-                withAnimation(.easeOut(duration: 0.12)) { hovering = entering }
+                withAnimation(DroppyMotion.state(DroppyMotion.fast, reduceMotion: reduceMotion)) {
+                    hovering = entering
+                }
             }
     }
 }
@@ -645,17 +772,25 @@ struct HoverRowStyle: ViewModifier {
 struct HoverSheen: ViewModifier {
     var radius: CGFloat
     var amount: Double = 0.055
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.droppyReduceMotionOverride) private var reduceMotionOverride
+    @Environment(\.colorSchemeContrast) private var systemContrast
+    @Environment(\.droppyContrastOverride) private var contrastOverride
     @State private var hovering = false
+    private var reduceMotion: Bool { reduceMotionOverride ?? systemReduceMotion }
+    private var contrast: ColorSchemeContrast { contrastOverride ?? systemContrast }
 
     func body(content: Content) -> some View {
         content
             .overlay {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(.white.opacity(hovering ? amount : 0))
+                    .fill(.white.opacity(hovering ? (contrast == .increased ? amount * 1.6 : amount) : 0))
                     .allowsHitTesting(false)
             }
             .onHover { entering in
-                withAnimation(.easeOut(duration: 0.12)) { hovering = entering }
+                withAnimation(DroppyMotion.state(DroppyMotion.fast, reduceMotion: reduceMotion)) {
+                    hovering = entering
+                }
             }
     }
 }
@@ -663,12 +798,14 @@ struct HoverSheen: ViewModifier {
 /// The island's `.plain` replacement: same resting look, plus a soft press
 /// response so every tappable thing gives a little under the click.
 struct DroppyPressStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.droppyReduceMotionOverride) private var reduceMotionOverride
     func makeBody(configuration: Configuration) -> some View {
+        let reduceMotion = reduceMotionOverride ?? systemReduceMotion
         configuration.label
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
             .opacity(configuration.isPressed ? 0.82 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.11), value: configuration.isPressed)
+            .animation(DroppyMotion.state(DroppyMotion.fast, reduceMotion: reduceMotion), value: configuration.isPressed)
     }
 }
 
@@ -678,16 +815,16 @@ struct EmptyState: View {
     var subtitle: String?
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: DroppyUI.Space.m) {
             Image(systemName: icon)
                 .font(.system(size: 24, weight: .light))
                 .foregroundStyle(DroppyUI.textTertiary)
             Text(title)
-                .font(DroppyUI.font(12.5, .semibold))
+                .font(DroppyUI.font(.callout, .semibold))
                 .foregroundStyle(DroppyUI.text)
             if let subtitle {
                 Text(subtitle)
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.font(.body))
                     .foregroundStyle(DroppyUI.textSecondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 260)
@@ -735,8 +872,8 @@ struct PlayerProgressBar: View {
                     Spacer()
                     Text("-" + clock(max(0, player.duration - player.elapsed)))
                 }
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.48))
+                .font(DroppyUI.mono(DroppyUI.TypeScale.caption, .medium))
+                .foregroundStyle(DroppyUI.textSecondary)
             }
         }
     }
@@ -812,47 +949,6 @@ struct WaveformBadge: View {
         return height * base[index % base.count]
     }
 }
-
-/// Compact now-playing card used in the sidebar and the menu bar popup.
-struct MiniNowPlaying: View {
-    @ObservedObject var player: NowPlayingService
-    var compact = false
-
-    var body: some View {
-        HStack(spacing: 10) {
-            ArtworkTile(cornerRadius: compact ? 7 : 9)
-                .frame(width: compact ? 28 : 34, height: compact ? 28 : 34)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(player.trackName)
-                    .font(DroppyUI.font(compact ? 10.5 : 11.5, .semibold))
-                    .lineLimit(1)
-                Text(player.artistName)
-                    .font(DroppyUI.font(compact ? 9 : 10))
-                    .foregroundStyle(DroppyUI.textSecondary)
-                    .lineLimit(1)
-            }
-
-            Spacer(minLength: 0)
-
-            Button { player.playPause() } label: {
-                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 11, weight: .semibold))
-                    .frame(width: 22, height: 22)
-                    .background(.white.opacity(0.10), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(DroppyUI.text)
-        }
-        .padding(compact ? 8 : 10)
-        .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                .strokeBorder(DroppyUI.stroke, lineWidth: 1)
-        }
-    }
-}
-
 
 extension NSColor {
     convenience init?(hex: String) {

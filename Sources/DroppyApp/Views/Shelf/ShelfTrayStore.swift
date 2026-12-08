@@ -6,6 +6,16 @@ import UniformTypeIdentifiers
 /// Files parked in the shelf, kept by path until their retention runs out.
 @MainActor
 final class ShelfTrayStore: ObservableObject {
+    /// Where the prepared copy lives: `copiesFolder/<directory>/<fileName>`.
+    /// Only names are stored — the copies folder itself is store config. The
+    /// signet is the evidence the copy matched when preparation committed.
+    struct PreparedDragCopy: Codable, Equatable, Sendable {
+        var directory: String
+        var fileName: String
+        var signet: DropRecipeOutputSignet
+        var preparedAt: Date
+    }
+
     struct Item: Identifiable, Codable, Equatable, Sendable {
         var id = UUID()
         var path: String
@@ -34,6 +44,19 @@ final class ShelfTrayStore: ObservableObject {
         /// finds that one; the inode still finds the moved original on the
         /// same volume (`fsgetpath`, which never opens the file).
         var inode: UInt64?
+        /// Bounded content evidence captured when the file parked through the
+        /// reviewed Recent → Basket flow. Absent on every older or ordinarily
+        /// dropped entry: those rows are legacy references and nothing about
+        /// their content is claimed. Never a whole-file digest — the capture
+        /// reads at most 128 KiB per file, so a middle-of-huge-file edit that
+        /// also preserves size and mtime is honestly out of scope.
+        var outputSignet: DropRecipeOutputSignet?
+        /// An explicit, user-requested private copy of the exact verified
+        /// bytes, prepared for dragging. When set, the drag hands THIS copy —
+        /// never the live reference — so a post-preparation edit cannot leak
+        /// into the receiver. Cleared by re-review (the evidence it matched is
+        /// gone) or explicit reset; never by automatic means.
+        var preparedCopy: PreparedDragCopy?
 
         var url: URL { URL(fileURLWithPath: path) }
         var name: String { url.lastPathComponent }
@@ -57,7 +80,8 @@ final class ShelfTrayStore: ObservableObject {
 
         init(id: UUID = UUID(), path: String, added: Date = Date(), source: String? = nil, copyFailed: Bool = false,
              pinned: Bool = false, folderID: String? = nil, fileID: String? = nil, bookmark: Data? = nil,
-             inode: UInt64? = nil) {
+             inode: UInt64? = nil, outputSignet: DropRecipeOutputSignet? = nil,
+             preparedCopy: PreparedDragCopy? = nil) {
             self.id = id
             self.path = path
             self.added = added
@@ -68,9 +92,11 @@ final class ShelfTrayStore: ObservableObject {
             self.fileID = fileID
             self.bookmark = bookmark
             self.inode = inode
+            self.outputSignet = outputSignet
+            self.preparedCopy = preparedCopy
         }
 
-        private enum CodingKeys: String, CodingKey { case id, path, added, source, copyFailed, pinned, folderID, fileID, bookmark, inode }
+        private enum CodingKeys: String, CodingKey { case id, path, added, source, copyFailed, pinned, folderID, fileID, bookmark, inode, outputSignet, preparedCopy }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -86,6 +112,10 @@ final class ShelfTrayStore: ObservableObject {
             fileID = try c.decodeIfPresent(String.self, forKey: .fileID)
             bookmark = try c.decodeIfPresent(Data.self, forKey: .bookmark)
             inode = try c.decodeIfPresent(UInt64.self, forKey: .inode)
+            // Entries parked before evidence existed decode with none: they
+            // stay legacy references and are never treated as verified.
+            outputSignet = try c.decodeIfPresent(DropRecipeOutputSignet.self, forKey: .outputSignet)
+            preparedCopy = try c.decodeIfPresent(PreparedDragCopy.self, forKey: .preparedCopy)
         }
     }
 
@@ -248,15 +278,229 @@ final class ShelfTrayStore: ObservableObject {
     /// the front of the slot; existing entries, order, pins and folders are
     /// never rewritten.
     @discardableResult
-    func addIdentityTrackedDirectFiles(_ urls: [URL], now: Date = Date()) -> [Item] {
+    func addIdentityTrackedDirectFiles(_ urls: [URL], now: Date = Date(),
+                                       signets: [String: DropRecipeOutputSignet] = [:]) -> [Item] {
         let removed = removeFailedPlaceholders(for: Set(urls.map(\.path)))
         let inserted = insert(urls.map { url in
             let mark = moveTracker.mark(url)
             return Item(path: url.path, added: now, fileID: Self.fileIdentifier(for: url),
-                        bookmark: mark.bookmark, inode: mark.inode)
+                        bookmark: mark.bookmark, inode: mark.inode,
+                        outputSignet: signets[url.path])
         })
         if removed && inserted.isEmpty { save() }
         return inserted
+    }
+
+    /// How a parked row's content compares with the evidence captured when it
+    /// parked through the reviewed flow. `.legacy` covers every row without
+    /// evidence — nothing is claimed about it either way.
+    enum ParkedEvidence: Equatable {
+        case ready
+        case changed
+        case missing
+        case legacy
+    }
+
+    /// Rows whose evidence no longer matches, refreshed only by explicit use
+    /// (the Basket opening or a re-review), never by polling. Drag/share/open
+    /// consult this set synchronously; the bounded reads happen off-main in
+    /// the refresh itself.
+    @Published private(set) var staleEvidence: Set<UUID> = []
+
+    /// Bounded off-main comparison of one row's current content against its
+    /// parked evidence. No evidence means legacy: not ready, not stale.
+    nonisolated private static func evaluateParkedEvidenceSync(for item: Item) -> ParkedEvidence {
+        guard FileManager.default.fileExists(atPath: item.path) else { return .missing }
+        if item.isDirectReference, let fileID = item.fileID,
+           FileIdentity.matches(fileID, item.url) != true { return .missing }
+        guard let evidence = item.outputSignet else { return .legacy }
+        guard let current = DropRecipeOutputSignet.capture(for: item.url) else { return .missing }
+        return current == evidence ? .ready : .changed
+    }
+
+    nonisolated static func evaluateParkedEvidence(for item: Item) async -> ParkedEvidence {
+        await Task.detached(priority: .userInitiated) {
+            evaluateParkedEvidenceSync(for: item)
+        }.value
+    }
+
+    /// One bounded pass over the rows that carry evidence, storing the ids of
+    /// rows whose content no longer matches what was reviewed. Rows without
+    /// evidence are untouched — a legacy reference is never promoted, never
+    /// condemned. Missing rows surface through the existing Missing path, so
+    /// they are not double-reported here. Runs on explicit use only.
+    func refreshParkedEvidence() async {
+        let rows = items.filter { $0.outputSignet != nil }
+        guard !rows.isEmpty else {
+            if !staleEvidence.isEmpty { staleEvidence = [] }
+            return
+        }
+        let stale = await Task.detached(priority: .utility) {
+            var found: Set<UUID> = []
+            for row in rows {
+                if Task.isCancelled { return found }
+                if Self.evaluateParkedEvidenceSync(for: row) == .changed { found.insert(row.id) }
+            }
+            return found
+        }.value
+        guard !Task.isCancelled else { return }
+        staleEvidence = stale
+    }
+
+    /// The single conservative size class supported for drag preparation:
+    /// 32 MiB. Larger rows are refused honestly — no partial support.
+    static let preparedDragCopyMaximumBytes: UInt64 = 32 * 1024 * 1024
+
+    enum PrepareDragCopyOutcome: Equatable {
+        case prepared
+        case notEligible
+        case tooLarge
+        case stale
+        case missing
+        case cancelled
+        case copyFailed
+    }
+
+    /// Explicit, opt-in preparation of a private copy holding the exact
+    /// verified bytes of one reviewed row. Everything runs off-main; the
+    /// commit is one small main-actor item update. Fail-closed at every step:
+    /// the source is re-verified (identity + bounded evidence) immediately
+    /// before AND after the copy — a change during preparation discards the
+    /// uncommitted partial copy and reports stale. Cancellation discards the
+    /// partial copy the same way. A committed copy is NEVER deleted here:
+    /// macOS may still be reading it after a drop, so superseded copies are
+    /// only unlisted and reclaimed by the next launch's established orphan
+    /// sweep — the same lifecycle as Protect-originals copies.
+    ///
+    /// Eligibility is deliberately narrow: evidence-bearing direct references
+    /// only. Legacy rows, managed copies and missing/replaced rows can never
+    /// become verified through this path.
+    @discardableResult
+    func prepareDragCopy(id: UUID) async -> PrepareDragCopyOutcome {
+        guard let row = items.first(where: { $0.id == id }),
+              row.isDirectReference, row.outputSignet != nil else { return .notEligible }
+        guard !row.isMissing() else { return .missing }
+        let sourceURL = row.url
+        guard let evidence = row.outputSignet else { return .notEligible }
+        guard evidence.size <= Self.preparedDragCopyMaximumBytes else { return .tooLarge }
+
+        let folder = copiesFolder
+        let directoryName = UUID().uuidString
+        let fileName = row.name
+        let outcome: PrepareDragCopyOutcome = await Task.detached(priority: .userInitiated) {
+            // Re-verify the source immediately before copying.
+            guard let before = DropRecipeOutputSignet.capture(for: sourceURL), before == evidence else {
+                return .stale
+            }
+            let directory = folder.appendingPathComponent(directoryName, isDirectory: true)
+            let target = directory.appendingPathComponent(fileName)
+            do {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                let input = try FileHandle(forReadingFrom: sourceURL)
+                defer { try? input.close() }
+                FileManager.default.createFile(atPath: target.path, contents: nil)
+                let output = try FileHandle(forWritingTo: target)
+                defer { try? output.close() }
+                while true {
+                    if Task.isCancelled {
+                        try? FileManager.default.removeItem(at: directory)
+                        return .cancelled
+                    }
+                    let chunk = try input.read(upToCount: 256 * 1024)
+                    guard let chunk, !chunk.isEmpty else { break }
+                    try output.write(contentsOf: chunk)
+                }
+                // The copy carries the source's modification date, both so the
+                // integrity check below compares the same evidence and because
+                // the receiver deserves the original's timestamps.
+                if let mtime = try FileManager.default.attributesOfItem(atPath: sourceURL.path)[.modificationDate] as? Date {
+                    try FileManager.default.setAttributes([.modificationDate: mtime], ofItemAtPath: target.path)
+                }
+            } catch {
+                try? FileManager.default.removeItem(at: directory)
+                return .copyFailed
+            }
+            // Fail closed: a source mutation during the copy discards it.
+            guard let after = DropRecipeOutputSignet.capture(for: sourceURL), after == evidence else {
+                try? FileManager.default.removeItem(at: directory)
+                return .stale
+            }
+            // Copy integrity is a CONTENT check — size and bounded digest.
+            // The modification timestamp is metadata: the copy keeps the
+            // source's for the receiver's sake, but nanosecond precision does
+            // not survive the filesystem round-trip, so it is honestly
+            // excluded here. The committed signet remains the source evidence.
+            guard let copySignet = DropRecipeOutputSignet.capture(for: target),
+                  copySignet.size == evidence.size,
+                  copySignet.sampleDigest == evidence.sampleDigest else {
+                try? FileManager.default.removeItem(at: directory)
+                return .copyFailed
+            }
+            return .prepared
+        }.value
+
+        guard outcome == .prepared else { return outcome }
+        // Commit only if the row is still present with the same evidence — a
+        // concurrent re-review or removal must not be overwritten.
+        guard let index = items.firstIndex(where: { $0.id == id }),
+              items[index].outputSignet == evidence else {
+            // The copy was never committed, so no drag can hold it: safe to remove.
+            try? FileManager.default.removeItem(at: copiesFolder.appendingPathComponent(directoryName, isDirectory: true))
+            return .stale
+        }
+        items[index].preparedCopy = PreparedDragCopy(
+            directory: directoryName, fileName: fileName, signet: evidence, preparedAt: Date()
+        )
+        save()
+        return .prepared
+    }
+
+    /// Explicit reset back to live-reference dragging. The copy is only
+    /// unlisted — NEVER deleted here — because macOS may still be reading it
+    /// after a drop; the launch-time orphan sweep reclaims it.
+    func clearPreparedDragCopy(id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        items[index].preparedCopy = nil
+        save()
+    }
+
+    /// Resolves a committed prepared copy, if the bytes are still on disk.
+    /// This inspects only the app-owned copy — never the source.
+    func preparedCopyURL(for item: Item) -> URL? {
+        guard let prepared = item.preparedCopy else { return nil }
+        let url = copiesFolder
+            .appendingPathComponent(prepared.directory, isDirectory: true)
+            .appendingPathComponent(prepared.fileName)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    /// Records the outcome of an action-time preflight: a verified row leaves
+    /// the stale set, a drifted row joins it. Only evidence-bearing rows are
+    /// ever marked — legacy rows are untouched either way.
+    func markParkedEvidence(id: UUID, stale: Bool) {
+        if stale { staleEvidence.insert(id) } else { staleEvidence.remove(id) }
+    }
+
+    /// Explicit re-review of one chosen row: its current content becomes the
+    /// parked evidence, honestly and only for that row. A row that can no
+    /// longer be read keeps its old evidence and stays stale — nothing is
+    /// silently cleared.
+    @discardableResult
+    func reReviewParked(id: UUID) async -> Bool {
+        guard let row = items.first(where: { $0.id == id }), row.outputSignet != nil else { return false }
+        let captured = await Task.detached(priority: .userInitiated) {
+            DropRecipeOutputSignet.capture(for: row.url)
+        }.value
+        guard let fresh = captured else { return false }
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return false }
+        items[index].outputSignet = fresh
+        // The prepared copy matched the OLD evidence: it no longer represents
+        // what the user just re-reviewed, so it is unlisted (never deleted —
+        // a drag may still be reading it; the sweep reclaims it).
+        items[index].preparedCopy = nil
+        staleEvidence.remove(id)
+        save()
+        return true
     }
 
     /// A directory drop registers a pinned folder and lists its settled files.
@@ -714,9 +958,16 @@ final class ShelfTrayStore: ObservableObject {
         return parent
     }
 
+    func waitForStartupSweep() async {
+        await startupSweep?.value
+    }
+
     private func sweepOrphanedCopies() {
         let folder = copiesFolder
-        let inUse = Set(items.filter { $0.source != nil }.map { $0.url.deletingLastPathComponent().lastPathComponent })
+        let managed = items.filter { $0.source != nil }.map { $0.url.deletingLastPathComponent().lastPathComponent }
+        let prepared = items.compactMap { $0.preparedCopy?.directory }
+        let inUse = Set(managed + prepared)
+        let launchedAt = Date()
         startupSweep = Task.detached(priority: .background) {
             // Names, not URLs: contentsOfDirectory may hand back entries that
             // resolve through symlinks, so each sweep target is rebuilt under
@@ -725,6 +976,12 @@ final class ShelfTrayStore: ObservableObject {
             for name in names where !inUse.contains(name) {
                 let entry = folder.appendingPathComponent(name, isDirectory: true)
                 guard Self.ownedCopyDirectory(for: entry.appendingPathComponent("unused"), in: folder) != nil else { continue }
+                // Skip directories created after init so a delayed sweep never races a newer copy.
+                if let attrs = try? FileManager.default.attributesOfItem(atPath: entry.path),
+                   let modified = attrs[.modificationDate] as? Date,
+                   modified > launchedAt {
+                    continue
+                }
                 try? FileManager.default.removeItem(at: entry)
             }
         }

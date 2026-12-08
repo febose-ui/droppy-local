@@ -10,9 +10,9 @@ import SwiftUI
 /// animation keyed on the list's identity. Reduce Motion drops it to nothing.
 enum ListMotion {
     /// Settles quickly without overshoot: a list should feel placed, not bounced.
-    static let spring = Animation.spring(response: 0.3, dampingFraction: 0.88)
+    static let spring = DroppyMotion.move(response: DroppyMotion.slow, dampingFraction: 0.88)
     /// For small state changes: a hover, a filter chip, a count.
-    static let quick = Animation.easeOut(duration: 0.14)
+    static let quick = DroppyMotion.state(DroppyMotion.fast)
 
     /// A row slides down a few points as it fades in, and shrinks toward its
     /// leading edge as it fades out.

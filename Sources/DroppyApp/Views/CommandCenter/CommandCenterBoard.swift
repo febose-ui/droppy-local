@@ -22,8 +22,14 @@ extension EnvironmentValues {
 struct CommandCenterBoard: View {
     @ObservedObject var store: DroppyStore
     var onBoardHeightChange: ((CGFloat) -> Void)? = nil
-    @StateObject private var model = CommandCenterModel()
+    @StateObject private var model: CommandCenterModel
     @State private var selectedPage: CommandCenterPage = .playback
+
+    init(store: DroppyStore, onBoardHeightChange: ((CGFloat) -> Void)? = nil, model: CommandCenterModel? = nil) {
+        _store = ObservedObject(wrappedValue: store)
+        self.onBoardHeightChange = onBoardHeightChange
+        _model = StateObject(wrappedValue: model ?? CommandCenterModel())
+    }
     @AppStorage(SettingsKey.commandCenterGlass, store: .droppy) private var glassEnabled = true
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.commandCenterReduceTransparencyOverride) private var reduceTransparencyOverride
@@ -51,7 +57,7 @@ struct CommandCenterBoard: View {
     }
 
     private var layoutAnimation: Animation? {
-        reduceMotion ? nil : .easeOut(duration: CommandCenterMetrics.layoutAnimationDuration)
+        DroppyMotion.state(CommandCenterMetrics.layoutAnimationDuration, reduceMotion: reduceMotion)
     }
 
     private var usesTranslucentChrome: Bool { chromeSurface != .solid }
@@ -66,12 +72,12 @@ struct CommandCenterBoard: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: DroppyUI.Space.s) {
             Text(L10n.s("COMMAND CENTER"))
-                .font(DroppyUI.font(8, .semibold))
+                .font(DroppyUI.font(.micro, .semibold))
                 .tracking(1.1)
                 .foregroundStyle(DroppyUI.textSecondary)
-            Spacer(minLength: 4)
+            Spacer(minLength: DroppyUI.Space.xs)
             HStack(spacing: 2) {
                 ForEach(CommandCenterLayout.allCases) { layout in
                     let selected = model.configuration.layout == layout
@@ -79,11 +85,11 @@ struct CommandCenterBoard: View {
                         withAnimation(layoutAnimation) { model.setLayout(layout) }
                     } label: {
                         Image(systemName: layout.symbol)
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(DroppyUI.font(.body, .semibold))
                             .foregroundStyle(selected ? DroppyUI.text : DroppyUI.textSecondary)
                             .frame(width: 26, height: 22)
                             .background(selected ? store.accentColor.opacity(0.22) : Color.clear,
-                                        in: RoundedRectangle(cornerRadius: 7))
+                                        in: RoundedRectangle(cornerRadius: DroppyUI.rXS))
                     }
                     .buttonStyle(DroppyPressStyle())
                     .help(layout.name)
@@ -92,7 +98,7 @@ struct CommandCenterBoard: View {
                 }
             }
             .padding(2)
-            .background(usesTranslucentChrome ? Color.white.opacity(0.055) : DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: 9))
+            .background(usesTranslucentChrome ? Color.white.opacity(0.055) : DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall))
 
             arrangeMenu
         }
@@ -136,10 +142,10 @@ struct CommandCenterBoard: View {
             }
         } label: {
             Image(systemName: "ellipsis.circle")
-                .font(.system(size: 14, weight: .semibold))
+                .font(DroppyUI.font(.callout, .semibold))
                 .foregroundStyle(DroppyUI.textSecondary)
                 .frame(width: 26, height: 22)
-                .modifier(HoverRowStyle(radius: 7))
+                .modifier(HoverRowStyle(radius: DroppyUI.rXS))
         }
         .menuStyle(.borderlessButton)
         .help(L10n.s("Arrange pages and tiles"))
@@ -149,25 +155,25 @@ struct CommandCenterBoard: View {
     // MARK: Pager
 
     private var pager: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: DroppyUI.Space.xs) {
             ForEach(model.configuration.pageOrder, id: \.self) { page in
                 let selected = selectedPage == page
                 Button {
                     withAnimation(layoutAnimation) { selectedPage = page }
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: DroppyUI.Space.xs) {
                         Image(systemName: page.symbol)
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(DroppyUI.font(.micro, .semibold))
                         Text(page.name)
-                            .font(DroppyUI.font(10, selected ? .semibold : .regular))
+                            .font(DroppyUI.font(.caption, selected ? .semibold : .regular))
                     }
                     .foregroundStyle(selected ? DroppyUI.text : DroppyUI.textSecondary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 26)
                     .background(selected ? store.accentColor.opacity(0.16) : (usesTranslucentChrome ? Color.black.opacity(0.4) : DroppyUI.cardSunken),
-                                in: RoundedRectangle(cornerRadius: 8))
+                                in: RoundedRectangle(cornerRadius: DroppyUI.rXS))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 8)
+                        RoundedRectangle(cornerRadius: DroppyUI.rXS)
                             .strokeBorder(selected ? store.accentColor.opacity(0.5) : DroppyUI.stroke,
                                           lineWidth: 1)
                     }
@@ -331,11 +337,13 @@ private struct CommandCenterPinnedChrome: ViewModifier {
     @ViewBuilder
     private func materialStrip<Content: View>(_ content: Content) -> some View {
         content
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                    .strokeBorder(DroppyUI.stroke, lineWidth: 1)
-            }
+            .background(
+                DroppySurfaceBackdrop(
+                    mode: .glass(clear: false, scrim: 0.56),
+                    cornerRadius: DroppyUI.rTile,
+                    showsBorder: true
+                )
+            )
     }
 }
 

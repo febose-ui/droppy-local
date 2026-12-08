@@ -524,8 +524,10 @@ final class TrayRelinkHarnessTests: XCTestCase {
             let p = NSSharingServicePicker(items: [url])
             p.delegate = probe
             picker = p
-            let close = Timer(timeInterval: 1.0, repeats: false) { _ in p.close() }
-            RunLoop.main.add(close, forMode: .common)
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1))
+                p.close()
+            }
             p.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
         }
         XCTAssertEqual(outcome, .presented)

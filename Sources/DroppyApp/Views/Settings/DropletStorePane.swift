@@ -291,13 +291,13 @@ struct DropletStorePane: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 10)
                         .frame(height: 24)
-                        .background(model.storeFilter == item ? Color(hex: "#1070FD") : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .background(model.storeFilter == item ? DroppyUI.accent : .clear, in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .background(SettingsMetrics.chip.opacity(0.75), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .background(SettingsMetrics.chip.opacity(0.75), in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
             .padding(.top, 18)
         }
     }
@@ -385,43 +385,43 @@ private struct DropletRow: View {
                         Text(item.name).font(.system(size: 13, weight: .semibold))
                         if item.isNew {
                             Text(L10n.s("New"))
-                                .font(.system(size: 9, weight: .semibold))
+                                .font(DroppyUI.font(.micro, .semibold))
                                 .foregroundStyle(SettingsMetrics.secondary)
-                                .padding(.horizontal, 6)
+                                .padding(.horizontal, DroppyUI.Space.s)
                                 .frame(height: 15)
                                 .background(SettingsMetrics.chip, in: Capsule())
                         }
                     }
                     Text(item.blurb)
-                        .font(.system(size: 11))
+                        .font(DroppyUI.font(.body))
                         .foregroundStyle(SettingsMetrics.secondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 12)
                 authorBadge
                 Image(systemName: item.kind.symbol)
-                    .font(.system(size: 10))
+                    .font(DroppyUI.font(.caption))
                     .foregroundStyle(SettingsMetrics.secondary)
                     .frame(width: 14)
-                HStack(spacing: 4) {
+                HStack(spacing: DroppyUI.Space.xs) {
                     if let reason = notOfferedReason {
                         Text(reason)
-                            .font(.system(size: 11, weight: .medium))
+                            .font(DroppyUI.font(.body, .medium))
                             .foregroundStyle(SettingsMetrics.tertiary)
                             .lineLimit(2)
                             .multilineTextAlignment(.trailing)
                             .frame(maxWidth: 220, alignment: .trailing)
                     } else {
                         Image(systemName: isInstalled ? "checkmark.circle.fill" : isDetail ? "info.circle" : "arrow.down.circle.fill")
-                            .font(.system(size: 11))
-                            .foregroundStyle(isInstalled ? Color(hex: "#34C759") : Color(hex: "#F08A24"))
+                            .font(DroppyUI.font(.body))
+                            .foregroundStyle(isInstalled ? DroppyUI.successBright : DroppyUI.amber)
                         Text(actionLabel)
-                            .font(.system(size: 11, weight: .medium))
+                            .font(DroppyUI.font(.body, .medium))
                             .foregroundStyle(SettingsMetrics.secondary)
                     }
                 }
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 8, weight: .bold))
+                    .font(DroppyUI.font(.micro, .bold))
                     .foregroundStyle(SettingsMetrics.tertiary)
                     .opacity(notOfferedReason != nil ? 0 : 1)
             }
@@ -429,7 +429,7 @@ private struct DropletRow: View {
             .padding(.leading, 8)
             .padding(.trailing, 8)
             .frame(height: 48)
-            .background(hovering ? Color.white.opacity(0.04) : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .background(hovering ? Color.white.opacity(0.04) : .clear, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -442,13 +442,13 @@ private struct DropletRow: View {
         switch item.author {
         case .droppy:
             Image(systemName: "drop.fill")
-                .font(.system(size: 8))
-                .foregroundStyle(.white)
+                .font(DroppyUI.font(.micro))
+                .foregroundStyle(DroppyUI.text)
                 .frame(width: 15, height: 15)
-                .background(Color(hex: "#4A3FD8"), in: Circle())
+                .background(DroppyUI.accent, in: Circle())
         case .community(let letter):
             Text(letter)
-                .font(.system(size: 8, weight: .bold))
+                .font(DroppyUI.font(.micro, .bold))
                 .foregroundStyle(SettingsMetrics.secondary)
                 .frame(width: 15, height: 15)
                 .background(SettingsMetrics.chip, in: Circle())

@@ -153,11 +153,14 @@ enum RichTextClipboard {
         return RichCapture(plainText: text, rtfData: boundedRTFData(from: clean))
     }
 
+    private static let htmlScriptTagRegex = try! NSRegularExpression(pattern: #"(?is)<script\b[^>]*>.*?</script>|<script\b[^>]*/?>"#)
+    private static let htmlRemoteImgRegex = try! NSRegularExpression(pattern: #"(?is)<img\b[^>]*\bsrc\s*=\s*['"]?https?://[^>]*>"#)
+
     /// Drops scripts and remote image tags before Foundation parses the HTML,
     /// then removes any remaining attachments or unsafe links.
     static func sanitizedAttributedString(fromHTML html: String) -> NSAttributedString? {
-        var cleaned = strip(#"(?is)<script\b[^>]*>.*?</script>|<script\b[^>]*/?>"#, in: html)
-        cleaned = strip(#"(?is)<img\b[^>]*\bsrc\s*=\s*['"]?https?://[^>]*>"#, in: cleaned)
+        var cleaned = strip(htmlScriptTagRegex, in: html)
+        cleaned = strip(htmlRemoteImgRegex, in: cleaned)
         guard let data = cleaned.data(using: .utf8) else { return nil }
         return try? NSAttributedString(data: data, options: [
             .documentType: NSAttributedString.DocumentType.html,
@@ -165,10 +168,9 @@ enum RichTextClipboard {
         ], documentAttributes: nil)
     }
 
-    private static func strip(_ pattern: String, in string: String) -> String {
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return string }
-        return regex.stringByReplacingMatches(in: string, options: [],
-            range: NSRange(string.startIndex..., in: string), withTemplate: "")
+    private static func strip(_ regex: NSRegularExpression, in string: String) -> String {
+        regex.stringByReplacingMatches(in: string, options: [],
+            range: NSRange(location: 0, length: (string as NSString).length), withTemplate: "")
     }
 
     /// Removes anything that could pull remote content when the clip is pasted

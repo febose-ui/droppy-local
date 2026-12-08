@@ -6,12 +6,28 @@ import QuickLookUI
 @MainActor
 final class FilePreviewWindow: NSObject, NSWindowDelegate {
     static let shared = FilePreviewWindow()
-    private var window: NSWindow?
+    private(set) var window: NSWindow?
     private var preview: QLPreviewView?
+    private var fullScreenButton: NSButton?
+    private var elevatedForFullScreen = false
+    fileprivate var isExitingFullScreen = false
+    var defaults: UserDefaults = .droppy
+
+    var previewItemURL: URL? {
+        preview?.previewItem?.previewItemURL
+    }
 
     enum Failure: LocalizedError {
         case unavailable
         var errorDescription: String? { "This file is no longer available. Check its location in Finder." }
+    }
+
+    nonisolated static func preferredWindowStyle() -> NSWindow.StyleMask {
+        [.titled, .closable, .miniaturizable, .resizable]
+    }
+
+    nonisolated static func windowCollectionBehavior(isolated: Bool) -> NSWindow.CollectionBehavior {
+        isolated ? [.ignoresCycle] : [.fullScreenPrimary]
     }
 
     nonisolated static func validatedURL(_ url: URL) throws -> URL {
@@ -22,18 +38,29 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
         return url
     }
 
+    var isFullScreen: Bool {
+        window?.styleMask.contains(.fullScreen) == true || elevatedForFullScreen
+    }
+
     func show(_ url: URL) {
         do {
             let file = try Self.validatedURL(url)
             if window == nil {
                 let frame = NSRect(x: 0, y: 0, width: 720, height: 520)
-                let style: NSWindow.StyleMask = [.titled, .closable, .resizable]
+                let style = Self.preferredWindowStyle()
                 // An isolated review must not put a window in front of the
                 // owner: the same window and preview, ordered in far off
                 // screen without activating the app.
-                let window = AppRuntime.isIsolated
-                    ? OffscreenReviewWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
-                    : NSWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
+                let window: NSWindow
+                if AppRuntime.isIsolated {
+                    window = OffscreenReviewWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
+                } else {
+                    let host = PreviewHostWindow(contentRect: frame, styleMask: style, backing: .buffered, defer: false)
+                    host.prepareFullScreen = { [weak self] in self?.elevateActivationPolicyForFullScreen() }
+                    window = host
+                }
+                window.collectionBehavior = Self.windowCollectionBehavior(isolated: AppRuntime.isIsolated)
+                window.minSize = NSSize(width: 420, height: 320)
                 window.isReleasedWhenClosed = false
                 window.delegate = self
                 if AppRuntime.isIsolated {
@@ -42,6 +69,7 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
                     window.setFrameOrigin(OffscreenReviewWindow.origin)
                 } else {
                     window.center()
+                    installFullScreenAccessory(on: window)
                 }
                 let preview = QLPreviewView(frame: frame, style: .normal)!
                 preview.autostarts = false
@@ -51,7 +79,9 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
                 self.preview = preview
             }
             window?.title = file.lastPathComponent
+            window?.representedURL = file
             preview?.previewItem = file as NSURL
+            preview?.refreshPreviewItem()
             if AppRuntime.isIsolated {
                 window?.orderFrontRegardless()
             } else {
@@ -60,6 +90,100 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
             }
         } catch {
             LiveActivityCenter.shared.announce(error.localizedDescription, symbol: "doc.badge.ellipsis", tint: "#FF9F0A")
+        }
+    }
+
+    @objc private func toggleFullScreenClicked(_ sender: Any?) {
+        window?.toggleFullScreen(sender)
+    }
+
+    private func installFullScreenAccessory(on window: NSWindow) {
+        let enterTitle = L10n.s("Enter Full Screen")
+        let button = NSButton(
+            image: NSImage(systemSymbolName: "arrow.up.left.and.arrow.down.right", accessibilityDescription: enterTitle) ?? NSImage(),
+            target: self,
+            action: #selector(toggleFullScreenClicked(_:))
+        )
+        button.bezelStyle = .accessoryBarAction
+        button.isBordered = false
+        button.toolTip = "\(enterTitle) (⌃⌘F)"
+        button.frame = NSRect(x: 0, y: 0, width: 28, height: 22)
+        let accessory = NSTitlebarAccessoryViewController()
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 34, height: 24))
+        button.frame.origin = NSPoint(x: 2, y: 1)
+        container.addSubview(button)
+        accessory.view = container
+        accessory.layoutAttribute = .trailing
+        window.addTitlebarAccessoryViewController(accessory)
+        fullScreenButton = button
+    }
+
+    private func updateFullScreenButton(isFullScreen: Bool) {
+        let symbol = isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+        let title = L10n.s(isFullScreen ? "Exit Full Screen" : "Enter Full Screen")
+        fullScreenButton?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+        fullScreenButton?.toolTip = "\(title) (⌃⌘F)"
+    }
+
+    /// Accessory apps cannot enter macOS Space full screen while `.accessory`,
+    /// so temporarily promote to `.regular` only while this preview is fullscreen.
+    private func elevateActivationPolicyForFullScreen() {
+        guard !AppRuntime.isIsolated,
+              ReviewTrayRoute.active == nil,
+              NSApp.activationPolicy() != .regular else { return }
+        elevatedForFullScreen = true
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func restoreActivationPolicyIfNeeded() {
+        let wasElevated = elevatedForFullScreen
+        elevatedForFullScreen = false
+        guard wasElevated || defaults.object(forKey: SettingsKey.dockIcon) != nil,
+              !AppRuntime.isIsolated,
+              ReviewTrayRoute.active == nil else { return }
+        let showDock = defaults.object(forKey: SettingsKey.dockIcon) as? Bool ?? AppVisibilityGuard.dockIconVisibleByDefault
+        let target: NSApplication.ActivationPolicy = showDock ? .regular : .accessory
+        if NSApp.activationPolicy() != target {
+            NSApp.setActivationPolicy(target)
+        }
+    }
+
+    func windowWillEnterFullScreen(_ notification: Notification) {
+        isExitingFullScreen = false
+        elevateActivationPolicyForFullScreen()
+        updateFullScreenButton(isFullScreen: true)
+    }
+
+    func windowDidEnterFullScreen(_ notification: Notification) {
+        isExitingFullScreen = false
+        updateFullScreenButton(isFullScreen: true)
+    }
+
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) {
+        isExitingFullScreen = false
+        updateFullScreenButton(isFullScreen: false)
+        restoreActivationPolicyIfNeeded()
+    }
+
+    func windowWillExitFullScreen(_ notification: Notification) {
+        isExitingFullScreen = true
+    }
+
+    func windowDidFailToExitFullScreen(_ window: NSWindow) {
+        isExitingFullScreen = false
+        updateFullScreenButton(isFullScreen: window.styleMask.contains(.fullScreen))
+    }
+
+    func windowDidExitFullScreen(_ notification: Notification) {
+        isExitingFullScreen = false
+        updateFullScreenButton(isFullScreen: false)
+        restoreActivationPolicyIfNeeded()
+        if !AppRuntime.isIsolated,
+           let previewWindow = (notification.object as? NSWindow) ?? window,
+           previewWindow.isVisible {
+            previewWindow.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
         }
     }
 
@@ -82,11 +206,75 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        isExitingFullScreen = false
+        restoreActivationPolicyIfNeeded()
+        fullScreenButton = nil
         preview?.previewItem = nil
         preview?.close()
         window?.contentView = nil
         preview = nil
         window = nil
+    }
+}
+
+private final class PreviewHostWindow: NSWindow {
+    var prepareFullScreen: (() -> Void)?
+    private var isPendingFullScreenEntry = false
+
+    override func toggleFullScreen(_ sender: Any?) {
+        if !styleMask.contains(.fullScreen) {
+            if NSApp.activationPolicy() != .regular {
+                guard !isPendingFullScreenEntry else { return }
+                isPendingFullScreenEntry = true
+                prepareFullScreen?()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+                    guard let self, self.isPendingFullScreenEntry else { return }
+                    self.isPendingFullScreenEntry = false
+                    guard self.isVisible, !self.styleMask.contains(.fullScreen) else { return }
+                    self.performSuperToggleFullScreen()
+                }
+                return
+            }
+            prepareFullScreen?()
+        }
+        isPendingFullScreenEntry = false
+        super.toggleFullScreen(sender)
+    }
+
+    private func performSuperToggleFullScreen() {
+        super.toggleFullScreen(nil)
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if flags == [.command, .control],
+           event.charactersIgnoringModifiers?.lowercased() == "f" {
+            toggleFullScreen(nil)
+            return true
+        }
+        let escapeDisallowed: NSEvent.ModifierFlags = [.command, .control, .option, .shift]
+        if flags.intersection(escapeDisallowed).isEmpty,
+           event.keyCode == 53,
+           attachedSheet == nil,
+           !(firstResponder is NSTextView) {
+            cancelOperation(nil)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        if isPendingFullScreenEntry {
+            isPendingFullScreenEntry = false
+            performClose(sender)
+        } else if styleMask.contains(.fullScreen) {
+            toggleFullScreen(sender)
+        } else if (delegate as? FilePreviewWindow)?.isExitingFullScreen == true {
+            // Wait for the macOS Space exit animation to settle before closing.
+            return
+        } else {
+            performClose(sender)
+        }
     }
 }
 

@@ -18,6 +18,10 @@ enum TrayShare {
         /// The anchor view is gone, off screen, or belongs to another row,
         /// so nothing is presented from it.
         case anchorUnavailable
+        /// The row parked through the reviewed flow and its content no
+        /// longer matches the reviewed evidence. Using it would silently
+        /// pass off altered content as what the user reviewed.
+        case stale
     }
 
     enum Outcome: Equatable {
@@ -41,7 +45,44 @@ enum TrayShare {
     private static func resolveCurrent(id: UUID, in tray: ShelfTrayStore) -> Result<URL, Blocked> {
         guard let live = tray.items.first(where: { $0.id == id }) else { return .failure(.removed) }
         guard !live.isMissing() else { return .failure(.missing(canRelink: tray.canRelink(live))) }
+        // The stale set is refreshed off-main on explicit use only; consulting
+        // it here adds no reads to the drag/share path. Legacy rows carry no
+        // evidence and are never in it, so their behavior is unchanged.
+        guard !tray.staleEvidence.contains(id) else { return .failure(.stale) }
         return .success(live.url)
+    }
+
+    /// Action-time verification for explicit operations that can await
+    /// (Quick Look, Share, batch actions). Rows carrying reviewed evidence get
+    /// one bounded off-main capture (≤128 KiB) compared against the LIVE row's
+    /// evidence, so a mutation after the window's appear-refresh is still
+    /// caught; the stale set is updated as a side effect, which is what also
+    /// stops the synchronous drag provider. Race-proofed by re-resolving the
+    /// live row after the capture: a removed row is `.removed`, a re-reviewed
+    /// row is compared against its new evidence, and a capture torn by a
+    /// concurrent edit simply fails closed as stale. Legacy rows never get
+    /// reads here — they resolve exactly as before, evidence-free.
+    @MainActor
+    static func preflight(_ item: ShelfTrayStore.Item, in tray: ShelfTrayStore) async -> Result<URL, Blocked> {
+        guard item.outputSignet != nil else { return resolve(item, in: tray) }
+        let path = item.path
+        let captured = await Task.detached(priority: .userInitiated) {
+            DropRecipeOutputSignet.capture(for: URL(fileURLWithPath: path))
+        }.value
+        tray.recoverMovedFile(id: item.id)
+        guard let live = tray.items.first(where: { $0.id == item.id }) else { return .failure(.removed) }
+        guard !live.isMissing() else { return .failure(.missing(canRelink: tray.canRelink(live))) }
+        // A capture failure means the file could not even be read — unusable
+        // either way, so it follows the missing path rather than pretending.
+        guard let captured, let evidence = live.outputSignet else {
+            return .failure(.missing(canRelink: tray.canRelink(live)))
+        }
+        if captured == evidence {
+            tray.markParkedEvidence(id: live.id, stale: false)
+            return .success(live.url)
+        }
+        tray.markParkedEvidence(id: live.id, stale: true)
+        return .failure(.stale)
     }
 
     /// The URL a share/preview action may use right now. Nil means nothing
@@ -65,6 +106,9 @@ enum TrayShare {
         case .anchorUnavailable:
             return TrayTileNotice(short: L10n.s("Try again"),
                                   detail: L10n.s("Couldn't open Share here. Try again."))
+        case .stale:
+            return TrayTileNotice(short: L10n.s("Changed"),
+                                  detail: L10n.s("This file changed after it was reviewed. Review it again or remove it."))
         }
     }
 

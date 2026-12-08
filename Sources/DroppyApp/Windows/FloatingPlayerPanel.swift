@@ -165,28 +165,28 @@ struct FloatingPlayerView: View {
     // MARK: Mini
 
     private var miniLayout: some View {
-        HStack(spacing: 10) {
-            ArtworkTile(cornerRadius: 9)
+        HStack(spacing: DroppyUI.Space.m) {
+            ArtworkTile(cornerRadius: DroppyUI.rSmall)
                 .frame(width: 38, height: 38)
             VStack(alignment: .leading, spacing: 0) {
                 Text(player.trackName)
-                    .font(DroppyUI.font(12, .semibold))
-                    .foregroundStyle(.white)
+                    .font(DroppyUI.font(.body, .semibold))
+                    .foregroundStyle(DroppyUI.text)
                     .lineLimit(1)
                     .contentTransition(.opacity)
                 Text(player.artistName)
-                    .font(DroppyUI.font(10))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .font(DroppyUI.font(.caption))
+                    .foregroundStyle(DroppyUI.textSecondary)
                     .lineLimit(1)
                     .contentTransition(.opacity)
             }
-            .animation(.easeOut(duration: 0.2), value: player.trackName)
+            .animation(DroppyMotion.state(), value: player.trackName)
             Spacer(minLength: 0)
             WaveformBadge(player: player, height: 13, width: 17)
             Button { player.playPause() } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                     .contentTransition(.symbolEffect(.replace))
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DroppyUI.font(.body, .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 26, height: 26)
                     .contentShape(Circle())
@@ -206,13 +206,13 @@ struct FloatingPlayerView: View {
             ArtworkTile(cornerRadius: 0)
                 .frame(height: 320)
                 .overlay(alignment: .bottomLeading) {
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous)
                         .fill(.black.opacity(0.5))
                         .frame(width: 20, height: 20)
                         .overlay {
                             Image(systemName: "music.note")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(.white)
+                                .font(DroppyUI.font(.micro, .bold))
+                                .foregroundStyle(DroppyUI.text)
                         }
                         .padding(12)
                 }
@@ -222,18 +222,18 @@ struct FloatingPlayerView: View {
                 HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(player.trackName)
-                            .font(DroppyUI.display(20, .bold))
+                            .font(DroppyUI.display(.hero, .bold))
                             .tracking(-0.4)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(DroppyUI.text)
                             .lineLimit(1)
                             .contentTransition(.opacity)
                         Text(player.artistName)
-                            .font(DroppyUI.font(13.5))
-                            .foregroundStyle(.white.opacity(0.5))
+                            .font(DroppyUI.font(.callout))
+                            .foregroundStyle(DroppyUI.textSecondary)
                             .lineLimit(1)
                             .contentTransition(.opacity)
                     }
-                    .animation(.easeOut(duration: 0.2), value: player.trackName)
+                    .animation(DroppyMotion.state(), value: player.trackName)
                     Spacer(minLength: 0)
                     Menu {
                         ForEach(PlayerSize.allCases) { size in
@@ -241,15 +241,15 @@ struct FloatingPlayerView: View {
                         }
                     } label: {
                         Image(systemName: "ellipsis")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.55))
+                            .font(DroppyUI.font(.callout, .medium))
+                            .foregroundStyle(DroppyUI.textSecondary)
                             .frame(width: 28, height: 24)
                             .contentShape(Rectangle())
                     }
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
                     .fixedSize()
-                    .modifier(HoverSheen(radius: 8, amount: 0.08))
+                    .modifier(HoverSheen(radius: DroppyUI.rXS, amount: 0.08))
                     .accessibilityLabel(L10n.s("Player size"))
                 }
 
@@ -260,19 +260,19 @@ struct FloatingPlayerView: View {
 
                 HStack(spacing: 8) {
                     Image(systemName: "speaker.fill")
-                        .font(.system(size: 8))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .font(DroppyUI.font(.micro))
+                        .foregroundStyle(DroppyUI.textTertiary)
                     Slider(value: Binding(get: { player.volume }, set: { player.setVolume($0) }), in: 0...1)
                         .controlSize(.mini)
                         .tint(.white.opacity(0.7))
                         .disabled(player.source == nil)
                         .accessibilityLabel(L10n.s("Player volume"))
                     Image(systemName: "speaker.wave.3.fill")
-                        .font(.system(size: 8))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .font(DroppyUI.font(.micro))
+                        .foregroundStyle(DroppyUI.textTertiary)
                 }
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, DroppyUI.Space.xl)
             .padding(.top, 16)
 
             Spacer(minLength: 8)
@@ -285,10 +285,10 @@ struct FloatingPlayerView: View {
                             .frame(width: 11, height: 11)
                     } else {
                         Image(systemName: "hifispeaker")
-                            .font(.system(size: 9))
+                            .font(DroppyUI.font(.micro))
                     }
                     Text(player.source.map { L10n.f(player.isPlaying ? "Playing in %@" : "Paused in %@", $0) } ?? L10n.s("Open Music or Spotify"))
-                        .font(DroppyUI.font(9.5, .medium))
+                        .font(DroppyUI.font(.micro, .medium))
                         .lineLimit(1)
                 }
                 .foregroundStyle(.white.opacity(0.55))
@@ -309,25 +309,25 @@ struct FloatingPlayerView: View {
 
     private var expandedLayout: some View {
         HStack(spacing: 16) {
-            ArtworkTile(cornerRadius: 16)
+            ArtworkTile(cornerRadius: DroppyUI.rTile)
                 .frame(width: 128, height: 128)
 
             VStack(alignment: .leading, spacing: 9) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(player.trackName)
-                            .font(DroppyUI.display(16, .semibold))
+                            .font(DroppyUI.display(.title, .semibold))
                             .tracking(-0.25)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(DroppyUI.text)
                             .lineLimit(1)
                             .contentTransition(.opacity)
                         Text(player.artistName)
-                            .font(DroppyUI.font(11.5))
-                            .foregroundStyle(.white.opacity(0.5))
+                            .font(DroppyUI.font(.body))
+                            .foregroundStyle(DroppyUI.textSecondary)
                             .lineLimit(1)
                             .contentTransition(.opacity)
                     }
-                    .animation(.easeOut(duration: 0.2), value: player.trackName)
+                    .animation(DroppyMotion.state(), value: player.trackName)
                     Spacer()
                     WaveformBadge(player: player, height: 14, width: 20)
                 }
@@ -338,12 +338,12 @@ struct FloatingPlayerView: View {
                     TransportControls(player: player, size: 12, spacing: 22)
                     Spacer()
                     Image(systemName: "hifispeaker")
-                        .font(.system(size: 10))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .font(DroppyUI.font(.caption))
+                        .foregroundStyle(DroppyUI.textTertiary)
                 }
             }
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, DroppyUI.Space.xl)
     }
 
     private func clock(_ seconds: TimeInterval) -> String {

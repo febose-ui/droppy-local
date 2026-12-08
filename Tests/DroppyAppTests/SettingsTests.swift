@@ -637,7 +637,7 @@ final class SettingsTests: XCTestCase {
     func testEveryPageSharesOneHeightAndCurrentPagesRemain() {
         XCTAssertEqual(ShelfPage.allCases, [.nowPlaying])
         XCTAssertEqual(ShelfPage.nowPlaying.symbol, "music.note")
-        XCTAssertEqual(NotchHUDView.Tab.allCases.map(\.rawValue), ["agents", "today", "homework", "notes", "files", "clipboard", "shelf"])
+        XCTAssertEqual(NotchHUDView.Tab.allCases.map(\.rawValue), ["agents", "usage", "today", "homework", "notes", "files", "clipboard", "shelf"])
         for inset: CGFloat in [12, 30, 32, 38] {
             XCTAssertEqual(ShelfMetrics.pageHeight(topInset: inset), ShelfMetrics.schoolHeight(topInset: inset))
         }

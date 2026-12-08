@@ -628,7 +628,7 @@ final class AgentHub: ObservableObject {
             let failed = telemetry.failed == true || (telemetry.exitCode ?? 0) != 0 || telemetry.event == "PostToolUseFailure"
             if AlwaysAllowRule.isShell(tool), let command {
                 if !failed, Self.isCommit(command) {
-                    let hash = telemetry.commitHash.flatMap { $0.range(of: #"^[0-9a-f]{7,40}$"#, options: .regularExpression) != nil ? $0 : nil }
+                    let hash = telemetry.commitHash.flatMap { Self.isValidCommitHash($0) ? $0 : nil }
                     let files = sessions[id]?.filesSinceCommit.count ?? 0
                     update(id) { session in
                         session.commits += 1
@@ -653,8 +653,18 @@ final class AgentHub: ObservableObject {
         }
     }
 
+    private static let isCommitRegex = try! NSRegularExpression(pattern: #"(^|[\s;&|])git\s+(-C\s+\S+\s+)?commit\b"#)
+
+    private static func isValidCommitHash(_ text: String) -> Bool {
+        let utf8 = text.utf8
+        guard (7...40).contains(utf8.count) else { return false }
+        return utf8.allSatisfy { ($0 >= 0x30 && $0 <= 0x39) || ($0 >= 0x61 && $0 <= 0x66) }
+    }
+
     static func isCommit(_ command: String) -> Bool {
-        command.range(of: #"(^|[\s;&|])git\s+(-C\s+\S+\s+)?commit\b"#, options: .regularExpression) != nil
+        guard command.contains("git"), command.contains("commit") else { return false }
+        let range = NSRange(location: 0, length: (command as NSString).length)
+        return isCommitRegex.firstMatch(in: command, range: range) != nil
     }
 
     static func activity(tool: String, command: String?, files: [String]) -> String? {

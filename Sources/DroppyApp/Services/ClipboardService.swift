@@ -300,22 +300,31 @@ public final class ClipboardService: ObservableObject {
         return Self.ordered(result, pinnedFirst: defaults.string(forKey: "settings.clipboard.pinnedOrder") != "After favorites")
     }
 
+    nonisolated private static let posixSearchLocale = Locale(identifier: "en_US_POSIX")
+
     nonisolated static func searchText(_ text: String, contains query: String) -> Bool {
         text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive],
-                   locale: Locale(identifier: "en_US_POSIX")) != nil
+                   locale: posixSearchLocale) != nil
     }
 
     /// Pinned and favorite clips lead, otherwise newest first, as they arrive.
     static func ordered(_ items: [ClipboardItem], pinnedFirst: Bool) -> [ClipboardItem] {
-        func rank(_ item: ClipboardItem) -> Int {
-            if item.isPinned, item.isStarred { return 0 }
-            if item.isPinned { return pinnedFirst ? 1 : 2 }
-            if item.isStarred { return pinnedFirst ? 2 : 1 }
-            return 3
+        var both: [ClipboardItem] = []
+        var pinned: [ClipboardItem] = []
+        var starred: [ClipboardItem] = []
+        var regular: [ClipboardItem] = []
+        for item in items {
+            if item.isPinned, item.isStarred {
+                both.append(item)
+            } else if item.isPinned {
+                pinned.append(item)
+            } else if item.isStarred {
+                starred.append(item)
+            } else {
+                regular.append(item)
+            }
         }
-        return items.enumerated()
-            .sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
-            .map(\.element)
+        return pinnedFirst ? (both + pinned + starred + regular) : (both + starred + pinned + regular)
     }
 
     public func setTag(_ tag: String?, on item: ClipboardItem) {
@@ -326,7 +335,7 @@ public final class ClipboardService: ObservableObject {
 
     public func count(for type: ClipboardItemType) -> Int {
         if type == .all { return items.count }
-        return items.filter { $0.type == type }.count
+        return items.reduce(0) { $0 + ($1.type == type ? 1 : 0) }
     }
 
     public func addItem(_ item: ClipboardItem) {
@@ -499,9 +508,18 @@ public final class ClipboardService: ObservableObject {
         case "1 month": age = 30 * 86400
         default: return
         }
-        let kept = items.filter { $0.isPinned || now.timeIntervalSince($0.date) < age }
-        guard kept.count != items.count else { return }
-        items.filter { item in !kept.contains { $0.id == item.id } }.forEach(deleteOwnImage)
+        var kept: [ClipboardItem] = []
+        kept.reserveCapacity(items.count)
+        var dropped: [ClipboardItem] = []
+        for item in items {
+            if item.isPinned || now.timeIntervalSince(item.date) < age {
+                kept.append(item)
+            } else {
+                dropped.append(item)
+            }
+        }
+        guard !dropped.isEmpty else { return }
+        dropped.forEach(deleteOwnImage)
         items = kept
         saveItems()
     }
@@ -548,17 +566,41 @@ public final class ClipboardService: ObservableObject {
     /// full history discarded the whole import (including a sync merge) as soon
     /// as it arrived, while the older clips it was meant to replace stayed.
     private func trim(protecting: Set<UUID> = []) {
-        // Evict by capture date, not by array position. Imports are appended at
-        // the tail (so they keep their place on the page) even though their date
-        // is the newest; trimming the tail would throw the just-imported batch
-        // away on the next unrelated drop while older clips survived. The
-        // `protecting` set still shields the newcomer of the current operation.
-        while items.count > historyLimit,
-              let victim = items.enumerated()
-                .filter({ !$0.element.isPinned && !protecting.contains($0.element.id) })
-                .min(by: { $0.element.date < $1.element.date }) {
-            deleteOwnImage(items.remove(at: victim.offset))
+        // Evict oldest-first by capture date (earliest array offset breaks
+        // ties) without mutating pinned clips or the newly arrived batch.
+        let excess = items.count - historyLimit
+        guard excess > 0 else { return }
+        if excess == 1 {
+            var oldestIndex: Int?
+            for index in items.indices {
+                let item = items[index]
+                guard !item.isPinned && !protecting.contains(item.id) else { continue }
+                if let best = oldestIndex {
+                    if item.date < items[best].date { oldestIndex = index }
+                } else {
+                    oldestIndex = index
+                }
+            }
+            if let victimIndex = oldestIndex {
+                deleteOwnImage(items.remove(at: victimIndex))
+            }
+            return
         }
+        let candidates = items.enumerated()
+            .filter { !$0.element.isPinned && !protecting.contains($0.element.id) }
+            .sorted { lhs, rhs in
+                lhs.element.date == rhs.element.date ? lhs.offset < rhs.offset : lhs.element.date < rhs.element.date
+            }
+        let dropCount = min(excess, candidates.count)
+        guard dropCount > 0 else { return }
+        var evictedIDs: Set<UUID> = []
+        evictedIDs.reserveCapacity(dropCount)
+        for idx in 0..<dropCount {
+            let victim = candidates[idx].element
+            deleteOwnImage(victim)
+            evictedIDs.insert(victim.id)
+        }
+        items.removeAll { evictedIDs.contains($0.id) }
     }
 
     /// The size cap in whole MB the Settings row stores, or the built-in
@@ -607,29 +649,35 @@ public final class ClipboardService: ObservableObject {
     /// the entry-count limit stay independent — this only looks at bytes.
     private func enforceSizeCap(protecting: Set<UUID> = []) {
         guard let capBytes = sizeCapBytes else { return } // 0 = no cap
-        var total = items.reduce(Int64(0)) { $0 + storedFootprint($1) }
+        var total: Int64 = 0
+        var evictable: [(offset: Int, item: ClipboardItem, footprint: Int64)] = []
+        evictable.reserveCapacity(items.count)
+        for (offset, item) in items.enumerated() {
+            let footprint = storedFootprint(item)
+            total += footprint
+            if !item.isPinned && !protecting.contains(item.id) {
+                evictable.append((offset, item, footprint))
+            }
+        }
         guard total > capBytes else { return }
 
         // Oldest first by capture date; the original index breaks ties so the
         // order is deterministic. Pinned clips and the protected newcomer(s)
         // are exempt and are never even considered.
-        let candidates = items.enumerated()
-            .filter { !$0.element.isPinned && !protecting.contains($0.element.id) }
-            .sorted { lhs, rhs in
-                lhs.element.date == rhs.element.date ? lhs.offset < rhs.offset : lhs.element.date < rhs.element.date
-            }
-            .map(\.element)
-
-        var changed = false
-        for item in candidates {
-            guard total > capBytes else { break }
-            guard let index = items.firstIndex(where: { $0.id == item.id }) else { continue }
-            total -= storedFootprint(item)
-            deleteOwnImage(item) // cached image goes with its clip
-            items.remove(at: index)
-            changed = true
+        evictable.sort { lhs, rhs in
+            lhs.item.date == rhs.item.date ? lhs.offset < rhs.offset : lhs.item.date < rhs.item.date
         }
-        if changed { saveItems() }
+
+        var evictedIDs: Set<UUID> = []
+        for entry in evictable {
+            guard total > capBytes else { break }
+            total -= entry.footprint
+            deleteOwnImage(entry.item) // cached image goes with its clip
+            evictedIDs.insert(entry.item.id)
+        }
+        guard !evictedIDs.isEmpty else { return }
+        items.removeAll { evictedIDs.contains($0.id) }
+        saveItems()
     }
 
     public func toggleStar(_ item: ClipboardItem) {

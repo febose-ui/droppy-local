@@ -33,6 +33,10 @@ struct TrayFileTile: View {
     }
 
     private var missing: Bool { item.isMissing() }
+    /// Parked through the reviewed flow and since altered: unusable until
+    /// re-reviewed, exactly like a missing file, but with its own label.
+    private var stale: Bool { tray.staleEvidence.contains(item.id) }
+    private var unavailable: Bool { missing || stale }
     private var canRelink: Bool { tray.canRelink(item) }
 
     var body: some View {
@@ -40,17 +44,17 @@ struct TrayFileTile: View {
             Image(nsImage: NSWorkspace.shared.icon(forFile: item.path))
                 .resizable()
                 .frame(width: 44, height: 44)
-                .opacity(missing ? 0.45 : 1)
+                .opacity(unavailable ? 0.45 : 1)
                 .overlay(alignment: .topLeading) {
                     if item.copyFailed {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 11))
+                            .font(DroppyUI.font(.body))
                             .foregroundStyle(.orange)
                     }
                 }
             Text(item.name)
-                .font(.system(size: 9, weight: .medium))
-                .foregroundStyle(.white.opacity(missing ? 0.45 : 0.8))
+                .font(DroppyUI.font(.micro, .medium))
+                .foregroundStyle(.white.opacity(unavailable ? 0.45 : 0.8))
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(width: 66)
@@ -63,30 +67,51 @@ struct TrayFileTile: View {
                     .accessibilityLabel(notice.detail)
                     .opacity(notice.offersLocate ? 0 : 1)
                     .accessibilityHidden(notice.offersLocate)
+            } else if item.preparedCopy != nil {
+                Text(L10n.s("Copy"))
+                    .font(DroppyUI.font(.micro, .bold))
+                    .foregroundStyle(DroppyUI.accent)
+                    .padding(.horizontal, DroppyUI.Space.xs)
+                    .padding(.vertical, 1)
+                    .background(DroppyUI.accent.opacity(0.12), in: Capsule())
+                    .help(L10n.s("Drag hands the prepared copy: the exact verified bytes, unaffected by later edits."))
+            } else if stale {
+                Text(L10n.s("Changed"))
+                    .font(DroppyUI.font(.micro, .bold))
+                    .foregroundStyle(DroppyUI.amber)
+                    .padding(.horizontal, DroppyUI.Space.xs)
+                    .padding(.vertical, 1)
+                    .background(DroppyUI.amber.opacity(0.12), in: Capsule())
+                    .help(L10n.s("This file changed after it was reviewed. Review it again or remove it."))
             } else if missing {
                 Text(L10n.s("Missing"))
-                    .font(.system(size: 7, weight: .bold))
+                    .font(DroppyUI.font(.micro, .bold))
                     .foregroundStyle(DroppyUI.amber)
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, DroppyUI.Space.xs)
                     .padding(.vertical, 1)
                     .background(DroppyUI.amber.opacity(0.12), in: Capsule())
             }
         }
         .frame(width: 72, height: 78)
-        .background(isSelected ? DroppyUI.accent.opacity(0.22) : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(isSelected ? DroppyUI.accent.opacity(0.22) : .clear, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
                 .strokeBorder(isSelected ? DroppyUI.accent : .clear, lineWidth: 1.5)
         }
         .overlay {
             TrayDragSource(url: item.url, onClick: onSelect, onDragEnded: { operation in
                 tray.clearAfterDelivery(operation)
-            }, fileAvailable: !missing,
+            }, fileAvailable: !unavailable,
             // Re-resolve through the store at gesture time: the row may have
             // been relinked (fresh path) or its file replaced on disk since
             // this tile last rendered.
             urlProvider: {
-                TrayShare.verifiedURL(for: item, in: tray).map { [$0] } ?? []
+                // A committed prepared copy is handed off as-is: the exact
+                // verified bytes, independent of any later source edit, and
+                // the provider performs zero inspection of the source. Rows
+                // without one resolve the live reference exactly as before.
+                if let prepared = tray.preparedCopyURL(for: item) { return [prepared] }
+                return TrayShare.verifiedURL(for: item, in: tray).map { [$0] } ?? []
             },
             onSourceView: { sourceBox.view = $0 }, itemID: item.id,
             noticeHelp: notice?.detail) {
@@ -98,9 +123,9 @@ struct TrayFileTile: View {
                 // Same layout as the tile, so the button lands exactly on
                 // the message line; the clear parts take no clicks and the
                 // drag surface keeps working around it.
-                VStack(spacing: 4) {
+                VStack(spacing: DroppyUI.Space.xs) {
                     Color.clear.frame(width: 44, height: 44)
-                    Text(item.name).font(.system(size: 9, weight: .medium)).lineLimit(1).hidden()
+                    Text(item.name).font(DroppyUI.font(.micro, .medium)).lineLimit(1).hidden()
                     Button { locateFile(resuming: blockedAction) } label: { noticeLine(notice) }
                         .buttonStyle(DroppyPressStyle())
                         .help(notice.detail)
@@ -113,19 +138,19 @@ struct TrayFileTile: View {
         .overlay(alignment: .topLeading) {
             if isSelected {
                 Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 14))
+                    .font(DroppyUI.font(.callout))
                     .foregroundStyle(.white, DroppyUI.accent)
                     .padding(3)
             }
         }
         .overlay(alignment: .topTrailing) {
             if hovering || item.pinned {
-                HStack(spacing: 4) {
+                HStack(spacing: DroppyUI.Space.xs) {
                     if canRelink {
                         Button { locateFile() } label: {
                             Image(systemName: "magnifyingglass")
-                                .font(.system(size: 11))
-                                .foregroundStyle(.white.opacity(0.9))
+                                .font(DroppyUI.font(.body))
+                                .foregroundStyle(DroppyUI.text)
                         }
                         .buttonStyle(DroppyPressStyle())
                         .help(L10n.s("Locate File…"))
@@ -133,8 +158,8 @@ struct TrayFileTile: View {
                     }
                     Button { tray.togglePin(id: item.id) } label: {
                         Image(systemName: item.pinned ? "pin.fill" : "pin")
-                            .font(.system(size: 11))
-                            .foregroundStyle(item.pinned ? DroppyUI.amber : .white.opacity(0.8))
+                            .font(DroppyUI.font(.body))
+                            .foregroundStyle(item.pinned ? DroppyUI.amber : DroppyUI.textSecondary)
                     }
                     .buttonStyle(DroppyPressStyle())
                     .help(item.pinned ? L10n.s("Unpin · keep through retention") : L10n.s("Pin · keep through retention"))
@@ -142,8 +167,8 @@ struct TrayFileTile: View {
                     if hovering {
                         Button { tray.remove(item) } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 13))
-                                .foregroundStyle(.white.opacity(0.8))
+                                .font(DroppyUI.font(.callout))
+                                .foregroundStyle(DroppyUI.textSecondary)
                         }
                         .buttonStyle(DroppyPressStyle())
                         .help(L10n.s("Remove from Basket"))
@@ -157,6 +182,24 @@ struct TrayFileTile: View {
             // the tile last rendered and can be stale if Finder changed the
             // file since.
             let gone = item.isMissing()
+            if tray.staleEvidence.contains(item.id) {
+                Button(L10n.s("Review current contents")) {
+                    Task { _ = await tray.reReviewParked(id: item.id) }
+                }
+                Button(L10n.s("Remove from Basket")) { tray.remove(item) }
+                Divider()
+            }
+            if item.outputSignet != nil, item.isDirectReference {
+                if item.preparedCopy != nil {
+                    Button(L10n.s("Use live file for drag")) { tray.clearPreparedDragCopy(id: item.id) }
+                    Divider()
+                } else {
+                    Button(L10n.s("Prepare copy to drag")) {
+                        Task { _ = await tray.prepareDragCopy(id: item.id) }
+                    }
+                    Divider()
+                }
+            }
             if tray.canRelink(item) {
                 Button(L10n.s("Locate File…")) { locateFile() }
                 Divider()
@@ -207,17 +250,17 @@ struct TrayFileTile: View {
         HStack(spacing: 2) {
             if notice.offersLocate {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: TrayTileNotice.fontSize, weight: .bold))
+                    .font(DroppyUI.font(TrayTileNotice.fontSize, .bold))
             }
             Text(notice.short)
         }
-            .font(.system(size: TrayTileNotice.fontSize, weight: .semibold))
-            .foregroundStyle(Color(hex: "#FF453A"))
+            .font(DroppyUI.font(TrayTileNotice.fontSize, .semibold))
+            .foregroundStyle(DroppyUI.danger)
             .lineLimit(1)
             .minimumScaleFactor(TrayTileNotice.minimumScale)
             .padding(.horizontal, notice.offersLocate ? TrayTileNotice.buttonPadding : 0)
             .padding(.vertical, notice.offersLocate ? 1 : 0)
-            .background(Color(hex: "#FF453A").opacity(notice.offersLocate ? 0.14 : 0), in: Capsule())
+            .background(DroppyUI.danger.opacity(notice.offersLocate ? 0.14 : 0), in: Capsule())
             .frame(width: TrayTileNotice.width)
     }
 
@@ -225,6 +268,20 @@ struct TrayFileTile: View {
     /// moved file that Locate File can find remembers the action so the
     /// notice's button can continue it.
     private func perform(_ action: TrayFileAction) {
+        // Explicit actions can await, so rows carrying reviewed evidence are
+        // preflighted first: a mutation after the window appeared is caught
+        // now instead of silently using the altered content. Legacy rows take
+        // the same synchronous resolve they always did.
+        guard item.outputSignet != nil else { performResolved(action) ; return }
+        Task { @MainActor in
+            switch await TrayShare.preflight(item, in: tray) {
+            case .success: performResolved(action)
+            case .failure(let reason): updateNotice(TrayShare.feedback(for: reason), blocking: action)
+            }
+        }
+    }
+
+    private func performResolved(_ action: TrayFileAction) {
         switch action {
         case .share:
             updateNotice(TrayShare.share(item: item, in: tray, anchor: sourceBox.view).feedback, blocking: action)

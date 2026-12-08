@@ -80,7 +80,7 @@ struct ParityDropletsPane: View {
                     Text(row.summary).font(DroppyUI.font(10)).foregroundStyle(DroppyUI.textSecondary)
                     if !row.available {
                         Text(L10n.s("Coming later — not available on this Mac"))
-                            .font(DroppyUI.font(9)).foregroundStyle(DroppyUI.amber)
+                            .font(DroppyUI.font(.micro)).foregroundStyle(DroppyUI.amber)
                     }
                 }
                 Spacer(minLength: 4)

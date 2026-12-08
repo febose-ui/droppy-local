@@ -53,6 +53,10 @@ enum CalculatorEvaluator {
 
         func flush() throws {
             guard !literal.isEmpty else { return }
+            let dots = literal.filter { $0 == "." }.count
+            guard dots <= 1, literal != "." else {
+                throw CalculatorError.unexpectedToken
+            }
             guard let value = Double(literal), value.isFinite else {
                 throw CalculatorError.overflow
             }
@@ -88,8 +92,10 @@ enum CalculatorEvaluator {
     }
 
     private struct Parser {
+        private static let maxDepth = 128
         let tokens: [Token]
         var index = 0
+        var depth = 0
 
         mutating func parse() throws -> Double {
             guard !tokens.isEmpty else { throw CalculatorError.empty }
@@ -97,6 +103,13 @@ enum CalculatorEvaluator {
             guard index == tokens.count else { throw CalculatorError.unexpectedToken }
             guard value.isFinite else { throw CalculatorError.overflow }
             return value
+        }
+
+        private mutating func descend<T>(_ work: (inout Parser) throws -> T) throws -> T {
+            depth += 1
+            defer { depth -= 1 }
+            guard depth <= Self.maxDepth else { throw CalculatorError.unexpectedToken }
+            return try work(&self)
         }
 
         mutating func expression() throws -> Double {
@@ -149,10 +162,10 @@ enum CalculatorEvaluator {
             switch tokens[index] {
             case .plus:
                 index += 1
-                return try unary()
+                return try descend { try $0.unary() }
             case .minus:
                 index += 1
-                return -(try unary())
+                return -(try descend { try $0.unary() })
             default:
                 return try primary()
             }
@@ -167,7 +180,7 @@ enum CalculatorEvaluator {
                 value = number
             case .lparen:
                 index += 1
-                value = try expression()
+                value = try descend { try $0.expression() }
                 guard index < tokens.count, case .rparen = tokens[index] else {
                     throw CalculatorError.unmatchedParenthesis
                 }

@@ -6,135 +6,213 @@ public struct ScreenshotHUDView: View {
 
     public init() {}
 
+    public init(monitor: ScreenshotMonitorService) {
+        self.monitor = monitor
+    }
+
     public var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .center, spacing: 10) {
             // Thumbnail
             ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color(hex: 0x1E1E22))
+                RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
+                    .fill(DroppyUI.raised)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
+                        RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
+                            .strokeBorder(DroppyUI.stroke, lineWidth: 0.5)
                     )
 
                 if let img = monitor.latestScreenshot?.image {
                     Image(nsImage: img)
                         .resizable()
-                        .scaledToFill()
-                        .frame(width: 44, height: 44)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .scaledToFit()
+                        .frame(width: 70, height: 46)
+                        .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
                 } else {
                     Image(systemName: "photo")
-                        .font(.system(size: 18))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .font(.system(size: 20))
+                        .foregroundStyle(DroppyUI.textSecondary)
                 }
             }
-            .frame(width: 44, height: 44)
+            .frame(width: 72, height: 48)
+            .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
 
-            // Text Info
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.s("Screenshot"))
-                    .font(DroppyUI.font(13, .bold))
-                    .foregroundStyle(.white)
+            VStack(alignment: .leading, spacing: DroppyUI.Space.xs) {
+                // Text Info
+                HStack(spacing: DroppyUI.Space.s) {
+                    Text(L10n.s("Screenshot"))
+                        .font(DroppyUI.font(.callout, .bold))
+                        .foregroundStyle(DroppyUI.text)
+                        .fixedSize()
 
-                Text(monitor.annotationNotice ?? monitor.latestScreenshot?.extractedText ?? monitor.latestScreenshot?.filename ?? L10n.s("Screenshot"))
-                    .font(DroppyUI.font(9))
-                    .foregroundStyle(monitor.annotationNotice == nil ? Color.white.opacity(0.5) : DroppyUI.mint)
-                    .lineLimit(1)
+                    Text(monitor.annotationNotice ?? monitor.latestScreenshot?.extractedText ?? monitor.latestScreenshot?.filename ?? "")
+                        .font(DroppyUI.font(.micro))
+                        .foregroundStyle(monitor.annotationNotice == nil ? DroppyUI.textSecondary : DroppyUI.mint)
+                        .lineLimit(1)
+
+                    Spacer(minLength: 0)
+                }
+
+                // Action Buttons: Text, Annotate, Pin, New capture, Copy
+                ViewThatFits(in: .horizontal) {
+                    actionRow(.labelled)
+                    actionRow(.compact)
+                    actionRow(.iconOnly)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-            Spacer(minLength: 4)
+            // Close button
+            Button {
+                monitor.dismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(DroppyUI.font(.micro, .bold))
+                    .foregroundStyle(DroppyUI.textSecondary)
+                    .frame(width: 28, height: 28)
+                    .background(DroppyUI.card, in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(DroppyPressStyle())
+            .help(L10n.s("Close"))
+            .accessibilityLabel(L10n.s("Close screenshot preview"))
+        }
+        .padding(.horizontal, DroppyUI.Space.l)
+        .padding(.vertical, 8)
+        .background(
+            DroppySurfaceBackdrop(
+                mode: .charcoal,
+                cornerRadius: DroppyUI.rPanel,
+                showsBorder: true
+            )
+            .shadow(color: .black.opacity(0.6), radius: 16, y: 6)
+        )
+        .onHover { monitor.isHovered = $0 }
+    }
 
-            // Action Buttons: Text, Annotate, Pin, New capture, Copy, ✕
-            HStack(spacing: 6) {
-                pillButton(textButtonTitle) {
+    private enum ActionRowStyle {
+        case labelled
+        case compact
+        case iconOnly
+
+        var spacing: CGFloat { self == .iconOnly ? 4 : 6 }
+        var showsCopyTitle: Bool { self != .iconOnly }
+    }
+
+    @ViewBuilder
+    private func actionRow(_ style: ActionRowStyle) -> some View {
+        HStack(spacing: style.spacing) {
+            if style == .labelled {
+                pillButton(textButtonTitle, accessibilityLabel: L10n.s("Copy Text (OCR)")) {
                     monitor.extractText()
                 }
                 .help(L10n.s("Recognise the text and copy it"))
 
-                pillButton(L10n.s("Annotate")) {
-                    guard let image = monitor.latestScreenshot?.image else { return }
-                    MarkupEditorWindowController.shared.show(
-                        image: image,
-                        suggestedName: monitor.latestScreenshot?.filename ?? "Screenshot"
-                    ) { annotated in
-                        let url = monitor.saveAnnotatedCopy(annotated)
-                        monitor.acceptAnnotation(annotated, url: url)
-                    }
+                pillButton(L10n.s("Annotate"), accessibilityLabel: L10n.s("Annotate screenshot")) {
+                    annotate()
                 }
                 .help(L10n.s("Draw on the screenshot and save a copy"))
 
-                pillButton(L10n.s("Pin")) {
+                pillButton(L10n.s("Pin"), accessibilityLabel: L10n.s("Pin screenshot")) {
                     monitor.pinScreenshot()
                 }
                 .help(L10n.s("Keep it pinned in Clipboard history"))
-
-                // New captures: the area marquee and the window picker.
-                Menu {
-                    Button(L10n.s("Capture area…")) {
-                        Task { await CaptureCoordinator.shared.captureAreaInteractive() }
-                    }
-                    Button(L10n.s("Capture window…")) {
-                        Task { await CaptureCoordinator.shared.captureWindowInteractive() }
-                    }
-                    Divider()
-                    Button(L10n.s("Open Capture Studio")) {
-                        CaptureStudioWindowController.shared.show()
-                    }
-                } label: {
-                    Image(systemName: "camera.viewfinder")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .frame(width: 24, height: 24)
-                        .background(Color.white.opacity(0.1), in: Circle())
+            } else {
+                iconActionButton("doc.text", label: L10n.s("Copy Text (OCR)")) {
+                    monitor.extractText()
                 }
-                .menuIndicator(.hidden)
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .help(L10n.s("New capture"))
-                .accessibilityLabel(L10n.s("New capture"))
+                .help(L10n.s("Recognise the text and copy it"))
 
-                // Copy button (prominent white)
-                Button {
-                    monitor.copyToPasteboard()
-                } label: {
-                    Text(L10n.s("Copy"))
-                        .font(DroppyUI.font(10, .bold))
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 6)
-                        .background(Color.white, in: Capsule())
+                iconActionButton("paintbrush", label: L10n.s("Annotate screenshot")) {
+                    annotate()
                 }
-                .buttonStyle(DroppyPressStyle())
+                .help(L10n.s("Draw on the screenshot and save a copy"))
 
-                // Close button
-                Button {
-                    monitor.dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.6))
-                        .frame(width: 24, height: 24)
-                        .background(Color.white.opacity(0.08), in: Circle())
+                iconActionButton("pin.fill", label: L10n.s("Pin screenshot")) {
+                    monitor.pinScreenshot()
                 }
-                .buttonStyle(DroppyPressStyle())
+                .help(L10n.s("Keep it pinned in Clipboard history"))
             }
-            // Buttons keep their natural width; the filename gives way
-            // instead ("Copy" wrapped to "Co / py" in a narrow HUD).
-            .fixedSize()
+
+            captureMenuButton
+            copyButton(showsTitle: style.showsCopyTitle)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(Color(hex: 0x0E0F12).opacity(0.96))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
-                )
-                .shadow(color: .black.opacity(0.6), radius: 16, y: 6)
-        )
-        .onHover { monitor.isHovered = $0 }
+    }
+
+    // New captures: the area marquee and the window picker.
+    private var captureMenuButton: some View {
+        Menu {
+            Button(L10n.s("Capture area…")) {
+                Task { await CaptureCoordinator.shared.captureAreaInteractive() }
+            }
+            Button(L10n.s("Capture window…")) {
+                Task { await CaptureCoordinator.shared.captureWindowInteractive() }
+            }
+            Divider()
+            Button(L10n.s("Open Capture Studio")) {
+                CaptureStudioWindowController.shared.show()
+            }
+        } label: {
+            Image(systemName: "camera.viewfinder")
+                .font(DroppyUI.font(.caption, .bold))
+                .foregroundStyle(DroppyUI.text)
+                .frame(width: 28, height: 28)
+                .background(DroppyUI.cardRaised, in: Circle())
+                .contentShape(Circle())
+        }
+        .menuIndicator(.hidden)
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help(L10n.s("New capture"))
+        .accessibilityLabel(L10n.s("New capture"))
+    }
+
+    // Copy button (prominent white)
+    private func copyButton(showsTitle: Bool) -> some View {
+        Button {
+            monitor.copyToPasteboard()
+        } label: {
+            if showsTitle {
+                Text(L10n.s("Copy"))
+                    .font(DroppyUI.font(.caption, .bold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, DroppyUI.Space.l)
+                    .padding(.vertical, DroppyUI.Space.s)
+                    .background(Color.white, in: Capsule())
+            } else {
+                Image(systemName: "doc.on.doc")
+                    .font(DroppyUI.font(.caption, .bold))
+                    .foregroundStyle(.black)
+                    .frame(width: 28, height: 28)
+                    .background(Color.white, in: Circle())
+                    .contentShape(Circle())
+            }
+        }
+        .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel(L10n.s("Copy screenshot"))
+    }
+
+    private func iconActionButton(_ systemName: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(DroppyUI.font(.caption, .bold))
+                .foregroundStyle(DroppyUI.text)
+                .frame(width: 28, height: 28)
+                .background(DroppyUI.cardRaised, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel(label)
+    }
+
+    private func annotate() {
+        guard let image = monitor.latestScreenshot?.image else { return }
+        MarkupEditorWindowController.shared.show(
+            image: image,
+            suggestedName: monitor.latestScreenshot?.filename ?? "Screenshot"
+        ) { annotated in
+            let url = monitor.saveAnnotatedCopy(annotated)
+            monitor.acceptAnnotation(annotated, url: url)
+        }
     }
 
     private var textButtonTitle: String {
@@ -142,15 +220,17 @@ public struct ScreenshotHUDView: View {
         return monitor.latestScreenshot?.extractedText == nil ? L10n.s("Text") : L10n.s("Copied")
     }
 
-    private func pillButton(_ title: String, action: @escaping () -> Void) -> some View {
+    private func pillButton(_ title: String, accessibilityLabel: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(DroppyUI.font(9.5, .medium))
-                .foregroundStyle(.white.opacity(0.85))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(Color.white.opacity(0.1), in: Capsule())
+                .font(DroppyUI.font(.micro, .medium))
+                .foregroundStyle(DroppyUI.text)
+                .lineLimit(1)
+                .padding(.horizontal, DroppyUI.Space.m)
+                .padding(.vertical, DroppyUI.Space.s)
+                .background(DroppyUI.cardRaised, in: Capsule())
         }
         .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel(accessibilityLabel)
     }
 }

@@ -13,18 +13,18 @@ struct CommandTileFrame<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+            HStack(spacing: DroppyUI.Space.s) {
                 Image(systemName: symbol)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DroppyUI.font(.body, .semibold))
                     .foregroundStyle(tint)
                 Text(title)
-                    .font(DroppyUI.font(11, .semibold))
+                    .font(DroppyUI.font(.body, .semibold))
                     .foregroundStyle(DroppyUI.text)
                     .lineLimit(1)
                 Spacer(minLength: 2)
                 if let badge {
                     Text(badge)
-                        .font(DroppyUI.font(8, .semibold))
+                        .font(DroppyUI.font(.micro, .semibold))
                         .foregroundStyle(DroppyUI.textTertiary)
                         .lineLimit(1)
                         .fixedSize()
@@ -34,11 +34,11 @@ struct CommandTileFrame<Content: View>: View {
                 }
             }
             content
-                .font(DroppyUI.font(10))
+                .font(DroppyUI.font(.caption))
                 .foregroundStyle(DroppyUI.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(10)
+        .padding(DroppyUI.Space.m)
         .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
         .notchSurface()
     }
@@ -59,11 +59,11 @@ struct PlaybackCommandTile: View {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(trackName)
-                            .font(DroppyUI.font(11, .medium))
+                            .font(DroppyUI.font(.body, .medium))
                             .foregroundStyle(DroppyUI.text)
                             .lineLimit(1)
                         Text(isPlaying ? (source ?? L10n.s("Playing")) : L10n.s("Paused"))
-                            .font(DroppyUI.font(9))
+                            .font(DroppyUI.font(.micro))
                             .foregroundStyle(DroppyUI.textSecondary)
                             .lineLimit(1)
                     }
@@ -105,10 +105,10 @@ struct StayAwakeCommandTile: View {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(awakePrimaryText)
-                        .font(DroppyUI.font(11, .medium))
+                        .font(DroppyUI.font(.body, .medium))
                         .foregroundStyle(DroppyUI.text)
                     Text(awakeIsActive ? L10n.s("Power assertion active") : L10n.s("No assertion"))
-                        .font(DroppyUI.font(9))
+                        .font(DroppyUI.font(.micro))
                 }
                 Spacer(minLength: 2)
                 VStack(alignment: .trailing, spacing: 3) {
@@ -123,7 +123,7 @@ struct StayAwakeCommandTile: View {
                         }
                     } label: {
                         Text(StayAwakeDuration(minutes: store.stayAwakeDurationMinutes).title)
-                            .font(DroppyUI.font(8, .medium))
+                            .font(DroppyUI.font(.micro, .medium))
                     }
                     .menuStyle(.borderlessButton)
                 }
@@ -160,23 +160,23 @@ struct ConnectivityCommandTile: View {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 5) {
                     Image(systemName: networkSymbol)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(DroppyUI.font(.body, .semibold))
                     Text(localizedNetworkName)
-                        .font(DroppyUI.font(11, .medium))
+                        .font(DroppyUI.font(.body, .medium))
                         .foregroundStyle(DroppyUI.text)
                 }
                 HStack(spacing: 5) {
                     Image(systemName: "bluetooth")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(DroppyUI.font(.body, .semibold))
                     Text(L10n.s("Bluetooth needs a private API"))
-                        .font(DroppyUI.font(9))
+                        .font(DroppyUI.font(.micro))
                         .foregroundStyle(DroppyUI.textTertiary)
                     Spacer(minLength: 2)
                     Button {
                         CallPanelController.shared.show()
                     } label: {
                         Image(systemName: "video")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(DroppyUI.font(.body, .semibold))
                             .foregroundStyle(DroppyUI.textSecondary)
                             .frame(width: 28, height: 28)
                             .background(Color.white.opacity(0.07), in: Circle())
@@ -208,7 +208,7 @@ struct BrightnessCommandTile: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Text(level.map { "\(Int(($0 * 100).rounded()))%" } ?? L10n.s("Unavailable"))
-                        .font(DroppyUI.number(15))
+                        .font(DroppyUI.number(DroppyUI.TypeScale.title))
                         .foregroundStyle(DroppyUI.text)
                     Spacer(minLength: 2)
                 }
@@ -221,7 +221,7 @@ struct BrightnessCommandTile: View {
                 }
                 .frame(height: 5)
                 Text(L10n.s("Adjusting needs a private API · coming later"))
-                    .font(DroppyUI.font(9))
+                    .font(DroppyUI.font(.micro))
                     .foregroundStyle(DroppyUI.textTertiary)
             }
         }
@@ -264,16 +264,16 @@ struct OutputCommandTile: View {
             }
         } label: {
             CommandTileFrame(title: L10n.s("Sound output"), symbol: "hifispeaker.fill", tint: DroppyUI.text) {
-                HStack(spacing: 6) {
+                HStack(spacing: DroppyUI.Space.s) {
                     Image(systemName: current?.symbol ?? "speaker.wave.2")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(DroppyUI.font(.body, .semibold))
                     Text(current.map { AudioOutput.compactName(name: $0.name, transport: $0.transport) } ?? (loaded ? L10n.s("No output device") : L10n.s("Reading devices…")))
-                        .font(DroppyUI.font(11, .medium))
+                        .font(DroppyUI.font(.body, .medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                     Spacer(minLength: 2)
                     Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(DroppyUI.font(.micro, .semibold))
                         .foregroundStyle(DroppyUI.textTertiary)
                 }
             }
@@ -315,21 +315,21 @@ struct ScreenshotCommandTile: View {
             VStack(alignment: .leading, spacing: 6) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(headline)
-                        .font(DroppyUI.font(11, .medium))
+                        .font(DroppyUI.font(.body, .medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                     Text(detail)
-                        .font(DroppyUI.font(9))
+                        .font(DroppyUI.font(.micro))
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                HStack(spacing: 6) {
+                HStack(spacing: DroppyUI.Space.s) {
                     Spacer(minLength: 2)
                 if !watchingEnabled {
                     Button {
                         ScreenshotMonitorService.shared.setFolderWatching(true)
                     } label: {
                         Image(systemName: "eye")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(DroppyUI.font(.callout, .semibold))
                             .foregroundStyle(DroppyUI.textSecondary)
                             .frame(width: 28, height: 28)
                             .background(Color.white.opacity(0.07), in: Circle())
@@ -345,7 +345,7 @@ struct ScreenshotCommandTile: View {
                     CaptureStudioWindowController.shared.show()
                 } label: {
                     Image(systemName: "record.circle")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(DroppyUI.font(.callout, .semibold))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .frame(width: 28, height: 28)
                         .background(Color.white.opacity(0.07), in: Circle())
@@ -359,7 +359,7 @@ struct ScreenshotCommandTile: View {
                         NSWorkspace.shared.activateFileViewerSelecting([url])
                     } label: {
                         Image(systemName: "folder")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(DroppyUI.font(.callout, .semibold))
                             .foregroundStyle(DroppyUI.textSecondary)
                             .frame(width: 28, height: 28)
                             .background(Color.white.opacity(0.07), in: Circle())
@@ -392,7 +392,7 @@ struct LauncherCommandTile: View {
         } label: {
             CommandTileFrame(title: L10n.s("Pulse"), symbol: "bolt.fill", tint: DroppyUI.amber, badge: L10n.s("request")) {
                 Text(L10n.s("Quick launcher · open request sent"))
-                    .font(DroppyUI.font(10))
+                    .font(DroppyUI.font(.caption))
                     .foregroundStyle(DroppyUI.textSecondary)
             }
         }
@@ -419,10 +419,10 @@ struct TimersCommandTile: View {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(countdownText)
-                        .font(DroppyUI.number(15).monospacedDigit())
+                        .font(DroppyUI.number(DroppyUI.TypeScale.title).monospacedDigit())
                         .foregroundStyle(DroppyUI.text)
                     Text(phase.label)
-                        .font(DroppyUI.font(9))
+                        .font(DroppyUI.font(.micro))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                 }
@@ -431,7 +431,7 @@ struct TimersCommandTile: View {
                     onMain { TimerDropletService.shared.toggle() }
                 } label: {
                     Image(systemName: isRunning ? "pause.circle.fill" : "play.circle.fill")
-                        .font(.system(size: 22))
+                        .font(DroppyUI.font(.hero))
                         .foregroundStyle(isRunning ? DroppyUI.mint : DroppyUI.text)
                         .frame(width: 28, height: 28)
                         .contentShape(Circle())

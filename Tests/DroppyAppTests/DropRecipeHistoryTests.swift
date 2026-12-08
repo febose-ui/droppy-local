@@ -184,6 +184,12 @@ final class DropRecipeHistoryTests: XCTestCase {
         )
         let runnerSize = CGSize(width: 420, height: 520)
         let (recentWin, recentHost) = hostOffscreen(controller2.makeRootView(initialTab: .recent), size: runnerSize)
+        for _ in 0..<80 {
+            try await Task.sleep(for: .milliseconds(25))
+            recentHost.layoutSubtreeIfNeeded()
+            recentWin.displayIfNeeded()
+            if history2.isLoaded { break }
+        }
         try await settle(recentHost, in: recentWin)
 
         XCTAssertEqual(history2.batches.count, 1)

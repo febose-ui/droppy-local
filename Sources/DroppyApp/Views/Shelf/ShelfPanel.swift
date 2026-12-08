@@ -166,7 +166,10 @@ struct ShelfPanel: View {
             if finish.isGlass {
                 GlassBackdrop(cornerRadius: ShelfMetrics.cornerRadius)
             } else {
-                Rectangle().fill(.ultraThinMaterial)
+                DroppySurfaceBackdrop(
+                    mode: finish == .solid ? .solid : .charcoal,
+                    cornerRadius: ShelfMetrics.cornerRadius
+                )
             }
             LinearGradient(
                 stops: finish.blackStops(topInset: topInset, height: shapeSize.height).map {
@@ -288,15 +291,14 @@ struct ShelfPanel: View {
         }
         .frame(maxWidth: ShelfMetrics.schoolWidth)
         .frame(height: ShelfMetrics.pagerHeight)
-        .background(Color.black.opacity(finish.isGlass ? 0.18 : 0.32), in: pagerShape)
         .background {
-            if finish.isGlass {
-                GlassBackdrop(cornerRadius: 15).clipShape(pagerShape)
-            } else {
-                pagerShape.fill(.ultraThinMaterial)
-            }
+            DroppySurfaceBackdrop(
+                mode: finish.isGlass ? .glass(clear: false, scrim: 0.62) : (finish == .solid ? .solid : .charcoal),
+                cornerRadius: DroppyUI.rTile
+            )
+            .clipShape(pagerShape)
         }
-        .overlay { pagerShape.strokeBorder(finish.isGlass ? AnyShapeStyle(GlassRim.gradient) : AnyShapeStyle(Color.white.opacity(0.14)), lineWidth: 1) }
+        .overlay { pagerShape.strokeBorder(finish.isGlass ? AnyShapeStyle(GlassRim.gradient) : AnyShapeStyle(DroppyUI.stroke), lineWidth: 1) }
         .overlay(alignment: .top) {
             pagerShape.fill(LinearGradient(colors: [.white.opacity(0.1), .clear], startPoint: .top, endPoint: .bottom))
                 .frame(height: 1)
@@ -333,37 +335,37 @@ struct ShelfPanel: View {
     }
 
     private var pagerShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: 15, style: .continuous)
+        RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
     }
 
     private func pagerButton(id: String, symbol: String, title: String, caption: String, isActive: Bool, badge: Bool = false, tint: Color = DroppyUI.accent, spread: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 2) {
                 Image(systemName: symbol)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DroppyUI.font(.body, .semibold))
                     .frame(height: 14)
                     .overlay(alignment: .topTrailing) {
                         if badge {
                             Circle().fill(DroppyUI.amber).frame(width: 5, height: 5).offset(x: 4, y: -1)
                         }
                     }
-                    .foregroundStyle(isActive ? tint : .white.opacity(0.62))
+                    .foregroundStyle(isActive ? tint : DroppyUI.textSecondary)
                 Text(caption)
-                    .font(.system(size: 9.5, weight: .medium))
+                    .font(DroppyUI.font(.micro, .medium))
                     .lineLimit(1)
                     .fixedSize()
-                    .foregroundStyle(isActive ? .white : .white.opacity(0.6))
+                    .foregroundStyle(isActive ? DroppyUI.text : DroppyUI.textSecondary)
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, DroppyUI.Space.xs)
             .frame(minWidth: 34, maxWidth: spread ? .infinity : nil)
             .frame(height: ShelfMetrics.pagerHeight - 6)
             .background {
                 if isActive {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: DroppyUI.innerRadius(outer: DroppyUI.rTile, padding: DroppyUI.Space.xs), style: .continuous)
                         .fill(LinearGradient(colors: [tint.opacity(0.32), tint.opacity(0.12)],
                                              startPoint: .top, endPoint: .bottom))
                         .overlay {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            RoundedRectangle(cornerRadius: DroppyUI.innerRadius(outer: DroppyUI.rTile, padding: DroppyUI.Space.xs), style: .continuous)
                                 .strokeBorder(tint.opacity(0.3), lineWidth: 0.8)
                         }
                         .shadow(color: tint.opacity(0.25), radius: 6, y: 1)
@@ -385,7 +387,7 @@ struct ShelfPanel: View {
         if activeNav == NotchHUDView.Tab.notes.rawValue, let store {
             NoteCapture.load(providers) { draft in
                 guard let draft else { return }
-                withAnimation(.easeOut(duration: 0.15)) { _ = store.addNote(draft) }
+                withAnimation(DroppyMotion.state(DroppyMotion.fast, reduceMotion: reduceMotion)) { _ = store.addNote(draft) }
             }
             onInteraction()
             return true

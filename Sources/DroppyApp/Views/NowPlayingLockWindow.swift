@@ -63,7 +63,7 @@ struct NowPlayingLockView: View {
                                  tint: awake.isLidClosedActive ? DroppyUI.mint : .white.opacity(0.55))
                     Spacer()
                     Button(action: close) {
-                        Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).padding(10)
+                        Image(systemName: "xmark").font(DroppyUI.font(.callout, .bold)).padding(DroppyUI.Space.m)
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.white.opacity(0.75))
@@ -79,13 +79,13 @@ struct NowPlayingLockView: View {
     }
 
     private var mediaCard: some View {
-        VStack(spacing: 18) {
-            ArtworkTile(cornerRadius: 22)
+        VStack(spacing: DroppyUI.Space.xl) {
+            ArtworkTile(cornerRadius: DroppyUI.rPanel)
                 .frame(width: 250, height: 250)
                 .shadow(radius: 24, y: 10)
             VStack(spacing: 5) {
-                Text(player.trackName).font(.system(size: 28, weight: .bold)).lineLimit(2).multilineTextAlignment(.center)
-                Text(player.artistName).font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+                Text(player.trackName).font(DroppyUI.display(.hero, .bold)).lineLimit(2).multilineTextAlignment(.center)
+                Text(player.artistName).font(DroppyUI.font(.title, .medium)).foregroundStyle(DroppyUI.textSecondary).lineLimit(1)
             }
             VStack(spacing: 8) {
                 GeometryReader { proxy in
@@ -106,14 +106,14 @@ struct NowPlayingLockView: View {
                     Spacer()
                     Text("-" + islandClock(max(0, player.duration - player.elapsed)))
                 }
-                .font(.system(size: 11, weight: .medium).monospacedDigit())
-                .foregroundStyle(.white.opacity(0.55))
+                .font(DroppyUI.font(.body, .medium).monospacedDigit())
+                .foregroundStyle(DroppyUI.textSecondary)
             }
-            HStack(spacing: 24) {
+            HStack(spacing: DroppyUI.Space.xxl) {
                 control("backward.fill") { player.previous() }
                 Button { player.playPause() } label: {
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 25, weight: .bold))
+                        .font(DroppyUI.font(.hero, .bold))
                         .frame(width: 62, height: 62)
                         .background(.white, in: Circle())
                         .foregroundStyle(.black)
@@ -135,13 +135,13 @@ struct NowPlayingLockView: View {
     private var lyricsCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(L10n.s("Lyrics")).font(.system(size: 20, weight: .bold))
+                Text(L10n.s("Lyrics")).font(DroppyUI.display(.hero, .bold))
                 if lyrics.isApproximate { labelCapsule(L10n.s("Unsynced"), tint: DroppyUI.amber) }
                 Spacer()
             }
             if lyrics.lines.isEmpty {
                 Text(LyricsService.isEnabled ? L10n.s("No lyrics for this track") : L10n.s("Install Lyrics in the Droplet Store"))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(DroppyUI.textSecondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollViewReader { proxy in
@@ -151,8 +151,8 @@ struct NowPlayingLockView: View {
                                 let active = index == activeLineIndex
                                 Button { seek(to: line.time) } label: {
                                     Text(line.text)
-                                        .font(.system(size: active ? 21 : 15, weight: active ? .bold : .medium))
-                                        .foregroundStyle(active ? .white : .white.opacity(0.43))
+                                        .font(DroppyUI.display(active ? .hero : .title, active ? .bold : .medium))
+                                        .foregroundStyle(active ? DroppyUI.text : DroppyUI.textTertiary)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                                 .buttonStyle(.plain)
@@ -163,17 +163,17 @@ struct NowPlayingLockView: View {
                     }
                     .onChange(of: activeLineIndex) { _, index in
                         guard let index else { return }
-                        withAnimation(reduceMotion ? .linear(duration: 0.01) : .easeOut(duration: 0.24)) {
+                        withAnimation(DroppyMotion.state(DroppyMotion.base, reduceMotion: reduceMotion)) {
                             proxy.scrollTo(index, anchor: .center)
                         }
                     }
                 }
             }
         }
-        .padding(24)
+        .padding(DroppyUI.Space.xxl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 1) }
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: DroppyUI.rPanel, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: DroppyUI.rPanel, style: .continuous).strokeBorder(DroppyUI.stroke, lineWidth: 1) }
     }
 
     private var activeLineIndex: Int? {
@@ -187,15 +187,15 @@ struct NowPlayingLockView: View {
 
     private func control(_ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44)
+            Image(systemName: symbol).font(DroppyUI.font(.hero, .semibold)).frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.white.opacity(0.82))
+        .foregroundStyle(DroppyUI.textSecondary)
     }
 
     private func labelCapsule(_ text: String, tint: Color) -> some View {
         Text(text)
-            .font(.system(size: 10, weight: .semibold))
+            .font(DroppyUI.font(.caption, .semibold))
             .foregroundStyle(tint)
             .padding(.horizontal, 9)
             .padding(.vertical, 5)

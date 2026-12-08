@@ -2,99 +2,467 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Today's dropped/copied files. This is intentionally a focused view over
-/// Clips rather than a resurrection of the removed shelf Tray page.
+/// Today's file references with an explicit, reversible route into Drop Recipes.
 struct IslandFilesView: View {
+    typealias ReviewHandler = (ClipboardService, [ClipboardItem], DropRecipe?) -> Task<DropRecipeSession.FileTrayReviewHandoff, Never>
+
     @ObservedObject var clipboard: ClipboardService
     let island: IslandState
+    @ObservedObject var recipeStore: DropRecipeStore
+    var onReviewInRecipes: ReviewHandler
     @State private var isDropTargeted = false
+    @State private var selectedID: ClipboardItem.ID?
+    @State private var selectionOrder: [UUID]
+    @State private var chosenRecipe: DropRecipe?
+    @State private var reviewFeedback: String?
+    @State private var reviewInProgress = false
+
+    private static let tint = DroppyUI.cyan
+    static let actionTargetSize: CGFloat = 28
+    static let trayTargetWidth: CGFloat = 58
+    /// Snapshot-only selected row; unset in the running app.
+    static var previewSelectedID: ClipboardItem.ID?
+
+    init(
+        clipboard: ClipboardService,
+        island: IslandState,
+        recipeStore: DropRecipeStore? = nil,
+        initialSelectionOrder: [UUID] = [],
+        initialChosenRecipe: DropRecipe? = nil,
+        onReviewInRecipes: ReviewHandler? = nil
+    ) {
+        self.clipboard = clipboard
+        self.island = island
+        self.recipeStore = recipeStore ?? .shared
+        self.onReviewInRecipes = onReviewInRecipes ?? Self.defaultReviewHandler
+        _selectionOrder = State(initialValue: initialSelectionOrder)
+        _chosenRecipe = State(initialValue: initialChosenRecipe)
+    }
+
+    static func defaultReviewHandler(
+        clipboard: ClipboardService,
+        items: [ClipboardItem],
+        recipe: DropRecipe?
+    ) -> Task<DropRecipeSession.FileTrayReviewHandoff, Never> {
+        Task { @MainActor in
+            let outcome = await DropRecipeSession.shared.reviewFileTrayItems(
+                clipboard: clipboard,
+                expectedItems: items,
+                recipe: recipe
+            )
+            if case .staged = outcome {
+                DropRecipesWindowController.shared.show(activate: false)
+            }
+            return outcome
+        }
+    }
 
     static func todaysFiles(from items: [ClipboardItem], now: Date = Date(), calendar: Calendar = .current) -> [ClipboardItem] {
-        items.filter { $0.type == .files && calendar.isDate($0.date, inSameDayAs: now) }
+        items.filter { DropRecipeSession.isFileTrayBacked($0) && calendar.isDate($0.date, inSameDayAs: now) }
+    }
+
+    static func displayName(for item: ClipboardItem) -> String {
+        let first = previewedFileName(for: item)
+        guard item.fileURLs.count > 1 else { return first }
+        return L10n.f("%lld files · %@", item.fileURLs.count, first)
+    }
+
+    static func previewedFileName(for item: ClipboardItem) -> String {
+        item.fileURLs.first?.lastPathComponent ?? (item.text as NSString).lastPathComponent
+    }
+
+    static func headerSubtitle(forCount count: Int) -> String {
+        guard count > 0 else { return L10n.s("Today only") }
+        if count == 1 { return L10n.f("%lld file · today only", count) }
+        return L10n.f("%lld files · today only", count)
+    }
+
+    static func quickLookLabel(for item: ClipboardItem) -> String {
+        L10n.f("Quick Look %@", previewedFileName(for: item))
+    }
+
+    static func rowAccessibilityLabel(for item: ClipboardItem) -> String {
+        L10n.f("File %@, %@", displayName(for: item), item.timeFormatted)
     }
 
     private var files: [ClipboardItem] { Self.todaysFiles(from: clipboard.items) }
+    private var selectedFiles: [ClipboardItem] {
+        let byID = Dictionary(uniqueKeysWithValues: files.map { ($0.id, $0) })
+        return selectionOrder.compactMap { byID[$0] }
+    }
 
     var body: some View {
         IslandPageTemplate(
             icon: "folder.fill",
-            iconTint: Color(hex: "#64D2FF"),
+            iconTint: Self.tint,
             title: L10n.s("Files"),
-            subtitle: files.isEmpty ? L10n.s("Nothing dropped today") : L10n.f(files.count == 1 ? "%lld file today" : "%lld files today", files.count),
-            trailingHeader: {
-                Button {
-                    BasketController.active?.presentFromNotch()
-                } label: {
-                    Image(systemName: "tray.and.arrow.down.fill")
-                        .font(.system(size: 9.5, weight: .semibold))
-                        .foregroundStyle(Color(hex: "#64D2FF"))
-                        .frame(width: 24, height: 24)
-                        .background(Color.white.opacity(0.06), in: Circle())
-                }
-                .buttonStyle(DroppyPressStyle())
-                .help(L10n.s("Open floating tray"))
-            },
+            subtitle: Self.headerSubtitle(forCount: files.count),
+            trailingHeader: { trailingHeader },
             card: { content }
         )
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted, perform: clipboard.acceptDrop)
         .overlay {
             if isDropTargeted {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Color(hex: "#64D2FF"), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-                    .padding(4)
-                    .allowsHitTesting(false)
+                ZStack {
+                    RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                        .strokeBorder(Self.tint, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+                    VStack(spacing: 5) {
+                        Image(systemName: "doc.on.clipboard")
+                            .font(DroppyUI.font(.callout, .semibold))
+                        Text(L10n.s("Drops go to Clips"))
+                            .font(DroppyUI.font(.body, .semibold))
+                    }
+                    .foregroundStyle(Self.tint)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .background(Color.black.opacity(0.72), in: Capsule())
+                }
+                .padding(4)
+                .allowsHitTesting(false)
+            }
+        }
+        .onChange(of: files.map(\.id)) { _, ids in
+            if let selectedID, !ids.contains(selectedID) { self.selectedID = nil }
+            let idSet = Set(ids)
+            selectionOrder.removeAll { !idSet.contains($0) }
+        }
+    }
+
+    private var trayButton: some View {
+        Button {
+            BasketController.active?.presentFromNotch()
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "tray.and.arrow.down.fill")
+                    .font(DroppyUI.font(.micro, .semibold))
+                Text(L10n.s("Tray"))
+                    .font(DroppyUI.font(.micro, .semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(Self.tint)
+            .padding(.horizontal, 9)
+            .frame(minWidth: Self.trayTargetWidth, minHeight: Self.actionTargetSize)
+            .background(Self.tint.opacity(0.13), in: Capsule())
+            .overlay {
+                Capsule()
+                    .strokeBorder(Self.tint.opacity(0.28), lineWidth: 0.7)
+            }
+            .clipShape(Capsule())
+        }
+        .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel(L10n.s("Open floating tray"))
+        .accessibilityHint(L10n.s("Opens the separate floating tray"))
+        .help(L10n.s("Open floating tray"))
+    }
+
+    @ViewBuilder private var trailingHeader: some View {
+        HStack(spacing: 6) {
+            if !files.isEmpty { recipeMenu }
+            trayButton
+        }
+    }
+
+    private var recipeMenu: some View {
+        let accent = DroppyUI.violet
+        let hasRecipe = chosenRecipe != nil
+        return Menu {
+            recipeMenuItems
+        } label: {
+            Image(systemName: "wand.and.sparkles")
+                .font(DroppyUI.font(.caption, .semibold))
+                .foregroundStyle(accent)
+                .frame(width: Self.actionTargetSize, height: Self.actionTargetSize)
+                .background(hasRecipe ? accent.opacity(0.18) : Color.white.opacity(0.065), in: Circle())
+                .overlay {
+                    Circle().strokeBorder(hasRecipe ? accent.opacity(0.45) : Color.white.opacity(0.1), lineWidth: 0.7)
+                }
+                .contentShape(Circle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(L10n.s("Choose recipe"))
+        .accessibilityLabel(L10n.s("Choose recipe"))
+        .accessibilityValue(chosenRecipe?.name ?? "")
+    }
+
+    @ViewBuilder private var recipeMenuItems: some View {
+        if recipeStore.recipes.isEmpty {
+            Button(L10n.s("No saved recipes yet")) {}
+                .disabled(true)
+        } else {
+            ForEach(recipeStore.recipes) { recipe in
+                Button {
+                    chosenRecipe = recipe
+                    reviewFeedback = nil
+                } label: {
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack {
+                            Text(recipe.name)
+                            if chosenRecipe?.id == recipe.id { Image(systemName: "checkmark") }
+                        }
+                        Text(recipe.destinationURL?.path ?? L10n.s("No destination folder"))
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
         }
     }
 
     private var content: some View {
-        Group {
-            if files.isEmpty {
-                EmptyState(icon: "tray", title: L10n.s("No files today"), subtitle: L10n.s("Drop files here or on the notch"))
-            } else {
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(spacing: 4) {
-                        ForEach(files) { fileRow($0) }
+        VStack(spacing: 6) {
+            scopeStrip
+            Group {
+                if files.isEmpty {
+                    EmptyState(
+                        icon: "tray",
+                        title: L10n.s("No files today"),
+                        subtitle: L10n.s("Drop files here or on the notch for Clips.\nThe floating tray is separate from this list.")
+                    )
+                } else {
+                    VStack(spacing: 5) {
+                        if !selectedFiles.isEmpty { selectionStrip }
+                        ScrollView(.vertical, showsIndicators: false) {
+                            LazyVStack(spacing: 4) {
+                                ForEach(files) { fileRow($0) }
+                            }
+                            .padding(2)
+                        }
                     }
-                    .padding(2)
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    private func fileRow(_ item: ClipboardItem) -> some View {
-        let url = URL(fileURLWithPath: item.text)
-        return HStack(spacing: 8) {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: item.text))
-                .resizable()
-                .frame(width: 24, height: 24)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(url.lastPathComponent)
-                    .font(DroppyUI.font(10, .semibold))
-                    .lineLimit(1)
-                Text(item.timeFormatted)
-                    .font(DroppyUI.font(8))
+    private var scopeStrip: some View {
+        HStack(spacing: 5) {
+            scopeLabel("calendar", L10n.s("Today only"))
+                .layoutPriority(2)
+            Spacer(minLength: 6)
+            scopeLabel("doc.on.clipboard", L10n.s("Drop here for Clips"))
+                .layoutPriority(1)
+            scopeLabel("tray.and.arrow.down", L10n.s("Tray is separate"))
+        }
+        .padding(.horizontal, DroppyUI.Space.s)
+        .frame(height: 22)
+        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func scopeLabel(_ symbol: String, _ text: String) -> some View {
+        HStack(spacing: DroppyUI.Space.xs) {
+            Image(systemName: symbol)
+                .font(DroppyUI.font(.micro, .semibold))
+            Text(text)
+                .font(DroppyUI.font(.micro, .medium))
+                .lineLimit(1)
+        }
+        .foregroundStyle(DroppyUI.textTertiary)
+    }
+
+    private var selectionStrip: some View {
+        VStack(spacing: 3) {
+            HStack(spacing: DroppyUI.Space.s) {
+                Text(L10n.f("%lld selected", selectedFiles.count))
+                    .font(DroppyUI.font(.micro, .semibold))
+                    .foregroundStyle(DroppyUI.textSecondary)
+                Spacer(minLength: 3)
+                if chosenRecipe == nil, !recipeStore.recipes.isEmpty {
+                    Menu {
+                        recipeMenuItems
+                    } label: {
+                        Label(L10n.s("Choose recipe"), systemImage: "wand.and.sparkles")
+                            .font(DroppyUI.font(.micro, .semibold))
+                            .foregroundStyle(DroppyUI.violet)
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                }
+                Button {
+                    startReview(selectedFiles)
+                } label: {
+                    Text(L10n.s("Review in Drop Recipes"))
+                        .font(DroppyUI.font(.micro, .semibold))
+                }
+                .buttonStyle(DroppyPressStyle())
+                .disabled(reviewInProgress)
+                .accessibilityHint(L10n.s("Opens a preview before anything runs"))
+                Button(L10n.s("Clear")) {
+                    selectionOrder.removeAll()
+                    reviewFeedback = nil
+                }
+                .buttonStyle(DroppyPressStyle())
+                .font(DroppyUI.font(.micro))
+            }
+            if let recipe = chosenRecipe {
+                Text(L10n.f("Recipe: %@ · %@", recipe.name, recipe.destinationURL?.path ?? L10n.s("No destination folder")))
+                    .font(DroppyUI.font(.micro))
                     .foregroundStyle(DroppyUI.textTertiary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            if let reviewFeedback {
+                Text(reviewFeedback)
+                    .font(DroppyUI.font(.micro))
+                    .foregroundStyle(DroppyUI.textTertiary)
+                    .lineLimit(2)
+            }
+        }
+        .padding(.horizontal, DroppyUI.Space.s)
+        .padding(.vertical, 5)
+        .background(Color(white: 0.115), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+        .padding(.horizontal, 2)
+    }
+
+    private func startReview(_ items: [ClipboardItem]) {
+        guard !reviewInProgress, !items.isEmpty else { return }
+        guard let recipe = chosenRecipe else {
+            reviewFeedback = L10n.s("Choose a recipe first.")
+            return
+        }
+        reviewInProgress = true
+        reviewFeedback = L10n.f("Preparing %@ with %@…", items.count == 1 ? items[0].previewText : L10n.f("%lld files", items.count), recipe.name)
+        let work = onReviewInRecipes(clipboard, items, recipe)
+        Task { @MainActor in
+            let outcome = await work.value
+            reviewInProgress = false
+            reviewFeedback = feedback(for: outcome)
+            if case .recipeChanged = outcome { chosenRecipe = nil }
+        }
+    }
+
+    private func feedback(for outcome: DropRecipeSession.FileTrayReviewHandoff) -> String {
+        switch outcome {
+        case .staged(let plan):
+            if plan.canRun {
+                return L10n.f("Preview ready: %lld ready · %lld skipped", plan.readyCount, plan.unsupportedCount)
+            }
+            return L10n.f("Preview blocked: %lld ready · %lld skipped", plan.readyCount, plan.unsupportedCount)
+        case .busy: return L10n.s("Drop Recipes already has unfinished work. Review or clear it there first.")
+        case .empty: return L10n.s("Nothing selected for review.")
+        case .changed: return L10n.s("Files changed before the preview could be prepared.")
+        case .noRecipe: return L10n.s("No recipe is selected.")
+        case .recipeChanged: return L10n.s("The chosen recipe changed. Choose it again.")
+        case .cancelled: return L10n.s("Review cancelled.")
+        }
+    }
+
+    private func toggleSelection(_ item: ClipboardItem) {
+        if let index = selectionOrder.firstIndex(of: item.id) {
+            selectionOrder.remove(at: index)
+        } else {
+            selectionOrder.append(item.id)
+        }
+        reviewFeedback = nil
+    }
+
+    private func fileRow(_ item: ClipboardItem) -> some View {
+        let urls = item.fileURLs
+        let url = urls.first ?? URL(fileURLWithPath: item.text)
+        let batchSelected = selectionOrder.contains(item.id)
+        let selected = batchSelected || selectedID == item.id || Self.previewSelectedID == item.id
+        return HStack(spacing: 8) {
+            Button { toggleSelection(item) } label: {
+                Image(systemName: batchSelected ? "checkmark.circle.fill" : "circle")
+                    .font(DroppyUI.font(.body, .semibold))
+                    .foregroundStyle(batchSelected ? Self.tint : DroppyUI.textTertiary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.f(batchSelected ? "Deselect %@" : "Select %@", Self.displayName(for: item)))
+
+            Image(nsImage: ClipFileIcon.icon(forPath: item.text))
+                .resizable()
+                .frame(width: 22, height: 22)
+                .padding(3)
+                .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Self.displayName(for: item))
+                    .font(DroppyUI.font(.body, .semibold))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text(item.timeFormatted)
+                    .font(DroppyUI.font(.micro))
+                    .foregroundStyle(DroppyUI.textTertiary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
             Spacer(minLength: 4)
-            Button { FilePreviewWindow.shared.show(url) } label: {
-                Image(systemName: "eye").font(.system(size: 9, weight: .semibold))
-            }
-            .buttonStyle(DroppyPressStyle())
-            .help(L10n.s("Quick Look"))
+            quickLookButton(item, url: url)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, DroppyUI.Space.s)
+        .padding(.vertical, DroppyUI.Space.s)
+        .modifier(HoverRowStyle(base: selected ? 0.105 : 0.05, hover: selected ? 0.13 : 0.085, radius: DroppyUI.rSmall))
+        .overlay {
+            if selected {
+                RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
+                    .strokeBorder(Self.tint.opacity(0.72), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+        }
+        .overlay(alignment: .leading) {
+            if selected {
+                Capsule(style: .continuous)
+                    .fill(Self.tint)
+                    .frame(width: 3)
+                    .padding(.vertical, 7)
+                    .allowsHitTesting(false)
+            }
+        }
         .contentShape(Rectangle())
-        .onTapGesture { FilePreviewWindow.shared.show(url) }
-        .onDrag { NSItemProvider(object: url as NSURL) }
+        .onTapGesture {
+            selectedID = item.id
+            FilePreviewWindow.shared.show(url)
+        }
+        .onDrag {
+            selectedID = item.id
+            return NSItemProvider(object: url as NSURL)
+        }
         .contextMenu {
-            Button(L10n.s("Quick Look")) { FilePreviewWindow.shared.show(url) }
+            Button(L10n.f(batchSelected ? "Deselect %@" : "Select %@", Self.displayName(for: item))) { toggleSelection(item) }
+            Button(L10n.s("Quick Look")) {
+                selectedID = item.id
+                FilePreviewWindow.shared.show(url)
+            }
+            Button(L10n.s("Review in Drop Recipes")) {
+                startReview(batchSelected ? selectedFiles : [item])
+            }
             Button(L10n.s("Share with Droppy…")) { SharePanelController.shared.show(urls: [url]) }
             Button(L10n.s("Open floating tray")) { BasketController.active?.presentFromNotch() }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Self.rowAccessibilityLabel(for: item))
+        .accessibilityHint(L10n.s("Opens Quick Look. Drag to copy this file."))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAction(named: L10n.s("Quick Look")) {
+            selectedID = item.id
+            FilePreviewWindow.shared.show(url)
+        }
+    }
+
+    private func quickLookButton(_ item: ClipboardItem, url: URL) -> some View {
+        Button {
+            selectedID = item.id
+            FilePreviewWindow.shared.show(url)
+        } label: {
+            Image(systemName: "eye")
+                .font(DroppyUI.font(.caption, .semibold))
+                .foregroundStyle(Color.white.opacity(0.78))
+                .frame(width: Self.actionTargetSize, height: Self.actionTargetSize)
+                .background(Color.white.opacity(0.065), in: Circle())
+                .overlay {
+                    Circle().strokeBorder(Color.white.opacity(0.1), lineWidth: 0.7)
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel(Self.quickLookLabel(for: item))
+        .help(L10n.s("Quick Look"))
     }
 }
 

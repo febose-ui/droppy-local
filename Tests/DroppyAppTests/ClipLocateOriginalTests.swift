@@ -1,4 +1,5 @@
 import AppKit
+import os
 import SwiftUI
 import XCTest
 @testable import DroppyApp
@@ -207,11 +208,11 @@ final class ClipLocateOriginalTests: XCTestCase {
         let oldEntered = DispatchSemaphore(value: 0)
         let oldGate = Gate()
         let oldFinished = DispatchSemaphore(value: 0)
-        var gateOld = false
+        let gateOld = OSAllocatedUnfairLock(initialState: false)
 
         let probe = ClipFileProbe(
             matchesIdentity: { recorded, url in
-                if gateOld && url.standardizedFileURL.path == oldURL.standardizedFileURL.path {
+                if gateOld.withLock({ $0 }) && url.standardizedFileURL.path == oldURL.standardizedFileURL.path {
                     oldEntered.signal()
                     oldGate.wait()
                     defer { oldFinished.signal() }
@@ -229,14 +230,14 @@ final class ClipLocateOriginalTests: XCTestCase {
         let availability = ClipAvailabilityStore(probe: probe, ttl: 300,
                                                  currentItems: { [weak service] in service?.items ?? [] })
         // Kick off a slow check for the OLD path that will complete late AFTER repair.
-        gateOld = true
+        gateOld.withLock { $0 = true }
         XCTAssertTrue(availability.scheduleCheckIfNeeded(for: item))
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
             DispatchQueue.global().async { oldEntered.wait(); c.resume() }
         }
         // Only the already-in-flight background check stays blocked on `oldGate`;
         // live point-of-use `isMissing` inside `locateOriginal` runs normally.
-        gateOld = false
+        gateOld.withLock { $0 = false }
 
         let view = IslandClipboardView(
             clipboard: service,
@@ -276,10 +277,10 @@ final class ClipLocateOriginalTests: XCTestCase {
         let movedURL = dir.appendingPathComponent("note-moved.txt")
         try Data("NOTE".utf8).write(to: oldURL)
 
-        var unreadableTarget = false
+        let unreadableTarget = OSAllocatedUnfairLock(initialState: false)
         let probe = ClipFileProbe(
             matchesIdentity: { recorded, url in
-                if unreadableTarget && url.standardizedFileURL.path == movedURL.standardizedFileURL.path {
+                if unreadableTarget.withLock({ $0 }) && url.standardizedFileURL.path == movedURL.standardizedFileURL.path {
                     return nil   // simulates volume UUID or file identifier unreadable
                 }
                 return FileIdentity.matches(recorded, url)
@@ -292,7 +293,7 @@ final class ClipLocateOriginalTests: XCTestCase {
         let item = try await capture([oldURL], service: service, board: board)
         try FileManager.default.moveItem(at: oldURL, to: movedURL)
 
-        unreadableTarget = true
+        unreadableTarget.withLock { $0 = true }
         let outcome = ClipLocateOriginal.run(item: item, in: service, pick: { _ in movedURL })
         guard case .refused(.unverifiable, let fb) = outcome else {
             return XCTFail("expected .refused(.unverifiable), got \(outcome)")

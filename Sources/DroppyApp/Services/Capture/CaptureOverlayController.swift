@@ -26,16 +26,18 @@ public enum MarqueeSelection {
     /// and below span the full width, the left and right bands fill the
     /// selection's vertical range. Anything outside `bounds` is clipped away.
     public static func dimmingRects(around selection: CGRect, in bounds: CGRect) -> [CGRect] {
-        let sel = selection.intersection(bounds)
-        guard !sel.isNull, !sel.isEmpty else { return [bounds] }
-        let top = CGRect(x: bounds.minX, y: bounds.minY,
-                         width: bounds.width, height: max(0, sel.minY - bounds.minY))
-        let bottom = CGRect(x: bounds.minX, y: sel.maxY,
-                            width: bounds.width, height: max(0, bounds.maxY - sel.maxY))
-        let left = CGRect(x: bounds.minX, y: sel.minY,
-                          width: max(0, sel.minX - bounds.minX), height: sel.height)
+        let stdBounds = bounds.standardized
+        guard !stdBounds.isEmpty else { return [] }
+        let sel = selection.standardized.intersection(stdBounds)
+        guard !sel.isNull, !sel.isEmpty else { return [stdBounds] }
+        let top = CGRect(x: stdBounds.minX, y: stdBounds.minY,
+                         width: stdBounds.width, height: max(0, sel.minY - stdBounds.minY))
+        let bottom = CGRect(x: stdBounds.minX, y: sel.maxY,
+                            width: stdBounds.width, height: max(0, stdBounds.maxY - sel.maxY))
+        let left = CGRect(x: stdBounds.minX, y: sel.minY,
+                          width: max(0, sel.minX - stdBounds.minX), height: sel.height)
         let right = CGRect(x: sel.maxX, y: sel.minY,
-                           width: max(0, bounds.maxX - sel.maxX), height: sel.height)
+                           width: max(0, stdBounds.maxX - sel.maxX), height: sel.height)
         return [top, bottom, left, right].filter { !$0.isEmpty }
     }
 }

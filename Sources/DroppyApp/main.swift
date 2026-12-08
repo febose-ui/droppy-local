@@ -45,10 +45,13 @@ MainActor.assumeIsolated {
     AppRuntime.prepareReview()
     // Opt-in, isolated reviews only; exits here if isolation isn't certain.
     ReviewTrayRoute.preflightOrExit()
+    if QuickActionDropReview.runIfRequested() {
+        exit(0)
+    }
     if SnapshotRenderer.runIfRequested() {
         exit(0)
     }
-    if CommandCenterPerfReview.runIfRequested() || SettingsReview.runIfRequested() || NotesKeyReview.runIfRequested() || ShelfReview.runIfRequested() || BasketReview.runIfRequested() || IslandReview.runIfRequested() {
+    if MenuBarPopupReview.runIfRequested() || CommandCenterPerfReview.runIfRequested() || SettingsReview.runIfRequested() || NotesKeyReview.runIfRequested() || ShelfReview.runIfRequested() || BasketReview.runIfRequested() || IslandReview.runIfRequested() {
         exit(0)
     }
 

@@ -118,8 +118,8 @@ struct LiveMock: View {
         HStack(spacing: 10) {
             Circle().fill(.black).frame(width: 50, height: 50)
                 .overlay {
-                    Circle().stroke(Color(hex: "#FF9F0A"), lineWidth: 3).frame(width: 34, height: 34)
-                    Image(systemName: "timer").font(.system(size: 15)).foregroundStyle(Color(hex: "#FF9F0A"))
+                    Circle().stroke(DroppyUI.amber, lineWidth: 3).frame(width: 34, height: 34)
+                    Image(systemName: "timer").font(.system(size: 15)).foregroundStyle(DroppyUI.amber)
                 }
             HStack(spacing: 8) {
                 Image(systemName: "phone.fill").font(.system(size: 16))
@@ -131,7 +131,7 @@ struct LiveMock: View {
                     }
                 }
             }
-            .foregroundStyle(Color(hex: "#30D158"))
+            .foregroundStyle(DroppyUI.successBright)
             .padding(.horizontal, 20)
             .frame(width: 210, height: 44)
             .background(.black, in: Capsule())

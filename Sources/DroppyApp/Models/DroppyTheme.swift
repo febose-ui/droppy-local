@@ -91,12 +91,33 @@ struct GlassBackdrop: View {
     /// Apple's clearer variant: more of the desktop shows through. Kept for
     /// small controls; big surfaces carrying text stay on the regular glass.
     var clear = false
+    /// Contrast-protecting dark scrim applied on top of Liquid Glass so
+    /// light-on-dark typography keeps >= 4.5:1 contrast over bright walls.
+    var scrimOpacity: Double = 0.52
+
+    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
+    @Environment(\.droppyReduceTransparencyOverride) private var reduceTransparencyOverride
+    @Environment(\.colorSchemeContrast) private var systemContrast
+    @Environment(\.droppyContrastOverride) private var contrastOverride
+    private var reduceTransparency: Bool { reduceTransparencyOverride ?? systemReduceTransparency }
+    private var contrast: ColorSchemeContrast { contrastOverride ?? systemContrast }
 
     var body: some View {
-        if let wallpaper = GlassSnapshot.wallpaper {
-            GlassSnapshotStandIn(wallpaper: wallpaper)
+        if reduceTransparency {
+            DroppyUI.charcoal
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         } else {
-            LiquidGlassView(cornerRadius: cornerRadius, clear: clear)
+            ZStack {
+                if let wallpaper = GlassSnapshot.wallpaper {
+                    GlassSnapshotStandIn(wallpaper: wallpaper)
+                } else {
+                    LiquidGlassView(cornerRadius: cornerRadius, clear: clear)
+                }
+                if scrimOpacity > 0 {
+                    Color.black.opacity(contrast == .increased ? min(0.84, scrimOpacity + 0.18) : scrimOpacity)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         }
     }
 }
@@ -211,21 +232,31 @@ struct IslandBackground: View {
     var tint: Color? = nil
     var artwork: NSImage? = nil
 
+    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
+    @Environment(\.droppyReduceTransparencyOverride) private var reduceTransparencyOverride
+    @Environment(\.colorSchemeContrast) private var systemContrast
+    @Environment(\.droppyContrastOverride) private var contrastOverride
+    private var reduceTransparency: Bool { reduceTransparencyOverride ?? systemReduceTransparency }
+    private var contrast: ColorSchemeContrast { contrastOverride ?? systemContrast }
+
     var body: some View {
-        // Charcoal (the default) and Black are flat, crisp surfaces. Only Liquid
-        // Glass keeps the frosted blend, which also picks up the wallpaper.
+        // Charcoal and Black are flat, crisp surfaces; Reduce Transparency also
+        // forces opaque charcoal. Only Liquid Glass / Dynamic Glass use material.
         switch finish {
         case .dynamic:
-            Color(hex: "#0B0B0D")
+            DroppySurfaceBackdrop(mode: .charcoal, cornerRadius: cornerRadius, showsBorder: false)
                 .overlay(alignment: .top) {
-                    Rectangle().fill(.white.opacity(0.06)).frame(height: 1)
+                    Rectangle().fill(.white.opacity(contrast == .increased ? 0.14 : 0.06)).frame(height: 1)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         case .solid:
-            Color.black
-                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            DroppySurfaceBackdrop(mode: .solid, cornerRadius: cornerRadius, showsBorder: false)
         case .dynamicGlass, .liquid:
-            glass
+            if reduceTransparency {
+                DroppySurfaceBackdrop(mode: .charcoal, cornerRadius: cornerRadius, showsBorder: contrast == .increased)
+            } else {
+                glass
+            }
         }
     }
 

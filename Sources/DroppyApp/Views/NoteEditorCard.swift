@@ -23,23 +23,23 @@ struct NoteEditorCard: View {
             HStack(spacing: 10) {
                 Button(action: toggleDone) {
                     Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 16))
-                        .foregroundStyle(note.isCompleted ? Color(hex: "#5FD49A") : .white.opacity(0.4))
+                        .font(DroppyUI.font(.title))
+                        .foregroundStyle(note.isCompleted ? DroppyUI.doneGreen : DroppyUI.textTertiary)
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityLabel(IslandAccessibility.doneToggle(isDone: note.isCompleted, subject: title))
-                TextField(L10n.s("Title"), text: $title, prompt: Text(L10n.s("Title")).foregroundStyle(.white.opacity(0.3)))
+                TextField(L10n.s("Title"), text: $title, prompt: Text(L10n.s("Title")).foregroundStyle(DroppyUI.textTertiary))
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .font(DroppyUI.font(.callout, .semibold))
+                    .foregroundStyle(DroppyUI.text)
                     .focused(focus, equals: .title(note.id))
                     .onSubmit { focus.wrappedValue = .body(note.id) }
                     .onExitCommand(perform: close)
                 Button(action: toggleStar) {
                     Image(systemName: note.isImportant ? "star.fill" : "star")
-                        .font(.system(size: 12))
-                        .foregroundStyle(note.isImportant ? DroppyUI.amber : .white.opacity(0.4))
+                        .font(DroppyUI.font(.body))
+                        .foregroundStyle(note.isImportant ? DroppyUI.amber : DroppyUI.textTertiary)
                         .frame(width: 22, height: 22)
                 }
                 .buttonStyle(DroppyPressStyle())
@@ -47,8 +47,8 @@ struct NoteEditorCard: View {
                 .accessibilityAddTraits(note.isImportant ? .isSelected : [])
                 Button(action: close) {
                     Image(systemName: "chevron.up")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .font(DroppyUI.font(.caption, .bold))
+                        .foregroundStyle(DroppyUI.textSecondary)
                         .frame(width: 22, height: 22)
                 }
                 .buttonStyle(DroppyPressStyle())
@@ -59,14 +59,14 @@ struct NoteEditorCard: View {
             ZStack(alignment: .topLeading) {
                 if body_.isEmpty {
                     Text(L10n.s("Notes\u{2026}  (\u{201C}- [ ] item\u{201D} makes a checklist line)"))
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(0.28))
+                        .font(DroppyUI.font(.body))
+                        .foregroundStyle(DroppyUI.textTertiary)
                         .padding(.leading, 5)
                         .allowsHitTesting(false)
                 }
                 TextEditor(text: $body_)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.88))
+                    .font(DroppyUI.font(.body))
+                    .foregroundStyle(DroppyUI.text)
                     .scrollContentBackground(.hidden)
                     .scrollIndicators(.never)
                     .focused(focus, equals: .body(note.id))
@@ -99,30 +99,30 @@ struct NoteEditorCard: View {
             HStack(spacing: 10) {
                 Button(action: addItem) {
                     Label(L10n.s("Add item"), systemImage: "plus")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.55))
+                        .font(DroppyUI.font(.body, .medium))
+                        .foregroundStyle(DroppyUI.textSecondary)
                 }
                 .buttonStyle(DroppyPressStyle())
                 if !note.isCompleted, let label = NoteDue.label(note) { DueChip(label: label, urgency: NoteDue.urgency(note)) }
                 if !note.checklist.isEmpty {
                     Text(L10n.f("%lld/%lld done", note.checklistDone, note.checklist.count))
-                        .font(.system(size: 10.5, weight: .medium).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.4))
+                        .font(DroppyUI.font(.caption, .medium).monospacedDigit())
+                        .foregroundStyle(DroppyUI.textTertiary)
                 }
                 Spacer(minLength: 0)
                 Text(L10n.s("Saved \u{00B7} Esc to close"))
-                    .font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.3))
+                    .font(DroppyUI.font(.caption))
+                    .foregroundStyle(DroppyUI.textTertiary)
             }
             .padding(.leading, 26)
 
             if confirmingDelete { deleteBar }
         }
-        .padding(.vertical, 10)
-        .padding(.horizontal, 10)
-        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.vertical, DroppyUI.Space.m)
+        .padding(.horizontal, DroppyUI.Space.m)
+        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
                 .strokeBorder(DroppyUI.amber.opacity(0.35), lineWidth: 1)
         }
         .onAppear { body_ = note.body }
@@ -148,19 +148,19 @@ struct NoteEditorCard: View {
                 }
             } label: {
                 Image(systemName: item.done ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 12))
-                    .foregroundStyle(item.done ? Color(hex: "#5FD49A") : .white.opacity(0.4))
+                    .font(DroppyUI.font(.body))
+                    .foregroundStyle(item.done ? DroppyUI.doneGreen : DroppyUI.textTertiary)
             }
             .buttonStyle(DroppyPressStyle())
             .accessibilityLabel(IslandAccessibility.doneToggle(isDone: item.done, subject: item.text))
             TextField(L10n.s("Item"), text: Binding(
                 get: { note.checklist.first { $0.id == item.id }?.text ?? "" },
                 set: { text in update { note in if let i = note.checklist.firstIndex(where: { $0.id == item.id }) { note.checklist[i].text = text } } }
-            ), prompt: Text(L10n.s("Item")).foregroundStyle(.white.opacity(0.25)))
+            ), prompt: Text(L10n.s("Item")).foregroundStyle(DroppyUI.textTertiary))
             .textFieldStyle(.plain)
-            .font(.system(size: 12))
+            .font(DroppyUI.font(.body))
             .strikethrough(item.done, color: .white.opacity(0.3))
-            .foregroundStyle(.white.opacity(item.done ? 0.4 : 0.85))
+            .foregroundStyle(item.done ? DroppyUI.textTertiary : DroppyUI.text)
             .focused(focus, equals: .item(item.id))
             .onSubmit { addItem(after: item.id) }
             .onExitCommand(perform: close)
@@ -168,7 +168,7 @@ struct NoteEditorCard: View {
                 Button {
                     update { $0.checklist.removeAll { $0.id == item.id } }
                 } label: {
-                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.4))
+                    Image(systemName: "xmark").font(DroppyUI.font(.micro, .bold)).foregroundStyle(DroppyUI.textTertiary)
                 }
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityLabel(L10n.s("Remove checklist item"))
@@ -180,29 +180,29 @@ struct NoteEditorCard: View {
     }
 
     private var deleteBar: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "trash").font(.system(size: 11)).foregroundStyle(Color(hex: "#FF6B6B"))
+        HStack(spacing: DroppyUI.Space.m) {
+            Image(systemName: "trash").font(DroppyUI.font(.body)).foregroundStyle(DroppyUI.danger)
             Text(L10n.s("Delete this note?"))
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.9))
+                .font(DroppyUI.font(.body, .semibold))
+                .foregroundStyle(DroppyUI.text)
             Spacer(minLength: 0)
             Button(L10n.s("Keep"), action: keepNote)
                 .buttonStyle(DroppyPressStyle())
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.7))
+                .font(DroppyUI.font(.body, .medium))
+                .foregroundStyle(DroppyUI.textSecondary)
             Button(action: confirmDelete) {
                 Text(L10n.s("Delete"))
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
+                    .font(DroppyUI.font(.body, .semibold))
+                    .foregroundStyle(DroppyUI.text)
+                    .padding(.horizontal, DroppyUI.Space.m)
                     .frame(height: 24)
-                    .background(Color(hex: "#E5484D"), in: Capsule())
+                    .background(DroppyUI.dangerStrong, in: Capsule())
             }
             .buttonStyle(DroppyPressStyle())
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(Color(hex: "#E5484D").opacity(0.1), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .padding(.horizontal, DroppyUI.Space.m)
+        .padding(.vertical, DroppyUI.Space.s)
+        .background(DroppyUI.dangerStrong.opacity(0.1), in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous))
     }
 
     private func addItem() { addItem(after: nil) }
@@ -237,10 +237,11 @@ extension NoteText {
         return (lines.joined(separator: "\n"), items)
     }
 
+    private static let checklistRegex = try! NSRegularExpression(pattern: #"^\s*(?:[-*]\s*)?\[( |x|X)\]\s*(.+?)\s*$"#)
+
     static func checklistItem(_ line: String) -> ChecklistItem? {
-        let pattern = #"^\s*(?:[-*]\s*)?\[( |x|X)\]\s*(.+?)\s*$"#
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-              let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+        guard line.contains("["), line.contains("]"),
+              let match = checklistRegex.firstMatch(in: line, range: NSRange(location: 0, length: (line as NSString).length)),
               let mark = Range(match.range(at: 1), in: line), let text = Range(match.range(at: 2), in: line) else { return nil }
         return ChecklistItem(text: String(line[text]), done: line[mark] != " ")
     }
@@ -275,30 +276,30 @@ struct AttachmentChip: View {
         HStack(spacing: 4) {
             Button(action: open) {
                 HStack(spacing: 4) {
-                    Image(systemName: missing ? "questionmark.folder" : symbol).font(.system(size: 9, weight: .semibold))
+                    Image(systemName: missing ? "questionmark.folder" : symbol).font(DroppyUI.font(.micro, .semibold))
                     Text(missing ? L10n.f("%@ \u{00B7} missing", title) : title)
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .font(DroppyUI.font(.caption, .semibold))
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
-                .foregroundStyle(Color(hex: "#7CC4FA").opacity(missing ? 0.45 : 0.95))
+                .foregroundStyle(DroppyUI.idleBlue.opacity(missing ? 0.52 : 0.95))
             }
             .buttonStyle(DroppyPressStyle())
             .accessibilityLabel(help)
             .help(help)
             if let onRemove, hovering {
                 Button(action: onRemove) {
-                    Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(.white.opacity(0.5))
+                    Image(systemName: "xmark").font(DroppyUI.font(.micro, .bold)).foregroundStyle(DroppyUI.textSecondary)
                 }
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityLabel(L10n.s("Remove attachment"))
                 .help(L10n.s("Remove from the note"))
             }
         }
-        .padding(.horizontal, 6)
+        .padding(.horizontal, DroppyUI.Space.s)
         .frame(height: 17)
         .frame(maxWidth: 150, alignment: .leading)
-        .background(Color(hex: "#7CC4FA").opacity(0.1), in: Capsule())
+        .background(DroppyUI.idleBlue.opacity(0.1), in: Capsule())
         .fixedSize(horizontal: true, vertical: false)
         .onHover { hovering = $0 }
     }

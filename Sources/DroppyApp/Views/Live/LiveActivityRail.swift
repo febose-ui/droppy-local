@@ -29,13 +29,13 @@ private struct LiveActivityPrimaryPill: View {
                 AgentToolTile(tool: tool, size: 14)
             } else {
                 Image(systemName: activity.symbol)
-                    .font(.system(size: 9, weight: .bold))
+                    .font(DroppyUI.font(.micro, .bold))
                     .foregroundStyle(Color(hex: activity.tint))
                     .frame(width: 14, height: 14)
             }
             Text(activity.title)
-                .font(DroppyUI.font(9, .semibold))
-                .foregroundStyle(.white.opacity(0.9))
+                .font(DroppyUI.font(.micro, .semibold))
+                .foregroundStyle(DroppyUI.text)
                 .lineLimit(1)
                 .frame(maxWidth: hasSidePills ? 58 : 104, alignment: .leading)
                 .fixedSize(horizontal: activity.tool != nil, vertical: false)
@@ -53,12 +53,12 @@ private struct LiveActivitySidePill: View {
                 AgentToolTile(tool: tool, size: 11)
             } else {
                 Image(systemName: activity.symbol)
-                    .font(.system(size: 7, weight: .bold))
+                    .font(DroppyUI.font(.micro, .bold))
                     .foregroundStyle(Color(hex: activity.tint))
             }
         }
         .frame(width: 13, height: 13)
-        .notchSurface(tint: Color(hex: activity.tint), corner: 5)
+        .notchSurface(tint: Color(hex: activity.tint), corner: DroppyUI.rXS)
         .accessibilityLabel(activity.title)
         .help(activity.title)
     }
@@ -81,8 +81,8 @@ struct LiveActivityActionButton: View {
             }
         } label: {
             Text(label)
-                .font(DroppyUI.font(9, .bold))
-                .foregroundStyle(.white)
+                .font(DroppyUI.font(.micro, .bold))
+                .foregroundStyle(DroppyUI.text)
                 .padding(.horizontal, 7)
                 .frame(height: 16)
                 .background(.white.opacity(0.18), in: Capsule())

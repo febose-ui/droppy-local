@@ -88,14 +88,14 @@ struct IslandAgentsView: View {
                             AgentLaunchSheet(title: L10n.s("Hand to\u{2026}"), context: L10n.f("From %@ \u{00B7} %@", row.toolName, row.title),
                                              initialTask: handoffTask(for: row), initialFolder: repo(of: row),
                                              excluding: tool(of: row), recentFolders: recentFolders, island: island,
-                                             onCancel: { withAnimation(.snappy(duration: 0.2)) { handOffRowID = nil } },
+                                             onCancel: { withAnimation(DroppyMotion.move()) { handOffRowID = nil } },
                                              onStart: { request in handOff(row, request) })
                                 .frame(maxHeight: .infinity, alignment: .top)
                                 .transition(.opacity.combined(with: .scale(scale: 0.98)))
                         }
                         if showsLaunch {
                             AgentLaunchSheet(title: L10n.s("New agent"), recentFolders: recentFolders, island: island,
-                                             onCancel: { withAnimation(.snappy(duration: 0.2)) { showsLaunch = false } },
+                                             onCancel: { withAnimation(DroppyMotion.move()) { showsLaunch = false } },
                                              onStart: { request in launch(request) })
                                 .frame(maxHeight: .infinity, alignment: .top)
                                 .transition(.opacity.combined(with: .scale(scale: 0.98)))
@@ -118,9 +118,9 @@ struct IslandAgentsView: View {
     }
 
     private var newButton: some View {
-        Button { withAnimation(.snappy(duration: 0.2)) { showsLaunch = true } } label: {
+        Button { withAnimation(DroppyMotion.move()) { showsLaunch = true } } label: {
             Label(L10n.s("New"), systemImage: "plus")
-                .font(DroppyUI.font(11, .semibold))
+                .font(DroppyUI.font(.body, .semibold))
                 .foregroundStyle(DroppyUI.text.opacity(0.9))
                 .padding(.horizontal, DroppyUI.Space.m)
                 .frame(height: 22)
@@ -690,7 +690,7 @@ struct AgentRowIcon: View {
             .overlay(alignment: .bottomTrailing) {
                 if row.viaName != nil {
                     AgentToolTile(tool: row.toolName, size: size * 0.46)
-                        .background(.black, in: RoundedRectangle(cornerRadius: 4, style: .continuous).inset(by: -1.5))
+                        .background(.black, in: RoundedRectangle(cornerRadius: DroppyUI.rXS, style: .continuous).inset(by: -1.5))
                         .offset(x: 4, y: 4)
                 }
             }
@@ -734,14 +734,14 @@ struct AgentRowSummary: View {
                         .lineLimit(1)
                         .contentTransition(.opacity)
                 }
-                .animation(.easeInOut(duration: 0.25), value: status)
+                .animation(DroppyMotion.state(), value: status)
                 Text(last)
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.font(.body))
                     .foregroundStyle(DroppyUI.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .contentTransition(.opacity)
-                    .animation(.easeInOut(duration: 0.25), value: last)
+                    .animation(DroppyMotion.state(), value: last)
             }
         }
         .accessibilityElement(children: .combine)
@@ -766,7 +766,7 @@ struct AgentListRow: View {
                 .notchSurface(tint: row.state.tint, highlighted: hovering)
                 .overlay(alignment: .leading) {
                     if !quiet {
-                        RoundedRectangle(cornerRadius: 1.5)
+                        Capsule(style: .continuous)
                             .fill(row.state.tint)
                             .frame(width: 2.5, height: 26)
                             .shadow(color: row.state.tint.opacity(0.5), radius: 4)

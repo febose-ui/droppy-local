@@ -205,7 +205,7 @@ final class BasketFeatureTests: XCTestCase {
     /// paths and — because the drop recorded the file's identity — any
     /// file that is not the moved original are all rejected without
     /// touching the row.
-    func testRelinkRejectsInvalidTargetsWithoutChangingTheRow() throws {
+    func testRelinkRejectsInvalidTargetsWithoutChangingTheRow() async throws {
         let (root, copies) = try makeFolders()
         let original = root.appendingPathComponent("original.txt")
         let movedDir = root.appendingPathComponent("Elsewhere", isDirectory: true)
@@ -226,6 +226,7 @@ final class BasketFeatureTests: XCTestCase {
         let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
                                    key: key, copiesFolderName: "BasketCopies0",
                                    moveTracker: .none)
+        await store.waitForStartupSweep()
         store.add([original, other])
         let pinnedID = try XCTUnwrap(store.items.first?.id)
         store.togglePin(id: pinnedID)
@@ -257,6 +258,7 @@ final class BasketFeatureTests: XCTestCase {
         let reopened = ShelfTrayStore(defaults: defaults, copiesFolder: copies,
                                       key: key, copiesFolderName: "BasketCopies0",
                                    moveTracker: .none)
+        await reopened.waitForStartupSweep()
         XCTAssertEqual(reopened.items, before, "a rejected selection is never persisted")
 
         // The real moved file still relinks: identity matches across folders.
@@ -788,9 +790,8 @@ final class BasketFeatureTests: XCTestCase {
         let history = DropRecipeHistoryStore(fileURL: root.appendingPathComponent("history.json"))
         let session = DropRecipeSession(store: recipes, historyStore: history, revealOutputs: { _ in })
         var beats: [Date] = []
-        var stop = false
         let heartbeat = Task { @MainActor in
-            while !stop {
+            while !Task.isCancelled {
                 beats.append(Date())
                 try? await Task.sleep(nanoseconds: 1_000_000)
             }
@@ -798,7 +799,7 @@ final class BasketFeatureTests: XCTestCase {
         let started = Date()
         let outcome = await session.reviewBasketItems(store: basket, expectedItems: basket.items, topology: BasketSlotTopology.current(defaults: defaults), recipe: recipe)
         let elapsed = Date().timeIntervalSince(started)
-        stop = true
+        heartbeat.cancel()
         _ = await heartbeat.value
         guard case .staged(let largePlan) = outcome else { return XCTFail("large Basket did not stage: \(outcome)") }
         XCTAssertEqual(largePlan.items.count, 2000, "large explicit review must not truncate silently")
@@ -1027,7 +1028,7 @@ final class BasketFeatureTests: XCTestCase {
         let seedPID = try XCTUnwrap(seed["pid"] as? Int)
         let src = root.appendingPathComponent("RoundSources", isDirectory: true)
         let export = root.appendingPathComponent("RoundExport", isDirectory: true)
-        let sourceURLs = try (0..<501).map { src.appendingPathComponent(String(format: "round-%03d.png", $0)) }
+        let sourceURLs = (0..<501).map { src.appendingPathComponent(String(format: "round-%03d.png", $0)) }
         let sourceHashes = try sourceURLs.map { try Data(contentsOf: $0) }
         let protected = ["pinned-sibling.png", "other-slot.png", "target-pin.png"].map { src.appendingPathComponent($0) }
         let protectedHashes = try protected.map { try Data(contentsOf: $0) }
@@ -1182,8 +1183,15 @@ final class BasketFeatureTests: XCTestCase {
         XCTAssertEqual(resume["scopeStaleAdded"] as? Int, 0)
         XCTAssertEqual(resume["scopeStaleChanged"] as? Int, 2,
                        "cleared archive invalidates pinned selections: changed, no fallback")
+        XCTAssertEqual(resume["scopeInPlaceAdded"] as? Int, 0,
+                       "an in-place edit after review must never be parked on the stale evidence")
+        XCTAssertEqual(resume["scopeInPlaceChanged"] as? Int, 1)
+        XCTAssertEqual(resume["scopeInPlaceReAdded"] as? Int, 1,
+                       "a fresh review of the edited content parks it deliberately")
+        XCTAssertEqual(resume["scopeInPlaceReAlreadyPresent"] as? Int, 0)
         XCTAssertEqual(resume["scopeInvalidAfterClear"] as? Bool, true)
-        XCTAssertEqual(resume["scopeSlot1Count"] as? Int, 2)
+        XCTAssertEqual(resume["scopeSlot1Count"] as? Int, 3,
+                       "round-001, the deduped round-500, and the deliberately re-reviewed edited round-003")
         XCTAssertEqual(resume["scopeSlot1HasRound001"] as? Bool, true)
         XCTAssertEqual(resume["scopeSlot2PinnedPreserved"] as? Bool, true)
 

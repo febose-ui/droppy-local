@@ -18,7 +18,7 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
     var headerTag: (text: String, tint: Color)?
 
     func orb(_ mood: OrbMood?) -> Self { var copy = self; copy.headerOrb = mood; return copy }
-    func tag(_ text: String?, tint: Color = .white.opacity(0.5)) -> Self {
+    func tag(_ text: String?, tint: Color = DroppyUI.textTertiary) -> Self {
         var copy = self
         copy.headerTag = text.map { ($0, tint) }
         return copy
@@ -60,7 +60,7 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
                 } else {
                     // A small colour signature, so each page has its own accent
                     // even where there is no live mood orb to show.
-                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                    Capsule(style: .continuous)
                         .fill(LinearGradient(colors: [iconTint, iconTint.opacity(0.35)],
                                              startPoint: .top, endPoint: .bottom))
                         .frame(width: 4, height: 15)
@@ -69,12 +69,12 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
-                        .font(DroppyUI.display(15.5, .semibold))
-                        .foregroundStyle(.white)
+                        .font(DroppyUI.display(.title, .semibold))
+                        .foregroundStyle(Color.primary)
                         .tracking(-0.25)
                         .lineLimit(1)
                     if !subtitle.isEmpty {
-                        CapsText(subtitle, tint: .white.opacity(0.42), size: 9.5)
+                        CapsText(subtitle, tint: Color.secondary, size: DroppyUI.TypeScale.micro)
                     }
                 }
 
@@ -83,11 +83,11 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
                 // The status chips keep their width; the subtitle beside the
                 // title is what gives way when the header is crowded.
                 trailingHeader().layoutPriority(1)
-                if let headerTag { CapsText(headerTag.text, tint: headerTag.tint, size: 10.5).fixedSize() }
+                if let headerTag { CapsText(headerTag.text, tint: headerTag.tint, size: DroppyUI.TypeScale.caption).fixedSize() }
             }
             .frame(height: Self.headerHeight)
             .overlay(alignment: .bottom) {
-                LinearGradient(colors: [.clear, .white.opacity(0.12), .clear],
+                LinearGradient(colors: [.clear, Color.primary.opacity(0.12), .clear],
                                startPoint: .leading, endPoint: .trailing)
                     .frame(height: 0.5)
                     .padding(.horizontal, 2)
@@ -106,7 +106,7 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
                 .frame(maxWidth: .infinity)
                 .frame(height: Self.secondaryHeight)
                 .overlay(alignment: .top) {
-                    Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5).offset(y: -Self.spacing / 2)
+                    Rectangle().fill(Color.primary.opacity(0.1)).frame(height: 0.5).offset(y: -Self.spacing / 2)
                 }
             }
         }
