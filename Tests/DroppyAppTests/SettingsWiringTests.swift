@@ -82,16 +82,19 @@ final class SettingsWiringTests: XCTestCase {
     func testSidebarInventoryIsTheWholeSettingsWindow() {
         let sidebar = SettingsRoute.sidebarGroups.flatMap { $0 } + SettingsRoute.dropletRows
         XCTAssertEqual(sidebar, [
-            .general, .account, .usage, .store,
-            .shelf, .basket, .clipboard, .lockScreen,
-            .shortcuts, .liveActivities, .about,
+            .general, .shelf, .basket, .clipboard, .lockScreen,
+            .usage, .shortcuts, .liveActivities,
+            .store,
+            .about,
             .audioControl, .converter, .dropletsParity, .integrations,
         ])
         XCTAssertEqual(Set(sidebar).count, sidebar.count, "a page appears in the sidebar once")
+        XCTAssertFalse(sidebar.contains(.account), "the identity header is the account row; a second row duplicates it")
 
         // Sub-pages have no sidebar row of their own; General stays lit for them.
+        // Account is the large identity header above the list instead.
         let subpages: Set<SettingsRoute> = [.appearance, .permissions]
-        XCTAssertEqual(Set(SettingsRoute.allCases), Set(sidebar).union(subpages))
+        XCTAssertEqual(Set(SettingsRoute.allCases), Set(sidebar).union(subpages).union([.account]))
         for page in subpages {
             XCTAssertFalse(sidebar.contains(page))
             XCTAssertEqual(page.sidebarRow, .general)
@@ -99,6 +102,15 @@ final class SettingsWiringTests: XCTestCase {
         for page in sidebar {
             XCTAssertEqual(page.sidebarRow, page)
         }
+    }
+
+    @MainActor
+    func testAccountSearchStillFindsTheIdentityHeaderDestination() {
+        let model = SettingsModel()
+        model.search = "account"
+        XCTAssertTrue(model.matches(.account))
+        model.search = "shelf"
+        XCTAssertFalse(model.matches(.account))
     }
 
     func testEveryPageHasItsOwnNameIconAndSearchWords() {

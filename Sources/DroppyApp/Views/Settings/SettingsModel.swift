@@ -116,9 +116,10 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
     }
 
     static let sidebarGroups: [[SettingsRoute]] = [
-        [.general, .account, .usage, .store],
-        [.shelf, .basket, .clipboard, .lockScreen],
-        [.shortcuts, .liveActivities, .about],
+        [.general, .shelf, .basket, .clipboard, .lockScreen],
+        [.usage, .shortcuts, .liveActivities],
+        [.store],
+        [.about],
     ]
     static let dropletRows: [SettingsRoute] = [.audioControl, .converter, .dropletsParity, .integrations]
 }

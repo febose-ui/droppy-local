@@ -79,24 +79,26 @@ struct SettingsRootView: View {
     private var sidebar: some View {
         List(selection: sidebarSelection) {
             // The identity is local to this clone.
-            Button { model.go(.account) } label: {
-                HStack(spacing: 10) {
-                    Circle()
-                        .fill(Color.white.opacity(0.28))
-                        .frame(width: 44, height: 44)
-                        .overlay {
-                            Image(systemName: "drop.fill")
-                                .font(.system(size: 22))
-                                .foregroundStyle(.white.opacity(0.85))
+            if model.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.matches(.account) {
+                Button { model.go(.account) } label: {
+                    HStack(spacing: 10) {
+                        Circle()
+                            .fill(Color.white.opacity(0.28))
+                            .frame(width: 44, height: 44)
+                            .overlay {
+                                Image(systemName: "drop.fill")
+                                    .font(.system(size: 22))
+                                    .foregroundStyle(.white.opacity(0.85))
+                            }
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(account.profile?.name ?? L10n.s("Droppy Local")).font(.system(size: 13, weight: .semibold))
+                            Text(account.profile == nil ? L10n.s("Create local account") : L10n.s("Local account")).font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
                         }
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(account.profile?.name ?? L10n.s("Droppy Local")).font(.system(size: 13, weight: .semibold))
-                        Text(account.profile == nil ? L10n.s("Create local account") : L10n.s("Local account")).font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
                     }
                 }
+                .buttonStyle(.plain)
+                .selectionDisabled()
             }
-            .buttonStyle(.plain)
-            .selectionDisabled()
 
             ForEach(SettingsRoute.sidebarGroups.indices, id: \.self) { index in
                 Section {
