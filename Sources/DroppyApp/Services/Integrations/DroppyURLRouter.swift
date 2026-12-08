@@ -6,6 +6,7 @@ import Foundation
 enum DroppyURLCommand: Sendable, Equatable {
     case openIsland
     case openSettings
+    case openSettingsRoute(SettingsRoute)
     case openPage(tab: String)
     case addToTray(files: [URL])
     case copyText(String)
@@ -68,8 +69,21 @@ enum DroppyURLRouter {
             return .success(.openIsland)
 
         case ("open", "/settings"):
-            guard keys.isEmpty else { return .failure(.unexpectedQueryKey(keys.sorted().first!)) }
-            return .success(.openSettings)
+            if keys.isEmpty {
+                return .success(.openSettings)
+            }
+            guard keys == ["route"] else {
+                let extra = keys.subtracting(["route"]).sorted().first!
+                return .failure(.unexpectedQueryKey(extra))
+            }
+            let values = items.filter { $0.name == "route" }.compactMap(\.value)
+            guard values.count == 1, let rawRoute = values.first else {
+                return .failure(.duplicateValue("route"))
+            }
+            guard let route = SettingsRoute(rawValue: rawRoute) else {
+                return .failure(.invalidTab)
+            }
+            return .success(.openSettingsRoute(route))
 
         case ("open", "/page"):
             guard keys == ["tab"] else {
@@ -132,6 +146,8 @@ final class DroppyURLActionHandler {
             NotificationCenter.default.post(name: .droppyOpenNotch, object: nil)
         case .openSettings:
             NotificationCenter.default.post(name: .droppyOpenSettings, object: nil)
+        case .openSettingsRoute(let route):
+            NotificationCenter.default.post(name: .droppyOpenSettings, object: route)
         case .openPage(let tab):
             NotificationCenter.default.post(name: .droppyOpenPage, object: nil, userInfo: ["tab": tab])
         case .addToTray(let files):

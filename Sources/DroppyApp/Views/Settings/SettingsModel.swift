@@ -96,7 +96,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
     var keywords: String {
         switch self {
         case .account: "profile local account name delete sync icloud"
-        case .usage: "usage tokens claude codex t3 sessions laps leverage commits stats clips notes recipes"
+        case .usage: "usage limits quota cliproxy tokens claude codex t3 sessions laps leverage commits stats clips notes recipes"
         case .general: "power stay awake duration sleep launch login visibility menu bar dock icon appearance permissions notch right-click reveal haptic mission control screenshots watch folder hide apps file handling auto-remove protect originals quick actions automation text images smart export tracked folders"
         case .store: "droplets install community plugins local handbook repository"
         case .dropletsParity: "droplets timer weather calculator window snap voice transcribe ring emoji translate camera breather batteries teleprompter text capture obsidian cleaner"

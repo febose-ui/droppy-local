@@ -1,31 +1,44 @@
 import AppKit
 import SwiftUI
 
-/// Consolidated local usage dashboard inside Settings: AI token consumption,
-/// agent session laps, model & project breakdowns, and Droppy workspace totals.
+/// Consolidated local usage dashboard inside Settings: live CLIProxyAPI
+/// account quota limits, AI token consumption, agent laps, and Droppy workspace totals.
 struct SettingsUsagePane: View {
     @EnvironmentObject private var model: SettingsModel
+    @ObservedObject private var cliProxy: CLIProxyStore
     @State private var window: UsageWindow = .sevenDays
     @State private var report: UsageReport
     @State private var isLoading: Bool
     @State private var showAllModels = false
     @State private var showAllProjects = false
+    @State private var managementKeyDraft = ""
+    @State private var urlDraft: String
     private let previewReport: UsageReport?
-    private let notesProvider: @MainActor () -> [IslandNote]
 
-    init(store: DroppyStore? = nil, previewReport: UsageReport? = nil) {
+    @MainActor
+    init(
+        store: DroppyStore? = nil,
+        cliProxy: CLIProxyStore? = nil,
+        previewReport: UsageReport? = nil
+    ) {
+        let resolvedProxy = cliProxy ?? .shared
         self.previewReport = previewReport
+        self.cliProxy = resolvedProxy
         self.notesProvider = { store?.notes ?? [] }
         _report = State(initialValue: previewReport ?? .empty(window: .sevenDays))
         _isLoading = State(initialValue: previewReport == nil)
+        _urlDraft = State(initialValue: resolvedProxy.baseURL)
     }
+
+    private let notesProvider: @MainActor () -> [IslandNote]
 
     var body: some View {
         SPage {
-            SHero(route: .usage, subtitle: L10n.s("Tokens, agent laps, and local activity on this Mac"))
+            SHero(route: .usage, subtitle: L10n.s("Account limits, tokens, and local activity on this Mac"))
 
             toolbarRow
 
+            accountLimitsSection
             overviewSection
             agentsSection
             modelsSection
@@ -35,7 +48,9 @@ struct SettingsUsagePane: View {
         }
         .task(id: window) {
             guard previewReport == nil else { return }
-            await reload(window: window)
+            async let refreshReport: Void = reload(window: window)
+            async let refreshProxy: Void = cliProxy.refreshIfConfigured()
+            _ = await (refreshReport, refreshProxy)
         }
     }
 
@@ -54,14 +69,18 @@ struct SettingsUsagePane: View {
 
             Spacer(minLength: 8)
 
-            if isLoading {
+            if isLoading || cliProxy.isLoading {
                 ProgressView()
                     .controlSize(.small)
             }
 
             Button {
                 guard previewReport == nil else { return }
-                Task { await reload(window: window) }
+                Task {
+                    async let refreshReport: Void = reload(window: window)
+                    async let refreshProxy: Void = cliProxy.refreshIfConfigured()
+                    _ = await (refreshReport, refreshProxy)
+                }
             } label: {
                 Image(systemName: "arrow.clockwise")
                     .font(.system(size: 12, weight: .semibold))
@@ -69,12 +88,12 @@ struct SettingsUsagePane: View {
                     .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
             .buttonStyle(.plain)
-            .disabled(isLoading || previewReport != nil)
+            .disabled(isLoading || cliProxy.isLoading || previewReport != nil)
             .help(L10n.s("Refresh usage"))
             .accessibilityLabel(L10n.s("Refresh usage"))
 
             Button {
-                let text = report.markdownSummary
+                let text = UsageFormatting.markdown(report, accountLimits: cliProxy.snapshot)
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(text, forType: .string)
                 model.show(L10n.s("Usage report copied"))
@@ -89,6 +108,211 @@ struct SettingsUsagePane: View {
             .help(L10n.s("Copy a Markdown summary without local file paths"))
         }
         .padding(.bottom, 20)
+    }
+
+    // MARK: - Account limits (CLIProxyAPI)
+
+    private var accountLimitsSection: some View {
+        SSection(
+            title: L10n.s("Account limits"),
+            subtitle: cliProxy.hasKey
+                ? L10n.s("Live quotas from your local CLIProxyAPI accounts.")
+                : L10n.s("Connect CLIProxyAPI to see remaining quotas for all your accounts.")
+        ) {
+            if !cliProxy.hasKey {
+                SCard {
+                    SRow(title: L10n.s("Proxy address"), help: L10n.s("Default CLIProxyAPI address on this Mac.")) {
+                        TextField(CLIProxySettings.defaultBaseURL, text: $urlDraft)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 220)
+                    }
+                    SRow(
+                        title: L10n.s("Management key"),
+                        subtitle: L10n.s("Stored only in this Mac’s Keychain (local.febose.droppy.cliproxy)."),
+                        height: 54
+                    ) {
+                        HStack(spacing: 8) {
+                            SecureField(L10n.s("Paste management key"), text: $managementKeyDraft)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 190)
+                                .onSubmit { connectCLIProxy() }
+                            Button(L10n.s("Connect")) { connectCLIProxy() }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+                                .disabled(cliProxy.isLoading || managementKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        }
+                    }
+                    if let error = cliProxy.errorMessage {
+                        HStack(spacing: 6) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Color(hex: "#FBBF24"))
+                            Text(error)
+                                .font(.system(size: 11))
+                                .foregroundStyle(SettingsMetrics.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .overlay(alignment: .top) { SRowSeparator() }
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let error = cliProxy.errorMessage {
+                        SCard {
+                            HStack(spacing: 8) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .foregroundStyle(Color(hex: "#FBBF24"))
+                                Text(error)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(SettingsMetrics.secondary)
+                                Spacer()
+                                Button(L10n.s("Disconnect")) {
+                                    managementKeyDraft = ""
+                                    cliProxy.disconnect()
+                                }
+                                .buttonStyle(.plain)
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(Color(hex: "#FF6B6B"))
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                        }
+                    }
+
+                    if let snap = cliProxy.snapshot {
+                        if snap.accounts.isEmpty {
+                            SCard {
+                                emptyRow(L10n.s("Connected to CLIProxyAPI, but no accounts are configured there yet."))
+                            }
+                        } else {
+                            SCard {
+                                ForEach(snap.accounts) { account in
+                                    accountRow(account, referenceDate: snap.fetchedAt)
+                                }
+                            }
+                        }
+
+                        HStack(spacing: 10) {
+                            Text(L10n.f("Connected · %lld account(s)", snap.accounts.count))
+                                .font(.system(size: 11))
+                                .foregroundStyle(SettingsMetrics.tertiary)
+                            Spacer()
+                            Button(L10n.s("Disconnect")) {
+                                managementKeyDraft = ""
+                                cliProxy.disconnect()
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(SettingsMetrics.secondary)
+                        }
+                        .padding(.horizontal, 10)
+                    } else if cliProxy.isLoading {
+                        SCard {
+                            emptyRow(L10n.s("Reading account limits from CLIProxyAPI…"))
+                        }
+                    } else if cliProxy.errorMessage == nil {
+                        SCard {
+                            HStack {
+                                Text(L10n.s("Key saved in Keychain. Tap Refresh to load account limits."))
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(SettingsMetrics.secondary)
+                                Spacer()
+                                Button(L10n.s("Disconnect")) {
+                                    managementKeyDraft = ""
+                                    cliProxy.disconnect()
+                                }
+                                .buttonStyle(.plain)
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(SettingsMetrics.secondary)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 12)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func accountRow(_ account: CLIProxyAccountLimit, referenceDate: Date) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(statusColor(for: account.status))
+                    .frame(width: 7, height: 7)
+                Text(account.provider)
+                    .font(.system(size: 11, weight: .semibold))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(SettingsMetrics.chip, in: Capsule())
+                    .foregroundStyle(Color.white)
+                Text(account.displayName)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .lineLimit(1)
+                if let plan = account.plan {
+                    Text(plan)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(SettingsMetrics.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(SettingsMetrics.chip, in: Capsule())
+                }
+                Spacer()
+                if let badge = statusLabel(for: account.status) {
+                    Text(badge)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(statusColor(for: account.status))
+                }
+            }
+
+            if account.windows.isEmpty {
+                Text(account.quotaError ?? L10n.s("No quota windows reported for this account."))
+                    .font(.system(size: 11))
+                    .foregroundStyle(SettingsMetrics.tertiary)
+            } else {
+                ForEach(account.windows) { win in
+                    quotaBarRow(win, now: referenceDate)
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .overlay(alignment: .top) { SRowSeparator() }
+    }
+
+    private func quotaBarRow(_ win: CLIProxyLimitWindow, now: Date) -> some View {
+        let tint = quotaBarColor(remainingFraction: win.remainingFraction)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text(win.label)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(SettingsMetrics.secondary)
+                Spacer()
+                if let countdown = win.resetCountdown(now: now) {
+                    Text(L10n.f("Resets in %@", countdown))
+                        .font(.system(size: 10))
+                        .monospacedDigit()
+                        .foregroundStyle(SettingsMetrics.tertiary)
+                }
+                Text(L10n.f("%lld%% left", win.remainingPercent))
+                    .font(.system(size: 11, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(tint)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(SettingsMetrics.chip)
+                    Capsule()
+                        .fill(tint)
+                        .frame(width: max(4, geo.size.width * win.remainingFraction))
+                }
+            }
+            .frame(height: 6)
+        }
     }
 
     // MARK: - Sections
@@ -251,7 +475,7 @@ struct SettingsUsagePane: View {
     }
 
     private var footnote: some View {
-        Text(L10n.s("Read locally from Claude Code, Codex, T3 Code logs, and Droppy storage on this Mac. Nothing leaves your device."))
+        Text(L10n.s("Read locally from CLIProxyAPI, Claude Code, Codex, T3 Code logs, and Droppy storage on this Mac."))
             .font(.system(size: 11))
             .foregroundStyle(SettingsMetrics.tertiary)
             .fixedSize(horizontal: false, vertical: true)
@@ -351,6 +575,42 @@ struct SettingsUsagePane: View {
         case AgentSession.Tool.codex.rawValue: "chevron.left.forwardslash.chevron.right"
         case AgentSession.Tool.t3.rawValue: "square.stack.3d.up.fill"
         default: "bolt.horizontal.circle.fill"
+        }
+    }
+
+    private func statusColor(for status: CLIProxyAccountStatus) -> Color {
+        switch status {
+        case .active: Color(hex: "#34D399")
+        case .coolingDown: Color(hex: "#FBBF24")
+        case .disabled: Color(hex: "#8E8E93")
+        case .unavailable: Color(hex: "#FF6B6B")
+        }
+    }
+
+    private func statusLabel(for status: CLIProxyAccountStatus) -> String? {
+        switch status {
+        case .active: nil
+        case .coolingDown: L10n.s("Cooling down")
+        case .disabled: L10n.s("Disabled")
+        case .unavailable: L10n.s("Unavailable")
+        }
+    }
+
+    private func quotaBarColor(remainingFraction: Double) -> Color {
+        if remainingFraction >= 0.50 { return Color(hex: "#34D399") }
+        if remainingFraction >= 0.20 { return Color(hex: "#FBBF24") }
+        return Color(hex: "#FF6B6B")
+    }
+
+    private func connectCLIProxy() {
+        let key = managementKeyDraft
+        let target = urlDraft
+        Task {
+            let ok = await cliProxy.connect(baseURL: target, managementKey: key)
+            if ok {
+                managementKeyDraft = ""
+                model.show(L10n.s("Connected to CLIProxyAPI"))
+            }
         }
     }
 

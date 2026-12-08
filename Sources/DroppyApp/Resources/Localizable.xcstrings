@@ -37476,6 +37476,448 @@
           }
         }
       }
+    },
+    "%lld%% left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld%% left"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld%% restante"
+          }
+        }
+      }
+    },
+    "Account limits": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account limits"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limites das contas"
+          }
+        }
+      }
+    },
+    "Account limits, tokens, and local activity on this Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account limits, tokens, and local activity on this Mac"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limites das contas, tokens e atividade local neste Mac"
+          }
+        }
+      }
+    },
+    "CLIProxyAPI rejected the management key (HTTP 401/403).": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CLIProxyAPI rejected the management key (HTTP 401/403)."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O CLIProxyAPI rejeitou a chave de gestão (HTTP 401/403)."
+          }
+        }
+      }
+    },
+    "CLIProxyAPI returned an unexpected response.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CLIProxyAPI returned an unexpected response."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O CLIProxyAPI devolveu uma resposta inesperada."
+          }
+        }
+      }
+    },
+    "Connect CLIProxyAPI to see remaining quotas for all your accounts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect CLIProxyAPI to see remaining quotas for all your accounts."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liga o CLIProxyAPI para veres as quotas restantes de todas as tuas contas."
+          }
+        }
+      }
+    },
+    "Connected to CLIProxyAPI": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected to CLIProxyAPI"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligado ao CLIProxyAPI"
+          }
+        }
+      }
+    },
+    "Connected to CLIProxyAPI, but no accounts are configured there yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected to CLIProxyAPI, but no accounts are configured there yet."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligado ao CLIProxyAPI, mas ainda não há contas configuradas lá."
+          }
+        }
+      }
+    },
+    "Connected · %lld account(s)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected · %lld account(s)"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligado · %lld conta(s)"
+          }
+        }
+      }
+    },
+    "Cooling down": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cooling down"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em pausa"
+          }
+        }
+      }
+    },
+    "Couldn’t reach CLIProxyAPI (%@).": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t reach CLIProxyAPI (%@)."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível contactar o CLIProxyAPI (%@)."
+          }
+        }
+      }
+    },
+    "Default CLIProxyAPI address on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default CLIProxyAPI address on this Mac."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Endereço predefinido do CLIProxyAPI neste Mac."
+          }
+        }
+      }
+    },
+    "Disabled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disabled"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desativada"
+          }
+        }
+      }
+    },
+    "Enter a valid http:// or https:// address for CLIProxyAPI.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid http:// or https:// address for CLIProxyAPI."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introduz um endereço http:// ou https:// válido para o CLIProxyAPI."
+          }
+        }
+      }
+    },
+    "Enter your CLIProxyAPI management key to connect.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter your CLIProxyAPI management key to connect."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introduz a tua chave de gestão do CLIProxyAPI para ligar."
+          }
+        }
+      }
+    },
+    "Key saved in Keychain. Tap Refresh to load account limits.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key saved in Keychain. Tap Refresh to load account limits."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chave guardada no Porta-chaves. Clica em Atualizar para carregar os limites das contas."
+          }
+        }
+      }
+    },
+    "Live quotas from your local CLIProxyAPI accounts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live quotas from your local CLIProxyAPI accounts."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quotas em tempo real das tuas contas locais do CLIProxyAPI."
+          }
+        }
+      }
+    },
+    "Management key": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Management key"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chave de gestão"
+          }
+        }
+      }
+    },
+    "No quota windows reported for this account.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No quota windows reported for this account."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem janelas de quota comunicadas para esta conta."
+          }
+        }
+      }
+    },
+    "Paste management key": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste management key"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colar chave de gestão"
+          }
+        }
+      }
+    },
+    "Proxy address": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proxy address"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Endereço do proxy"
+          }
+        }
+      }
+    },
+    "Read locally from CLIProxyAPI, Claude Code, Codex, T3 Code logs, and Droppy storage on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read locally from CLIProxyAPI, Claude Code, Codex, T3 Code logs, and Droppy storage on this Mac."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lido localmente a partir do CLIProxyAPI, registos do Claude Code, Codex, T3 Code e do armazenamento do Droppy neste Mac."
+          }
+        }
+      }
+    },
+    "Reading account limits from CLIProxyAPI…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading account limits from CLIProxyAPI…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A ler os limites das contas do CLIProxyAPI…"
+          }
+        }
+      }
+    },
+    "Resets in %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resets in %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reinicia em %@"
+          }
+        }
+      }
+    },
+    "Stored only in this Mac’s Keychain (local.febose.droppy.cliproxy).": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stored only in this Mac’s Keychain (local.febose.droppy.cliproxy)."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardada apenas no Porta-chaves deste Mac (local.febose.droppy.cliproxy)."
+          }
+        }
+      }
+    },
+    "usage limits quota cliproxy tokens claude codex t3 sessions laps leverage commits stats clips notes recipes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "usage limits quota cliproxy tokens claude codex t3 sessions laps leverage commits stats clips notes recipes"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "utilizacao limites quota cliproxy tokens claude codex t3 sessoes voltas alavancagem commits estatisticas clips notas receitas"
+          }
+        }
+      }
     }
   },
   "version": "1"

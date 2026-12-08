@@ -186,7 +186,7 @@ enum UsageFormatting {
         return "\(rounded) min"
     }
 
-    static func markdown(_ report: UsageReport) -> String {
+    static func markdown(_ report: UsageReport, accountLimits: CLIProxySnapshot? = nil) -> String {
         var lines: [String] = []
         lines.append("# Droppy Usage (\(report.window.rawValue))")
         lines.append("")
@@ -216,6 +216,25 @@ enum UsageFormatting {
             lines.append("## By Project")
             for bucket in report.byProject.prefix(12) {
                 lines.append("- \(bucket.name): \(compact(bucket.tokens.total)) tokens · \(bucket.sessions) sessions · \(minutes(bucket.agentMinutes))")
+            }
+        }
+
+        if let accountLimits, !accountLimits.accounts.isEmpty {
+            lines.append("")
+            lines.append("## Account Limits")
+            for account in accountLimits.accounts {
+                if account.windows.isEmpty {
+                    lines.append("- \(account.provider) (\(account.displayName)): no quota windows")
+                } else {
+                    let parts = account.windows.map { win in
+                        let base = "\(win.label) \(win.remainingPercent)% left"
+                        if let reset = win.resetCountdown(now: accountLimits.fetchedAt) {
+                            return "\(base) (resets \(reset))"
+                        }
+                        return base
+                    }.joined(separator: ", ")
+                    lines.append("- \(account.provider) (\(account.displayName)): \(parts)")
+                }
             }
         }
 
