@@ -72,7 +72,7 @@ struct AgentHowToRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: DroppyUI.Space.m) {
             Image(systemName: symbol)
-                .font(.system(size: 11, weight: .semibold))
+                .font(DroppyUI.font(11, .semibold))
                 .foregroundStyle(tint)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 1) {

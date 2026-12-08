@@ -21,6 +21,8 @@ enum DroppyUI {
     static let rest = Color(hex: restHex)
     /// Tests and exams: one consistent red so they stand out from homework.
     static let test = Color(hex: "#FF6B6B")
+    static let agentStuck = Color(hex: "#FF8A65")
+    static let agentDone = Color(hex: "#34D399")
 
     // Surfaces
     static let windowRGB: UInt32 = 0x08080B

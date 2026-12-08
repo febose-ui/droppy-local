@@ -125,7 +125,7 @@ struct AgentSessionSheet: View {
             Spacer(minLength: DroppyUI.Space.s)
             Button(action: onClose) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(DroppyUI.font(9, .bold))
                     .foregroundStyle(DroppyUI.textSecondary)
                     .frame(width: 22, height: 22)
                     .background(DroppyUI.card, in: Circle())
@@ -192,7 +192,7 @@ struct AgentSessionSheet: View {
                 VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
                     HStack(spacing: DroppyUI.Space.s) {
                         Image(systemName: "clock.arrow.circlepath")
-                            .font(.system(size: 10, weight: .medium))
+                            .font(DroppyUI.font(10, .medium))
                             .foregroundStyle(DroppyUI.textSecondary)
                             .frame(width: 16)
                         Text(checkpoint.label)
@@ -254,7 +254,7 @@ struct AgentSessionSheet: View {
                 Button { onOpenLink(link) } label: {
                     HStack(spacing: DroppyUI.Space.s) {
                         Image(systemName: link.direction == .to ? "arrow.turn.up.right" : "arrow.turn.down.left")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(DroppyUI.font(10, .semibold))
                             .foregroundStyle(DroppyUI.amber)
                             .frame(width: 16)
                         Text(link.direction == .to ? L10n.f("Handed to %@", link.tool) : L10n.f("Handed from %@", link.tool))
@@ -289,7 +289,7 @@ struct AgentSessionSheet: View {
                     .onSubmit(submitSteer)
                 Button(action: submitSteer) {
                     Image(systemName: "arrow.up")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(DroppyUI.font(10, .bold))
                         .foregroundStyle(trimmed.isEmpty ? DroppyUI.textTertiary : AgentInk.onBright)
                         .frame(width: 20, height: 20)
                         .background(trimmed.isEmpty ? DroppyUI.card : Color.white.opacity(0.92), in: Circle())
@@ -377,7 +377,7 @@ private struct StepLine: View {
                     .fill(tint.opacity(0.16))
                     .frame(width: 12, height: 12)
                 Image(systemName: symbol)
-                    .font(.system(size: 8.5, weight: .semibold))
+                    .font(DroppyUI.font(8.5, .semibold))
                     .foregroundStyle(tint)
             }
             .frame(width: 16)

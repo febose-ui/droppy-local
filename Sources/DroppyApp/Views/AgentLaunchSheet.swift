@@ -45,7 +45,7 @@ struct AgentLaunchSheet: View {
                 Spacer()
                 Button(action: onCancel) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(DroppyUI.font(9, .bold))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .frame(width: 22, height: 22)
                         .background(DroppyUI.card, in: Circle())
@@ -112,7 +112,7 @@ struct AgentLaunchSheet: View {
                     onStart(AgentLaunchRequest(tool: tool, folder: URL(fileURLWithPath: folder), task: task, ownWorktree: ownWorktree && isRepo))
                 } label: {
                     Text(L10n.s("Start in Terminal")).font(DroppyUI.font(12, .semibold)).foregroundStyle(AgentInk.onBright)
-                        .padding(.horizontal, 14).frame(height: 28)
+                        .padding(.horizontal, DroppyUI.Space.l).frame(height: 28)
                         .background(DroppyUI.amber.opacity(canStart ? 1 : 0.35), in: Capsule())
                 }
                 .buttonStyle(DroppyPressStyle())
@@ -142,14 +142,14 @@ struct AgentLaunchSheet: View {
             Button(L10n.s("Choose\u{2026}"), action: chooseFolder)
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: "folder").font(.system(size: 11))
+                Image(systemName: "folder").font(DroppyUI.font(11))
                 Text(folder.map { $0.replacingOccurrences(of: AppRuntime.home.path, with: "~") } ?? L10n.s("Choose a project folder"))
                     .font(DroppyUI.font(12)).lineLimit(1).truncationMode(.head)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.up.chevron.down").font(.system(size: 9))
+                Image(systemName: "chevron.up.chevron.down").font(DroppyUI.font(9))
             }
             .foregroundStyle(.white.opacity(folder == nil ? 0.5 : 0.9))
-            .padding(.horizontal, 10)
+            .padding(.horizontal, DroppyUI.Space.m)
             .frame(height: 30)
             .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         }

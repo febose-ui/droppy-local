@@ -38,7 +38,7 @@ struct AgentSectionHeading: View {
                     .background(AgentDisplayState.done.tint, in: Capsule())
             }
         }
-        .padding(.leading, 2)
+        .padding(.leading, DroppyUI.Space.xxs)
     }
 }
 
@@ -78,7 +78,7 @@ struct AgentRowSummary: View {
         HStack(alignment: .top, spacing: DroppyUI.Space.m) {
             AgentRowIcon(row: row)
                 .opacity(quiet ? 0.8 : 1)
-                .padding(.top, 2)
+                .padding(.top, DroppyUI.Space.xxs)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: DroppyUI.Space.s) {
                     Text(row.headline)

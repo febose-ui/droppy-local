@@ -170,7 +170,7 @@ struct IslandAgentsView: View {
     /// One entry in the list: a section heading or a row (with its waiting
     /// approval, if any). One ForEach for all of them, so a row that moves
     /// from Working to Earlier slides there instead of popping.
-    private enum Item: Identifiable {
+    enum Item: Identifiable {
         case heading(String, count: Int, tint: Color)
         case row(AgentRowModel, approval: PendingApproval?)
 
@@ -182,11 +182,18 @@ struct IslandAgentsView: View {
         }
 
         /// What the list animates on: order, and which rows hold an approval.
+        /// Row content is deliberately absent — elapsed captions and status text
+        /// update inside the existing row instead of making SwiftUI remove and
+        /// recreate it every TimelineView tick.
         var key: String {
             switch self {
             case .heading(let title, let count, _): "\(title)\(count)"
             case .row(let row, let approval): "\(row.id)|\(approval?.id ?? "")"
             }
+        }
+
+        static func animationKeys(_ items: [Item]) -> [String] {
+            items.map(\.key)
         }
     }
 
@@ -305,7 +312,7 @@ struct IslandAgentsView: View {
             .padding(.bottom, DroppyUI.Space.s)
         }
         .bottomScrollFade()
-        .animation(rowReorderMotion, value: items.map(\.key))
+        .animation(rowReorderMotion, value: Item.animationKeys(items))
         .animation(rowReorderMotion, value: orphans.map(\.id))
         .animation(fadeMotion, value: rows.isEmpty)
     }

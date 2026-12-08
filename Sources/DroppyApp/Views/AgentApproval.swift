@@ -158,7 +158,7 @@ struct ConfirmationLine: View {
         let tint = AgentDisplayState.done.tint
         HStack(spacing: DroppyUI.Space.s) {
             Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 11, weight: .semibold))
+                .font(DroppyUI.font(11, .semibold))
             Text(confirmation.text)
                 .font(DroppyUI.font(11, .medium))
                 .lineLimit(1)
