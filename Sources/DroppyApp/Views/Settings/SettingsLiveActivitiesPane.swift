@@ -119,12 +119,12 @@ struct LiveMock: View {
         HStack(spacing: 10) {
             Circle().fill(.black).frame(width: 50, height: 50)
                 .overlay {
-                    Circle().stroke(Color(hex: "#FF9F0A"), lineWidth: 3).frame(width: 34, height: 34)
-                    Image(systemName: "timer").font(.system(size: 15)).foregroundStyle(Color(hex: "#FF9F0A"))
+                    Circle().stroke(DroppyUI.amber, lineWidth: 3).frame(width: 34, height: 34)
+                    Image(systemName: "timer").font(DroppyUI.font(15)).foregroundStyle(DroppyUI.amber)
                 }
             HStack(spacing: 8) {
-                Image(systemName: "phone.fill").font(.system(size: 16))
-                Text("05:12").font(.system(size: 19, weight: .medium))
+                Image(systemName: "phone.fill").font(DroppyUI.font(16))
+                Text("05:12").font(DroppyUI.font(19, .medium))
                 Spacer()
                 HStack(spacing: 2) {
                     ForEach([5, 9, 12, 16, 12, 18, 14, 20, 12, 16, 9, 6, 4], id: \.self) { height in
@@ -133,7 +133,7 @@ struct LiveMock: View {
                 }
             }
             .foregroundStyle(Color(hex: "#30D158"))
-            .padding(.horizontal, 20)
+            .padding(.horizontal, DroppyUI.Space.xl)
             .frame(width: 210, height: 44)
             .background(.black, in: Capsule())
             Circle().fill(.black).frame(width: 50, height: 50)
@@ -167,7 +167,7 @@ struct AgentPrivacySettings: View {
                 SButtonRow(title: L10n.s("Delete old lap data"), help: L10n.s("Laps were removed. This clears what they left in ~/.notchagent and lap edits. Agents' own logs are theirs and stay."), button: L10n.s("Delete…")) { deleteAll() }
             }
             if let status {
-                Text(status).font(.system(size: 11)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                Text(status).font(DroppyUI.font(11)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -235,10 +235,10 @@ struct AgentHookSettings: View {
                 }
             }
             if let message = center.message {
-                Text(message).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(message).font(DroppyUI.font(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Text(L10n.s("Connect adds Droppy's hook to the agent's own settings (~/.claude/settings.json, ~/.codex/hooks.json) and backs the file up first. Other hooks stay as they are."))
-                .font(.system(size: 11)).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                .font(DroppyUI.font(11)).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
         }
         .onAppear { center.refresh(force: true) }
     }

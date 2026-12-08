@@ -83,7 +83,7 @@ struct SettingsUsagePane: View {
                 }
             } label: {
                 Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DroppyUI.font(12, .semibold))
                     .frame(width: 28, height: 26)
                     .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
@@ -99,15 +99,15 @@ struct SettingsUsagePane: View {
                 model.show(L10n.s("Usage report copied"))
             } label: {
                 Label(L10n.s("Copy report"), systemImage: "doc.on.doc")
-                    .font(.system(size: 12, weight: .medium))
-                    .padding(.horizontal, 10)
+                    .font(DroppyUI.font(12, .medium))
+                    .padding(.horizontal, DroppyUI.Space.m)
                     .frame(height: 26)
                     .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
             .buttonStyle(.plain)
             .help(L10n.s("Copy a Markdown summary without local file paths"))
         }
-        .padding(.bottom, 20)
+        .padding(.bottom, DroppyUI.Space.xl)
     }
 
     // MARK: - Account limits (CLIProxyAPI)
@@ -145,15 +145,15 @@ struct SettingsUsagePane: View {
                     if let error = cliProxy.errorMessage {
                         HStack(spacing: 6) {
                             Image(systemName: "exclamationmark.triangle.fill")
-                                .font(.system(size: 11))
+                                .font(DroppyUI.font(11))
                                 .foregroundStyle(Color(hex: "#FBBF24"))
                             Text(error)
-                                .font(.system(size: 11))
+                                .font(DroppyUI.font(11))
                                 .foregroundStyle(SettingsMetrics.secondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
+                        .padding(.horizontal, DroppyUI.Space.l)
+                        .padding(.vertical, DroppyUI.Space.m)
                         .overlay(alignment: .top) { SRowSeparator() }
                     }
                 }
@@ -165,7 +165,7 @@ struct SettingsUsagePane: View {
                                 Image(systemName: "exclamationmark.triangle.fill")
                                     .foregroundStyle(Color(hex: "#FBBF24"))
                                 Text(error)
-                                    .font(.system(size: 12))
+                                    .font(DroppyUI.font(12))
                                     .foregroundStyle(SettingsMetrics.secondary)
                                 Spacer()
                                 Button(L10n.s("Disconnect")) {
@@ -173,11 +173,11 @@ struct SettingsUsagePane: View {
                                     cliProxy.disconnect()
                                 }
                                 .buttonStyle(.plain)
-                                .font(.system(size: 11, weight: .medium))
+                                .font(DroppyUI.font(11, .medium))
                                 .foregroundStyle(Color(hex: "#FF6B6B"))
                             }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
+                            .padding(.horizontal, DroppyUI.Space.l)
+                            .padding(.vertical, DroppyUI.Space.m)
                         }
                     }
 
@@ -196,7 +196,7 @@ struct SettingsUsagePane: View {
 
                         HStack(spacing: 10) {
                             Text(L10n.f("Connected · %lld account(s)", snap.accounts.count))
-                                .font(.system(size: 11))
+                                .font(DroppyUI.font(11))
                                 .foregroundStyle(SettingsMetrics.tertiary)
                             Spacer()
                             Button(L10n.s("Disconnect")) {
@@ -204,10 +204,10 @@ struct SettingsUsagePane: View {
                                 cliProxy.disconnect()
                             }
                             .buttonStyle(.plain)
-                            .font(.system(size: 11, weight: .medium))
+                            .font(DroppyUI.font(11, .medium))
                             .foregroundStyle(SettingsMetrics.secondary)
                         }
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, DroppyUI.Space.m)
                     } else if cliProxy.isLoading {
                         SCard {
                             emptyRow(L10n.s("Reading account limits from CLIProxyAPI…"))
@@ -216,7 +216,7 @@ struct SettingsUsagePane: View {
                         SCard {
                             HStack {
                                 Text(L10n.s("Key saved in Keychain. Tap Refresh to load account limits."))
-                                    .font(.system(size: 12))
+                                    .font(DroppyUI.font(12))
                                     .foregroundStyle(SettingsMetrics.secondary)
                                 Spacer()
                                 Button(L10n.s("Disconnect")) {
@@ -224,11 +224,11 @@ struct SettingsUsagePane: View {
                                     cliProxy.disconnect()
                                 }
                                 .buttonStyle(.plain)
-                                .font(.system(size: 11, weight: .medium))
+                                .font(DroppyUI.font(11, .medium))
                                 .foregroundStyle(SettingsMetrics.secondary)
                             }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 12)
+                            .padding(.horizontal, DroppyUI.Space.l)
+                            .padding(.vertical, DroppyUI.Space.ml)
                         }
                     }
                 }
@@ -243,27 +243,27 @@ struct SettingsUsagePane: View {
                     .fill(statusColor(for: account.status))
                     .frame(width: 7, height: 7)
                 Text(account.provider)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(DroppyUI.font(11, .semibold))
                     .padding(.horizontal, 7)
-                    .padding(.vertical, 2)
+                    .padding(.vertical, DroppyUI.Space.xxs)
                     .background(SettingsMetrics.chip, in: Capsule())
                     .foregroundStyle(Color.white)
                 Text(account.displayName)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DroppyUI.font(13, .semibold))
                     .foregroundStyle(Color.white)
                     .lineLimit(1)
                 if let plan = account.plan {
                     Text(plan)
-                        .font(.system(size: 10, weight: .medium))
+                        .font(DroppyUI.font(10, .medium))
                         .foregroundStyle(SettingsMetrics.secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
+                        .padding(.horizontal, DroppyUI.Space.s)
+                        .padding(.vertical, DroppyUI.Space.xxs)
                         .background(SettingsMetrics.chip, in: Capsule())
                 }
                 Spacer()
                 if let badge = statusLabel(for: account.status) {
                     Text(badge)
-                        .font(.system(size: 11, weight: .medium))
+                        .font(DroppyUI.font(11, .medium))
                         .foregroundStyle(statusColor(for: account.status))
                 }
             }
@@ -271,11 +271,11 @@ struct SettingsUsagePane: View {
             if account.windows.isEmpty {
                 HStack(spacing: 8) {
                     Text("—")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(DroppyUI.font(11, .semibold))
                         .monospacedDigit()
                         .foregroundStyle(SettingsMetrics.tertiary)
                     Text(account.quotaUnavailableMessage)
-                        .font(.system(size: 11))
+                        .font(DroppyUI.font(11))
                         .foregroundStyle(SettingsMetrics.tertiary)
                 }
             } else {
@@ -284,8 +284,8 @@ struct SettingsUsagePane: View {
                 }
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.horizontal, DroppyUI.Space.l)
+        .padding(.vertical, DroppyUI.Space.ml)
         .overlay(alignment: .top) { SRowSeparator() }
     }
 
@@ -294,17 +294,17 @@ struct SettingsUsagePane: View {
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 Text(win.label)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(DroppyUI.font(11, .medium))
                     .foregroundStyle(SettingsMetrics.secondary)
                 Spacer()
                 if let countdown = win.resetCountdown(now: now) {
                     Text(L10n.f("Resets in %@", countdown))
-                        .font(.system(size: 10))
+                        .font(DroppyUI.font(10))
                         .monospacedDigit()
                         .foregroundStyle(SettingsMetrics.tertiary)
                 }
                 Text(L10n.f("%lld%% left", win.remainingPercent))
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(DroppyUI.font(11, .semibold))
                     .monospacedDigit()
                     .foregroundStyle(tint)
             }
@@ -422,14 +422,14 @@ struct SettingsUsagePane: View {
             if report.hiddenFolderCount > 0 {
                 HStack(spacing: 6) {
                     Text(L10n.f("%lld hidden folder(s) excluded from totals.", report.hiddenFolderCount))
-                        .font(.system(size: 11))
+                        .font(DroppyUI.font(11))
                         .foregroundStyle(SettingsMetrics.tertiary)
                     Button(L10n.s("Manage")) { model.go(.liveActivities) }
                         .buttonStyle(.plain)
-                        .font(.system(size: 11, weight: .medium))
+                        .font(DroppyUI.font(11, .medium))
                         .foregroundStyle(Color(hex: "#5B8DF6"))
                 }
-                .padding(.leading, 10)
+                .padding(.leading, DroppyUI.Space.m)
             }
         }
     }
@@ -449,7 +449,7 @@ struct SettingsUsagePane: View {
                 ) {
                     Button(L10n.s("Open")) { model.go(.clipboard) }
                         .buttonStyle(.plain)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(DroppyUI.font(12, .medium))
                         .foregroundStyle(Color(hex: "#5B8DF6"))
                 }
 
@@ -461,7 +461,7 @@ struct SettingsUsagePane: View {
                 ) {
                     Button(L10n.s("Show")) { model.openIsland(.notes) }
                         .buttonStyle(.plain)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(DroppyUI.font(12, .medium))
                         .foregroundStyle(Color(hex: "#5B8DF6"))
                 }
 
@@ -473,7 +473,7 @@ struct SettingsUsagePane: View {
                 ) {
                     Button(L10n.s("Open")) { model.go(.converter) }
                         .buttonStyle(.plain)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(DroppyUI.font(12, .medium))
                         .foregroundStyle(Color(hex: "#5B8DF6"))
                 }
             }
@@ -482,11 +482,11 @@ struct SettingsUsagePane: View {
 
     private var footnote: some View {
         Text(L10n.s("Read locally from CLIProxyAPI, Claude Code, Codex, T3 Code logs, and Droppy storage on this Mac."))
-            .font(.system(size: 11))
+            .font(DroppyUI.font(11))
             .foregroundStyle(SettingsMetrics.tertiary)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 10)
-            .padding(.bottom, 8)
+            .padding(.horizontal, DroppyUI.Space.m)
+            .padding(.bottom, DroppyUI.Space.sm)
     }
 
     // MARK: - Building blocks
@@ -498,20 +498,20 @@ struct SettingsUsagePane: View {
                     .fill(accent)
                     .frame(width: 7, height: 7)
                 Text(title)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(DroppyUI.font(11, .medium))
                     .foregroundStyle(SettingsMetrics.secondary)
             }
             Text(value)
-                .font(.system(size: 21, weight: .semibold, design: .rounded))
+                .font(DroppyUI.font(21, .semibold))
                 .monospacedDigit()
                 .foregroundStyle(Color.white)
             Text(detail)
-                .font(.system(size: 11))
+                .font(DroppyUI.font(11))
                 .foregroundStyle(SettingsMetrics.tertiary)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
+        .padding(DroppyUI.Space.l)
         .background(SettingsMetrics.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
@@ -531,7 +531,7 @@ struct SettingsUsagePane: View {
         ) {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(bucket.tokens.isEmpty ? "—" : L10n.f("%@ tok", UsageFormatting.compact(bucket.tokens.total)))
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DroppyUI.font(12, .semibold))
                     .monospacedDigit()
                     .foregroundStyle(Color.white)
                 if showBreakdown && !bucket.tokens.isEmpty {
@@ -539,7 +539,7 @@ struct SettingsUsagePane: View {
                                 UsageFormatting.compact(bucket.tokens.input),
                                 UsageFormatting.compact(bucket.tokens.cachedRead + bucket.tokens.cacheWrite),
                                 UsageFormatting.compact(bucket.tokens.output)))
-                        .font(.system(size: 10))
+                        .font(DroppyUI.font(10))
                         .monospacedDigit()
                         .foregroundStyle(SettingsMetrics.tertiary)
                 }
@@ -549,25 +549,25 @@ struct SettingsUsagePane: View {
 
     private func emptyRow(_ message: String) -> some View {
         Text(message)
-            .font(.system(size: 12))
+            .font(DroppyUI.font(12))
             .foregroundStyle(SettingsMetrics.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 14)
+            .padding(.horizontal, DroppyUI.Space.l)
+            .padding(.vertical, DroppyUI.Space.l)
     }
 
     private func expandRow(showingAll: Bool, total: Int, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
                 Text(showingAll ? L10n.s("Show fewer") : L10n.f("Show all (%lld)", total))
-                    .font(.system(size: 12, weight: .medium))
+                    .font(DroppyUI.font(12, .medium))
                     .foregroundStyle(Color(hex: "#5B8DF6"))
                 Spacer()
                 Image(systemName: showingAll ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(DroppyUI.font(10, .semibold))
                     .foregroundStyle(SettingsMetrics.tertiary)
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, DroppyUI.Space.l)
             .frame(height: 36)
             .contentShape(Rectangle())
         }

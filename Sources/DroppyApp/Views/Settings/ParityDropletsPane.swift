@@ -72,7 +72,7 @@ struct ParityDropletsPane: View {
         SCard {
             HStack(spacing: DroppyUI.Space.m) {
                 Image(systemName: row.symbol)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(DroppyUI.font(15, .semibold))
                     .foregroundStyle(row.available ? DroppyUI.accent : DroppyUI.textTertiary)
                     .frame(width: 28)
                 VStack(alignment: .leading, spacing: 3) {

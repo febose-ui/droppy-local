@@ -87,10 +87,10 @@ struct ShelfMusicPage: View {
                 transport
                 if queue.isOpen {
                     if player.errorMessage != nil {
-                        MediaRecoveryRow(player: player).padding(.top, 10)
+                        MediaRecoveryRow(player: player).padding(.top, DroppyUI.Space.m)
                     }
                     PlayingNextList(player: player)
-                        .padding(.top, 12)
+                        .padding(.top, DroppyUI.Space.ml)
                         .frame(maxHeight: .infinity, alignment: .top)
                         .transition(.opacity)
                 }
@@ -122,17 +122,17 @@ struct ShelfMusicPage: View {
     private var transport: some View {
         VStack(spacing: 0) {
             progressRow
-            controlRow.padding(.top, 6)
-            Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5).padding(.top, 12).padding(.bottom, 10)
+            controlRow.padding(.top, DroppyUI.Space.s)
+            Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5).padding(.top, DroppyUI.Space.ml).padding(.bottom, DroppyUI.Space.m)
             IslandVolumeSlider(player: player, tint: .white.opacity(0.85))
         }
     }
 
     private var playerRow: some View {
         HStack(alignment: .top, spacing: 14) {
-            ArtworkTile(cornerRadius: 14)
+            ArtworkTile(cornerRadius: DroppyUI.rTile)
                 .frame(width: artworkSize, height: artworkSize)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
                 .shadow(color: tint.opacity(0.5), radius: 12, y: 4)
                 // Paused, the artwork settles back a little, as in Music itself.
                 .scaleEffect(player.isPlaying || reduceMotion ? 1 : 0.94)
@@ -141,15 +141,15 @@ struct ShelfMusicPage: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(player.trackName)
-                    .font(.system(size: queue.isOpen ? 15 : 19, weight: .semibold))
+                    .font(DroppyUI.font(queue.isOpen ? 15 : 19, .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(2)
                 Text(player.artistName)
-                    .font(.system(size: 13))
+                    .font(DroppyUI.font(13))
                     .foregroundStyle(.white.opacity(0.6))
                     .lineLimit(1)
                 Text(sourceLine)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(DroppyUI.font(11, .medium))
                     .foregroundStyle(DroppyUI.textTertiary)
                     .lineLimit(1)
                     .padding(.top, 3)
@@ -164,7 +164,7 @@ struct ShelfMusicPage: View {
 
             HomeWaveform(isPlaying: player.isPlaying, tint: tint)
                 .frame(width: 26, height: 16)
-                .padding(.top, 4)
+                .padding(.top, DroppyUI.Space.xs)
         }
         .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.86), value: player.trackName)
     }
@@ -183,7 +183,7 @@ struct ShelfMusicPage: View {
             if let line = lyrics.line(at: player.elapsed) {
                 VStack(spacing: 3) {
                     Text(line)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(DroppyUI.font(14, .medium))
                         .foregroundStyle(Color(hex: 0xEC4899).opacity(0.9))
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
@@ -193,7 +193,7 @@ struct ShelfMusicPage: View {
                         // Plain lyrics have no timestamps; say so rather than
                         // passing an estimate off as synced.
                         Text(LyricsService.unsyncedLabel)
-                            .font(.system(size: 9.5))
+                            .font(DroppyUI.font(9.5))
                             .foregroundStyle(.white.opacity(0.4))
                     }
                 }
@@ -265,7 +265,7 @@ struct ShelfMusicPage: View {
             }
             Text("-" + islandClock(max(0, player.duration - elapsed)))
         }
-        .font(.system(size: 11))
+        .font(DroppyUI.font(11))
         .monospacedDigit()
         .foregroundStyle(.white.opacity(0.55))
     }
@@ -295,12 +295,12 @@ struct ShelfMusicPage: View {
             withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) { queue.isOpen = opening }
         } label: {
             Image(systemName: "list.bullet")
-                .font(.system(size: 14, weight: .semibold))
+                .font(DroppyUI.font(14, .semibold))
                 .foregroundStyle(.white.opacity(queue.isOpen ? 1 : 0.6))
                 .frame(width: 34, height: 32)
                 .background {
                     if queue.isOpen {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.16))
+                        RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous).fill(.white.opacity(0.16))
                     }
                 }
                 .contentShape(Rectangle())
@@ -327,7 +327,7 @@ struct ShelfMusicPage: View {
             }
         } label: {
             Image(systemName: output?.symbol ?? "laptopcomputer")
-                .font(.system(size: 14, weight: .medium))
+                .font(DroppyUI.font(14, .medium))
                 .foregroundStyle(.white.opacity(0.6))
                 .frame(width: 34, height: 32)
                 .contentShape(Rectangle())
@@ -347,7 +347,7 @@ struct ShelfMusicPage: View {
     private func control(_ symbol: String, size: CGFloat, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: size))
+                .font(DroppyUI.font(size))
                 .foregroundStyle(.white)
                 .frame(width: 38, height: 32)
                 .contentShape(Rectangle())
@@ -391,15 +391,15 @@ struct PlayingNextList: View {
         VStack(alignment: .leading, spacing: 0) {
             if player.upNext.isEmpty {
                 Text(player.upNextNote ?? L10n.s("Looking for what's next…"))
-                    .font(.system(size: 12))
+                    .font(DroppyUI.font(12))
                     .foregroundStyle(.white.opacity(0.5))
                     .frame(maxWidth: .infinity, minHeight: 36, alignment: .center)
             } else {
                 Text(L10n.s("Playing Next"))
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(DroppyUI.font(11, .semibold))
                     .foregroundStyle(.white.opacity(0.55))
                     .frame(height: 16)
-                    .padding(.bottom, 6)
+                    .padding(.bottom, DroppyUI.Space.s)
                 // Takes the room the page has left and scrolls past it, so the
                 // page never grows (every page is one height).
                 ScrollView(.vertical, showsIndicators: false) {
@@ -423,7 +423,7 @@ struct PlayingNextList: View {
                         ZStack {
                             Color.white.opacity(0.08)
                             Image(systemName: "music.note")
-                                .font(.system(size: 12, weight: .medium))
+                                .font(DroppyUI.font(12, .medium))
                                 .foregroundStyle(.white.opacity(0.4))
                         }
                     }
@@ -433,17 +433,17 @@ struct PlayingNextList: View {
 
                 VStack(alignment: .leading, spacing: 0) {
                     Text(track.name)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(DroppyUI.font(13, .semibold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                     Text(track.artist)
-                        .font(.system(size: 12))
+                        .font(DroppyUI.font(12))
                         .foregroundStyle(.white.opacity(0.55))
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 6)
+            .padding(.horizontal, DroppyUI.Space.s)
             .frame(height: HomeQueueState.rowHeight)
             .contentShape(Rectangle())
         }

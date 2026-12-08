@@ -29,9 +29,9 @@ struct ClipboardPane: View {
                     VStack(spacing: 0) {
                         SRowSeparator()
                         CloudBanner(width: SettingsMetrics.innerWidth, height: 188, seed: 12) { ClipCardsMock() }
-                            .padding(.horizontal, 10)
-                            .padding(.top, 10)
-                            .padding(.bottom, 8)
+                            .padding(.horizontal, DroppyUI.Space.m)
+                            .padding(.top, DroppyUI.Space.m)
+                            .padding(.bottom, DroppyUI.Space.sm)
                     }
                     SMenuRow(title: L10n.s("Clipboard layout"), help: L10n.s("How entries are arranged."), key: "clipboard.layout", options: ["New clipboard", "Classic list"], selected: "New clipboard", symbols: ["New clipboard": "rectangle.stack.fill", "Classic list": "list.bullet"])
                     SRow(title: L10n.s("Show")) {
@@ -67,9 +67,9 @@ struct ClipboardPane: View {
                                 .labelsHidden()
                                 .controlSize(.small)
                             Text(sizeCapMB == 0 ? L10n.s("Off") : L10n.f("%lld MB", sizeCapMB))
-                                .font(.system(size: 13))
+                                .font(DroppyUI.font(13))
                                 .fixedSize()
-                                .padding(.horizontal, 10)
+                                .padding(.horizontal, DroppyUI.Space.m)
                                 .frame(height: 26)
                                 .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         }
@@ -114,19 +114,19 @@ struct ClipboardPane: View {
                     if clipboard.historyUnavailable {
                         HStack(alignment: .top, spacing: 10) {
                             Image(systemName: "exclamationmark.triangle.fill")
-                                .font(.system(size: 15))
+                                .font(DroppyUI.font(15))
                                 .foregroundStyle(Color(hex: "#F0B249"))
                                 .frame(width: 18)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(L10n.s("History can’t be decrypted"))
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(DroppyUI.font(13, .semibold))
                                 Text(L10n.s("The saved clips were left untouched. Without the Keychain key they cannot be recovered, so nothing is shown rather than a made-up value."))
-                                    .font(.system(size: 11))
+                                    .font(DroppyUI.font(11))
                                     .foregroundStyle(SettingsMetrics.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
-                        .padding(12)
+                        .padding(DroppyUI.Space.ml)
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel(L10n.s("History can’t be decrypted. The saved clips were left untouched."))
                     }
@@ -220,19 +220,19 @@ struct SyncProblemNotice: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 15))
+                .font(DroppyUI.font(15))
                 .foregroundStyle(Color(hex: "#F0B249"))
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 3) {
                 Text(L10n.s("Sync couldn’t save"))
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DroppyUI.font(13, .semibold))
                 Text(problem)
-                    .font(.system(size: 11))
+                    .font(DroppyUI.font(11))
                     .foregroundStyle(SettingsMetrics.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(12)
+        .padding(DroppyUI.Space.ml)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(L10n.f("Sync couldn’t save. %@", problem))
     }
@@ -242,7 +242,7 @@ struct ClipCardsMock: View {
     var body: some View {
         HStack(spacing: 7) {
             card(selected: true, kind: L10n.s("Screenshot"), symbol: "circle.fill", tint: Color(hex: "#60A5FA")) {
-                Image(systemName: "photo").font(.system(size: 26)).foregroundStyle(.white.opacity(0.4))
+                Image(systemName: "photo").font(DroppyUI.font(26)).foregroundStyle(.white.opacity(0.4))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             card(kind: L10n.s("Text"), symbol: "minus", tint: Color(hex: "#FBBF24")) {
@@ -253,31 +253,31 @@ struct ClipCardsMock: View {
             }
         }
         .padding(7)
-        .background(.black, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .padding(.horizontal, 12)
+        .background(.black, in: RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
+        .padding(.horizontal, DroppyUI.Space.ml)
         .padding(.top, 50)
         .padding(.bottom, -14)
     }
 
     private func sample(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 9, weight: .medium))
+            .font(DroppyUI.font(9, .medium))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(10)
+            .padding(DroppyUI.Space.m)
     }
 
     private func card<Content: View>(selected: Bool = false, kind: String, symbol: String, tint: Color, @ViewBuilder content: () -> Content) -> some View {
         ZStack(alignment: .bottom) {
             content()
             HStack(spacing: 4) {
-                Image(systemName: symbol).font(.system(size: 6)).foregroundStyle(tint)
-                Text(kind).font(.system(size: 8, weight: .bold)).foregroundStyle(.white)
+                Image(systemName: symbol).font(DroppyUI.font(6)).foregroundStyle(tint)
+                Text(kind).font(DroppyUI.font(8, .bold)).foregroundStyle(.white)
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, DroppyUI.Space.sm)
             .frame(height: 18)
             .background(.white.opacity(selected ? 0.12 : 0), in: Capsule())
-            .padding(.bottom, 4)
+            .padding(.bottom, DroppyUI.Space.xs)
         }
         .frame(maxWidth: .infinity)
         .background(Color(hex: "#1A1A1A"), in: RoundedRectangle(cornerRadius: 12, style: .continuous))

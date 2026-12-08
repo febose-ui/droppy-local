@@ -11,12 +11,12 @@ struct LockScreenPane: View {
                 .frame(width: SettingsMetrics.contentWidth, height: 190)
                 .overlay {
                     MockPlayer(scale: 0.8)
-                        .padding(14)
+                        .padding(DroppyUI.Space.l)
                         .frame(width: 287, height: 136)
-                        .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.22), lineWidth: 1) }
+                        .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: DroppyUI.rPanel, style: .continuous))
+                        .overlay { RoundedRectangle(cornerRadius: DroppyUI.rPanel, style: .continuous).strokeBorder(.white.opacity(0.22), lineWidth: 1) }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
         } content: {
             SSection(title: L10n.s("Available now"), subtitle: L10n.s("These controls work in this build."), trailingSpace: 12) {
                 SCard {
@@ -40,8 +40,8 @@ struct LockScreenPane: View {
                             .font(DroppyUI.font(8))
                             .foregroundStyle(DroppyUI.textTertiary)
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, DroppyUI.Space.l)
+                    .padding(.vertical, DroppyUI.Space.ml)
                 }
             }
             SComingLaterNotice(notice: ComingLater.lockScreen)
@@ -191,7 +191,7 @@ struct ShortcutSettingsContent: View {
         ShortcutSettingsPage {
             ShortcutHero()
             ShortcutRecorderGuide()
-                .padding(.bottom, 20)
+                .padding(.bottom, DroppyUI.Space.xl)
             ShortcutSection(title: L10n.s("Shortcut groups"),
                             subtitle: L10n.s("Open a focused group, or edit a binding directly below."),
                             trailingSpace: 24) {
@@ -244,8 +244,8 @@ private struct ShortcutSettingsPage<Content: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) { content() }
                     .frame(width: ShortcutPaneLayout.width(for: proxy.size.width), alignment: .leading)
-                    .padding(.top, 20)
-                    .padding(.bottom, 24)
+                    .padding(.top, DroppyUI.Space.xl)
+                    .padding(.bottom, DroppyUI.Space.xxl)
                     .frame(maxWidth: .infinity)
             }
             .background(palette.page.ignoresSafeArea())
@@ -261,10 +261,10 @@ private struct ShortcutHero: View {
         VStack(spacing: 0) {
             SettingsTile(route: .shortcuts, size: 64)
             Text(SettingsRoute.shortcuts.localizedTitle)
-                .font(.system(size: 24, weight: .bold))
+                .font(DroppyUI.font(24, .bold))
                 .padding(.top, 13)
             Text(L10n.s("All of Droppy’s key combinations, together."))
-                .font(.system(size: 13))
+                .font(DroppyUI.font(13))
                 .foregroundStyle(palette.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.top, 5)
@@ -281,22 +281,22 @@ private struct ShortcutRecorderGuide: View {
         let palette = ShortcutSettingsPalette(scheme: colorScheme)
         HStack(alignment: .center, spacing: 10) {
             Image(systemName: "keyboard")
-                .font(.system(size: 16, weight: .medium))
+                .font(DroppyUI.font(16, .medium))
                 .foregroundStyle(DroppyUI.accent)
                 .frame(width: 30, height: 30)
                 .background(palette.iconTile, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.s("Recording shortcuts"))
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DroppyUI.font(12, .semibold))
                 Text(L10n.s("Click a key tile, then press the new combination. Delete clears it; Escape cancels."))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.font(11))
                     .foregroundStyle(palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(.horizontal, DroppyUI.Space.ml)
+        .padding(.vertical, DroppyUI.Space.m)
         .background(palette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -319,15 +319,15 @@ private struct ShortcutSection<Content: View>: View {
         VStack(alignment: .leading, spacing: 11) {
             if let title {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 13, weight: .bold))
+                    Text(title).font(DroppyUI.font(13, .bold))
                     if let subtitle {
                         Text(subtitle)
-                            .font(.system(size: 13))
+                            .font(DroppyUI.font(13))
                             .foregroundStyle(palette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .padding(.leading, 10)
+                .padding(.leading, DroppyUI.Space.m)
             }
             content()
         }
@@ -357,7 +357,7 @@ private struct ShortcutSeparator: View {
         Rectangle()
             .fill(ShortcutSettingsPalette(scheme: colorScheme).separator)
             .frame(height: 1)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, DroppyUI.Space.m)
     }
 }
 
@@ -374,25 +374,25 @@ private struct ShortcutGroupButton: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: ShortcutPanePresentation.groupSymbol(group))
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DroppyUI.font(13, .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 30, height: 30)
                     .background(DroppyUI.accent, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ShortcutPanePresentation.groupTitle(group))
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(DroppyUI.font(13, .semibold))
                         .lineLimit(1)
                     Text(ShortcutPanePresentation.assignedSummary(assigned: assigned, total: total))
-                        .font(.system(size: 11))
+                        .font(DroppyUI.font(11))
                         .foregroundStyle(palette.secondary)
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(DroppyUI.font(10, .semibold))
                     .foregroundStyle(palette.tertiary)
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, DroppyUI.Space.m)
             .frame(minHeight: 52)
             .contentShape(Rectangle())
         }
@@ -421,15 +421,15 @@ private struct ShortcutActionGroupCard: View {
         ShortcutCard {
             HStack(spacing: 8) {
                 Text(ShortcutPanePresentation.groupTitle(group))
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DroppyUI.font(12, .semibold))
                 Spacer(minLength: 8)
                 Text(ShortcutPanePresentation.assignedSummary(assigned: assigned, total: group.actions.count))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.font(11))
                     .foregroundStyle(palette.secondary)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 10)
+            .padding(.horizontal, DroppyUI.Space.ml)
+            .padding(.top, DroppyUI.Space.m)
             .padding(.bottom, 7)
             ShortcutSeparator()
             ForEach(actions) { action in
@@ -470,11 +470,11 @@ private struct ShortcutBindingRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(action.title)
-                    .font(.system(size: 13))
+                    .font(DroppyUI.font(13))
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Text(presentation.statusText)
-                    .font(.system(size: 11))
+                    .font(DroppyUI.font(11))
                     .foregroundStyle(presentation.state == .assigned ? palette.secondary : status)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -484,7 +484,7 @@ private struct ShortcutBindingRow: View {
                 .fixedSize()
                 .layoutPriority(1)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, DroppyUI.Space.ml)
         .padding(.vertical, 7)
         .frame(minHeight: 46)
     }
@@ -498,14 +498,14 @@ private struct ShortcutEmptyRow: View {
     var body: some View {
         let palette = ShortcutSettingsPalette(scheme: colorScheme)
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.system(size: 13))
+            Text(title).font(DroppyUI.font(13))
             Text(subtitle)
-                .font(.system(size: 11))
+                .font(DroppyUI.font(11))
                 .foregroundStyle(palette.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 12)
+        .padding(.horizontal, DroppyUI.Space.ml)
+        .padding(.vertical, DroppyUI.Space.ml)
         .accessibilityElement(children: .combine)
     }
 }
@@ -522,18 +522,18 @@ private struct ShortcutControlRow<Trailing: View>: View {
         HStack(alignment: .center, spacing: 10) {
             if let symbol {
                 Image(systemName: symbol)
-                    .font(.system(size: 12))
+                    .font(DroppyUI.font(12))
                     .foregroundStyle(palette.secondary)
                     .frame(width: 15)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 13))
+                    .font(DroppyUI.font(13))
                     .lineLimit(1)
                     .truncationMode(.tail)
                 if let subtitle {
                     Text(subtitle)
-                        .font(.system(size: 11))
+                        .font(DroppyUI.font(11))
                         .foregroundStyle(palette.secondary)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -544,7 +544,7 @@ private struct ShortcutControlRow<Trailing: View>: View {
                 .fixedSize()
                 .layoutPriority(1)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, DroppyUI.Space.ml)
         .padding(.vertical, 7)
         .frame(minHeight: subtitle == nil ? 38 : 46)
     }
@@ -559,21 +559,21 @@ private struct ShortcutStatusRow: View {
         let palette = ShortcutSettingsPalette(scheme: colorScheme)
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 11))
+                .font(DroppyUI.font(11))
                 .foregroundStyle(palette.warning)
                 .frame(width: 15)
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 13))
+                Text(title).font(DroppyUI.font(13))
                 Text(message)
-                    .font(.system(size: 11))
+                    .font(DroppyUI.font(11))
                     .foregroundStyle(palette.warning)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, DroppyUI.Space.ml)
+        .padding(.vertical, DroppyUI.Space.sm)
     }
 }
 

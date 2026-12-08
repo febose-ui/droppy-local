@@ -57,15 +57,15 @@ private struct BasketContent: View {
     private var tucked: some View {
         ZStack(alignment: .topTrailing) {
             Image(systemName: "basket.fill")
-                .font(.system(size: 20))
+                .font(DroppyUI.font(20))
                 .foregroundStyle(.white.opacity(0.8))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             Text("\(store.items.count)")
-                .font(.system(size: 10, weight: .bold))
+                .font(DroppyUI.font(10, .bold))
                 .foregroundStyle(.white)
                 .frame(minWidth: 16, minHeight: 16)
-                .background(Color(hex: "#1219ED"), in: Circle())
-                .padding(6)
+                .background(DroppyUI.blue, in: Circle())
+                .padding(DroppyUI.Space.s)
         }
     }
 
@@ -83,15 +83,15 @@ private struct BasketContent: View {
             QuickActionsBar()
             if !store.items.isEmpty { reviewInRecipesControl }
         }
-        .padding(10)
+        .padding(DroppyUI.Space.m)
     }
 
     private var header: some View {
         let dragURLs = store.massDragURLs()
         return HStack(spacing: 6) {
-            Image(systemName: "basket.fill").font(.system(size: 11))
+            Image(systemName: "basket.fill").font(DroppyUI.font(11))
             Text(store.items.isEmpty ? L10n.s("Basket") : L10n.f(store.items.count == 1 ? "%lld file" : "%lld files", store.items.count))
-                .font(.system(size: 12, weight: .semibold))
+                .font(DroppyUI.font(12, .semibold))
             Spacer()
             if store.canUndoClear {
                 Button {
@@ -99,7 +99,7 @@ private struct BasketContent: View {
                     LiveActivityCenter.shared.announce(L10n.s("Tray clear undone"), symbol: "arrow.uturn.backward", tint: "#34D399")
                 } label: {
                     Image(systemName: "arrow.uturn.backward")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(DroppyUI.font(10, .bold))
                         .frame(width: 20, height: 20)
                         .background(.white.opacity(0.12), in: Circle())
                 }
@@ -115,7 +115,7 @@ private struct BasketContent: View {
             }
             Button(action: model.onClose) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(DroppyUI.font(9, .bold))
                     .frame(width: 20, height: 20)
                     .background(.white.opacity(0.12), in: Circle())
                     .contentShape(Circle())
@@ -125,7 +125,7 @@ private struct BasketContent: View {
             .help(L10n.s("Clear and close · ⌘W"))
         }
         .foregroundStyle(.white.opacity(0.8))
-        .padding(.horizontal, 4)
+        .padding(.horizontal, DroppyUI.Space.xs)
         .frame(height: 22)
         .background { WindowDragHandle() }
     }
@@ -138,9 +138,9 @@ private struct BasketContent: View {
             Image(systemName: "square.and.arrow.up")
             Text(L10n.s("Drag all"))
         }
-        .font(.system(size: 10, weight: .medium))
+        .font(DroppyUI.font(10, .medium))
         .foregroundStyle(.white.opacity(0.72))
-        .padding(.horizontal, 6)
+        .padding(.horizontal, DroppyUI.Space.s)
         .padding(.vertical, 3)
         .background(.white.opacity(0.10), in: Capsule())
         .contentShape(Capsule())
@@ -168,7 +168,7 @@ private struct BasketContent: View {
     private var clearAfterDropToggle: some View {
         Button { store.clearAfterDrop.toggle() } label: {
             Image(systemName: store.clearAfterDrop ? "trash.circle.fill" : "trash.circle")
-                .font(.system(size: 13))
+                .font(DroppyUI.font(13))
                 .foregroundStyle(.white.opacity(store.clearAfterDrop ? 0.95 : 0.5))
                 .frame(width: 20, height: 20)
         }
@@ -220,7 +220,7 @@ private struct BasketContent: View {
                         .lineLimit(1)
                     Spacer()
                 }
-                .font(.system(size: 10, weight: .medium))
+                .font(DroppyUI.font(10, .medium))
                 .padding(.vertical, 3)
                 .padding(.horizontal, 5)
                 .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -231,9 +231,9 @@ private struct BasketContent: View {
                 startReview(items: store.items, scope: .basket, label: L10n.s("Whole Basket"))
             } label: {
                 Label(L10n.s("Review in Drop Recipes"), systemImage: "wand.and.sparkles")
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(DroppyUI.font(10.5, .semibold))
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
+                    .padding(.vertical, DroppyUI.Space.xs)
                     .background(DroppyUI.mint.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             .buttonStyle(.plain)
@@ -246,14 +246,14 @@ private struct BasketContent: View {
                     reviewFeedback = L10n.s("Review cancelled.")
                     reviewInProgress = false
                 }
-                .font(.system(size: 9, weight: .semibold))
+                .font(DroppyUI.font(9, .semibold))
                 .buttonStyle(.plain)
                 .foregroundStyle(DroppyUI.amber)
                 .accessibilityLabel(L10n.s("Cancel review"))
             }
             if let reviewFeedback {
                 Text(reviewFeedback)
-                    .font(.system(size: 9))
+                    .font(DroppyUI.font(9))
                     .foregroundStyle(.white.opacity(0.62))
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -285,8 +285,8 @@ private struct BasketContent: View {
 
     private var emptyState: some View {
         VStack(spacing: 5) {
-            Image(systemName: "basket.fill").font(.system(size: 21))
-            Text(L10n.s("Drop files here")).font(.system(size: 12, weight: .semibold))
+            Image(systemName: "basket.fill").font(DroppyUI.font(21))
+            Text(L10n.s("Drop files here")).font(DroppyUI.font(12, .semibold))
         }
         .foregroundStyle(.white.opacity(0.45))
     }
@@ -309,8 +309,8 @@ private struct BasketContent: View {
                     }
                 }
             }
-            .padding(.vertical, 6)
-            .padding(.horizontal, 4)
+            .padding(.vertical, DroppyUI.Space.s)
+            .padding(.horizontal, DroppyUI.Space.xs)
         }
         .clipShape(well)
     }
@@ -326,7 +326,7 @@ private struct BasketContent: View {
     private var selectionActions: some View {
         HStack(spacing: 6) {
             Text(L10n.f(selectedItems.count == 1 ? "%lld selected" : "%lld selected", selectedItems.count))
-                .font(.system(size: 9, weight: .medium))
+                .font(DroppyUI.font(9, .medium))
                 .foregroundStyle(.white.opacity(0.55))
             Spacer()
             trayAction("checkmark.shield", checkingEvidence ? L10n.s("Checking…") : L10n.s("Check selected files")) { checkSelected() }
@@ -344,12 +344,12 @@ private struct BasketContent: View {
                 .keyboardShortcut("p", modifiers: [.command, .shift])
                 .disabled(actionBusy || selectionHasMissing)
             Button(L10n.s("Clear")) { selectedIDs.removeAll() }
-                .font(.system(size: 9, weight: .semibold))
+                .font(DroppyUI.font(9, .semibold))
                 .buttonStyle(DroppyPressStyle())
                 .keyboardShortcut(.escape, modifiers: [])
                 .disabled(actionBusy)
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, DroppyUI.Space.xs)
     }
 
     /// The explicit drag-safety path: platform drag cannot await, so the user
@@ -382,7 +382,7 @@ private struct BasketContent: View {
     private func trayAction(_ symbol: String, _ help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 10, weight: .semibold))
+                .font(DroppyUI.font(10, .semibold))
                 .frame(width: 22, height: 20)
                 .background(.white.opacity(0.1), in: Capsule())
         }
@@ -478,24 +478,24 @@ private struct BasketContent: View {
     private func folderHeader(_ folder: ShelfTrayStore.Folder, members: Int) -> some View {
         let pinned = store.pinnedFolders.contains(folder.path)
         return HStack(spacing: 5) {
-            Image(systemName: "folder.fill").font(.system(size: 10))
+            Image(systemName: "folder.fill").font(DroppyUI.font(10))
             Text(folder.name)
-                .font(.system(size: 10, weight: .semibold))
+                .font(DroppyUI.font(10, .semibold))
                 .lineLimit(1)
                 .truncationMode(.middle)
             Text(String(members))
-                .font(.system(size: 9))
+                .font(DroppyUI.font(9))
                 .foregroundStyle(.white.opacity(0.45))
             Spacer()
             if pinned {
                 Image(systemName: "pin.fill")
-                    .font(.system(size: 8))
+                    .font(DroppyUI.font(8))
                     .foregroundStyle(DroppyUI.amber)
             }
         }
         .foregroundStyle(.white.opacity(0.75))
-        .padding(.horizontal, 6)
-        .padding(.vertical, 4)
+        .padding(.horizontal, DroppyUI.Space.s)
+        .padding(.vertical, DroppyUI.Space.xs)
         .background(.white.opacity(folderDropTarget == folder.id ? 0.14 : 0.04),
                     in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .contentShape(Rectangle())

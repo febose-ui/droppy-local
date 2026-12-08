@@ -261,19 +261,19 @@ struct DropletStorePane: View {
                             model.storeFilter = .all
                         }
                     )
-                    .padding(.top, 14)
+                    .padding(.top, DroppyUI.Space.l)
                 } else {
                     LazyVStack(spacing: 0) {
                         ForEach(visible) { DropletRow(item: $0) { selectedDetail = $0 } }
                     }
-                    .padding(.top, 14)
+                    .padding(.top, DroppyUI.Space.l)
                 }
 
             }
             .frame(maxWidth: 903)
-            .padding(.top, 20)
-            .padding(.bottom, 24)
-            .padding(.horizontal, 24)
+            .padding(.top, DroppyUI.Space.xl)
+            .padding(.bottom, DroppyUI.Space.xxl)
+            .padding(.horizontal, DroppyUI.Space.xxl)
             .frame(maxWidth: .infinity)
         }
         .coordinateSpace(name: "store")
@@ -286,9 +286,9 @@ struct DropletStorePane: View {
     private var hero: some View {
         VStack(spacing: 0) {
             SettingsTile(route: .store, size: 64)
-            Text(L10n.s("Droplet Store")).font(.system(size: 24, weight: .bold)).padding(.top, 13)
+            Text(L10n.s("Droplet Store")).font(DroppyUI.font(24, .bold)).padding(.top, 13)
             Text(L10n.s("Pick the extras you want. Skip the rest."))
-                .font(.system(size: 13))
+                .font(DroppyUI.font(13))
                 .foregroundStyle(SettingsMetrics.secondary)
                 .padding(.top, 5)
             HStack(spacing: 0) {
@@ -297,12 +297,12 @@ struct DropletStorePane: View {
                         model.storeFilter = item
                     } label: {
                         HStack(spacing: 6) {
-                            Text(L10n.s(item.rawValue)).font(.system(size: 13, weight: .medium))
-                            Text("\(count(item))").font(.system(size: 13, weight: .medium))
+                            Text(L10n.s(item.rawValue)).font(DroppyUI.font(13, .medium))
+                            Text("\(count(item))").font(DroppyUI.font(13, .medium))
                                 .foregroundStyle(.white.opacity(0.8))
                         }
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, DroppyUI.Space.m)
                         .frame(height: 24)
                         .background(model.storeFilter == item ? Color(hex: "#1070FD") : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .contentShape(Rectangle())
@@ -395,52 +395,52 @@ private struct DropletRow: View {
                 SettingsTile(symbol: item.symbol, colors: item.colors, size: 32)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 7) {
-                        Text(item.name).font(.system(size: 13, weight: .semibold))
+                        Text(item.name).font(DroppyUI.font(13, .semibold))
                         if item.isNew {
                             Text(L10n.s("New"))
-                                .font(.system(size: 9, weight: .semibold))
+                                .font(DroppyUI.font(9, .semibold))
                                 .foregroundStyle(SettingsMetrics.secondary)
-                                .padding(.horizontal, 6)
+                                .padding(.horizontal, DroppyUI.Space.s)
                                 .frame(height: 15)
                                 .background(SettingsMetrics.chip, in: Capsule())
                         }
                     }
                     Text(item.blurb)
-                        .font(.system(size: 11))
+                        .font(DroppyUI.font(11))
                         .foregroundStyle(SettingsMetrics.secondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 12)
                 authorBadge
                 Image(systemName: item.kind.symbol)
-                    .font(.system(size: 10))
+                    .font(DroppyUI.font(10))
                     .foregroundStyle(SettingsMetrics.secondary)
                     .frame(width: 14)
                 HStack(spacing: 4) {
                     if let reason = notOfferedReason {
                         Text(reason)
-                            .font(.system(size: 11, weight: .medium))
+                            .font(DroppyUI.font(11, .medium))
                             .foregroundStyle(SettingsMetrics.tertiary)
                             .lineLimit(2)
                             .multilineTextAlignment(.trailing)
                             .frame(maxWidth: 220, alignment: .trailing)
                     } else {
                         Image(systemName: isInstalled ? "checkmark.circle.fill" : isDetail ? "info.circle" : "arrow.down.circle.fill")
-                            .font(.system(size: 11))
+                            .font(DroppyUI.font(11))
                             .foregroundStyle(isInstalled ? Color(hex: "#34C759") : Color(hex: "#F08A24"))
                         Text(actionLabel)
-                            .font(.system(size: 11, weight: .medium))
+                            .font(DroppyUI.font(11, .medium))
                             .foregroundStyle(SettingsMetrics.secondary)
                     }
                 }
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 8, weight: .bold))
+                    .font(DroppyUI.font(8, .bold))
                     .foregroundStyle(SettingsMetrics.tertiary)
                     .opacity(notOfferedReason != nil ? 0 : 1)
             }
             .opacity(notOfferedReason != nil ? 0.55 : 1)
-            .padding(.leading, 8)
-            .padding(.trailing, 8)
+            .padding(.leading, DroppyUI.Space.sm)
+            .padding(.trailing, DroppyUI.Space.sm)
             .frame(height: 48)
             .background(hovering ? Color.white.opacity(0.04) : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             .contentShape(Rectangle())
@@ -455,13 +455,13 @@ private struct DropletRow: View {
         switch item.author {
         case .droppy:
             Image(systemName: "drop.fill")
-                .font(.system(size: 8))
+                .font(DroppyUI.font(8))
                 .foregroundStyle(.white)
                 .frame(width: 15, height: 15)
                 .background(Color(hex: "#4A3FD8"), in: Circle())
         case .community(let letter):
             Text(letter)
-                .font(.system(size: 8, weight: .bold))
+                .font(DroppyUI.font(8, .bold))
                 .foregroundStyle(SettingsMetrics.secondary)
                 .frame(width: 15, height: 15)
                 .background(SettingsMetrics.chip, in: Circle())

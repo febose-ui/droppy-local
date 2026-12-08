@@ -64,20 +64,20 @@ struct ConverterPane: View {
                 }
             }
             SSection(title: L10n.s("Convert"), trailingSpace: 0) {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
                     .strokeBorder(.white.opacity(isTargeted ? 0.6 : 0.22), style: StrokeStyle(lineWidth: 1.5, dash: [7, 5]))
                     .frame(height: 120)
                     .overlay {
                         VStack(spacing: 6) {
-                            Image(systemName: "arrow.left.arrow.right").font(.system(size: 20))
-                            Text(L10n.s("Drop files here")).font(.system(size: 13, weight: .semibold))
-                            Text(L10n.s("The originals are left alone.")).font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                            Image(systemName: "arrow.left.arrow.right").font(DroppyUI.font(20))
+                            Text(L10n.s("Drop files here")).font(DroppyUI.font(13, .semibold))
+                            Text(L10n.s("The originals are left alone.")).font(DroppyUI.font(11)).foregroundStyle(SettingsMetrics.secondary)
                         }
                     }
                     .onDrop(of: [.fileURL], isTargeted: $isTargeted) { providers in
                         providers.loadFileURLs(convert)
                     }
-                    .padding(.bottom, 12)
+                    .padding(.bottom, DroppyUI.Space.ml)
                 SLooseButton(title: L10n.s("Choose files…"), action: choose)
             }
         }

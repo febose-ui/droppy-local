@@ -15,10 +15,10 @@ private struct VisibilityChecks: View {
         HStack(spacing: 18) {
             Toggle(L10n.s("Menu bar icon"), isOn: menuBarBinding)
                 .toggleStyle(.checkbox)
-                .font(.system(size: 13))
+                .font(DroppyUI.font(13))
             Toggle(L10n.s("Dock icon"), isOn: dockBinding)
                 .toggleStyle(.checkbox)
-                .font(.system(size: 13))
+                .font(DroppyUI.font(13))
         }
     }
 
@@ -68,7 +68,7 @@ struct GeneralPane: View {
                             }
                         } label: {
                             Text(StayAwakeDuration(minutes: store.stayAwakeDurationMinutes).title)
-                                .font(.system(size: 13))
+                                .font(DroppyUI.font(13))
                         }
                     }
                 }
@@ -114,10 +114,10 @@ struct GeneralPane: View {
                     SBlockRow(title: L10n.s("Quick Action tiles")) {
                         CloudBanner(width: SettingsMetrics.innerWidth, height: 120, seed: 5) { QuickTilesEditor() }
                         HStack(spacing: 6) {
-                            Image(systemName: "hand.tap.fill").font(.system(size: 11))
+                            Image(systemName: "hand.tap.fill").font(DroppyUI.font(11))
                             Text(L10n.s("Tap a tile to change or remove it, or + to add one. They appear while you drag files."))
                         }
-                        .font(.system(size: 11))
+                        .font(DroppyUI.font(11))
                         .foregroundStyle(SettingsMetrics.secondary)
                     }
                 }
@@ -134,7 +134,7 @@ struct GeneralPane: View {
                     }
                     SToggleRow(L10n.s("Tracked folders"), key: "general.trackedFolders", help: L10n.s("Add new files from chosen folders to Clips."))
                 }
-                if trackedFolders { SFolderList(key: SettingsKey.trackedFolderList).padding(.top, 10) }
+                if trackedFolders { SFolderList(key: SettingsKey.trackedFolderList).padding(.top, DroppyUI.Space.m) }
             }
         }
     }
@@ -158,7 +158,7 @@ struct GeneralPane: View {
             NotchMock(bottomRadius: 7)
                 .fill(.black)
                 .frame(width: 84, height: 23)
-                .overlay { Image(systemName: symbol).font(.system(size: 8)).foregroundStyle(.white) }
+                .overlay { Image(systemName: symbol).font(DroppyUI.font(8)).foregroundStyle(.white) }
             Spacer()
         }
     }
@@ -191,7 +191,7 @@ struct AppearancePane: View {
                             }
                             Spacer()
                         }
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, DroppyUI.Space.m)
                         .frame(height: 50)
                     }
                 }

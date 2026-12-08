@@ -87,12 +87,12 @@ struct SettingsRootView: View {
                             .frame(width: 44, height: 44)
                             .overlay {
                                 Image(systemName: "drop.fill")
-                                    .font(.system(size: 22))
+                                    .font(DroppyUI.font(22))
                                     .foregroundStyle(.white.opacity(0.85))
                             }
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(account.profile?.name ?? L10n.s("Droppy Local")).font(.system(size: 13, weight: .semibold))
-                            Text(account.profile == nil ? L10n.s("Create local account") : L10n.s("Local account")).font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                            Text(account.profile?.name ?? L10n.s("Droppy Local")).font(DroppyUI.font(13, .semibold))
+                            Text(account.profile == nil ? L10n.s("Create local account") : L10n.s("Local account")).font(DroppyUI.font(11)).foregroundStyle(SettingsMetrics.secondary)
                         }
                     }
                 }
@@ -132,7 +132,7 @@ struct SettingsRootView: View {
 
     private func row(_ route: SettingsRoute) -> some View {
         Label {
-            Text(route.localizedTitle).font(.system(size: 13, weight: .medium))
+            Text(route.localizedTitle).font(DroppyUI.font(13, .medium))
         } icon: {
             SettingsTile(route: route, size: 20)
         }
@@ -187,23 +187,23 @@ struct SettingsRootView: View {
 
     private var storeSearch: some View {
         HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(SettingsMetrics.secondary)
+            Image(systemName: "magnifyingglass").font(DroppyUI.font(12)).foregroundStyle(SettingsMetrics.secondary)
             TextField(L10n.s("Search droplets"), text: $model.storeQuery)
                 .textFieldStyle(.plain)
-                .font(.system(size: 13))
+                .font(DroppyUI.font(13))
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, DroppyUI.Space.sm)
         .frame(width: 310)
     }
 
     @ViewBuilder
     private var trailingToolbar: some View {
         switch model.route {
-        case .shelf: Toggle(L10n.s("Shelf"), isOn: $shelfEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
-        case .basket: Toggle(L10n.s("Basket"), isOn: $basketEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
+        case .shelf: Toggle(L10n.s("Shelf"), isOn: $shelfEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, DroppyUI.Space.s)
+        case .basket: Toggle(L10n.s("Basket"), isOn: $basketEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, DroppyUI.Space.s)
         case .clipboard:
             Toggle(L10n.s("Clipboard"), isOn: Binding(get: { !clipboard.isPaused }, set: { clipboard.isPaused = !$0 }))
-                .labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
+                .labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, DroppyUI.Space.s)
         case .lockScreen: EmptyView()
         case .shortcuts:
             Menu {
@@ -216,9 +216,9 @@ struct SettingsRootView: View {
         case .about:
             HStack(spacing: 5) {
                 Image(systemName: "checkmark.seal.fill").foregroundStyle(Color(hex: "#30D158"))
-                Text(version).font(.system(size: 13, weight: .semibold))
+                Text(version).font(DroppyUI.font(13, .semibold))
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, DroppyUI.Space.sm)
         default:
             EmptyView()
         }

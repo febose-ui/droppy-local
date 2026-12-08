@@ -26,8 +26,8 @@ struct SPage<Content: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) { content() }
                 .frame(width: SettingsMetrics.contentWidth)
-                .padding(.top, 20)
-                .padding(.bottom, 24)
+                .padding(.top, DroppyUI.Space.xl)
+                .padding(.bottom, DroppyUI.Space.xxl)
                 .frame(maxWidth: .infinity)
         }
     }
@@ -44,20 +44,20 @@ struct SPinnedPage<Banner: View, Content: View>: View {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 Section {
                     VStack(alignment: .leading, spacing: 0) { content() }
-                        .padding(.bottom, 24)
+                        .padding(.bottom, DroppyUI.Space.xxl)
                 } header: {
                     VStack(spacing: 9) {
                         banner()
                         Text(caption)
-                            .font(.system(size: 12, weight: .medium))
+                            .font(DroppyUI.font(12, .medium))
                             .foregroundStyle(SettingsMetrics.secondary)
                     }
-                    .padding(.bottom, 8)
+                    .padding(.bottom, DroppyUI.Space.sm)
                     .background(SettingsMetrics.background)
                 }
             }
             .frame(width: SettingsMetrics.contentWidth)
-            .padding(.top, 20)
+            .padding(.top, DroppyUI.Space.xl)
             .frame(maxWidth: .infinity)
         }
     }
@@ -72,13 +72,13 @@ struct SHero: View {
         VStack(spacing: 0) {
             SettingsTile(route: route, size: 64)
             Text(route.localizedTitle)
-                .font(.system(size: 24, weight: .bold))
+                .font(DroppyUI.font(24, .bold))
                 .padding(.top, 13)
             HStack(spacing: 5) {
                 Text(subtitle)
                 if let help { SInfo(help: help) }
             }
-            .font(.system(size: 13))
+            .font(DroppyUI.font(13))
             .foregroundStyle(SettingsMetrics.secondary)
             .padding(.top, 5)
         }
@@ -99,14 +99,14 @@ struct SSection<Content: View>: View {
         VStack(alignment: .leading, spacing: 11) {
             if let title {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 13, weight: .bold))
+                    Text(title).font(DroppyUI.font(13, .bold))
                     if let subtitle {
                         Text(subtitle)
-                            .font(.system(size: 13))
+                            .font(DroppyUI.font(13))
                             .foregroundStyle(SettingsMetrics.secondary)
                     }
                 }
-                .padding(.leading, 10)
+                .padding(.leading, DroppyUI.Space.m)
             }
             content()
         }
@@ -137,19 +137,19 @@ struct SComingLaterNotice: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "clock.arrow.circlepath")
-                .font(.system(size: 15))
+                .font(DroppyUI.font(15))
                 .foregroundStyle(Color(hex: "#F0B249"))
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 3) {
                 Text(L10n.s(notice.title))
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DroppyUI.font(13, .semibold))
                 Text(L10n.s(notice.detail))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.font(11))
                     .foregroundStyle(SettingsMetrics.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(12)
+        .padding(DroppyUI.Space.ml)
         .background(SettingsMetrics.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(L10n.f("%@. %@", notice.title, notice.detail))
@@ -168,25 +168,25 @@ struct SettingsEmptyResults: View {
     var body: some View {
         VStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 18, weight: .medium))
+                .font(DroppyUI.font(18, .medium))
                 .foregroundStyle(SettingsMetrics.tertiary)
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
+                .font(DroppyUI.font(13, .semibold))
             Text(subtitle)
-                .font(.system(size: 11))
+                .font(DroppyUI.font(11))
                 .foregroundStyle(SettingsMetrics.secondary)
                 .multilineTextAlignment(.center)
             Button(actionTitle, action: action)
                 .buttonStyle(.plain)
-                .font(.system(size: 11, weight: .semibold))
+                .font(DroppyUI.font(11, .semibold))
                 .foregroundStyle(Color(hex: "#5B8DF6"))
-                .padding(.horizontal, 12)
+                .padding(.horizontal, DroppyUI.Space.ml)
                 .frame(height: 24)
                 .background(Color(hex: "#5B8DF6").opacity(0.14), in: Capsule())
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 28)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, DroppyUI.Space.xl)
         .background(SettingsMetrics.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
@@ -198,7 +198,7 @@ struct SInfo: View {
 
     var body: some View {
         Image(systemName: "info.circle.fill")
-            .font(.system(size: 11))
+            .font(DroppyUI.font(11))
             .foregroundStyle(SettingsMetrics.tertiary)
             .help(help)
             .accessibilityLabel(L10n.s("More information"))
@@ -208,7 +208,7 @@ struct SInfo: View {
 
 struct SRowSeparator: View {
     var body: some View {
-        Rectangle().fill(SettingsMetrics.separator).frame(height: 1).padding(.horizontal, 10)
+        Rectangle().fill(SettingsMetrics.separator).frame(height: 1).padding(.horizontal, DroppyUI.Space.m)
     }
 }
 
@@ -229,24 +229,24 @@ struct SRow<Trailing: View>: View {
                     HStack(spacing: 7) {
                         if let symbol {
                             Image(systemName: symbol)
-                                .font(.system(size: 12))
+                                .font(DroppyUI.font(12))
                                 .foregroundStyle(SettingsMetrics.secondary)
                                 .frame(width: 15)
                         }
                         if let tile { tile }
-                        Text(title).font(.system(size: 13))
+                        Text(title).font(DroppyUI.font(13))
                         if let help { SInfo(help: help) }
                     }
                     if let subtitle {
                         Text(subtitle)
-                            .font(.system(size: 11))
+                            .font(DroppyUI.font(11))
                             .foregroundStyle(SettingsMetrics.secondary)
                     }
                 }
                 Spacer(minLength: 8)
                 trailing()
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, DroppyUI.Space.m)
             .frame(height: height ?? (subtitle == nil ? 36 : 52))
         }
     }
@@ -298,7 +298,7 @@ struct SCheck: View {
     var body: some View {
         Toggle(title, isOn: $isOn)
             .toggleStyle(.checkbox)
-            .font(.system(size: 13))
+            .font(DroppyUI.font(13))
     }
 }
 
@@ -322,12 +322,12 @@ struct SMenu: View {
             HStack(spacing: 8) {
                 HStack(spacing: 4) {
                     if let symbol = symbols[selection] {
-                        Image(systemName: symbol).font(.system(size: 11))
+                        Image(systemName: symbol).font(DroppyUI.font(11))
                     }
-                    Text(L10n.s(selection)).font(.system(size: 13))
+                    Text(L10n.s(selection)).font(DroppyUI.font(13))
                 }
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 8, weight: .bold))
+                    .font(DroppyUI.font(8, .bold))
                     .foregroundStyle(.white.opacity(0.85))
                     .frame(width: 18, height: 18)
                     .background(SettingsMetrics.chip, in: Circle())
@@ -361,7 +361,7 @@ struct SFlatButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13, weight: prominent ? .semibold : .regular))
+            .font(DroppyUI.font(13, prominent ? .semibold : .regular))
             .foregroundStyle(.white)
             .padding(.horizontal, prominent ? 14 : 12)
             .frame(height: prominent ? 26 : 25)
@@ -401,7 +401,7 @@ struct SSetUp: View {
             HStack(spacing: 7) {
                 Text(label)
                 if chevron {
-                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
+                    Image(systemName: "chevron.right").font(DroppyUI.font(9, .bold))
                 }
             }
         }
@@ -603,14 +603,14 @@ struct SSliderRow: View {
 
                 if chip {
                     Text(value(current))
-                        .font(.system(size: 13))
+                        .font(DroppyUI.font(13))
                         .fixedSize()
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, DroppyUI.Space.m)
                         .frame(height: 26)
                         .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 } else {
                     Text(value(current))
-                        .font(.system(size: 13))
+                        .font(DroppyUI.font(13))
                         .fixedSize()
                         .foregroundStyle(SettingsMetrics.secondary)
                 }
@@ -639,7 +639,7 @@ struct SSpeedRow: View {
                         speed = index
                     } label: {
                         Image(systemName: symbols[index])
-                            .font(.system(size: 12))
+                            .font(DroppyUI.font(12))
                             .frame(width: 30, height: 22)
                             .foregroundStyle(.white)
                             .background(speed == index ? Color(hex: "#0A6CE8") : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
@@ -679,16 +679,16 @@ struct SLinkRow: View {
                 HStack(spacing: 12) {
                     if let iconRoute { SettingsTile(route: iconRoute, size: 28) }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(title).font(.system(size: 13, weight: iconRoute == nil ? .regular : .medium))
-                        Text(subtitle).font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                        Text(title).font(DroppyUI.font(13, iconRoute == nil ? .regular : .medium))
+                        Text(subtitle).font(DroppyUI.font(11)).foregroundStyle(SettingsMetrics.secondary)
                     }
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(DroppyUI.font(10, .semibold))
                         .foregroundStyle(SettingsMetrics.tertiary)
-                        .padding(.trailing, 2)
+                        .padding(.trailing, DroppyUI.Space.xxs)
                 }
-                .padding(.horizontal, 10)
+                .padding(.horizontal, DroppyUI.Space.m)
                 .frame(height: 51)
                 .contentShape(Rectangle())
             }
@@ -725,10 +725,10 @@ struct SThumbRow: View {
             SRowSeparator()
             HStack(alignment: .top) {
                 HStack(spacing: 7) {
-                    Text(title).font(.system(size: 13))
+                    Text(title).font(DroppyUI.font(13))
                     if let help { SInfo(help: help) }
                 }
-                .padding(.top, 10)
+                .padding(.top, DroppyUI.Space.m)
                 Spacer()
                 HStack(spacing: 11) {
                     ForEach(Array(choices.enumerated()), id: \.element.id) { index, choice in
@@ -737,13 +737,13 @@ struct SThumbRow: View {
                         } label: {
                             VStack(spacing: 5) {
                                 CloudBanner(width: thumbWidth, height: thumbHeight, seed: 11 + index, radius: 8) { choice.notch }
-                                    .padding(2)
+                                    .padding(DroppyUI.Space.xxs)
                                     .overlay {
-                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
                                             .strokeBorder(selection == choice.id ? Color(hex: "#0A84FF") : .clear, lineWidth: 2.5)
                                     }
                                 Text(L10n.s(choice.id))
-                                    .font(.system(size: 11, weight: selection == choice.id ? .semibold : .regular))
+                                    .font(DroppyUI.font(11, selection == choice.id ? .semibold : .regular))
                                     .foregroundStyle(selection == choice.id ? .white : SettingsMetrics.secondary)
                             }
                         }
@@ -753,7 +753,7 @@ struct SThumbRow: View {
                 }
                 .padding(.vertical, 9)
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, DroppyUI.Space.m)
         }
     }
 }
@@ -769,14 +769,14 @@ struct SBlockRow<Content: View>: View {
             SRowSeparator()
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 7) {
-                    Text(title).font(.system(size: 13))
+                    Text(title).font(DroppyUI.font(13))
                     if let help { SInfo(help: help) }
                 }
                 content()
             }
-            .padding(.horizontal, 10)
-            .padding(.top, 10)
-            .padding(.bottom, 10)
+            .padding(.horizontal, DroppyUI.Space.m)
+            .padding(.top, DroppyUI.Space.m)
+            .padding(.bottom, DroppyUI.Space.m)
         }
     }
 }
@@ -787,8 +787,8 @@ struct SToast: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 12, weight: .medium))
-            .padding(.horizontal, 14)
+            .font(DroppyUI.font(12, .medium))
+            .padding(.horizontal, DroppyUI.Space.l)
             .frame(height: 30)
             // Reduce Transparency: a solid chip instead of the frosted material.
             .background {

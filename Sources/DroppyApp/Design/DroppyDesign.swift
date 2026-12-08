@@ -76,16 +76,26 @@ enum DroppyUI {
         static let title: CGFloat = 15
     }
 
-    static func font(_ size: CGFloat, _ weight: Font.Weight = .regular, rounded: Bool = false) -> Font {
-        let snapped: CGFloat
+    static func snappedTextSize(_ size: CGFloat) -> CGFloat {
         switch size {
-        case ..<9: snapped = TextSize.caption
-        case ..<10.75: snapped = size <= 9.5 ? TextSize.caption : TextSize.body
-        case ..<12: snapped = TextSize.body
-        case ..<13.5: snapped = TextSize.emphasis
-        default: return display(max(size, TextSize.title), weight)
+        case ..<9: TextSize.caption
+        case ..<10.75: size <= 9.5 ? TextSize.caption : TextSize.body
+        case ..<12: TextSize.body
+        case ..<13.5: TextSize.emphasis
+        default: max(size, TextSize.title)
         }
+    }
+
+    static func font(_ size: CGFloat, _ weight: Font.Weight = .regular, rounded: Bool = false) -> Font {
+        let snapped = snappedTextSize(size)
+        guard size < 13.5 else { return display(snapped, weight) }
         return DroppyFonts.font(.inter, size: snapped, weight: weight)
+    }
+
+    /// Monospaced values still follow the same size floor and scale; only the
+    /// design differs, because Inter has no monospaced interface cut.
+    static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .system(size: snappedTextSize(size), weight: weight, design: .monospaced)
     }
 
     /// Titles: Inter Tight, like `.section-heading` on the site.

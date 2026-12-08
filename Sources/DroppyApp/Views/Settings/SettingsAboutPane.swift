@@ -24,12 +24,12 @@ struct AboutPane: View {
                                 SettingsTile(route: .store, size: 32)
                             }
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(AppIdentity.displayName).font(.system(size: 13, weight: .semibold))
-                                Text(L10n.f("Version %@", version)).font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                                Text(AppIdentity.displayName).font(DroppyUI.font(13, .semibold))
+                                Text(L10n.f("Version %@", version)).font(DroppyUI.font(11)).foregroundStyle(SettingsMetrics.secondary)
                             }
                             Spacer()
                         }
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, DroppyUI.Space.m)
                         .frame(height: 50)
                     }
                     value("App updates", "Manual", help: L10n.s("Install a new local build to update this app."))
@@ -60,11 +60,11 @@ struct AboutPane: View {
             SCard {
                 SButtonRow(title: L10n.s("Introduction"), help: L10n.s("Play the opening of the island again."), button: L10n.s("Replay"), action: onReplayIntro)
             }
-            .padding(.bottom, 12)
+            .padding(.bottom, DroppyUI.Space.ml)
             Text(L10n.s("A personal build of Droppy."))
-                .font(.system(size: 11))
+                .font(DroppyUI.font(11))
                 .foregroundStyle(SettingsMetrics.secondary)
-                .padding(.leading, 10)
+                .padding(.leading, DroppyUI.Space.m)
         }
         .confirmationDialog(L10n.s("Reset the preferences in this window?"), isPresented: $confirmReset) {
             Button(L10n.s("Reset"), role: .destructive) {
@@ -78,7 +78,7 @@ struct AboutPane: View {
 
     private func value(_ title: String, _ detail: String, help: String) -> some View {
         SRow(title: L10n.s(title), help: L10n.s(help)) {
-            Text(L10n.s(detail)).font(.system(size: 13)).foregroundStyle(SettingsMetrics.secondary)
+            Text(L10n.s(detail)).font(DroppyUI.font(13)).foregroundStyle(SettingsMetrics.secondary)
         }
     }
 

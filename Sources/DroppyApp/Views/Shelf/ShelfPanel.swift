@@ -340,7 +340,7 @@ struct ShelfPanel: View {
         Button(action: action) {
             VStack(spacing: 2) {
                 Image(systemName: symbol)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DroppyUI.font(12, .semibold))
                     .frame(height: 14)
                     .overlay(alignment: .topTrailing) {
                         if badge {
@@ -349,12 +349,12 @@ struct ShelfPanel: View {
                     }
                     .foregroundStyle(isActive ? tint : .white.opacity(0.62))
                 Text(caption)
-                    .font(.system(size: 9.5, weight: .medium))
+                    .font(DroppyUI.font(9.5, .medium))
                     .lineLimit(1)
                     .fixedSize()
                     .foregroundStyle(isActive ? .white : .white.opacity(0.6))
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, DroppyUI.Space.xs)
             .frame(minWidth: 34, maxWidth: spread ? .infinity : nil)
             .frame(height: ShelfMetrics.pagerHeight - 6)
             .background {

@@ -19,14 +19,14 @@ struct IntegrationsPane: View {
                     if enabled && server.isRunning {
                         SRow(title: L10n.s("Address"), subtitle: L10n.s("Loopback only")) {
                             Text(server.port.map { "127.0.0.1:\($0)" } ?? L10n.s("Not listening"))
-                                .font(.system(size: 11, design: .monospaced))
+                                .font(DroppyUI.mono(11))
                                 .foregroundStyle(SettingsMetrics.secondary)
                                 .textSelection(.enabled)
                         }
                         SRow(title: L10n.s("Session token"), subtitle: L10n.s("New on every launch · never saved")) {
                             HStack(spacing: 8) {
                                 Text(server.token ?? "—")
-                                    .font(.system(size: 10, design: .monospaced))
+                                    .font(DroppyUI.mono(10))
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                                     .foregroundStyle(SettingsMetrics.secondary)
@@ -38,7 +38,7 @@ struct IntegrationsPane: View {
                                     }
                                 } label: {
                                     Image(systemName: "doc.on.doc")
-                                        .font(.system(size: 11))
+                                        .font(DroppyUI.font(11))
                                 }
                                 .buttonStyle(.plain)
                                 .help(L10n.s("Copy session token"))
@@ -48,10 +48,10 @@ struct IntegrationsPane: View {
                     }
                 }
                 Text(L10n.s("The server binds only to 127.0.0.1 and accepts a request only with this token. Every tool that changes something — adding basket files, copying a clip or starting a timer — waits for your approval in a small floating panel on screen. Reads need no approval. The token stays in memory and is never logged."))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.font(11))
                     .foregroundStyle(SettingsMetrics.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, DroppyUI.Space.m)
             }
 
             SSection(title: L10n.s("Other integrations"), subtitle: L10n.s("Always available, no account needed")) {
@@ -66,9 +66,9 @@ struct IntegrationsPane: View {
                         { EmptyView() }
                 }
                 Text(L10n.s("Nothing here signs in to a service or sends data off this Mac."))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.font(11))
                     .foregroundStyle(SettingsMetrics.secondary)
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, DroppyUI.Space.m)
             }
         }
         .onAppear {
@@ -87,15 +87,15 @@ struct IntegrationsPane: View {
     private var header: some View {
         VStack(spacing: 0) {
             Image(systemName: "network")
-                .font(.system(size: 28, weight: .semibold))
+                .font(DroppyUI.font(28, .semibold))
                 .foregroundStyle(DroppyUI.accent)
                 .frame(width: 64, height: 64)
                 .background(SettingsMetrics.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             Text(L10n.s("Integrations"))
-                .font(.system(size: 24, weight: .bold))
+                .font(DroppyUI.font(24, .bold))
                 .padding(.top, 13)
             Text(L10n.s("Local ways into your notch"))
-                .font(.system(size: 13))
+                .font(DroppyUI.font(13))
                 .foregroundStyle(SettingsMetrics.secondary)
                 .padding(.top, 5)
         }

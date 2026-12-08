@@ -145,13 +145,13 @@ struct QuickActionsBarPresentation: View {
         }
         .padding(QuickActionTileMetrics.chromePadding)
         .frame(width: QuickActionTileMetrics.width(tileCount: tiles.count))
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .background(chromeFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
+        .background(chromeFill, in: RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous)
                 .strokeBorder(chromeStroke, lineWidth: 1)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
     }
 
     private var chromeFill: Color {
@@ -211,7 +211,7 @@ struct QuickActionTileVisual: View {
 
     var body: some View {
         Image(systemName: action.symbol)
-            .font(.system(size: 13, weight: feedback == .highlighted ? .bold : .semibold))
+            .font(DroppyUI.font(13, feedback == .highlighted ? .bold : .semibold))
             .foregroundStyle(iconColor.opacity(iconOpacity))
             .frame(width: QuickActionTileMetrics.size.width, height: QuickActionTileMetrics.size.height)
             .background(Color.primary.opacity(fillOpacity), in: Capsule())
@@ -228,13 +228,13 @@ struct QuickActionTileVisual: View {
                     Capsule()
                         .fill(Color.primary.opacity(0.9))
                         .frame(width: 16, height: 2.5)
-                        .padding(.bottom, 4)
+                        .padding(.bottom, DroppyUI.Space.xs)
                 }
             }
             .overlay(alignment: .topTrailing) {
                 if feedback == .unavailable {
                     Image(systemName: "slash.circle.fill")
-                        .font(.system(size: 8, weight: .bold))
+                        .font(DroppyUI.font(8, .bold))
                         .foregroundStyle(Color.primary.opacity(0.72))
                         .padding(3)
                 }
@@ -361,7 +361,7 @@ struct QuickTilesEditor: View {
                 .help(L10n.s("Add a tile"))
             }
         }
-        .padding(.horizontal, 2)
+        .padding(.horizontal, DroppyUI.Space.xxs)
         .background(.white.opacity(0.14), in: Capsule())
         .overlay { Capsule().strokeBorder(.white.opacity(0.28), lineWidth: 1) }
         .clipShape(Capsule())
@@ -369,7 +369,7 @@ struct QuickTilesEditor: View {
 
     private func icon(_ symbol: String, opacity: Double) -> some View {
         Image(systemName: symbol)
-            .font(.system(size: 17, weight: .semibold))
+            .font(DroppyUI.font(17, .semibold))
             .foregroundStyle(.white.opacity(opacity))
             .frame(width: 60, height: 50)
             .contentShape(Rectangle())
