@@ -91,7 +91,8 @@ enum DropletsParityB {
     ]
 
     @MainActor static func startAll() {
-        if BatteriesDroplet.isEnabled { BatteriesDroplet.shared.start() }
+        // Batteries only exists on its settings pane; its 20-second refresh is
+        // armed by the pane's visibility below, not for the whole app lifetime.
         if TeleprompterDroplet.isEnabled { TeleprompterDroplet.shared.start() }
         if TextCaptureDroplet.isEnabled { TextCaptureDroplet.shared.start() }
         if ObsidianDroplet.isEnabled { ObsidianDroplet.shared.start() }
@@ -175,6 +176,7 @@ final class BatteriesDroplet: ObservableObject {
     private(set) var hasScheduledTimer = false
     private var timer: Timer?
     private var refreshTask: Task<Void, Never>?
+    private var uiVisible = false
     let defaults: UserDefaults
 
     init(defaults: UserDefaults = .droppy) { self.defaults = defaults }
@@ -183,10 +185,16 @@ final class BatteriesDroplet: ObservableObject {
     /// This instance's own switch — the shared service reads `.droppy`.
     var isEnabledHere: Bool { defaults.object(forKey: Self.enabledKey) as? Bool ?? false }
 
-    /// The lead calls this when the droplet is installed. It never runs while
-    /// the droplet is off, so no power-source or registry read happens by default.
+    /// The pane owns the poll. It never runs while the droplet is off, and an
+    /// enabled droplet no longer keeps sampling after its UI disappears.
+    func setUIVisible(_ visible: Bool) {
+        uiVisible = visible
+        if visible { start() } else { stop() }
+    }
+
     func start() {
         stop()
+        uiVisible = true
         guard isEnabledHere else { return }
         let fresh = Timer(timeInterval: 20, repeats: true) { [weak self] _ in
             onMain { self?.refresh() }
@@ -198,6 +206,7 @@ final class BatteriesDroplet: ObservableObject {
     }
 
     func stop() {
+        uiVisible = false
         timer?.invalidate()
         timer = nil
         hasScheduledTimer = false
@@ -207,6 +216,7 @@ final class BatteriesDroplet: ObservableObject {
     }
 
     func settingsChanged() {
+        guard uiVisible else { return }
         if isEnabledHere { start() } else { stop() }
     }
 

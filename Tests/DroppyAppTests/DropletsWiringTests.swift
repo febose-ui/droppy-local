@@ -215,9 +215,13 @@ final class DropletsWiringTests: XCTestCase {
         XCTAssertTrue(service.hasScheduledTimer)
         service.stop()
         XCTAssertFalse(service.hasScheduledTimer)
-        service.settingsChanged()
-        XCTAssertTrue(service.hasScheduledTimer)
         service.stop()
+        service.settingsChanged()
+        XCTAssertFalse(service.hasScheduledTimer, "settings changes must not restart a hidden pane")
+        service.setUIVisible(true)
+        XCTAssertTrue(service.hasScheduledTimer)
+        service.setUIVisible(false)
+        XCTAssertFalse(service.hasScheduledTimer)
     }
 
     // MARK: - Surface copy

@@ -64,6 +64,7 @@ final class TeleprompterDroplet: ObservableObject {
 
     private var timer: Timer?
     private var lastTick: Date?
+    private var uiVisible = false
 
     static var isEnabled: Bool { SettingsKey.bool(enabledKey, default: false) }
 
@@ -122,6 +123,28 @@ final class TeleprompterDroplet: ObservableObject {
         }
         guard !isPlaying else { return }
         isPlaying = true
+        armTickerIfVisible()
+    }
+
+    func pause() {
+        isPlaying = false
+        disarmTicker()
+    }
+
+    /// The script can only be read while its pane is visible. Hiding the pane
+    /// suspends the 30 fps ticker without cancelling the owner's playing state;
+    /// returning re-arms it from the current offset.
+    func setUIVisible(_ visible: Bool) {
+        uiVisible = visible
+        if visible {
+            armTickerIfVisible()
+        } else {
+            disarmTicker()
+        }
+    }
+
+    private func armTickerIfVisible() {
+        guard uiVisible, isPlaying, timer == nil else { return }
         lastTick = Date()
         let ticker = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
             onMain { self?.advance(from: Date()) }
@@ -130,8 +153,7 @@ final class TeleprompterDroplet: ObservableObject {
         timer = ticker
     }
 
-    func pause() {
-        isPlaying = false
+    private func disarmTicker() {
         timer?.invalidate()
         timer = nil
         lastTick = nil

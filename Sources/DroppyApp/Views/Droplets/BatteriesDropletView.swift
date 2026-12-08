@@ -46,9 +46,8 @@ struct BatteriesDropletView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onAppear {
-            if BatteriesDroplet.isEnabled { service.start() }
-        }
+        .onAppear { service.setUIVisible(true) }
+        .onDisappear { service.setUIVisible(false) }
     }
 }
 

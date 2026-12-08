@@ -543,12 +543,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         scheduleDisplaySync()
     }
 
-    /// Rebuild the repeating timer only when its cadence changes. The 5 s
-    /// cadence catches a display arriving just after launch; after a stable
-    /// minute a 30 s cadence is enough recovery for the rare missed hotplug
-    /// notification without keeping the idle app on a permanent fast timer.
+    /// macOS already posts `didChangeScreenParametersNotification`; the timer
+    /// is only a bounded recovery pass for displays still settling after launch
+    /// or a rebuild. Once the layout has stayed stable for a minute it stops,
+    /// leaving no permanent display polling timer in the idle app.
     private func scheduleDisplaySync() {
-        let interval = DisplaySyncSchedule.interval(stableChecks: displaySyncStableChecks)
+        guard let interval = DisplaySyncSchedule.interval(stableChecks: displaySyncStableChecks) else {
+            displaySyncTimer?.invalidate()
+            displaySyncTimer = nil
+            return
+        }
         if let displaySyncTimer, abs(displaySyncTimer.timeInterval - interval) < 0.01 { return }
         displaySyncTimer?.invalidate()
         let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
@@ -642,6 +646,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panelChoice = IslandDisplays.choice
 
     @objc private func screensChanged() {
+        displaySyncStableChecks = 0
+        scheduleDisplaySync()
         syncDisplays()
     }
 
@@ -1020,9 +1026,10 @@ enum OpenLatencyProbe {
 /// One display as the islands see it; a change in either value needs a rebuild.
 enum DisplaySyncSchedule {
     /// Twelve 5-second checks cover the first unstable minute after launch or
-    /// a layout rebuild; afterwards one check every 30 seconds is enough.
-    static func interval(stableChecks: Int) -> TimeInterval {
-        stableChecks >= 12 ? 30 : 5
+    /// a layout rebuild. Afterwards screen-parameter notifications carry the
+    /// changes, so the fallback timer stops instead of polling forever.
+    static func interval(stableChecks: Int) -> TimeInterval? {
+        stableChecks >= 12 ? nil : 5
     }
 
     static func tolerance(forInterval interval: TimeInterval) -> TimeInterval {

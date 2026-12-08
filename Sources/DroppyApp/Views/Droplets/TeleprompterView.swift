@@ -60,7 +60,11 @@ struct TeleprompterView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onAppear { service.settingsChanged() }
+        .onAppear {
+            service.settingsChanged()
+            service.setUIVisible(true)
+        }
+        .onDisappear { service.setUIVisible(false) }
     }
 
     private var speedRow: some View {
