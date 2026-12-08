@@ -143,7 +143,7 @@ final class AgentHub: ObservableObject {
             isListening = true
             return true
         } catch {
-            NSLog("Droppy: agent socket not started at \(path): \(error)")
+            DroppyLog.redactedError(DroppyLog.agents, "Agent socket not started at \(path): \(error.localizedDescription)")
             return false
         }
     }
