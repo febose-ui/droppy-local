@@ -6013,23 +6013,6 @@
         }
       }
     },
-    "Battery and connection icons in one row.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Battery and connection icons in one row."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ícones de bateria e ligação numa linha."
-          }
-        }
-      }
-    },
     "Battery below %lld%%": {
       "extractionState": "manual",
       "localizations": {
@@ -6347,23 +6330,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Brilho"
-          }
-        }
-      }
-    },
-    "Brightness slider": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Brightness slider"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slider de brilho"
           }
         }
       }
@@ -10634,40 +10600,6 @@
         }
       }
     },
-    "Darker high alert background": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Darker high alert background"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fundo de alerta máximo mais escuro"
-          }
-        }
-      }
-    },
-    "Darker timer background": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Darker timer background"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fundo de temporizador mais escuro"
-          }
-        }
-      }
-    },
     "Decimal point": {
       "extractionState": "manual",
       "localizations": {
@@ -12468,23 +12400,6 @@
         }
       }
     },
-    "Edit widgets": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit widgets"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Editar widgets"
-          }
-        }
-      }
-    },
     "Edited %@": {
       "extractionState": "manual",
       "localizations": {
@@ -12902,22 +12817,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Todos os ecrãs"
-          }
-        }
-      }
-    },
-    "Everything below is disabled because this build does not draw on the secure lock screen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Everything below is disabled because this build does not draw on the secure lock screen."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tudo abaixo está desativado porque esta versão não desenha no ecrã bloqueado seguro."
           }
         }
       }
@@ -14119,23 +14018,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recibo completo"
-          }
-        }
-      }
-    },
-    "Fullscreen animated artwork": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fullscreen animated artwork"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Capa animada em ecrã completo"
           }
         }
       }
@@ -16266,23 +16148,6 @@
         }
       }
     },
-    "Keep screen awake": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keep screen awake"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manter o ecrã ativo"
-          }
-        }
-      }
-    },
     "Keep several baskets at once.": {
       "extractionState": "manual",
       "localizations": {
@@ -16329,23 +16194,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Manter o notch fora do Mission Control."
-          }
-        }
-      }
-    },
-    "Keep visible during screensaver": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keep visible during screensaver"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manter visível durante a proteção de ecrã"
           }
         }
       }
@@ -20367,23 +20215,6 @@
         }
       }
     },
-    "No timer service in this build": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No timer service in this build"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sem serviço de temporizadores nesta versão"
-          }
-        }
-      }
-    },
     "No unattempted files remain. Check the destination folder for any unconfirmed files and restage manually if needed.": {
       "localizations": {
         "en": {
@@ -22487,23 +22318,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir o recibo com a linha deste ficheiro em foco"
-          }
-        }
-      }
-    },
-    "Open the shelf at a chosen widget.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open the shelf at a chosen widget."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abrir a prateleira num widget à escolha."
           }
         }
       }
@@ -36246,23 +36060,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Volume e saída"
-          }
-        }
-      }
-    },
-    "Volume slider": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Volume slider"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slider de volume"
           }
         }
       }

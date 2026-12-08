@@ -109,6 +109,29 @@ final class LocalizationTests: XCTestCase {
         }
     }
 
+    /// Keys for controls removed from the build must leave the catalogue too;
+    /// otherwise a future literal scanner sees translations for copy nobody can
+    /// read and assumes the feature is still wired.
+    func testRemovedFeatureKeysDoNotRemainInCatalog() throws {
+        let catalog = try loadCatalog()
+        for key in [
+            "Battery and connection icons in one row.",
+            "Brightness slider",
+            "Darker high alert background",
+            "Darker timer background",
+            "Everything below is disabled because this build does not draw on the secure lock screen.",
+            "Fullscreen animated artwork",
+            "Keep screen awake",
+            "Keep visible during screensaver",
+            "Volume slider",
+            "No timer service in this build",
+            "Edit widgets",
+            "Open the shelf at a chosen widget.",
+        ] {
+            XCTAssertNil(catalog.strings[key], "removed feature key still in catalogue: \(key)")
+        }
+    }
+
     func testEnglishLocaleFastPathCoversRegionalEnglish() {
         XCTAssertTrue(L10n.isEnglishLocale("en"))
         XCTAssertTrue(L10n.isEnglishLocale("en-US"))
