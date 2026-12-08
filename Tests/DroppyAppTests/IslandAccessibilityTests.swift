@@ -5,6 +5,23 @@ import XCTest
 /// These labels are what VoiceOver says instead, so the action and the state
 /// must both survive.
 final class IslandAccessibilityTests: XCTestCase {
+    func testDesignTokenTextContrastMeetsWCAGAA() {
+        let islandTertiary = WCAGContrast.compositedWhite(alpha: DroppyUI.textTertiaryOpacity, over: DroppyUI.windowRGB)
+        XCTAssertGreaterThanOrEqual(WCAGContrast.ratio(foreground: islandTertiary, background: DroppyUI.windowRGB), 4.5)
+        let islandSecondary = WCAGContrast.compositedWhite(alpha: DroppyUI.textSecondaryOpacity, over: DroppyUI.windowRGB)
+        XCTAssertGreaterThanOrEqual(WCAGContrast.ratio(foreground: islandSecondary, background: DroppyUI.windowRGB), 4.5)
+
+        let settingsTertiary = WCAGContrast.compositedWhite(alpha: SettingsMetrics.tertiaryOpacity, over: SettingsMetrics.backgroundRGB)
+        XCTAssertGreaterThanOrEqual(WCAGContrast.ratio(foreground: settingsTertiary, background: SettingsMetrics.backgroundRGB), 4.5)
+        let settingsSecondary = WCAGContrast.compositedWhite(alpha: SettingsMetrics.secondaryOpacity, over: SettingsMetrics.backgroundRGB)
+        XCTAssertGreaterThanOrEqual(WCAGContrast.ratio(foreground: settingsSecondary, background: SettingsMetrics.backgroundRGB), 4.5)
+
+        let lightTertiary = WCAGContrast.compositedBlack(alpha: ShortcutSettingsPalette.lightTertiaryOpacity, over: 0xFFFFFF)
+        XCTAssertGreaterThanOrEqual(WCAGContrast.ratio(foreground: lightTertiary, background: 0xFFFFFF), 4.5)
+        let lightSecondary = WCAGContrast.compositedBlack(alpha: ShortcutSettingsPalette.lightSecondaryOpacity, over: 0xFFFFFF)
+        XCTAssertGreaterThanOrEqual(WCAGContrast.ratio(foreground: lightSecondary, background: 0xFFFFFF), 4.5)
+    }
+
     func testDoneAndStarLabelsNameTheSubjectAndState() {
         XCTAssertEqual(
             IslandAccessibility.doneToggle(isDone: false, subject: "Essay plan"),
