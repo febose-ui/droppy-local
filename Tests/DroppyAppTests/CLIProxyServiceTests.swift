@@ -6,6 +6,10 @@ final class CLIProxyServiceTests: XCTestCase {
     func testSettingsRouteDeepLinkParsing() {
         XCTAssertEqual(DroppyURLRouter.parse("droppy-local://open/settings"), .success(.openSettings))
         XCTAssertEqual(
+            DroppyURLRouter.parse("droppy-local://open/page?tab=usage"),
+            .success(.openPage(tab: "usage"))
+        )
+        XCTAssertEqual(
             DroppyURLRouter.parse("droppy-local://open/settings?route=usage"),
             .success(.openSettingsRoute(.usage))
         )
@@ -228,6 +232,13 @@ final class CLIProxyServiceTests: XCTestCase {
         host.frame = NSRect(x: 0, y: 0, width: SettingsMetrics.contentWidth, height: 900)
         host.layoutSubtreeIfNeeded()
         XCTAssertGreaterThan(host.fittingSize.height, 250)
+
+        // Ensure notch HUD IslandUsageView renders cleanly at notch sheet width
+        let notchView = IslandUsageView(cliProxy: store, previewReport: .empty(window: .today))
+        let notchHost = NSHostingView(rootView: notchView)
+        notchHost.frame = NSRect(x: 0, y: 0, width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight)
+        notchHost.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThan(notchHost.fittingSize.height, 200)
 
         store.disconnect()
         XCTAssertNil(keychain.value)

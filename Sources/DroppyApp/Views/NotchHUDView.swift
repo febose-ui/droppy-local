@@ -9,6 +9,7 @@ struct NotchHUDView: View {
     /// Declaration order is pager order. Agents leads, ahead of the shelf.
     enum Tab: String, CaseIterable, Identifiable {
         case agents
+        case usage
         case today
         case homework
         case notes
@@ -26,6 +27,7 @@ struct NotchHUDView: View {
             case .homework: "checklist"
             case .notes: "note.text"
             case .agents: "sparkles"
+            case .usage: "chart.bar.xaxis"
             case .clipboard: "doc.on.clipboard.fill"
             }
         }
@@ -38,6 +40,7 @@ struct NotchHUDView: View {
             case .homework: "Homework"
             case .notes: "Notes"
             case .agents: "Agents"
+            case .usage: "Usage"
             case .clipboard: "Clips"
             }
         }
@@ -50,6 +53,7 @@ struct NotchHUDView: View {
             case .homework: "Homework & Tasks"
             case .notes: "Notes & To-dos"
             case .agents: "Agents"
+            case .usage: "Usage & Limits"
             case .clipboard: "Clipboard History"
             }
         }
@@ -58,6 +62,7 @@ struct NotchHUDView: View {
         var tint: Color {
             switch self {
             case .agents: DroppyUI.mint
+            case .usage: Color(hex: "#38BDF8")
             case .today: Color(hex: "#5B8DEF")
             case .homework: DroppyUI.amber
             case .notes: Color(hex: "#FBBF24")
@@ -84,6 +89,7 @@ struct NotchHUDView: View {
     @ObservedObject private var calendar = CalendarService.shared
     @ObservedObject private var hub = AgentHub.shared
     @ObservedObject private var agentMonitor = AgentMonitor.shared
+    @ObservedObject private var cliProxy = CLIProxyStore.shared
     let onExpand: (Bool) -> Void
     /// Files page history source. The running app uses the shared store; snapshot
     /// review injects fixtures so a render never reads the owner's copies.
@@ -289,7 +295,7 @@ struct NotchHUDView: View {
     }
 
     /// The agent parts lead the pager, ahead of the shelf, as in Aria.
-    static let agentTabs: [Tab] = [.agents]
+    static let agentTabs: [Tab] = [.agents, .usage]
 
     private var agentsLead: Bool { !AgentVisibility.enabled(in: .droppy).isEmpty }
 
@@ -307,7 +313,8 @@ struct NotchHUDView: View {
             caption: item.shortLabel,
             // Calendar days, not 86 400 s: on a clock-change day those differ.
             badge: item == .homework && !HomeworkBoard.tonight(pendingHomework, now: Date()).isEmpty
-                || item == .agents && (!hub.pending.isEmpty || agentMonitor.sessions.contains { $0.waitingFor != nil }),
+                || item == .agents && (!hub.pending.isEmpty || agentMonitor.sessions.contains { $0.waitingFor != nil })
+                || item == .usage && (cliProxy.snapshot?.accounts.flatMap(\.windows).contains { $0.remainingPercent <= 15 } ?? false),
             tint: item.tint
         ) { select(item) }
     }
@@ -338,6 +345,8 @@ struct NotchHUDView: View {
             })
         case .agents:
             IslandAgentsView(island: island)
+        case .usage:
+            IslandUsageView(island: island)
         case .homework:
             IslandHomeworkView(store: store, calendar: calendar, island: island)
         case .notes:

@@ -460,7 +460,7 @@ final class PropertyAndInvariantTests: XCTestCase {
 
     func testExhaustiveIslandSwipeOrderAndBasketSlotsAndScheduleAutoScrollInvariants() {
         // A: Exhaustive finite-state check of IslandSwipeOrder
-        let tabs: [NotchHUDView.Tab] = [.agents, .shelf, .today, .homework, .notes, .files, .clipboard]
+        let tabs: [NotchHUDView.Tab] = [.agents, .usage, .shelf, .today, .homework, .notes, .files, .clipboard]
         for tab in tabs {
             for translation in stride(from: -100.0, through: 100.0, by: 2.0) {
                 let result = IslandSwipeOrder.target(from: tab, horizontalTranslation: translation, threshold: 48)

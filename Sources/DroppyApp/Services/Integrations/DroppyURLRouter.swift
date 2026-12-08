@@ -35,7 +35,7 @@ enum DroppyURLRouteError: Error, Equatable {
 /// service: the caller acts on the returned command on the main actor.
 enum DroppyURLRouter {
     static let scheme = IntegrationServiceConfiguration.urlScheme
-    static let allowedTabs: Set<String> = ["agents", "today", "homework", "notes", "home", "music", "clipboard", "shelf"]
+    static let allowedTabs: Set<String> = ["agents", "usage", "today", "homework", "notes", "home", "music", "clipboard", "shelf"]
     /// Home and Music are one page now (the shelf's Music page); links written
     /// for either still open it.
     static let tabAliases: [String: String] = ["home": "shelf", "music": "shelf"]
