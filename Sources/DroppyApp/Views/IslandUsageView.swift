@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Live CLIProxyAPI account quota limits and local token/lap usage right inside
-/// the dynamic notch panel.
+/// Live CLIProxyAPI account quota limits and compact local usage summary
+/// styled cleanly for the dynamic notch panel.
 struct IslandUsageView: View {
     @ObservedObject private var cliProxy: CLIProxyStore
     var island: IslandState?
@@ -34,6 +34,7 @@ struct IslandUsageView: View {
             trailingHeader: { headerControls },
             card: { contentScroll }
         )
+        .orb(overallMood)
         .tag(tag.text, tint: tag.tint)
         .environment(\.colorScheme, .dark)
         .task(id: window) {
@@ -46,31 +47,42 @@ struct IslandUsageView: View {
 
     // MARK: - Header
 
+    private var overallMood: OrbMood {
+        if let snap = cliProxy.snapshot {
+            let lowest = snap.accounts.flatMap(\.windows).map(\.remainingPercent).min()
+            if let lowest, lowest <= 10 { return .error }
+            if let lowest, lowest <= 25 { return .waiting }
+            return .done
+        }
+        if cliProxy.errorMessage != nil { return .error }
+        return cliProxy.hasKey && cliProxy.isLoading ? .working : .idle
+    }
+
     private var headerTag: (text: String, tint: Color) {
         if let snap = cliProxy.snapshot {
             let lowest = snap.accounts.flatMap(\.windows).map(\.remainingPercent).min()
-            if let lowest, lowest <= 15 {
+            if let lowest, lowest <= 20 {
                 return (L10n.f("%lld%% low", lowest), DroppyUI.amber)
             }
-            return (L10n.f("%lld accounts", snap.accounts.count), DroppyUI.mint)
+            return (L10n.f("%lld accounts", snap.accounts.count), DroppyUI.textSecondary)
         }
         if cliProxy.hasKey && cliProxy.isLoading {
-            return (L10n.s("Syncing"), Color(hex: "#38BDF8"))
+            return (L10n.s("Syncing"), Color(hex: "#64D2FF"))
         }
         return (report.tokens.isEmpty ? L10n.s("Local") : UsageFormatting.compact(report.tokens.total), DroppyUI.textTertiary)
     }
 
     private var headerControls: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: DroppyUI.Space.xs) {
             Button {
                 island?.lastInteraction = Date()
                 NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.usage)
             } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(DroppyUI.text.opacity(0.82))
-                    .frame(width: 24, height: 22)
-                    .background(DroppyUI.cardRaised, in: Capsule())
+                Image(systemName: "arrow.up.forward.app")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(DroppyUI.textSecondary)
+                    .frame(width: 22, height: 22)
+                    .background(DroppyUI.cardRaised, in: Circle())
             }
             .buttonStyle(DroppyPressStyle())
             .help(L10n.s("Open Usage in Settings"))
@@ -87,16 +99,15 @@ struct IslandUsageView: View {
             } label: {
                 Group {
                     if cliProxy.isLoading || isLoadingReport {
-                        ProgressView()
-                            .controlSize(.mini)
+                        ProgressView().controlSize(.mini)
                     } else {
                         Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.system(size: 10.5, weight: .semibold))
                     }
                 }
-                .foregroundStyle(DroppyUI.text.opacity(0.88))
-                .frame(width: 24, height: 22)
-                .background(DroppyUI.cardRaised, in: Capsule())
+                .foregroundStyle(DroppyUI.textSecondary)
+                .frame(width: 22, height: 22)
+                .background(DroppyUI.cardRaised, in: Circle())
             }
             .buttonStyle(DroppyPressStyle())
             .disabled(cliProxy.isLoading || isLoadingReport || previewMode)
@@ -105,242 +116,289 @@ struct IslandUsageView: View {
         }
     }
 
-    // MARK: - Scroll Body
+    // MARK: - Body
 
     private var contentScroll: some View {
         ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
                 limitsSection
-                localUsageSection
+                summaryBar
             }
-            .padding(.bottom, 6)
+            .padding(.bottom, DroppyUI.Space.s)
         }
+        .bottomScrollFade()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     @ViewBuilder
     private var limitsSection: some View {
         if !cliProxy.hasKey {
-            HStack(spacing: 10) {
+            HStack(spacing: DroppyUI.Space.m) {
+                AgentToolTile(tool: "claude", size: 26)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.s("Connect CLIProxyAPI"))
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(DroppyUI.font(12.5, .semibold))
                         .foregroundStyle(DroppyUI.text)
                     Text(L10n.s("See remaining quotas for all your accounts here."))
-                        .font(.system(size: 10.5))
+                        .font(DroppyUI.font(11))
                         .foregroundStyle(DroppyUI.textSecondary)
                 }
-                Spacer(minLength: 6)
+                Spacer(minLength: DroppyUI.Space.s)
                 Button(L10n.s("Connect…")) {
                     island?.lastInteraction = Date()
                     NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.usage)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+                .buttonStyle(.plain)
+                .font(DroppyUI.font(11, .semibold))
+                .foregroundStyle(Color(hex: "#0D0D10"))
+                .padding(.horizontal, DroppyUI.Space.m)
+                .frame(height: 24)
+                .background(.white.opacity(0.92), in: Capsule())
             }
-            .padding(10)
-            .notchCard()
+            .padding(DroppyUI.Space.m)
+            .notchSurface(tint: Color(hex: "#38BDF8"))
         } else {
-            VStack(alignment: .leading, spacing: 6) {
-                if let error = cliProxy.errorMessage {
-                    HStack(spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 11))
-                            .foregroundStyle(DroppyUI.amber)
-                        Text(error)
-                            .font(.system(size: 11))
-                            .foregroundStyle(DroppyUI.textSecondary)
-                            .lineLimit(2)
-                    }
-                    .padding(10)
-                    .notchCard()
-                }
-
-                if let snap = cliProxy.snapshot {
-                    if snap.accounts.isEmpty {
-                        Text(L10n.s("Connected to CLIProxyAPI, but no accounts are configured there yet."))
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(DroppyUI.textSecondary)
-                            .padding(10)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .notchCard()
-                    } else {
-                        ForEach(snap.accounts) { account in
-                            accountCard(account, referenceDate: snap.fetchedAt)
-                        }
-                    }
-                } else if cliProxy.isLoading {
-                    HStack(spacing: 8) {
-                        ProgressView().controlSize(.small)
-                        Text(L10n.s("Reading account limits from CLIProxyAPI…"))
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(DroppyUI.textSecondary)
-                    }
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .notchCard()
-                }
-            }
-        }
-    }
-
-    private func accountCard(_ account: CLIProxyAccountLimit, referenceDate: Date) -> some View {
-        let lowPercent = account.windows.map(\.remainingPercent).min()
-        let highlight: Color? = (lowPercent ?? 100) <= 15 ? DroppyUI.amber : nil
-
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(statusColor(for: account.status))
-                    .frame(width: 6, height: 6)
-                Text(account.provider)
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(Color.white)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.white.opacity(0.08), in: Capsule())
-                Text(account.displayName)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(DroppyUI.text)
-                    .lineLimit(1)
-                if let plan = account.plan {
-                    Text(plan)
-                        .font(.system(size: 9.5, weight: .medium))
+            if let error = cliProxy.errorMessage {
+                HStack(spacing: DroppyUI.Space.s) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(DroppyUI.amber)
+                    Text(error)
+                        .font(DroppyUI.font(11))
                         .foregroundStyle(DroppyUI.textSecondary)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1.5)
-                        .background(Color.white.opacity(0.06), in: Capsule())
+                        .lineLimit(2)
                 }
+                .padding(.horizontal, DroppyUI.Space.m)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .notchSurface(tint: DroppyUI.amber, corner: DroppyUI.rSmall)
+            }
+
+            if let snap = cliProxy.snapshot {
+                let ordered = Self.sortedAccounts(snap.accounts)
+                if ordered.isEmpty {
+                    Text(L10n.s("Connected to CLIProxyAPI, but no accounts are configured there yet."))
+                        .font(DroppyUI.font(11))
+                        .foregroundStyle(DroppyUI.textSecondary)
+                        .padding(DroppyUI.Space.m)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .notchSurface()
+                } else {
+                    ForEach(ordered) { account in
+                        accountRow(account, referenceDate: snap.fetchedAt)
+                    }
+                }
+            } else if cliProxy.isLoading {
+                HStack(spacing: DroppyUI.Space.s) {
+                    ProgressView().controlSize(.small)
+                    Text(L10n.s("Reading account limits from CLIProxyAPI…"))
+                        .font(DroppyUI.font(11))
+                        .foregroundStyle(DroppyUI.textSecondary)
+                }
+                .padding(DroppyUI.Space.m)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .notchSurface()
+            }
+        }
+    }
+
+    private func accountRow(_ account: CLIProxyAccountLimit, referenceDate: Date) -> some View {
+        let lowest = account.windows.map(\.remainingFraction).min()
+        let tint = surfaceTint(for: account, lowestFraction: lowest)
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: DroppyUI.Space.m) {
+                AgentToolTile(tool: account.provider, size: 26)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(account.displayName)
+                        .font(DroppyUI.font(12, .semibold))
+                        .foregroundStyle(DroppyUI.text)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+
+                    Text(metaSubtitle(for: account))
+                        .font(DroppyUI.font(10.5))
+                        .foregroundStyle(subtitleColor(for: account))
+                        .lineLimit(1)
+                }
+
                 Spacer(minLength: 4)
-                if case .coolingDown = account.status {
-                    CapsText(L10n.s("Cooling down"), tint: DroppyUI.amber, size: 9)
-                } else if case .disabled = account.status {
-                    CapsText(L10n.s("Disabled"), tint: DroppyUI.textTertiary, size: 9)
-                } else if case .unavailable = account.status {
-                    CapsText(L10n.s("Unavailable"), tint: Color(hex: "#FF6B6B"), size: 9)
-                }
+
+                statusView(for: account)
             }
 
-            if account.windows.isEmpty {
-                Text(account.quotaError ?? L10n.s("No quota windows reported for this account."))
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(DroppyUI.textTertiary)
-            } else {
-                ForEach(account.windows) { win in
-                    let tint = quotaBarColor(remainingFraction: win.remainingFraction)
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 6) {
-                            Text(win.label)
-                                .font(.system(size: 10.5))
-                                .foregroundStyle(DroppyUI.textSecondary)
-                            Spacer()
-                            if let reset = win.resetCountdown(now: referenceDate) {
-                                Text(L10n.f("Resets in %@", reset))
-                                    .font(.system(size: 9.5))
-                                    .monospacedDigit()
-                                    .foregroundStyle(DroppyUI.textTertiary)
-                            }
-                            Text(L10n.f("%lld%% left", win.remainingPercent))
-                                .font(.system(size: 10.5, weight: .semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(tint)
-                        }
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(Color.white.opacity(0.08))
-                                Capsule()
-                                    .fill(tint)
-                                    .frame(width: max(3, geo.size.width * win.remainingFraction))
-                            }
-                        }
-                        .frame(height: 4.5)
+            if !account.windows.isEmpty {
+                VStack(spacing: 5) {
+                    ForEach(account.windows) { win in
+                        gaugeRow(win, now: referenceDate)
                     }
                 }
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .notchCard(highlight: highlight)
-    }
-
-    private var localUsageSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                CapsText(L10n.s("Local usage"), tint: DroppyUI.textTertiary, size: 9.5)
-                Spacer()
-                HStack(spacing: 4) {
-                    ForEach(UsageWindow.allCases) { option in
-                        Button {
-                            island?.lastInteraction = Date()
-                            window = option
-                        } label: {
-                            Text(shortWindowLabel(option))
-                                .font(.system(size: 9.5, weight: window == option ? .semibold : .regular))
-                                .foregroundStyle(window == option ? Color.white : DroppyUI.textTertiary)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(
-                                    window == option ? Color.white.opacity(0.14) : Color.clear,
-                                    in: Capsule()
-                                )
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-            .padding(.horizontal, 2)
-
-            HStack(spacing: 6) {
-                miniMetric(L10n.s("Tokens"), report.tokens.isEmpty ? "0" : UsageFormatting.compact(report.tokens.total))
-                miniMetric(L10n.s("Sessions"), "\(report.summary.sessions)")
-                miniMetric(L10n.s("Agent"), L10n.f("%lldm", Int(report.summary.agentMinutes.rounded())))
-                miniMetric(L10n.s("Commits"), "\(report.summary.commits)")
-            }
-
-            if !report.byAgent.isEmpty {
-                VStack(spacing: 4) {
-                    ForEach(report.byAgent.prefix(4)) { bucket in
-                        HStack(spacing: 6) {
-                            Text(bucket.name)
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(DroppyUI.text)
-                            Spacer()
-                            if bucket.sessions > 0 {
-                                Text(L10n.f("%lld sess", bucket.sessions))
-                                    .font(.system(size: 10))
-                                    .monospacedDigit()
-                                    .foregroundStyle(DroppyUI.textTertiary)
-                            }
-                            Text(bucket.tokens.isEmpty ? "—" : UsageFormatting.compact(bucket.tokens.total))
-                                .font(.system(size: 11, weight: .semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(Color.white)
-                        }
-                    }
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .notchCard()
-            }
-        }
-    }
-
-    private func miniMetric(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.system(size: 9.5))
-                .foregroundStyle(DroppyUI.textTertiary)
-                .lineLimit(1)
-            Text(value)
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(Color.white)
-                .lineLimit(1)
-        }
+        .padding(.horizontal, DroppyUI.Space.m)
+        .padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .notchCard()
+        .notchSurface(tint: tint, highlighted: (lowest ?? 1.0) <= 0.20, corner: DroppyUI.rTile)
+    }
+
+    private func gaugeRow(_ win: CLIProxyLimitWindow, now: Date) -> some View {
+        let barColor = quotaBarColor(remainingFraction: win.remainingFraction)
+        let countdown = win.resetCountdown(now: now)
+
+        return HStack(spacing: 8) {
+            Text(shortWindowTitle(win.label))
+                .font(DroppyUI.font(10.5, .medium))
+                .foregroundStyle(DroppyUI.textSecondary)
+                .frame(width: 58, alignment: .leading)
+                .lineLimit(1)
+
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Color.white.opacity(0.08))
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                colors: [barColor.opacity(0.85), barColor],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .frame(width: max(4, geo.size.width * win.remainingFraction))
+                }
+            }
+            .frame(height: 5)
+
+            Text("\(win.remainingPercent)%")
+                .font(DroppyUI.number(11, .semibold))
+                .monospacedDigit()
+                .foregroundStyle(barColor)
+                .frame(width: 34, alignment: .trailing)
+
+            Text(countdown ?? "—")
+                .font(DroppyUI.number(9.5))
+                .monospacedDigit()
+                .foregroundStyle(DroppyUI.textTertiary)
+                .frame(width: 44, alignment: .trailing)
+                .lineLimit(1)
+        }
+        .frame(height: 15)
+    }
+
+    /// Quiet, one-line summary footer with inline range switcher.
+    private var summaryBar: some View {
+        HStack(spacing: DroppyUI.Space.s) {
+            HStack(spacing: 5) {
+                Text(report.tokens.isEmpty ? "0 tok" : L10n.f("%@ tok", UsageFormatting.compact(report.tokens.total)))
+                    .font(DroppyUI.number(11, .semibold))
+                    .foregroundStyle(DroppyUI.text)
+                Text("·")
+                    .foregroundStyle(DroppyUI.textTertiary)
+                Text(L10n.f("%lld sess", report.summary.sessions))
+                    .font(DroppyUI.number(10.5))
+                    .foregroundStyle(DroppyUI.textSecondary)
+                Text("·")
+                    .foregroundStyle(DroppyUI.textTertiary)
+                Text(L10n.f("%lldm", Int(report.summary.agentMinutes.rounded())))
+                    .font(DroppyUI.number(10.5))
+                    .foregroundStyle(DroppyUI.textSecondary)
+            }
+            .lineLimit(1)
+
+            Spacer(minLength: 4)
+
+            HStack(spacing: 2) {
+                ForEach(UsageWindow.allCases) { option in
+                    Button {
+                        island?.lastInteraction = Date()
+                        window = option
+                    } label: {
+                        Text(shortWindowLabel(option))
+                            .font(DroppyUI.font(9.5, window == option ? .semibold : .regular))
+                            .foregroundStyle(window == option ? DroppyUI.text : DroppyUI.textTertiary)
+                            .padding(.horizontal, 6)
+                            .frame(height: 18)
+                            .background(
+                                window == option ? Color.white.opacity(0.12) : Color.clear,
+                                in: Capsule()
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(.horizontal, DroppyUI.Space.m)
+        .frame(height: 28)
+        .notchSurface(corner: DroppyUI.rSmall)
+    }
+
+    @ViewBuilder
+    private func statusView(for account: CLIProxyAccountLimit) -> some View {
+        switch account.status {
+        case .active:
+            if account.windows.isEmpty {
+                CapsText(L10n.s("Connected"), tint: DroppyUI.textTertiary, size: 9)
+            }
+        case .coolingDown:
+            CapsText(L10n.s("Cooldown"), tint: DroppyUI.amber, size: 9)
+        case .disabled:
+            CapsText(L10n.s("Off"), tint: DroppyUI.textTertiary, size: 9)
+        case .unavailable:
+            CapsText(L10n.s("Error"), tint: DroppyUI.test, size: 9)
+        }
+    }
+
+    private func metaSubtitle(for account: CLIProxyAccountLimit) -> String {
+        if case .unavailable = account.status, let err = account.quotaError ?? (account.windows.isEmpty ? "invalid grant" : nil) {
+            return "\(account.provider) · \(err)"
+        }
+        if let plan = account.plan, !plan.isEmpty {
+            return "\(account.provider) · \(plan.capitalized)"
+        }
+        return account.provider
+    }
+
+    private func subtitleColor(for account: CLIProxyAccountLimit) -> Color {
+        if case .unavailable = account.status { return DroppyUI.test.opacity(0.9) }
+        return DroppyUI.textSecondary
+    }
+
+    private func shortWindowTitle(_ raw: String) -> String {
+        switch raw {
+        case "5h session": return L10n.s("5h limit")
+        case "7d weekly", "7d limit": return L10n.s("7d limit")
+        case "Gemini Flash": return "Flash"
+        default: return raw
+        }
+    }
+
+    static func sortedAccounts(_ accounts: [CLIProxyAccountLimit]) -> [CLIProxyAccountLimit] {
+        accounts.sorted { lhs, rhs in
+            let lHas = !lhs.windows.isEmpty
+            let rHas = !rhs.windows.isEmpty
+            if lHas != rHas { return lHas && !rHas }
+            let lActive = lhs.status == .active
+            let rActive = rhs.status == .active
+            if lActive != rActive { return lActive && !rActive }
+            if lhs.provider != rhs.provider {
+                return lhs.provider.localizedCaseInsensitiveCompare(rhs.provider) == .orderedAscending
+            }
+            return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
+        }
+    }
+
+    private func surfaceTint(for account: CLIProxyAccountLimit, lowestFraction: Double?) -> Color {
+        if case .unavailable = account.status { return DroppyUI.test }
+        if case .coolingDown = account.status { return DroppyUI.amber }
+        if let lowestFraction, lowestFraction <= 0.20 { return DroppyUI.amber }
+        return Color.white
+    }
+
+    private func quotaBarColor(remainingFraction: Double) -> Color {
+        if remainingFraction >= 0.50 { return DroppyUI.mint }
+        if remainingFraction >= 0.20 { return DroppyUI.amber }
+        return DroppyUI.test
     }
 
     private func shortWindowLabel(_ w: UsageWindow) -> String {
@@ -350,21 +408,6 @@ struct IslandUsageView: View {
         case .thirtyDays: L10n.s("30d")
         case .all: L10n.s("All")
         }
-    }
-
-    private func statusColor(for status: CLIProxyAccountStatus) -> Color {
-        switch status {
-        case .active: DroppyUI.mint
-        case .coolingDown: DroppyUI.amber
-        case .disabled: Color(hex: "#8E8E93")
-        case .unavailable: Color(hex: "#FF6B6B")
-        }
-    }
-
-    private func quotaBarColor(remainingFraction: Double) -> Color {
-        if remainingFraction >= 0.50 { return DroppyUI.mint }
-        if remainingFraction >= 0.20 { return DroppyUI.amber }
-        return Color(hex: "#FF6B6B")
     }
 
     @MainActor

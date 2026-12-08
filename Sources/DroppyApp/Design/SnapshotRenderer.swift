@@ -209,6 +209,52 @@ enum SnapshotRenderer {
         )
         AgentMonitor.shared.seedForPreview(seededAgents)
         render(
+            IslandUsageView(
+                cliProxy: .preview(snapshot: CLIProxySnapshot(
+                    fetchedAt: t,
+                    baseURL: "http://127.0.0.1:8317",
+                    accounts: [
+                        CLIProxyAccountLimit(id: "ag", authIndex: "1", rawName: "", displayName: "ops@antigravity.dev", provider: "Antigravity", plan: "Pro", status: .active, windows: [
+                            CLIProxyLimitWindow(id: "claude", label: "Claude", remainingFraction: 1.0, resetAt: t.addingTimeInterval(5 * 3600), remainingSeconds: 5 * 3600),
+                            CLIProxyLimitWindow(id: "flash", label: "Gemini Flash", remainingFraction: 1.0, resetAt: t.addingTimeInterval(5 * 3600), remainingSeconds: 5 * 3600),
+                        ], quotaError: nil),
+                        CLIProxyAccountLimit(id: "claude", authIndex: "2", rawName: "", displayName: "ops@anthropic.local", provider: "Claude", plan: nil, status: .active, windows: [
+                            CLIProxyLimitWindow(id: "5h", label: "5h session", remainingFraction: 0.52, resetAt: t.addingTimeInterval(3 * 3600 + 1260), remainingSeconds: 12060),
+                            CLIProxyLimitWindow(id: "7d", label: "7d weekly", remainingFraction: 0.84, resetAt: t.addingTimeInterval(4 * 86400), remainingSeconds: 4 * 86400),
+                        ], quotaError: nil),
+                        CLIProxyAccountLimit(id: "codex1", authIndex: "3", rawName: "", displayName: "personal@openai.local", provider: "Codex", plan: "plus", status: .active, windows: [
+                            CLIProxyLimitWindow(id: "p1", label: "5h session", remainingFraction: 1.0, resetAt: t.addingTimeInterval(18000), remainingSeconds: 18000),
+                            CLIProxyLimitWindow(id: "p2", label: "7d limit", remainingFraction: 0.23, resetAt: t.addingTimeInterval(163052), remainingSeconds: 163052),
+                        ], quotaError: nil),
+                        CLIProxyAccountLimit(id: "codex2", authIndex: "4", rawName: "", displayName: "team@openai.local", provider: "Codex", plan: "team", status: .active, windows: [
+                            CLIProxyLimitWindow(id: "p3", label: "5h session", remainingFraction: 0.28, resetAt: t.addingTimeInterval(12061), remainingSeconds: 12061),
+                            CLIProxyLimitWindow(id: "p4", label: "7d limit", remainingFraction: 0.19, resetAt: t.addingTimeInterval(166113), remainingSeconds: 166113),
+                        ], quotaError: nil),
+                        CLIProxyAccountLimit(id: "devin", authIndex: "5", rawName: "", displayName: "devin-main", provider: "Devin", plan: nil, status: .active, windows: [], quotaError: nil),
+                    ],
+                    proxyRequests: 42,
+                    proxyTokens: 1_240_000
+                )),
+                previewReport: UsageReport(
+                    window: .today,
+                    generatedAt: t,
+                    summary: AgentStatsSummary(agentMinutes: 48, handsOnMinutes: 6, stepIns: 4, commits: 3, sessions: 12),
+                    tokens: TokenCounts(input: 45_000, cachedRead: 1_100_000, cacheWrite: 12_000, output: 83_000),
+                    byAgent: [],
+                    byModel: [],
+                    byProject: [],
+                    workspace: .empty,
+                    hiddenFolderCount: 0
+                )
+            )
+            .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
+            .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)
+            .background(Color.black),
+            size: CGSize(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32),
+            to: url.appendingPathComponent("notch-usage-accounts.png")
+        )
+
+        render(
             IslandAgentsView(showsLaunch: true)
                 .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
                 .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32)

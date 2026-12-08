@@ -978,6 +978,18 @@ final class CLIProxyStore: ObservableObject {
         self.hasKey = keychainLoad() != nil
     }
 
+    static func preview(snapshot: CLIProxySnapshot) -> CLIProxyStore {
+        let store = CLIProxyStore(
+            client: CLIProxyClient { _ in throw CLIProxyError.unexpectedResponse },
+            keychainLoad: { "preview" },
+            keychainSave: { _ in true },
+            keychainClear: {}
+        )
+        store.snapshot = snapshot
+        store.hasKey = true
+        return store
+    }
+
     func refreshIfConfigured() async {
         hasKey = keychainLoad() != nil
         guard let key = keychainLoad(), !key.isEmpty else {

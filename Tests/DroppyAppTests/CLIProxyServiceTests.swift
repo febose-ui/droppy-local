@@ -240,6 +240,17 @@ final class CLIProxyServiceTests: XCTestCase {
         notchHost.layoutSubtreeIfNeeded()
         XCTAssertGreaterThan(notchHost.fittingSize.height, 200)
 
+        // Active accounts with quota windows sort ahead of unavailable / empty ones
+        let now = Date()
+        let ordered = IslandUsageView.sortedAccounts([
+            CLIProxyAccountLimit(id: "err", authIndex: nil, rawName: "", displayName: "old@x.com", provider: "Claude", plan: nil, status: .unavailable("invalid grant"), windows: [], quotaError: "invalid grant"),
+            CLIProxyAccountLimit(id: "devin", authIndex: nil, rawName: "", displayName: "work", provider: "Devin", plan: nil, status: .active, windows: [], quotaError: nil),
+            CLIProxyAccountLimit(id: "codex", authIndex: nil, rawName: "", displayName: "ops@team.com", provider: "Codex", plan: "team", status: .active, windows: [
+                CLIProxyLimitWindow(id: "w1", label: "5h session", remainingFraction: 0.28, resetAt: now.addingTimeInterval(3600), remainingSeconds: 3600)
+            ], quotaError: nil),
+        ])
+        XCTAssertEqual(ordered.map(\.id), ["codex", "devin", "err"])
+
         store.disconnect()
         XCTAssertNil(keychain.value)
         XCTAssertFalse(store.hasKey)
