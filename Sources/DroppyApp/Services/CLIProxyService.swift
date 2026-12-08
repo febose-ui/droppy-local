@@ -975,7 +975,12 @@ final class CLIProxyStore: ObservableObject {
         self.keychainClear = keychainClear
         self.baseURL = UserDefaults.droppy.string(forKey: CLIProxySettings.baseURLKey)
             ?? CLIProxySettings.defaultBaseURL
-        self.hasKey = keychainLoad() != nil
+        // Never read the keychain here: a SecItemCopyMatching round-trip can
+        // block on securityd (or an access prompt when the item was written by
+        // a differently signed copy), and `shared` is first touched while the
+        // pill renders on the main thread. `refreshIfConfigured` establishes
+        // key state lazily and off the main thread.
+        self.hasKey = false
     }
 
     static func preview(snapshot: CLIProxySnapshot) -> CLIProxyStore {
@@ -990,9 +995,17 @@ final class CLIProxyStore: ObservableObject {
         return store
     }
 
+    /// Keychain reads run off the caller's thread: a synchronous
+    /// SecItemCopyMatching can block on securityd and stall the main run loop.
+    private func loadKeyOffThread() async -> String? {
+        let load = keychainLoad
+        return await Task.detached(priority: .userInitiated) { load() }.value
+    }
+
     func refreshIfConfigured() async {
-        hasKey = keychainLoad() != nil
-        guard let key = keychainLoad(), !key.isEmpty else {
+        let key = await loadKeyOffThread()
+        hasKey = key != nil
+        guard let key, !key.isEmpty else {
             snapshot = nil
             errorMessage = nil
             return
