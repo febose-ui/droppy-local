@@ -146,7 +146,7 @@ struct ShelfMusicPage: View {
                     .lineLimit(2)
                 Text(player.artistName)
                     .font(DroppyUI.emphasisFont())
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.6))
                     .lineLimit(1)
                 Text(sourceLine)
                     .font(DroppyUI.bodyFont(.medium))
@@ -194,7 +194,7 @@ struct ShelfMusicPage: View {
                         // passing an estimate off as synced.
                         Text(LyricsService.unsyncedLabel)
                             .font(DroppyUI.captionFont())
-                            .foregroundStyle(.white.opacity(0.4))
+                            .foregroundStyle(DroppyUI.whiteForeground(0.4))
                     }
                 }
                 .animation(DroppyUI.Motion.adaptive(.easeInOut(duration: 0.25), reduceMotion: reduceMotion), value: line)
@@ -267,7 +267,7 @@ struct ShelfMusicPage: View {
         }
         .font(DroppyUI.bodyFont())
         .monospacedDigit()
-        .foregroundStyle(.white.opacity(0.55))
+        .foregroundStyle(DroppyUI.whiteForeground(0.55))
     }
 
     /// Queue on the left, output on the right, transport dead centre between.
@@ -296,7 +296,7 @@ struct ShelfMusicPage: View {
         } label: {
             Image(systemName: "list.bullet")
                 .font(DroppyUI.titleFont(.semibold))
-                .foregroundStyle(.white.opacity(queue.isOpen ? 1 : 0.6))
+                .foregroundStyle(DroppyUI.whiteForeground(queue.isOpen ? 1 : 0.6))
                 .frame(width: 34, height: 32)
                 .background {
                     if queue.isOpen {
@@ -328,7 +328,7 @@ struct ShelfMusicPage: View {
         } label: {
             Image(systemName: output?.symbol ?? "laptopcomputer")
                 .font(DroppyUI.titleFont(.medium))
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(DroppyUI.whiteForeground(0.6))
                 .frame(width: 34, height: 32)
                 .contentShape(Rectangle())
         }
@@ -392,12 +392,12 @@ struct PlayingNextList: View {
             if player.upNext.isEmpty {
                 Text(player.upNextNote ?? L10n.s("Looking for what's next…"))
                     .font(DroppyUI.emphasisFont())
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.5))
                     .frame(maxWidth: .infinity, minHeight: 36, alignment: .center)
             } else {
                 Text(L10n.s("Playing Next"))
                     .font(DroppyUI.bodyFont(.semibold))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.55))
                     .frame(height: 16)
                     .padding(.bottom, DroppyUI.Space.s)
                 // Takes the room the page has left and scrolls past it, so the
@@ -438,7 +438,7 @@ struct PlayingNextList: View {
                         .lineLimit(1)
                     Text(track.artist)
                         .font(DroppyUI.emphasisFont())
-                        .foregroundStyle(.white.opacity(0.55))
+                        .foregroundStyle(DroppyUI.whiteForeground(0.55))
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)

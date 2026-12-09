@@ -176,7 +176,7 @@ struct FloatingPlayerView: View {
                     .contentTransition(.opacity)
                 Text(player.artistName)
                     .font(DroppyUI.font(10))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.5))
                     .lineLimit(1)
                     .contentTransition(.opacity)
             }
@@ -229,7 +229,7 @@ struct FloatingPlayerView: View {
                             .contentTransition(.opacity)
                         Text(player.artistName)
                             .font(DroppyUI.font(13.5))
-                            .foregroundStyle(.white.opacity(0.5))
+                            .foregroundStyle(DroppyUI.whiteForeground(0.5))
                             .lineLimit(1)
                             .contentTransition(.opacity)
                     }
@@ -242,7 +242,7 @@ struct FloatingPlayerView: View {
                     } label: {
                         Image(systemName: "ellipsis")
                             .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.55))
+                            .foregroundStyle(DroppyUI.whiteForeground(0.55))
                             .frame(width: 28, height: 24)
                             .contentShape(Rectangle())
                     }
@@ -261,7 +261,7 @@ struct FloatingPlayerView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "speaker.fill")
                         .font(.system(size: 8))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .foregroundStyle(DroppyUI.whiteForeground(0.4))
                     Slider(value: Binding(get: { player.volume }, set: { player.setVolume($0) }), in: 0...1)
                         .controlSize(.mini)
                         .tint(.white.opacity(0.7))
@@ -269,7 +269,7 @@ struct FloatingPlayerView: View {
                         .accessibilityLabel(L10n.s("Player volume"))
                     Image(systemName: "speaker.wave.3.fill")
                         .font(.system(size: 8))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .foregroundStyle(DroppyUI.whiteForeground(0.4))
                 }
             }
             .padding(.horizontal, 18)
@@ -291,7 +291,7 @@ struct FloatingPlayerView: View {
                         .font(DroppyUI.font(9.5, .medium))
                         .lineLimit(1)
                 }
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(DroppyUI.whiteForeground(0.55))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(.white.opacity(0.06), in: Capsule())
@@ -323,7 +323,7 @@ struct FloatingPlayerView: View {
                             .contentTransition(.opacity)
                         Text(player.artistName)
                             .font(DroppyUI.font(11.5))
-                            .foregroundStyle(.white.opacity(0.5))
+                            .foregroundStyle(DroppyUI.whiteForeground(0.5))
                             .lineLimit(1)
                             .contentTransition(.opacity)
                     }
@@ -339,7 +339,7 @@ struct FloatingPlayerView: View {
                     Spacer()
                     Image(systemName: "hifispeaker")
                         .font(.system(size: 10))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .foregroundStyle(DroppyUI.whiteForeground(0.4))
                 }
             }
         }
