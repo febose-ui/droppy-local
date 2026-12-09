@@ -46,10 +46,15 @@ final class WhatsNewWindowController {
                                 styleMask: [.titled, .closable], backing: .buffered, defer: false)
             panel.title = L10n.s("What’s New")
             panel.isFloatingPanel = true
-            panel.contentView = NSHostingView(rootView: WhatsNewView(version: version, close: { [weak self] in
+            let hosting = NSHostingView(rootView: WhatsNewView(version: version, close: { [weak self] in
                 WhatsNewCenter.markSeen(version)
                 self?.panel?.close()
             }))
+            panel.contentView = hosting
+            // The view grows with Dynamic Type (fixed fonts used to make that
+            // impossible); a fixed 300pt window would clip scaled content, so
+            // the panel takes the size the content actually needs.
+            panel.setContentSize(hosting.fittingSize)
             self.panel = panel
         }
         panel?.center()
@@ -61,25 +66,29 @@ struct WhatsNewView: View {
     let version: String
     let close: () -> Void
 
-    private let entries: [(String, String)] = [
-        ("sparkles", "Motion polish and two-sided Live Activities"),
-        ("tray.full", "Multi-select tray actions, Zip/Unzip/Pack and local share links"),
-        ("hand.draw", "Music → Files → Clipboard swipe navigation"),
-        ("lock.display", "Lock-style Now Playing with synced lyrics"),
-        ("arrow.uturn.backward", "Undo for clearing tray and clipboard"),
-    ]
+    private var entries: [(String, String)] {
+        [
+            ("sparkles", L10n.s("Motion polish and two-sided Live Activities")),
+            ("tray.full", L10n.s("Multi-select tray actions, Zip/Unzip/Pack and local share links")),
+            ("hand.draw", L10n.s("Music → Files → Clipboard swipe navigation")),
+            ("lock.display", L10n.s("Lock-style Now Playing with synced lyrics")),
+            ("arrow.uturn.backward", L10n.s("Undo for clearing tray and clipboard")),
+        ]
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(L10n.s("What’s new in Droppy Local"))
-                .font(.system(size: 20, weight: .bold))
+                .font(DroppyUI.font(20, .bold))
+                .fixedSize(horizontal: false, vertical: true)
             Text(version)
-                .font(.system(size: 10, weight: .medium).monospacedDigit())
+                .font(DroppyUI.font(10, .medium).monospacedDigit())
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(entries, id: \.1) { symbol, text in
                     Label(text, systemImage: symbol)
-                        .font(.system(size: 11, weight: .medium))
+                        .font(DroppyUI.font(11, .medium))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer()
@@ -90,6 +99,7 @@ struct WhatsNewView: View {
             }
         }
         .padding(20)
-        .frame(width: 380, height: 300)
+        .frame(width: 380)
+        .frame(minHeight: 300)
     }
 }

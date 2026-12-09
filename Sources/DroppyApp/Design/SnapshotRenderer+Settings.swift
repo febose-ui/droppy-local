@@ -8,6 +8,7 @@ extension SnapshotRenderer {
         let accountModel = SettingsModel()
         render(LocalAccountPane().environmentObject(accountModel).preferredColorScheme(.dark), size: CGSize(width: 704, height: 900), to: url.appendingPathComponent("settings-local-account.png"))
         render(IntroView(openIsland: {}, openSettings: {}), size: CGSize(width: 500, height: 460), to: url.appendingPathComponent("intro-welcome.png"))
+        render(WhatsNewView(version: "1.0.0", close: {}).preferredColorScheme(.dark), size: CGSize(width: 380, height: 560), to: url.appendingPathComponent("whats-new.png"))
 
         // The route→pane mapper exists so review captures can draw any pane
         // offscreen; these scenes give the matrix the same coverage of the
