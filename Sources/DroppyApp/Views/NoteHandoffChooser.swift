@@ -19,7 +19,7 @@ struct HandoffChooser: View {
                 Text(L10n.s("Hand to an agent")).font(DroppyUI.titleFont(.semibold)).foregroundStyle(.white)
                 Spacer()
                 Button(action: onCancel) {
-                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.5))
+                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(DroppyUI.whiteForeground(0.5))
                 }
                 .buttonStyle(DroppyPressStyle())
                 .keyboardShortcut(.cancelAction)
@@ -27,7 +27,7 @@ struct HandoffChooser: View {
             }
             Text(note.text)
                 .font(DroppyUI.emphasisFont())
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(DroppyUI.whiteForeground(0.7))
                 .lineLimit(2)
 
             HStack(spacing: 8) {
@@ -38,7 +38,7 @@ struct HandoffChooser: View {
                             AgentToolTile(tool: candidate.rawValue, size: 16)
                             Text(candidate.rawValue).font(DroppyUI.bodyFont(.semibold))
                         }
-                        .foregroundStyle(.white.opacity(available ? 0.95 : 0.35))
+                        .foregroundStyle(DroppyUI.whiteForeground(available ? 0.95 : 0.35))
                         .padding(.horizontal, 9)
                         .frame(height: 30)
                         .background(.white.opacity(tool == candidate ? 0.12 : 0.04), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -70,7 +70,7 @@ struct HandoffChooser: View {
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.up.chevron.down").font(.system(size: 9))
                 }
-                .foregroundStyle(.white.opacity(folder == nil ? 0.5 : 0.9))
+                .foregroundStyle(DroppyUI.whiteForeground(folder == nil ? 0.5 : 0.9))
                 .padding(.horizontal, 10)
                 .frame(height: 30)
                 .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -80,7 +80,7 @@ struct HandoffChooser: View {
 
             Text(L10n.f("Starts %@ in Terminal in that folder, with the note (body, checklist and links) as the task. The note follows the session.", tool.rawValue))
                 .font(DroppyUI.bodyFont())
-                .foregroundStyle(.white.opacity(0.4))
+                .foregroundStyle(DroppyUI.whiteForeground(0.4))
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack {
@@ -88,7 +88,7 @@ struct HandoffChooser: View {
                 Button(L10n.s("Cancel"), action: onCancel)
                     .buttonStyle(DroppyPressStyle())
                     .font(DroppyUI.emphasisFont(.medium))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.6))
                 Button {
                     if let folder { onStart(tool, URL(fileURLWithPath: folder)) }
                 } label: {
