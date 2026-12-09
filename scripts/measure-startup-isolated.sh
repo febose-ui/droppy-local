@@ -14,11 +14,11 @@ rounds="${2:-5}"
 [[ "$config" == release || "$config" == debug ]] || { echo 'Use release or debug' >&2; exit 2; }
 executable=".build/$config/DroppyApp"
 [[ -x "$executable" ]] || { echo "Build $config first" >&2; exit 1; }
-tmp="$(getconf DARWIN_USER_TEMP_DIR)DroppyStartup-$(uuidgen)"
-mkdir -m 700 "$tmp"
+# IsolatedReviewConfiguration only accepts a fresh direct child of the system
+# temp folder named DroppyReview-<UUID>, so each round gets its own.
 results=()
 for ((round=1; round<=rounds; round++)); do
-    review_root="$tmp/r$round"
+    review_root="$(getconf DARWIN_USER_TEMP_DIR)DroppyReview-$(uuidgen)"
     mkdir -m 700 "$review_root"
     env -u DROPPY_SNAPSHOT_DIR -u DROPPY_SETTINGS_REVIEW -u DROPPY_SHELF_REVIEW \
         -u DROPPY_BASKET_REVIEW -u DROPPY_ISLAND_REVIEW -u DROPPY_OPEN_SETTINGS \
@@ -49,10 +49,10 @@ print(round(float(ready[0]['fields']['milliseconds']),2) if ready else 'missing'
     fi
     sleep 1
 done
-python3 - "$tmp" "${results[@]}" <<'PY'
+python3 - ${results[@]+"${results[@]}"} <<'PY'
 import json,sys,statistics
 from datetime import datetime
-vals=[float(v) for v in sys.argv[2:] if v not in ('missing','')]
+vals=[float(v) for v in sys.argv[1:] if v not in ('missing','')]
 out={'generated':datetime.now().astimezone().isoformat(timespec='seconds'),
      'rounds':len(vals),'startup_ready_ms':vals,
      'scope':'Isolated offscreen launch, process start to startup-ready event. Excludes WindowServer compositing; includes whatever a real launch does before the island is ready.'}
