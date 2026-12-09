@@ -334,7 +334,7 @@ struct IslandCompactPill: View {
                                         if dueThisWeek == 0 {
                                             Text(event.title)
                                                 .font(DroppyUI.captionFont(.medium))
-                                                .foregroundStyle(.white.opacity(0.62))
+                                                .foregroundStyle(.white.opacity(DroppyUI.increasedContrast ? 0.9 : 0.62))
                                                 .lineLimit(1)
                                         }
                                     }

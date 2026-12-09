@@ -331,7 +331,7 @@ struct ShelfPanel: View {
     }
 
     private var pagerDivider: some View {
-        Rectangle().fill(.white.opacity(0.16)).frame(width: 1, height: 14).padding(.horizontal, 3)
+        Rectangle().fill(.white.opacity(DroppyUI.increasedContrast ? 0.5 : 0.16)).frame(width: 1, height: 14).padding(.horizontal, 3)
     }
 
     private func navButton(_ item: IslandNavItem, spread: Bool = false) -> some View {
@@ -356,7 +356,7 @@ struct ShelfPanel: View {
                             Circle().fill(DroppyUI.amber).frame(width: 5, height: 5).offset(x: 4, y: -1)
                         }
                     }
-                    .foregroundStyle(isActive ? tint : .white.opacity(0.62))
+                    .foregroundStyle(isActive ? tint : .white.opacity(DroppyUI.increasedContrast ? 0.9 : 0.62))
                 // Captions drop out at large Dynamic Type sizes: eight
                 // scaled captions cannot fit the fixed-width pager, the
                 // icons carry the meaning and the accessibility label keeps
@@ -367,7 +367,7 @@ struct ShelfPanel: View {
                         .font(DroppyUI.captionFont(.medium))
                         .lineLimit(1)
                         .fixedSize()
-                        .foregroundStyle(isActive ? .white : .white.opacity(0.6))
+                        .foregroundStyle(isActive ? .white : .white.opacity(DroppyUI.increasedContrast ? 0.9 : 0.6))
                 }
             }
             .padding(.horizontal, DroppyUI.Space.xs)
