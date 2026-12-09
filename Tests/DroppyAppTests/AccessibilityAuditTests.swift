@@ -41,6 +41,25 @@ final class AccessibilityAuditTests: XCTestCase {
             failures += await audit(view, named: name)
         }
 
+        // The compact pill is the one surface always on screen, so it is
+        // audited like any island page. Two seeded working agents exercise
+        // the busiest wing (orbs, working count, switch-to-app button); the
+        // singletons otherwise sit at their empty states, which still render
+        // the clock and notes wings.
+        AgentMonitor.shared.seedForPreview([
+            AgentSession(id: "ax-a", tool: .claude, project: "droppy", task: "Audit the pill",
+                         activity: "Editing tests", isWorking: true,
+                         startedAt: Date().addingTimeInterval(-300), statusSince: Date().addingTimeInterval(-60)),
+            AgentSession(id: "ax-b", tool: .codex, project: "droppy", task: "Write fixtures",
+                         activity: "Running tests", isWorking: true,
+                         startedAt: Date().addingTimeInterval(-200), statusSince: Date().addingTimeInterval(-40)),
+        ])
+        let pillGeometry = NotchDetector.geometry()
+        let pill = IslandCompactPill(store: fixture.store, geometry: pillGeometry,
+                                     onExpand: { _ in }, onOpenNotes: {})
+        failures += await audit(fixture.wrap(pill), named: "compact-pill", size: CGSize(width: 640, height: 44))
+        AgentMonitor.shared.seedForPreview([])
+
         let copies = FileManager.default.temporaryDirectory.appendingPathComponent("DroppyAXBasket-\(UUID().uuidString)", isDirectory: true)
         let tray = ShelfTrayStore(defaults: fixture.defaults, copiesFolder: copies)
         let basket = BasketModel(store: tray)
