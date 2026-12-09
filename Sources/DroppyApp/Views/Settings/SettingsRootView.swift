@@ -22,6 +22,7 @@ struct SettingsRootView: View {
         )
     }
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
         NavigationSplitView {
             sidebar
@@ -64,6 +65,8 @@ struct SettingsRootView: View {
         .searchable(text: $model.search, placement: .sidebar, prompt: L10n.s("Search settings"))
         .sheet(item: $model.shortcutSheet) { ShortcutsSheet(group: $0) }
         .environmentObject(model)
+        .onAppear { DroppyUI.updateTypeScale(dynamicTypeSize) }
+        .onChange(of: dynamicTypeSize) { _, size in DroppyUI.updateTypeScale(size) }
         .preferredColorScheme(.dark)
         .id(l10n.revision)
     }

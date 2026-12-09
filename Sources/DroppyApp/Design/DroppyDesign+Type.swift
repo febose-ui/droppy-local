@@ -46,27 +46,68 @@ extension DroppyUI {
         font(TextSize.title, weight)
     }
 
+    /// Dynamic Type response, as a multiplier on the point size. The island
+    /// is fixed-geometry, so the response is gentler than iOS body scaling —
+    /// roughly 60% of the platform delta, so accessibility sizes remain
+    /// readable inside rows that cannot grow. Production macOS reads `.large`
+    /// (1.0) unless the embedding context overrides it; the snapshot matrix
+    /// injects accessibility3 to exercise the path. Set from the island and
+    /// Settings roots via `DroppyUI.updateTypeScale(_:)`.
+    nonisolated(unsafe) static var typeScale: CGFloat = 1.0
+
+    static func typeScale(for category: DynamicTypeSize?) -> CGFloat {
+        switch category {
+        case nil, .large: 1.0
+        case .xLarge: 1.07
+        case .xxLarge: 1.14
+        case .xxxLarge: 1.21
+        case .accessibility1: 1.30
+        case .accessibility2: 1.38
+        case .accessibility3: 1.47
+        case .accessibility4: 1.55
+        case .accessibility5: 1.64
+        default: 1.0
+        }
+    }
+
+    @MainActor
+    static func updateTypeScale(_ category: DynamicTypeSize) {
+        typeScale = typeScale(for: category)
+    }
+
+    static func scaled(_ size: CGFloat) -> CGFloat {
+        size * typeScale
+    }
+
     static func font(_ size: CGFloat, _ weight: Font.Weight = .regular, rounded: Bool = false) -> Font {
-        let snapped = snappedTextSize(size)
-        guard size < 13.5 else { return display(snapped, weight) }
+        // Snap to the design scale first (so token sizes never drift), then
+        // apply the Dynamic Type multiplier — snapping after scaling would
+        // quantize small steps away. The family boundary is a design
+        // decision, so it compares the unscaled size.
+        let snapped = snappedTextSize(size) * typeScale
+        guard size < 13.5 else { return displayUnscaled(snapped, weight) }
         return DroppyFonts.font(.inter, size: snapped, weight: weight)
     }
 
     /// Monospaced values still follow the same size floor and scale; only the
     /// design differs, because Inter has no monospaced interface cut.
     static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .system(size: snappedTextSize(size), weight: weight, design: .monospaced)
+        .system(size: snappedTextSize(size) * typeScale, weight: weight, design: .monospaced)
     }
 
     /// Titles: Inter Tight, like `.section-heading` on the site.
     static func display(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
+        displayUnscaled(scaled(size), weight)
+    }
+
+    private static func displayUnscaled(_ size: CGFloat, _ weight: Font.Weight) -> Font {
         DroppyFonts.font(.interTight, size: size, weight: weight)
     }
 
     /// Clocks, counts and times: Inter Tight with tabular figures so digits
     /// don't jitter as they change.
     static func number(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
-        DroppyFonts.font(size >= 13.5 ? .interTight : .inter, size: max(size, TextSize.caption), weight: weight)
+        return DroppyFonts.font(size >= 13.5 ? .interTight : .inter, size: max(size * typeScale, TextSize.caption), weight: weight)
             .monospacedDigit()
     }
 }

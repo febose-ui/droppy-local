@@ -150,6 +150,10 @@ extension SnapshotRenderer {
         // unset, so ordinary snapshot runs stay byte-identical.
         let env = ProcessInfo.processInfo.environment
         let xlargeType = env["DROPPY_SNAPSHOT_XLARGE_TYPE"] == "1"
+        // Set the type scale before any body evaluates: fonts are fixed at
+        // body evaluation time, so the root view's onAppear would come too
+        // late for the first render of the process.
+        DroppyUI.typeScale = DroppyUI.typeScale(for: xlargeType ? .accessibility3 : .large)
         let reduceTransparency = env["DROPPY_SNAPSHOT_REDUCE_TRANSPARENCY"] == "1"
         let increaseContrast = env["DROPPY_SNAPSHOT_INCREASE_CONTRAST"] == "1"
         let hosting = NSHostingView(rootView: ZStack(alignment: .topLeading) {

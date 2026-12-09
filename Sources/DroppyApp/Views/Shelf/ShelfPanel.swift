@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 /// cross-fade through a blur, and a floating page control beneath it. Every
 /// page is the same height (`ShelfMetrics.pageHeight`).
 struct ShelfPanel: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let topInset: CGFloat
     let collapsedSize: CGSize
     var isOpen = true
@@ -350,11 +351,18 @@ struct ShelfPanel: View {
                         }
                     }
                     .foregroundStyle(isActive ? tint : .white.opacity(0.62))
-                Text(caption)
-                    .font(DroppyUI.captionFont(.medium))
-                    .lineLimit(1)
-                    .fixedSize()
-                    .foregroundStyle(isActive ? .white : .white.opacity(0.6))
+                // Captions drop out at large Dynamic Type sizes: eight
+                // scaled captions cannot fit the fixed-width pager, the
+                // icons carry the meaning and the accessibility label keeps
+                // the caption regardless. The window cannot grow, so this is
+                // the adaptation the layout allows.
+                if DroppyUI.typeScale(for: dynamicTypeSize) < 1.2 {
+                    Text(caption)
+                        .font(DroppyUI.captionFont(.medium))
+                        .lineLimit(1)
+                        .fixedSize()
+                        .foregroundStyle(isActive ? .white : .white.opacity(0.6))
+                }
             }
             .padding(.horizontal, DroppyUI.Space.xs)
             .frame(minWidth: 34, maxWidth: spread ? .infinity : nil)
