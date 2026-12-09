@@ -1,0 +1,18 @@
+{
+  "generated": "2026-12-09T00:48:09+00:00",
+  "island_open_latency_ms": null,
+  "island_open_note": "unmeasured: no island-opened event in this log",
+  "label": "relay2-baseline",
+  "scope": "One launch per log file. Startup is measured from process start by the app itself. Keyboard/pointer input was not driven by this script.",
+  "source": "droppy-relay2-baseline-validation.events.jsonl",
+  "startup_menu_ready_ms": null,
+  "startup_ready_ms": {
+    "max": 38.69404166471213,
+    "median": 38.69404166471213,
+    "min": 38.69404166471213,
+    "n": 1,
+    "values": [
+      38.69404166471213
+    ]
+  }
+}
