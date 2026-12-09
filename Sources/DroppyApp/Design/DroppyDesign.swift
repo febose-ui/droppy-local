@@ -46,16 +46,35 @@ enum DroppyUI {
     static let card = Color.white.opacity(0.065)
     static let cardRaised = Color.white.opacity(0.105)
     static let cardSunken = Color.black.opacity(0.35)
-    static let stroke = Color.white.opacity(0.12)
-    static let strokeStrong = Color.white.opacity(0.2)
+    /// Increased Contrast mirror — set from the island/Settings roots (system
+    /// value via NSWorkspace) and by the snapshot matrix. Tokens below read
+    /// it at evaluation time, so any body re-evaluation picks the state up.
+    nonisolated(unsafe) static var increasedContrast = false
+
+    /// The effective Increased Contrast state: the real workspace setting,
+    /// or the snapshot-matrix override when rendered offscreen. Production
+    /// never passes the override; the setting rarely changes at runtime, so
+    /// the workspace value is read on appear rather than observed.
+    @MainActor
+    static func updateIncreasedContrast(snapshotOverride: Bool) {
+        increasedContrast = snapshotOverride || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+    }
+
+    /// Borders jump from decorative hairlines to deliberate edges under
+    /// Increased Contrast, mirroring what the system does to its own chrome.
+    static var stroke: Color { Color.white.opacity(increasedContrast ? 0.42 : 0.12) }
+    static var strokeStrong: Color { Color.white.opacity(increasedContrast ? 0.6 : 0.2) }
 
     // Type
     static let textOpacity: Double = 0.96
     static let textSecondaryOpacity: Double = 0.56
     static let textTertiaryOpacity: Double = 0.5
-    static let text = Color.white.opacity(textOpacity)
-    static let textSecondary = Color.white.opacity(textSecondaryOpacity)
-    static let textTertiary = Color.white.opacity(textTertiaryOpacity)
+    static var text: Color { Color.white.opacity(increasedContrast ? 1.0 : textOpacity) }
+    /// Secondary text is the readability failure Increased Contrast exists
+    /// for: 0.56/0.5 opacities on near-black fail even nominal contrast, so
+    /// they climb to 0.85/0.78 when the setting is on.
+    static var textSecondary: Color { Color.white.opacity(increasedContrast ? 0.85 : textSecondaryOpacity) }
+    static var textTertiary: Color { Color.white.opacity(increasedContrast ? 0.78 : textTertiaryOpacity) }
 }
 
 extension DroppyUI {

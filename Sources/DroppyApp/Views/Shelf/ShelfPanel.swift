@@ -374,7 +374,7 @@ struct ShelfPanel: View {
                                              startPoint: .top, endPoint: .bottom))
                         .overlay {
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .strokeBorder(tint.opacity(0.3), lineWidth: 0.8)
+                                .strokeBorder(tint.opacity(DroppyUI.increasedContrast ? 0.75 : 0.3), lineWidth: DroppyUI.increasedContrast ? 1.4 : 0.8)
                         }
                         .shadow(color: tint.opacity(0.25), radius: 6, y: 1)
                         .matchedGeometryEffect(id: "pagerSelection", in: pagerSelection)

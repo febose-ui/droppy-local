@@ -100,6 +100,7 @@ struct NotchHUDView: View {
     @State private var tab: Tab = .agents
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.snapshotIncreaseContrast) private var snapshotIncreaseContrast
     @AppStorage("settings.shelf.enabled", store: .droppy) private var shelfEnabled = true
     @ObservedObject private var screenshotMonitor = ScreenshotMonitorService.shared
     @State private var lastCalendarRefresh = Date.distantPast
@@ -138,7 +139,10 @@ struct NotchHUDView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .id(l10n.revision)
-        .onAppear { DroppyUI.updateTypeScale(dynamicTypeSize) }
+        .onAppear {
+            DroppyUI.updateTypeScale(dynamicTypeSize)
+            DroppyUI.updateIncreasedContrast(snapshotOverride: snapshotIncreaseContrast)
+        }
         .onChange(of: dynamicTypeSize) { _, size in DroppyUI.updateTypeScale(size) }
         .onPreferenceChange(NotchContentHeightKey.self) { height in
             guard height > 0, !prewarmingExpanded else { return }

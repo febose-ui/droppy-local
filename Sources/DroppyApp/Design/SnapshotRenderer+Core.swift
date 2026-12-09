@@ -153,9 +153,10 @@ extension SnapshotRenderer {
         // Set the type scale before any body evaluates: fonts are fixed at
         // body evaluation time, so the root view's onAppear would come too
         // late for the first render of the process.
-        DroppyUI.typeScale = DroppyUI.typeScale(for: xlargeType ? .accessibility3 : .large)
         let reduceTransparency = env["DROPPY_SNAPSHOT_REDUCE_TRANSPARENCY"] == "1"
         let increaseContrast = env["DROPPY_SNAPSHOT_INCREASE_CONTRAST"] == "1"
+        DroppyUI.typeScale = DroppyUI.typeScale(for: xlargeType ? .accessibility3 : .large)
+        DroppyUI.increasedContrast = increaseContrast
         let hosting = NSHostingView(rootView: ZStack(alignment: .topLeading) {
             backdrop
             view
