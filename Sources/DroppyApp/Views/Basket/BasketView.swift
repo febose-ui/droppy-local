@@ -13,18 +13,18 @@ struct BasketView: View {
     }
 }
 
-private struct BasketContent: View {
+struct BasketContent: View {
     @ObservedObject var model: BasketModel
     @ObservedObject var store: ShelfTrayStore
-    @State private var isDropTargeted = false
-    @State private var selectedIDs: Set<UUID> = []
-    @State private var actionBusy = false
-    @State private var reviewFeedback: String?
-    @State private var checkingEvidence = false
-    @State private var reviewInProgress = false
-    @State private var chosenRecipe: DropRecipe?
+    @State var isDropTargeted = false
+    @State var selectedIDs: Set<UUID> = []
+    @State var actionBusy = false
+    @State var reviewFeedback: String?
+    @State var checkingEvidence = false
+    @State var reviewInProgress = false
+    @State var chosenRecipe: DropRecipe?
     /// The folder header currently under the pointer during a file drop.
-    @State private var folderDropTarget: String?
+    @State var folderDropTarget: String?
 
     private let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
     private let well = RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -180,113 +180,6 @@ private struct BasketContent: View {
         .accessibilityLabel(IslandAccessibility.basketClearAfterDrop(isOn: store.clearAfterDrop))
         .accessibilityAddTraits(store.clearAfterDrop ? .isSelected : [])
         .help(store.clearAfterDrop ? L10n.s("Clear after drop · On") : L10n.s("Clear after drop · Off"))
-    }
-
-    private func startReview(items: [ShelfTrayStore.Item], scope: DropRecipeSession.BasketReviewScope, label: String) {
-        guard !reviewInProgress else { return }
-        reviewInProgress = true
-        guard let chosenRecipe else {
-            reviewFeedback = label + ": " + L10n.s("Choose a recipe first.")
-            reviewInProgress = false
-            return
-        }
-        reviewFeedback = L10n.f("Preparing %@ with %@…", label, chosenRecipe.name)
-        let task = model.onReviewInRecipes(items, BasketSlotTopology.current(defaults: store.defaultsDomain), scope, chosenRecipe)
-        Task { @MainActor in
-            let outcome = await task.value
-            reviewFeedback = label + " · " + chosenRecipe.name + ": " + reviewFeedbackText(outcome)
-            if outcome == .recipeChanged { self.chosenRecipe = nil }
-            reviewInProgress = false
-        }
-    }
-
-    private var reviewInRecipesControl: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Menu {
-                let recipes = model.recipeStore?.recipes ?? []
-                if recipes.isEmpty {
-                    Button(L10n.s("No saved recipes yet")) {}
-                        .disabled(true)
-                } else {
-                    ForEach(recipes) { recipe in
-                        Button {
-                            chosenRecipe = recipe
-                        } label: {
-                            HStack {
-                                Text(recipe.name)
-                                if chosenRecipe?.id == recipe.id { Image(systemName: "checkmark") }
-                            }
-                        }
-                    }
-                }
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "slider.horizontal.3")
-                    Text(chosenRecipe?.name ?? L10n.s("Choose recipe"))
-                        .lineLimit(1)
-                    Spacer()
-                }
-                .font(DroppyUI.bodyFont(.medium))
-                .padding(.vertical, 3)
-                .padding(.horizontal, 5)
-                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(L10n.s("Choose recipe"))
-            Button {
-                startReview(items: store.items, scope: .basket, label: L10n.s("Whole Basket"))
-            } label: {
-                Label(L10n.s("Review in Drop Recipes"), systemImage: "wand.and.sparkles")
-                    .font(DroppyUI.bodyFont(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, DroppyUI.Space.xs)
-                    .background(DroppyUI.mint.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(DroppyUI.mint)
-            .accessibilityLabel(L10n.s("Review in Drop Recipes"))
-            .disabled(reviewInProgress)
-            if reviewInProgress {
-                Button(L10n.s("Cancel review")) {
-                    model.onCancelReview()
-                    reviewFeedback = L10n.s("Review cancelled.")
-                    reviewInProgress = false
-                }
-                .font(DroppyUI.captionFont(.semibold))
-                .buttonStyle(.plain)
-                .foregroundStyle(DroppyUI.amber)
-                .accessibilityLabel(L10n.s("Cancel review"))
-            }
-            if let reviewFeedback {
-                Text(reviewFeedback)
-                    .font(DroppyUI.captionFont())
-                    .foregroundStyle(.white.opacity(0.62))
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    private func reviewFeedbackText(_ outcome: DropRecipeSession.BasketReviewHandoff) -> String {
-        switch outcome {
-        case .staged(let plan):
-            var text = L10n.f("%lld staged · %lld skipped", plan.readyCount, plan.unsupportedCount)
-            let reasons = Dictionary(grouping: plan.items.compactMap { item -> DropRecipeSkipReason? in
-                if case .unsupported(let reason) = item.outcome { return reason }
-                return nil
-            }, by: { $0 })
-            let detail = DropRecipeSkipReason.allCases.compactMap { reason in
-                reasons[reason].map { "\(reason.message): \($0.count)" }
-            }.joined(separator: " · ")
-            if !detail.isEmpty { text += " · " + detail }
-            return text
-        case .busy: return L10n.s("Drop Recipes already has unfinished work. Review or clear it there first.")
-        case .empty: return L10n.s("No files can be reviewed.")
-        case .changed: return L10n.s("Basket changed. Review it again.")
-        case .noRecipe: return L10n.s("No recipe is selected.")
-        case .recipeChanged: return L10n.s("Recipe changed. Choose it again.")
-        case .cancelled: return L10n.s("Review cancelled.")
-        }
     }
 
     private var emptyState: some View {
