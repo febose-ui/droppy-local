@@ -66,10 +66,10 @@ extension IslandClipboardView {
                         Image(nsImage: icon).resizable().frame(width: 11, height: 11)
                     }
                     Text(showTags ? (item.tag ?? kind.label) : kind.label)
-                        .font(DroppyUI.font(8.5, .semibold))
+                        .font(DroppyUI.captionFont(.semibold))
                         .foregroundStyle(ink)
                     Text(L10n.f("\u{00B7} %@", ClipKind.ago(item.date)))
-                        .font(DroppyUI.font(8.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(ink.opacity(0.55))
                 }
                 .lineLimit(1)
@@ -79,16 +79,16 @@ extension IslandClipboardView {
             }
             Spacer(minLength: 0)
             if item.isStarred {
-                Image(systemName: "star.fill").font(DroppyUI.font(7.5)).foregroundStyle(DroppyUI.amber)
+                Image(systemName: "star.fill").font(DroppyUI.captionFont()).foregroundStyle(DroppyUI.amber)
                     .accessibilityHidden(true)
             }
             if item.isPinned {
-                Image(systemName: "pin.fill").font(DroppyUI.font(7.5)).foregroundStyle(onArt ? .black.opacity(0.7) : Color.primary)
+                Image(systemName: "pin.fill").font(DroppyUI.captionFont()).foregroundStyle(onArt ? .black.opacity(0.7) : Color.primary)
                     .accessibilityHidden(true)
             }
             Menu { clipMenu(item, availability: status) } label: {
                 Image(systemName: "ellipsis")
-                    .font(DroppyUI.font(8, .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(ink.opacity(0.8))
                     .frame(width: 20, height: 17)
                     .background(fill, in: Capsule())
@@ -106,13 +106,13 @@ extension IslandClipboardView {
         if missing {
             VStack(alignment: .leading, spacing: 3) {
                 Text(ClipIntakePresentation.title(for: item))
-                    .font(DroppyUI.font(9.5, .semibold))
+                    .font(DroppyUI.captionFont(.semibold))
                     .foregroundStyle(Color.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if let context = ClipIntakePresentation.context(for: item, availability: .missing) {
                     Text(context)
-                        .font(DroppyUI.font(7.8))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(DroppyUI.amber)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -147,7 +147,7 @@ extension IslandClipboardView {
                     .padding(.top, DroppyUI.Space.s)
             case .link:
                 Image(systemName: "link")
-                    .font(DroppyUI.font(13, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(Color.primary)
                     .frame(width: 30, height: 30)
                     .background(Color(hex: "#3B5BFF"), in: Circle())
@@ -155,13 +155,13 @@ extension IslandClipboardView {
                     .padding(.top, DroppyUI.Space.s)
             case .color(let hex):
                 Text(hex)
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .font(DroppyUI.emphasisFont(.bold))
                     .foregroundStyle(kind.swatchInk)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.top, DroppyUI.Space.s)
             case .text, .code:
                 Text(item.previewText)
-                    .font(kind == .code ? Font.system(size: 9, design: .monospaced) : DroppyUI.font(9.5, .medium))
+                    .font(kind == .code ? DroppyUI.mono(DroppyUI.TextSize.caption) : DroppyUI.captionFont(.medium))
                     .foregroundStyle(Color.primary)
                     .padding(.horizontal, DroppyUI.Space.sm)
                     .padding(.top, 28)
@@ -181,7 +181,7 @@ extension IslandClipboardView {
                     Button { performLocateOriginal(item) } label: {
                         HStack(spacing: 3) {
                             Image(systemName: "magnifyingglass")
-                                .font(DroppyUI.font(7.5, .semibold))
+                                .font(DroppyUI.captionFont(.semibold))
                             Text(L10n.s("Locate Original…"))
                         }
                         .foregroundStyle(DroppyUI.amber)
@@ -233,7 +233,7 @@ extension IslandClipboardView {
                     .frame(maxWidth: .infinity, alignment: kind == .link ? .leading : .center)
             }
         }
-        .font(DroppyUI.font(8.5, .medium))
+        .font(DroppyUI.captionFont(.medium))
         .lineLimit(1)
         .padding(.horizontal, DroppyUI.Space.sm)
         .padding(.bottom, DroppyUI.Space.s)
@@ -241,7 +241,7 @@ extension IslandClipboardView {
 
     func footerPill(_ text: String, strong: Bool) -> some View {
         Text(text)
-            .font(DroppyUI.font(8.5, .semibold))
+            .font(DroppyUI.captionFont(.semibold))
             .foregroundStyle(strong ? .white : Color.primary)
             .padding(.horizontal, DroppyUI.Space.s)
             .frame(height: 15)

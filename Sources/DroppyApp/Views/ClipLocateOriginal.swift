@@ -48,43 +48,43 @@ enum ClipLocateOriginal {
             return Feedback(
                 title: L10n.s("Original file linked."),
                 symbol: "checkmark.circle.fill",
-                tint: "#34D399"
+                tint: DroppyUI.successHex
             )
         case .wrongFile:
             return Feedback(
                 title: L10n.s("That isn't the original file. Select the moved original, or copy this file as a new clip."),
                 symbol: "doc.badge.ellipsis",
-                tint: "#FF9F0A"
+                tint: DroppyUI.amberHex
             )
         case .unverifiable:
             return Feedback(
                 title: L10n.s("Couldn't verify that file or volume. Copy the desired file as a new clip instead."),
                 symbol: "exclamationmark.triangle.fill",
-                tint: "#FF9F0A"
+                tint: DroppyUI.amberHex
             )
         case .duplicateDestination:
             return Feedback(
                 title: L10n.s("Another clip already uses that file."),
                 symbol: "doc.on.doc",
-                tint: "#FF9F0A"
+                tint: DroppyUI.amberHex
             )
         case .vanished:
             return Feedback(
                 title: L10n.s("That file is no longer available. Try again or remove the clip."),
                 symbol: "doc.badge.ellipsis",
-                tint: "#FF9F0A"
+                tint: DroppyUI.amberHex
             )
         case .stale:
             return Feedback(
                 title: L10n.s("This clip changed while the picker was open."),
                 symbol: "clock.arrow.circlepath",
-                tint: "#FF9F0A"
+                tint: DroppyUI.amberHex
             )
         case .notEligible:
             return Feedback(
                 title: L10n.s("This clip can't be repaired. Copy the desired file as a new clip instead."),
                 symbol: "doc.badge.ellipsis",
-                tint: "#FF9F0A"
+                tint: DroppyUI.amberHex
             )
         }
     }

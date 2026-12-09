@@ -44,7 +44,7 @@ private struct TranslateFields: View {
                         ForEach(languages, id: \.self) { Text(TranslateDroplet.displayName(for: $0)).tag($0) }
                     }
                     .labelsHidden()
-                    Image(systemName: "arrow.right").font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textTertiary)
+                    Image(systemName: "arrow.right").font(DroppyUI.bodyFont()).foregroundStyle(DroppyUI.textTertiary)
                     Picker(L10n.s("To"), selection: $service.targetLanguage) {
                         ForEach(languages, id: \.self) { Text(TranslateDroplet.displayName(for: $0)).tag($0) }
                     }
@@ -52,7 +52,7 @@ private struct TranslateFields: View {
                 }
 
                 TextEditor(text: $service.inputText)
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.text)
                     .frame(height: 56)
                     .padding(DroppyUI.Space.s)
@@ -60,7 +60,7 @@ private struct TranslateFields: View {
 
                 HStack {
                     Button(action: onTranslate) {
-                        Text(L10n.s("Translate")).font(DroppyUI.font(11, .semibold))
+                        Text(L10n.s("Translate")).font(DroppyUI.bodyFont(.semibold))
                     }
                     .buttonStyle(DroppyPressStyle())
                     .disabled(!TranslateDroplet.isValidPair(from: service.sourceLanguage, to: service.targetLanguage))
@@ -69,12 +69,12 @@ private struct TranslateFields: View {
 
                 if !service.statusText.isEmpty {
                     Text(service.statusText)
-                        .font(DroppyUI.font(10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.amber)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else if !service.outputText.isEmpty {
                     Text(service.outputText)
-                        .font(DroppyUI.font(12, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(DroppyUI.text)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }

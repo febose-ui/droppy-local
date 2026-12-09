@@ -34,7 +34,7 @@ private struct LiveActivityPrimaryPill: View {
                     .frame(width: 14, height: 14)
             }
             Text(activity.title)
-                .font(DroppyUI.font(9, .semibold))
+                .font(DroppyUI.captionFont(.semibold))
                 .foregroundStyle(.white.opacity(0.9))
                 .lineLimit(1)
                 .frame(maxWidth: hasSidePills ? 58 : 104, alignment: .leading)
@@ -81,7 +81,7 @@ struct LiveActivityActionButton: View {
             }
         } label: {
             Text(label)
-                .font(DroppyUI.font(9, .bold))
+                .font(DroppyUI.captionFont(.bold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 7)
                 .frame(height: 16)

@@ -40,4 +40,77 @@ final class DesignTokensTests: XCTestCase {
         XCTAssertLessThan(DroppyUI.rCard, DroppyUI.rWindow)
         XCTAssertLessThan(DroppyUI.rWindow, DroppyUI.rPanel)
     }
+
+    /// Large player/artwork type and the public ruler control are the only
+    /// deliberate exceptions. SF Symbol sizing is ignored separately because
+    /// symbol metrics are defined against the system font.
+    private static let systemFontExemptionFiles = [
+        "DroppyRulerSlider.swift",
+        "NowPlayingLockWindow.swift",
+        "Settings/SettingsArt.swift",
+    ]
+
+    /// The ruler's public default arguments cannot reference app-internal
+    /// tokens in Swift, so its two `Color(hex: 0x34D399)` defaults are explicit.
+    private static let tokenColorExemptionFiles = [
+        "DroppyRulerSlider.swift",
+    ]
+
+    func testViewsUseSemanticTypeTokensForText() throws {
+        var violations: [String] = []
+        for (path, source) in try viewSources() {
+            let lines = source.components(separatedBy: .newlines)
+            for (index, line) in lines.enumerated() {
+                if let match = line.range(of: #"DroppyUI\.font\((\d+(?:\.\d+)?)"#, options: .regularExpression) {
+                    let number = String(line[match]).replacingOccurrences(of: "DroppyUI.font(", with: "")
+                    if let size = Double(number), size <= 15 {
+                        violations.append("\(path):\(index + 1) numeric type-scale font \(line.trimmingCharacters(in: .whitespaces))")
+                    }
+                }
+                guard line.contains(".font(.system(size:") || line.contains("Font.system(size:") else { continue }
+                let context = lines[max(0, index - 4)...index].joined(separator: " ")
+                if context.contains("Image(systemName") { continue }
+                if Self.systemFontExemptionFiles.contains(where: { path.hasSuffix($0) }) { continue }
+                violations.append("\(path):\(index + 1) direct system text font \(line.trimmingCharacters(in: .whitespaces))")
+            }
+        }
+        XCTAssertTrue(violations.isEmpty, violations.joined(separator: "\n"))
+    }
+
+    func testViewsDoNotHardCodeSemanticTokenColours() throws {
+        let tokenHexes = [
+            "#1219ED": "blue", "#6E7BF2": "accent", "#32D74B": "mint", "#FF9F0A": "amber",
+            "#64D2FF": "activity", "#5B8DF6": "info", "#34D399": "success", "#5FD49A": "success",
+            "#FBBF24": "caution", "#F0B249": "caution", "#FF6B6B": "danger", "#FF8A65": "agentStuck",
+        ]
+        var violations: [String] = []
+        for (path, source) in try viewSources() {
+            if Self.tokenColorExemptionFiles.contains(where: { path.hasSuffix($0) }) { continue }
+            for (index, line) in source.components(separatedBy: .newlines).enumerated() {
+                for (hex, token) in tokenHexes {
+                    let compactHex = hex.uppercased()
+                    let upper = line.uppercased()
+                    let literal = upper.contains(hex.uppercased()) || upper.contains(compactHex.replacingOccurrences(of: "#", with: "0X"))
+                    guard literal, upper.contains("COLOR(HEX:") || upper.contains("TINT:") else { continue }
+                    violations.append("\(path):\(index + 1) use DroppyUI.\(token) instead of \(line.trimmingCharacters(in: .whitespaces))")
+                }
+            }
+        }
+        XCTAssertTrue(violations.isEmpty, violations.joined(separator: "\n"))
+    }
+
+    private func viewSources(file: StaticString = #filePath) throws -> [(path: String, source: String)] {
+        var directory = URL(fileURLWithPath: String(describing: file)).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: directory.appendingPathComponent("Package.swift").path), directory.path != "/" {
+            directory.deleteLastPathComponent()
+        }
+        let root = directory.appendingPathComponent("Sources/DroppyApp/Views")
+        guard let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) else { return [] }
+        var result: [(String, String)] = []
+        for case let url as URL in enumerator where url.pathExtension == "swift" {
+            result.append((url.path.replacingOccurrences(of: root.path + "/", with: ""), try String(contentsOf: url, encoding: .utf8)))
+        }
+        return result.sorted { $0.0 < $1.0 }
+    }
+
 }

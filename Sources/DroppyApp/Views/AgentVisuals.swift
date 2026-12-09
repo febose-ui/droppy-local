@@ -31,11 +31,11 @@ struct AgentsEmptyState: View {
             VStack(spacing: DroppyUI.Space.m) {
                 AgentOrb(state: .observing, size: 9, breathes: false)
                 Text(L10n.s("No agents running"))
-                    .font(DroppyUI.font(12.5, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(DroppyUI.text.opacity(0.9))
                 Button(action: start) {
                     Label(L10n.s("Start an agent"), systemImage: "plus")
-                        .font(DroppyUI.font(11, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, DroppyUI.Space.l)
                         .frame(height: 28)
@@ -72,15 +72,15 @@ struct AgentHowToRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: DroppyUI.Space.m) {
             Image(systemName: symbol)
-                .font(DroppyUI.font(11, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(tint)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                    .font(DroppyUI.font(11.5, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(DroppyUI.text)
                 Text(detail)
-                    .font(DroppyUI.font(10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

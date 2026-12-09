@@ -69,14 +69,14 @@ extension IslandNotesView {
         switch NoteHandoffs.start(note, tool: tool, folder: folder) {
         case .success(let handoff):
             store.updateNote(id: note.id) { $0.handoff = handoff }
-            LiveActivityCenter.shared.announce(L10n.f("Handed to %@", tool.rawValue), symbol: "paperplane.fill", tint: "#FBBF24")
+            LiveActivityCenter.shared.announce(L10n.f("Handed to %@", tool.rawValue), symbol: "paperplane.fill", tint: DroppyUI.cautionHex)
         case .failure(let error):
             let message = switch error {
             case .notInstalled: L10n.f("%@ isn't installed", tool.rawValue)
             case .folderMissing: L10n.s("That folder is gone")
             case .couldNotWrite, .terminalFailed: L10n.s("Couldn't open Terminal")
             }
-            LiveActivityCenter.shared.announce(message, symbol: "exclamationmark.triangle.fill", tint: "#FF6B6B")
+            LiveActivityCenter.shared.announce(message, symbol: "exclamationmark.triangle.fill", tint: DroppyUI.dangerHex)
         }
         withAnimation(ListMotion.animation(.snappy(duration: 0.18), reduceMotion: reduceMotion)) { handoffNoteID = nil }
         island.isEditingText = false

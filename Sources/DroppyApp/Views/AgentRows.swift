@@ -18,7 +18,7 @@ struct AgentSectionHeading: View {
     var body: some View {
         HStack(spacing: DroppyUI.Space.s) {
             Text(title)
-                .font(DroppyUI.font(11, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(tint)
             Text("\(count)")
                 .font(DroppyUI.number(9.5, .semibold))
@@ -31,7 +31,7 @@ struct AgentSectionHeading: View {
             if let actionTitle, let onAction {
                 Button(actionTitle, action: onAction)
                     .buttonStyle(.plain)
-                    .font(DroppyUI.font(10.5, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(AgentInk.onBright)
                     .padding(.horizontal, DroppyUI.Space.s + 2)
                     .frame(height: 18)
@@ -82,7 +82,7 @@ struct AgentRowSummary: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: DroppyUI.Space.s) {
                     Text(row.headline)
-                        .font(DroppyUI.font(12.5, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(DroppyUI.text.opacity(quiet ? 0.7 : 1))
                         .lineLimit(1)
                     Spacer(minLength: DroppyUI.Space.s)
@@ -96,14 +96,14 @@ struct AgentRowSummary: View {
                         .frame(width: 12, height: 12)
                         .padding(.leading, -3)
                     Text(status)
-                        .font(DroppyUI.font(11, .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(row.state.tint.opacity(quiet ? 0.85 : 1))
                         .lineLimit(1)
                         .contentTransition(.opacity)
                 }
                 .animation(fadeMotion, value: status)
                 Text(last)
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -143,7 +143,7 @@ struct AgentListRow: View {
                 .overlay {
                     if row.state == .errored {
                         RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                            .strokeBorder(DroppyUI.test.opacity(0.38), lineWidth: 1)
+                            .strokeBorder(DroppyUI.danger.opacity(0.38), lineWidth: 1)
                     }
                 }
                 .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))

@@ -27,7 +27,7 @@ extension IslandNotesView {
 
     static func tint(for group: NoteDue.Group) -> Color {
         switch group {
-        case .overdue: Color(hex: "#FF6B6B")
+        case .overdue: DroppyUI.danger
         case .today: DroppyUI.amber
         case .upcoming, .anytime: .white.opacity(0.45)
         }
@@ -51,7 +51,7 @@ extension IslandNotesView {
                         withAnimation(ListMotion.animation(reduceMotion: reduceMotion)) { doneExpanded.toggle() }
                     } label: {
                         Text(hidden > 0 ? L10n.f("Show %lld more", hidden) : L10n.s("Show less"))
-                            .font(DroppyUI.font(11, .medium))
+                            .font(DroppyUI.bodyFont(.medium))
                             .foregroundStyle(.white.opacity(0.5))
                     }
                     .buttonStyle(DroppyPressStyle())
@@ -70,10 +70,10 @@ extension IslandNotesView {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Text(title)
-                        .font(DroppyUI.font(11, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(tint)
                     Text("\(total ?? notes.count)")
-                        .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                        .font(DroppyUI.bodyFont(.semibold).monospacedDigit())
                         .contentTransition(.numericText())
                         .foregroundStyle(.white.opacity(0.35))
                         .padding(.horizontal, DroppyUI.Space.xs)

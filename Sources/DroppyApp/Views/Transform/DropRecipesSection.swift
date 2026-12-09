@@ -49,7 +49,7 @@ struct DropRecipesSection: View {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .foregroundStyle(DroppyUI.amber)
                             Text(warning)
-                                .font(DroppyUI.font(11))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(DroppyUI.amber)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -81,7 +81,7 @@ struct DropRecipesSection: View {
 
                                 if let recipe = session.selectedRecipe {
                                     Text(recipe.shortSummary)
-                                        .font(DroppyUI.font(11))
+                                        .font(DroppyUI.bodyFont())
                                         .monospacedDigit()
                                         .foregroundStyle(SettingsMetrics.secondary)
                                         .lineLimit(1)
@@ -90,7 +90,7 @@ struct DropRecipesSection: View {
                             }
                         } else {
                             Text(L10n.s("No saved recipes yet"))
-                                .font(DroppyUI.font(12))
+                                .font(DroppyUI.emphasisFont())
                                 .foregroundStyle(SettingsMetrics.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -192,9 +192,9 @@ struct DropRecipesSection: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.s("Max edge"))
-                    .font(DroppyUI.font(13))
+                    .font(DroppyUI.emphasisFont())
                 Text(L10n.s("Scales larger images down without upscaling smaller ones."))
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
             }
             Spacer()
@@ -224,7 +224,7 @@ struct DropRecipesSection: View {
     private func formatRow(_ recipe: DropRecipe) -> some View {
         HStack {
             Text(L10n.s("Output format"))
-                .font(DroppyUI.font(13))
+                .font(DroppyUI.emphasisFont())
             Spacer()
             Picker(L10n.s("Output format"), selection: Binding(
                 get: { recipe.outputFormat },
@@ -245,7 +245,7 @@ struct DropRecipesSection: View {
     private func qualityRow(_ recipe: DropRecipe) -> some View {
         HStack {
             Text(L10n.s("Quality"))
-                .font(DroppyUI.font(13))
+                .font(DroppyUI.emphasisFont())
             Spacer()
             Slider(value: Binding(
                 get: { recipe.quality },
@@ -253,7 +253,7 @@ struct DropRecipesSection: View {
             ), in: DropRecipe.qualityRange)
             .frame(width: 150)
             Text("\(Int((recipe.quality * 100).rounded()))%")
-                .font(DroppyUI.font(12))
+                .font(DroppyUI.emphasisFont())
                 .monospacedDigit()
                 .foregroundStyle(Color.secondary)
                 .frame(width: 38, alignment: .trailing)
@@ -266,9 +266,9 @@ struct DropRecipesSection: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.s("Filename suffix"))
-                    .font(DroppyUI.font(13))
+                    .font(DroppyUI.emphasisFont())
                 Text(L10n.s("Appended before the extension; never overwrites existing files."))
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
             }
             Spacer()
@@ -287,9 +287,9 @@ struct DropRecipesSection: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.s("Destination folder"))
-                    .font(DroppyUI.font(13))
+                    .font(DroppyUI.emphasisFont())
                 Text(recipe.destinationURL?.path ?? L10n.s("Not selected"))
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(recipe.destinationURL == nil ? DroppyUI.amber : Color.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -306,10 +306,10 @@ struct DropRecipesSection: View {
             ForEach(issues, id: \.self) { issue in
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.circle.fill")
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.amber)
                     Text(issue.message)
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.amber)
                 }
             }

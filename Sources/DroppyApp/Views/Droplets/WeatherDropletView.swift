@@ -12,13 +12,13 @@ struct WeatherDropletView: View {
                         .font(DroppyUI.number(30, .semibold))
                         .foregroundStyle(DroppyUI.text)
                     Text(reading.description)
-                        .font(DroppyUI.font(12, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(DroppyUI.textSecondary)
                     Spacer(minLength: 0)
                 }
                 if !service.statusText.isEmpty {
                     Text(service.statusText)
-                        .font(DroppyUI.font(10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textTertiary)
                 }
             } else {
@@ -29,7 +29,7 @@ struct WeatherDropletView: View {
                     Text(service.statusText.isEmpty
                          ? L10n.s("Turn Weather on to allow location and load your forecast.")
                          : service.statusText)
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                     Spacer(minLength: 0)
                 }

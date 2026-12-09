@@ -15,10 +15,10 @@ private struct VisibilityChecks: View {
         HStack(spacing: 18) {
             Toggle(L10n.s("Menu bar icon"), isOn: menuBarBinding)
                 .toggleStyle(.checkbox)
-                .font(DroppyUI.font(13))
+                .font(DroppyUI.emphasisFont())
             Toggle(L10n.s("Dock icon"), isOn: dockBinding)
                 .toggleStyle(.checkbox)
-                .font(DroppyUI.font(13))
+                .font(DroppyUI.emphasisFont())
         }
     }
 
@@ -68,7 +68,7 @@ struct GeneralPane: View {
                             }
                         } label: {
                             Text(StayAwakeDuration(minutes: store.stayAwakeDurationMinutes).title)
-                                .font(DroppyUI.font(13))
+                                .font(DroppyUI.emphasisFont())
                         }
                     }
                 }
@@ -114,10 +114,10 @@ struct GeneralPane: View {
                     SBlockRow(title: L10n.s("Quick Action tiles")) {
                         CloudBanner(width: SettingsMetrics.innerWidth, height: 120, seed: 5) { QuickTilesEditor() }
                         HStack(spacing: 6) {
-                            Image(systemName: "hand.tap.fill").font(DroppyUI.font(11))
+                            Image(systemName: "hand.tap.fill").font(DroppyUI.bodyFont())
                             Text(L10n.s("Tap a tile to change or remove it, or + to add one. They appear while you drag files."))
                         }
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(SettingsMetrics.secondary)
                     }
                 }
@@ -158,7 +158,7 @@ struct GeneralPane: View {
             NotchMock(bottomRadius: 7)
                 .fill(.black)
                 .frame(width: 84, height: 23)
-                .overlay { Image(systemName: symbol).font(DroppyUI.font(8)).foregroundStyle(.white) }
+                .overlay { Image(systemName: symbol).font(DroppyUI.captionFont()).foregroundStyle(.white) }
             Spacer()
         }
     }

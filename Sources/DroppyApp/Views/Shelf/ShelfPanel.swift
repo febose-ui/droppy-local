@@ -340,7 +340,7 @@ struct ShelfPanel: View {
         Button(action: action) {
             VStack(spacing: 2) {
                 Image(systemName: symbol)
-                    .font(DroppyUI.font(12, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .frame(height: 14)
                     .overlay(alignment: .topTrailing) {
                         if badge {
@@ -349,7 +349,7 @@ struct ShelfPanel: View {
                     }
                     .foregroundStyle(isActive ? tint : .white.opacity(0.62))
                 Text(caption)
-                    .font(DroppyUI.font(9.5, .medium))
+                    .font(DroppyUI.captionFont(.medium))
                     .lineLimit(1)
                     .fixedSize()
                     .foregroundStyle(isActive ? .white : .white.opacity(0.6))

@@ -10,19 +10,30 @@ import SwiftUI
 
 enum DroppyUI {
     // Brand
-    static let blue = Color(hex: "#1219ED")
-    static let blueDeep = Color(hex: "#0A0C8F")
-    static let accent = Color(hex: "#6E7BF2")
+    static let blueHex = "#1219ED"
+    static let blue = Color(hex: blueHex)
+    static let accentHex = "#6E7BF2"
+    static let accent = Color(hex: accentHex)
     static let pink = Color(hex: "#FF2D92")
     static let mint = Color(hex: "#32D74B")
-    static let amber = Color(hex: "#FF9F0A")
-    /// Focus timer's rest phase; kept apart from the (green) default accent.
-    static let restHex = "#64D2FF"
-    static let rest = Color(hex: restHex)
-    /// Tests and exams: one consistent red so they stand out from homework.
-    static let test = Color(hex: "#FF6B6B")
+    static let amberHex = "#FF9F0A"
+    static let amber = Color(hex: amberHex)
+    /// Work/sync in progress: one cyan across agents, files and status rows.
+    static let activityHex = "#64D2FF"
+    static let activity = Color(hex: activityHex)
+    /// Informational blue used by schedule and usage status.
+    static let infoHex = "#5B8DF6"
+    static let info = Color(hex: infoHex)
+    /// Successful completion, undo and active availability.
+    static let successHex = "#34D399"
+    static let success = Color(hex: successHex)
+    /// Cautionary but not destructive states: pinned notes, cooling down, warnings.
+    static let cautionHex = "#FBBF24"
+    static let caution = Color(hex: cautionHex)
+    /// Errors, destructive actions, tests and exams: one consistent red.
+    static let dangerHex = "#FF6B6B"
+    static let danger = Color(hex: dangerHex)
     static let agentStuck = Color(hex: "#FF8A65")
-    static let agentDone = Color(hex: "#34D399")
 
     // Surfaces
     static let windowRGB: UInt32 = 0x08080B
@@ -86,6 +97,23 @@ enum DroppyUI {
         case ..<13.5: TextSize.emphasis
         default: max(size, TextSize.title)
         }
+    }
+
+
+    static func captionFont(_ weight: Font.Weight = .regular) -> Font {
+        font(TextSize.caption, weight)
+    }
+
+    static func bodyFont(_ weight: Font.Weight = .regular) -> Font {
+        font(TextSize.body, weight)
+    }
+
+    static func emphasisFont(_ weight: Font.Weight = .regular) -> Font {
+        font(TextSize.emphasis, weight)
+    }
+
+    static func titleFont(_ weight: Font.Weight = .semibold) -> Font {
+        font(TextSize.title, weight)
     }
 
     static func font(_ size: CGFloat, _ weight: Font.Weight = .regular, rounded: Bool = false) -> Font {

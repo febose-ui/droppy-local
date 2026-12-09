@@ -8,7 +8,7 @@ struct BreatherView: View {
             VStack(spacing: 10) {
                 HStack {
                     Text(L10n.s("Every"))
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                     Stepper(value: Binding(
                         get: { service.intervalMinutes },
@@ -22,7 +22,7 @@ struct BreatherView: View {
                 }
 
                 Text(service.statusText)
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

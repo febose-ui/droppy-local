@@ -26,11 +26,11 @@ struct CallCard: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(session.title)
-                        .font(DroppyUI.font(12.5, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                     Text(session.providerName)
-                        .font(DroppyUI.font(9.5, .semibold))
+                        .font(DroppyUI.captionFont(.semibold))
                         .foregroundStyle(DroppyUI.textSecondary)
                 }
 
@@ -51,7 +51,7 @@ struct CallCard: View {
 
             if let lastResult {
                 Text(lastResult.statusLine)
-                    .font(DroppyUI.font(9.5))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .lineLimit(2)
                     .transition(.opacity)
@@ -79,10 +79,10 @@ struct CallCard: View {
                 Image(systemName: control.symbolName)
                     .font(.system(size: 13, weight: .medium))
                 Text(control.label)
-                    .font(DroppyUI.font(9.5, .semibold))
+                    .font(DroppyUI.captionFont(.semibold))
                 if unavailable != nil {
                     Text(L10n.s("Not controllable"))
-                        .font(DroppyUI.font(9.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(DroppyUI.textTertiary)
                 }
             }

@@ -85,7 +85,7 @@ struct TimerDropletContent: View {
         let selected = self.phase == phase
         return Button { actions.selectPhase(phase) } label: {
             Text(phase.label)
-                .font(DroppyUI.font(10, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(selected ? DroppyUI.text : DroppyUI.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.87)
@@ -128,9 +128,9 @@ struct TimerDropletContent: View {
             Button { actions.toggle() } label: {
                 HStack(spacing: 6) {
                     Image(systemName: primaryAction.symbol)
-                        .font(DroppyUI.font(12, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                     Text(primaryAction.title)
-                        .font(DroppyUI.font(11, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.87)
                 }
@@ -146,9 +146,9 @@ struct TimerDropletContent: View {
             Button { actions.reset() } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "arrow.counterclockwise")
-                        .font(DroppyUI.font(11, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                     Text(L10n.s("Reset"))
-                        .font(DroppyUI.font(10.5, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .lineLimit(1)
                 }
                 .foregroundStyle(DroppyUI.text)

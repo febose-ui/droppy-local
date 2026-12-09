@@ -18,12 +18,12 @@ struct CleanerDropletView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.s("Cleaner")).font(DroppyUI.display(15)).foregroundStyle(DroppyUI.text)
                     Text(L10n.s("This app's own folders and Trash"))
-                        .font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
+                        .font(DroppyUI.bodyFont()).foregroundStyle(DroppyUI.textSecondary)
                 }
                 Spacer(minLength: 8)
                 Button { service.scan() } label: {
                     Image(systemName: "arrow.clockwise")
-                        .font(DroppyUI.font(11, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .frame(width: 26, height: 26)
                         .background(DroppyUI.card, in: Circle())
                 }
@@ -34,7 +34,7 @@ struct CleanerDropletView: View {
             if service.isScanning && service.targets.isEmpty {
                 HStack {
                     ProgressView().controlSize(.small)
-                    Text(L10n.s("Measuring folders…")).font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
+                    Text(L10n.s("Measuring folders…")).font(DroppyUI.bodyFont()).foregroundStyle(DroppyUI.textSecondary)
                 }
                 .frame(maxWidth: .infinity, minHeight: 120)
             } else {
@@ -49,21 +49,21 @@ struct CleanerDropletView: View {
 
             HStack {
                 Text(service.message ?? L10n.s("Sizes are measured off the main thread."))
-                    .font(DroppyUI.font(10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 6)
                 if !service.targets.isEmpty {
                     Button { service.requestDelete(service.targets) } label: {
-                        Text(L10n.s("Remove all")).font(DroppyUI.font(11, .semibold))
+                        Text(L10n.s("Remove all")).font(DroppyUI.bodyFont(.semibold))
                     }
                     .buttonStyle(DroppyPressStyle())
-                    .foregroundStyle(DroppyUI.test)
+                    .foregroundStyle(DroppyUI.danger)
                 }
             }
 
             Text(L10n.s("Only folders this app created and your Trash are listed. System files and other apps' data are never touched."))
-                .font(DroppyUI.font(10))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -86,12 +86,12 @@ private struct CleanerRow: View {
     var body: some View {
         HStack(spacing: DroppyUI.Space.m) {
             Image(systemName: "internaldrive")
-                .font(DroppyUI.font(15))
+                .font(DroppyUI.titleFont())
                 .foregroundStyle(DroppyUI.textSecondary)
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
-                Text(target.label).font(DroppyUI.font(11.5, .semibold)).foregroundStyle(DroppyUI.text)
-                Text(target.warning).font(DroppyUI.font(10)).foregroundStyle(DroppyUI.textTertiary).lineLimit(1)
+                Text(target.label).font(DroppyUI.bodyFont(.semibold)).foregroundStyle(DroppyUI.text)
+                Text(target.warning).font(DroppyUI.bodyFont()).foregroundStyle(DroppyUI.textTertiary).lineLimit(1)
             }
             Spacer(minLength: 6)
             Text(target.formattedSize)
@@ -99,8 +99,8 @@ private struct CleanerRow: View {
                 .foregroundStyle(DroppyUI.textSecondary)
             Button(action: onRemove) {
                 Image(systemName: "trash")
-                    .font(DroppyUI.font(11))
-                    .foregroundStyle(DroppyUI.test)
+                    .font(DroppyUI.bodyFont())
+                    .foregroundStyle(DroppyUI.danger)
                     .frame(width: 24, height: 24)
                     .background(DroppyUI.card, in: Circle())
             }

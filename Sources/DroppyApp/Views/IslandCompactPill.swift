@@ -91,7 +91,7 @@ struct IslandCompactPill: View {
                                 AgentToolTile(tool: approval.request.agentType.displayName, size: 15)
                                 if announcing {
                                     Text(hub.pending.count > 1 ? L10n.f("%lld need you", hub.pending.count) : L10n.f("%@ needs you", approval.request.agentType.shortName))
-                                        .font(DroppyUI.font(9.5, .semibold))
+                                        .font(DroppyUI.captionFont(.semibold))
                                         .foregroundStyle(DroppyUI.amber)
                                         .lineLimit(1)
                                         .fixedSize()
@@ -156,7 +156,7 @@ struct IslandCompactPill: View {
                             }
                         } label: {
                             Image(systemName: "chevron.down")
-                                .font(DroppyUI.font(7, .bold))
+                                .font(DroppyUI.captionFont(.bold))
                         }
                         .menuStyle(.borderlessButton)
                         .menuIndicator(.hidden)
@@ -168,7 +168,7 @@ struct IslandCompactPill: View {
                         Button { TimerDropletService.shared.toggle() } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: "timer")
-                                    .font(DroppyUI.font(8, .bold))
+                                    .font(DroppyUI.captionFont(.bold))
                                     .foregroundStyle(DroppyUI.amber)
                                 Text(timerPill.text)
                                     .font(DroppyUI.number(9.5, .semibold))
@@ -188,10 +188,10 @@ struct IslandCompactPill: View {
                     } else if stats.isChargingHUDActive {
                         HStack(spacing: 4) {
                             Image(systemName: "bolt.fill")
-                                .font(DroppyUI.font(8, .bold))
+                                .font(DroppyUI.captionFont(.bold))
                                 .foregroundStyle(DroppyUI.mint)
                             Text(L10n.f("Charging \u{00B7} %lld%%", stats.battery.level))
-                                .font(DroppyUI.font(9, .semibold))
+                                .font(DroppyUI.captionFont(.semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(.white.opacity(0.86))
                                 .lineLimit(1)
@@ -200,10 +200,10 @@ struct IslandCompactPill: View {
                         Button(action: onOpenNotes) {
                             HStack(spacing: 4) {
                                 Image(systemName: "pin.fill")
-                                    .font(DroppyUI.font(7.5))
+                                    .font(DroppyUI.captionFont())
                                     .foregroundStyle(store.accentColor)
                                 Text(pinned.text)
-                                    .font(DroppyUI.font(9))
+                                    .font(DroppyUI.captionFont())
                                     .foregroundStyle(DroppyUI.textSecondary)
                                     .lineLimit(1)
                                     .frame(maxWidth: 104, alignment: .leading)
@@ -216,10 +216,10 @@ struct IslandCompactPill: View {
                     } else if stats.battery.hasBattery {
                         HStack(spacing: 3) {
                             Image(systemName: stats.battery.symbolName)
-                                .font(DroppyUI.font(7.5, .bold))
+                                .font(DroppyUI.captionFont(.bold))
                                 .foregroundStyle(stats.battery.isCharging ? DroppyUI.mint : DroppyUI.textTertiary)
                             Text("\(stats.battery.level)%")
-                                .font(DroppyUI.font(8.5, .semibold))
+                                .font(DroppyUI.captionFont(.semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(DroppyUI.textSecondary)
                         }
@@ -230,7 +230,7 @@ struct IslandCompactPill: View {
                     } else {
                         Button(action: onOpenNotes) {
                             Image(systemName: "note.text")
-                                .font(DroppyUI.font(7.5))
+                                .font(DroppyUI.captionFont())
                                 .foregroundStyle(store.accentColor)
                         }
                         .buttonStyle(DroppyPressStyle())
@@ -253,7 +253,7 @@ struct IslandCompactPill: View {
                 HStack(spacing: 6) {
                     if announcing, let approval {
                         Text(URL(fileURLWithPath: approval.request.repoPath).lastPathComponent)
-                            .font(DroppyUI.font(9, .medium))
+                            .font(DroppyUI.captionFont(.medium))
                             .foregroundStyle(.white.opacity(0.7))
                             .lineLimit(1)
                             .help((AlwaysAllowRule.isShell(approval.request.tool) ? "$ " : "") + approval.request.command)
@@ -263,12 +263,12 @@ struct IslandCompactPill: View {
                                 AgentToolTile(tool: tool, size: 12)
                             } else {
                                 Image(systemName: secondaryActivity.symbol)
-                                    .font(DroppyUI.font(8, .bold))
+                                    .font(DroppyUI.captionFont(.bold))
                                     .foregroundStyle(Color(hex: secondaryActivity.tint))
                                     .frame(width: 13, height: 13)
                             }
                             Text(secondaryActivity.title)
-                                .font(DroppyUI.font(9, .semibold))
+                                .font(DroppyUI.captionFont(.semibold))
                                 .foregroundStyle(.white.opacity(0.88))
                                 .lineLimit(1)
                                 .frame(maxWidth: 96, alignment: .trailing)
@@ -292,7 +292,7 @@ struct IslandCompactPill: View {
                                     .foregroundStyle(.white.opacity(0.86))
                                     .lineLimit(1)
                                 Image(systemName: "timer")
-                                    .font(DroppyUI.font(8, .bold))
+                                    .font(DroppyUI.captionFont(.bold))
                                     .foregroundStyle(DroppyUI.amber)
                             }
                             .contentShape(Rectangle())
@@ -309,9 +309,9 @@ struct IslandCompactPill: View {
                                 if dueThisWeek > 0 {
                                     HStack(spacing: 2) {
                                         Image(systemName: "checklist")
-                                            .font(DroppyUI.font(7.5, .bold))
+                                            .font(DroppyUI.captionFont(.bold))
                                         Text("\(dueThisWeek)")
-                                            .font(DroppyUI.font(9, .bold))
+                                            .font(DroppyUI.captionFont(.bold))
                                             .monospacedDigit()
                                     }
                                     .foregroundStyle(DroppyUI.amber)
@@ -333,7 +333,7 @@ struct IslandCompactPill: View {
                                             .contentTransition(.numericText(countsDown: true))
                                         if dueThisWeek == 0 {
                                             Text(event.title)
-                                                .font(DroppyUI.font(9.5, .medium))
+                                                .font(DroppyUI.captionFont(.medium))
                                                 .foregroundStyle(.white.opacity(0.62))
                                                 .lineLimit(1)
                                         }
@@ -344,14 +344,14 @@ struct IslandCompactPill: View {
                                     .accessibilityElement(children: .ignore)
                                     .accessibilityLabel(schedule.longText)
                                     LessonProgressDot(
-                                        color: Color(hex: event.colorHex ?? "#6E7BF2"),
+                                        color: Color(hex: event.colorHex ?? DroppyUI.accentHex),
                                         progress: { if case .inLesson(_, let p, _) = schedule { return p } else { return nil } }()
                                     )
                                 } else {
                                     IslandClock()
                                     if store.stayAwakeEnabled {
                                         Image(systemName: "cup.and.saucer.fill")
-                                            .font(DroppyUI.font(8, .semibold))
+                                            .font(DroppyUI.captionFont(.semibold))
                                             .foregroundStyle(store.accentColor)
                                             .help(L10n.s("Stay awake active"))
                                     }
@@ -460,7 +460,7 @@ struct LiveActivityDetail: View {
             HStack(spacing: 5) {
                 if let detail = activity.detail {
                     Text(detail)
-                        .font(DroppyUI.font(9, .medium))
+                        .font(DroppyUI.captionFont(.medium))
                         .foregroundStyle(.white.opacity(0.7))
                         .lineLimit(1)
                 }
@@ -477,7 +477,7 @@ struct LiveActivityDetail: View {
         } else if let volume = activity.ejectVolume {
             Button { LiveActivityCenter.shared.eject(volume) } label: {
                 Text(L10n.s("Eject"))
-                    .font(DroppyUI.font(9, .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, DroppyUI.Space.sm)
                     .frame(height: 16)
@@ -486,7 +486,7 @@ struct LiveActivityDetail: View {
             .buttonStyle(DroppyPressStyle())
         } else if let detail = activity.detail {
             Text(detail)
-                .font(DroppyUI.font(9, .medium))
+                .font(DroppyUI.captionFont(.medium))
                 .foregroundStyle(.white.opacity(0.7))
                 .lineLimit(1)
         }

@@ -39,11 +39,11 @@ extension IslandClipboardView {
     var searchField: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
-                .font(DroppyUI.font(9))
+                .font(DroppyUI.captionFont())
                 .foregroundStyle(Color.secondary)
             TextField(L10n.s("Search clips"), text: $clipboard.searchQuery)
                 .textFieldStyle(.plain)
-                .font(DroppyUI.font(9.5))
+                .font(DroppyUI.captionFont())
                 .foregroundStyle(Color.primary)
                 .focused($searchFocused)
         }
@@ -72,9 +72,9 @@ extension IslandClipboardView {
                 } label: {
                     HStack(spacing: 4) {
                         Text(type.rawValue.capitalized)
-                            .font(DroppyUI.font(8.5, isSelected ? .bold : .medium))
+                            .font(DroppyUI.captionFont(isSelected ? .bold : .medium))
                         Text("\(clipboard.count(for: type))")
-                            .font(DroppyUI.font(7.5, .bold))
+                            .font(DroppyUI.captionFont(.bold))
                             .foregroundStyle(isSelected ? Self.inverseInk.opacity(0.7) : Color.secondary)
                     }
                     .foregroundStyle(isSelected ? Self.inverseInk : Color.primary)
@@ -96,14 +96,14 @@ extension IslandClipboardView {
                 .font(DroppyUI.font(24, .light))
                 .foregroundStyle(Color.secondary)
             Text(L10n.s("Nothing here yet"))
-                .font(DroppyUI.font(11, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(Color.primary)
             Text(L10n.s("Copy text or an image, or drop files on this page"))
-                .font(DroppyUI.font(9))
+                .font(DroppyUI.captionFont())
                 .foregroundStyle(Color.secondary)
             Button(action: chooseFiles) {
                 Text(L10n.s("Choose files…"))
-                    .font(DroppyUI.font(9, .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, DroppyUI.Space.ml)
                     .padding(.vertical, DroppyUI.Space.xs)
@@ -129,7 +129,7 @@ extension IslandClipboardView {
                     Image(systemName: "arrow.down.doc.fill")
                         .font(DroppyUI.font(18, .semibold))
                     Text(L10n.s("Drop to add to Clips"))
-                        .font(DroppyUI.font(10, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                 }
                 .foregroundStyle(Self.tint)
             }

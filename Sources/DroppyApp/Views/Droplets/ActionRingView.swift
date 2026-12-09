@@ -20,7 +20,7 @@ struct ActionRingView: View {
                         .frame(width: radius * 2, height: radius * 2)
 
                     Text(L10n.s("Ring"))
-                        .font(DroppyUI.font(10, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(DroppyUI.textTertiary)
 
                     ForEach(service.actions.indices, id: \.self) { index in
@@ -29,9 +29,9 @@ struct ActionRingView: View {
                             Button { service.select(action) } label: {
                                 VStack(spacing: 3) {
                                     Image(systemName: action.symbol)
-                                        .font(DroppyUI.font(14, .semibold))
+                                        .font(DroppyUI.titleFont(.semibold))
                                     Text(L10n.s(action.title))
-                                        .font(DroppyUI.font(9))
+                                        .font(DroppyUI.captionFont())
                                 }
                                 .frame(width: 52, height: 46)
                                 .foregroundStyle(DroppyUI.text)

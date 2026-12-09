@@ -29,7 +29,7 @@ struct MediaRecoveryRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(player.errorMessage ?? "")
-                .font(DroppyUI.font(9.5))
+                .font(DroppyUI.captionFont())
                 .foregroundStyle(DroppyUI.amber)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {
@@ -38,7 +38,7 @@ struct MediaRecoveryRow: View {
                 }
                 Button(L10n.s("Try Again")) { player.refresh() }
             }
-            .font(DroppyUI.font(9.5, .semibold))
+            .font(DroppyUI.captionFont(.semibold))
             .buttonStyle(DroppyPressStyle())
         }
         .frame(maxWidth: .infinity, alignment: .leading)

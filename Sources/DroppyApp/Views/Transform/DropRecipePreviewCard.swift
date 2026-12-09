@@ -77,7 +77,7 @@ struct DropRecipePreviewCard: View {
 
     private var eligibilityPill: some View {
         Text(L10n.f("%lld ready to save", plan.readyCount))
-            .font(DroppyUI.font(11.5, .semibold))
+            .font(DroppyUI.bodyFont(.semibold))
             .foregroundStyle(plan.canRun ? DropRecipeWorkflowUI.accent : DropRecipeWorkflowUI.warning)
             .monospacedDigit()
             .lineLimit(1)
@@ -109,22 +109,22 @@ struct DropRecipePreviewCard: View {
     private func overviewRow(systemImage: String, label: String, value: String, detail: String?, missing: Bool) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: systemImage)
-                .font(DroppyUI.font(11, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(missing ? DropRecipeWorkflowUI.warning : Color.secondary)
                 .frame(width: 15)
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
-                    .font(DroppyUI.font(10, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(Color.secondary)
                 Text(value)
-                    .font(DroppyUI.font(11.5, .medium))
+                    .font(DroppyUI.bodyFont(.medium))
                     .foregroundStyle(missing ? DropRecipeWorkflowUI.warning : Color.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(value)
                 if let detail {
                     Text(detail)
-                        .font(DroppyUI.font(10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -141,10 +141,10 @@ struct DropRecipePreviewCard: View {
                 HStack(alignment: .top, spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(previewTitle)
-                            .font(DroppyUI.font(13.5, .semibold))
+                            .font(DroppyUI.titleFont(.semibold))
                             .foregroundStyle(Color.primary)
                         Text(L10n.s("Review the exact output names before anything is written."))
-                            .font(DroppyUI.font(10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(Color.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -153,7 +153,7 @@ struct DropRecipePreviewCard: View {
                         eligibilityPill
                         if plan.collisionCount > 0 || plan.unsupportedCount > 0 {
                             Text(L10n.f("%lld renamed · %lld skipped", plan.collisionCount, plan.unsupportedCount))
-                                .font(DroppyUI.font(10))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(Color.secondary)
                                 .monospacedDigit()
                                 .lineLimit(1)
@@ -169,7 +169,7 @@ struct DropRecipePreviewCard: View {
                 if plan.items.count > DropRecipeHistoryStore.maxReportsPerBatch, plan.canRun {
                     Text(L10n.f("Recent keeps a report for each ready file (%lld) and summarizes skipped files (%lld) by reason.",
                                 plan.readyCount, plan.unsupportedCount))
-                        .font(DroppyUI.font(10.5))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -178,17 +178,17 @@ struct DropRecipePreviewCard: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .top, spacing: 6) {
                             Image(systemName: "exclamationmark.shield.fill")
-                                .font(DroppyUI.font(11))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(DroppyUI.amber)
                             Text(L10n.f("%lld failed files couldn’t be confirmed as originals (missing or replaced) and were excluded. Restage them manually to run again.",
                                         retryContext.totalExcluded))
-                                .font(DroppyUI.font(11))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(DroppyUI.amber)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         if !retryContext.excludedNames.isEmpty {
                             Text(retryContext.excludedNames.joined(separator: ", "))
-                                .font(DroppyUI.font(10.5))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(Color.secondary)
                                 .lineLimit(2)
                         }
@@ -203,16 +203,16 @@ struct DropRecipePreviewCard: View {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(alignment: .top, spacing: 6) {
                                 Image(systemName: "questionmark.circle.fill")
-                                    .font(DroppyUI.font(11))
+                                    .font(DroppyUI.bodyFont())
                                     .foregroundStyle(DroppyUI.amber)
                                 Text(L10n.f("%lld interrupted files stopped mid-file and were excluded because their outcome can’t be proven. Check the destination folder and restage manually if needed.",
                                             remainderContext.unconfirmedCount))
-                                    .font(DroppyUI.font(11))
+                                    .font(DroppyUI.bodyFont())
                                     .foregroundStyle(DroppyUI.amber)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Text(remainderContext.unconfirmedNames.joined(separator: ", "))
-                                .font(DroppyUI.font(10.5))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(Color.secondary)
                                 .lineLimit(2)
                         }
@@ -224,16 +224,16 @@ struct DropRecipePreviewCard: View {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(alignment: .top, spacing: 6) {
                                 Image(systemName: "exclamationmark.shield.fill")
-                                    .font(DroppyUI.font(11))
+                                    .font(DroppyUI.bodyFont())
                                     .foregroundStyle(DroppyUI.amber)
                                 Text(L10n.f("%lld remaining files couldn’t be confirmed as originals (missing or replaced) and were excluded. Restage them manually to run again.",
                                             remainderContext.totalExcludedSources))
-                                    .font(DroppyUI.font(11))
+                                    .font(DroppyUI.bodyFont())
                                     .foregroundStyle(DroppyUI.amber)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Text(remainderContext.excludedNames.joined(separator: ", "))
-                                .font(DroppyUI.font(10.5))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(Color.secondary)
                                 .lineLimit(2)
                         }
@@ -267,12 +267,12 @@ struct DropRecipePreviewCard: View {
                         ForEach(plan.validationIssues, id: \.self) { issue in
                             HStack(alignment: .top, spacing: 6) {
                                 Image(systemName: "exclamationmark.circle.fill")
-                                    .font(DroppyUI.font(11))
+                                    .font(DroppyUI.bodyFont())
                                     .foregroundStyle(DroppyUI.amber)
                                 Text(issue == .destinationIdentityUnverified && plan.part != nil
                                      ? L10n.s("The original destination could not be verified. Use Change Destination to choose a folder and review again.")
                                      : issue.message)
-                                    .font(DroppyUI.font(11))
+                                    .font(DroppyUI.bodyFont())
                                     .foregroundStyle(DroppyUI.amber)
                             }
                         }
@@ -289,7 +289,7 @@ struct DropRecipePreviewCard: View {
 
                 if let saveDraftBlocker {
                     Text(DropRecipeSession.stagedDraftSaveBlockerMessage(saveDraftBlocker))
-                        .font(DroppyUI.font(10.5))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(SettingsMetrics.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -386,7 +386,7 @@ struct DropRecipePreviewCard: View {
                     .foregroundStyle(DroppyUI.amber)
             }
         }
-        .font(DroppyUI.font(11))
+        .font(DroppyUI.bodyFont())
         .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -399,10 +399,10 @@ struct DropRecipePreviewCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 6) {
                 Image(systemName: "lock.fill")
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.amber)
                 Text(driftMessage(drift))
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.amber)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -485,18 +485,18 @@ struct DropRecipePreviewCard: View {
         if case .ready(let proposed, _, let renamed) = item.outcome {
             HStack(spacing: 8) {
                 Image(systemName: "checkmark.circle.fill")
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DropRecipeWorkflowUI.accent)
                 Text(displayName(for: item))
-                    .font(DroppyUI.font(11.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Image(systemName: "arrow.right")
-                    .font(DroppyUI.font(9))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(Color.secondary)
                 Text(proposed)
-                    .font(DroppyUI.font(11.5, .medium))
+                    .font(DroppyUI.bodyFont(.medium))
                     .foregroundStyle(Color.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -512,17 +512,17 @@ struct DropRecipePreviewCard: View {
     private func skippedPreviewRow(_ item: DropRecipePlanItem) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "minus.circle.fill")
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DropRecipeWorkflowUI.warning)
             Text(displayName(for: item))
-                .font(DroppyUI.font(11.5))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(Color.primary)
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 4)
             if case .unsupported(let reason) = item.outcome {
                 Text(reason.message)
-                    .font(DroppyUI.font(10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DropRecipeWorkflowUI.warning)
                     .lineLimit(2)
                     .multilineTextAlignment(.trailing)

@@ -70,8 +70,8 @@ struct ConverterPane: View {
                     .overlay {
                         VStack(spacing: 6) {
                             Image(systemName: "arrow.left.arrow.right").font(DroppyUI.font(20))
-                            Text(L10n.s("Drop files here")).font(DroppyUI.font(13, .semibold))
-                            Text(L10n.s("The originals are left alone.")).font(DroppyUI.font(11)).foregroundStyle(SettingsMetrics.secondary)
+                            Text(L10n.s("Drop files here")).font(DroppyUI.emphasisFont(.semibold))
+                            Text(L10n.s("The originals are left alone.")).font(DroppyUI.bodyFont()).foregroundStyle(SettingsMetrics.secondary)
                         }
                     }
                     .onDrop(of: [.fileURL], isTargeted: $isTargeted) { providers in

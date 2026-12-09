@@ -24,21 +24,21 @@ struct NoteEditorCard: View {
                 Button(action: toggleDone) {
                     Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 16))
-                        .foregroundStyle(note.isCompleted ? Color(hex: "#5FD49A") : .white.opacity(0.4))
+                        .foregroundStyle(note.isCompleted ? DroppyUI.success : .white.opacity(0.4))
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityLabel(IslandAccessibility.doneToggle(isDone: note.isCompleted, subject: title))
                 TextField(L10n.s("Title"), text: $title, prompt: Text(L10n.s("Title")).foregroundStyle(.white.opacity(0.3)))
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(DroppyUI.titleFont(.semibold))
                     .foregroundStyle(.white)
                     .focused(focus, equals: .title(note.id))
                     .onSubmit { focus.wrappedValue = .body(note.id) }
                     .onExitCommand(perform: close)
                 Button(action: toggleStar) {
                     Image(systemName: note.isImportant ? "star.fill" : "star")
-                        .font(.system(size: 12))
+                        .font(DroppyUI.emphasisFont())
                         .foregroundStyle(note.isImportant ? DroppyUI.amber : .white.opacity(0.4))
                         .frame(width: 22, height: 22)
                 }
@@ -59,13 +59,13 @@ struct NoteEditorCard: View {
             ZStack(alignment: .topLeading) {
                 if body_.isEmpty {
                     Text(L10n.s("Notes\u{2026}  (\u{201C}- [ ] item\u{201D} makes a checklist line)"))
-                        .font(.system(size: 12))
+                        .font(DroppyUI.emphasisFont())
                         .foregroundStyle(.white.opacity(0.28))
                         .padding(.leading, 5)
                         .allowsHitTesting(false)
                 }
                 TextEditor(text: $body_)
-                    .font(.system(size: 12))
+                    .font(DroppyUI.emphasisFont())
                     .foregroundStyle(.white.opacity(0.88))
                     .scrollContentBackground(.hidden)
                     .scrollIndicators(.never)
@@ -99,19 +99,19 @@ struct NoteEditorCard: View {
             HStack(spacing: 10) {
                 Button(action: addItem) {
                     Label(L10n.s("Add item"), systemImage: "plus")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(.white.opacity(0.55))
                 }
                 .buttonStyle(DroppyPressStyle())
                 if !note.isCompleted, let label = NoteDue.label(note) { DueChip(label: label, urgency: NoteDue.urgency(note)) }
                 if !note.checklist.isEmpty {
                     Text(L10n.f("%lld/%lld done", note.checklistDone, note.checklist.count))
-                        .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+                        .font(DroppyUI.bodyFont(.medium).monospacedDigit())
                         .foregroundStyle(.white.opacity(0.4))
                 }
                 Spacer(minLength: 0)
                 Text(L10n.s("Saved \u{00B7} Esc to close"))
-                    .font(.system(size: 10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(.white.opacity(0.3))
             }
             .padding(.leading, 26)
@@ -148,8 +148,8 @@ struct NoteEditorCard: View {
                 }
             } label: {
                 Image(systemName: item.done ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 12))
-                    .foregroundStyle(item.done ? Color(hex: "#5FD49A") : .white.opacity(0.4))
+                    .font(DroppyUI.emphasisFont())
+                    .foregroundStyle(item.done ? DroppyUI.success : .white.opacity(0.4))
             }
             .buttonStyle(DroppyPressStyle())
             .accessibilityLabel(IslandAccessibility.doneToggle(isDone: item.done, subject: item.text))
@@ -158,7 +158,7 @@ struct NoteEditorCard: View {
                 set: { text in update { note in if let i = note.checklist.firstIndex(where: { $0.id == item.id }) { note.checklist[i].text = text } } }
             ), prompt: Text(L10n.s("Item")).foregroundStyle(.white.opacity(0.25)))
             .textFieldStyle(.plain)
-            .font(.system(size: 12))
+            .font(DroppyUI.emphasisFont())
             .strikethrough(item.done, color: .white.opacity(0.3))
             .foregroundStyle(.white.opacity(item.done ? 0.4 : 0.85))
             .focused(focus, equals: .item(item.id))
@@ -181,18 +181,18 @@ struct NoteEditorCard: View {
 
     private var deleteBar: some View {
         HStack(spacing: 10) {
-            Image(systemName: "trash").font(.system(size: 11)).foregroundStyle(Color(hex: "#FF6B6B"))
+            Image(systemName: "trash").font(.system(size: 11)).foregroundStyle(DroppyUI.danger)
             Text(L10n.s("Delete this note?"))
-                .font(.system(size: 12, weight: .semibold))
+                .font(DroppyUI.emphasisFont(.semibold))
                 .foregroundStyle(.white.opacity(0.9))
             Spacer(minLength: 0)
             Button(L10n.s("Keep"), action: keepNote)
                 .buttonStyle(DroppyPressStyle())
-                .font(.system(size: 12, weight: .medium))
+                .font(DroppyUI.emphasisFont(.medium))
                 .foregroundStyle(.white.opacity(0.7))
             Button(action: confirmDelete) {
                 Text(L10n.s("Delete"))
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
                     .frame(height: 24)
@@ -278,7 +278,7 @@ struct AttachmentChip: View {
                 HStack(spacing: 4) {
                     Image(systemName: missing ? "questionmark.folder" : symbol).font(.system(size: 9, weight: .semibold))
                     Text(missing ? L10n.f("%@ \u{00B7} missing", title) : title)
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }

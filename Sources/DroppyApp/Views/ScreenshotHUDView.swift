@@ -40,12 +40,12 @@ public struct ScreenshotHUDView: View {
                 // Text Info
                 HStack(spacing: 6) {
                     Text(L10n.s("Screenshot"))
-                        .font(DroppyUI.font(13, .bold))
+                        .font(DroppyUI.emphasisFont(.bold))
                         .foregroundStyle(.white)
                         .fixedSize()
 
                     Text(monitor.annotationNotice ?? monitor.latestScreenshot?.extractedText ?? monitor.latestScreenshot?.filename ?? "")
-                        .font(DroppyUI.font(9))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(monitor.annotationNotice == nil ? Color.white.opacity(0.5) : DroppyUI.mint)
                         .lineLimit(1)
 
@@ -174,7 +174,7 @@ public struct ScreenshotHUDView: View {
         } label: {
             if showsTitle {
                 Text(L10n.s("Copy"))
-                    .font(DroppyUI.font(10, .bold))
+                    .font(DroppyUI.bodyFont(.bold))
                     .foregroundStyle(.black)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
@@ -224,7 +224,7 @@ public struct ScreenshotHUDView: View {
     private func pillButton(_ title: String, accessibilityLabel: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(DroppyUI.font(9.5, .medium))
+                .font(DroppyUI.captionFont(.medium))
                 .foregroundStyle(.white.opacity(0.85))
                 .lineLimit(1)
                 .padding(.horizontal, 10)

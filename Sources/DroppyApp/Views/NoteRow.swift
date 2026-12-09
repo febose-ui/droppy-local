@@ -33,7 +33,7 @@ struct NoteRow: View {
             Button { act(.toggleDone) } label: {
                 Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
                     .font(DroppyUI.font(16))
-                    .foregroundStyle(note.isCompleted ? Color(hex: "#5FD49A") : .white.opacity(hovering ? 0.5 : 0.3))
+                    .foregroundStyle(note.isCompleted ? DroppyUI.success : .white.opacity(hovering ? 0.5 : 0.3))
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
@@ -46,7 +46,7 @@ struct NoteRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(NoteText.displayTitle(note.text))
-                    .font(DroppyUI.font(13))
+                    .font(DroppyUI.emphasisFont())
                     .strikethrough(note.isCompleted, color: .white.opacity(0.35))
                     .foregroundStyle(.white.opacity(note.isCompleted ? 0.4 : 0.95))
                     .lineLimit(2)
@@ -63,7 +63,7 @@ struct NoteRow: View {
             if note.isImportant || showsControls {
                 Button { act(.toggleStar) } label: {
                     Image(systemName: note.isImportant ? "star.fill" : "star")
-                        .font(DroppyUI.font(12))
+                        .font(DroppyUI.emphasisFont())
                         .foregroundStyle(note.isImportant ? DroppyUI.amber : .white.opacity(0.4))
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 28, height: 28)
@@ -83,12 +83,12 @@ struct NoteRow: View {
         }
         .padding(.vertical, 9)
         .padding(.horizontal, DroppyUI.Space.m)
-        .notchSurface(tint: isShown ? Color(hex: 0xFBBF24) : nil,
+        .notchSurface(tint: isShown ? DroppyUI.caution : nil,
                       highlighted: hovering || isSelected, corner: 12)
         .overlay {
             if isSelected || isShown {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(isSelected ? Color.white.opacity(0.34) : Color(hex: 0xFBBF24).opacity(0.4),
+                    .strokeBorder(isSelected ? Color.white.opacity(0.34) : DroppyUI.caution.opacity(0.4),
                                   lineWidth: 1)
             }
         }
@@ -106,8 +106,8 @@ struct NoteRow: View {
         HStack(spacing: 8) {
             if let doneAgo {
                 Label(doneAgo, systemImage: "checkmark")
-                    .font(DroppyUI.font(10.5, .medium).monospacedDigit())
-                    .foregroundStyle(Color(hex: "#5FD49A").opacity(0.75))
+                    .font(DroppyUI.bodyFont(.medium).monospacedDigit())
+                    .foregroundStyle(DroppyUI.success.opacity(0.75))
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
             }
@@ -116,8 +116,8 @@ struct NoteRow: View {
             if !note.checklist.isEmpty {
                 let complete = note.checklistDone == note.checklist.count
                 Label("\(note.checklistDone)/\(note.checklist.count)", systemImage: complete ? "checklist.checked" : "checklist")
-                    .font(DroppyUI.font(10.5, .semibold).monospacedDigit())
-                    .foregroundStyle(complete ? Color(hex: "#5FD49A") : .white.opacity(0.5))
+                    .font(DroppyUI.bodyFont(.semibold).monospacedDigit())
+                    .foregroundStyle(complete ? DroppyUI.success : .white.opacity(0.5))
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
             }
@@ -126,17 +126,17 @@ struct NoteRow: View {
             }
             ForEach(note.attachments.prefix(2)) { AttachmentChip(attachment: $0) }
             if note.attachments.count > 2 {
-                Text("+\(note.attachments.count - 2)").font(DroppyUI.font(10.5, .semibold)).foregroundStyle(.white.opacity(0.45))
+                Text("+\(note.attachments.count - 2)").font(DroppyUI.bodyFont(.semibold)).foregroundStyle(.white.opacity(0.45))
             }
             if isShown {
                 Label(L10n.s("On the closed notch"), systemImage: "pin.fill")
-                    .font(DroppyUI.font(10.5, .medium))
-                    .foregroundStyle(Color(hex: 0xFBBF24).opacity(0.85))
+                    .font(DroppyUI.bodyFont(.medium))
+                    .foregroundStyle(DroppyUI.caution.opacity(0.85))
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
             } else if let bodyPreview, note.attachments.isEmpty {
                 Text(bodyPreview)
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(.white.opacity(0.4))
                     .lineLimit(1)
             }
@@ -147,7 +147,7 @@ struct NoteRow: View {
     /// and once it has finished, Mark done ticks the note.
     private func handoffChip(_ status: NoteHandoffs.Status, tool: String) -> some View {
         let tint: Color = switch status {
-        case .running: Color(hex: "#5FD49A")
+        case .running: DroppyUI.success
         case .waiting: DroppyUI.amber
         case .finished: Color(hex: "#7CC4FA")
         case .starting, .unknown: .white.opacity(0.5)
@@ -157,7 +157,7 @@ struct NoteRow: View {
                 HStack(spacing: 4) {
                     AgentToolTile(tool: tool, size: 13)
                     Text(NoteHandoffs.label(status, tool: tool))
-                        .font(DroppyUI.font(10.5, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .lineLimit(1)
                 }
                 .foregroundStyle(tint)
@@ -168,11 +168,11 @@ struct NoteRow: View {
             if status == .finished {
                 Button { act(.toggleDone) } label: {
                     Text(L10n.s("Mark done"))
-                        .font(DroppyUI.font(10.5, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, 7)
                         .frame(height: 17)
-                        .background(Color(hex: "#5FD49A"), in: Capsule())
+                        .background(DroppyUI.success, in: Capsule())
                 }
                 .buttonStyle(DroppyPressStyle())
                 .fixedSize()
@@ -206,7 +206,7 @@ struct NoteRow: View {
             Button(L10n.s("Delete"), role: .destructive) { act(.delete) }
         } label: {
             Image(systemName: "ellipsis")
-                .font(DroppyUI.font(11, .bold))
+                .font(DroppyUI.bodyFont(.bold))
                 .foregroundStyle(.white.opacity(0.45))
                 .frame(width: 22, height: 22)
         }

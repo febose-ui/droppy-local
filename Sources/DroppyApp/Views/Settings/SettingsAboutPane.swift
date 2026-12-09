@@ -24,8 +24,8 @@ struct AboutPane: View {
                                 SettingsTile(route: .store, size: 32)
                             }
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(AppIdentity.displayName).font(DroppyUI.font(13, .semibold))
-                                Text(L10n.f("Version %@", version)).font(DroppyUI.font(11)).foregroundStyle(SettingsMetrics.secondary)
+                                Text(AppIdentity.displayName).font(DroppyUI.emphasisFont(.semibold))
+                                Text(L10n.f("Version %@", version)).font(DroppyUI.bodyFont()).foregroundStyle(SettingsMetrics.secondary)
                             }
                             Spacer()
                         }
@@ -62,7 +62,7 @@ struct AboutPane: View {
             }
             .padding(.bottom, DroppyUI.Space.ml)
             Text(L10n.s("A personal build of Droppy."))
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(SettingsMetrics.secondary)
                 .padding(.leading, DroppyUI.Space.m)
         }
@@ -78,7 +78,7 @@ struct AboutPane: View {
 
     private func value(_ title: String, _ detail: String, help: String) -> some View {
         SRow(title: L10n.s(title), help: L10n.s(help)) {
-            Text(L10n.s(detail)).font(DroppyUI.font(13)).foregroundStyle(SettingsMetrics.secondary)
+            Text(L10n.s(detail)).font(DroppyUI.emphasisFont()).foregroundStyle(SettingsMetrics.secondary)
         }
     }
 

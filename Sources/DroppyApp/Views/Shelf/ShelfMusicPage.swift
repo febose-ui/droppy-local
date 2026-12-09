@@ -145,11 +145,11 @@ struct ShelfMusicPage: View {
                     .foregroundStyle(.white)
                     .lineLimit(2)
                 Text(player.artistName)
-                    .font(DroppyUI.font(13))
+                    .font(DroppyUI.emphasisFont())
                     .foregroundStyle(.white.opacity(0.6))
                     .lineLimit(1)
                 Text(sourceLine)
-                    .font(DroppyUI.font(11, .medium))
+                    .font(DroppyUI.bodyFont(.medium))
                     .foregroundStyle(DroppyUI.textTertiary)
                     .lineLimit(1)
                     .padding(.top, 3)
@@ -183,7 +183,7 @@ struct ShelfMusicPage: View {
             if let line = lyrics.line(at: player.elapsed) {
                 VStack(spacing: 3) {
                     Text(line)
-                        .font(DroppyUI.font(14, .medium))
+                        .font(DroppyUI.titleFont(.medium))
                         .foregroundStyle(Color(hex: 0xEC4899).opacity(0.9))
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
@@ -193,7 +193,7 @@ struct ShelfMusicPage: View {
                         // Plain lyrics have no timestamps; say so rather than
                         // passing an estimate off as synced.
                         Text(LyricsService.unsyncedLabel)
-                            .font(DroppyUI.font(9.5))
+                            .font(DroppyUI.captionFont())
                             .foregroundStyle(.white.opacity(0.4))
                     }
                 }
@@ -209,7 +209,7 @@ struct ShelfMusicPage: View {
 
     private func caption(_ text: String) -> some View {
         Text(text)
-            .font(DroppyUI.font(9))
+            .font(DroppyUI.captionFont())
             .foregroundStyle(DroppyUI.textTertiary)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
@@ -265,7 +265,7 @@ struct ShelfMusicPage: View {
             }
             Text("-" + islandClock(max(0, player.duration - elapsed)))
         }
-        .font(DroppyUI.font(11))
+        .font(DroppyUI.bodyFont())
         .monospacedDigit()
         .foregroundStyle(.white.opacity(0.55))
     }
@@ -295,7 +295,7 @@ struct ShelfMusicPage: View {
             withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) { queue.isOpen = opening }
         } label: {
             Image(systemName: "list.bullet")
-                .font(DroppyUI.font(14, .semibold))
+                .font(DroppyUI.titleFont(.semibold))
                 .foregroundStyle(.white.opacity(queue.isOpen ? 1 : 0.6))
                 .frame(width: 34, height: 32)
                 .background {
@@ -327,7 +327,7 @@ struct ShelfMusicPage: View {
             }
         } label: {
             Image(systemName: output?.symbol ?? "laptopcomputer")
-                .font(DroppyUI.font(14, .medium))
+                .font(DroppyUI.titleFont(.medium))
                 .foregroundStyle(.white.opacity(0.6))
                 .frame(width: 34, height: 32)
                 .contentShape(Rectangle())
@@ -391,12 +391,12 @@ struct PlayingNextList: View {
         VStack(alignment: .leading, spacing: 0) {
             if player.upNext.isEmpty {
                 Text(player.upNextNote ?? L10n.s("Looking for what's next…"))
-                    .font(DroppyUI.font(12))
+                    .font(DroppyUI.emphasisFont())
                     .foregroundStyle(.white.opacity(0.5))
                     .frame(maxWidth: .infinity, minHeight: 36, alignment: .center)
             } else {
                 Text(L10n.s("Playing Next"))
-                    .font(DroppyUI.font(11, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(.white.opacity(0.55))
                     .frame(height: 16)
                     .padding(.bottom, DroppyUI.Space.s)
@@ -423,7 +423,7 @@ struct PlayingNextList: View {
                         ZStack {
                             Color.white.opacity(0.08)
                             Image(systemName: "music.note")
-                                .font(DroppyUI.font(12, .medium))
+                                .font(DroppyUI.emphasisFont(.medium))
                                 .foregroundStyle(.white.opacity(0.4))
                         }
                     }
@@ -433,11 +433,11 @@ struct PlayingNextList: View {
 
                 VStack(alignment: .leading, spacing: 0) {
                     Text(track.name)
-                        .font(DroppyUI.font(13, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                     Text(track.artist)
-                        .font(DroppyUI.font(12))
+                        .font(DroppyUI.emphasisFont())
                         .foregroundStyle(.white.opacity(0.55))
                         .lineLimit(1)
                 }

@@ -60,7 +60,7 @@ struct AgentSessionSheet: View {
         VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
             header
             Text(row.title)
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textSecondary)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -118,14 +118,14 @@ struct AgentSessionSheet: View {
                         .foregroundStyle(DroppyUI.textTertiary)
                         .monospacedDigit()
                 }
-                .font(DroppyUI.font(11, .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .lineLimit(1)
                 .animation(.easeInOut(duration: 0.25), value: status)
             }
             Spacer(minLength: DroppyUI.Space.s)
             Button(action: onClose) {
                 Image(systemName: "xmark")
-                    .font(DroppyUI.font(9, .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(DroppyUI.textSecondary)
                     .frame(width: 22, height: 22)
                     .background(DroppyUI.card, in: Circle())
@@ -139,7 +139,7 @@ struct AgentSessionSheet: View {
 
     private func heading(_ text: String) -> some View {
         Text(text)
-            .font(DroppyUI.font(11, .semibold))
+            .font(DroppyUI.bodyFont(.semibold))
             .foregroundStyle(DroppyUI.textTertiary)
     }
 
@@ -161,7 +161,7 @@ struct AgentSessionSheet: View {
                 Text(session == nil
                      ? L10n.s("Recent steps appear once the session writes activity.")
                      : L10n.s("Steps appear as the agent works."))
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -172,7 +172,7 @@ struct AgentSessionSheet: View {
         VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
             heading(L10n.s("Last reply"))
             Text(reply)
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textSecondary)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
@@ -192,11 +192,11 @@ struct AgentSessionSheet: View {
                 VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
                     HStack(spacing: DroppyUI.Space.s) {
                         Image(systemName: "clock.arrow.circlepath")
-                            .font(DroppyUI.font(10, .medium))
+                            .font(DroppyUI.bodyFont(.medium))
                             .foregroundStyle(DroppyUI.textSecondary)
                             .frame(width: 16)
                         Text(checkpoint.label)
-                            .font(DroppyUI.font(11))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(DroppyUI.text.opacity(checkpoint.undone ? 0.45 : 0.9))
                             .lineLimit(1)
                         Spacer(minLength: DroppyUI.Space.s)
@@ -205,32 +205,32 @@ struct AgentSessionSheet: View {
                             .foregroundStyle(DroppyUI.textTertiary)
                         if checkpoint.undone {
                             Text(L10n.s("Undone"))
-                                .font(DroppyUI.font(9.5, .semibold))
+                                .font(DroppyUI.captionFont(.semibold))
                                 .foregroundStyle(DroppyUI.textTertiary)
                         } else if confirming != checkpoint.id {
                             Button(L10n.s("Undo to here")) { withAnimation(.snappy(duration: 0.15)) { confirming = checkpoint.id } }
                                 .buttonStyle(.plain)
-                                .font(DroppyUI.font(11, .semibold))
+                                .font(DroppyUI.bodyFont(.semibold))
                                 .foregroundStyle(DroppyUI.amber)
                         }
                     }
                     if confirming == checkpoint.id {
                         HStack(spacing: DroppyUI.Space.s) {
                             Text(L10n.s("Put the project's files back as they were? What's there now is saved as another checkpoint first."))
-                                .font(DroppyUI.font(11))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(DroppyUI.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: DroppyUI.Space.xs)
                             Button(L10n.s("Cancel")) { confirming = nil }
                                 .buttonStyle(.plain)
-                                .font(DroppyUI.font(11, .medium))
+                                .font(DroppyUI.bodyFont(.medium))
                                 .foregroundStyle(DroppyUI.textSecondary)
                             Button(L10n.s("Undo")) {
                                 confirming = nil
                                 onUndo(checkpoint)
                             }
                             .buttonStyle(.plain)
-                            .font(DroppyUI.font(11, .semibold))
+                            .font(DroppyUI.bodyFont(.semibold))
                             .foregroundStyle(AgentInk.onBright)
                             .padding(.horizontal, DroppyUI.Space.m)
                             .frame(height: 22)
@@ -254,15 +254,15 @@ struct AgentSessionSheet: View {
                 Button { onOpenLink(link) } label: {
                     HStack(spacing: DroppyUI.Space.s) {
                         Image(systemName: link.direction == .to ? "arrow.turn.up.right" : "arrow.turn.down.left")
-                            .font(DroppyUI.font(10, .semibold))
+                            .font(DroppyUI.bodyFont(.semibold))
                             .foregroundStyle(DroppyUI.amber)
                             .frame(width: 16)
                         Text(link.direction == .to ? L10n.f("Handed to %@", link.tool) : L10n.f("Handed from %@", link.tool))
-                            .font(DroppyUI.font(11, .medium))
+                            .font(DroppyUI.bodyFont(.medium))
                             .foregroundStyle(DroppyUI.text.opacity(0.9))
                             .fixedSize()
                         Text(link.task)
-                            .font(DroppyUI.font(11))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(DroppyUI.textSecondary)
                             .lineLimit(1)
                         Spacer(minLength: 0)
@@ -283,13 +283,13 @@ struct AgentSessionSheet: View {
             HStack(spacing: DroppyUI.Space.s) {
                 TextField(L10n.f("Tell %@ what to do next\u{2026}", name), text: $steerText)
                     .textFieldStyle(.plain)
-                    .font(DroppyUI.font(11.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.text)
                     .focused($steerFocused)
                     .onSubmit(submitSteer)
                 Button(action: submitSteer) {
                     Image(systemName: "arrow.up")
-                        .font(DroppyUI.font(10, .bold))
+                        .font(DroppyUI.bodyFont(.bold))
                         .foregroundStyle(trimmed.isEmpty ? DroppyUI.textTertiary : AgentInk.onBright)
                         .frame(width: 20, height: 20)
                         .background(trimmed.isEmpty ? DroppyUI.card : Color.white.opacity(0.92), in: Circle())
@@ -314,7 +314,7 @@ struct AgentSessionSheet: View {
                 case .sentWithDenial: L10n.s("Sent instead of approval")
                 }
                 Text(L10n.f("%@ \u{00B7} %@", statusText, receipt.text))
-                    .font(DroppyUI.font(10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(receipt.status == .delivered ? AgentDisplayState.done.tint : DroppyUI.amber)
                     .lineLimit(1)
             }
@@ -377,12 +377,12 @@ private struct StepLine: View {
                     .fill(tint.opacity(0.16))
                     .frame(width: 12, height: 12)
                 Image(systemName: symbol)
-                    .font(DroppyUI.font(8.5, .semibold))
+                    .font(DroppyUI.captionFont(.semibold))
                     .foregroundStyle(tint)
             }
             .frame(width: 16)
             Text(step.text)
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.text.opacity(step.isStepIn ? 0.95 : 0.72))
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -413,10 +413,10 @@ private struct StepLine: View {
 
     private var tint: Color {
         switch step.kind {
-        case .failed, .denied: DroppyUI.test
+        case .failed, .denied: DroppyUI.danger
         case .askedToRun: DroppyUI.amber
         case .allowed, .alwaysAllowed, .autoAllowed, .committed: AgentDisplayState.done.tint
-        case .prompt, .steered: DroppyUI.rest
+        case .prompt, .steered: DroppyUI.activity
         default: DroppyUI.textSecondary
         }
     }
@@ -435,7 +435,7 @@ private struct SheetButton: View {
     var body: some View {
         Button(action: action) {
             Label(title, systemImage: symbol)
-                .font(DroppyUI.font(11, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .labelStyle(.titleAndIcon)
                 .foregroundStyle(foreground)
                 .padding(.horizontal, DroppyUI.Space.m)
@@ -453,7 +453,7 @@ private struct SheetButton: View {
     private var foreground: Color {
         switch style {
         case .plain: DroppyUI.text.opacity(0.9)
-        case .destructive: DroppyUI.test
+        case .destructive: DroppyUI.danger
         case .destructiveFilled: AgentInk.onBright
         }
     }
@@ -461,8 +461,8 @@ private struct SheetButton: View {
     private var background: Color {
         switch style {
         case .plain: DroppyUI.cardRaised
-        case .destructive: DroppyUI.test.opacity(0.14)
-        case .destructiveFilled: DroppyUI.test
+        case .destructive: DroppyUI.danger.opacity(0.14)
+        case .destructiveFilled: DroppyUI.danger
         }
     }
 }

@@ -41,7 +41,7 @@ struct LauncherView: View {
                 set: { center.setQuery($0) }
             ))
             .textFieldStyle(.plain)
-            .font(DroppyUI.font(15))
+            .font(DroppyUI.titleFont())
             .foregroundStyle(DroppyUI.text)
             .focused($isSearching)
             .onSubmit { submit() }
@@ -50,7 +50,7 @@ struct LauncherView: View {
             .onKeyPress(.return) { submit(); return .handled }
             .onKeyPress(.escape) { center.close(); return .handled }
             Text(L10n.s("esc"))
-                .font(DroppyUI.font(9.5, .semibold))
+                .font(DroppyUI.captionFont(.semibold))
                 .foregroundStyle(DroppyUI.textTertiary)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 3)
@@ -82,13 +82,13 @@ struct LauncherView: View {
                         .lineLimit(1)
                     if let detail = display.detail {
                         Text(detail)
-                            .font(DroppyUI.font(9.5))
+                            .font(DroppyUI.captionFont())
                             .foregroundStyle(DroppyUI.textSecondary)
                     }
                 }
                 Spacer(minLength: 0)
                 Text(L10n.s("↵ copy"))
-                    .font(DroppyUI.font(9.5))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(DroppyUI.textTertiary)
             }
             .padding(.horizontal, 18)
@@ -123,7 +123,7 @@ struct LauncherView: View {
             Image(systemName: group.symbol)
                 .font(.system(size: 9))
             Text(group.title.uppercased())
-                .font(DroppyUI.font(9.5, .semibold))
+                .font(DroppyUI.captionFont(.semibold))
             Spacer()
         }
         .foregroundStyle(DroppyUI.textTertiary)
@@ -142,12 +142,12 @@ struct LauncherView: View {
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.title)
-                        .font(DroppyUI.font(12.5, .medium))
+                        .font(DroppyUI.emphasisFont(.medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                     if let subtitle = item.subtitle, !subtitle.isEmpty {
                         Text(subtitle)
-                            .font(DroppyUI.font(9.5))
+                            .font(DroppyUI.captionFont())
                             .foregroundStyle(DroppyUI.textTertiary)
                             .lineLimit(1)
                     }
@@ -174,11 +174,11 @@ struct LauncherView: View {
                 .font(.system(size: 26))
                 .foregroundStyle(DroppyUI.textTertiary)
             Text(center.query.isEmpty ? L10n.s("Type to search with Pulse") : L10n.f("No matches for “%@”", center.query))
-                .font(DroppyUI.font(12))
+                .font(DroppyUI.emphasisFont())
                 .foregroundStyle(DroppyUI.textSecondary)
             if center.query.isEmpty {
                 Text(L10n.s("Try an app, a file, a setting, or maths like 12 * (3 + 4)."))
-                    .font(DroppyUI.font(9.5))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(DroppyUI.textTertiary)
             }
         }
@@ -193,7 +193,7 @@ struct LauncherView: View {
             hint(L10n.s("esc"), L10n.s("close"))
             Spacer()
             Text(L10n.s("Pulse"))
-                .font(DroppyUI.font(9.5, .semibold))
+                .font(DroppyUI.captionFont(.semibold))
                 .foregroundStyle(DroppyUI.textTertiary)
         }
         .padding(.horizontal, 18)
@@ -204,10 +204,10 @@ struct LauncherView: View {
     private func hint(_ key: String, _ label: String) -> some View {
         HStack(spacing: 4) {
             Text(key)
-                .font(DroppyUI.font(9.5, .semibold))
+                .font(DroppyUI.captionFont(.semibold))
                 .foregroundStyle(DroppyUI.textSecondary)
             Text(label)
-                .font(DroppyUI.font(9.5))
+                .font(DroppyUI.captionFont())
                 .foregroundStyle(DroppyUI.textTertiary)
         }
     }

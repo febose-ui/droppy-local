@@ -163,7 +163,7 @@ enum DropletCatalog {
         .init(name: "Lyrics", blurb: "Words in time with the song", symbol: "quote.bubble.fill", colors: dark, author: .droppy, kind: .media, installs: 1700),
         .init(name: "Element Capture", blurb: "Grab and annotate any part of the screen", symbol: "viewfinder", colors: dark, author: .droppy, kind: .capture, installs: 1700),
         .init(name: "Notes", blurb: "Jot things down right at the notch", symbol: "note.text", colors: c("#FFF3B0", "#F5F5F7"), author: .droppy, kind: .widget, installs: 1600),
-        .init(name: "Thaw", blurb: "Tidy away menu bar icons", symbol: "cube.fill", colors: c("#FBBF24", "#EA8A0B"), author: .community("T"), kind: .utility, installs: 1600),
+        .init(name: "Thaw", blurb: "Tidy away menu bar icons", symbol: "cube.fill", colors: c(DroppyUI.cautionHex, "#EA8A0B"), author: .community("T"), kind: .utility, installs: 1600),
         .init(name: "High Alert", blurb: "Stop your Mac from sleeping", symbol: "cup.and.saucer.fill", colors: dark, author: .community("V"), kind: .utility, installs: 1400),
         .init(name: "Termi-Notch", blurb: "A tabbed shell at the top of the screen", symbol: "terminal.fill", colors: dark, author: .droppy, kind: .widget, installs: 1300),
         .init(name: "DropClip", blurb: "Highlight text and do something with it", symbol: "text.cursor", colors: c("#FFFFFF", "#E5E5EA"), author: .community("D"), kind: .widget, installs: 1100),
@@ -288,7 +288,7 @@ struct DropletStorePane: View {
             SettingsTile(route: .store, size: 64)
             Text(L10n.s("Droplet Store")).font(DroppyUI.font(24, .bold)).padding(.top, 13)
             Text(L10n.s("Pick the extras you want. Skip the rest."))
-                .font(DroppyUI.font(13))
+                .font(DroppyUI.emphasisFont())
                 .foregroundStyle(SettingsMetrics.secondary)
                 .padding(.top, 5)
             HStack(spacing: 0) {
@@ -297,8 +297,8 @@ struct DropletStorePane: View {
                         model.storeFilter = item
                     } label: {
                         HStack(spacing: 6) {
-                            Text(L10n.s(item.rawValue)).font(DroppyUI.font(13, .medium))
-                            Text("\(count(item))").font(DroppyUI.font(13, .medium))
+                            Text(L10n.s(item.rawValue)).font(DroppyUI.emphasisFont(.medium))
+                            Text("\(count(item))").font(DroppyUI.emphasisFont(.medium))
                                 .foregroundStyle(.white.opacity(0.8))
                         }
                         .foregroundStyle(.white)
@@ -395,10 +395,10 @@ private struct DropletRow: View {
                 SettingsTile(symbol: item.symbol, colors: item.colors, size: 32)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 7) {
-                        Text(item.name).font(DroppyUI.font(13, .semibold))
+                        Text(item.name).font(DroppyUI.emphasisFont(.semibold))
                         if item.isNew {
                             Text(L10n.s("New"))
-                                .font(DroppyUI.font(9, .semibold))
+                                .font(DroppyUI.captionFont(.semibold))
                                 .foregroundStyle(SettingsMetrics.secondary)
                                 .padding(.horizontal, DroppyUI.Space.s)
                                 .frame(height: 15)
@@ -406,35 +406,35 @@ private struct DropletRow: View {
                         }
                     }
                     Text(item.blurb)
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(SettingsMetrics.secondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 12)
                 authorBadge
                 Image(systemName: item.kind.symbol)
-                    .font(DroppyUI.font(10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(SettingsMetrics.secondary)
                     .frame(width: 14)
                 HStack(spacing: 4) {
                     if let reason = notOfferedReason {
                         Text(reason)
-                            .font(DroppyUI.font(11, .medium))
+                            .font(DroppyUI.bodyFont(.medium))
                             .foregroundStyle(SettingsMetrics.tertiary)
                             .lineLimit(2)
                             .multilineTextAlignment(.trailing)
                             .frame(maxWidth: 220, alignment: .trailing)
                     } else {
                         Image(systemName: isInstalled ? "checkmark.circle.fill" : isDetail ? "info.circle" : "arrow.down.circle.fill")
-                            .font(DroppyUI.font(11))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(isInstalled ? Color(hex: "#34C759") : Color(hex: "#F08A24"))
                         Text(actionLabel)
-                            .font(DroppyUI.font(11, .medium))
+                            .font(DroppyUI.bodyFont(.medium))
                             .foregroundStyle(SettingsMetrics.secondary)
                     }
                 }
                 Image(systemName: "chevron.right")
-                    .font(DroppyUI.font(8, .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(SettingsMetrics.tertiary)
                     .opacity(notOfferedReason != nil ? 0 : 1)
             }
@@ -455,13 +455,13 @@ private struct DropletRow: View {
         switch item.author {
         case .droppy:
             Image(systemName: "drop.fill")
-                .font(DroppyUI.font(8))
+                .font(DroppyUI.captionFont())
                 .foregroundStyle(.white)
                 .frame(width: 15, height: 15)
                 .background(Color(hex: "#4A3FD8"), in: Circle())
         case .community(let letter):
             Text(letter)
-                .font(DroppyUI.font(8, .bold))
+                .font(DroppyUI.captionFont(.bold))
                 .foregroundStyle(SettingsMetrics.secondary)
                 .frame(width: 15, height: 15)
                 .background(SettingsMetrics.chip, in: Circle())

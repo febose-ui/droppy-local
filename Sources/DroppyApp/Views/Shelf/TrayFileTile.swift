@@ -48,12 +48,12 @@ struct TrayFileTile: View {
                 .overlay(alignment: .topLeading) {
                     if item.copyFailed {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .font(DroppyUI.font(11))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(.orange)
                     }
                 }
             Text(item.name)
-                .font(DroppyUI.font(9, .medium))
+                .font(DroppyUI.captionFont(.medium))
                 .foregroundStyle(.white.opacity(unavailable ? 0.45 : 0.8))
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -69,7 +69,7 @@ struct TrayFileTile: View {
                     .accessibilityHidden(notice.offersLocate)
             } else if item.preparedCopy != nil {
                 Text(L10n.s("Copy"))
-                    .font(DroppyUI.font(7, .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(DroppyUI.accent)
                     .padding(.horizontal, DroppyUI.Space.xs)
                     .padding(.vertical, 1)
@@ -77,7 +77,7 @@ struct TrayFileTile: View {
                     .help(L10n.s("Drag hands the prepared copy: the exact verified bytes, unaffected by later edits."))
             } else if stale {
                 Text(L10n.s("Changed"))
-                    .font(DroppyUI.font(7, .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(DroppyUI.amber)
                     .padding(.horizontal, DroppyUI.Space.xs)
                     .padding(.vertical, 1)
@@ -85,7 +85,7 @@ struct TrayFileTile: View {
                     .help(L10n.s("This file changed after it was reviewed. Review it again or remove it."))
             } else if missing {
                 Text(L10n.s("Missing"))
-                    .font(DroppyUI.font(7, .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(DroppyUI.amber)
                     .padding(.horizontal, DroppyUI.Space.xs)
                     .padding(.vertical, 1)
@@ -125,7 +125,7 @@ struct TrayFileTile: View {
                 // drag surface keeps working around it.
                 VStack(spacing: 4) {
                     Color.clear.frame(width: 44, height: 44)
-                    Text(item.name).font(DroppyUI.font(9, .medium)).lineLimit(1).hidden()
+                    Text(item.name).font(DroppyUI.captionFont(.medium)).lineLimit(1).hidden()
                     Button { locateFile(resuming: blockedAction) } label: { noticeLine(notice) }
                         .buttonStyle(DroppyPressStyle())
                         .help(notice.detail)
@@ -138,7 +138,7 @@ struct TrayFileTile: View {
         .overlay(alignment: .topLeading) {
             if isSelected {
                 Image(systemName: "checkmark.circle.fill")
-                    .font(DroppyUI.font(14))
+                    .font(DroppyUI.titleFont())
                     .foregroundStyle(.white, DroppyUI.accent)
                     .padding(3)
             }
@@ -149,7 +149,7 @@ struct TrayFileTile: View {
                     if canRelink {
                         Button { locateFile() } label: {
                             Image(systemName: "magnifyingglass")
-                                .font(DroppyUI.font(11))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(.white.opacity(0.9))
                         }
                         .buttonStyle(DroppyPressStyle())
@@ -158,7 +158,7 @@ struct TrayFileTile: View {
                     }
                     Button { tray.togglePin(id: item.id) } label: {
                         Image(systemName: item.pinned ? "pin.fill" : "pin")
-                            .font(DroppyUI.font(11))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(item.pinned ? DroppyUI.amber : .white.opacity(0.8))
                     }
                     .buttonStyle(DroppyPressStyle())
@@ -167,7 +167,7 @@ struct TrayFileTile: View {
                     if hovering {
                         Button { tray.remove(item) } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .font(DroppyUI.font(13))
+                                .font(DroppyUI.emphasisFont())
                                 .foregroundStyle(.white.opacity(0.8))
                         }
                         .buttonStyle(DroppyPressStyle())

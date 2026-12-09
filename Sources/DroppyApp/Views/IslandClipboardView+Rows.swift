@@ -69,14 +69,14 @@ extension IslandClipboardView {
 
         return HStack(spacing: 8) {
             Image(systemName: iconName(for: item))
-                .font(DroppyUI.font(10, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(item.isPinned ? Self.tint : Color.secondary)
                 .frame(width: 16, height: 28)
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
                     Text(title)
-                        .font(item.type == .code ? Font.system(size: 9, design: .monospaced) : DroppyUI.font(9.5, .semibold))
+                        .font(item.type == .code ? DroppyUI.mono(DroppyUI.TextSize.caption) : DroppyUI.captionFont(.semibold))
                         .foregroundStyle(missing ? Color.secondary : Color.primary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -84,7 +84,7 @@ extension IslandClipboardView {
                 }
                 if let context {
                     Text(context)
-                        .font(DroppyUI.font(7.8))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(missing ? DroppyUI.amber : Color.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -97,7 +97,7 @@ extension IslandClipboardView {
                 if clipboard.canLocateOriginal(item) {
                     Button { performLocateOriginal(item) } label: {
                         Label(L10n.s("Locate…"), systemImage: "magnifyingglass")
-                            .font(DroppyUI.font(8, .semibold))
+                            .font(DroppyUI.captionFont(.semibold))
                             .foregroundStyle(DroppyUI.amber)
                             .padding(.horizontal, DroppyUI.Space.s)
                             .padding(.vertical, DroppyUI.Space.xxs)
@@ -117,7 +117,7 @@ extension IslandClipboardView {
             }
 
             Text(copied ? L10n.s("Copied") : item.timeFormatted)
-                .font(DroppyUI.font(7.5, copied ? .bold : .medium))
+                .font(DroppyUI.captionFont(copied ? .bold : .medium))
                 .foregroundStyle(copied ? Self.tint : Color.secondary)
                 .monospacedDigit()
 
@@ -131,7 +131,7 @@ extension IslandClipboardView {
 
             Menu { clipMenu(item, availability: status) } label: {
                 Image(systemName: "ellipsis")
-                    .font(DroppyUI.font(8.5, .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(Color.secondary)
                     .frame(width: 20, height: 20)
                     .contentShape(Rectangle())
@@ -162,7 +162,7 @@ extension IslandClipboardView {
     func rowButton(_ symbol: String, tint: Color, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(DroppyUI.font(8.5, .semibold))
+                .font(DroppyUI.captionFont(.semibold))
                 .foregroundStyle(tint)
                 .frame(width: 20, height: 20)
                 .contentShape(Rectangle())

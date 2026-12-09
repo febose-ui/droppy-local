@@ -46,7 +46,7 @@ public struct MarkupEditorView: View {
                 Text(tool == .text
                      ? L10n.s("Drag on the image to place a label.")
                      : L10n.s("Drag on the image to draw."))
-                    .font(DroppyUI.font(10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                 Spacer(minLength: 8)
                 Button(L10n.s("Cancel")) { onCancel() }

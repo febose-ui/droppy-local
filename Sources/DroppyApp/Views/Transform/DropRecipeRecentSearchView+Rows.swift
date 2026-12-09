@@ -11,7 +11,7 @@ extension DropRecipeRecentSearchView {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Text(group.batch.recipe.name)
-                            .font(DroppyUI.font(12.5, .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                             .foregroundStyle(Color.primary)
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -26,10 +26,10 @@ extension DropRecipeRecentSearchView {
                         }
                     }
                     Text(group.batch.finishedAt.formatted(date: .abbreviated, time: .shortened))
-                        .font(DroppyUI.font(10.5))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                     Text(groupContext(group.batch))
-                        .font(DroppyUI.font(10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                         .monospacedDigit()
                         .lineLimit(1)
@@ -56,7 +56,7 @@ extension DropRecipeRecentSearchView {
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")
-                        .font(DroppyUI.font(15, .medium))
+                        .font(DroppyUI.titleFont(.medium))
                         .foregroundStyle(Color.secondary)
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
@@ -73,7 +73,7 @@ extension DropRecipeRecentSearchView {
                               group.batch.reports.count, group.batch.inputCount ?? group.batch.reports.count)
                      : L10n.f("This older record may be incomplete. History previously kept at most %lld files.",
                               DropRecipeHistoryStore.maxReportsPerBatch))
-                    .font(DroppyUI.font(10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(warningColor)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -102,7 +102,7 @@ extension DropRecipeRecentSearchView {
                     } label: {
                         Image(systemName: selectionContains(batchID: batch.id, reportID: report.id)
                               ? "checkmark.square.fill" : (report.outputIdentity == nil ? "circle.slash" : "square"))
-                            .font(DroppyUI.font(13, .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                             .foregroundStyle(selectionContains(batchID: batch.id, reportID: report.id) ? accentColor : Color.secondary)
                     }
                     .buttonStyle(.plain)
@@ -116,14 +116,14 @@ extension DropRecipeRecentSearchView {
                     .padding(.top, DroppyUI.Space.xxs)
                 }
                 Image(systemName: outcomeSymbol(match.outcome))
-                    .font(DroppyUI.font(12, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(outcomeTint(match.outcome))
                     .padding(.top, DroppyUI.Space.xxs)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(report.sourceName)
-                            .font(DroppyUI.font(12, .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                             .foregroundStyle(Color.primary)
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -144,17 +144,17 @@ extension DropRecipeRecentSearchView {
                     if let outputName = match.outputName {
                         HStack(spacing: 4) {
                             Image(systemName: "arrow.right")
-                                .font(DroppyUI.font(8, .bold))
+                                .font(DroppyUI.captionFont(.bold))
                                 .foregroundStyle(Color.secondary)
                             Text(outputName)
-                                .font(DroppyUI.font(10.5))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(match.matchedOutput ? accentColor : Color.secondary)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                         }
                     }
                     Text(rowContext(batch: batch, report: report))
-                        .font(DroppyUI.font(9.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -173,7 +173,7 @@ extension DropRecipeRecentSearchView {
                     .controlSize(.small)
                     .disabled(historyStore.isEditing)
                     Text(L10n.s("Revalidated before opening"))
-                        .font(DroppyUI.font(9.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -205,7 +205,7 @@ extension DropRecipeRecentSearchView {
                 .padding(.leading, compact ? 22 : 28)
             case .unconfirmed:
                 Text(L10n.s("Stopped before a durable receipt. Kept separate; never revealed or retried as saved."))
-                    .font(DroppyUI.font(9.5))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(warningColor)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, compact ? 22 : 28)

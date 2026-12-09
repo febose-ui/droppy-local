@@ -37,7 +37,7 @@ struct BrowserPlaybackSettings: View {
                 }
             }
             Text(L10n.s(BrowserAutomationCopy.footnote))
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(SettingsMetrics.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, DroppyUI.Space.xxs)

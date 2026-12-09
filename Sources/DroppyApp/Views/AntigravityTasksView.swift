@@ -51,7 +51,7 @@ struct AntigravityTasksView: View {
                 VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
                     Button(action: onBack) {
                         Label(L10n.s("Agents"), systemImage: "chevron.left")
-                            .font(DroppyUI.font(11, .semibold))
+                            .font(DroppyUI.bodyFont(.semibold))
                             .frame(minHeight: 26)
                             .foregroundStyle(DroppyUI.textSecondary)
                     }
@@ -66,7 +66,7 @@ struct AntigravityTasksView: View {
                         AgentLauncher.open(tool: .antigravity, fallback: {})
                     } label: {
                         Label(L10n.s("New task"), systemImage: "plus")
-                            .font(DroppyUI.font(11, .semibold))
+                            .font(DroppyUI.bodyFont(.semibold))
                             .frame(maxWidth: .infinity, minHeight: 29)
                             .background(DroppyUI.cardRaised, in: RoundedRectangle(cornerRadius: 9))
                     }
@@ -83,7 +83,7 @@ struct AntigravityTasksView: View {
                     VStack(alignment: .leading) {
                         if loaded || preview != nil {
                             Text(L10n.s("No Antigravity tasks found"))
-                                .font(DroppyUI.font(12))
+                                .font(DroppyUI.emphasisFont())
                                 .foregroundStyle(DroppyUI.textSecondary)
                         } else {
                             ProgressView().controlSize(.small)
@@ -131,10 +131,10 @@ struct AntigravityTasksView: View {
         return Button { selectedID = task.id } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(SecretRedactor.redact(task.session.task))
-                    .font(DroppyUI.font(11.5, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .lineLimit(1)
                 Label(status(task.session), systemImage: "circle.fill")
-                    .font(DroppyUI.font(9.5, .medium))
+                    .font(DroppyUI.captionFont(.medium))
                     .foregroundStyle(tint(task.session))
                     .lineLimit(1)
             }
@@ -154,10 +154,10 @@ struct AntigravityTasksView: View {
                 AgentToolTile(tool: AgentSession.Tool.antigravity.rawValue, size: 23)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(SecretRedactor.redact(task.session.task))
-                        .font(DroppyUI.font(13, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .lineLimit(2)
                     Text(SecretRedactor.redact(task.session.project))
-                        .font(DroppyUI.font(10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                 }
@@ -177,7 +177,7 @@ struct AntigravityTasksView: View {
             } label: {
                 Label(task.session.via == .antigravity ? L10n.s("Open in T3 Code") : L10n.s("Open in Antigravity"),
                       systemImage: "arrow.up.right.square")
-                    .font(DroppyUI.font(10.5, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(DroppyUI.textSecondary)
                     .frame(minHeight: 29)
             }
@@ -189,7 +189,7 @@ struct AntigravityTasksView: View {
     @ViewBuilder
     private func progress(_ task: AntigravityTask) -> some View {
         Label(status(task.session), systemImage: "circle.fill")
-            .font(DroppyUI.font(11, .semibold))
+            .font(DroppyUI.bodyFont(.semibold))
             .foregroundStyle(tint(task.session))
         let updates = preview?.updates ?? (detail?.id == task.id ? detail?.updates : nil) ?? []
         if updates.isEmpty {
@@ -203,7 +203,7 @@ struct AntigravityTasksView: View {
         ForEach(updates) { update in
             VStack(alignment: .leading, spacing: 4) {
                 Text(L10n.f("Step %lld", update.id))
-                    .font(DroppyUI.font(10, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(DroppyUI.mint)
                 updateCopy(update.text)
             }
@@ -215,7 +215,7 @@ struct AntigravityTasksView: View {
 
     private func updateCopy(_ text: String) -> some View {
         Text(text)
-            .font(DroppyUI.font(11.5))
+            .font(DroppyUI.bodyFont())
             .foregroundStyle(DroppyUI.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -237,7 +237,7 @@ struct AntigravityTasksView: View {
             Text(label).foregroundStyle(DroppyUI.textSecondary)
             Text(value).foregroundStyle(DroppyUI.text).gridColumnAlignment(.trailing)
         }
-        .font(DroppyUI.font(11, .medium))
+        .font(DroppyUI.bodyFont(.medium))
     }
 
     private func status(_ session: AgentSession) -> String {

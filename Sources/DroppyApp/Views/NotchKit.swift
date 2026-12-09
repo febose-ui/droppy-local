@@ -50,10 +50,10 @@ enum OrbMood: Equatable {
     var tint: Color {
         switch self {
         case .idle: Color(hex: "#A9C4FF")
-        case .working: DroppyUI.rest
+        case .working: DroppyUI.activity
         case .waiting: DroppyUI.amber
-        case .error: DroppyUI.test
-        case .done: Color(hex: "#34D399")
+        case .error: DroppyUI.danger
+        case .done: DroppyUI.success
         }
     }
 }

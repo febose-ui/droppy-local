@@ -158,9 +158,9 @@ struct ConfirmationLine: View {
         let tint = AgentDisplayState.done.tint
         HStack(spacing: DroppyUI.Space.s) {
             Image(systemName: "checkmark.circle.fill")
-                .font(DroppyUI.font(11, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
             Text(confirmation.text)
-                .font(DroppyUI.font(11, .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .lineLimit(1)
             Spacer(minLength: 0)
         }
@@ -188,10 +188,10 @@ struct ApprovalCard: View {
                 AgentToolTile(tool: request.agentType.displayName, size: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.f("%@ wants to run", request.agentType.shortName))
-                        .font(DroppyUI.font(12.5, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(DroppyUI.text)
                     Text(URL(fileURLWithPath: request.repoPath).lastPathComponent)
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                 }
                 Spacer(minLength: 0)
@@ -222,8 +222,8 @@ private struct ChoiceButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: DroppyUI.Space.xs + 1) {
-                Text(title).font(DroppyUI.font(11, .semibold))
-                Text(key).font(DroppyUI.font(9.5, .medium)).opacity(0.55)
+                Text(title).font(DroppyUI.bodyFont(.semibold))
+                Text(key).font(DroppyUI.captionFont(.medium)).opacity(0.55)
                     .accessibilityHidden(true)
             }
             .foregroundStyle(foreground)
@@ -259,7 +259,7 @@ private struct ChoiceButton: View {
         switch style {
         case .allow: AgentInk.onBright
         case .always: DroppyUI.text.opacity(0.92)
-        case .deny: DroppyUI.test
+        case .deny: DroppyUI.danger
         }
     }
 
@@ -267,7 +267,7 @@ private struct ChoiceButton: View {
         switch style {
         case .allow: AgentDisplayState.done.tint
         case .always: DroppyUI.cardRaised
-        case .deny: DroppyUI.test.opacity(0.14)
+        case .deny: DroppyUI.danger.opacity(0.14)
         }
     }
 }

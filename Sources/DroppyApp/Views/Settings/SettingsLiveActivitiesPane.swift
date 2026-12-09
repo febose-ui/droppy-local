@@ -120,7 +120,7 @@ struct LiveMock: View {
             Circle().fill(.black).frame(width: 50, height: 50)
                 .overlay {
                     Circle().stroke(DroppyUI.amber, lineWidth: 3).frame(width: 34, height: 34)
-                    Image(systemName: "timer").font(DroppyUI.font(15)).foregroundStyle(DroppyUI.amber)
+                    Image(systemName: "timer").font(DroppyUI.titleFont()).foregroundStyle(DroppyUI.amber)
                 }
             HStack(spacing: 8) {
                 Image(systemName: "phone.fill").font(DroppyUI.font(16))
@@ -167,7 +167,7 @@ struct AgentPrivacySettings: View {
                 SButtonRow(title: L10n.s("Delete old lap data"), help: L10n.s("Laps were removed. This clears what they left in ~/.notchagent and lap edits. Agents' own logs are theirs and stay."), button: L10n.s("Delete…")) { deleteAll() }
             }
             if let status {
-                Text(status).font(DroppyUI.font(11)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                Text(status).font(DroppyUI.bodyFont()).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -235,10 +235,10 @@ struct AgentHookSettings: View {
                 }
             }
             if let message = center.message {
-                Text(message).font(DroppyUI.font(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(message).font(DroppyUI.bodyFont()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Text(L10n.s("Connect adds Droppy's hook to the agent's own settings (~/.claude/settings.json, ~/.codex/hooks.json) and backs the file up first. Other hooks stay as they are."))
-                .font(DroppyUI.font(11)).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                .font(DroppyUI.bodyFont()).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
         }
         .onAppear { center.refresh(force: true) }
     }

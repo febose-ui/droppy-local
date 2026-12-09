@@ -16,7 +16,7 @@ struct HandoffChooser: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(L10n.s("Hand to an agent")).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                Text(L10n.s("Hand to an agent")).font(DroppyUI.titleFont(.semibold)).foregroundStyle(.white)
                 Spacer()
                 Button(action: onCancel) {
                     Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.5))
@@ -26,7 +26,7 @@ struct HandoffChooser: View {
                 .accessibilityLabel(L10n.s("Close"))
             }
             Text(note.text)
-                .font(.system(size: 12))
+                .font(DroppyUI.emphasisFont())
                 .foregroundStyle(.white.opacity(0.7))
                 .lineLimit(2)
 
@@ -36,7 +36,7 @@ struct HandoffChooser: View {
                     Button { tool = candidate } label: {
                         HStack(spacing: 6) {
                             AgentToolTile(tool: candidate.rawValue, size: 16)
-                            Text(candidate.rawValue).font(.system(size: 11.5, weight: .semibold))
+                            Text(candidate.rawValue).font(DroppyUI.bodyFont(.semibold))
                         }
                         .foregroundStyle(.white.opacity(available ? 0.95 : 0.35))
                         .padding(.horizontal, 9)
@@ -64,7 +64,7 @@ struct HandoffChooser: View {
                 HStack(spacing: 6) {
                     Image(systemName: "folder").font(.system(size: 11))
                     Text(folder.map { $0.replacingOccurrences(of: AppRuntime.home.path, with: "~") } ?? L10n.s("Choose a project folder"))
-                        .font(.system(size: 12))
+                        .font(DroppyUI.emphasisFont())
                         .lineLimit(1)
                         .truncationMode(.head)
                     Spacer(minLength: 0)
@@ -79,7 +79,7 @@ struct HandoffChooser: View {
             .menuIndicator(.hidden)
 
             Text(L10n.f("Starts %@ in Terminal in that folder, with the note (body, checklist and links) as the task. The note follows the session.", tool.rawValue))
-                .font(.system(size: 10.5))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(.white.opacity(0.4))
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -87,12 +87,12 @@ struct HandoffChooser: View {
                 Spacer()
                 Button(L10n.s("Cancel"), action: onCancel)
                     .buttonStyle(DroppyPressStyle())
-                    .font(.system(size: 12, weight: .medium))
+                    .font(DroppyUI.emphasisFont(.medium))
                     .foregroundStyle(.white.opacity(0.6))
                 Button {
                     if let folder { onStart(tool, URL(fileURLWithPath: folder)) }
                 } label: {
-                    Text(L10n.s("Start")).font(.system(size: 12, weight: .semibold)).foregroundStyle(AgentInk.onBright)
+                    Text(L10n.s("Start")).font(DroppyUI.emphasisFont(.semibold)).foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, 14).frame(height: 28)
                         .background(DroppyUI.amber.opacity(folder == nil || !installed.contains(tool) ? 0.35 : 1), in: Capsule())
                 }

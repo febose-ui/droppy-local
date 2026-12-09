@@ -6,23 +6,23 @@ extension DropRecipeRecentSearchView {
     var basketSelectionPanel: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(selectionSummary)
-                .font(DroppyUI.font(11, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .fixedSize(horizontal: false, vertical: true)
             if !selectedOutputs.isEmpty {
                 Text(L10n.f("Selected outputs: %@", selectionSummaryNames))
-                    .font(DroppyUI.font(10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .lineLimit(2)
                     .truncationMode(.middle)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text(L10n.s("Only completed rows can be selected. Files are checked again at the moment they enter Basket."))
-                .font(DroppyUI.font(10))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .center, spacing: 8) {
                 Text(L10n.s("Choose Basket destination"))
-                    .font(DroppyUI.font(10, .medium))
+                    .font(DroppyUI.bodyFont(.medium))
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
@@ -56,16 +56,16 @@ extension DropRecipeRecentSearchView {
             if let basketFeedback {
                 if basketFeedback.destinationRequiresReselection {
                     Text(L10n.s("Destination unavailable. Choose a Basket again."))
-                        .font(DroppyUI.font(10.5, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(warningColor)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if basketFeedback.slot >= 0 {
                     Text(L10n.f("Destination: %@", BasketSlots.label(forSlot: basketFeedback.slot)))
-                        .font(DroppyUI.font(10, .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(Color.secondary)
                 }
                 Text(basketFeedbackSummary(basketFeedback))
-                    .font(DroppyUI.font(10.5, .medium))
+                    .font(DroppyUI.bodyFont(.medium))
                     .foregroundStyle(basketFeedback.missingCount == 0 && basketFeedback.changedCount == 0
                                      && !basketFeedback.destinationRequiresReselection
                                      ? accentColor : warningColor)
@@ -73,13 +73,13 @@ extension DropRecipeRecentSearchView {
                     .accessibilityLabel(basketFeedbackSummary(basketFeedback))
                 if basketFeedback.changedCount > 0 {
                     Text(L10n.s("Changed files were not copied. Review them again to park their current contents."))
-                        .font(DroppyUI.font(9.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(DroppyUI.amber)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 ForEach(basketFeedback.duplicateLocations) { location in
                     Text(L10n.f("%@ already in %@", duplicateName(for: location.reportID), BasketSlots.label(forSlot: location.slot)))
-                        .font(DroppyUI.font(9.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }

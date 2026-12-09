@@ -106,7 +106,7 @@ struct NowPlayingLockView: View {
                     Spacer()
                     Text("-" + islandClock(max(0, player.duration - player.elapsed)))
                 }
-                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .font(DroppyUI.bodyFont(.medium).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.55))
             }
             HStack(spacing: 24) {
@@ -195,7 +195,7 @@ struct NowPlayingLockView: View {
 
     private func labelCapsule(_ text: String, tint: Color) -> some View {
         Text(text)
-            .font(.system(size: 10, weight: .semibold))
+            .font(DroppyUI.bodyFont(.semibold))
             .foregroundStyle(tint)
             .padding(.horizontal, 9)
             .padding(.vertical, 5)

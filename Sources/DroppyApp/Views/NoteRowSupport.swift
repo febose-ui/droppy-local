@@ -7,14 +7,14 @@ struct DueChip: View {
 
     var body: some View {
         let tint: Color = switch urgency {
-        case .overdue: Color(hex: "#FF6B6B")
+        case .overdue: DroppyUI.danger
         case .today: DroppyUI.amber
         default: .white.opacity(0.55)
         }
         HStack(spacing: 3) {
             Image(systemName: urgency == .overdue ? "exclamationmark.circle.fill" : "calendar")
-                .font(DroppyUI.font(9, .semibold))
-            Text(label).font(DroppyUI.font(10.5, .semibold).monospacedDigit())
+                .font(DroppyUI.captionFont(.semibold))
+            Text(label).font(DroppyUI.bodyFont(.semibold).monospacedDigit())
         }
         .foregroundStyle(tint)
         .padding(.horizontal, DroppyUI.Space.s)

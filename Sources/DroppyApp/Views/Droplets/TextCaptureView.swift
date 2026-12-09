@@ -20,12 +20,12 @@ struct TextCaptureView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.s("Element Capture")).font(DroppyUI.display(15)).foregroundStyle(DroppyUI.text)
                     Text(L10n.s("Text from an image, PDF or the screen"))
-                        .font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
+                        .font(DroppyUI.bodyFont()).foregroundStyle(DroppyUI.textSecondary)
                 }
                 Spacer(minLength: 8)
                 Button { service.openFile() } label: {
                     Image(systemName: "folder")
-                        .font(DroppyUI.font(11, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .frame(width: 26, height: 26)
                         .background(DroppyUI.card, in: Circle())
                 }
@@ -36,7 +36,7 @@ struct TextCaptureView: View {
             HStack(spacing: DroppyUI.Space.s) {
                 Button { service.explainScreenCapture() } label: {
                     Label(L10n.s("Capture screen"), systemImage: "viewfinder")
-                        .font(DroppyUI.font(11, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(DroppyPressStyle())
@@ -45,7 +45,7 @@ struct TextCaptureView: View {
 
                 Button { service.copyToClipboard() } label: {
                     Label(L10n.s("Copy text"), systemImage: "doc.on.doc")
-                        .font(DroppyUI.font(11, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(DroppyPressStyle())
@@ -59,14 +59,14 @@ struct TextCaptureView: View {
 
             HStack {
                 Text(service.status)
-                    .font(DroppyUI.font(10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(service.isWorking ? DroppyUI.amber : DroppyUI.textTertiary)
                 Spacer()
                 if service.isWorking { ProgressView().controlSize(.small) }
             }
 
             Text(L10n.s("Recognition uses Apple's on-device Vision framework. Dropping a file needs no permission; capturing a region or window asks for Screen Recording permission only when you request it."))
-                .font(DroppyUI.font(10))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -88,14 +88,14 @@ struct TextCaptureView: View {
                         .font(DroppyUI.font(22, .light))
                         .foregroundStyle(DroppyUI.textTertiary)
                     Text(L10n.s("Drop an image or PDF here"))
-                        .font(DroppyUI.font(11.5, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(DroppyUI.textSecondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     Text(service.recognizedText)
-                        .font(DroppyUI.font(11.5))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.text)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)

@@ -11,14 +11,14 @@ struct ObsidianDropletView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.s("Obsidian")).font(DroppyUI.display(15)).foregroundStyle(DroppyUI.text)
                     Text(service.vaultName ?? L10n.s("No vault chosen"))
-                        .font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
+                        .font(DroppyUI.bodyFont()).foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 Button(service.vaultName == nil ? L10n.s("Choose folder") : L10n.s("Disconnect")) {
                     if service.vaultName == nil { service.chooseVault() } else { service.disconnect() }
                 }
-                .font(DroppyUI.font(11, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(DroppyUI.text)
                 .frame(height: 26)
                 .padding(.horizontal, DroppyUI.Space.m)
@@ -39,13 +39,13 @@ struct ObsidianDropletView: View {
 
             if let message = service.message {
                 Text(message)
-                    .font(DroppyUI.font(10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(service.messageIsSuccess ? DroppyUI.mint : DroppyUI.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             Text(L10n.s("You choose the folder in the dialog; the app never writes outside it and downloads nothing."))
-                .font(DroppyUI.font(10))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -58,7 +58,7 @@ struct ObsidianDropletView: View {
         Group {
             if service.notes.isEmpty {
                 Text(L10n.s("No markdown notes found in this vault."))
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textTertiary)
                     .frame(maxWidth: .infinity, minHeight: 96, alignment: .center)
                     .notchSurface()
@@ -69,21 +69,21 @@ struct ObsidianDropletView: View {
                             Button { service.selectedNote = note.relativePath } label: {
                                 HStack(spacing: DroppyUI.Space.s) {
                                     Image(systemName: "doc.text")
-                                        .font(DroppyUI.font(11))
+                                        .font(DroppyUI.bodyFont())
                                         .foregroundStyle(DroppyUI.textSecondary)
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(note.name)
-                                            .font(DroppyUI.font(11.5, .semibold))
+                                            .font(DroppyUI.bodyFont(.semibold))
                                             .foregroundStyle(DroppyUI.text)
                                         Text(note.relativePath)
-                                            .font(DroppyUI.font(10))
+                                            .font(DroppyUI.bodyFont())
                                             .foregroundStyle(DroppyUI.textTertiary)
                                             .lineLimit(1)
                                     }
                                     Spacer(minLength: 6)
                                     if service.selectedNote == note.relativePath {
                                         Image(systemName: "checkmark.circle.fill")
-                                            .font(DroppyUI.font(11))
+                                            .font(DroppyUI.bodyFont())
                                             .foregroundStyle(DroppyUI.mint)
                                     }
                                 }
@@ -109,7 +109,7 @@ struct ObsidianDropletView: View {
         HStack(alignment: .bottom, spacing: DroppyUI.Space.s) {
             TextField("", text: $service.draft, prompt: Text(L10n.s("Line to append")).foregroundStyle(.white.opacity(0.35)))
                 .textFieldStyle(.plain)
-                .font(DroppyUI.font(11.5))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.text)
                 .padding(9)
                 .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
@@ -125,7 +125,7 @@ struct ObsidianDropletView: View {
                 }
             } label: {
                 Image(systemName: "arrow.up")
-                    .font(DroppyUI.font(12, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .frame(width: 30, height: 30)
                     .background(service.draft.isEmpty ? .clear : DroppyUI.accent.opacity(0.28), in: Circle())
             }

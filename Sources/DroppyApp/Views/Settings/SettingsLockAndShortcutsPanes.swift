@@ -22,9 +22,9 @@ struct LockScreenPane: View {
                 SCard {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(L10n.s("Lock-style Now Playing"))
-                            .font(DroppyUI.font(12, .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                         Text(L10n.s("macOS does not expose the secure lock screen to public APIs. Droppy opens a full-screen Now Playing surface instead."))
-                            .font(DroppyUI.font(9))
+                            .font(DroppyUI.captionFont())
                             .foregroundStyle(DroppyUI.textSecondary)
                         HStack {
                             Button(L10n.s("Open Now Playing lock view")) { NowPlayingLockWindowController.shared.show() }
@@ -37,7 +37,7 @@ struct LockScreenPane: View {
                             .controlSize(.small)
                         }
                         Text(L10n.s("Auto-off below 25% battery when not charging. Thermal behaviour needs physical owner validation."))
-                            .font(DroppyUI.font(8))
+                            .font(DroppyUI.captionFont())
                             .foregroundStyle(DroppyUI.textTertiary)
                     }
                     .padding(.horizontal, DroppyUI.Space.l)
@@ -264,7 +264,7 @@ private struct ShortcutHero: View {
                 .font(DroppyUI.font(24, .bold))
                 .padding(.top, 13)
             Text(L10n.s("All of Droppy’s key combinations, together."))
-                .font(DroppyUI.font(13))
+                .font(DroppyUI.emphasisFont())
                 .foregroundStyle(palette.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.top, 5)
@@ -287,9 +287,9 @@ private struct ShortcutRecorderGuide: View {
                 .background(palette.iconTile, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.s("Recording shortcuts"))
-                    .font(DroppyUI.font(12, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                 Text(L10n.s("Click a key tile, then press the new combination. Delete clears it; Escape cancels."))
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -319,10 +319,10 @@ private struct ShortcutSection<Content: View>: View {
         VStack(alignment: .leading, spacing: 11) {
             if let title {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(DroppyUI.font(13, .bold))
+                    Text(title).font(DroppyUI.emphasisFont(.bold))
                     if let subtitle {
                         Text(subtitle)
-                            .font(DroppyUI.font(13))
+                            .font(DroppyUI.emphasisFont())
                             .foregroundStyle(palette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -374,22 +374,22 @@ private struct ShortcutGroupButton: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: ShortcutPanePresentation.groupSymbol(group))
-                    .font(DroppyUI.font(13, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(.white)
                     .frame(width: 30, height: 30)
                     .background(DroppyUI.accent, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ShortcutPanePresentation.groupTitle(group))
-                        .font(DroppyUI.font(13, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .lineLimit(1)
                     Text(ShortcutPanePresentation.assignedSummary(assigned: assigned, total: total))
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(palette.secondary)
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
-                    .font(DroppyUI.font(10, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(palette.tertiary)
             }
             .padding(.horizontal, DroppyUI.Space.m)
@@ -421,10 +421,10 @@ private struct ShortcutActionGroupCard: View {
         ShortcutCard {
             HStack(spacing: 8) {
                 Text(ShortcutPanePresentation.groupTitle(group))
-                    .font(DroppyUI.font(12, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                 Spacer(minLength: 8)
                 Text(ShortcutPanePresentation.assignedSummary(assigned: assigned, total: group.actions.count))
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(palette.secondary)
                     .lineLimit(1)
             }
@@ -470,11 +470,11 @@ private struct ShortcutBindingRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(action.title)
-                    .font(DroppyUI.font(13))
+                    .font(DroppyUI.emphasisFont())
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Text(presentation.statusText)
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(presentation.state == .assigned ? palette.secondary : status)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -498,9 +498,9 @@ private struct ShortcutEmptyRow: View {
     var body: some View {
         let palette = ShortcutSettingsPalette(scheme: colorScheme)
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(DroppyUI.font(13))
+            Text(title).font(DroppyUI.emphasisFont())
             Text(subtitle)
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(palette.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -522,18 +522,18 @@ private struct ShortcutControlRow<Trailing: View>: View {
         HStack(alignment: .center, spacing: 10) {
             if let symbol {
                 Image(systemName: symbol)
-                    .font(DroppyUI.font(12))
+                    .font(DroppyUI.emphasisFont())
                     .foregroundStyle(palette.secondary)
                     .frame(width: 15)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(DroppyUI.font(13))
+                    .font(DroppyUI.emphasisFont())
                     .lineLimit(1)
                     .truncationMode(.tail)
                 if let subtitle {
                     Text(subtitle)
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(palette.secondary)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -559,14 +559,14 @@ private struct ShortcutStatusRow: View {
         let palette = ShortcutSettingsPalette(scheme: colorScheme)
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(palette.warning)
                 .frame(width: 15)
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(DroppyUI.font(13))
+                Text(title).font(DroppyUI.emphasisFont())
                 Text(message)
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(palette.warning)
                     .fixedSize(horizontal: false, vertical: true)
             }

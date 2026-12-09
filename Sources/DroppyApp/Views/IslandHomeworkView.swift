@@ -47,7 +47,7 @@ struct IslandHomeworkView: View {
                 subtitle: HomeworkBoard.headerSubtitle(pending: pending.count, overdue: overdue, done: done.count),
                 trailingHeader: {
                     HStack(spacing: 6) {
-                        if overdue > 0 { TagPill(text: L10n.f("%lld overdue", overdue), tint: DroppyUI.test) }
+                        if overdue > 0 { TagPill(text: L10n.f("%lld overdue", overdue), tint: DroppyUI.danger) }
                         TagPill(text: L10n.f("%lld this week", week), tint: DroppyUI.amber)
                         // Hidden when there is nothing for tonight, so the
                         // header stays uncluttered; kept while the filter is on
@@ -116,14 +116,14 @@ struct IslandHomeworkView: View {
             HStack(spacing: 4) {
                 if showTonight {
                     Image(systemName: "line.3.horizontal.decrease")
-                        .font(DroppyUI.font(7.5, .bold))
+                        .font(DroppyUI.captionFont(.bold))
                         .accessibilityHidden(true)
                 }
                 Text(L10n.f("Tonight %lld", count))
                     .lineLimit(1)
                     .fixedSize()
             }
-            .font(DroppyUI.font(9.5, .semibold))
+            .font(DroppyUI.captionFont(.semibold))
             .foregroundStyle(showTonight ? Color.black : DroppyUI.amber)
             .padding(.horizontal, DroppyUI.Space.sm)
             .padding(.vertical, DroppyUI.Space.xs)
@@ -148,17 +148,17 @@ struct IslandHomeworkView: View {
     private var composer: some View {
         HStack(spacing: 6) {
             Image(systemName: "plus")
-                .font(DroppyUI.font(10, .bold))
+                .font(DroppyUI.bodyFont(.bold))
                 .foregroundStyle(DroppyUI.textTertiary)
                 .accessibilityHidden(true)
             TextField(L10n.s("Add a task \u{2014} \u{201C}Essay plan fri #Geography\u{201D}"), text: $draft)
                 .textFieldStyle(.plain)
-                .font(DroppyUI.font(12))
+                .font(DroppyUI.emphasisFont())
                 .focused($composing)
                 .onSubmit(add)
             if let preview = HomeworkBoard.parseQuickAdd(trimmedDraft, now: Date()) {
                 Text(islandDueLabel(preview.due))
-                    .font(DroppyUI.font(10.5))
+                    .font(DroppyUI.bodyFont())
                     .monospacedDigit()
                     .foregroundStyle(DroppyUI.textSecondary)
                     .lineLimit(1)
@@ -166,7 +166,7 @@ struct IslandHomeworkView: View {
             }
             Button(action: add) {
                 Text(L10n.s("Add"))
-                    .font(DroppyUI.font(9, .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, DroppyUI.Space.sm)
                     .padding(.vertical, DroppyUI.Space.xs)
@@ -210,10 +210,10 @@ struct IslandHomeworkView: View {
                     .font(DroppyUI.font(24))
                     .foregroundStyle(DroppyUI.mint)
                 Text(L10n.s("All caught up"))
-                    .font(DroppyUI.font(13, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(.white)
                 Text(L10n.s("Nothing due in the next 10 days. Add a task above."))
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -225,13 +225,13 @@ struct IslandHomeworkView: View {
                             HStack(spacing: 8) {
                                 // With Tonight on, the rest of the week is still to do.
                                 Text(L10n.s("Nothing left for tonight."))
-                                    .font(DroppyUI.font(11.5, .medium))
+                                    .font(DroppyUI.bodyFont(.medium))
                                     .foregroundStyle(DroppyUI.mint)
                                 Button {
                                     setTonightFilter(false)
                                 } label: {
                                     Text(L10n.s("Show all homework"))
-                                        .font(DroppyUI.font(10, .semibold))
+                                        .font(DroppyUI.bodyFont(.semibold))
                                         .foregroundStyle(DroppyUI.amber)
                                         .padding(.horizontal, DroppyUI.Space.sm)
                                         .padding(.vertical, DroppyUI.Space.xs)
@@ -249,14 +249,14 @@ struct IslandHomeworkView: View {
                             .padding(.vertical, DroppyUI.Space.s)
                         } else if emptyState == .allComplete {
                             Text(L10n.s("Everything is done \u{2014} nice."))
-                                .font(DroppyUI.font(11.5, .medium))
+                                .font(DroppyUI.bodyFont(.medium))
                                 .foregroundStyle(DroppyUI.mint)
                                 .padding(.vertical, DroppyUI.Space.s)
                         }
                     }
                     ForEach(HomeworkBoard.groups(pending, now: now), id: \.bucket) { group in
                         sectionHeader(L10n.s(group.bucket.title), count: group.items.count,
-                                      tint: group.bucket == .overdue ? DroppyUI.test : DroppyUI.textSecondary)
+                                      tint: group.bucket == .overdue ? DroppyUI.danger : DroppyUI.textSecondary)
                             .transition(ListMotion.fade)
                         ForEach(group.items) {
                             row($0, now: now)
@@ -269,7 +269,7 @@ struct IslandHomeworkView: View {
                         } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: showDone ? "chevron.down" : "chevron.right")
-                                    .font(DroppyUI.font(8, .bold))
+                                    .font(DroppyUI.captionFont(.bold))
                                 sectionLabel(L10n.s("Done"), count: done.count, tint: DroppyUI.textTertiary)
                                 Spacer(minLength: 0)
                             }
@@ -311,8 +311,8 @@ struct IslandHomeworkView: View {
 
     private func sectionLabel(_ title: String, count: Int, tint: Color) -> some View {
         HStack(spacing: 5) {
-            Text(title).font(DroppyUI.font(11, .semibold)).foregroundStyle(tint)
-            Text("\(count)").font(DroppyUI.font(11)).monospacedDigit().foregroundStyle(DroppyUI.textTertiary)
+            Text(title).font(DroppyUI.bodyFont(.semibold)).foregroundStyle(tint)
+            Text("\(count)").font(DroppyUI.bodyFont()).monospacedDigit().foregroundStyle(DroppyUI.textTertiary)
                 .contentTransition(.numericText())
         }
     }
@@ -337,7 +337,7 @@ struct IslandHomeworkView: View {
         VStack(alignment: .leading, spacing: 7) {
             if let notes = item.notes {
                 Text(notes)
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(.white.opacity(0.82))
                     .lineSpacing(2)
                     .lineLimit(8)
@@ -352,9 +352,9 @@ struct IslandHomeworkView: View {
                     HStack(spacing: 4) {
                         Text(L10n.s("Open in Canvas"))
                         Image(systemName: "arrow.up.right")
-                            .font(DroppyUI.font(8, .bold))
+                            .font(DroppyUI.captionFont(.bold))
                     }
-                    .font(DroppyUI.font(10, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(tint)
                     .padding(.horizontal, DroppyUI.Space.sm)
                     .padding(.vertical, DroppyUI.Space.xs)
@@ -406,7 +406,7 @@ struct IslandHomeworkView: View {
                 island.lastInteraction = Date()
             } label: {
                 Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                    .font(DroppyUI.font(15))
+                    .font(DroppyUI.titleFont())
                     .foregroundStyle(isDone ? DroppyUI.mint : .white.opacity(0.4))
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 28, height: 28)
@@ -419,7 +419,7 @@ struct IslandHomeworkView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.homeworkDisplayTitle)
-                    .font(DroppyUI.font(13, .medium))
+                    .font(DroppyUI.emphasisFont(.medium))
                     .strikethrough(isDone)
                     .foregroundStyle(isDone ? .white.opacity(0.4) : .white)
                     .lineLimit(2)
@@ -428,17 +428,17 @@ struct IslandHomeworkView: View {
                 HStack(spacing: 5) {
                     if item.isAssessment {
                         Text(L10n.s("TEST"))
-                            .font(DroppyUI.font(8.5, .bold))
+                            .font(DroppyUI.captionFont(.bold))
                             .tracking(0.5)
-                            .foregroundStyle(DroppyUI.test)
+                            .foregroundStyle(DroppyUI.danger)
                     }
                     Text(detail(for: item, subject: subject))
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                     if hasBrief {
                         Image(systemName: showsBrief ? "chevron.up" : "text.alignleft")
-                            .font(DroppyUI.font(8, .semibold))
+                            .font(DroppyUI.captionFont(.semibold))
                             .foregroundStyle(DroppyUI.textTertiary)
                             .accessibilityHidden(true)
                     }
@@ -455,7 +455,7 @@ struct IslandHomeworkView: View {
                     withAnimation(ListMotion.animation(.easeOut(duration: 0.16), reduceMotion: reduceMotion)) { store.removeLocalTask(item) }
                 } label: {
                     Image(systemName: "trash")
-                        .font(DroppyUI.font(10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textTertiary)
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
@@ -466,9 +466,9 @@ struct IslandHomeworkView: View {
             }
 
             Text(islandDueLabel(item.start, now: now))
-                .font(.system(size: 11, weight: (isOverdue || dueSoon) ? .semibold : .regular))
+                .font(DroppyUI.bodyFont((isOverdue || dueSoon) ? .semibold : .regular))
                 .monospacedDigit()
-                .foregroundStyle(isOverdue ? DroppyUI.test : (dueSoon ? DroppyUI.amber : DroppyUI.textSecondary))
+                .foregroundStyle(isOverdue ? DroppyUI.danger : (dueSoon ? DroppyUI.amber : DroppyUI.textSecondary))
                 .lineLimit(1)
                 .fixedSize()
                 .layoutPriority(1)
@@ -485,7 +485,7 @@ struct IslandHomeworkView: View {
                 .fill(
                     LinearGradient(
                         colors: [
-                            (isOverdue ? DroppyUI.test : color).opacity(isOverdue ? 0.15 : (hovered == item.id ? 0.12 : 0.06)),
+                            (isOverdue ? DroppyUI.danger : color).opacity(isOverdue ? 0.15 : (hovered == item.id ? 0.12 : 0.06)),
                             Color.white.opacity(hovered == item.id ? 0.03 : 0.012),
                         ],
                         startPoint: .leading, endPoint: .trailing
@@ -494,7 +494,7 @@ struct IslandHomeworkView: View {
         }
         .overlay {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder((isOverdue ? DroppyUI.test : color).opacity(isOverdue ? 0.24 : 0.1), lineWidth: 1)
+                .strokeBorder((isOverdue ? DroppyUI.danger : color).opacity(isOverdue ? 0.24 : 0.1), lineWidth: 1)
         }
         .animation(ListMotion.animation(ListMotion.quick, reduceMotion: reduceMotion), value: hovered == item.id)
         .contentShape(Rectangle())

@@ -74,7 +74,7 @@ struct CommandCenterBoard: View {
     private var header: some View {
         HStack(spacing: 8) {
             Text(L10n.s("COMMAND CENTER"))
-                .font(DroppyUI.font(8, .semibold))
+                .font(DroppyUI.captionFont(.semibold))
                 .tracking(1.1)
                 .foregroundStyle(DroppyUI.textSecondary)
             Spacer(minLength: 4)
@@ -165,7 +165,7 @@ struct CommandCenterBoard: View {
                         Image(systemName: page.symbol)
                             .font(.system(size: 9, weight: .semibold))
                         Text(page.name)
-                            .font(DroppyUI.font(10, selected ? .semibold : .regular))
+                            .font(DroppyUI.bodyFont(selected ? .semibold : .regular))
                     }
                     .foregroundStyle(selected ? DroppyUI.text : DroppyUI.textSecondary)
                     .frame(maxWidth: .infinity)
@@ -293,7 +293,7 @@ struct CommandCenterBoard: View {
                 .font(.system(size: 20, weight: .light))
                 .foregroundStyle(DroppyUI.textTertiary)
             Text(L10n.s("No tiles on this page"))
-                .font(DroppyUI.font(11, .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .foregroundStyle(DroppyUI.textSecondary)
             Menu(L10n.s("Add a tile")) {
                 ForEach(CommandTileID.allCases) { tile in
@@ -301,7 +301,7 @@ struct CommandCenterBoard: View {
                 }
             }
             .menuStyle(.borderlessButton)
-            .font(DroppyUI.font(10))
+            .font(DroppyUI.bodyFont())
             .foregroundStyle(store.accentColor)
         }
         .frame(maxWidth: .infinity, minHeight: 120)

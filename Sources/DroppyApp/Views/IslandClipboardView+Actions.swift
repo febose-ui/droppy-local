@@ -37,7 +37,7 @@ extension IslandClipboardView {
         let live = clipboard.items.first(where: { $0.id == item.id }) ?? item
         guard !clipboard.isMissing(live), clipboard.copyToClipboard(live) else {
             availability.markMissingIfCurrent(live)
-            LiveActivityCenter.shared.announce(L10n.s("A file is missing. Check its location in Finder."), symbol: "doc.badge.ellipsis", tint: "#FF9F0A")
+            LiveActivityCenter.shared.announce(L10n.s("A file is missing. Check its location in Finder."), symbol: "doc.badge.ellipsis", tint: DroppyUI.amberHex)
             return
         }
         withAnimation(ListMotion.animation(.easeOut(duration: 0.12), reduceMotion: reduceMotion)) { copiedID = item.id }

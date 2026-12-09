@@ -50,7 +50,7 @@ struct TransformSheet: View {
                     .font(DroppyUI.display(16, .semibold))
                     .foregroundStyle(DroppyUI.text)
                 Text(urls.count == 1 ? urls[0].lastPathComponent : L10n.f("%lld files selected", urls.count))
-                    .font(DroppyUI.font(10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .lineLimit(1)
             }
@@ -70,7 +70,7 @@ struct TransformSheet: View {
                     if !kinds.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(L10n.s(section).uppercased())
-                                .font(DroppyUI.font(9.5, .semibold))
+                                .font(DroppyUI.captionFont(.semibold))
                                 .foregroundStyle(DroppyUI.textTertiary)
                             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                                 ForEach(kinds) { tile($0) }
@@ -93,7 +93,7 @@ struct TransformSheet: View {
                     .font(DroppyUI.font(17, .semibold))
                     .foregroundStyle(DroppyUI.text)
                 Text(kind.title)
-                    .font(DroppyUI.font(10.5, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(DroppyUI.text)
                     .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.8)
@@ -113,22 +113,22 @@ struct TransformSheet: View {
                 Image(systemName: kind.symbol).font(DroppyUI.font(18))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(kind.title).font(DroppyUI.display(14, .semibold))
-                    Text(kind.detail).font(DroppyUI.font(10.5)).foregroundStyle(DroppyUI.textSecondary)
+                    Text(kind.detail).font(DroppyUI.bodyFont()).foregroundStyle(DroppyUI.textSecondary)
                 }
             }
             .foregroundStyle(DroppyUI.text)
 
             controls(for: kind)
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.text)
 
             Toggle(L10n.s("Choose a destination folder"), isOn: $usesCustomFolder)
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .toggleStyle(DroppySwitchStyle())
             if usesCustomFolder {
                 HStack {
                     Text(destination?.lastPathComponent ?? L10n.s("Same folder as the original"))
-                        .font(DroppyUI.font(10.5))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                     Spacer()
@@ -206,7 +206,7 @@ struct TransformSheet: View {
                     .controlSize(.large)
             }
             Text(L10n.s("Working on your files…"))
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textSecondary)
         }
         .frame(maxWidth: .infinity, minHeight: 260)
@@ -220,7 +220,7 @@ struct TransformSheet: View {
             }
             .foregroundStyle(DroppyUI.text)
             if let note = result.note {
-                Text(note).font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
+                Text(note).font(DroppyUI.bodyFont()).foregroundStyle(DroppyUI.textSecondary)
             }
             ForEach(result.outputs, id: \.self) { output in
                 Button {
@@ -232,7 +232,7 @@ struct TransformSheet: View {
                         Spacer()
                         Image(systemName: "arrow.right")
                     }
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.text)
                     .padding(DroppyUI.Space.m)
                     .notchSurface()
@@ -253,7 +253,7 @@ struct TransformSheet: View {
                 .font(DroppyUI.font(26))
                 .foregroundStyle(DroppyUI.amber)
             Text(message)
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textSecondary)
                 .multilineTextAlignment(.center)
             Button(L10n.s("Try again")) { run.reset() }.buttonStyle(DroppyPressStyle())
@@ -265,7 +265,7 @@ struct TransformSheet: View {
         HStack(spacing: 6) {
             Image(systemName: "lock.shield").foregroundStyle(DroppyUI.mint)
             Text(L10n.s("Keep originals — every result gets a new name. Your input files are never changed."))
-                .font(DroppyUI.font(10))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textSecondary)
         }
     }

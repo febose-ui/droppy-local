@@ -32,7 +32,7 @@ struct LocalAccountPane: View {
                     }
                 }
                 Text(L10n.s("Sync uses the Apple Account configured in macOS. This local account does not sign in to Droppy or sync your profile."))
-                    .font(DroppyUI.font(11)).foregroundStyle(SettingsMetrics.secondary)
+                    .font(DroppyUI.bodyFont()).foregroundStyle(SettingsMetrics.secondary)
             }
             if account.profile != nil {
                 SSection(title: L10n.s("Delete account")) {

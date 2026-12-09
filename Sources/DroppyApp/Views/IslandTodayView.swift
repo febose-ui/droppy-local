@@ -161,7 +161,7 @@ struct IslandTodayView: View {
             HStack(spacing: DroppyUI.Space.sm) {
                 ProgressView().controlSize(.small)
                 Text(L10n.s("Loading schedule…"))
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -201,21 +201,21 @@ struct IslandTodayView: View {
 
     private func homeworkUrgencyPill(overdue: Int, dueSoon: Int) -> some View {
         let segments = ScheduleHomeworkUrgency.segments(overdue: overdue, dueSoon: dueSoon)
-        let tint = overdue > 0 ? DroppyUI.test : DroppyUI.amber
+        let tint = overdue > 0 ? DroppyUI.danger : DroppyUI.amber
         return HStack(spacing: 4) {
             ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
                 if index > 0 {
                     Text("·")
-                        .font(DroppyUI.font(9.5, .semibold))
+                        .font(DroppyUI.captionFont(.semibold))
                         .foregroundStyle(DroppyUI.textTertiary)
                 }
                 HStack(spacing: 3) {
                     Image(systemName: segment.icon)
-                        .font(DroppyUI.font(8, .bold))
+                        .font(DroppyUI.captionFont(.bold))
                     Text(segment.text)
-                        .font(DroppyUI.font(9.5, .semibold))
+                        .font(DroppyUI.captionFont(.semibold))
                 }
-                .foregroundStyle(segment.kind == .overdue ? DroppyUI.test : DroppyUI.amber)
+                .foregroundStyle(segment.kind == .overdue ? DroppyUI.danger : DroppyUI.amber)
             }
         }
         .lineLimit(1)
@@ -231,13 +231,13 @@ struct IslandTodayView: View {
             HStack(spacing: 6) {
                 Spacer(minLength: 0)
                 if isToday {
-                    CapsText(L10n.s("Today"), tint: Color(hex: "#5B8DEF"), size: 9)
+                    CapsText(L10n.s("Today"), tint: DroppyUI.info, size: 9)
                         .padding(.horizontal, DroppyUI.Space.s)
                         .padding(.vertical, DroppyUI.Space.xxs)
-                        .background(Color(hex: "#5B8DEF").opacity(0.14), in: Capsule())
+                        .background(DroppyUI.info.opacity(0.14), in: Capsule())
                 }
                 Text(selected.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                    .font(DroppyUI.font(12, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(.white.opacity(0.9))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
@@ -250,7 +250,7 @@ struct IslandTodayView: View {
                     go(to: now)
                 } label: {
                     Text(L10n.s("Today"))
-                        .font(DroppyUI.font(11, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(.white.opacity(0.88))
                         .padding(.horizontal, DroppyUI.Space.m)
                         .frame(height: ScheduleDayNavigationLayout.returnTargetHeight)
@@ -270,7 +270,7 @@ struct IslandTodayView: View {
             go(to: moved)
         } label: {
             Image(systemName: symbol)
-                .font(DroppyUI.font(11, .bold))
+                .font(DroppyUI.bodyFont(.bold))
                 .foregroundStyle(.white.opacity(0.88))
                 .frame(width: ScheduleDayNavigationLayout.targetSize, height: ScheduleDayNavigationLayout.targetSize)
                 .background(Color.white.opacity(0.08), in: Circle())
@@ -286,10 +286,10 @@ struct IslandTodayView: View {
         if stats.battery.hasBattery {
             HStack(spacing: 3) {
                 Image(systemName: stats.battery.symbolName)
-                    .font(DroppyUI.font(8, .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(stats.battery.isCharging ? DroppyUI.mint : DroppyUI.textTertiary)
                 Text(L10n.f("%lld%%", stats.battery.level))
-                    .font(DroppyUI.font(8.5, .semibold))
+                    .font(DroppyUI.captionFont(.semibold))
                     .foregroundStyle(DroppyUI.textSecondary)
             }
             .accessibilityElement(children: .combine)

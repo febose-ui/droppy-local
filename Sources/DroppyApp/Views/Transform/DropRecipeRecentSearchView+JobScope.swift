@@ -6,22 +6,22 @@ extension DropRecipeRecentSearchView {
     func emptyState(_ message: String, legacyNote: Bool) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "magnifyingglass")
-                .font(DroppyUI.font(15, .semibold))
+                .font(DroppyUI.titleFont(.semibold))
                 .foregroundStyle(Color.secondary)
                 .frame(width: 30, height: 30)
                 .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             VStack(alignment: .leading, spacing: 4) {
                 Text(message)
-                    .font(DroppyUI.font(11, .medium))
+                    .font(DroppyUI.bodyFont(.medium))
                     .foregroundStyle(Color.primary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(L10n.s("Search stays in memory. Files are checked only when you choose Reveal, retry, remaining files, or Check files now."))
-                    .font(DroppyUI.font(10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if legacyNote {
                     Text(L10n.s("Some older records are incomplete. Files they omitted cannot be found or recovered here."))
-                        .font(DroppyUI.font(10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(warningColor)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -45,10 +45,10 @@ extension DropRecipeRecentSearchView {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: "square.on.square")
-                    .font(DroppyUI.font(11, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(accentColor)
                 Text(L10n.s("Job results"))
-                    .font(DroppyUI.font(11.5, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                 TagPill(text: scope.isComplete ? L10n.s("Complete") : L10n.s("Incomplete"),
                         tint: scope.isComplete ? accentColor : warningColor)
                 Spacer(minLength: 4)
@@ -57,7 +57,7 @@ extension DropRecipeRecentSearchView {
                     .controlSize(.small)
             }
             Text(jobScopeSummary(scope))
-                .font(DroppyUI.font(10.5))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(Color.secondary)
                 .monospacedDigit()
                 .fixedSize(horizontal: false, vertical: true)
@@ -75,7 +75,7 @@ extension DropRecipeRecentSearchView {
                     }
                     Spacer(minLength: 4)
                     Text(groupContext(member))
-                        .font(DroppyUI.font(10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                 }
             }
@@ -83,7 +83,7 @@ extension DropRecipeRecentSearchView {
                 ForEach(missing, id: \.self) { index in
                     HStack(spacing: 6) {
                         Text(L10n.f("Part %lld", index))
-                            .font(DroppyUI.font(10, .semibold))
+                            .font(DroppyUI.bodyFont(.semibold))
                             .foregroundStyle(Color.secondary)
                         TagPill(text: L10n.s("Missing"), tint: warningColor)
                         Spacer(minLength: 4)
@@ -92,12 +92,12 @@ extension DropRecipeRecentSearchView {
             }
             if !scope.coverageProven {
                 Text(L10n.s("This job's approved parts aren't all accounted for in history."))
-                    .font(DroppyUI.font(10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text(L10n.s("Only batches proven to belong to this job are shown. Older records without job links remain separate."))
-                .font(DroppyUI.font(10))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -117,14 +117,14 @@ extension DropRecipeRecentSearchView {
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: "tray.full")
-                    .font(DroppyUI.font(11, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(accentColor)
                 Text(L10n.s("Saved remainder"))
-                    .font(DroppyUI.font(11.5, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
             }
             if handoff.records.isEmpty {
                 Text(jobRemainderUnavailableText(handoff.unavailable))
-                    .font(DroppyUI.font(10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -133,7 +133,7 @@ extension DropRecipeRecentSearchView {
                 }
                 if !handoff.records.contains(where: { jobRemainderCanOpen($0) }) {
                     Text(L10n.s("Finish or clear the open preview or running job before reviewing the saved remainder."))
-                        .font(DroppyUI.font(10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(warningColor)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -157,11 +157,11 @@ extension DropRecipeRecentSearchView {
         return VStack(alignment: .leading, spacing: 4) {
             if let recipe = record.recipe {
                 Text(L10n.f("Pending files: %lld · %@", record.pendingCount, recipe.name))
-                    .font(DroppyUI.font(11, .medium))
+                    .font(DroppyUI.bodyFont(.medium))
                     .fixedSize(horizontal: false, vertical: true)
                 if let path = recipe.destinationPath {
                     Label(path, systemImage: "folder")
-                        .font(DroppyUI.font(10.5))
+                        .font(DroppyUI.bodyFont())
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .help(path)
@@ -169,13 +169,13 @@ extension DropRecipeRecentSearchView {
             }
             if overlapsDraft {
                 Text(L10n.s("The same files are also still in the saved draft."))
-                    .font(DroppyUI.font(10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if alreadyStaged {
                 Text(L10n.s("This remainder is already staged for review."))
-                    .font(DroppyUI.font(10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -186,7 +186,7 @@ extension DropRecipeRecentSearchView {
                         .controlSize(.small)
                         .disabled(!jobRemainderCanOpen(record))
                     Text(L10n.s("Reviewing checks the originals and destination. Nothing runs until you confirm."))
-                        .font(DroppyUI.font(10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }

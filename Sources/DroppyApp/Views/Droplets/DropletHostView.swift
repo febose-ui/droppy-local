@@ -12,15 +12,15 @@ struct DropletHostView<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: symbol)
-                    .font(DroppyUI.font(14, .semibold))
+                    .font(DroppyUI.titleFont(.semibold))
                     .foregroundStyle(DroppyUI.accent)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
-                        .font(DroppyUI.font(12.5, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(DroppyUI.text)
                     if let subtitle {
                         Text(subtitle)
-                            .font(DroppyUI.font(10))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(DroppyUI.textSecondary)
                             .lineLimit(2)
                     }
@@ -41,9 +41,9 @@ struct DropletFactRow: View {
 
     var body: some View {
         HStack {
-            Text(label).font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
+            Text(label).font(DroppyUI.bodyFont()).foregroundStyle(DroppyUI.textSecondary)
             Spacer(minLength: 8)
-            Text(value).font(DroppyUI.font(11, .semibold)).foregroundStyle(DroppyUI.text)
+            Text(value).font(DroppyUI.bodyFont(.semibold)).foregroundStyle(DroppyUI.text)
         }
     }
 }

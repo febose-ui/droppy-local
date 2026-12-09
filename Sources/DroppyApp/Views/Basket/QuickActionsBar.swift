@@ -135,7 +135,7 @@ struct QuickActionsBarPresentation: View {
                 }
             }
             Text(captionText)
-                .font(DroppyUI.font(9, .medium))
+                .font(DroppyUI.captionFont(.medium))
                 .foregroundStyle(captionColor)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -211,7 +211,7 @@ struct QuickActionTileVisual: View {
 
     var body: some View {
         Image(systemName: action.symbol)
-            .font(DroppyUI.font(13, feedback == .highlighted ? .bold : .semibold))
+            .font(DroppyUI.emphasisFont(feedback == .highlighted ? .bold : .semibold))
             .foregroundStyle(iconColor.opacity(iconOpacity))
             .frame(width: QuickActionTileMetrics.size.width, height: QuickActionTileMetrics.size.height)
             .background(Color.primary.opacity(fillOpacity), in: Capsule())
@@ -234,7 +234,7 @@ struct QuickActionTileVisual: View {
             .overlay(alignment: .topTrailing) {
                 if feedback == .unavailable {
                     Image(systemName: "slash.circle.fill")
-                        .font(DroppyUI.font(8, .bold))
+                        .font(DroppyUI.captionFont(.bold))
                         .foregroundStyle(Color.primary.opacity(0.72))
                         .padding(3)
                 }

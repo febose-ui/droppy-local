@@ -104,10 +104,10 @@ struct MenuBarPopupView: View {
                 .background(store.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.s("Your island"))
-                    .font(DroppyUI.font(DroppyUI.TextSize.title, .semibold))
+                    .font(DroppyUI.titleFont(.semibold))
                     .tracking(-0.3)
                 Text(openShortcutSummary)
-                    .font(DroppyUI.font(DroppyUI.TextSize.body))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -116,7 +116,7 @@ struct MenuBarPopupView: View {
             Button(action: onShowNotch) {
                 HStack(spacing: 5) {
                     Text(L10n.s("Open island"))
-                        .font(DroppyUI.font(DroppyUI.TextSize.body, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                     Image(systemName: "arrow.up.right")
                         .font(.system(size: 10, weight: .bold))
                 }
@@ -146,10 +146,10 @@ struct MenuBarPopupView: View {
             VStack(alignment: .leading, spacing: 13) {
                 HStack {
                     Label(L10n.s("LIVE PREVIEW"), systemImage: "circle.fill")
-                        .font(DroppyUI.font(8, .semibold)).tracking(1)
+                        .font(DroppyUI.captionFont(.semibold)).tracking(1)
                         .foregroundStyle(DroppyUI.textSecondary)
                     Spacer()
-                    Text(store.finish.name).font(DroppyUI.font(9)).foregroundStyle(DroppyUI.textSecondary)
+                    Text(store.finish.name).font(DroppyUI.captionFont()).foregroundStyle(DroppyUI.textSecondary)
                 }
                 HStack(alignment: .top, spacing: 7) {
                     Image(systemName: store.pinnedNote == nil ? "sparkles" : "pin.fill")
@@ -161,10 +161,10 @@ struct MenuBarPopupView: View {
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .font(DroppyUI.font(11, .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                     TimelineView(.periodic(from: .now, by: 30)) { context in
                         Text(context.date.formatted(date: .omitted, time: .shortened))
-                            .font(DroppyUI.font(10, .medium).monospacedDigit())
+                            .font(DroppyUI.bodyFont(.medium).monospacedDigit())
                             .foregroundStyle(DroppyUI.textSecondary)
                     }
                     .fixedSize()
@@ -196,10 +196,10 @@ struct MenuBarPopupView: View {
                     .background(dropRecipesTint(status).opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.s("Drop Recipes"))
-                        .font(DroppyUI.font(11.5, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(DroppyUI.text)
                     Text(dropRecipesSubtitle(status))
-                        .font(DroppyUI.font(9.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -290,12 +290,12 @@ struct MenuBarPopupView: View {
             )
             statItem(
                 icon: "memorychip",
-                tint: Color(hex: "#64D2FF"),
+                tint: DroppyUI.activity,
                 text: stats.memory.formatted
             )
             Spacer(minLength: 2)
         }
-        .font(DroppyUI.font(DroppyUI.TextSize.body, .semibold))
+        .font(DroppyUI.bodyFont(.semibold))
         .foregroundStyle(DroppyUI.text.opacity(0.68))
         .frame(height: 22)
         .accessibilityElement(children: .ignore)
@@ -330,7 +330,7 @@ struct MenuBarPopupView: View {
     private var footer: some View {
         HStack(spacing: 10) {
             Label(displays.count == 1 ? L10n.f("%lld display", displays.count) : L10n.f("%lld displays", displays.count), systemImage: "display")
-                .font(DroppyUI.font(DroppyUI.TextSize.body, .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .foregroundStyle(DroppyUI.textSecondary)
                 .lineLimit(1)
             Spacer(minLength: 8)
@@ -350,7 +350,7 @@ struct MenuBarPopupView: View {
 
     private func utilityButton(title: String, action: @escaping () -> Void, accessibilityLabel: String) -> some View {
         Button(title, action: action)
-            .font(DroppyUI.font(DroppyUI.TextSize.body, .medium))
+            .font(DroppyUI.bodyFont(.medium))
             .foregroundStyle(DroppyUI.text.opacity(0.72))
             .padding(.horizontal, 6)
             .frame(minHeight: 28)

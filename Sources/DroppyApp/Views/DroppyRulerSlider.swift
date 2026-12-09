@@ -75,7 +75,7 @@ public struct DroppyRulerSlider: View {
                             VStack(spacing: 3) {
                                 if isVisibleNumber {
                                     Text("\(Int(tickVal))")
-                                        .font(.system(size: 7.5, weight: .semibold, design: .rounded))
+                                        .font(DroppyUI.captionFont(.semibold))
                                         .foregroundStyle(activeColor.opacity(0.75))
                                         // The pointer stands over this row; hide the
                                         // number it would cut through.

@@ -21,13 +21,13 @@ extension IslandClipboardView {
             if clipboard.canUndoClear {
                 headerButton("arrow.uturn.backward", tint: DroppyUI.mint, help: L10n.s("Undo clear")) {
                     clipboard.undoClear()
-                    LiveActivityCenter.shared.announce(L10n.s("Clipboard clear undone"), symbol: "arrow.uturn.backward", tint: "#34D399")
+                    LiveActivityCenter.shared.announce(L10n.s("Clipboard clear undone"), symbol: "arrow.uturn.backward", tint: DroppyUI.successHex)
                 }
             }
             headerButton("trash", tint: Color.secondary, help: L10n.s("Clear history (pinned clips stay)")) {
                 clipboard.clearAll()
                 if clipboard.canUndoClear {
-                    LiveActivityCenter.shared.announce(L10n.s("Clipboard cleared · undo available"), symbol: "arrow.uturn.backward", tint: "#FF9F0A")
+                    LiveActivityCenter.shared.announce(L10n.s("Clipboard cleared · undo available"), symbol: "arrow.uturn.backward", tint: DroppyUI.amberHex)
                 }
             }
         }
@@ -38,7 +38,7 @@ extension IslandClipboardView {
     ) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(DroppyUI.font(9.5, .semibold))
+                .font(DroppyUI.captionFont(.semibold))
                 .foregroundStyle(tint)
                 .frame(width: 24, height: 24)
                 .background(Color.primary.opacity(0.06), in: Circle())

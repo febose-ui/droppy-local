@@ -151,7 +151,7 @@ struct CalculatorDropletView: View {
     private var expressionContent: some View {
         if service.expression.isEmpty {
             Text(L10n.s("Tap the keypad"))
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textTertiary)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         } else {
@@ -181,13 +181,13 @@ struct CalculatorDropletView: View {
     private func errorRow(_ error: CalculatorError) -> some View {
         HStack(spacing: 5) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(DroppyUI.font(9, .semibold))
+                .font(DroppyUI.captionFont(.semibold))
             Text(error.message)
-                .font(DroppyUI.font(9.5))
+                .font(DroppyUI.captionFont())
                 .lineLimit(1)
                 .truncationMode(.tail)
         }
-        .foregroundStyle(DroppyUI.test)
+        .foregroundStyle(DroppyUI.danger)
         .frame(maxWidth: .infinity, alignment: .trailing)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.f("Calculator error: %@", error.message))
@@ -196,7 +196,7 @@ struct CalculatorDropletView: View {
     private func displayRow<Content: View>(label: String, value: String, @ViewBuilder content: () -> Content) -> some View {
         HStack(alignment: .top, spacing: CalculatorDisplayLayout.labelSpacing) {
             Text(label)
-                .font(DroppyUI.font(9.5, .semibold))
+                .font(DroppyUI.captionFont(.semibold))
                 .foregroundStyle(DroppyUI.textSecondary)
                 .lineLimit(2)
                 .frame(width: CalculatorDisplayLayout.labelWidth, alignment: .leading)
@@ -234,10 +234,10 @@ struct CalculatorDropletView: View {
                         .frame(width: 25, height: 25)
                 } else if key.role == .clear {
                     Capsule()
-                        .fill(DroppyUI.test.opacity(0.12))
+                        .fill(DroppyUI.danger.opacity(0.12))
                         .overlay {
                             Capsule()
-                                .strokeBorder(DroppyUI.test.opacity(0.58), lineWidth: 1)
+                                .strokeBorder(DroppyUI.danger.opacity(0.58), lineWidth: 1)
                         }
                         .clipShape(Capsule())
                         .frame(width: 38, height: 23)
@@ -255,17 +255,17 @@ struct CalculatorDropletView: View {
 
     private func keyFont(for key: CalculatorKey) -> Font {
         switch key.role {
-        case .operation: DroppyUI.font(15, .bold)
-        case .clear: DroppyUI.font(11, .heavy)
-        case .grouping: DroppyUI.font(13, .semibold)
-        case .digit, .decimal: DroppyUI.font(13, .semibold)
+        case .operation: DroppyUI.titleFont(.bold)
+        case .clear: DroppyUI.bodyFont(.heavy)
+        case .grouping: DroppyUI.emphasisFont(.semibold)
+        case .digit, .decimal: DroppyUI.emphasisFont(.semibold)
         }
     }
 
     private func keyForeground(for key: CalculatorKey) -> Color {
         switch key.role {
         case .operation: DroppyUI.accent
-        case .clear: DroppyUI.test
+        case .clear: DroppyUI.danger
         case .grouping: DroppyUI.textSecondary
         case .digit, .decimal: DroppyUI.text
         }

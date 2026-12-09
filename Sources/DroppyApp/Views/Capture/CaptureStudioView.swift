@@ -22,14 +22,14 @@ public struct CaptureStudioView: View {
                     .font(DroppyUI.display(17, .semibold))
                     .foregroundStyle(DroppyUI.text)
                 Text(ScreenRecorder.capabilityNote)
-                    .font(DroppyUI.font(10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             if let message = statusText {
                 Text(message)
-                    .font(DroppyUI.font(10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.amber)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(10)
@@ -38,7 +38,7 @@ public struct CaptureStudioView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Text(L10n.s("Still capture"))
-                    .font(DroppyUI.font(10, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(DroppyUI.textSecondary)
 
                 HStack(spacing: 8) {
@@ -55,7 +55,7 @@ public struct CaptureStudioView: View {
                     .help(L10n.s("Click a window to capture it, or pick with the arrow keys"))
                 }
                 Text(L10n.s("Release captures; esc cancels. The shot opens in the editor, where Save writes a new PNG on the Desktop."))
-                    .font(DroppyUI.font(9.5))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(DroppyUI.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -64,12 +64,12 @@ public struct CaptureStudioView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Text(L10n.s("Screen recording"))
-                    .font(DroppyUI.font(10, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(DroppyUI.textSecondary)
 
                 if capture.catalog.displays.isEmpty {
                     Text(L10n.s("Displays appear after the first Start — macOS asks for permission then."))
-                        .font(DroppyUI.font(10.5))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textTertiary)
                 } else {
                     Picker(L10n.s("Display"), selection: $selectedDisplayID) {
@@ -90,7 +90,7 @@ public struct CaptureStudioView: View {
                         .textFieldStyle(.roundedBorder)
                 }
                 Text(L10n.s("Leave either blank to keep the whole clip."))
-                    .font(DroppyUI.font(9.5))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(DroppyUI.textTertiary)
             }
             .padding(12)
@@ -106,7 +106,7 @@ public struct CaptureStudioView: View {
                         Task { await recorder.stop() }
                     }
                     .buttonStyle(DroppyPressStyle())
-                    .foregroundStyle(DroppyUI.test)
+                    .foregroundStyle(DroppyUI.danger)
                 } else {
                     Button(L10n.s("Start recording")) {
                         Task {

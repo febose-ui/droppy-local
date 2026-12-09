@@ -10,7 +10,7 @@ struct TagChip: View {
     var body: some View {
         Button(action: action) {
             Text("#" + tag)
-                .font(.system(size: 10.5, weight: .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(Self.tint.opacity(active ? 1 : 0.85))
                 .padding(.horizontal, 6)
                 .frame(height: 17)

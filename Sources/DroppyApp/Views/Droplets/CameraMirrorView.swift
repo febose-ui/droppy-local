@@ -25,7 +25,7 @@ struct CameraMirrorView: View {
                     Text(service.statusText.isEmpty
                          ? L10n.s("Turn Camera on to see a local mirror.")
                          : service.statusText)
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                         .multilineTextAlignment(.center)
                 }

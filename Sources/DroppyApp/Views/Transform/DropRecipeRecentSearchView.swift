@@ -109,13 +109,13 @@ struct DropRecipeRecentSearchView: View {
             DropRecipeWorkflowCard {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass")
-                        .font(DroppyUI.font(13, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(accentColor)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L10n.s("Find in Recent"))
-                            .font(DroppyUI.font(12.5, .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                         Text(L10n.s("Search retained original and output names without checking files."))
-                            .font(DroppyUI.font(10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(Color.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -134,10 +134,10 @@ struct DropRecipeRecentSearchView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .center, spacing: 8) {
                         Image(systemName: "magnifyingglass")
-                            .font(DroppyUI.font(12, .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                             .foregroundStyle(accentColor)
                         Text(L10n.s("Find in Recent"))
-                            .font(DroppyUI.font(12.5, .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                         Spacer(minLength: 4)
                         Button(L10n.s("Back to Recent")) { close() }
                             .buttonStyle(.bordered)
@@ -146,7 +146,7 @@ struct DropRecipeRecentSearchView: View {
                     }
 
                     Text(L10n.s("Names are search clues only. Reveal and recovery actions check the real files again."))
-                        .font(DroppyUI.font(10.5))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
 
@@ -174,12 +174,12 @@ struct DropRecipeRecentSearchView: View {
                     if let resultCount = resultCountSummary(searchResults) {
                         HStack(spacing: 6) {
                             Text(resultCount)
-                                .font(DroppyUI.font(10, .medium))
+                                .font(DroppyUI.bodyFont(.medium))
                                 .foregroundStyle(Color.secondary)
                                 .monospacedDigit()
                             if searchResults.omittedMatchCount > 0 {
                                 Image(systemName: "ellipsis")
-                                    .font(DroppyUI.font(9, .bold))
+                                    .font(DroppyUI.captionFont(.bold))
                                     .foregroundStyle(warningColor)
                                     .accessibilityLabel(L10n.s("More matches are hidden"))
                             }
@@ -190,12 +190,12 @@ struct DropRecipeRecentSearchView: View {
 
                     if session.hasUnresolvedTransfer {
                         Text(L10n.s("An interrupted saved part needs review before retry or remaining-file previews."))
-                            .font(DroppyUI.font(10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(warningColor)
                             .fixedSize(horizontal: false, vertical: true)
                     } else if session.draftState == .unreadable {
                         Text(L10n.s("The saved remainder could not be read. Retry and remaining-file previews are unavailable."))
-                            .font(DroppyUI.font(10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(warningColor)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -204,14 +204,14 @@ struct DropRecipeRecentSearchView: View {
                         HStack(spacing: 6) {
                             ProgressView().controlSize(.small)
                             Text(L10n.s("Loading recent batches…"))
-                                .font(DroppyUI.font(10.5))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(Color.secondary)
                         }
                     } else if historyStore.isEditing {
                         HStack(spacing: 6) {
                             ProgressView().controlSize(.small)
                             Text(L10n.s("Updating recent batches… Results follow the latest finished write."))
-                                .font(DroppyUI.font(10.5))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(Color.secondary)
                         }
                     }
@@ -222,7 +222,7 @@ struct DropRecipeRecentSearchView: View {
 
                     if let jobScopeNotice {
                         Text(jobScopeNotice)
-                            .font(DroppyUI.font(10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(warningColor)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -231,7 +231,7 @@ struct DropRecipeRecentSearchView: View {
                         HStack(spacing: 6) {
                             ProgressView().controlSize(.small)
                             Text(L10n.s("Preparing the in-memory search index…"))
-                                .font(DroppyUI.font(10.5))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(Color.secondary)
                         }
                     } else if !hasQuery && jobScope == nil {
@@ -250,7 +250,7 @@ struct DropRecipeRecentSearchView: View {
                         if searchResults.omittedMatchCount > 0 {
                             Text(L10n.f("Showing the first %lld of %lld matches. Narrow the search or outcome to see the rest.",
                                         searchResults.shownMatchCount, searchResults.totalMatchCount))
-                                .font(DroppyUI.font(10.5))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(warningColor)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -261,7 +261,7 @@ struct DropRecipeRecentSearchView: View {
                         }
                         if searchResults.hasLegacyOmissionsInMatches {
                             Text(L10n.s("Some matching batches are incomplete. Files omitted by older records cannot be found or recovered here."))
-                                .font(DroppyUI.font(10.5))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(warningColor)
                                 .fixedSize(horizontal: false, vertical: true)
                         }

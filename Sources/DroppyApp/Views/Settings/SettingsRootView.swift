@@ -91,8 +91,8 @@ struct SettingsRootView: View {
                                     .foregroundStyle(.white.opacity(0.85))
                             }
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(account.profile?.name ?? L10n.s("Droppy Local")).font(DroppyUI.font(13, .semibold))
-                            Text(account.profile == nil ? L10n.s("Create local account") : L10n.s("Local account")).font(DroppyUI.font(11)).foregroundStyle(SettingsMetrics.secondary)
+                            Text(account.profile?.name ?? L10n.s("Droppy Local")).font(DroppyUI.emphasisFont(.semibold))
+                            Text(account.profile == nil ? L10n.s("Create local account") : L10n.s("Local account")).font(DroppyUI.bodyFont()).foregroundStyle(SettingsMetrics.secondary)
                         }
                     }
                 }
@@ -132,7 +132,7 @@ struct SettingsRootView: View {
 
     private func row(_ route: SettingsRoute) -> some View {
         Label {
-            Text(route.localizedTitle).font(DroppyUI.font(13, .medium))
+            Text(route.localizedTitle).font(DroppyUI.emphasisFont(.medium))
         } icon: {
             SettingsTile(route: route, size: 20)
         }
@@ -187,10 +187,10 @@ struct SettingsRootView: View {
 
     private var storeSearch: some View {
         HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").font(DroppyUI.font(12)).foregroundStyle(SettingsMetrics.secondary)
+            Image(systemName: "magnifyingglass").font(DroppyUI.emphasisFont()).foregroundStyle(SettingsMetrics.secondary)
             TextField(L10n.s("Search droplets"), text: $model.storeQuery)
                 .textFieldStyle(.plain)
-                .font(DroppyUI.font(13))
+                .font(DroppyUI.emphasisFont())
         }
         .padding(.horizontal, DroppyUI.Space.sm)
         .frame(width: 310)
@@ -216,7 +216,7 @@ struct SettingsRootView: View {
         case .about:
             HStack(spacing: 5) {
                 Image(systemName: "checkmark.seal.fill").foregroundStyle(Color(hex: "#30D158"))
-                Text(version).font(DroppyUI.font(13, .semibold))
+                Text(version).font(DroppyUI.emphasisFont(.semibold))
             }
             .padding(.horizontal, DroppyUI.Space.sm)
         default:

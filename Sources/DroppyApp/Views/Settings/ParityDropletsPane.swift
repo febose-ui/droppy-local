@@ -42,7 +42,7 @@ struct ParityDropletsPane: View {
             }
             if let notice {
                 Text(notice)
-                    .font(DroppyUI.font(10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .padding(.horizontal, 29)
             }
@@ -72,15 +72,15 @@ struct ParityDropletsPane: View {
         SCard {
             HStack(spacing: DroppyUI.Space.m) {
                 Image(systemName: row.symbol)
-                    .font(DroppyUI.font(15, .semibold))
+                    .font(DroppyUI.titleFont(.semibold))
                     .foregroundStyle(row.available ? DroppyUI.accent : DroppyUI.textTertiary)
                     .frame(width: 28)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(row.title).font(DroppyUI.font(12, .semibold)).foregroundStyle(DroppyUI.text)
-                    Text(row.summary).font(DroppyUI.font(10)).foregroundStyle(DroppyUI.textSecondary)
+                    Text(row.title).font(DroppyUI.emphasisFont(.semibold)).foregroundStyle(DroppyUI.text)
+                    Text(row.summary).font(DroppyUI.bodyFont()).foregroundStyle(DroppyUI.textSecondary)
                     if !row.available {
                         Text(L10n.s("Coming later — not available on this Mac"))
-                            .font(DroppyUI.font(9)).foregroundStyle(DroppyUI.amber)
+                            .font(DroppyUI.captionFont()).foregroundStyle(DroppyUI.amber)
                     }
                 }
                 Spacer(minLength: 4)
@@ -130,14 +130,14 @@ struct ParityDropletsPane: View {
         case "timer": TimerDropletView(service: .shared)
         case "weather": WeatherDropletView(service: .shared)
         case "calculator": CalculatorDropletView(service: .shared)
-        case "windowSnap": Text(L10n.s("Window Snap is a background droplet. Enable it, then drag a window edge or use its shortcuts.")).font(DroppyUI.font(11))
-        case "voiceTranscribe": Text(L10n.s("Voice Transcribe turns on with your permission, then listens only while you use it.")).font(DroppyUI.font(11))
+        case "windowSnap": Text(L10n.s("Window Snap is a background droplet. Enable it, then drag a window edge or use its shortcuts.")).font(DroppyUI.bodyFont())
+        case "voiceTranscribe": Text(L10n.s("Voice Transcribe turns on with your permission, then listens only while you use it.")).font(DroppyUI.bodyFont())
         case "actionRing": ActionRingView(service: .shared)
         case "emojiPicker": EmojiPickerView(service: .shared)
         case "translate": TranslateDropletView(service: .shared)
         case "cameraMirror": CameraMirrorView(service: .shared)
         case "breather": BreatherView(service: .shared)
-        default: Text(L10n.s("No view for this droplet.")).font(DroppyUI.font(11))
+        default: Text(L10n.s("No view for this droplet.")).font(DroppyUI.bodyFont())
         }
     }
 

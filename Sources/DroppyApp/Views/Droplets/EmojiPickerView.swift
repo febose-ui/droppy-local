@@ -13,11 +13,11 @@ struct EmojiPickerView: View {
             VStack(spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textTertiary)
                     TextField(L10n.s("Search emoji"), text: $query)
                         .textFieldStyle(.plain)
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.text)
                 }
                 .padding(.horizontal, 9)
@@ -26,12 +26,12 @@ struct EmojiPickerView: View {
 
                 HStack(spacing: 5) {
                     Button { tone = nil } label: {
-                        Text(L10n.s("Default")).font(DroppyUI.font(9.5, .semibold))
+                        Text(L10n.s("Default")).font(DroppyUI.captionFont(.semibold))
                     }
                     ForEach(SkinTone.allCases, id: \.self) { skin in
                         Button { tone = skin } label: {
                             Text(skin.modifier)
-                                .font(DroppyUI.font(15))
+                                .font(DroppyUI.titleFont())
                                 .opacity(tone == skin ? 1 : 0.65)
                         }
                     }
@@ -41,7 +41,7 @@ struct EmojiPickerView: View {
 
                 if results.isEmpty {
                     Text(L10n.f("No emoji match “%@”.", query))
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: 60)
                 } else {
@@ -66,7 +66,7 @@ struct EmojiPickerView: View {
 
                 if let copied {
                     Text(L10n.f("Copied %@", copied))
-                        .font(DroppyUI.font(10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.mint)
                 }
             }

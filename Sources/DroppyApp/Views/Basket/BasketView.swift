@@ -61,7 +61,7 @@ private struct BasketContent: View {
                 .foregroundStyle(.white.opacity(0.8))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             Text("\(store.items.count)")
-                .font(DroppyUI.font(10, .bold))
+                .font(DroppyUI.bodyFont(.bold))
                 .foregroundStyle(.white)
                 .frame(minWidth: 16, minHeight: 16)
                 .background(DroppyUI.blue, in: Circle())
@@ -89,17 +89,17 @@ private struct BasketContent: View {
     private var header: some View {
         let dragURLs = store.massDragURLs()
         return HStack(spacing: 6) {
-            Image(systemName: "basket.fill").font(DroppyUI.font(11))
+            Image(systemName: "basket.fill").font(DroppyUI.bodyFont())
             Text(store.items.isEmpty ? L10n.s("Basket") : L10n.f(store.items.count == 1 ? "%lld file" : "%lld files", store.items.count))
-                .font(DroppyUI.font(12, .semibold))
+                .font(DroppyUI.emphasisFont(.semibold))
             Spacer()
             if store.canUndoClear {
                 Button {
                     store.undoClear()
-                    LiveActivityCenter.shared.announce(L10n.s("Tray clear undone"), symbol: "arrow.uturn.backward", tint: "#34D399")
+                    LiveActivityCenter.shared.announce(L10n.s("Tray clear undone"), symbol: "arrow.uturn.backward", tint: DroppyUI.successHex)
                 } label: {
                     Image(systemName: "arrow.uturn.backward")
-                        .font(DroppyUI.font(10, .bold))
+                        .font(DroppyUI.bodyFont(.bold))
                         .frame(width: 20, height: 20)
                         .background(.white.opacity(0.12), in: Circle())
                 }
@@ -115,7 +115,7 @@ private struct BasketContent: View {
             }
             Button(action: model.onClose) {
                 Image(systemName: "xmark")
-                    .font(DroppyUI.font(9, .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .frame(width: 20, height: 20)
                     .background(.white.opacity(0.12), in: Circle())
                     .contentShape(Circle())
@@ -138,7 +138,7 @@ private struct BasketContent: View {
             Image(systemName: "square.and.arrow.up")
             Text(L10n.s("Drag all"))
         }
-        .font(DroppyUI.font(10, .medium))
+        .font(DroppyUI.bodyFont(.medium))
         .foregroundStyle(.white.opacity(0.72))
         .padding(.horizontal, DroppyUI.Space.s)
         .padding(.vertical, 3)
@@ -168,7 +168,7 @@ private struct BasketContent: View {
     private var clearAfterDropToggle: some View {
         Button { store.clearAfterDrop.toggle() } label: {
             Image(systemName: store.clearAfterDrop ? "trash.circle.fill" : "trash.circle")
-                .font(DroppyUI.font(13))
+                .font(DroppyUI.emphasisFont())
                 .foregroundStyle(.white.opacity(store.clearAfterDrop ? 0.95 : 0.5))
                 .frame(width: 20, height: 20)
         }
@@ -220,7 +220,7 @@ private struct BasketContent: View {
                         .lineLimit(1)
                     Spacer()
                 }
-                .font(DroppyUI.font(10, .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .padding(.vertical, 3)
                 .padding(.horizontal, 5)
                 .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -231,7 +231,7 @@ private struct BasketContent: View {
                 startReview(items: store.items, scope: .basket, label: L10n.s("Whole Basket"))
             } label: {
                 Label(L10n.s("Review in Drop Recipes"), systemImage: "wand.and.sparkles")
-                    .font(DroppyUI.font(10.5, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, DroppyUI.Space.xs)
                     .background(DroppyUI.mint.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -246,14 +246,14 @@ private struct BasketContent: View {
                     reviewFeedback = L10n.s("Review cancelled.")
                     reviewInProgress = false
                 }
-                .font(DroppyUI.font(9, .semibold))
+                .font(DroppyUI.captionFont(.semibold))
                 .buttonStyle(.plain)
                 .foregroundStyle(DroppyUI.amber)
                 .accessibilityLabel(L10n.s("Cancel review"))
             }
             if let reviewFeedback {
                 Text(reviewFeedback)
-                    .font(DroppyUI.font(9))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(.white.opacity(0.62))
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -286,7 +286,7 @@ private struct BasketContent: View {
     private var emptyState: some View {
         VStack(spacing: 5) {
             Image(systemName: "basket.fill").font(DroppyUI.font(21))
-            Text(L10n.s("Drop files here")).font(DroppyUI.font(12, .semibold))
+            Text(L10n.s("Drop files here")).font(DroppyUI.emphasisFont(.semibold))
         }
         .foregroundStyle(.white.opacity(0.45))
     }
@@ -326,7 +326,7 @@ private struct BasketContent: View {
     private var selectionActions: some View {
         HStack(spacing: 6) {
             Text(L10n.f(selectedItems.count == 1 ? "%lld selected" : "%lld selected", selectedItems.count))
-                .font(DroppyUI.font(9, .medium))
+                .font(DroppyUI.captionFont(.medium))
                 .foregroundStyle(.white.opacity(0.55))
             Spacer()
             trayAction("checkmark.shield", checkingEvidence ? L10n.s("Checking…") : L10n.s("Check selected files")) { checkSelected() }
@@ -344,7 +344,7 @@ private struct BasketContent: View {
                 .keyboardShortcut("p", modifiers: [.command, .shift])
                 .disabled(actionBusy || selectionHasMissing)
             Button(L10n.s("Clear")) { selectedIDs.removeAll() }
-                .font(DroppyUI.font(9, .semibold))
+                .font(DroppyUI.captionFont(.semibold))
                 .buttonStyle(DroppyPressStyle())
                 .keyboardShortcut(.escape, modifiers: [])
                 .disabled(actionBusy)
@@ -370,11 +370,11 @@ private struct BasketContent: View {
             if drifted == 0 {
                 LiveActivityCenter.shared.announce(
                     L10n.f("All %lld checked files match their review", rows.count),
-                    symbol: "checkmark.circle.fill", tint: "#34D399")
+                    symbol: "checkmark.circle.fill", tint: DroppyUI.successHex)
             } else {
                 LiveActivityCenter.shared.announce(
                     L10n.f("%lld of %lld files changed since review", drifted, rows.count),
-                    symbol: "exclamationmark.triangle.fill", tint: "#FF9F0A")
+                    symbol: "exclamationmark.triangle.fill", tint: DroppyUI.amberHex)
             }
         }
     }
@@ -382,7 +382,7 @@ private struct BasketContent: View {
     private func trayAction(_ symbol: String, _ help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(DroppyUI.font(10, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .frame(width: 22, height: 20)
                 .background(.white.opacity(0.1), in: Capsule())
         }
@@ -424,13 +424,13 @@ private struct BasketContent: View {
             if !urls.isEmpty, excluded > 0 {
                 LiveActivityCenter.shared.announce(
                     L10n.f("%lld of %lld files used · %lld changed since review", urls.count, selected.count, excluded),
-                    symbol: "exclamationmark.triangle.fill", tint: "#FF9F0A")
+                    symbol: "exclamationmark.triangle.fill", tint: DroppyUI.amberHex)
             }
             guard !urls.isEmpty else {
                 if excluded > 0 {
                     LiveActivityCenter.shared.announce(
                         L10n.s("Changed files were not used. Review them again first."),
-                        symbol: "exclamationmark.triangle.fill", tint: "#FF9F0A")
+                        symbol: "exclamationmark.triangle.fill", tint: DroppyUI.amberHex)
                 }
                 return
             }
@@ -460,9 +460,9 @@ private struct BasketContent: View {
                 // Excluded rows keep their selection: they still need the
                 // user's decision. A clean run clears as it always did.
                 selectedIDs = excludedIDs
-                LiveActivityCenter.shared.announce(message, symbol: "checkmark.circle.fill", tint: "#34D399")
+                LiveActivityCenter.shared.announce(message, symbol: "checkmark.circle.fill", tint: DroppyUI.successHex)
             } catch {
-                LiveActivityCenter.shared.announce(error.localizedDescription, symbol: "exclamationmark.triangle.fill", tint: "#FF9F0A")
+                LiveActivityCenter.shared.announce(error.localizedDescription, symbol: "exclamationmark.triangle.fill", tint: DroppyUI.amberHex)
             }
         }
     }
@@ -478,18 +478,18 @@ private struct BasketContent: View {
     private func folderHeader(_ folder: ShelfTrayStore.Folder, members: Int) -> some View {
         let pinned = store.pinnedFolders.contains(folder.path)
         return HStack(spacing: 5) {
-            Image(systemName: "folder.fill").font(DroppyUI.font(10))
+            Image(systemName: "folder.fill").font(DroppyUI.bodyFont())
             Text(folder.name)
-                .font(DroppyUI.font(10, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .lineLimit(1)
                 .truncationMode(.middle)
             Text(String(members))
-                .font(DroppyUI.font(9))
+                .font(DroppyUI.captionFont())
                 .foregroundStyle(.white.opacity(0.45))
             Spacer()
             if pinned {
                 Image(systemName: "pin.fill")
-                    .font(DroppyUI.font(8))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(DroppyUI.amber)
             }
         }

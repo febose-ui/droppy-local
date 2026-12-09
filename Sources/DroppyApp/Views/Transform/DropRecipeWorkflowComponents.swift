@@ -53,14 +53,14 @@ struct DropRecipeProgressiveSection<Content: View>: View {
         } label: {
             HStack(spacing: 7) {
                 Image(systemName: systemImage)
-                    .font(DroppyUI.font(10.5, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(tint)
                 Text(title)
-                    .font(DroppyUI.font(11, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(Color.primary)
                 Spacer(minLength: 6)
                 Text(String(count))
-                    .font(DroppyUI.font(10, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(tint)
                     .monospacedDigit()
                     .padding(.horizontal, DroppyUI.Space.s)
@@ -80,16 +80,16 @@ struct DropRecipeNoticeBanner: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: notice.kind == .warning ? "exclamationmark.triangle.fill" : "info.circle.fill")
-                .font(DroppyUI.font(11.5))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(notice.kind == .warning ? DroppyUI.amber : DroppyUI.mint)
             Text(notice.message)
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(notice.kind == .warning ? DroppyUI.amber : Color.primary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             Button(action: onDismiss) {
                 Image(systemName: "xmark")
-                    .font(DroppyUI.font(9.5, .semibold))
+                    .font(DroppyUI.captionFont(.semibold))
                     .foregroundStyle(Color.secondary)
             }
             .buttonStyle(.plain)
@@ -129,11 +129,11 @@ struct DropRecipeDropZone: View {
                             .font(DroppyUI.font(compact ? 18 : 20))
                             .foregroundStyle(isTargeted ? DropRecipeWorkflowUI.accent : Color.primary)
                         Text(L10n.f("Drop PNG or JPEG files for %@", recipeName))
-                            .font(DroppyUI.font(compact ? 12.5 : 13, .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                             .multilineTextAlignment(.center)
                             .lineLimit(2)
                         Text(L10n.s("Preview filenames first. Originals are never modified."))
-                            .font(DroppyUI.font(11))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(Color.secondary)
                             .multilineTextAlignment(.center)
                             .lineLimit(2)
@@ -148,7 +148,7 @@ struct DropRecipeDropZone: View {
                 if compact {
                     Button(action: onChooseFiles) {
                         Label(L10n.s("Choose screenshots…"), systemImage: "photo.on.rectangle.angled")
-                            .font(DroppyUI.font(12, .medium))
+                            .font(DroppyUI.emphasisFont(.medium))
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.regular)

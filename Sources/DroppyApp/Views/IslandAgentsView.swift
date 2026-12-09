@@ -131,7 +131,7 @@ struct IslandAgentsView: View {
     private var newButton: some View {
         Button { withAnimation(quickMotion) { showsLaunch = true } } label: {
             Label(L10n.s("New"), systemImage: "plus")
-                .font(DroppyUI.font(11, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(DroppyUI.text.opacity(0.9))
                 .padding(.horizontal, DroppyUI.Space.m)
                 .frame(height: 22)
@@ -340,10 +340,10 @@ struct IslandAgentsView: View {
                 AgentToolTile(tool: agent.displayName, size: 24)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(status?.installed == true || status?.stale == true ? L10n.f("%@ needs a repair", agent.displayName) : L10n.f("%@ isn't connected", agent.displayName))
-                        .font(DroppyUI.font(12.5, .medium))
+                        .font(DroppyUI.emphasisFont(.medium))
                         .foregroundStyle(DroppyUI.text)
                     Text(L10n.s("Approvals show up here once it is"))
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                 }
                 Spacer(minLength: DroppyUI.Space.s)
@@ -352,7 +352,7 @@ struct IslandAgentsView: View {
                 } else {
                     Button(status?.installed == true || status?.stale == true ? L10n.s("Repair") : L10n.s("Connect")) { hooks.connect(agent) }
                         .buttonStyle(.plain)
-                        .font(DroppyUI.font(11, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, DroppyUI.Space.m)
                         .frame(height: 24)
@@ -366,7 +366,7 @@ struct IslandAgentsView: View {
         }
         if let message = hooks.message, hooks.busy == nil, needs.isEmpty == false || message.contains("connected") {
             Text(message)
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -449,7 +449,7 @@ struct IslandAgentsView: View {
         let name = AgentNames.short(row.viaName ?? row.toolName)
         LiveActivityCenter.shared.announce(stopped ? L10n.f("Stopped %@", name) : L10n.f("Couldn't stop %@", name),
                                            symbol: stopped ? "stop.fill" : "exclamationmark.triangle.fill",
-                                           tint: stopped ? "#FF6B6B" : "#FBBF24")
+                                           tint: stopped ? DroppyUI.dangerHex : DroppyUI.cautionHex)
         if stopped { withAnimation(quickMotion) { detailRowID = nil } }
     }
 
@@ -494,7 +494,7 @@ struct IslandAgentsView: View {
                 hub.noteHandoff(from: hookID, text: L10n.f("Handed to %@ \u{00B7} %@", request.tool.rawValue, AgentHandoffs.firstLine(request.task)))
             }
             withAnimation(quickMotion) { handOffRowID = nil }
-            LiveActivityCenter.shared.announce(L10n.f("Handed to %@", request.tool.rawValue), symbol: "arrowshape.turn.up.right.fill", tint: "#FBBF24")
+            LiveActivityCenter.shared.announce(L10n.f("Handed to %@", request.tool.rawValue), symbol: "arrowshape.turn.up.right.fill", tint: DroppyUI.cautionHex)
         case .failure(let error):
             report(error, tool: request.tool)
         }
@@ -508,7 +508,7 @@ struct IslandAgentsView: View {
 
     private func resume(_ session: AgentSession) {
         switch AgentTerminalLauncher.resume(session) {
-        case .success: LiveActivityCenter.shared.announce(L10n.f("Resuming %@", session.tool.rawValue), symbol: "arrow.clockwise", tint: DroppyUI.restHex)
+        case .success: LiveActivityCenter.shared.announce(L10n.f("Resuming %@", session.tool.rawValue), symbol: "arrow.clockwise", tint: DroppyUI.activityHex)
         case .failure(let error): report(error, tool: session.tool)
         }
     }
@@ -517,7 +517,7 @@ struct IslandAgentsView: View {
         switch AgentTerminalLauncher.start(tool: request.tool, task: request.task, folder: request.folder, ownWorktree: request.ownWorktree) {
         case .success:
             withAnimation(quickMotion) { showsLaunch = false }
-            LiveActivityCenter.shared.announce(L10n.f("Started %@", request.tool.rawValue), symbol: "play.fill", tint: DroppyUI.restHex)
+            LiveActivityCenter.shared.announce(L10n.f("Started %@", request.tool.rawValue), symbol: "play.fill", tint: DroppyUI.activityHex)
         case .failure(let error):
             report(error, tool: request.tool)
         }
@@ -531,6 +531,6 @@ struct IslandAgentsView: View {
         case .couldNotWrite: L10n.s("Couldn't open Terminal")
         case .worktreeFailed: L10n.s("Couldn't make the worktree")
         }
-        LiveActivityCenter.shared.announce(text, symbol: "exclamationmark.triangle.fill", tint: "#FBBF24")
+        LiveActivityCenter.shared.announce(text, symbol: "exclamationmark.triangle.fill", tint: DroppyUI.cautionHex)
     }
 }

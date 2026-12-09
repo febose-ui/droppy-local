@@ -67,7 +67,7 @@ struct ClipboardPane: View {
                                 .labelsHidden()
                                 .controlSize(.small)
                             Text(sizeCapMB == 0 ? L10n.s("Off") : L10n.f("%lld MB", sizeCapMB))
-                                .font(DroppyUI.font(13))
+                                .font(DroppyUI.emphasisFont())
                                 .fixedSize()
                                 .padding(.horizontal, DroppyUI.Space.m)
                                 .frame(height: 26)
@@ -114,14 +114,14 @@ struct ClipboardPane: View {
                     if clipboard.historyUnavailable {
                         HStack(alignment: .top, spacing: 10) {
                             Image(systemName: "exclamationmark.triangle.fill")
-                                .font(DroppyUI.font(15))
-                                .foregroundStyle(Color(hex: "#F0B249"))
+                                .font(DroppyUI.titleFont())
+                                .foregroundStyle(DroppyUI.caution)
                                 .frame(width: 18)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(L10n.s("History can’t be decrypted"))
-                                    .font(DroppyUI.font(13, .semibold))
+                                    .font(DroppyUI.emphasisFont(.semibold))
                                 Text(L10n.s("The saved clips were left untouched. Without the Keychain key they cannot be recovered, so nothing is shown rather than a made-up value."))
-                                    .font(DroppyUI.font(11))
+                                    .font(DroppyUI.bodyFont())
                                     .foregroundStyle(SettingsMetrics.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -220,14 +220,14 @@ struct SyncProblemNotice: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(DroppyUI.font(15))
-                .foregroundStyle(Color(hex: "#F0B249"))
+                .font(DroppyUI.titleFont())
+                .foregroundStyle(DroppyUI.caution)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 3) {
                 Text(L10n.s("Sync couldn’t save"))
-                    .font(DroppyUI.font(13, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                 Text(problem)
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(SettingsMetrics.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -245,7 +245,7 @@ struct ClipCardsMock: View {
                 Image(systemName: "photo").font(DroppyUI.font(26)).foregroundStyle(.white.opacity(0.4))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            card(kind: L10n.s("Text"), symbol: "minus", tint: Color(hex: "#FBBF24")) {
+            card(kind: L10n.s("Text"), symbol: "minus", tint: DroppyUI.caution) {
                 sample(L10n.s("Meeting moved to three, notes are in the shared folder."))
             }
             card(kind: L10n.s("Work"), symbol: "circle.fill", tint: Color(hex: "#60A5FA")) {
@@ -261,7 +261,7 @@ struct ClipCardsMock: View {
 
     private func sample(_ text: String) -> some View {
         Text(text)
-            .font(DroppyUI.font(9, .medium))
+            .font(DroppyUI.captionFont(.medium))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(DroppyUI.Space.m)
@@ -271,8 +271,8 @@ struct ClipCardsMock: View {
         ZStack(alignment: .bottom) {
             content()
             HStack(spacing: 4) {
-                Image(systemName: symbol).font(DroppyUI.font(6)).foregroundStyle(tint)
-                Text(kind).font(DroppyUI.font(8, .bold)).foregroundStyle(.white)
+                Image(systemName: symbol).font(DroppyUI.captionFont()).foregroundStyle(tint)
+                Text(kind).font(DroppyUI.captionFont(.bold)).foregroundStyle(.white)
             }
             .padding(.horizontal, DroppyUI.Space.sm)
             .frame(height: 18)

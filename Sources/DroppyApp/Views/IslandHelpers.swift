@@ -115,7 +115,7 @@ struct IslandClock: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 20)) { context in
             Text(context.date.formatted(date: .omitted, time: .shortened))
-                .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                .font(DroppyUI.captionFont(.medium))
                 .monospacedDigit()
                 .foregroundStyle(.white.opacity(0.78))
         }

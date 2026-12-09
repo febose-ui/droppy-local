@@ -11,12 +11,12 @@ struct BatteriesDropletView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.s("Batteries")).font(DroppyUI.display(15)).foregroundStyle(DroppyUI.text)
                     Text(L10n.s("This Mac and paired accessories"))
-                        .font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
+                        .font(DroppyUI.bodyFont()).foregroundStyle(DroppyUI.textSecondary)
                 }
                 Spacer(minLength: 8)
                 Button { service.refresh() } label: {
                     Image(systemName: "arrow.clockwise")
-                        .font(DroppyUI.font(11, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .frame(width: 26, height: 26)
                         .background(DroppyUI.card, in: Circle())
                 }
@@ -40,7 +40,7 @@ struct BatteriesDropletView: View {
             }
 
             Text(L10n.s("Read from the system's public power readings. Nothing is paired, renamed or charged here."))
-                .font(DroppyUI.font(10))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -63,10 +63,10 @@ private struct BatteryRow: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text(device.name).font(DroppyUI.font(12, .semibold)).foregroundStyle(DroppyUI.text)
+                    Text(device.name).font(DroppyUI.emphasisFont(.semibold)).foregroundStyle(DroppyUI.text)
                     Spacer(minLength: 6)
                     Text(device.levelDescription)
-                        .font(DroppyUI.font(11, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(device.isCharging ? DroppyUI.mint : DroppyUI.textSecondary)
                 }
                 GeometryReader { proxy in

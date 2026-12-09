@@ -109,13 +109,13 @@ struct IslandNotesView: View {
     var body: some View {
         IslandPageTemplate(
             icon: "note.text",
-            iconTint: Color(hex: 0xFBBF24),
+            iconTint: DroppyUI.caution,
             title: L10n.s("Notes"),
             subtitle: "",
             card: { notesCard }
         )
         .tag(NoteDue.headerTag(store.notes),
-             tint: pendingCount == 0 ? Color(hex: "#5FD49A") : DroppyUI.amber)
+             tint: pendingCount == 0 ? DroppyUI.success : DroppyUI.amber)
         .onChange(of: editing) { _, new in
             island.isEditingText = Self.keepsIslandOpen(field: new, noteExpanded: expandedID != nil)
             island.lastInteraction = Date()
@@ -178,8 +178,8 @@ struct IslandNotesView: View {
     var dropHint: some View {
         VStack(spacing: 6) {
             Image(systemName: "square.and.arrow.down.on.square").font(DroppyUI.font(22, .light))
-            Text(L10n.s("Drop to make a note")).font(DroppyUI.font(13, .semibold))
-            Text(L10n.s("Text, a link or files: they're kept with the note")).font(DroppyUI.font(11)).opacity(0.6)
+            Text(L10n.s("Drop to make a note")).font(DroppyUI.emphasisFont(.semibold))
+            Text(L10n.s("Text, a link or files: they're kept with the note")).font(DroppyUI.bodyFont()).opacity(0.6)
         }
         .foregroundStyle(DroppyUI.amber)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -194,17 +194,17 @@ struct IslandNotesView: View {
     var undoBar: some View {
         HStack(spacing: 10) {
             Image(systemName: "trash")
-                .font(DroppyUI.font(11, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(.white.opacity(0.55))
                 .accessibilityHidden(true)
             Text(store.noteRemovals.last?.label ?? L10n.s("Deleted"))
-                .font(DroppyUI.font(12, .medium))
+                .font(DroppyUI.emphasisFont(.medium))
                 .foregroundStyle(.white.opacity(0.85))
             Text("\u{00B7}").foregroundStyle(.white.opacity(0.3))
             Button(action: undo) {
                 HStack(spacing: 5) {
-                    Text(L10n.s("Undo")).font(DroppyUI.font(12, .semibold))
-                    Text("\u{2318}Z").font(.system(size: 10.5, weight: .medium).monospaced()).opacity(0.6)
+                    Text(L10n.s("Undo")).font(DroppyUI.emphasisFont(.semibold))
+                    Text("\u{2318}Z").font(DroppyUI.bodyFont(.medium).monospaced()).opacity(0.6)
                 }
                 .foregroundStyle(DroppyUI.amber)
             }
@@ -244,7 +244,7 @@ struct IslandNotesView: View {
                                 Text(tagFilter.map { tag in
                                     query.isEmpty ? L10n.f("No notes tagged #%@", tag) : L10n.f("No notes tagged #%@ match", tag)
                                 } ?? L10n.f("No notes match \u{201C}%@\u{201D}", query))
-                                    .font(DroppyUI.font(12))
+                                    .font(DroppyUI.emphasisFont())
                                     .foregroundStyle(.white.opacity(0.45))
                                     .frame(maxWidth: .infinity)
                                     .padding(.top, DroppyUI.Space.xxl)

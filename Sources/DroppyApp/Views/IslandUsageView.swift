@@ -67,7 +67,7 @@ struct IslandUsageView: View {
             return (L10n.f("%lld accounts", snap.accounts.count), DroppyUI.textSecondary)
         }
         if cliProxy.hasKey && cliProxy.isLoading {
-            return (L10n.s("Syncing"), Color(hex: "#64D2FF"))
+            return (L10n.s("Syncing"), DroppyUI.activity)
         }
         return (report.tokens.isEmpty ? L10n.s("Local") : UsageFormatting.compact(report.tokens.total), DroppyUI.textTertiary)
     }
@@ -137,10 +137,10 @@ struct IslandUsageView: View {
                 AgentToolTile(tool: "claude", size: 26)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.s("Connect CLIProxyAPI"))
-                        .font(DroppyUI.font(12.5, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(DroppyUI.text)
                     Text(L10n.s("See remaining quotas for all your accounts here."))
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                 }
                 Spacer(minLength: DroppyUI.Space.s)
@@ -149,7 +149,7 @@ struct IslandUsageView: View {
                     NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.usage)
                 }
                 .buttonStyle(.plain)
-                .font(DroppyUI.font(11, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(Color(hex: "#0D0D10"))
                 .padding(.horizontal, DroppyUI.Space.m)
                 .frame(height: 24)
@@ -164,7 +164,7 @@ struct IslandUsageView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(DroppyUI.amber)
                     Text(error)
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(2)
                 }
@@ -178,7 +178,7 @@ struct IslandUsageView: View {
                 let ordered = Self.sortedAccounts(snap.accounts)
                 if ordered.isEmpty {
                     Text(L10n.s("Connected to CLIProxyAPI, but no accounts are configured there yet."))
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                         .padding(DroppyUI.Space.m)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -192,7 +192,7 @@ struct IslandUsageView: View {
                 HStack(spacing: DroppyUI.Space.s) {
                     ProgressView().controlSize(.small)
                     Text(L10n.s("Reading account limits from CLIProxyAPI…"))
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                 }
                 .padding(DroppyUI.Space.m)
@@ -212,13 +212,13 @@ struct IslandUsageView: View {
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(account.displayName)
-                        .font(DroppyUI.font(12, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                         .truncationMode(.middle)
 
                     Text(metaSubtitle(for: account))
-                        .font(DroppyUI.font(10.5))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(subtitleColor(for: account))
                         .lineLimit(1)
                 }
@@ -234,7 +234,7 @@ struct IslandUsageView: View {
                         .font(DroppyUI.number(11, .semibold))
                         .foregroundStyle(DroppyUI.textTertiary)
                     Text(account.quotaUnavailableMessage)
-                        .font(DroppyUI.font(10.5))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textTertiary)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -259,7 +259,7 @@ struct IslandUsageView: View {
 
         return HStack(spacing: 8) {
             Text(shortWindowTitle(win.label))
-                .font(DroppyUI.font(10.5, .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .foregroundStyle(DroppyUI.textSecondary)
                 .frame(width: 58, alignment: .leading)
                 .lineLimit(1)
@@ -326,7 +326,7 @@ struct IslandUsageView: View {
                         window = option
                     } label: {
                         Text(shortWindowLabel(option))
-                            .font(DroppyUI.font(9.5, window == option ? .semibold : .regular))
+                            .font(DroppyUI.captionFont(window == option ? .semibold : .regular))
                             .foregroundStyle(window == option ? DroppyUI.text : DroppyUI.textTertiary)
                             .padding(.horizontal, 6)
                             .frame(height: 18)
@@ -356,7 +356,7 @@ struct IslandUsageView: View {
         case .disabled:
             CapsText(L10n.s("Off"), tint: DroppyUI.textTertiary, size: 9)
         case .unavailable:
-            CapsText(L10n.s("Error"), tint: DroppyUI.test, size: 9)
+            CapsText(L10n.s("Error"), tint: DroppyUI.danger, size: 9)
         }
     }
 
@@ -372,7 +372,7 @@ struct IslandUsageView: View {
     }
 
     private func subtitleColor(for account: CLIProxyAccountLimit) -> Color {
-        if case .unavailable = account.status { return DroppyUI.test.opacity(0.9) }
+        if case .unavailable = account.status { return DroppyUI.danger.opacity(0.9) }
         return DroppyUI.textSecondary
     }
 
@@ -401,7 +401,7 @@ struct IslandUsageView: View {
     }
 
     private func surfaceTint(for account: CLIProxyAccountLimit, lowestFraction: Double?) -> Color {
-        if case .unavailable = account.status { return DroppyUI.test }
+        if case .unavailable = account.status { return DroppyUI.danger }
         if case .coolingDown = account.status { return DroppyUI.amber }
         if let lowestFraction, lowestFraction <= 0.20 { return DroppyUI.amber }
         return Color.white
@@ -410,7 +410,7 @@ struct IslandUsageView: View {
     private func quotaBarColor(remainingFraction: Double) -> Color {
         if remainingFraction >= 0.50 { return DroppyUI.mint }
         if remainingFraction >= 0.20 { return DroppyUI.amber }
-        return DroppyUI.test
+        return DroppyUI.danger
     }
 
     private func shortWindowLabel(_ w: UsageWindow) -> String {

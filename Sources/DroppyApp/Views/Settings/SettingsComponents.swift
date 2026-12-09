@@ -49,7 +49,7 @@ struct SPinnedPage<Banner: View, Content: View>: View {
                     VStack(spacing: 9) {
                         banner()
                         Text(caption)
-                            .font(DroppyUI.font(12, .medium))
+                            .font(DroppyUI.emphasisFont(.medium))
                             .foregroundStyle(SettingsMetrics.secondary)
                     }
                     .padding(.bottom, DroppyUI.Space.sm)
@@ -78,7 +78,7 @@ struct SHero: View {
                 Text(subtitle)
                 if let help { SInfo(help: help) }
             }
-            .font(DroppyUI.font(13))
+            .font(DroppyUI.emphasisFont())
             .foregroundStyle(SettingsMetrics.secondary)
             .padding(.top, 5)
         }
@@ -99,10 +99,10 @@ struct SSection<Content: View>: View {
         VStack(alignment: .leading, spacing: 11) {
             if let title {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(DroppyUI.font(13, .bold))
+                    Text(title).font(DroppyUI.emphasisFont(.bold))
                     if let subtitle {
                         Text(subtitle)
-                            .font(DroppyUI.font(13))
+                            .font(DroppyUI.emphasisFont())
                             .foregroundStyle(SettingsMetrics.secondary)
                     }
                 }
@@ -137,14 +137,14 @@ struct SComingLaterNotice: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "clock.arrow.circlepath")
-                .font(DroppyUI.font(15))
-                .foregroundStyle(Color(hex: "#F0B249"))
+                .font(DroppyUI.titleFont())
+                .foregroundStyle(DroppyUI.caution)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 3) {
                 Text(L10n.s(notice.title))
-                    .font(DroppyUI.font(13, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                 Text(L10n.s(notice.detail))
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(SettingsMetrics.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -171,18 +171,18 @@ struct SettingsEmptyResults: View {
                 .font(DroppyUI.font(18, .medium))
                 .foregroundStyle(SettingsMetrics.tertiary)
             Text(title)
-                .font(DroppyUI.font(13, .semibold))
+                .font(DroppyUI.emphasisFont(.semibold))
             Text(subtitle)
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(SettingsMetrics.secondary)
                 .multilineTextAlignment(.center)
             Button(actionTitle, action: action)
                 .buttonStyle(.plain)
-                .font(DroppyUI.font(11, .semibold))
-                .foregroundStyle(Color(hex: "#5B8DF6"))
+                .font(DroppyUI.bodyFont(.semibold))
+                .foregroundStyle(DroppyUI.info)
                 .padding(.horizontal, DroppyUI.Space.ml)
                 .frame(height: 24)
-                .background(Color(hex: "#5B8DF6").opacity(0.14), in: Capsule())
+                .background(DroppyUI.info.opacity(0.14), in: Capsule())
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 28)
@@ -198,7 +198,7 @@ struct SInfo: View {
 
     var body: some View {
         Image(systemName: "info.circle.fill")
-            .font(DroppyUI.font(11))
+            .font(DroppyUI.bodyFont())
             .foregroundStyle(SettingsMetrics.tertiary)
             .help(help)
             .accessibilityLabel(L10n.s("More information"))
@@ -229,17 +229,17 @@ struct SRow<Trailing: View>: View {
                     HStack(spacing: 7) {
                         if let symbol {
                             Image(systemName: symbol)
-                                .font(DroppyUI.font(12))
+                                .font(DroppyUI.emphasisFont())
                                 .foregroundStyle(SettingsMetrics.secondary)
                                 .frame(width: 15)
                         }
                         if let tile { tile }
-                        Text(title).font(DroppyUI.font(13))
+                        Text(title).font(DroppyUI.emphasisFont())
                         if let help { SInfo(help: help) }
                     }
                     if let subtitle {
                         Text(subtitle)
-                            .font(DroppyUI.font(11))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(SettingsMetrics.secondary)
                     }
                 }
@@ -298,7 +298,7 @@ struct SCheck: View {
     var body: some View {
         Toggle(title, isOn: $isOn)
             .toggleStyle(.checkbox)
-            .font(DroppyUI.font(13))
+            .font(DroppyUI.emphasisFont())
     }
 }
 
@@ -322,12 +322,12 @@ struct SMenu: View {
             HStack(spacing: 8) {
                 HStack(spacing: 4) {
                     if let symbol = symbols[selection] {
-                        Image(systemName: symbol).font(DroppyUI.font(11))
+                        Image(systemName: symbol).font(DroppyUI.bodyFont())
                     }
-                    Text(L10n.s(selection)).font(DroppyUI.font(13))
+                    Text(L10n.s(selection)).font(DroppyUI.emphasisFont())
                 }
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(DroppyUI.font(8, .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(.white.opacity(0.85))
                     .frame(width: 18, height: 18)
                     .background(SettingsMetrics.chip, in: Circle())
@@ -361,7 +361,7 @@ struct SFlatButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(DroppyUI.font(13, prominent ? .semibold : .regular))
+            .font(DroppyUI.emphasisFont(prominent ? .semibold : .regular))
             .foregroundStyle(.white)
             .padding(.horizontal, prominent ? 14 : 12)
             .frame(height: prominent ? 26 : 25)
@@ -401,7 +401,7 @@ struct SSetUp: View {
             HStack(spacing: 7) {
                 Text(label)
                 if chevron {
-                    Image(systemName: "chevron.right").font(DroppyUI.font(9, .bold))
+                    Image(systemName: "chevron.right").font(DroppyUI.captionFont(.bold))
                 }
             }
         }
@@ -603,14 +603,14 @@ struct SSliderRow: View {
 
                 if chip {
                     Text(value(current))
-                        .font(DroppyUI.font(13))
+                        .font(DroppyUI.emphasisFont())
                         .fixedSize()
                         .padding(.horizontal, DroppyUI.Space.m)
                         .frame(height: 26)
                         .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 } else {
                     Text(value(current))
-                        .font(DroppyUI.font(13))
+                        .font(DroppyUI.emphasisFont())
                         .fixedSize()
                         .foregroundStyle(SettingsMetrics.secondary)
                 }
@@ -639,7 +639,7 @@ struct SSpeedRow: View {
                         speed = index
                     } label: {
                         Image(systemName: symbols[index])
-                            .font(DroppyUI.font(12))
+                            .font(DroppyUI.emphasisFont())
                             .frame(width: 30, height: 22)
                             .foregroundStyle(.white)
                             .background(speed == index ? Color(hex: "#0A6CE8") : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
@@ -679,12 +679,12 @@ struct SLinkRow: View {
                 HStack(spacing: 12) {
                     if let iconRoute { SettingsTile(route: iconRoute, size: 28) }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(title).font(DroppyUI.font(13, iconRoute == nil ? .regular : .medium))
-                        Text(subtitle).font(DroppyUI.font(11)).foregroundStyle(SettingsMetrics.secondary)
+                        Text(title).font(DroppyUI.emphasisFont(iconRoute == nil ? .regular : .medium))
+                        Text(subtitle).font(DroppyUI.bodyFont()).foregroundStyle(SettingsMetrics.secondary)
                     }
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(DroppyUI.font(10, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(SettingsMetrics.tertiary)
                         .padding(.trailing, DroppyUI.Space.xxs)
                 }
@@ -725,7 +725,7 @@ struct SThumbRow: View {
             SRowSeparator()
             HStack(alignment: .top) {
                 HStack(spacing: 7) {
-                    Text(title).font(DroppyUI.font(13))
+                    Text(title).font(DroppyUI.emphasisFont())
                     if let help { SInfo(help: help) }
                 }
                 .padding(.top, DroppyUI.Space.m)
@@ -743,7 +743,7 @@ struct SThumbRow: View {
                                             .strokeBorder(selection == choice.id ? Color(hex: "#0A84FF") : .clear, lineWidth: 2.5)
                                     }
                                 Text(L10n.s(choice.id))
-                                    .font(DroppyUI.font(11, selection == choice.id ? .semibold : .regular))
+                                    .font(DroppyUI.bodyFont(selection == choice.id ? .semibold : .regular))
                                     .foregroundStyle(selection == choice.id ? .white : SettingsMetrics.secondary)
                             }
                         }
@@ -769,7 +769,7 @@ struct SBlockRow<Content: View>: View {
             SRowSeparator()
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 7) {
-                    Text(title).font(DroppyUI.font(13))
+                    Text(title).font(DroppyUI.emphasisFont())
                     if let help { SInfo(help: help) }
                 }
                 content()
@@ -787,7 +787,7 @@ struct SToast: View {
 
     var body: some View {
         Text(text)
-            .font(DroppyUI.font(12, .medium))
+            .font(DroppyUI.emphasisFont(.medium))
             .padding(.horizontal, DroppyUI.Space.l)
             .frame(height: 30)
             // Reduce Transparency: a solid chip instead of the frosted material.

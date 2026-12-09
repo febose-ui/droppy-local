@@ -104,7 +104,7 @@ struct ShareSheet: View {
             actions
             if let statusText {
                 Text(statusText)
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -121,7 +121,7 @@ struct ShareSheet: View {
                     .font(DroppyUI.display(DroppyUI.TextSize.title))
                     .foregroundStyle(DroppyUI.text)
                 Text(L10n.s("One zip, copied, then send it your way."))
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
             }
             Spacer()
@@ -143,12 +143,12 @@ struct ShareSheet: View {
                 .frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
-                    .font(DroppyUI.font(12, .medium))
+                    .font(DroppyUI.emphasisFont(.medium))
                     .foregroundStyle(DroppyUI.text)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Text(item.isDirectory ? L10n.s("Folder") : L10n.s("File"))
-                    .font(DroppyUI.font(DroppyUI.TextSize.caption))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(DroppyUI.textTertiary)
             }
             Spacer()
@@ -163,7 +163,7 @@ struct ShareSheet: View {
     private var totalRow: some View {
         HStack {
             Text(L10n.f(items.count == 1 ? "%lld item" : "%lld items", items.count))
-                .font(DroppyUI.font(11, .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .foregroundStyle(DroppyUI.textSecondary)
             Spacer()
             Text(ShareSize.formatted(totalSize))
@@ -179,7 +179,7 @@ struct ShareSheet: View {
                     Image(systemName: "doc.zipper")
                     Text(items.count > 1 ? L10n.f("Zip %lld items and copy", items.count) : L10n.s("Zip and copy"))
                 }
-                .font(DroppyUI.font(12, .semibold))
+                .font(DroppyUI.emphasisFont(.semibold))
                 .frame(maxWidth: .infinity)
                 .frame(height: 30)
             }
@@ -197,7 +197,7 @@ struct ShareSheet: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {
                         Text(HostedShare.label)
-                            .font(DroppyUI.font(12, .medium))
+                            .font(DroppyUI.emphasisFont(.medium))
                             .foregroundStyle(DroppyUI.text)
                         Spacer()
                         Image(systemName: "clock.arrow.circlepath")
@@ -205,7 +205,7 @@ struct ShareSheet: View {
                             .foregroundStyle(DroppyUI.textTertiary)
                     }
                     Text(HostedShare.reason)
-                        .font(DroppyUI.font(DroppyUI.TextSize.caption))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }

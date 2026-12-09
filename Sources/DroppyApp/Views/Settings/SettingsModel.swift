@@ -59,7 +59,7 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
 
     var tint: [Color] {
         switch self {
-        case .account: [Color(hex: "#34D399"), Color(hex: "#0F766E")]
+        case .account: [DroppyUI.success, Color(hex: "#0F766E")]
         case .usage: [Color(hex: "#38BDF8"), Color(hex: "#2563EB")]
         case .general: [Color(hex: "#8E8E93"), Color(hex: "#5E5E63")]
         case .store: [Color(hex: "#5B5BF0"), Color(hex: "#7C3AED")]
@@ -67,13 +67,13 @@ enum SettingsRoute: String, CaseIterable, Identifiable, Hashable {
         case .basket: [Color(hex: "#FFB020"), Color(hex: "#F97316")]
         case .clipboard: [Color(hex: "#5EEAD4"), Color(hex: "#22A6C7")]
         case .lockScreen: [Color(hex: "#8E8E93"), Color(hex: "#55555A")]
-        case .shortcuts: [Color(hex: "#5B8DF6"), Color(hex: "#3F5FE0")]
+        case .shortcuts: [DroppyUI.info, Color(hex: "#3F5FE0")]
         case .liveActivities: [Color(hex: "#C026D3"), Color(hex: "#7C3AED")]
         case .about: [Color(hex: "#4ADE80"), Color(hex: "#16A34A")]
         case .audioControl: [Color(hex: "#FB923C"), Color(hex: "#C2410C")]
         case .dropletsParity: [Color(hex: "#38BDF8"), Color(hex: "#0369A1")]
         case .integrations: [Color(hex: "#A78BFA"), Color(hex: "#6D28D9")]
-        case .converter: [Color(hex: "#34D399"), Color(hex: "#0F766E")]
+        case .converter: [DroppyUI.success, Color(hex: "#0F766E")]
         case .appearance: [Color(hex: "#F472B6"), Color(hex: "#DB2777")]
         case .permissions: [Color(hex: "#4ADE80"), Color(hex: "#16A34A")]
         }

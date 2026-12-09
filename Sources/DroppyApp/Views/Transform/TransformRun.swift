@@ -62,7 +62,7 @@ final class TransformRun: ObservableObject {
                 await gate.flush()
                 self?.phase = .done(result)
                 LiveActivityCenter.shared.announce(
-                    L10n.s("Transform finished"), symbol: "wand.and.stars", tint: "#34D399"
+                    L10n.s("Transform finished"), symbol: "wand.and.stars", tint: DroppyUI.successHex
                 )
             } catch {
                 await gate.flush()
