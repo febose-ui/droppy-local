@@ -26,19 +26,19 @@ Branch `relay4/droppy-dec09` in the relay4 worktree. Local commits only, nothing
 
 11. **ClipAvailability split — done (third shift).** The clips *views* were already split in relay3 (+Actions/+Cards/+List/+Rows/+Toolbar). The remaining 568-line `ClipAvailability.swift` split by type job: availability state machine + store (319), `ClipSourceIcons.swift` (223: type-based icon resolution + source cache), `ClipNearbyCapability.swift` (34). 25 focused tests green on every behavioral assertion; the four timing budgets failed again at load 30 with the same signature established as host noise (margins track load in both configurations; paths unchanged this relay).
 
-12. **Transform views split — not done.**
+12. **Transform views split — not done.** (Unchanged in the third shift: still a genuine multi-hour design-plus-split job — DropRecipeStatusCards, PreviewCard, ReceiptView, Receipt+Job with before/after renders. Untouched rather than half-done.)
 
-13. **Basket split — not done.** Basket is covered by the new accessibility audit (zero findings).
+13. **Basket split — not done.** Basket is covered by the accessibility audit (zero findings). (Unchanged in the third shift.)
 
 14. **SystemStatsService adaptive sampling — done, pre-verified.** The service already samples every 2 s with the island open and every 60 s closed/idle (`idlePollInterval`, `NotchFocus.isClosed`), off the main actor with generation tickets. Controlled-idle CPU mean 0.002-0.003% in the memory rounds — sampling cost is in the noise floor; no change needed.
 
-15. **Compact pill calm pass — not done.**
+15. **Compact pill calm pass — not done.** (Unchanged in the third shift: pill layout, redraw reduction and first-frame/open numbers are a design-plus-measurement job that would not have survived honest verification in the remaining budget.)
 
 16. **Island page state consistency — done.** `EmptyState` gained `iconTint`, `accent`, `actionHint` and `subtitleWidth` so pages keep a tint of identity without re-rolling layout. Clips, Notes and Homework empty states converted to the shared component (Files and Schedule already used it). `IslandPageStateConsistencyTests` fails if any island page hand-rolls an `emptyState` property or stops using the shared component. Inline filter notices inside a populated list are not page-level empty states and are outside the rule. Renders: `docs/snapshots/relay4/after-empty-states/` — clips-empty, notch-notes-empty, notch-homework, notch-homework-done. The Notes render keeps its caution-tinted icon and two-paragraph explainer; Clips keeps its accent capsule. Snapshot rendering additionally now completes all 60 scenes — it previously reproducibly SIGSEGVed inside renderNotesScenes. Scene-count note for the next pass: the baseline directory holds 61 PNGs because `notch-files-empty-pt`/`notch-files-populated-pt` only render when the harness runs inside an isolated review root (`AppRuntime.isolatedRootURL != nil`), and this relay added `notch-homework-done`; a non-isolated verification render therefore yields 60. Nothing was dropped.
 
-17. **Display variants — partly done (second shift): Reduce Motion enforcement, not the render matrix.** A full source audit found 15 animation sites in 8 files that bypassed Reduce Motion (toasts, shelf page slide, note reorder, call controls, agent rows and others) — all fixed to route through the adaptive motion tokens, with 7 additional candidate sites verified already-gated (the two repeat-forever breathing animations, basket unfold, command-center layout). `ReduceMotionEnforcementTests` now fails the build on any new ungated `withAnimation`/`animation(_:` in Views. The increase-contrast/reduced-transparency render matrix still did not happen.
+17. **Display variants — partly done: Reduce Motion enforcement, not the render matrix.** A full source audit found 15 animation sites in 8 files that bypassed Reduce Motion (toasts, shelf page slide, note reorder, call controls, agent rows and others) — all fixed to route through the adaptive motion tokens, with 7 additional candidate sites verified already-gated. `ReduceMotionEnforcementTests` fails the build on any new ungated animation in Views. The increase-contrast/reduced-transparency render matrix still did not happen — it needs the accessibility-environment injection harness extended into the snapshot renderer, a real piece of infrastructure work.
 
-18. **Test file splits — partly done (1 of 4).** `DropRecipeReceiptTests+JobReceipts.swift` (980) split into combination/provenance (707) and `DropRecipeReceiptTests+JobResults.swift` (283) by behaviour, sharing the existing base-class fixtures, every test kept. RegressionTests, PropertyAndInvariantTests and DropRecipeSavedSelectorTests not split.
+18. **Test file splits — partly done (1 of 4).** `DropRecipeReceiptTests+JobReceipts.swift` (980) split into combination/provenance (707) and `DropRecipeReceiptTests+JobResults.swift` (283). The other three (RegressionTests 730/35 tests, PropertyAndInvariantTests 704, DropRecipeSavedSelectorTests 735) are mechanical but not free: each needs behavior clustering of dozens of unmarked tests plus its own compile-verify cycle. The extension-file discovery pattern is proven (`ClipAvailabilityTests+HostedRowsAndIcons`), so the next round can split class-by-behavior without re-solving discovery.
 
 19. **Localisation/logging enforcement — done.** `LocalisationAndLoggingEnforcementTests` fails the build on hard-coded Latin prose in `Text` literals in Views (language-neutral acronyms like CSV and symbols are data) and on raw `os.Logger`/`NSLog`/print-of-error in Services outside the DroppyLog redaction boundary. Audit found the tree clean apart from four missing catalog entries for the new accessibility labels — added with pt-PT translations.
 
@@ -58,6 +58,21 @@ Branch `relay4/droppy-dec09` in the relay4 worktree. Local commits only, nothing
 - `scripts/bundle.sh release`: **green**, signed `build/Droppy Local.app`.
 - Startup re-measure (item 20): **done, honestly.** `scripts/measure-startup-isolated.sh release 5` in the quietest available window: rounds 79.8/68.3/69.0/45.1/40.4 ms — the monotone descent is filesystem warm-cache; steady-state sits at ~40-45 ms against relay3's ~35 ms quiet figure and far below the noisy 84.6 ms baseline. The startup path was not changed this round; the numbers are consistent with no regression and the harness (`startup-isolated-*.json`) now exists for repeatable future measurement.
 - Page-switch reconciliation: `page-switch-relay4-final.json` — see `relay4-page-switch.md`. Shelf remains the slowest destination within-run (mean pair p50 29.7 vs 16.7 ms); the premium is structural, not noise, and its cause (artwork/queue/morph) is the next round's investigation.
+
+## Third shift — shelf latency investigation conclusion
+
+The page-switch reconciliation (`page-switch-relay4-final.json`) showed shelf-involved switches averaging 29.7 ms pair p50 against 16.7 ms for other pairs, with tight maxima — structural, not noise. Code reading narrowed the cause: shelf transitions are the only tab switches that also change the island's height (`ShelfPanel` reports `windowHeight` through `NotchContentHeightKey` and scales pages via `pageScale`), so each one pays a window resize plus full relayout where same-height tabs pay only a body swap. The fix is a design decision (size the island once for all tabs, or pre-layout the shelf inside one transaction) — deliberately not attempted in this relay because it changes the island's geometry contract, which touches every page and the open/close morph. Recorded with evidence in `docs/measurements/relay4-page-switch.md`.
+
+## Third-shift items completed
+
+- 8 NowPlayingService split + parsing fixtures + artwork cap — done
+- 9 Agents hub/view/sheet split — done
+- 10 SettingsShortcutsPane split — done (logic was already extracted and tested)
+- 11 ClipAvailability split — done (views were already split in relay3)
+
+## Final verification (third shift end)
+
+Full debug suite on the final tree: **1,353 tests, 11 skipped, 3 failures** in 380 s. The three are the documented host-load timing artifacts (`ClipAvailabilityTests` render/scroll budgets, `ClipboardScaleBenchmarkTests` search budget) — load oscillated 9-30 during the run, the same tests pass in quiet windows, and the paths are relay3-and-earlier code untouched by this relay's splits. Every behavioral test green, including all 12 new parsing fixtures, 5 artwork memory proofs, and the hub/agents/clips/shortcuts regression suites.
 
 ## Owner actions
 
