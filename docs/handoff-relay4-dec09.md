@@ -102,6 +102,10 @@ The first and last are two of the three documented load artifacts from every pri
 
 **Closure evidence:** all four failing tests were rerun focused on the exact same tree minutes later at load ~15 — **4/4 passed in 1.8 s total** (the card-preview test whose three operations measured 322/702/301 ms inside the suite completed in 0.626 s end-to-end). Same binary, same tree, same tests: pass when contention drops, fail 2–3× over budget at load 40–58. Environmental, closed. These budget tests need a quiet-machine gate to mean anything.
 
+## Fifth shift final — notes surface contrast conversion
+
+The documented follow-up (raw `.white.opacity` text bypassing the contrast-adaptive tokens) is now partly done with a reusable mechanism: `DroppyUI.whiteForeground(_:)` / `.whitePlaceholder(_:)` in `DroppyDesign.swift` — exact-baseline-preserving helpers that lift low-opacity white text toward opaque only when Increased Contrast is on (`min(1, base + 0.55)` for text and affordances, `+ 0.35` for placeholders so they still read as placeholders). 27 sites converted across the notes surface (`NoteRow`, `NoteEditorCard`, `IslandNotesView`, `+Composer`) plus the compact pill's three 0.7-opacity secondary texts. Proof: the composer placeholder band (y 188–217) responds in every notes scene of the increase-contrast matrix pass, and the expanded-editor scene responds exactly in the converted metadata rows; all three enforcement suites green; baseline rendering unchanged by construction. **Remaining for a future pass:** the same treatment in `FloatingPlayerPanel`, `ShelfMusicPage`, `BasketView`, `AgentLaunchSheet`, `ScreenshotHUDView`, `NowPlayingLockWindow`, `NoteHandoffChooser` and the decorative-adjacent cases — each needs the same per-site judgment (text vs scrim vs lighting gradient), which is why it is batch work, not a sweep.
+
 ## Owner actions
 
 - None required. The installed /Applications/Droppy Local.app was never touched.
