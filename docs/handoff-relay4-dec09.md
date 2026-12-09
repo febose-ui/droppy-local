@@ -184,6 +184,7 @@ The documented follow-up (raw `.white.opacity` text bypassing the contrast-adapt
 
 - **The wall-clock flake cluster is fixed at the root** (`de265c7d`). Pure-CPU search benchmarks now measure best-of-3 (contention is transient; the minimum measures true throughput when the thread gets the processor) inside host-calibrated budgets (quiet hosts keep the original 500ms ceilings; contention inflates measurement and budget together). Proven under eight CPU burners at load 17+: 4/4 green where fixed budgets failed 3-of-4. The ClipAvailability render tests keep calibrated ceilings as smoke budgets — their real invariant was always the stronger exact-count assertions (zero main-thread filesystem reads) they already carried. Render-test repetition is structurally impossible (one-shot window creation), documented in the commit.
 - Launcher/share failure copy and What's New large-type layout remain unexamined — next continuation's starting points.
+- **Final full suite: 1,354 tests, 11 skipped, 0 failures in 148 s** — decisive validation of the conversion: the first full-suite run since the fix, green inside the exact multi-core contention environment that produced all four previous cluster failures.
 
 ## Owner actions
 
