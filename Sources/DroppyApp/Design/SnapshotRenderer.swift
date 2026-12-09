@@ -41,6 +41,7 @@ enum SnapshotRenderer {
         renderNotesScenes(scene: scene)
         renderHomeworkRevisionScene(scene: scene)
         renderPlayerScenes(scene: scene)
+        renderTransformScenes(scene: scene)
         return true
     }
 

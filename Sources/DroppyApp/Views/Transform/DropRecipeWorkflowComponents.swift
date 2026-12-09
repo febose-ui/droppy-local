@@ -11,6 +11,8 @@ enum DropRecipeWorkflowUI {
     static let card = Color(nsColor: .controlBackgroundColor)
     static let cardStroke = Color.primary.opacity(0.09)
     static let quietFill = Color.primary.opacity(0.035)
+    static let cardRadius: CGFloat = 12
+    static let controlRadius: CGFloat = 8
 }
 
 struct DropRecipeWorkflowCard<Content: View>: View {
@@ -18,9 +20,9 @@ struct DropRecipeWorkflowCard<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) { content() }
-            .background(DropRecipeWorkflowUI.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(DropRecipeWorkflowUI.card, in: RoundedRectangle(cornerRadius: DropRecipeWorkflowUI.cardRadius, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: DropRecipeWorkflowUI.cardRadius, style: .continuous)
                     .strokeBorder(DropRecipeWorkflowUI.cardStroke, lineWidth: 1)
             )
     }
