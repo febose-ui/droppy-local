@@ -123,6 +123,7 @@ struct AgentListRow: View {
     let now: Date
     var actions: [AgentRowAction] = []
     let open: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
 
     var body: some View {
@@ -150,7 +151,7 @@ struct AgentListRow: View {
         }
         .buttonStyle(DroppyPressStyle())
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.15), value: hovering)
+        .animation(DroppyUI.Motion.adaptive(.easeOut(duration: 0.15), reduceMotion: reduceMotion), value: hovering)
         .contextMenu {
             Button(L10n.s("Open session"), action: open)
             ForEach(actions) { item in Button(item.title, action: item.action) }

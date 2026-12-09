@@ -193,9 +193,11 @@ struct ShelfPanel: View {
                 } else {
                     currentPage
                         .id(activeNav ?? activePage.rawValue)
+                        // Under Reduce Motion the page crossfades in place;
+                        // a full-width slide is exactly the motion the setting exists for.
                         .transition(.asymmetric(
-                            insertion: .move(edge: swipeInsertion).combined(with: .opacity),
-                            removal: .move(edge: swipeRemoval).combined(with: .opacity)
+                            insertion: reduceMotion ? .opacity : .move(edge: swipeInsertion).combined(with: .opacity),
+                            removal: reduceMotion ? .opacity : .move(edge: swipeRemoval).combined(with: .opacity)
                         ).animation(.easeOut(duration: 0.2)))
                 }
             }
@@ -385,7 +387,7 @@ struct ShelfPanel: View {
         if activeNav == NotchHUDView.Tab.notes.rawValue, let store {
             NoteCapture.load(providers) { draft in
                 guard let draft else { return }
-                withAnimation(.easeOut(duration: 0.15)) { _ = store.addNote(draft) }
+                withAnimation(DroppyUI.Motion.adaptive(.easeOut(duration: 0.15), reduceMotion: reduceMotion)) { _ = store.addNote(draft) }
             }
             onInteraction()
             return true

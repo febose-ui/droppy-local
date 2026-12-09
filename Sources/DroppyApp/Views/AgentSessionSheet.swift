@@ -23,6 +23,7 @@ struct AgentSessionSheet: View {
     var onSteer: ((String) -> Void)?
     var onEditingChanged: (Bool) -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirming: String?
     /// Stop asks once: the first click arms it for a few seconds.
     @State private var stopArmed = false
@@ -78,7 +79,7 @@ struct AgentSessionSheet: View {
                 // An Undo question opening low in the list scrolls into view.
                 .onChange(of: confirming, initial: true) { _, id in
                     guard let id else { return }
-                    withAnimation(.snappy(duration: 0.25)) { proxy.scrollTo(id, anchor: .bottom) }
+                    withAnimation(DroppyUI.Motion.adaptive(.snappy(duration: 0.25), reduceMotion: reduceMotion)) { proxy.scrollTo(id, anchor: .bottom) }
                 }
             }
             .bottomScrollFade(14)
@@ -120,7 +121,7 @@ struct AgentSessionSheet: View {
                 }
                 .font(DroppyUI.bodyFont(.medium))
                 .lineLimit(1)
-                .animation(.easeInOut(duration: 0.25), value: status)
+                .animation(DroppyUI.Motion.adaptive(.easeInOut(duration: 0.25), reduceMotion: reduceMotion), value: status)
             }
             Spacer(minLength: DroppyUI.Space.s)
             Button(action: onClose) {
@@ -208,7 +209,7 @@ struct AgentSessionSheet: View {
                                 .font(DroppyUI.captionFont(.semibold))
                                 .foregroundStyle(DroppyUI.textTertiary)
                         } else if confirming != checkpoint.id {
-                            Button(L10n.s("Undo to here")) { withAnimation(.snappy(duration: 0.15)) { confirming = checkpoint.id } }
+                            Button(L10n.s("Undo to here")) { withAnimation(DroppyUI.Motion.adaptive(.snappy(duration: 0.15), reduceMotion: reduceMotion)) { confirming = checkpoint.id } }
                                 .buttonStyle(.plain)
                                 .font(DroppyUI.bodyFont(.semibold))
                                 .foregroundStyle(DroppyUI.amber)
@@ -343,14 +344,14 @@ struct AgentSessionSheet: View {
                         stopArmed = false
                         onStop()
                     } else {
-                        withAnimation(.snappy(duration: 0.15)) { stopArmed = true }
+                        withAnimation(DroppyUI.Motion.adaptive(.snappy(duration: 0.15), reduceMotion: reduceMotion)) { stopArmed = true }
                     }
                 }
                 .help(L10n.s("Deny what it's waiting on, or interrupt it as Ctrl-C would"))
                 .task(id: stopArmed) {
                     guard stopArmed else { return }
                     try? await Task.sleep(for: .seconds(3))
-                    withAnimation(.snappy(duration: 0.15)) { stopArmed = false }
+                    withAnimation(DroppyUI.Motion.adaptive(.snappy(duration: 0.15), reduceMotion: reduceMotion)) { stopArmed = false }
                 }
             }
         }

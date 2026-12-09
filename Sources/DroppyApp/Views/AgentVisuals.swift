@@ -112,7 +112,7 @@ struct AgentOrb: View {
                 .scaleEffect(live && inhale ? 1.08 : 1)
         }
         .frame(width: size * 2, height: size * 2)
-        .animation(.easeInOut(duration: 0.25), value: state)
+        .animation(DroppyUI.Motion.adaptive(.easeInOut(duration: 0.25), reduceMotion: reduceMotion), value: state)
         .onAppear { if live { start() } }
         .onChange(of: live) { _, now in if now { start() } else { inhale = false } }
         .accessibilityLabel(state.label)

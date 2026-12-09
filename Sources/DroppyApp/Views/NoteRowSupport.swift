@@ -35,7 +35,7 @@ struct NoteReorderDrop: DropDelegate {
 
     func dropEntered(info: DropInfo) {
         guard let dragging, dragging != target else { return }
-        withAnimation(.snappy(duration: 0.18)) { _ = store.moveNote(dragging, to: target) }
+        withAnimation(IslandMotion.systemReduceMotion ? nil : .snappy(duration: 0.18)) { _ = store.moveNote(dragging, to: target) }
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }

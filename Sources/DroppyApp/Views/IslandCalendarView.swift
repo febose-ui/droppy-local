@@ -268,7 +268,7 @@ struct IslandDayList: View {
             ForEach(notes.prefix(3)) { note in
                 HStack(spacing: 8) {
                     Button {
-                        withAnimation(.easeOut(duration: 0.15)) { store.toggleNoteCompleted(note.id) }
+                        withAnimation(DroppyUI.Motion.adaptive(.easeOut(duration: 0.15), reduceMotion: reduceMotion)) { store.toggleNoteCompleted(note.id) }
                     } label: {
                         Image(systemName: "circle").font(DroppyUI.emphasisFont()).foregroundStyle(.white.opacity(0.4))
                     }
@@ -538,7 +538,7 @@ struct IslandDayList: View {
             Group {
                 if isDeadline {
                     Button {
-                        withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) { store.toggleHomeworkDone(event) }
+                        withAnimation(DroppyUI.Motion.adaptive(.spring(response: 0.26, dampingFraction: 0.82), reduceMotion: reduceMotion)) { store.toggleHomeworkDone(event) }
                     } label: {
                         Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
                             .font(DroppyUI.titleFont())

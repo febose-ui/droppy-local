@@ -102,7 +102,7 @@ struct ShelfMusicPage: View {
 
             if showsOutputPicker {
                 OutputPickerSheet(onClose: {
-                    withAnimation(.snappy(duration: 0.2)) { showsOutputPicker = false }
+                    withAnimation(DroppyUI.Motion.adaptive(.snappy(duration: 0.2), reduceMotion: reduceMotion)) { showsOutputPicker = false }
                 })
                 .transition(.opacity.combined(with: .scale(scale: 0.98)))
             }
@@ -113,7 +113,7 @@ struct ShelfMusicPage: View {
         }
         .onChange(of: player.upNext.count, initial: true) { _, count in
             if queue.rows != count {
-                withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { queue.rows = count }
+                withAnimation(DroppyUI.Motion.adaptive(.spring(response: 0.32, dampingFraction: 0.86), reduceMotion: reduceMotion)) { queue.rows = count }
             }
         }
     }
@@ -197,7 +197,7 @@ struct ShelfMusicPage: View {
                             .foregroundStyle(.white.opacity(0.4))
                     }
                 }
-                .animation(.easeInOut(duration: 0.25), value: line)
+                .animation(DroppyUI.Motion.adaptive(.easeInOut(duration: 0.25), reduceMotion: reduceMotion), value: line)
             }
             // A browser tab title is a best-effort read, never a verified Now
             // Playing state, and a true queue isn't always available: say so.
@@ -292,7 +292,7 @@ struct ShelfMusicPage: View {
         Button {
             let opening = !queue.isOpen
             if opening { player.refreshQueue() }
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) { queue.isOpen = opening }
+            withAnimation(DroppyUI.Motion.adaptive(.spring(response: 0.34, dampingFraction: 0.86), reduceMotion: reduceMotion)) { queue.isOpen = opening }
         } label: {
             Image(systemName: "list.bullet")
                 .font(DroppyUI.titleFont(.semibold))
@@ -323,7 +323,7 @@ struct ShelfMusicPage: View {
             }
             Divider()
             Button(L10n.s("Choose audio output")) {
-                withAnimation(.snappy(duration: 0.2)) { showsOutputPicker = true }
+                withAnimation(DroppyUI.Motion.adaptive(.snappy(duration: 0.2), reduceMotion: reduceMotion)) { showsOutputPicker = true }
             }
         } label: {
             Image(systemName: output?.symbol ?? "laptopcomputer")

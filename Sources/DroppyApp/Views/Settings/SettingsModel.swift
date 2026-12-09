@@ -169,11 +169,11 @@ final class SettingsModel: ObservableObject {
 
     func show(_ message: String) {
         toastTask?.cancel()
-        withAnimation(.easeOut(duration: 0.18)) { toast = message }
+        withAnimation(IslandMotion.systemReduceMotion ? nil : .easeOut(duration: 0.18)) { toast = message }
         toastTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 1_800_000_000)
             guard !Task.isCancelled else { return }
-            withAnimation(.easeIn(duration: 0.2)) { self?.toast = nil }
+            withAnimation(IslandMotion.systemReduceMotion ? nil : .easeIn(duration: 0.2)) { self?.toast = nil }
         }
     }
 

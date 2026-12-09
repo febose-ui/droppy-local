@@ -357,7 +357,7 @@ struct NotchHUDView: View {
         switch tab {
         case .today:
             IslandTodayView(store: store, calendar: calendar, open: { target in
-                withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
+                withAnimation(DroppyUI.Motion.adaptive(.spring(response: 0.26, dampingFraction: 0.82), reduceMotion: reduceMotion)) {
                     self.tab = target
                 }
                 island.lastInteraction = Date()
