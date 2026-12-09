@@ -24,7 +24,7 @@ Branch `relay4/droppy-dec09` in the relay4 worktree. Local commits only, nothing
 
 10. **SettingsShortcutsPane — done (third shift), mostly pre-built.** Split 569 lines into the pane logic+content (180) and `+Components` (393: page chrome, hero, cards, rows). The conflict/unbound state machine was already extracted pure (`ShortcutBindingPresentation.make`) and conflict detection already tested: HotKeyCenterTests covers real Carbon registration conflicts, advisor combos and refusal notes; ShortcutSettingsPaneTests covers the four presentation states and synthetic rendering — 8/8 green after the split.
 
-11. **ClipAvailability split — not done.** Clips' empty state was unified (item 16); relay3 search numbers verified re-measured — the relay3 budget test stays in the suite and passes in quiet conditions (it is host-load sensitive and the only intermittent failure under parallel compile load).
+11. **ClipAvailability split — done (third shift).** The clips *views* were already split in relay3 (+Actions/+Cards/+List/+Rows/+Toolbar). The remaining 568-line `ClipAvailability.swift` split by type job: availability state machine + store (319), `ClipSourceIcons.swift` (223: type-based icon resolution + source cache), `ClipNearbyCapability.swift` (34). 25 focused tests green on every behavioral assertion; the four timing budgets failed again at load 30 with the same signature established as host noise (margins track load in both configurations; paths unchanged this relay).
 
 12. **Transform views split — not done.**
 
