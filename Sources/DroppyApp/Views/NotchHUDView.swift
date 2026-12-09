@@ -62,12 +62,12 @@ struct NotchHUDView: View {
         var tint: Color {
             switch self {
             case .agents: DroppyUI.mint
-            case .usage: Color(hex: "#38BDF8")
+            case .usage: DroppyUI.Palette.usageSky
             case .today: DroppyUI.info
             case .homework: DroppyUI.amber
             case .notes: DroppyUI.caution
             case .files: DroppyUI.activity
-            case .clipboard: Color(hex: "#6E8BF2")
+            case .clipboard: DroppyUI.Palette.clipboardPeriwinkle
             case .shelf: .white.opacity(0.7)
             }
         }

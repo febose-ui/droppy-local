@@ -28,7 +28,7 @@ enum ShelfReview {
             onAudioControl: {}
         )
         .frame(width: ShelfMetrics.windowWidth, height: height)
-        .background(finish == nil ? Color(hex: "#1A1A1A") : Color.clear)
+        .background(finish == nil ? DroppyUI.Palette.recessedPanel : Color.clear)
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: ShelfMetrics.windowWidth, height: height),

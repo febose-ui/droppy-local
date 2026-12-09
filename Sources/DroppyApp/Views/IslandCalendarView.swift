@@ -368,7 +368,7 @@ struct IslandDayList: View {
             Text(label.uppercased())
                 .font(DroppyUI.captionFont(.bold))
                 .tracking(0.5)
-                .foregroundStyle(label == L10n.s("Now") ? Color(hex: 0x3B82F6) : DroppyUI.textTertiary)
+                .foregroundStyle(label == L10n.s("Now") ? DroppyUI.Palette.lessonBlue : DroppyUI.textTertiary)
                 .lineLimit(1)
                 .fixedSize()
                 .frame(minWidth: 36, alignment: .leading)
@@ -513,7 +513,7 @@ struct IslandDayList: View {
         switch category {
         case .test: DroppyUI.danger
         case .homework: DroppyUI.amber
-        case .lesson: Color(hex: 0x3B82F6)
+        case .lesson: DroppyUI.Palette.lessonBlue
         case .breaks, .event: .white.opacity(0.55)
         }
     }
@@ -576,7 +576,7 @@ struct IslandDayList: View {
             if isNext {
                 Text(event.start <= now ? L10n.s("Now") : L10n.s("Next"))
                     .font(DroppyUI.bodyFont(.semibold))
-                    .foregroundStyle(Color(hex: 0x3B82F6))
+                    .foregroundStyle(DroppyUI.Palette.lessonBlue)
             }
 
             if let link = event.link, let provider = MeetingLinks.provider(for: link) {

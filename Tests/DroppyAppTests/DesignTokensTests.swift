@@ -50,10 +50,16 @@ final class DesignTokensTests: XCTestCase {
         "Settings/SettingsArt.swift",
     ]
 
-    /// The ruler's public default arguments cannot reference app-internal
-    /// tokens in Swift, so its two `Color(hex: 0x34D399)` defaults are explicit.
-    private static let tokenColorExemptionFiles = [
+    /// Palette-like or public-interface files with a deliberate reason to keep
+    /// raw values: the ruler's public default arguments cannot reference
+    /// app-internal tokens, NotchKit owns third-party fallback brand colors,
+    /// SettingsArt is generated illustration art, and SettingsModel is the
+    /// route identity catalogue. Every ordinary view must use a token instead.
+    private static let hardcodedColorExemptionFiles = [
         "DroppyRulerSlider.swift",
+        "NotchKit.swift",
+        "Settings/SettingsArt.swift",
+        "Settings/SettingsModel.swift",
     ]
 
     func testViewsUseSemanticTypeTokensForText() throws {
@@ -85,7 +91,7 @@ final class DesignTokensTests: XCTestCase {
         ]
         var violations: [String] = []
         for (path, source) in try viewSources() {
-            if Self.tokenColorExemptionFiles.contains(where: { path.hasSuffix($0) }) { continue }
+            if Self.hardcodedColorExemptionFiles.contains(where: { path.hasSuffix($0) }) { continue }
             for (index, line) in source.components(separatedBy: .newlines).enumerated() {
                 for (hex, token) in tokenHexes {
                     let compactHex = hex.uppercased()
@@ -94,6 +100,22 @@ final class DesignTokensTests: XCTestCase {
                     guard literal, upper.contains("COLOR(HEX:") || upper.contains("TINT:") else { continue }
                     violations.append("\(path):\(index + 1) use DroppyUI.\(token) instead of \(line.trimmingCharacters(in: .whitespaces))")
                 }
+            }
+        }
+        XCTAssertTrue(violations.isEmpty, violations.joined(separator: "\n"))
+    }
+
+    func testViewsDoNotIntroduceHardcodedColorLiterals() throws {
+        let literalColor = try NSRegularExpression(
+            pattern: ##"Color\(hex:\s*(?:"#?[0-9A-Fa-f]{6}"|0x[0-9A-Fa-f]{6})\s*\)"##
+        )
+        var violations: [String] = []
+        for (path, source) in try viewSources() {
+            if Self.hardcodedColorExemptionFiles.contains(where: { path.hasSuffix($0) }) { continue }
+            for (index, line) in source.components(separatedBy: .newlines).enumerated() {
+                let range = NSRange(line.startIndex..., in: line)
+                guard literalColor.firstMatch(in: line, range: range) != nil else { continue }
+                violations.append("\(path):\(index + 1) move this colour into DroppyUI.Palette: \(line.trimmingCharacters(in: .whitespaces))")
             }
         }
         XCTAssertTrue(violations.isEmpty, violations.joined(separator: "\n"))

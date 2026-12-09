@@ -241,14 +241,14 @@ struct SyncProblemNotice: View {
 struct ClipCardsMock: View {
     var body: some View {
         HStack(spacing: 7) {
-            card(selected: true, kind: L10n.s("Screenshot"), symbol: "circle.fill", tint: Color(hex: "#60A5FA")) {
+            card(selected: true, kind: L10n.s("Screenshot"), symbol: "circle.fill", tint: DroppyUI.Palette.screenshotBlue) {
                 Image(systemName: "photo").font(DroppyUI.font(26)).foregroundStyle(.white.opacity(0.4))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             card(kind: L10n.s("Text"), symbol: "minus", tint: DroppyUI.caution) {
                 sample(L10n.s("Meeting moved to three, notes are in the shared folder."))
             }
-            card(kind: L10n.s("Work"), symbol: "circle.fill", tint: Color(hex: "#60A5FA")) {
+            card(kind: L10n.s("Work"), symbol: "circle.fill", tint: DroppyUI.Palette.screenshotBlue) {
                 sample(L10n.s("Back up the project before Friday and tag the release."))
             }
         }
@@ -280,7 +280,7 @@ struct ClipCardsMock: View {
             .padding(.bottom, DroppyUI.Space.xs)
         }
         .frame(maxWidth: .infinity)
-        .background(Color(hex: "#1A1A1A"), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(DroppyUI.Palette.recessedPanel, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(selected ? .white.opacity(0.9) : .white.opacity(0.12), lineWidth: selected ? 2 : 1)

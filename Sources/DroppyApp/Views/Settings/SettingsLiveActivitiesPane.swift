@@ -132,7 +132,7 @@ struct LiveMock: View {
                     }
                 }
             }
-            .foregroundStyle(Color(hex: "#30D158"))
+            .foregroundStyle(DroppyUI.Palette.liveGreen)
             .padding(.horizontal, DroppyUI.Space.xl)
             .frame(width: 210, height: 44)
             .background(.black, in: Capsule())

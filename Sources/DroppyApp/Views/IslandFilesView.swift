@@ -163,7 +163,7 @@ struct IslandFilesView: View {
     }
 
     private var recipeMenu: some View {
-        let accent = Color(hex: "#BF5AF2")
+        let accent = DroppyUI.Palette.filesPurple
         let hasRecipe = chosenRecipe != nil
         return Menu {
             recipeMenuItems
@@ -279,7 +279,7 @@ struct IslandFilesView: View {
                     } label: {
                         Label(L10n.s("Choose recipe"), systemImage: "wand.and.sparkles")
                             .font(DroppyUI.captionFont(.semibold))
-                            .foregroundStyle(Color(hex: "#BF5AF2"))
+                            .foregroundStyle(DroppyUI.Palette.filesPurple)
                     }
                     .menuStyle(.button)
                     .buttonStyle(.plain)

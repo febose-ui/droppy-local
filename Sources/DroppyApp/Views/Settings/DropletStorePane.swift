@@ -304,7 +304,7 @@ struct DropletStorePane: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, DroppyUI.Space.m)
                         .frame(height: 24)
-                        .background(model.storeFilter == item ? Color(hex: "#1070FD") : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .background(model.storeFilter == item ? DroppyUI.Palette.prominentBlue : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -427,7 +427,7 @@ private struct DropletRow: View {
                     } else {
                         Image(systemName: isInstalled ? "checkmark.circle.fill" : isDetail ? "info.circle" : "arrow.down.circle.fill")
                             .font(DroppyUI.bodyFont())
-                            .foregroundStyle(isInstalled ? Color(hex: "#34C759") : Color(hex: "#F08A24"))
+                            .foregroundStyle(isInstalled ? DroppyUI.Palette.positiveGreen : DroppyUI.Palette.updateOrange)
                         Text(actionLabel)
                             .font(DroppyUI.bodyFont(.medium))
                             .foregroundStyle(SettingsMetrics.secondary)
@@ -458,7 +458,7 @@ private struct DropletRow: View {
                 .font(DroppyUI.captionFont())
                 .foregroundStyle(.white)
                 .frame(width: 15, height: 15)
-                .background(Color(hex: "#4A3FD8"), in: Circle())
+                .background(DroppyUI.Palette.storeBadgeIndigo, in: Circle())
         case .community(let letter):
             Text(letter)
                 .font(DroppyUI.captionFont(.bold))

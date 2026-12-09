@@ -140,7 +140,7 @@ struct IslandClipboardView: View {
     @AppStorage("settings.clipboard.tags", store: .droppy) var showTags = true
     @AppStorage("settings.clipboard.autoFocus", store: .droppy) var autoFocus = false
 
-    static let tint = Color(hex: 0x06B6D4)
+    static let tint = DroppyUI.Palette.clipCyan
     static let inverseInk = Color(nsColor: .windowBackgroundColor)
 
     init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil, saveToNotes: ((ClipboardItem) -> Void)? = nil, availability: ClipAvailabilityStore? = nil, sourceIcons: ClipSourceIconCache? = nil, nearbyCapability: ClipNearbyCapability? = nil, layoutOverride: String? = nil, showSourceOverride: Bool? = nil, announceFeedback: (@MainActor (String, String, String) -> Void)? = nil, pickOriginal: (@MainActor (ClipboardItem) -> URL?)? = nil) {

@@ -22,3 +22,12 @@ Scope: `Sources/DroppyApp/Views` plus the token definitions in `Design/DroppyDes
   - `notch-volume-ruler*.png` about 1.5–1.7%, because ruler tick labels moved from 7.5 pt system rounded type to the 9.5 pt caption floor and are more readable.
   - Other affected island surfaces were mostly below 1.1% pixel drift plus normal clock/time fixture drift.
 - After snapshots are in `docs/snapshots/relay3/tokens/`; before snapshots are in `docs/snapshots/relay3/before/`.
+
+## Retry completion addendum — hard-fail colour gate
+
+- Audit result: the first pass had migrated text fonts and semantic duplicate colours, but the test did **not** fail on every new literal hex colour; bespoke view colours could still be added inline.
+- Completion pass: ordinary view files now use `DroppyUI.Palette` for the remaining literal colours. The migration is representation-only: every token keeps the exact hex value it replaces.
+- Explicit colour exemptions are limited to four files: `DroppyRulerSlider.swift` (public default arguments cannot reference app-internal tokens), `NotchKit.swift` (third-party fallback brand palette), `Settings/SettingsArt.swift` (generated illustration art), and `Settings/SettingsModel.swift` (route identity catalogue).
+- `DesignTokensTests.testViewsDoNotIntroduceHardcodedColorLiterals` now scans every `Color(hex:)` literal in `Sources/DroppyApp/Views` outside those exemptions.
+- Negative proof: a temporary valid comment containing `Color(hex: "#123456")` in `TagChip.swift` made the new test fail with `TagChip.swift:26 move this colour into DroppyUI.Palette`; the file was restored immediately.
+- Positive proof after restoration: `swift test --filter DesignTokensTests` — **6 tests, 0 failures**.

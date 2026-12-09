@@ -58,10 +58,10 @@ struct DropletDetailSheet: View {
 
     private var colors: [Color] {
         switch detail {
-        case .audioControl: [Color(hex: "#FB923C"), Color(hex: "#C2410C")]
-        case .thaw: [DroppyUI.caution, Color(hex: "#EA8A0B")]
-        case .dockDoor: [Color(hex: "#BFE3F5"), Color(hex: "#F5D9A8")]
-        default: [Color(hex: "#2B2B2E"), Color(hex: "#111113")]
+        case .audioControl: [DroppyUI.Palette.audioOrange, DroppyUI.Palette.audioDeepOrange]
+        case .thaw: [DroppyUI.caution, DroppyUI.Palette.thawOrange]
+        case .dockDoor: [DroppyUI.Palette.dockDoorIce, DroppyUI.Palette.dockDoorSand]
+        default: [DroppyUI.Palette.dropletTile, DroppyUI.Palette.dropletDeepTile]
         }
     }
 
@@ -164,7 +164,7 @@ private struct MarketsDetail: View {
                             if let change = quote.changePercent {
                                 Text(String(format: "%+.2f%%", change))
                                     .font(DroppyUI.bodyFont(.medium))
-                                    .foregroundStyle(change >= 0 ? Color(hex: "#34C759") : DroppyUI.danger)
+                                    .foregroundStyle(change >= 0 ? DroppyUI.Palette.positiveGreen : DroppyUI.danger)
                             }
                         }
                     }
@@ -240,7 +240,7 @@ struct AudioControlDetail: View {
                         Text(device.name).font(DroppyUI.emphasisFont()).lineLimit(1)
                         Spacer()
                         if device.id == snapshot.current {
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(hex: "#34C759"))
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(DroppyUI.Palette.positiveGreen)
                         } else {
                             Button(L10n.s("Use")) {
                                 let id = device.id

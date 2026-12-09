@@ -15,7 +15,7 @@ public struct ScreenshotHUDView: View {
             // Thumbnail
             ZStack {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color(hex: 0x1E1E22))
+                    .fill(DroppyUI.Palette.hudSurface)
                     .overlay(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
@@ -80,7 +80,7 @@ public struct ScreenshotHUDView: View {
         .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(Color(hex: 0x0E0F12).opacity(0.96))
+                .fill(DroppyUI.Palette.hudDeepSurface.opacity(0.96))
                 .overlay(
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
                         .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)

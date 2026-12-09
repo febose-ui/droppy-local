@@ -102,7 +102,7 @@ struct HandoffChooser: View {
             }
         }
         .padding(14)
-        .background(Color(hex: 0x141416), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(DroppyUI.Palette.handoffSurface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 1) }
         .shadow(color: .black.opacity(0.6), radius: 16, y: 6)
         .frame(maxHeight: .infinity, alignment: .center)

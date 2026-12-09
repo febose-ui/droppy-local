@@ -255,12 +255,12 @@ struct TrayFileTile: View {
             Text(notice.short)
         }
             .font(DroppyUI.font(TrayTileNotice.fontSize, .semibold))
-            .foregroundStyle(Color(hex: "#FF453A"))
+            .foregroundStyle(DroppyUI.Palette.missingFileRed)
             .lineLimit(1)
             .minimumScaleFactor(TrayTileNotice.minimumScale)
             .padding(.horizontal, notice.offersLocate ? TrayTileNotice.buttonPadding : 0)
             .padding(.vertical, notice.offersLocate ? 1 : 0)
-            .background(Color(hex: "#FF453A").opacity(notice.offersLocate ? 0.14 : 0), in: Capsule())
+            .background(DroppyUI.Palette.missingFileRed.opacity(notice.offersLocate ? 0.14 : 0), in: Capsule())
             .frame(width: TrayTileNotice.width)
     }
 

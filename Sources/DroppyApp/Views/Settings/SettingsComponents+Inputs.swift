@@ -89,7 +89,7 @@ struct SSpeedRow: View {
                             .font(DroppyUI.emphasisFont())
                             .frame(width: 30, height: 22)
                             .foregroundStyle(.white)
-                            .background(speed == index ? Color(hex: "#0A6CE8") : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                            .background(speed == index ? DroppyUI.Palette.speedBlue : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -187,7 +187,7 @@ struct SThumbRow: View {
                                     .padding(DroppyUI.Space.xxs)
                                     .overlay {
                                         RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
-                                            .strokeBorder(selection == choice.id ? Color(hex: "#0A84FF") : .clear, lineWidth: 2.5)
+                                            .strokeBorder(selection == choice.id ? DroppyUI.Palette.selectionBlue : .clear, lineWidth: 2.5)
                                     }
                                 Text(L10n.s(choice.id))
                                     .font(DroppyUI.bodyFont(selection == choice.id ? .semibold : .regular))
@@ -240,7 +240,7 @@ struct SToast: View {
             // Reduce Transparency: a solid chip instead of the frosted material.
             .background {
                 if reduceTransparency {
-                    Capsule().fill(Color(hex: "#1C1C1E"))
+                    Capsule().fill(DroppyUI.Palette.darkControl)
                 } else {
                     Capsule().fill(.ultraThinMaterial)
                 }

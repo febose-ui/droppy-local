@@ -215,7 +215,7 @@ struct IslandNotesView: View {
         .fixedSize()
         .padding(.horizontal, DroppyUI.Space.l)
         .frame(height: 30)
-        .background(Color(hex: 0x1C1C1F), in: Capsule())
+        .background(DroppyUI.Palette.noteChrome, in: Capsule())
         .overlay(Capsule().strokeBorder(.white.opacity(0.09), lineWidth: 1))
         .clipShape(Capsule())
         .shadow(color: .black.opacity(0.5), radius: 10, y: 3)

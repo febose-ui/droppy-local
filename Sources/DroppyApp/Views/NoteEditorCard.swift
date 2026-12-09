@@ -196,13 +196,13 @@ struct NoteEditorCard: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
                     .frame(height: 24)
-                    .background(Color(hex: "#E5484D"), in: Capsule())
+                    .background(DroppyUI.Palette.editorRed, in: Capsule())
             }
             .buttonStyle(DroppyPressStyle())
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(Color(hex: "#E5484D").opacity(0.1), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .background(DroppyUI.Palette.editorRed.opacity(0.1), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 
     private func addItem() { addItem(after: nil) }
@@ -282,7 +282,7 @@ struct AttachmentChip: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
-                .foregroundStyle(Color(hex: "#7CC4FA").opacity(missing ? 0.45 : 0.95))
+                .foregroundStyle(DroppyUI.Palette.attachmentBlue.opacity(missing ? 0.45 : 0.95))
             }
             .buttonStyle(DroppyPressStyle())
             .accessibilityLabel(help)
@@ -299,7 +299,7 @@ struct AttachmentChip: View {
         .padding(.horizontal, 6)
         .frame(height: 17)
         .frame(maxWidth: 150, alignment: .leading)
-        .background(Color(hex: "#7CC4FA").opacity(0.1), in: Capsule())
+        .background(DroppyUI.Palette.attachmentBlue.opacity(0.1), in: Capsule())
         .fixedSize(horizontal: true, vertical: false)
         .onHover { hovering = $0 }
     }

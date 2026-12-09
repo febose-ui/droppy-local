@@ -115,7 +115,7 @@ struct SFlatButtonStyle: ButtonStyle {
             .padding(.horizontal, prominent ? 14 : 12)
             .frame(height: prominent ? 26 : 25)
             .background(
-                prominent ? Color(hex: "#1070FD") : SettingsMetrics.chip,
+                prominent ? DroppyUI.Palette.prominentBlue : SettingsMetrics.chip,
                 in: RoundedRectangle(cornerRadius: 6, style: .continuous)
             )
             .opacity(configuration.isPressed ? 0.7 : 1)

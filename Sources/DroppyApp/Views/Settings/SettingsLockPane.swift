@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 struct LockScreenPane: View {
     var body: some View {
         SPinnedPage(caption: L10n.s("Now Playing")) {
-            Color(hex: "#1414E8")
+            DroppyUI.Palette.lockScreenBlue
                 .frame(width: SettingsMetrics.contentWidth, height: 190)
                 .overlay {
                     MockPlayer(scale: 0.8)

@@ -8,9 +8,9 @@ enum SettingsMetrics {
     // Sampled from the recording.
     static let backgroundRGB: UInt32 = 0x181818
     static let background = Color(hex: backgroundRGB)
-    static let card = Color(hex: "#1C1C1C")
+    static let card = DroppyUI.Palette.settingsCard
     static let separator = Color.white.opacity(0.06)
-    static let chip = Color(hex: "#2A2A2A")
+    static let chip = DroppyUI.Palette.settingsChip
     static let secondaryOpacity: Double = 0.55
     static let tertiaryOpacity: Double = 0.5
     static let secondary = Color.white.opacity(secondaryOpacity)

@@ -150,7 +150,7 @@ extension IslandClipboardView {
                     .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(Color.primary)
                     .frame(width: 30, height: 30)
-                    .background(Color(hex: "#3B5BFF"), in: Circle())
+                    .background(DroppyUI.Palette.actionBlue, in: Circle())
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.top, DroppyUI.Space.s)
             case .color(let hex):

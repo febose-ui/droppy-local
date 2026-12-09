@@ -12,7 +12,7 @@ extension SettingsUsagePane {
                                    UsageFormatting.compact(report.tokens.input),
                                    UsageFormatting.compact(report.tokens.cachedRead + report.tokens.cacheWrite),
                                    UsageFormatting.compact(report.tokens.output)),
-                    accent: Color(hex: "#38BDF8")
+                    accent: DroppyUI.Palette.usageSky
                 )
 
                 metricCard(
@@ -34,7 +34,7 @@ extension SettingsUsagePane {
                     title: L10n.s("Shipped"),
                     value: L10n.f("%lld commits", report.summary.commits),
                     detail: L10n.f("%lld step-ins", report.summary.stepIns),
-                    accent: Color(hex: "#A78BFA")
+                    accent: DroppyUI.Palette.integrationLavender
                 )
             }
         }

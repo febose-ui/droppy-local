@@ -99,7 +99,7 @@ extension SettingsUsagePane {
         switch status {
         case .active: DroppyUI.success
         case .coolingDown: DroppyUI.caution
-        case .disabled: Color(hex: "#8E8E93")
+        case .disabled: DroppyUI.Palette.disabledGray
         case .unavailable: DroppyUI.danger
         }
     }

@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct TagChip: View {
-    static let tint = Color(hex: "#C4A7FF")
+    static let tint = DroppyUI.Palette.tagLavender
     let tag: String
     var active = false
     let action: () -> Void

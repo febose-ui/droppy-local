@@ -149,7 +149,7 @@ struct NoteRow: View {
         let tint: Color = switch status {
         case .running: DroppyUI.success
         case .waiting: DroppyUI.amber
-        case .finished: Color(hex: "#7CC4FA")
+        case .finished: DroppyUI.Palette.attachmentBlue
         case .starting, .unknown: .white.opacity(0.5)
         }
         return HStack(spacing: 6) {

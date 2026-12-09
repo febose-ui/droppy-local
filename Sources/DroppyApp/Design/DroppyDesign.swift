@@ -151,6 +151,54 @@ enum DroppyUI {
     }
 }
 
+extension DroppyUI {
+    enum Palette {
+        static let canvasBlack = Color(hex: "#050506")
+        static let lessonBlue = Color(hex: "#3B82F6")
+        static let actionBlue = Color(hex: "#3B5BFF")
+        static let clipCyan = Color(hex: "#06B6D4")
+        static let clipboardPeriwinkle = Color(hex: "#6E8BF2")
+        static let filesPurple = Color(hex: "#BF5AF2")
+        static let noteChrome = Color(hex: "#1C1C1F")
+        static let usageInk = Color(hex: "#0D0D10")
+        static let usageSky = Color(hex: "#38BDF8")
+        static let launcherBackground = Color(hex: "#0B0B0E")
+        static let attachmentBlue = Color(hex: "#7CC4FA")
+        static let editorRed = Color(hex: "#E5484D")
+        static let handoffSurface = Color(hex: "#141416")
+        static let hudSurface = Color(hex: "#1E1E22")
+        static let hudDeepSurface = Color(hex: "#0E0F12")
+        static let recessedPanel = Color(hex: "#1A1A1A")
+        static let prominentBlue = Color(hex: "#1070FD")
+        static let positiveGreen = Color(hex: "#34C759")
+        static let updateOrange = Color(hex: "#F08A24")
+        static let storeBadgeIndigo = Color(hex: "#4A3FD8")
+        static let screenshotBlue = Color(hex: "#60A5FA")
+        static let speedBlue = Color(hex: "#0A6CE8")
+        static let selectionBlue = Color(hex: "#0A84FF")
+        static let darkControl = Color(hex: "#1C1C1E")
+        static let settingsCard = Color(hex: "#1C1C1C")
+        static let settingsChip = Color(hex: "#2A2A2A")
+        static let liveGreen = Color(hex: "#30D158")
+        static let lockScreenBlue = Color(hex: "#1414E8")
+        static let settingsLightPage = Color(hex: "#F2F2F5")
+        static let lightSuccessGreen = Color(hex: "#1F8A3A")
+        static let lightWarningOrange = Color(hex: "#9A4E00")
+        static let disabledGray = Color(hex: "#8E8E93")
+        static let integrationLavender = Color(hex: "#A78BFA")
+        static let musicPink = Color(hex: "#EC4899")
+        static let missingFileRed = Color(hex: "#FF453A")
+        static let tagLavender = Color(hex: "#C4A7FF")
+        static let audioOrange = Color(hex: "#FB923C")
+        static let audioDeepOrange = Color(hex: "#C2410C")
+        static let thawOrange = Color(hex: "#EA8A0B")
+        static let dockDoorIce = Color(hex: "#BFE3F5")
+        static let dockDoorSand = Color(hex: "#F5D9A8")
+        static let dropletTile = Color(hex: "#2B2B2E")
+        static let dropletDeepTile = Color(hex: "#111113")
+    }
+}
+
 /// Inter and Inter Tight, bundled from getdroppy.app and registered for this
 /// process at launch. Falls back to the system font if they can't load.
 enum DroppyFonts {

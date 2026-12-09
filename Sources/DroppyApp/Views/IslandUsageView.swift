@@ -150,13 +150,13 @@ struct IslandUsageView: View {
                 }
                 .buttonStyle(.plain)
                 .font(DroppyUI.bodyFont(.semibold))
-                .foregroundStyle(Color(hex: "#0D0D10"))
+                .foregroundStyle(DroppyUI.Palette.usageInk)
                 .padding(.horizontal, DroppyUI.Space.m)
                 .frame(height: 24)
                 .background(.white.opacity(0.92), in: Capsule())
             }
             .padding(DroppyUI.Space.m)
-            .notchSurface(tint: Color(hex: "#38BDF8"))
+            .notchSurface(tint: DroppyUI.Palette.usageSky)
         } else {
             if let error = cliProxy.errorMessage {
                 HStack(spacing: DroppyUI.Space.s) {
