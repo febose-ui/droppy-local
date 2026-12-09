@@ -12,10 +12,6 @@ enum AudioOutput {
         var symbol: String { AudioOutput.symbol(name: name, transport: transport) }
     }
 
-    static func currentDeviceName() -> String? {
-        currentDeviceID().flatMap(name(of:))
-    }
-
     static func currentDevice() -> Device? {
         currentDeviceID().flatMap(device)
     }
