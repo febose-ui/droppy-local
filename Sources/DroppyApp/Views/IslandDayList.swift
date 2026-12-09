@@ -20,10 +20,14 @@ struct IslandDayList: View {
 
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
-    /// Smallest row that still fits a time, a subject and a room.
-    static let minRowHeight: CGFloat = 34
-    static let maxRowHeight: CGFloat = 46
-    static let headerHeight: CGFloat = 18
+    /// Smallest row that still fits a time, a subject and a room. The heights
+    /// follow Dynamic Type: a row is two lines of scaled text, and SwiftUI
+    /// text overflows a fixed frame instead of clipping — unscaled heights at
+    /// accessibility sizes made adjacent rows collide. Taller rows mean fewer
+    /// fit at once, which the list already handles by scrolling.
+    static var minRowHeight: CGFloat { 34 * DroppyUI.typeScale }
+    static var maxRowHeight: CGFloat { 46 * DroppyUI.typeScale }
+    static var headerHeight: CGFloat { 18 * DroppyUI.typeScale }
     static let sectionGap: CGFloat = 6
     /// How far the current row's highlight reaches past the text column.
     static let highlightInset: CGFloat = 10
