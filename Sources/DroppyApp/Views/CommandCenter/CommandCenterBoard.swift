@@ -32,6 +32,7 @@ struct CommandCenterBoard: View {
     }
     @AppStorage(SettingsKey.commandCenterGlass, store: .droppy) private var glassEnabled = true
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.snapshotReduceTransparency) private var snapshotReduceTransparency
     @Environment(\.commandCenterReduceTransparencyOverride) private var reduceTransparencyOverride
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -65,7 +66,7 @@ struct CommandCenterBoard: View {
     private var chromeSurface: CommandCenterChromeSurface {
         .current(
             glassEnabled: glassEnabled,
-            reduceTransparency: reduceTransparencyOverride ?? reduceTransparency
+            reduceTransparency: reduceTransparencyOverride ?? (reduceTransparency || snapshotReduceTransparency)
         )
     }
 

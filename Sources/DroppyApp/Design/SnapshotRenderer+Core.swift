@@ -144,10 +144,22 @@ extension SnapshotRenderer {
             Image(nsImage: image).resizable().scaledToFill()
                 .frame(width: size.width, height: size.height, alignment: .top).clipped()
         }
+        // Display-variant matrix injection (scripts/render-a11y-matrix.sh):
+        // the runner sets these per pass, so every scene renders under the
+        // same accessibility environment the system would apply. Off when
+        // unset, so ordinary snapshot runs stay byte-identical.
+        let env = ProcessInfo.processInfo.environment
+        let xlargeType = env["DROPPY_SNAPSHOT_XLARGE_TYPE"] == "1"
+        let reduceTransparency = env["DROPPY_SNAPSHOT_REDUCE_TRANSPARENCY"] == "1"
+        let increaseContrast = env["DROPPY_SNAPSHOT_INCREASE_CONTRAST"] == "1"
         let hosting = NSHostingView(rootView: ZStack(alignment: .topLeading) {
             backdrop
             view
-        }.environment(\.colorScheme, colorScheme))
+        }
+        .environment(\.colorScheme, colorScheme)
+        .environment(\.dynamicTypeSize, xlargeType ? .accessibility3 : .large)
+        .environment(\.snapshotReduceTransparency, reduceTransparency)
+        .environment(\.snapshotIncreaseContrast, increaseContrast))
         hosting.frame = NSRect(origin: .zero, size: size)
 
         let window = NSWindow(

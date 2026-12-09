@@ -1,0 +1,33 @@
+import SwiftUI
+
+/// Snapshot-matrix overrides for read-only accessibility environment values
+/// (scripts/render-a11y-matrix.sh). Production leaves these false and the
+/// views fall back to the real system values; the offscreen renderer injects
+/// them per pass so the display-variant matrix can be rendered on any host.
+struct SnapshotReduceTransparencyKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+struct SnapshotIncreaseContrastKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var snapshotReduceTransparency: Bool {
+        get { self[SnapshotReduceTransparencyKey.self] }
+        set { self[SnapshotReduceTransparencyKey.self] = newValue }
+    }
+
+    var snapshotIncreaseContrast: Bool {
+        get { self[SnapshotIncreaseContrastKey.self] }
+        set { self[SnapshotIncreaseContrastKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// The effective Reduce Transparency value: the real accessibility
+    /// environment, or the snapshot-matrix override when rendered offscreen.
+    func snapshotReduceTransparency(system: Bool, override: Bool) -> Bool {
+        system || override
+    }
+}

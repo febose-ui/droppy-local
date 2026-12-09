@@ -231,6 +231,7 @@ struct SBlockRow<Content: View>: View {
 struct SToast: View {
     let text: String
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.snapshotReduceTransparency) private var snapshotReduceTransparency
 
     var body: some View {
         Text(text)
@@ -239,7 +240,7 @@ struct SToast: View {
             .frame(height: 30)
             // Reduce Transparency: a solid chip instead of the frosted material.
             .background {
-                if reduceTransparency {
+                if reduceTransparency || snapshotReduceTransparency {
                     Capsule().fill(DroppyUI.Palette.darkControl)
                 } else {
                     Capsule().fill(.ultraThinMaterial)
