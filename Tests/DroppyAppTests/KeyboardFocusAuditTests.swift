@@ -134,6 +134,36 @@ final class KeyboardFocusAuditTests: XCTestCase {
         }
     }
 
+    /// Basket and Transform are the two interactive surfaces outside the
+    /// island pages — buttons, toggles, menus — so a key-loop trap or a
+    /// ringless control there strands keyboard users exactly the same way.
+    func testBasketAndTransformHaveOneVisualKeyLoopAndFocusRings() async throws {
+        let fixture = Fixture()
+
+        let copies = FileManager.default.temporaryDirectory.appendingPathComponent("DroppyKBasket-\(UUID().uuidString)", isDirectory: true)
+        let tray = ShelfTrayStore(defaults: fixture.defaults, copiesFolder: copies)
+        let basket = BasketView(model: BasketModel(store: tray))
+        let (basketWindow, basketHosting) = host(fixture.wrap(basket), size: CGSize(width: 380, height: 460))
+        do {
+            defer { basketWindow.close() }
+            try await settle(basketHosting, in: basketWindow)
+            try assertKeyLoopAndRings(in: basketHosting, surface: "basket")
+        }
+
+        let recipeStore = DropRecipeStore(defaults: fixture.defaults)
+        let historyURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("DroppyKHistory-\(UUID().uuidString).json")
+        let recipeHistory = DropRecipeHistoryStore(fileURL: historyURL)
+        let session = DropRecipeSession(store: recipeStore, historyStore: recipeHistory,
+                                        pickDestination: { $0 }, pickInputFiles: { [] }, revealOutputs: { _ in })
+        let transform = DropRecipesQuickView(store: recipeStore, session: session,
+                                             historyStore: recipeHistory, onOpenSettings: {})
+        let (transformWindow, transformHosting) = host(fixture.wrap(transform), size: CGSize(width: 760, height: 650))
+        defer { transformWindow.close() }
+        try await settle(transformHosting, in: transformWindow)
+        try assertKeyLoopAndRings(in: transformHosting, surface: "transform")
+    }
+
     private func host(_ view: AnyView, size: CGSize = CGSize(width: 460, height: 360)) -> (NSWindow, NSHostingView<AnyView>) {
         let hosting = NSHostingView(rootView: view)
         hosting.frame = NSRect(origin: .zero, size: size)
