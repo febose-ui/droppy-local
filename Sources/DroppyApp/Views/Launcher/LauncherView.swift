@@ -17,7 +17,7 @@ struct LauncherView: View {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(DroppyUI.amber)
                     Text(failure)
-                        .font(DroppyUI.font(12))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(DroppyUI.text)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
