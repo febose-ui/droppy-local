@@ -180,6 +180,11 @@ The documented follow-up (raw `.white.opacity` text bypassing the contrast-adapt
 
 `swift test` on the final tree: **1,354 tests, 11 skipped, 1 failure in 176 s** — the documented ClipboardScale wall-clock budget: 507.34 ms against a 500 ms budget (1.5% over) at load 6.5–10, with zero behavioral failures. This is the fourth occurrence of the pattern: margins track host contention, never the tree (worst-ever margin 0.7 ms; three prior consecutive fully green runs).
 
+## Thirteenth shift — load-robust scale benchmarks
+
+- **The wall-clock flake cluster is fixed at the root** (`de265c7d`). Pure-CPU search benchmarks now measure best-of-3 (contention is transient; the minimum measures true throughput when the thread gets the processor) inside host-calibrated budgets (quiet hosts keep the original 500ms ceilings; contention inflates measurement and budget together). Proven under eight CPU burners at load 17+: 4/4 green where fixed budgets failed 3-of-4. The ClipAvailability render tests keep calibrated ceilings as smoke budgets — their real invariant was always the stronger exact-count assertions (zero main-thread filesystem reads) they already carried. Render-test repetition is structurally impossible (one-shot window creation), documented in the commit.
+- Launcher/share failure copy and What's New large-type layout remain unexamined — next continuation's starting points.
+
 ## Owner actions
 
 - None required. The installed /Applications/Droppy Local.app was never touched.
