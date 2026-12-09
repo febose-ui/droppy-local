@@ -209,6 +209,29 @@ final class LocalizationTests: XCTestCase {
         XCTAssertTrue(missing.isEmpty, "L10n keys absent from the catalog:\n" + missing.sorted().joined(separator: "\n"))
     }
 
+
+    /// The catalog is shipped in the app bundle, so stale translations cost
+    /// size and make removed features look wired. Keys may contain Unicode
+    /// escapes in Swift source; normalize those before looking for a use.
+    func testCatalogHasNoUnusedKeys() throws {
+        let catalog = try loadCatalog()
+        var source = ""
+        let enumerator = FileManager.default.enumerator(at: Self.sourcesURL, includingPropertiesForKeys: nil)!
+        for case let file as URL in enumerator where file.pathExtension == "swift" {
+            source += try String(contentsOf: file, encoding: .utf8) + "\n"
+        }
+        source = source.replacingOccurrences(of: "\\n", with: "\n")
+        source = source.replacingOccurrences(of: "\\u{", with: "§")
+        while let start = source.range(of: "§"),
+              let end = source.range(of: "}", range: start.upperBound..<source.endIndex),
+              let scalar = UInt32(source[source.index(after: start.lowerBound)..<end.lowerBound], radix: 16),
+              let scalarValue = Unicode.Scalar(scalar) {
+            source.replaceSubrange(start.lowerBound..<end.upperBound, with: String(Character(scalarValue)))
+        }
+        let unused = catalog.strings.keys.filter { !source.contains($0) }
+        XCTAssertTrue(unused.isEmpty, "unused catalog keys:\n" + unused.sorted().joined(separator: "\n"))
+    }
+
     /// The system-language choice resolves pt-BR to the shipped pt-PT catalog,
     /// and an explicit app choice still wins over both language lists.
     func testSystemLanguageFallsBackToPortugueseCatalog() {
