@@ -167,6 +167,11 @@ The documented follow-up (raw `.white.opacity` text bypassing the contrast-adapt
 - **First-run window at xlarge type: clean.** The intro renders with feature subtitles wrapping gracefully to two lines without collisions, buttons legible, privacy copy intact.
 - **Error/permission states: exemplary, verified in source.** The homework permission-denied card names what happened ("Calendar access is off"), why it matters, and offers two recovery paths — "Open Permissions" deep-linking to the correct settings pane, plus "Retry". The shared `EmptyState` carries action + secondary-action by design and `IslandPageStateConsistencyTests` enforces its use.
 
+## Clipboard capture addendum and final suite — eleventh-shift tree
+
+- **Clipboard capture/sync: correct by construction.** Capture is changeCount-driven (zero polling cost when the pasteboard is unchanged), every read re-verifies the count mid-fetch against torn captures (four consistency guards in ClipboardCaptureReader), and duplicate handling implements the documented semantics — reject-duplicates leaves the saved entry in place; otherwise the re-copy moves it to the top with a touched date. Examined, no defect.
+- **Final full-suite record:** `swift test` on the final tree: **1,354 tests, 11 skipped, 0 failures in 135 s — the relay's fourth consecutive completely green full-suite run**, and the fastest.
+
 ## Owner actions
 
 - None required. The installed /Applications/Droppy Local.app was never touched.
