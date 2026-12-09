@@ -359,7 +359,7 @@ final class MotionPolishTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let source = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Design/DroppyDesign.swift"))
+        let source = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Design/DroppyDesign+Type.swift"))
         XCTAssertTrue(source.contains("DispatchQueue.global(qos: .userInitiated).async"),
                       "font metadata warm-up must not join the first launch run-loop turn")
         XCTAssertTrue(source.contains("CTLineDraw"),
