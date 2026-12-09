@@ -15,6 +15,7 @@ struct LocalAccountPane: View {
                     SRow(title: L10n.s("Name"), help: L10n.s("Stored only in Droppy Local.")) {
                         TextField(L10n.s("Your name"), text: $name)
                             .textFieldStyle(.roundedBorder).frame(width: 220)
+                            .accessibilityLabel(L10n.s("Your name"))
                     }
                     SButtonRow(title: account.profile == nil ? L10n.s("Create local account") : L10n.s("Save changes"),
                                help: L10n.s("No email, password or online account is required."), button: L10n.s("Save")) {

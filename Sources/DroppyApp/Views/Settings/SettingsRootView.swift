@@ -189,6 +189,7 @@ struct SettingsRootView: View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass").font(DroppyUI.emphasisFont()).foregroundStyle(SettingsMetrics.secondary)
             TextField(L10n.s("Search droplets"), text: $model.storeQuery)
+                            .accessibilityLabel(L10n.s("Search droplets"))
                 .textFieldStyle(.plain)
                 .font(DroppyUI.emphasisFont())
         }

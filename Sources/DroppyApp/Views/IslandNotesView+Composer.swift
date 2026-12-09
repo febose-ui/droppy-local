@@ -9,6 +9,7 @@ extension IslandNotesView {
                 .foregroundStyle(editing == .draft ? DroppyUI.caution : .white.opacity(0.3))
 
             TextField("", text: $draft, prompt: Text(L10n.s("Add a note or to-do\u{2026}")).foregroundStyle(.white.opacity(0.35)))
+                .accessibilityLabel(L10n.s("Add a note or to-do"))
                 .textFieldStyle(.plain)
                 .font(DroppyUI.emphasisFont())
                 .foregroundStyle(.white)
@@ -95,6 +96,7 @@ extension IslandNotesView {
                 .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(.white.opacity(editing == .search ? 0.7 : 0.35))
             TextField("", text: $query, prompt: Text(L10n.s("Search notes")).foregroundStyle(.white.opacity(0.3)))
+                .accessibilityLabel(L10n.s("Search notes"))
                 .textFieldStyle(.plain)
                 .font(DroppyUI.emphasisFont())
                 .foregroundStyle(.white)

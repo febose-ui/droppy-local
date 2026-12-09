@@ -42,6 +42,7 @@ extension IslandClipboardView {
                 .font(DroppyUI.captionFont())
                 .foregroundStyle(Color.secondary)
             TextField(L10n.s("Search clips"), text: $clipboard.searchQuery)
+                .accessibilityLabel(L10n.s("Search clips"))
                 .textFieldStyle(.plain)
                 .font(DroppyUI.captionFont())
                 .foregroundStyle(Color.primary)

@@ -14,6 +14,7 @@ extension SettingsUsagePane {
                     SRow(title: L10n.s("Proxy address"), help: L10n.s("Default CLIProxyAPI address on this Mac.")) {
                         TextField(CLIProxySettings.defaultBaseURL, text: $urlDraft)
                             .textFieldStyle(.roundedBorder)
+                            .accessibilityLabel(L10n.s("CLIProxyAPI proxy address"))
                             .frame(width: 220)
                     }
                     SRow(
@@ -24,6 +25,7 @@ extension SettingsUsagePane {
                         HStack(spacing: 8) {
                             SecureField(L10n.s("Paste management key"), text: $managementKeyDraft)
                                 .textFieldStyle(.roundedBorder)
+                                .accessibilityLabel(L10n.s("CLIProxyAPI management key"))
                                 .frame(width: 190)
                                 .onSubmit { connectCLIProxy() }
                             Button(L10n.s("Connect")) { connectCLIProxy() }

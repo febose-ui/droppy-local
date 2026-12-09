@@ -259,7 +259,14 @@ struct IslandNotesView: View {
                         .listMotion(value: ordered.pending.map(\.id) + shownDone(ordered.done).map(\.id))
                         .background {
                             // A click on the empty part of the page closes the open note.
-                            Color.clear.contentShape(Rectangle()).onTapGesture { if let open = expandedID { collapse(open) } }
+                            // The hit area exists only while there is something to close;
+                            // otherwise it needlessly nests another gesture into every
+                            // empty/search render (and deepens SwiftUI's gesture type).
+                            if expandedID != nil {
+                                Color.clear.contentShape(Rectangle()).onTapGesture {
+                                    if let open = expandedID { collapse(open) }
+                                }
+                            }
                         }
                     }
                     .bottomScrollFade()
