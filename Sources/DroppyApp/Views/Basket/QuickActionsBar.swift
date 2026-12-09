@@ -111,6 +111,8 @@ struct QuickActionsBar: View {
 }
 
 struct QuickActionsBarPresentation: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.snapshotReduceTransparency) private var snapshotReduceTransparency
     let tiles: [QuickAction]
     let syntheticFeedback: [QuickAction: QuickActionDropFeedback]?
     let reduceMotionOverride: Bool?
@@ -145,7 +147,7 @@ struct QuickActionsBarPresentation: View {
         }
         .padding(QuickActionTileMetrics.chromePadding)
         .frame(width: QuickActionTileMetrics.width(tileCount: tiles.count))
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
+        .background((reduceTransparency || snapshotReduceTransparency) ? AnyShapeStyle(DroppyUI.panel) : AnyShapeStyle(.ultraThinMaterial), in: RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
         .background(chromeFill, in: RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous)

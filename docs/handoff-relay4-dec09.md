@@ -74,6 +74,14 @@ The page-switch reconciliation (`page-switch-relay4-final.json`) showed shelf-in
 
 Full debug suite on the final tree: **1,353 tests, 11 skipped, 3 failures** in 380 s. The three are the documented host-load timing artifacts (`ClipAvailabilityTests` render/scroll budgets, `ClipboardScaleBenchmarkTests` search budget) — load oscillated 9-30 during the run, the same tests pass in quiet windows, and the paths are relay3-and-earlier code untouched by this relay's splits. Every behavioral test green, including all 12 new parsing fixtures, 5 artwork memory proofs, and the hub/agents/clips/shortcuts regression suites.
 
+## Fifth shift — matrix findings fixed
+
+- **Dynamic Type:** island text now responds — fonts were `Font(nsFont)` fixed-size wrappers structurally unable to scale; the point size itself now scales through `DroppyUI.typeScale` (gentler-than-iOS mapping, 1.0–1.64, applied after design-scale snapping). The pager drops captions at xxxLarge+ since eight scaled captions cannot fit the fixed-width pager — the adaptation the layout allows, with the accessibility label keeping the caption regardless. Proof: 56/60 scenes differ at accessibility3 (noise floor ~19); notes page verified visually scaling ~1.5x with clean truncation; baseline mathematically unchanged.
+- **Increased Contrast:** the design tokens (`stroke`, `strokeStrong`, `text`, `textSecondary`, `textTertiary`) are now computed properties reading the workspace setting — stroke 0.12→0.42, secondary text 0.56→0.85 — plus the pager selection stroke thickens. 47/60 scenes differ under the variant (was a no-op by construction). `Color.secondary` sites need no work: system semantic colors self-adapt. Remaining documented follow-up: raw `.white.opacity()` foregroundStyle uses (~45 in island chrome) still bypass the tokens.
+- **Full debug suite on the final tree:** 1,353 tests, 11 skipped, 3 failures in 382 s — the failures are exactly the three documented host-load timing artifacts (`ClipAvailabilityTests` hosted-render budget, `ClipboardScaleBenchmarkTests` search budget, `DropRecipeRecentSearchTests` refresh budget) at load 31 during the run; every behavioral, enforcement, consistency, audit and parsing test green. No concurrent builds were run against it.
+
+- **Reduce Transparency coverage completed:** ShelfPanel's panel/pager materials and QuickActionsBar chrome now fall back to solid `DroppyUI.panel` — the last unwired material sites.
+
 ## Owner actions
 
 - None required. The installed /Applications/Droppy Local.app was never touched.

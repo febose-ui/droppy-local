@@ -8,6 +8,8 @@ import UniformTypeIdentifiers
 /// page is the same height (`ShelfMetrics.pageHeight`).
 struct ShelfPanel: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.snapshotReduceTransparency) private var snapshotReduceTransparency
     let topInset: CGFloat
     let collapsedSize: CGSize
     var isOpen = true
@@ -166,6 +168,8 @@ struct ShelfPanel: View {
             // way to glass (`IslandFinish.blackStops`).
             if finish.isGlass {
                 GlassBackdrop(cornerRadius: ShelfMetrics.cornerRadius)
+            } else if reduceTransparency || snapshotReduceTransparency {
+                Rectangle().fill(DroppyUI.panel)
             } else {
                 Rectangle().fill(.ultraThinMaterial)
             }
@@ -295,6 +299,8 @@ struct ShelfPanel: View {
         .background {
             if finish.isGlass {
                 GlassBackdrop(cornerRadius: 15).clipShape(pagerShape)
+            } else if reduceTransparency || snapshotReduceTransparency {
+                pagerShape.fill(DroppyUI.panel)
             } else {
                 pagerShape.fill(.ultraThinMaterial)
             }
