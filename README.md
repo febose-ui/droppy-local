@@ -91,6 +91,8 @@ per-item test results, unresolved first-use stalls and automation limits.
 Energy Impact was unavailable without root/stable Activity Monitor access;
 no estimated score is substituted.
 
+Relay 3 split the clipboard, recipe-history, usage-reporting, session-lap and notch-panel implementations by responsibility. Clipboard search reuses folded documents keyed by clip identity and editable tag; image previews are bounded thumbnails, and a single insertion no longer rebuilds every row.
+
 Media polling stops entirely when neither Music nor Spotify is running.
 Workspace launch/quit notifications resume polling or clear the old track;
 active media timers allow coalescing. A stopped or paused running player keeps
