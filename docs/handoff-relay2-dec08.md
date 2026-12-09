@@ -17,7 +17,7 @@ Current verification:
 - `swift test` after the split/clipboard work: **1,310 tests, 11 skipped, 0 failures** in 133.4 s. The count increased by two because deterministic preview lifecycle seam tests replaced the release-gate role of the opt-in real-window checks; later clipboard cache tests are included in this count.
 - `swift test -c release` after the preview fix: **1,308 tests, 11 skipped, 0 failures** in 128.2 s (recorded in `docs/measurements/relay2-test-status.md`). A final optimized test run after all later edits is still needed.
 - Debug `swift build` after the final calendar edit: passed with no warnings.
-- Final optimized `swift build -c release`, bundle, launch/open probes, controlled idle and final snapshots were still being collected at the time this handoff was drafted; update this section before treating the relay as complete.
+- Final relay2 end-state gates were collected at the unchanged relay3 baseline head `f25c50578` and are recorded in `docs/measurements/relay3-baseline.md`: optimized build 0 warnings; optimized suite **1,310 tests, 11 skipped, 0 failures**; debug suite **1,310/11/1** with the 5,000-clip search budget at 506.774 ms; controlled idle CPU means 0.00204%/0.00153%, wakeups 1.1019/1.0909 per second; startup-ready 35.406 ms; open p95 9.87 ms opened and 18.96 ms committed; 58 snapshots in `docs/snapshots/relay3/before/`.
 
 Clipboard measurements after the cache change (`swift test --filter ClipboardScaleBenchmarkTests`):
 
