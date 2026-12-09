@@ -58,7 +58,7 @@ struct BasketContent: View {
         ZStack(alignment: .topTrailing) {
             Image(systemName: "basket.fill")
                 .font(DroppyUI.font(20))
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(DroppyUI.whiteForeground(0.8))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             Text("\(store.items.count)")
                 .font(DroppyUI.bodyFont(.bold))
@@ -127,7 +127,7 @@ struct BasketContent: View {
             .accessibilityLabel(IslandAccessibility.basketClose())
             .help(L10n.s("Clear and close · ⌘W"))
         }
-        .foregroundStyle(.white.opacity(0.8))
+        .foregroundStyle(DroppyUI.whiteForeground(0.8))
         .padding(.horizontal, DroppyUI.Space.xs)
         .frame(height: 22)
         .background { WindowDragHandle() }
@@ -142,7 +142,7 @@ struct BasketContent: View {
             Text(L10n.s("Drag all"))
         }
         .font(DroppyUI.bodyFont(.medium))
-        .foregroundStyle(.white.opacity(0.72))
+        .foregroundStyle(DroppyUI.whiteForeground(0.72))
         .padding(.horizontal, DroppyUI.Space.s)
         .padding(.vertical, 3)
         .background(.white.opacity(0.10), in: Capsule())
@@ -173,7 +173,7 @@ struct BasketContent: View {
         Button { store.clearAfterDrop.toggle() } label: {
             Image(systemName: store.clearAfterDrop ? "trash.circle.fill" : "trash.circle")
                 .font(DroppyUI.emphasisFont())
-                .foregroundStyle(.white.opacity(store.clearAfterDrop ? 0.95 : 0.5))
+                .foregroundStyle(DroppyUI.whiteForeground(store.clearAfterDrop ? 0.95 : 0.5))
                 .frame(width: 20, height: 20)
         }
         .buttonStyle(DroppyPressStyle())
@@ -187,7 +187,7 @@ struct BasketContent: View {
             Image(systemName: "basket.fill").font(DroppyUI.font(21))
             Text(L10n.s("Drop files here")).font(DroppyUI.emphasisFont(.semibold))
         }
-        .foregroundStyle(.white.opacity(0.45))
+        .foregroundStyle(DroppyUI.whiteForeground(0.45))
     }
 
     private var files: some View {
@@ -226,7 +226,7 @@ struct BasketContent: View {
         HStack(spacing: 6) {
             Text(L10n.f(selectedItems.count == 1 ? "%lld selected" : "%lld selected", selectedItems.count))
                 .font(DroppyUI.captionFont(.medium))
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(DroppyUI.whiteForeground(0.55))
             Spacer()
             trayAction("checkmark.shield", checkingEvidence ? L10n.s("Checking…") : L10n.s("Check selected files")) { checkSelected() }
                 .disabled(actionBusy || checkingEvidence || !selectedItems.contains(where: { $0.outputSignet != nil }))
@@ -384,7 +384,7 @@ struct BasketContent: View {
                 .truncationMode(.middle)
             Text(String(members))
                 .font(DroppyUI.captionFont())
-                .foregroundStyle(.white.opacity(0.45))
+                .foregroundStyle(DroppyUI.whiteForeground(0.45))
             Spacer()
             if pinned {
                 Image(systemName: "pin.fill")
@@ -392,7 +392,7 @@ struct BasketContent: View {
                     .foregroundStyle(DroppyUI.amber)
             }
         }
-        .foregroundStyle(.white.opacity(0.75))
+        .foregroundStyle(DroppyUI.whiteForeground(0.75))
         .padding(.horizontal, DroppyUI.Space.s)
         .padding(.vertical, DroppyUI.Space.xs)
         .background(.white.opacity(folderDropTarget == folder.id ? 0.14 : 0.04),

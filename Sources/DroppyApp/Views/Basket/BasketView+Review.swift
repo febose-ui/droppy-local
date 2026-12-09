@@ -83,7 +83,7 @@ extension BasketContent {
             if let reviewFeedback {
                 Text(reviewFeedback)
                     .font(DroppyUI.captionFont())
-                    .foregroundStyle(.white.opacity(0.62))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.62))
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
