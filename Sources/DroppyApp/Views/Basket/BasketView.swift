@@ -105,6 +105,8 @@ private struct BasketContent: View {
                 }
                 .buttonStyle(DroppyPressStyle())
                 .keyboardShortcut("z", modifiers: .command)
+                .accessibilityLabel(IslandAccessibility.basketUndoClear())
+                .accessibilityHint(L10n.s("Restores the files cleared from this Basket."))
                 .help(L10n.s("Undo clear · ⌘Z"))
             }
             if !store.items.isEmpty {
@@ -122,6 +124,7 @@ private struct BasketContent: View {
             }
             .buttonStyle(DroppyPressStyle())
             .keyboardShortcut("w", modifiers: .command)
+            .accessibilityLabel(IslandAccessibility.basketClose())
             .help(L10n.s("Clear and close · ⌘W"))
         }
         .foregroundStyle(.white.opacity(0.8))
@@ -162,6 +165,7 @@ private struct BasketContent: View {
                 }
             }
         }
+        .accessibilityLabel(IslandAccessibility.basketDragAll(count: urls.count))
         .help(L10n.f("Drag all %lld files out", urls.count))
     }
 
@@ -173,6 +177,8 @@ private struct BasketContent: View {
                 .frame(width: 20, height: 20)
         }
         .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel(IslandAccessibility.basketClearAfterDrop(isOn: store.clearAfterDrop))
+        .accessibilityAddTraits(store.clearAfterDrop ? .isSelected : [])
         .help(store.clearAfterDrop ? L10n.s("Clear after drop · On") : L10n.s("Clear after drop · Off"))
     }
 

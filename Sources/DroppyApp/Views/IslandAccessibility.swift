@@ -85,4 +85,20 @@ enum IslandAccessibility {
     static func seekFraction(current: Double, forward: Bool, step: Double = seekStep) -> Double {
         min(1, max(0, current + (forward ? step : -step)))
     }
+
+    static func basketUndoClear() -> String {
+        L10n.s("Undo clear")
+    }
+
+    static func basketClose() -> String {
+        L10n.s("Clear and close Basket")
+    }
+
+    static func basketClearAfterDrop(isOn: Bool) -> String {
+        isOn ? L10n.s("Clear after drop, on") : L10n.s("Clear after drop, off")
+    }
+
+    static func basketDragAll(count: Int) -> String {
+        L10n.f("Drag all %lld files out", count)
+    }
 }

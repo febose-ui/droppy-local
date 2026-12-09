@@ -102,4 +102,12 @@ final class IslandAccessibilityTests: XCTestCase {
         XCTAssertEqual(IslandAccessibility.seekFraction(current: 0.02, forward: false), 0, accuracy: 1e-9)
         XCTAssertEqual(IslandAccessibility.seekFraction(current: 1, forward: true), 1, accuracy: 1e-9)
     }
+
+    func testBasketChromeLabelsConveyActionAndToggleState() {
+        XCTAssertEqual(IslandAccessibility.basketUndoClear(), "Undo clear")
+        XCTAssertEqual(IslandAccessibility.basketClose(), "Clear and close Basket")
+        XCTAssertEqual(IslandAccessibility.basketClearAfterDrop(isOn: true), "Clear after drop, on")
+        XCTAssertEqual(IslandAccessibility.basketClearAfterDrop(isOn: false), "Clear after drop, off")
+        XCTAssertEqual(IslandAccessibility.basketDragAll(count: 3), "Drag all 3 files out")
+    }
 }
