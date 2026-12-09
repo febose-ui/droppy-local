@@ -200,7 +200,7 @@ struct IslandClipboardView: View {
             availability.cancelAll()
             sourceIcons.stopObserving()
         }
-        .animation(ListMotion.animation(.spring(response: SettingsKey.springResponse(forKey: "settings.clipboard.animationSpeed"), dampingFraction: 0.85), reduceMotion: reduceMotion), value: clipboard.filteredItems.map(\.id))
+        .animation(ListMotion.animation(.spring(response: SettingsKey.springResponse(forKey: "settings.clipboard.animationSpeed"), dampingFraction: 0.85), reduceMotion: reduceMotion), value: clipboard.filteredItemIDs)
     }
 
 

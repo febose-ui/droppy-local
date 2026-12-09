@@ -34,6 +34,69 @@ final class ClipboardScaleBenchmarkTests: XCTestCase {
         XCTAssertLessThan(elapsedMs, 500, "100 full search passes over 1,200 clips must stay far below interaction latency")
     }
 
+    /// Five thousand clips are the stress shape for the Clips page. Each
+    /// keystroke still performs one real search, but repeated SwiftUI body
+    /// evaluations reuse the unchanged result instead of filtering and sorting
+    /// the whole history again.
+    func testSearchOverFiveThousandClipsAndRepeatedReadsStayInsideBudget() throws {
+        let defaults = TestDefaults.make().defaults
+        defaults.set(true, forKey: SettingsKey.noEntryLimit)
+        let service = ClipboardService(startMonitoring: false, defaults: defaults,
+                                       pasteboard: TestDefaults.pasteboard())
+        service.items = (0..<5_000).map { index in
+            ClipboardItem(type: .all,
+                          text: "Meeting note \(index) alpha beta gamma \(index % 97)",
+                          detail: "source-\(index % 13)",
+                          date: Date().addingTimeInterval(Double(index)))
+        }
+        XCTAssertEqual(service.items.count, 5_000)
+
+        var matches = 0
+        let searchStarted = CFAbsoluteTimeGetCurrent()
+        for index in 0..<30 {
+            service.searchQuery = "gamma \(index % 97)"
+            matches += service.filteredItems.count
+        }
+        let searchMs = (CFAbsoluteTimeGetCurrent() - searchStarted) * 1_000
+        print("CLIP_SEARCH_5000_BENCH thirty_distinct_passes_ms=\(searchMs) matches=\(matches)")
+        XCTAssertGreaterThan(matches, 0)
+        XCTAssertLessThan(searchMs, 500, "30 distinct searches over 5,000 clips must stay far below interaction latency")
+
+        service.searchQuery = "gamma 7"
+        _ = service.filteredItems
+        let repeatStarted = CFAbsoluteTimeGetCurrent()
+        var repeated = 0
+        for _ in 0..<1_000 {
+            repeated += service.filteredItems.count
+            repeated += service.filteredItemIDs.count
+            repeated += service.count(for: .all)
+        }
+        let repeatMs = (CFAbsoluteTimeGetCurrent() - repeatStarted) * 1_000
+        print("CLIP_REPEAT_READ_BENCH thousand_bodies_ms=\(repeatMs) rows=\(repeated)")
+        XCTAssertLessThan(repeatMs, 100, "unchanged clipboard reads must reuse one filtered snapshot")
+    }
+
+    func testFilteredCacheInvalidatesForQueryPinAndOrderingChanges() throws {
+        let defaults = TestDefaults.make().defaults
+        defaults.set(true, forKey: SettingsKey.noEntryLimit)
+        let service = ClipboardService(startMonitoring: false, defaults: defaults,
+                                       pasteboard: TestDefaults.pasteboard())
+        let ordinary = ClipboardItem(type: .all, text: "ordinary alpha")
+        let pinned = ClipboardItem(type: .all, text: "pinned alpha")
+        service.items = [ordinary, pinned]
+
+        XCTAssertEqual(service.filteredItems.map(\.text), ["ordinary alpha", "pinned alpha"])
+        service.togglePin(pinned)
+        service.toggleStar(ordinary)
+        XCTAssertEqual(service.filteredItems.map(\.text), ["pinned alpha", "ordinary alpha"])
+
+        service.searchQuery = "ordinary"
+        XCTAssertEqual(service.filteredItems.map(\.text), ["ordinary alpha"])
+        service.searchQuery = ""
+        defaults.set("After favorites", forKey: "settings.clipboard.pinnedOrder")
+        XCTAssertEqual(service.filteredItems.map(\.text), ["ordinary alpha", "pinned alpha"])
+    }
+
     func testEveryConcealedOrTransientPasteboardMarkerIsRejected() async throws {
         for marker in [
             "org.nspasteboard.ConcealedType",

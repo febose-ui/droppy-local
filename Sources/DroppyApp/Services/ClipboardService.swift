@@ -7,7 +7,9 @@ import UniformTypeIdentifiers
 public final class ClipboardService: ObservableObject {
     public static let shared = ClipboardService()
 
-    @Published public internal(set) var items: [ClipboardItem] = []
+    @Published public internal(set) var items: [ClipboardItem] = [] {
+        didSet { itemsRevision &+= 1 }
+    }
     @Published public var searchQuery: String = ""
     @Published public var selectedFilter: ClipboardItemType = .all
     @Published public var isPaused: Bool = false
@@ -48,6 +50,18 @@ public final class ClipboardService: ObservableObject {
     /// history is about to be shown, but only occasionally (no idle timer).
     private var lastRetentionDisplayCheck: Date = .distantPast
     private static let retentionDisplayCheckInterval: TimeInterval = 60
+    private var itemsRevision: UInt64 = 0
+    private struct FilteredCacheKey: Equatable {
+        let revision: UInt64
+        let query: String
+        let filter: ClipboardItemType
+        let pinnedFirst: Bool
+    }
+    private var filteredCacheKey: FilteredCacheKey?
+    private var filteredCacheItems: [ClipboardItem] = []
+    private var filteredCacheIDs: [UUID] = []
+    private var countCacheRevision: UInt64?
+    private var countCache: [ClipboardItemType: Int] = [:]
     private struct PendingRemoval {
         let text: String
         let type: ClipboardItemType
@@ -121,13 +135,19 @@ public final class ClipboardService: ObservableObject {
         }
     }
 
-    public var filteredItems: [ClipboardItem] {
+    private func filteredSnapshot() -> (items: [ClipboardItem], ids: [UUID]) {
         pruneExpiredForDisplay()
+        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pinnedFirst = defaults.string(forKey: "settings.clipboard.pinnedOrder") != "After favorites"
+        let key = FilteredCacheKey(revision: itemsRevision, query: q, filter: selectedFilter, pinnedFirst: pinnedFirst)
+        if filteredCacheKey == key {
+            return (filteredCacheItems, filteredCacheIDs)
+        }
+
         var result = items
         if selectedFilter != .all {
             result = result.filter { $0.type == selectedFilter }
         }
-        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         if !q.isEmpty {
             result = result.filter {
                 Self.searchText($0.text, contains: q)
@@ -136,7 +156,22 @@ public final class ClipboardService: ObservableObject {
                     || ($0.tag.map { Self.searchText($0, contains: q) } ?? false)
             }
         }
-        return Self.ordered(result, pinnedFirst: defaults.string(forKey: "settings.clipboard.pinnedOrder") != "After favorites")
+        result = Self.ordered(result, pinnedFirst: pinnedFirst)
+        filteredCacheKey = key
+        filteredCacheItems = result
+        filteredCacheIDs = result.map(\.id)
+        return (result, filteredCacheIDs)
+    }
+
+    public var filteredItems: [ClipboardItem] {
+        filteredSnapshot().items
+    }
+
+    /// Stable row identities for animation transactions. Keeping these beside
+    /// the filtered snapshot avoids a second full pass through the history on
+    /// every SwiftUI body evaluation.
+    var filteredItemIDs: [UUID] {
+        filteredSnapshot().ids
     }
 
     nonisolated private static let posixSearchLocale = Locale(identifier: "en_US_POSIX")
@@ -173,8 +208,15 @@ public final class ClipboardService: ObservableObject {
     }
 
     public func count(for type: ClipboardItemType) -> Int {
-        if type == .all { return items.count }
-        return items.reduce(0) { $0 + ($1.type == type ? 1 : 0) }
+        if countCacheRevision != itemsRevision {
+            var counts: [ClipboardItemType: Int] = [.all: items.count]
+            for item in items {
+                counts[item.type, default: 0] += 1
+            }
+            countCache = counts
+            countCacheRevision = itemsRevision
+        }
+        return countCache[type] ?? 0
     }
 
     public func addItem(_ item: ClipboardItem) {
