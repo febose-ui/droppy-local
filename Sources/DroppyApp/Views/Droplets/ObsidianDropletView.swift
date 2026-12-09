@@ -21,7 +21,7 @@ struct ObsidianDropletView: View {
                 .font(DroppyUI.font(11, .semibold))
                 .foregroundStyle(DroppyUI.text)
                 .frame(height: 26)
-                .padding(.horizontal, 10)
+                .padding(.horizontal, DroppyUI.Space.m)
                 .background(DroppyUI.card, in: Capsule(style: .continuous))
                 .buttonStyle(DroppyPressStyle())
             }
@@ -49,7 +49,7 @@ struct ObsidianDropletView: View {
                 .foregroundStyle(DroppyUI.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(14)
+        .padding(DroppyUI.Space.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear { service.start() }
     }
@@ -69,7 +69,7 @@ struct ObsidianDropletView: View {
                             Button { service.selectedNote = note.relativePath } label: {
                                 HStack(spacing: DroppyUI.Space.s) {
                                     Image(systemName: "doc.text")
-                                        .font(.system(size: 11))
+                                        .font(DroppyUI.font(11))
                                         .foregroundStyle(DroppyUI.textSecondary)
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(note.name)
@@ -83,7 +83,7 @@ struct ObsidianDropletView: View {
                                     Spacer(minLength: 6)
                                     if service.selectedNote == note.relativePath {
                                         Image(systemName: "checkmark.circle.fill")
-                                            .font(.system(size: 11))
+                                            .font(DroppyUI.font(11))
                                             .foregroundStyle(DroppyUI.mint)
                                     }
                                 }
@@ -97,7 +97,7 @@ struct ObsidianDropletView: View {
                             .buttonStyle(DroppyPressStyle())
                         }
                     }
-                    .padding(8)
+                    .padding(DroppyUI.Space.sm)
                 }
                 .frame(height: 152)
                 .notchSurface()
@@ -125,7 +125,7 @@ struct ObsidianDropletView: View {
                 }
             } label: {
                 Image(systemName: "arrow.up")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DroppyUI.font(12, .semibold))
                     .frame(width: 30, height: 30)
                     .background(service.draft.isEmpty ? .clear : DroppyUI.accent.opacity(0.28), in: Circle())
             }

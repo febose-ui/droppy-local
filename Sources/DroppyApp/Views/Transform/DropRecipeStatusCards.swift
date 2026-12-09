@@ -68,14 +68,14 @@ struct DropRecipeTransferCard: View {
                       overlapsDraft: Bool, canReview: Bool) -> some View {
         DropRecipeWorkflowCard {
             VStack(alignment: .leading, spacing: 7) {
-                Text(title).font(.system(size: 13, weight: .semibold))
+                Text(title).font(DroppyUI.font(13, .semibold))
                 if let transfer, let recipe = transfer.recipe {
                     Text(L10n.f("Pending files: %lld · %@", transfer.sources.count, recipe.name))
-                        .font(.system(size: 11, weight: .medium))
+                        .font(DroppyUI.font(11, .medium))
                         .fixedSize(horizontal: false, vertical: true)
                     if let path = recipe.destinationPath {
                         Label(path, systemImage: "folder")
-                            .font(.system(size: 10.5))
+                            .font(DroppyUI.font(10.5))
                             .lineLimit(1)
                             .truncationMode(.middle)
                             .help(path)
@@ -99,8 +99,8 @@ struct DropRecipeTransferCard: View {
                         .disabled(!session.canDiscardTransfer)
                 }
             }
-            .font(.system(size: 11))
-            .padding(12)
+            .font(DroppyUI.font(11))
+            .padding(DroppyUI.Space.ml)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -114,14 +114,14 @@ struct DropRecipeSavedDraftCard: View {
         if session.stagedBatch?.origin.draft == nil, let state = session.draftState, state != .absent {
             DropRecipeWorkflowCard {
                 VStack(alignment: .leading, spacing: 7) {
-                    Text(L10n.s("Saved draft")).font(.system(size: 13, weight: .semibold))
+                    Text(L10n.s("Saved draft")).font(DroppyUI.font(13, .semibold))
                     if case .saved(let draft) = state, let recipe = draft.recipe {
                         Text(L10n.f("Pending files: %lld · %@", draft.sources.count, recipe.name))
-                            .font(.system(size: 11, weight: .medium))
+                            .font(DroppyUI.font(11, .medium))
                             .fixedSize(horizontal: false, vertical: true)
                         if let path = recipe.destinationPath {
                             Label(path, systemImage: "folder")
-                                .font(.system(size: 10.5))
+                                .font(DroppyUI.font(10.5))
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                                 .help(path)
@@ -144,8 +144,8 @@ struct DropRecipeSavedDraftCard: View {
                             .disabled(!session.canDiscardDraft)
                     }
                 }
-                .font(.system(size: 11))
-                .padding(12)
+                .font(DroppyUI.font(11))
+                .padding(DroppyUI.Space.ml)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .alert(L10n.s("Discard the saved draft?"), isPresented: Binding(
@@ -176,9 +176,9 @@ struct DropRecipeRunningCard: View {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L10n.f("Running %@", job.recipe.name))
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(DroppyUI.font(13, .semibold))
                         Text(L10n.f("Processing %lld of %lld", job.progress.completed, job.progress.total))
-                            .font(.system(size: 11))
+                            .font(DroppyUI.font(11))
                             .foregroundStyle(Color.secondary)
                             .monospacedDigit()
                     }
@@ -197,7 +197,7 @@ struct DropRecipeRunningCard: View {
 
                 if let current = job.progress.currentFilename {
                     Text(current)
-                        .font(.system(size: 11))
+                        .font(DroppyUI.font(11))
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -206,38 +206,38 @@ struct DropRecipeRunningCard: View {
                 if let persistenceError {
                     HStack(alignment: .top, spacing: 6) {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 11))
+                            .font(DroppyUI.font(11))
                             .foregroundStyle(.red)
                         Text(persistenceError)
-                            .font(.system(size: 11))
+                            .font(DroppyUI.font(11))
                             .foregroundStyle(.red)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(8)
+                    .padding(DroppyUI.Space.sm)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 } else {
                     Text(L10n.s("Closing this window keeps the job running while Droppy stays open."))
-                        .font(.system(size: 10.5))
+                        .font(DroppyUI.font(10.5))
                         .foregroundStyle(Color.secondary)
                 }
 
                 if differsFromSelection {
                     HStack(alignment: .top, spacing: 6) {
                         Image(systemName: "info.circle.fill")
-                            .font(.system(size: 11))
+                            .font(DroppyUI.font(11))
                             .foregroundStyle(DroppyUI.amber)
                         Text(L10n.s("Active job keeps its approved settings. Changes in Settings apply to future runs."))
-                            .font(.system(size: 11))
+                            .font(DroppyUI.font(11))
                             .foregroundStyle(DroppyUI.amber)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(8)
+                    .padding(DroppyUI.Space.sm)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(DroppyUI.amber.opacity(0.1), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
             }
-            .padding(14)
+            .padding(DroppyUI.Space.l)
         }
     }
 }
@@ -325,20 +325,20 @@ struct DropRecipeSummaryCard: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
                 Image(systemName: systemImage)
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(DroppyUI.font(10, .semibold))
                     .foregroundStyle(tint)
                 Text(title)
-                    .font(.system(size: 9.5, weight: .semibold))
+                    .font(DroppyUI.font(9.5, .semibold))
                     .foregroundStyle(Color.secondary)
                     .lineLimit(1)
             }
             Text(String(count))
-                .font(.system(size: 16, weight: .semibold))
+                .font(DroppyUI.font(16, .semibold))
                 .foregroundStyle(tint)
                 .monospacedDigit()
         }
         .padding(.horizontal, 9)
-        .padding(.vertical, 8)
+        .padding(.vertical, DroppyUI.Space.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(tint.opacity(0.075), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         .accessibilityElement(children: .combine)
@@ -415,9 +415,9 @@ struct DropRecipeSummaryCard: View {
                         .foregroundStyle(resultKind == .success ? DroppyUI.mint : (resultKind == .blocked ? .red : DroppyUI.amber))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(pendingPartCount > 0 && resultKind == .success ? L10n.s("Part complete") : resultKind.title)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(DroppyUI.font(13, .semibold))
                         Text(summary.recipeName)
-                            .font(.system(size: 11))
+                            .font(DroppyUI.font(11))
                             .foregroundStyle(Color.secondary)
                             .lineLimit(1)
                     }
@@ -428,13 +428,13 @@ struct DropRecipeSummaryCard: View {
 
                 if summary.unconfirmedCount > 0 {
                     Text(L10n.f("%lld unconfirmed", summary.unconfirmedCount))
-                        .font(.system(size: 11))
+                        .font(DroppyUI.font(11))
                         .foregroundStyle(DroppyUI.amber)
                 }
 
                 if let persistenceError {
                     Text(persistenceError)
-                        .font(.system(size: 11))
+                        .font(DroppyUI.font(11))
                         .foregroundStyle(.red)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -462,7 +462,7 @@ struct DropRecipeSummaryCard: View {
                                 .buttonStyle(.bordered)
                         }
                     }
-                    .font(.system(size: 11))
+                    .font(DroppyUI.font(11))
                 }
 
                 Divider().opacity(0.25)
@@ -483,7 +483,7 @@ struct DropRecipeSummaryCard: View {
                 VStack(alignment: .leading, spacing: 7) {
                     if let nextActionExplanation {
                         Text(nextActionExplanation)
-                            .font(.system(size: 10.5))
+                            .font(DroppyUI.font(10.5))
                             .foregroundStyle(Color.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -522,7 +522,7 @@ struct DropRecipeSummaryCard: View {
                     }
                 }
             }
-            .padding(14)
+            .padding(DroppyUI.Space.l)
         }
     }
 

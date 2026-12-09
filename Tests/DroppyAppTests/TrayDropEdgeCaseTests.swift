@@ -77,6 +77,6 @@ final class TrayDropEdgeCaseTests: XCTestCase {
         await tray.addCopies(of: [file])
         XCTAssertEqual(tray.items.count, 1)
         XCTAssertFalse(tray.items[0].copyFailed)
-        XCTAssertGreaterThan(ShelfTrayStore.preparedDragCopyMaximumBytes, 32 * 1024 * 1024 - 1)
+        XCTAssertEqual(ShelfTrayStore.preparedDragCopyMaximumBytes, 32 * 1024 * 1024)
     }
 }

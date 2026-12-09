@@ -90,7 +90,7 @@ struct TransformSheet: View {
         } label: {
             VStack(spacing: 5) {
                 Image(systemName: kind.symbol)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(DroppyUI.font(17, .semibold))
                     .foregroundStyle(DroppyUI.text)
                 Text(kind.title)
                     .font(DroppyUI.font(10.5, .semibold))
@@ -110,7 +110,7 @@ struct TransformSheet: View {
     private func detail(_ kind: TransformKind) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                Image(systemName: kind.symbol).font(.system(size: 18))
+                Image(systemName: kind.symbol).font(DroppyUI.font(18))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(kind.title).font(DroppyUI.display(14, .semibold))
                     Text(kind.detail).font(DroppyUI.font(10.5)).foregroundStyle(DroppyUI.textSecondary)
@@ -234,7 +234,7 @@ struct TransformSheet: View {
                     }
                     .font(DroppyUI.font(11))
                     .foregroundStyle(DroppyUI.text)
-                    .padding(10)
+                    .padding(DroppyUI.Space.m)
                     .notchSurface()
                 }
                 .buttonStyle(DroppyPressStyle())
@@ -250,7 +250,7 @@ struct TransformSheet: View {
     private func failure(_ message: String) -> some View {
         VStack(spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 26))
+                .font(DroppyUI.font(26))
                 .foregroundStyle(DroppyUI.amber)
             Text(message)
                 .font(DroppyUI.font(11))

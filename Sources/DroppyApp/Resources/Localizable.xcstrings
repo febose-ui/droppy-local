@@ -16926,6 +16926,23 @@
         }
       }
     },
+    "Loading agent stats…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading agent stats…"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A carregar as estatísticas dos agentes…"
+          }
+        }
+      }
+    },
     "Loading homework…": {
       "extractionState": "manual",
       "localizations": {
@@ -37989,6 +38006,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "localizações aspeto disposição tipo filtros títulos origem animação etiquetas favorito foco automático histórico limite entradas fixados duplicados importar privacidade palavras-passe excluídas"
+          }
+        }
+      }
+    },
+    "macOS couldn't switch to that output.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS couldn't switch to that output."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O macOS não conseguiu mudar para essa saída."
           }
         }
       }

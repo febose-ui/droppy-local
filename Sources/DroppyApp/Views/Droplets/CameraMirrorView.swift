@@ -16,11 +16,11 @@ struct CameraMirrorView: View {
             if service.isRunning {
                 CameraPreviewLayer(session: service.session)
                     .frame(height: 170)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
             } else {
                 VStack(spacing: 6) {
                     Image(systemName: "video.slash")
-                        .font(.system(size: 22))
+                        .font(DroppyUI.font(22))
                         .foregroundStyle(DroppyUI.textTertiary)
                     Text(service.statusText.isEmpty
                          ? L10n.s("Turn Camera on to see a local mirror.")

@@ -29,14 +29,14 @@ struct ActionRingView: View {
                             Button { service.select(action) } label: {
                                 VStack(spacing: 3) {
                                     Image(systemName: action.symbol)
-                                        .font(.system(size: 14, weight: .semibold))
+                                        .font(DroppyUI.font(14, .semibold))
                                     Text(L10n.s(action.title))
                                         .font(DroppyUI.font(9))
                                 }
                                 .frame(width: 52, height: 46)
                                 .foregroundStyle(DroppyUI.text)
                                 .background(Color.white.opacity(0.08),
-                                            in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                            in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
                             }
                             .buttonStyle(DroppyPressStyle())
                             .position(point)

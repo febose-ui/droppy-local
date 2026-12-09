@@ -23,7 +23,7 @@ struct CleanerDropletView: View {
                 Spacer(minLength: 8)
                 Button { service.scan() } label: {
                     Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(DroppyUI.font(11, .semibold))
                         .frame(width: 26, height: 26)
                         .background(DroppyUI.card, in: Circle())
                 }
@@ -67,7 +67,7 @@ struct CleanerDropletView: View {
                 .foregroundStyle(DroppyUI.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(14)
+        .padding(DroppyUI.Space.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear { service.scan() }
         .alert(L10n.s("Remove these items?"), isPresented: confirmation) {
@@ -86,7 +86,7 @@ private struct CleanerRow: View {
     var body: some View {
         HStack(spacing: DroppyUI.Space.m) {
             Image(systemName: "internaldrive")
-                .font(.system(size: 15))
+                .font(DroppyUI.font(15))
                 .foregroundStyle(DroppyUI.textSecondary)
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
@@ -99,7 +99,7 @@ private struct CleanerRow: View {
                 .foregroundStyle(DroppyUI.textSecondary)
             Button(action: onRemove) {
                 Image(systemName: "trash")
-                    .font(.system(size: 11))
+                    .font(DroppyUI.font(11))
                     .foregroundStyle(DroppyUI.test)
                     .frame(width: 24, height: 24)
                     .background(DroppyUI.card, in: Circle())
@@ -107,7 +107,7 @@ private struct CleanerRow: View {
             .buttonStyle(DroppyPressStyle())
             .accessibilityLabel(L10n.f("Remove %@", target.label))
         }
-        .padding(10)
+        .padding(DroppyUI.Space.m)
         .notchSurface()
     }
 }

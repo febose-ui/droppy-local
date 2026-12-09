@@ -13,11 +13,11 @@ struct DueChip: View {
         }
         HStack(spacing: 3) {
             Image(systemName: urgency == .overdue ? "exclamationmark.circle.fill" : "calendar")
-                .font(.system(size: 9, weight: .semibold))
-            Text(label).font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                .font(DroppyUI.font(9, .semibold))
+            Text(label).font(DroppyUI.font(10.5, .semibold).monospacedDigit())
         }
         .foregroundStyle(tint)
-        .padding(.horizontal, 6)
+        .padding(.horizontal, DroppyUI.Space.s)
         .frame(height: 17)
         .background(tint.opacity(urgency == .overdue || urgency == .today ? 0.14 : 0.08), in: Capsule())
         .fixedSize()

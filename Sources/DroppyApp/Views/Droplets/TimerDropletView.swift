@@ -128,7 +128,7 @@ struct TimerDropletContent: View {
             Button { actions.toggle() } label: {
                 HStack(spacing: 6) {
                     Image(systemName: primaryAction.symbol)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(DroppyUI.font(12, .semibold))
                     Text(primaryAction.title)
                         .font(DroppyUI.font(11, .semibold))
                         .lineLimit(1)
@@ -136,8 +136,8 @@ struct TimerDropletContent: View {
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, minHeight: 34)
-                .background(DroppyUI.accent.opacity(0.9), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(DroppyUI.accent.opacity(0.9), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
             }
             .buttonStyle(DroppyPressStyle())
             .accessibilityElement(children: .ignore)
@@ -146,7 +146,7 @@ struct TimerDropletContent: View {
             Button { actions.reset() } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "arrow.counterclockwise")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(DroppyUI.font(11, .semibold))
                     Text(L10n.s("Reset"))
                         .font(DroppyUI.font(10.5, .semibold))
                         .lineLimit(1)
@@ -154,12 +154,12 @@ struct TimerDropletContent: View {
                 .foregroundStyle(DroppyUI.text)
                 .padding(.horizontal, 11)
                 .frame(minWidth: 74, minHeight: 34)
-                .background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
                         .strokeBorder(Color.white.opacity(0.11), lineWidth: 1)
                 }
-                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
             }
             .buttonStyle(DroppyPressStyle())
             .accessibilityElement(children: .ignore)

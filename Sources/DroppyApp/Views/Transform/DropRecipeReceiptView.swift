@@ -63,18 +63,18 @@ struct DropRecipeReceiptPreviewView: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "doc.text")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(DroppyUI.font(16, .semibold))
                     .foregroundStyle(accentColor)
                     .frame(width: 32, height: 32)
                     .background(accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.s(isJob ? "Job receipt" : "Batch receipt"))
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(DroppyUI.font(15, .semibold))
                         .foregroundStyle(Color.primary)
                     Text(focusedReceipt == nil
                          ? L10n.s("Preview the exact local record before copying or saving it.")
                          : L10n.s("The selected file is summarized first; the export still contains the whole receipt."))
-                        .font(.system(size: 11))
+                        .font(DroppyUI.font(11))
                         .foregroundStyle(Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -86,7 +86,7 @@ struct DropRecipeReceiptPreviewView: View {
 
             if !isCurrent {
                 Text(L10n.s("This Recent record changed. Close and reopen the receipt."))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.font(11))
                     .foregroundStyle(warningColor)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(9)
@@ -133,7 +133,7 @@ struct DropRecipeReceiptPreviewView: View {
                         .controlSize(.small)
                         .disabled(!isCurrent)
                     Text(L10n.s(isJob ? "Exports the whole job receipt" : "Exports the whole batch receipt"))
-                        .font(.system(size: 10))
+                        .font(DroppyUI.font(10))
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -148,11 +148,11 @@ struct DropRecipeReceiptPreviewView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Label(L10n.s("Full receipt"), systemImage: "doc.plaintext")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(DroppyUI.font(11, .semibold))
                         .foregroundStyle(Color.primary)
                     Spacer(minLength: 4)
                     Text(L10n.s("Exact export contents"))
-                        .font(.system(size: 9.5))
+                        .font(DroppyUI.font(9.5))
                         .foregroundStyle(Color.secondary)
                 }
                 DropRecipeReceiptTextSurface(
@@ -161,9 +161,9 @@ struct DropRecipeReceiptPreviewView: View {
                     format: format
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
                         .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1)
                 )
             }
@@ -171,7 +171,7 @@ struct DropRecipeReceiptPreviewView: View {
 
             if let notice {
                 Text(notice)
-                    .font(.system(size: 11))
+                    .font(DroppyUI.font(11))
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -186,18 +186,18 @@ struct DropRecipeReceiptPreviewView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 9) {
                 Image(systemName: receiptOutcomeSymbol(focused.row.outcome))
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(DroppyUI.font(15, .semibold))
                     .foregroundStyle(receiptOutcomeTint(focused.row.outcome))
                     .frame(width: 30, height: 30)
                     .background(receiptOutcomeTint(focused.row.outcome).opacity(0.13),
                                 in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L10n.s("Selected file"))
-                        .font(.system(size: 9.5, weight: .semibold))
+                        .font(DroppyUI.font(9.5, .semibold))
                         .foregroundStyle(Color.secondary)
                         .textCase(.uppercase)
                     Text(report.sourceName)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(DroppyUI.font(14, .semibold))
                         .foregroundStyle(Color.primary)
                         .lineLimit(2)
                         .truncationMode(.middle)
@@ -216,27 +216,27 @@ struct DropRecipeReceiptPreviewView: View {
             }
             if let outputLine = outputSummary(for: report) {
                 Label(outputLine, systemImage: "arrow.right")
-                    .font(.system(size: 10.5))
+                    .font(DroppyUI.font(10.5))
                     .foregroundStyle(Color.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
             Text(folderContext(for: report))
-                .font(.system(size: 10))
+                .font(DroppyUI.font(10))
                 .foregroundStyle(Color.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .help(folderContext(for: report))
             Text(verificationExplanation(focused.row.verification))
-                .font(.system(size: 10))
+                .font(DroppyUI.font(10))
                 .foregroundStyle(focused.row.verification == .notChecked ? Color.secondary : verificationTint(focused.row.verification))
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(10)
+        .padding(DroppyUI.Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
         )
         .accessibilityElement(children: .contain)
@@ -247,27 +247,27 @@ struct DropRecipeReceiptPreviewView: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
                 Label(L10n.s("Focused row"), systemImage: "scope")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(DroppyUI.font(10, .semibold))
                     .foregroundStyle(Color.primary)
                 Spacer(minLength: 4)
                 Text(focused.row.key)
-                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .font(DroppyUI.mono(9.5, .semibold))
                     .foregroundStyle(Color.secondary)
             }
             Text(text)
-                .font(.system(size: 10, design: .monospaced))
+                .font(DroppyUI.mono(10))
                 .foregroundStyle(Color.primary)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.leading, 12)
+        .padding(.leading, DroppyUI.Space.ml)
         .padding([.top, .trailing, .bottom], 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(alignment: .leading) {
             RoundedRectangle(cornerRadius: 2, style: .continuous)
                 .fill(receiptOutcomeTint(focused.row.outcome))
                 .frame(width: 4)
-                .padding(.leading, 8)
+                .padding(.leading, DroppyUI.Space.sm)
         }
         .background(Color.primary.opacity(0.032), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         .overlay(
@@ -296,7 +296,7 @@ struct DropRecipeReceiptPreviewView: View {
 
     private func verificationBadge(_ verification: DropRecipeBatchReceipt.Verification) -> some View {
         Label(verificationTitle(verification), systemImage: verificationSymbol(verification))
-            .font(.system(size: 9.5, weight: .semibold))
+            .font(DroppyUI.font(9.5, .semibold))
             .lineLimit(1)
             .foregroundStyle(verificationTint(verification))
             .padding(.horizontal, 7)

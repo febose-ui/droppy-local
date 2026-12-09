@@ -19,7 +19,7 @@ struct TeleprompterView: View {
                 Button(L10n.s("Open file")) { service.openTextFile() }
                     .font(DroppyUI.font(11, .semibold))
                     .foregroundStyle(DroppyUI.text)
-                    .padding(.horizontal, 10).frame(height: 26)
+                    .padding(.horizontal, DroppyUI.Space.m).frame(height: 26)
                     .background(DroppyUI.card, in: Capsule(style: .continuous))
                     .buttonStyle(DroppyPressStyle())
             }
@@ -58,7 +58,7 @@ struct TeleprompterView: View {
 
             composeRow
         }
-        .padding(14)
+        .padding(DroppyUI.Space.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear {
             service.settingsChanged()
@@ -88,7 +88,7 @@ struct TeleprompterView: View {
             )
             .tint(DroppyUI.accent)
         }
-        .padding(10)
+        .padding(DroppyUI.Space.m)
         .notchSurface()
     }
 
@@ -112,7 +112,7 @@ struct TeleprompterView: View {
         }
         .frame(height: 180)
         .clipped()
-        .padding(10)
+        .padding(DroppyUI.Space.m)
         .notchSurface()
     }
 
@@ -133,7 +133,7 @@ struct TeleprompterView: View {
             .font(DroppyUI.font(11, .semibold))
             .foregroundStyle(DroppyUI.text)
             .frame(height: 34)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, DroppyUI.Space.m)
             .background(DroppyUI.card, in: Capsule(style: .continuous))
             .buttonStyle(DroppyPressStyle())
             .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

@@ -10,6 +10,7 @@ struct NoteRow: View {
     var activeTag: String?
     let act: (Action) -> Void
     @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum Action {
         case toggleDone, toggleStar, showInIsland, beginEdit, delete
@@ -31,7 +32,7 @@ struct NoteRow: View {
         HStack(alignment: .center, spacing: 10) {
             Button { act(.toggleDone) } label: {
                 Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 16))
+                    .font(DroppyUI.font(16))
                     .foregroundStyle(note.isCompleted ? Color(hex: "#5FD49A") : .white.opacity(hovering ? 0.5 : 0.3))
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 28, height: 28)
@@ -45,7 +46,7 @@ struct NoteRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(NoteText.displayTitle(note.text))
-                    .font(.system(size: 13))
+                    .font(DroppyUI.font(13))
                     .strikethrough(note.isCompleted, color: .white.opacity(0.35))
                     .foregroundStyle(.white.opacity(note.isCompleted ? 0.4 : 0.95))
                     .lineLimit(2)
@@ -62,7 +63,7 @@ struct NoteRow: View {
             if note.isImportant || showsControls {
                 Button { act(.toggleStar) } label: {
                     Image(systemName: note.isImportant ? "star.fill" : "star")
-                        .font(.system(size: 12))
+                        .font(DroppyUI.font(12))
                         .foregroundStyle(note.isImportant ? DroppyUI.amber : .white.opacity(0.4))
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 28, height: 28)
@@ -81,7 +82,7 @@ struct NoteRow: View {
                 .accessibilityHidden(!showsControls)
         }
         .padding(.vertical, 9)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, DroppyUI.Space.m)
         .notchSurface(tint: isShown ? Color(hex: 0xFBBF24) : nil,
                       highlighted: hovering || isSelected, corner: 12)
         .overlay {
@@ -92,7 +93,7 @@ struct NoteRow: View {
             }
         }
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.15), value: hovering)
+        .animation(ListMotion.animation(.easeOut(duration: 0.15), reduceMotion: reduceMotion), value: hovering)
     }
 
     /// "Done 2h ago" on a finished note.
@@ -105,7 +106,7 @@ struct NoteRow: View {
         HStack(spacing: 8) {
             if let doneAgo {
                 Label(doneAgo, systemImage: "checkmark")
-                    .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+                    .font(DroppyUI.font(10.5, .medium).monospacedDigit())
                     .foregroundStyle(Color(hex: "#5FD49A").opacity(0.75))
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
@@ -115,7 +116,7 @@ struct NoteRow: View {
             if !note.checklist.isEmpty {
                 let complete = note.checklistDone == note.checklist.count
                 Label("\(note.checklistDone)/\(note.checklist.count)", systemImage: complete ? "checklist.checked" : "checklist")
-                    .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                    .font(DroppyUI.font(10.5, .semibold).monospacedDigit())
                     .foregroundStyle(complete ? Color(hex: "#5FD49A") : .white.opacity(0.5))
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
@@ -125,17 +126,17 @@ struct NoteRow: View {
             }
             ForEach(note.attachments.prefix(2)) { AttachmentChip(attachment: $0) }
             if note.attachments.count > 2 {
-                Text("+\(note.attachments.count - 2)").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
+                Text("+\(note.attachments.count - 2)").font(DroppyUI.font(10.5, .semibold)).foregroundStyle(.white.opacity(0.45))
             }
             if isShown {
                 Label(L10n.s("On the closed notch"), systemImage: "pin.fill")
-                    .font(.system(size: 10.5, weight: .medium))
+                    .font(DroppyUI.font(10.5, .medium))
                     .foregroundStyle(Color(hex: 0xFBBF24).opacity(0.85))
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
             } else if let bodyPreview, note.attachments.isEmpty {
                 Text(bodyPreview)
-                    .font(.system(size: 11))
+                    .font(DroppyUI.font(11))
                     .foregroundStyle(.white.opacity(0.4))
                     .lineLimit(1)
             }
@@ -156,7 +157,7 @@ struct NoteRow: View {
                 HStack(spacing: 4) {
                     AgentToolTile(tool: tool, size: 13)
                     Text(NoteHandoffs.label(status, tool: tool))
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .font(DroppyUI.font(10.5, .semibold))
                         .lineLimit(1)
                 }
                 .foregroundStyle(tint)
@@ -167,7 +168,7 @@ struct NoteRow: View {
             if status == .finished {
                 Button { act(.toggleDone) } label: {
                     Text(L10n.s("Mark done"))
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .font(DroppyUI.font(10.5, .semibold))
                         .foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, 7)
                         .frame(height: 17)
@@ -205,7 +206,7 @@ struct NoteRow: View {
             Button(L10n.s("Delete"), role: .destructive) { act(.delete) }
         } label: {
             Image(systemName: "ellipsis")
-                .font(.system(size: 11, weight: .bold))
+                .font(DroppyUI.font(11, .bold))
                 .foregroundStyle(.white.opacity(0.45))
                 .frame(width: 22, height: 22)
         }

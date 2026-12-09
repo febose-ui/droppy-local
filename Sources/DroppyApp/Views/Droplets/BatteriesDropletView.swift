@@ -16,7 +16,7 @@ struct BatteriesDropletView: View {
                 Spacer(minLength: 8)
                 Button { service.refresh() } label: {
                     Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(DroppyUI.font(11, .semibold))
                         .frame(width: 26, height: 26)
                         .background(DroppyUI.card, in: Circle())
                 }
@@ -44,7 +44,7 @@ struct BatteriesDropletView: View {
                 .foregroundStyle(DroppyUI.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(14)
+        .padding(DroppyUI.Space.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear { service.setUIVisible(true) }
         .onDisappear { service.setUIVisible(false) }
@@ -57,7 +57,7 @@ private struct BatteryRow: View {
     var body: some View {
         HStack(spacing: DroppyUI.Space.m) {
             Image(systemName: device.symbolName)
-                .font(.system(size: 18))
+                .font(DroppyUI.font(18))
                 .foregroundStyle(device.isCharging ? DroppyUI.mint : DroppyUI.text)
                 .frame(width: 26)
 
@@ -81,7 +81,7 @@ private struct BatteryRow: View {
                 .accessibilityHidden(true)
             }
         }
-        .padding(10)
+        .padding(DroppyUI.Space.m)
         .notchSurface()
     }
 

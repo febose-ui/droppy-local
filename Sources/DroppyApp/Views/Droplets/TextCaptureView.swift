@@ -25,7 +25,7 @@ struct TextCaptureView: View {
                 Spacer(minLength: 8)
                 Button { service.openFile() } label: {
                     Image(systemName: "folder")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(DroppyUI.font(11, .semibold))
                         .frame(width: 26, height: 26)
                         .background(DroppyUI.card, in: Circle())
                 }
@@ -70,7 +70,7 @@ struct TextCaptureView: View {
                 .foregroundStyle(DroppyUI.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(14)
+        .padding(DroppyUI.Space.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .alert(L10n.s("Screen Recording"), isPresented: permissionBinding) {
             Button(L10n.s("Allow and capture")) { service.requestScreenAccessAndCapture() }
@@ -85,7 +85,7 @@ struct TextCaptureView: View {
             if service.recognizedText.isEmpty {
                 VStack(spacing: 6) {
                     Image(systemName: "text.viewfinder")
-                        .font(.system(size: 22, weight: .light))
+                        .font(DroppyUI.font(22, .light))
                         .foregroundStyle(DroppyUI.textTertiary)
                     Text(L10n.s("Drop an image or PDF here"))
                         .font(DroppyUI.font(11.5, .semibold))
@@ -99,7 +99,7 @@ struct TextCaptureView: View {
                         .foregroundStyle(DroppyUI.text)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
-                        .padding(10)
+                        .padding(DroppyUI.Space.m)
                 }
             }
         }

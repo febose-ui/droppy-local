@@ -49,22 +49,22 @@ struct DropRecipeProgressiveSection<Content: View>: View {
     var body: some View {
         DisclosureGroup(isExpanded: $expanded) {
             VStack(alignment: .leading, spacing: 6) { content() }
-                .padding(.top, 6)
+                .padding(.top, DroppyUI.Space.s)
         } label: {
             HStack(spacing: 7) {
                 Image(systemName: systemImage)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(DroppyUI.font(10.5, .semibold))
                     .foregroundStyle(tint)
                 Text(title)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(DroppyUI.font(11, .semibold))
                     .foregroundStyle(Color.primary)
                 Spacer(minLength: 6)
                 Text(String(count))
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(DroppyUI.font(10, .semibold))
                     .foregroundStyle(tint)
                     .monospacedDigit()
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
+                    .padding(.horizontal, DroppyUI.Space.s)
+                    .padding(.vertical, DroppyUI.Space.xxs)
                     .background(tint.opacity(0.12), in: Capsule())
             }
         }
@@ -80,26 +80,26 @@ struct DropRecipeNoticeBanner: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: notice.kind == .warning ? "exclamationmark.triangle.fill" : "info.circle.fill")
-                .font(.system(size: 11.5))
+                .font(DroppyUI.font(11.5))
                 .foregroundStyle(notice.kind == .warning ? DroppyUI.amber : DroppyUI.mint)
             Text(notice.message)
-                .font(.system(size: 11))
+                .font(DroppyUI.font(11))
                 .foregroundStyle(notice.kind == .warning ? DroppyUI.amber : Color.primary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             Button(action: onDismiss) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 9.5, weight: .semibold))
+                    .font(DroppyUI.font(9.5, .semibold))
                     .foregroundStyle(Color.secondary)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L10n.s("Dismiss notice"))
         }
-        .padding(10)
+        .padding(DroppyUI.Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             (notice.kind == .warning ? DroppyUI.amber : DroppyUI.mint).opacity(0.11),
-            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
         )
     }
 }
@@ -113,32 +113,32 @@ struct DropRecipeDropZone: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
                 .strokeBorder(
                     isTargeted ? DropRecipeWorkflowUI.accent : Color.primary.opacity(0.22),
                     style: StrokeStyle(lineWidth: 1.5, dash: [7, 5])
                 )
                 .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
                         .fill(isTargeted ? DroppyUI.mint.opacity(0.08) : DropRecipeWorkflowUI.quietFill)
                 )
                 .frame(height: compact ? 96 : 110)
                 .overlay {
                     VStack(spacing: 5) {
                         Image(systemName: "wand.and.stars")
-                            .font(.system(size: compact ? 18 : 20))
+                            .font(DroppyUI.font(compact ? 18 : 20))
                             .foregroundStyle(isTargeted ? DropRecipeWorkflowUI.accent : Color.primary)
                         Text(L10n.f("Drop PNG or JPEG files for %@", recipeName))
-                            .font(.system(size: compact ? 12.5 : 13, weight: .semibold))
+                            .font(DroppyUI.font(compact ? 12.5 : 13, .semibold))
                             .multilineTextAlignment(.center)
                             .lineLimit(2)
                         Text(L10n.s("Preview filenames first. Originals are never modified."))
-                            .font(.system(size: 11))
+                            .font(DroppyUI.font(11))
                             .foregroundStyle(Color.secondary)
                             .multilineTextAlignment(.center)
                             .lineLimit(2)
                     }
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, DroppyUI.Space.ml)
                 }
                 .onDrop(of: [.fileURL], isTargeted: $isTargeted, perform: onDrop)
                 .accessibilityElement(children: .combine)
@@ -148,7 +148,7 @@ struct DropRecipeDropZone: View {
                 if compact {
                     Button(action: onChooseFiles) {
                         Label(L10n.s("Choose screenshots…"), systemImage: "photo.on.rectangle.angled")
-                            .font(.system(size: 12, weight: .medium))
+                            .font(DroppyUI.font(12, .medium))
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.regular)

@@ -127,8 +127,16 @@ private struct AIStatsDetail: View {
             summary = AgentStatsSummary.from(hook: await hookedLaps ?? [], log: await loggedLaps, hosted: await hostedLaps)
             loaded = true
         }
+        .opacity(loaded ? 1 : 0)
         .overlay {
-            if !loaded { ProgressView().controlSize(.small) }
+            if !loaded {
+                HStack(spacing: DroppyUI.Space.sm) {
+                    ProgressView().controlSize(.small)
+                    Text(L10n.s("Loading agent stats…"))
+                        .font(DroppyUI.font(11))
+                        .foregroundStyle(SettingsMetrics.secondary)
+                }
+            }
         }
     }
 }
@@ -200,6 +208,7 @@ struct AudioControlDetail: View {
 
     @State private var snapshot = Snapshot(devices: [], current: nil)
     @State private var loading = true
+    @State private var failedOutput: AudioDeviceID?
     @State private var loader = OffMainValueLoader(load: {
         Snapshot(
             devices: AudioOutput.devices().map {
@@ -213,8 +222,17 @@ struct AudioControlDetail: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L10n.s("System output")).font(DroppyUI.font(11, .semibold)).foregroundStyle(SettingsMetrics.secondary)
             if snapshot.devices.isEmpty {
-                Text(loading ? L10n.s("Reading output devices…") : L10n.s("No output devices found."))
-                    .font(DroppyUI.font(11)).foregroundStyle(SettingsMetrics.secondary)
+                HStack(spacing: DroppyUI.Space.sm) {
+                    if loading { ProgressView().controlSize(.small) }
+                    Text(loading ? L10n.s("Reading output devices…") : L10n.s("No output devices found."))
+                        .font(DroppyUI.font(11)).foregroundStyle(SettingsMetrics.secondary)
+                    if !loading {
+                        Button(L10n.s("Refresh")) { Task { await reload() } }
+                            .buttonStyle(.plain)
+                            .font(DroppyUI.font(11, .semibold))
+                            .foregroundStyle(Color(hex: "#5B8DF6"))
+                    }
+                }
             } else {
                 ForEach(snapshot.devices) { device in
                     HStack(spacing: 8) {
@@ -226,17 +244,28 @@ struct AudioControlDetail: View {
                         } else {
                             Button(L10n.s("Use")) {
                                 let id = device.id
-                                Task { @MainActor in
-                                    if let fresh = await loader.performAndReload({ _ = AudioOutput.setDefault(id) }) {
-                                        snapshot = fresh
-                                    }
-                                }
+                                Task { await useOutput(id) }
                             }
                             .buttonStyle(.plain)
                             .foregroundStyle(Color(hex: "#5B8DF6"))
                         }
                     }
                     .foregroundStyle(Color.white)
+                }
+            }
+            if failedOutput != nil {
+                HStack(spacing: DroppyUI.Space.sm) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(DroppyUI.amber)
+                    Text(L10n.s("macOS couldn't switch to that output."))
+                        .font(DroppyUI.font(11))
+                        .foregroundStyle(SettingsMetrics.secondary)
+                    Button(L10n.s("Try again")) {
+                        if let failedOutput { Task { await useOutput(failedOutput) } }
+                    }
+                    .buttonStyle(.plain)
+                    .font(DroppyUI.font(11, .semibold))
+                    .foregroundStyle(Color(hex: "#5B8DF6"))
                 }
             }
             Text(ComingLater.audioControl.detail)
@@ -247,13 +276,26 @@ struct AudioControlDetail: View {
         .overlay {
             if loading && !snapshot.devices.isEmpty { ProgressView().controlSize(.small) }
         }
-        .task {
-            let ticket = loader.loadFresh()
-            if let value = await loader.resolved(ticket) {
-                snapshot = value
-                loading = false
-            }
+        .task { await reload() }
+    }
+
+    @MainActor
+    private func reload() async {
+        loading = true
+        let ticket = loader.loadFresh()
+        if let value = await loader.resolved(ticket) {
+            snapshot = value
+            loading = false
         }
+    }
+
+    @MainActor
+    private func useOutput(_ id: AudioDeviceID) async {
+        failedOutput = nil
+        let changed = await AudioOutput.setDefaultOffMain(id)
+        let ticket = loader.loadFresh()
+        if let fresh = await loader.resolved(ticket) { snapshot = fresh }
+        if !changed { failedOutput = id }
     }
 }
 
@@ -287,8 +329,17 @@ private struct WindowListDetail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if windows.isEmpty {
-                Text(loading ? L10n.s("Reading the window list…") : L10n.s("No named windows are on screen right now."))
-                    .font(DroppyUI.font(11)).foregroundStyle(SettingsMetrics.secondary)
+                HStack(spacing: DroppyUI.Space.sm) {
+                    if loading { ProgressView().controlSize(.small) }
+                    Text(loading ? L10n.s("Reading the window list…") : L10n.s("No named windows are on screen right now."))
+                        .font(DroppyUI.font(11)).foregroundStyle(SettingsMetrics.secondary)
+                    if !loading {
+                        Button(L10n.s("Refresh")) { Task { await reload() } }
+                            .buttonStyle(.plain)
+                            .font(DroppyUI.font(11, .semibold))
+                            .foregroundStyle(Color(hex: "#5B8DF6"))
+                    }
+                }
             } else {
                 ForEach(windows.prefix(12)) { window in
                     HStack(spacing: 8) {
@@ -306,12 +357,16 @@ private struct WindowListDetail: View {
         .overlay {
             if loading && !windows.isEmpty { ProgressView().controlSize(.small) }
         }
-        .task {
-            let ticket = loader.loadFresh()
-            if let value = await loader.resolved(ticket) {
-                windows = value
-                loading = false
-            }
+        .task { await reload() }
+    }
+
+    @MainActor
+    private func reload() async {
+        loading = true
+        let ticket = loader.loadFresh()
+        if let value = await loader.resolved(ticket) {
+            windows = value
+            loading = false
         }
     }
 }

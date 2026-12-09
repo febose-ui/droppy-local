@@ -12,7 +12,7 @@ struct DropletHostView<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: symbol)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(DroppyUI.font(14, .semibold))
                     .foregroundStyle(DroppyUI.accent)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
@@ -29,7 +29,7 @@ struct DropletHostView<Content: View>: View {
             }
             content
         }
-        .padding(12)
+        .padding(DroppyUI.Space.ml)
         .notchSurface()
     }
 }

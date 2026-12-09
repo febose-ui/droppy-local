@@ -13,7 +13,7 @@ struct EmojiPickerView: View {
             VStack(spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 11))
+                        .font(DroppyUI.font(11))
                         .foregroundStyle(DroppyUI.textTertiary)
                     TextField(L10n.s("Search emoji"), text: $query)
                         .textFieldStyle(.plain)
@@ -31,7 +31,7 @@ struct EmojiPickerView: View {
                     ForEach(SkinTone.allCases, id: \.self) { skin in
                         Button { tone = skin } label: {
                             Text(skin.modifier)
-                                .font(.system(size: 15))
+                                .font(DroppyUI.font(15))
                                 .opacity(tone == skin ? 1 : 0.65)
                         }
                     }
@@ -51,7 +51,7 @@ struct EmojiPickerView: View {
                             ForEach(results) { entry in
                                 Button { copy(entry) } label: {
                                     Text(tone.map { EmojiCatalog.applying($0, to: entry) } ?? entry.emoji)
-                                        .font(.system(size: 20))
+                                        .font(DroppyUI.font(20))
                                         .frame(maxWidth: .infinity, minHeight: 32)
                                         .background(Color.white.opacity(0.05),
                                                     in: RoundedRectangle(cornerRadius: 7, style: .continuous))

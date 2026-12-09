@@ -44,7 +44,7 @@ private struct TranslateFields: View {
                         ForEach(languages, id: \.self) { Text(TranslateDroplet.displayName(for: $0)).tag($0) }
                     }
                     .labelsHidden()
-                    Image(systemName: "arrow.right").font(.system(size: 11)).foregroundStyle(DroppyUI.textTertiary)
+                    Image(systemName: "arrow.right").font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textTertiary)
                     Picker(L10n.s("To"), selection: $service.targetLanguage) {
                         ForEach(languages, id: \.self) { Text(TranslateDroplet.displayName(for: $0)).tag($0) }
                     }
@@ -55,7 +55,7 @@ private struct TranslateFields: View {
                     .font(DroppyUI.font(11))
                     .foregroundStyle(DroppyUI.text)
                     .frame(height: 56)
-                    .padding(6)
+                    .padding(DroppyUI.Space.s)
                     .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 
                 HStack {
