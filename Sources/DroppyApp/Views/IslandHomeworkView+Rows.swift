@@ -145,7 +145,7 @@ extension IslandHomeworkView {
             if let notes = item.notes {
                 Text(notes)
                     .font(DroppyUI.bodyFont())
-                    .foregroundStyle(.white.opacity(0.82))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.82))
                     .lineSpacing(2)
                     .lineLimit(8)
                     .fixedSize(horizontal: false, vertical: true)
@@ -214,7 +214,7 @@ extension IslandHomeworkView {
             } label: {
                 Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
                     .font(DroppyUI.titleFont())
-                    .foregroundStyle(isDone ? DroppyUI.mint : .white.opacity(0.4))
+                    .foregroundStyle(isDone ? DroppyUI.mint : DroppyUI.whiteForeground(0.4))
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
@@ -228,7 +228,7 @@ extension IslandHomeworkView {
                 Text(item.homeworkDisplayTitle)
                     .font(DroppyUI.emphasisFont(.medium))
                     .strikethrough(isDone)
-                    .foregroundStyle(isDone ? .white.opacity(0.4) : .white)
+                    .foregroundStyle(isDone ? DroppyUI.whiteForeground(0.4) : .white)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)

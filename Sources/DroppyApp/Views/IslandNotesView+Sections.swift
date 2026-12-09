@@ -52,7 +52,7 @@ extension IslandNotesView {
                     } label: {
                         Text(hidden > 0 ? L10n.f("Show %lld more", hidden) : L10n.s("Show less"))
                             .font(DroppyUI.bodyFont(.medium))
-                            .foregroundStyle(.white.opacity(0.5))
+                            .foregroundStyle(DroppyUI.whiteForeground(0.5))
                     }
                     .buttonStyle(DroppyPressStyle())
                     .accessibilityValue(doneExpanded ? L10n.s("Expanded") : L10n.s("Collapsed"))
@@ -75,7 +75,7 @@ extension IslandNotesView {
                     Text("\(total ?? notes.count)")
                         .font(DroppyUI.bodyFont(.semibold).monospacedDigit())
                         .contentTransition(.numericText())
-                        .foregroundStyle(.white.opacity(0.35))
+                        .foregroundStyle(DroppyUI.whiteForeground(0.35))
                         .padding(.horizontal, DroppyUI.Space.xs)
                         .frame(height: 15)
                         .background(.white.opacity(0.07), in: Capsule())

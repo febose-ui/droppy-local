@@ -173,7 +173,7 @@ struct IslandCompactPill: View {
                                 Text(timerPill.text)
                                     .font(DroppyUI.number(9.5, .semibold))
                                     .monospacedDigit()
-                                    .foregroundStyle(.white.opacity(0.86))
+                                    .foregroundStyle(DroppyUI.whiteForeground(0.86))
                                     .lineLimit(1)
                             }
                             .contentShape(Rectangle())
@@ -193,7 +193,7 @@ struct IslandCompactPill: View {
                             Text(L10n.f("Charging \u{00B7} %lld%%", stats.battery.level))
                                 .font(DroppyUI.captionFont(.semibold))
                                 .monospacedDigit()
-                                .foregroundStyle(.white.opacity(0.86))
+                                .foregroundStyle(DroppyUI.whiteForeground(0.86))
                                 .lineLimit(1)
                         }
                     } else if let pinned {
@@ -269,7 +269,7 @@ struct IslandCompactPill: View {
                             }
                             Text(secondaryActivity.title)
                                 .font(DroppyUI.captionFont(.semibold))
-                                .foregroundStyle(.white.opacity(0.88))
+                                .foregroundStyle(DroppyUI.whiteForeground(0.88))
                                 .lineLimit(1)
                                 .frame(maxWidth: 96, alignment: .trailing)
                         }
@@ -289,7 +289,7 @@ struct IslandCompactPill: View {
                                 Text(timerPill.text)
                                     .font(DroppyUI.number(9.5, .semibold))
                                     .monospacedDigit()
-                                    .foregroundStyle(.white.opacity(0.86))
+                                    .foregroundStyle(DroppyUI.whiteForeground(0.86))
                                     .lineLimit(1)
                                 Image(systemName: "timer")
                                     .font(DroppyUI.captionFont(.bold))

@@ -95,7 +95,7 @@ struct SettingsRootView: View {
                             .overlay {
                                 Image(systemName: "drop.fill")
                                     .font(DroppyUI.font(22))
-                                    .foregroundStyle(.white.opacity(0.85))
+                                    .foregroundStyle(DroppyUI.whiteForeground(0.85))
                             }
                         VStack(alignment: .leading, spacing: 0) {
                             Text(account.profile?.name ?? L10n.s("Droppy Local")).font(DroppyUI.emphasisFont(.semibold))

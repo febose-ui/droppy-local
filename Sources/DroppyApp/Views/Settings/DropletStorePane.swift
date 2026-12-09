@@ -299,7 +299,7 @@ struct DropletStorePane: View {
                         HStack(spacing: 6) {
                             Text(L10n.s(item.rawValue)).font(DroppyUI.emphasisFont(.medium))
                             Text("\(count(item))").font(DroppyUI.emphasisFont(.medium))
-                                .foregroundStyle(.white.opacity(0.8))
+                                .foregroundStyle(DroppyUI.whiteForeground(0.8))
                         }
                         .foregroundStyle(.white)
                         .padding(.horizontal, DroppyUI.Space.m)

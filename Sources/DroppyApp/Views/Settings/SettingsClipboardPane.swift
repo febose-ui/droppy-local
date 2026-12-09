@@ -242,7 +242,7 @@ struct ClipCardsMock: View {
     var body: some View {
         HStack(spacing: 7) {
             card(selected: true, kind: L10n.s("Screenshot"), symbol: "circle.fill", tint: DroppyUI.Palette.screenshotBlue) {
-                Image(systemName: "photo").font(DroppyUI.font(26)).foregroundStyle(.white.opacity(0.4))
+                Image(systemName: "photo").font(DroppyUI.font(26)).foregroundStyle(DroppyUI.whiteForeground(0.4))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             card(kind: L10n.s("Text"), symbol: "minus", tint: DroppyUI.caution) {

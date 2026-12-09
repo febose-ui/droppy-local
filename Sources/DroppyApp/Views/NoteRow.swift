@@ -33,7 +33,7 @@ struct NoteRow: View {
             Button { act(.toggleDone) } label: {
                 Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
                     .font(DroppyUI.font(16))
-                    .foregroundStyle(note.isCompleted ? DroppyUI.success : .white.opacity(hovering ? 0.5 : 0.3))
+                    .foregroundStyle(note.isCompleted ? DroppyUI.success : DroppyUI.whiteForeground(hovering ? 0.5 : 0.3))
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
@@ -48,7 +48,7 @@ struct NoteRow: View {
                 Text(NoteText.displayTitle(note.text))
                     .font(DroppyUI.emphasisFont())
                     .strikethrough(note.isCompleted, color: .white.opacity(0.35))
-                    .foregroundStyle(.white.opacity(note.isCompleted ? 0.4 : 0.95))
+                    .foregroundStyle(DroppyUI.whiteForeground(note.isCompleted ? 0.4 : 0.95))
                     .lineLimit(2)
                 if hasFacts { facts }
             }

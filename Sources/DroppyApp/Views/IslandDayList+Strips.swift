@@ -30,7 +30,7 @@ extension IslandDayList {
                     Button {
                         withAnimation(DroppyUI.Motion.adaptive(.easeOut(duration: 0.15), reduceMotion: reduceMotion)) { store.toggleNoteCompleted(note.id) }
                     } label: {
-                        Image(systemName: "circle").font(DroppyUI.emphasisFont()).foregroundStyle(.white.opacity(0.4))
+                        Image(systemName: "circle").font(DroppyUI.emphasisFont()).foregroundStyle(DroppyUI.whiteForeground(0.4))
                     }
                     .buttonStyle(DroppyPressStyle())
                     .accessibilityLabel(IslandAccessibility.doneToggle(isDone: false, subject: note.text))
@@ -181,8 +181,8 @@ extension IslandDayList {
             withAnimation(reduceMotion ? nil : ListMotion.spring) { filter = value }
         } label: {
             HStack(spacing: 4) {
-                Text(title).foregroundStyle(isOn ? .white : .white.opacity(0.55))
-                Text("\(count)").foregroundStyle(isOn ? tint : .white.opacity(0.34))
+                Text(title).foregroundStyle(isOn ? .white : DroppyUI.whiteForeground(0.55))
+                Text("\(count)").foregroundStyle(isOn ? tint : DroppyUI.whiteForeground(0.34))
             }
             .font(DroppyUI.bodyFont(.medium))
             .monospacedDigit()

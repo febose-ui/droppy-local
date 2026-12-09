@@ -372,7 +372,7 @@ struct QuickTilesEditor: View {
     private func icon(_ symbol: String, opacity: Double) -> some View {
         Image(systemName: symbol)
             .font(DroppyUI.font(17, .semibold))
-            .foregroundStyle(.white.opacity(opacity))
+            .foregroundStyle(DroppyUI.whiteForeground(opacity))
             .frame(width: 60, height: 50)
             .contentShape(Rectangle())
     }

@@ -22,7 +22,7 @@ struct OutputPickerSheet: View {
             HStack(spacing: 8) {
                 Image(systemName: "hifispeaker.fill")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.8))
                 Text(L10n.s("Audio output"))
                     .font(DroppyUI.display(13))
                     .foregroundStyle(.white)
@@ -101,7 +101,7 @@ struct OutputPickerSheet: View {
                         .accessibilityLabel(L10n.s("Current output"))
                 }
             }
-            .foregroundStyle(.white.opacity(isCurrent ? 0.95 : 0.68))
+            .foregroundStyle(DroppyUI.whiteForeground(isCurrent ? 0.95 : 0.68))
             .padding(.horizontal, 8)
             .frame(height: 28)
             .background(.white.opacity(isCurrent ? 0.10 : 0.04),

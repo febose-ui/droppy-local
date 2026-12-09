@@ -107,7 +107,7 @@ struct ObsidianDropletView: View {
 
     private var composeRow: some View {
         HStack(alignment: .bottom, spacing: DroppyUI.Space.s) {
-            TextField("", text: $service.draft, prompt: Text(L10n.s("Line to append")).foregroundStyle(.white.opacity(0.35)))
+            TextField("", text: $service.draft, prompt: Text(L10n.s("Line to append")).foregroundStyle(DroppyUI.whiteForeground(0.35)))
                 .textFieldStyle(.plain)
                 .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.text)

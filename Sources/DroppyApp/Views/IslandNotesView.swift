@@ -199,7 +199,7 @@ struct IslandNotesView: View {
                 .accessibilityHidden(true)
             Text(store.noteRemovals.last?.label ?? L10n.s("Deleted"))
                 .font(DroppyUI.emphasisFont(.medium))
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(DroppyUI.whiteForeground(0.85))
             Text("\u{00B7}").foregroundStyle(DroppyUI.whiteForeground(0.3))
             Button(action: undo) {
                 HStack(spacing: 5) {

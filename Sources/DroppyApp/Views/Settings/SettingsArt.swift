@@ -215,7 +215,7 @@ struct MockPlayer: View {
                         .font(.system(size: 14 * scale, weight: .semibold))
                     Text(L10n.s("Sample Artist"))
                         .font(.system(size: 13 * scale))
-                        .foregroundStyle(.white.opacity(0.65))
+                        .foregroundStyle(DroppyUI.whiteForeground(0.65))
                 }
                 Spacer(minLength: 0)
                 HStack(spacing: 2 * scale) {
@@ -236,14 +236,14 @@ struct MockPlayer: View {
                 Text("-25:01")
             }
             .font(.system(size: 11 * scale, weight: .medium))
-            .foregroundStyle(.white.opacity(0.7))
+            .foregroundStyle(DroppyUI.whiteForeground(0.7))
             HStack(spacing: 28 * scale) {
                 Image(systemName: "backward.fill")
                 Image(systemName: "play.fill").font(.system(size: 26 * scale))
                 Image(systemName: "forward.fill")
                 Image(systemName: "laptopcomputer")
                     .font(.system(size: 15 * scale))
-                    .foregroundStyle(.white.opacity(0.7))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.7))
             }
             .font(.system(size: 22 * scale))
         }

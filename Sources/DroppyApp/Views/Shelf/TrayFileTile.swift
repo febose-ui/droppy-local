@@ -54,7 +54,7 @@ struct TrayFileTile: View {
                 }
             Text(item.name)
                 .font(DroppyUI.captionFont(.medium))
-                .foregroundStyle(.white.opacity(unavailable ? 0.45 : 0.8))
+                .foregroundStyle(DroppyUI.whiteForeground(unavailable ? 0.45 : 0.8))
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(width: 66)
@@ -159,7 +159,7 @@ struct TrayFileTile: View {
                     Button { tray.togglePin(id: item.id) } label: {
                         Image(systemName: item.pinned ? "pin.fill" : "pin")
                             .font(DroppyUI.bodyFont())
-                            .foregroundStyle(item.pinned ? DroppyUI.amber : .white.opacity(0.8))
+                            .foregroundStyle(item.pinned ? DroppyUI.amber : DroppyUI.whiteForeground(0.8))
                     }
                     .buttonStyle(DroppyPressStyle())
                     .help(item.pinned ? L10n.s("Unpin · keep through retention") : L10n.s("Pin · keep through retention"))
@@ -168,7 +168,7 @@ struct TrayFileTile: View {
                         Button { tray.remove(item) } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .font(DroppyUI.emphasisFont())
-                                .foregroundStyle(.white.opacity(0.8))
+                                .foregroundStyle(DroppyUI.whiteForeground(0.8))
                         }
                         .buttonStyle(DroppyPressStyle())
                         .help(L10n.s("Remove from Basket"))

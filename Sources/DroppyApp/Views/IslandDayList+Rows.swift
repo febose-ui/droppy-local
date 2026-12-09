@@ -109,7 +109,7 @@ extension IslandDayList {
                     } label: {
                         Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
                             .font(DroppyUI.titleFont())
-                            .foregroundStyle(isDone ? DroppyUI.mint : .white.opacity(0.4))
+                            .foregroundStyle(isDone ? DroppyUI.mint : DroppyUI.whiteForeground(0.4))
                             .contentTransition(.symbolEffect(.replace))
                     }
                     .buttonStyle(DroppyPressStyle())
@@ -133,7 +133,7 @@ extension IslandDayList {
                 if let detail, !detail.isEmpty {
                     Text(detail)
                         .font(DroppyUI.bodyFont())
-                        .foregroundStyle(.white.opacity(0.55))
+                        .foregroundStyle(DroppyUI.whiteForeground(0.55))
                         .lineLimit(1)
                 }
             }

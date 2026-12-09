@@ -66,7 +66,7 @@ struct NoteEditorCard: View {
                 }
                 TextEditor(text: $body_)
                     .font(DroppyUI.emphasisFont())
-                    .foregroundStyle(.white.opacity(0.88))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.88))
                     .scrollContentBackground(.hidden)
                     .scrollIndicators(.never)
                     .focused(focus, equals: .body(note.id))
@@ -160,7 +160,7 @@ struct NoteEditorCard: View {
             .textFieldStyle(.plain)
             .font(DroppyUI.emphasisFont())
             .strikethrough(item.done, color: .white.opacity(0.3))
-            .foregroundStyle(.white.opacity(item.done ? 0.4 : 0.85))
+            .foregroundStyle(DroppyUI.whiteForeground(item.done ? 0.4 : 0.85))
             .focused(focus, equals: .item(item.id))
             .onSubmit { addItem(after: item.id) }
             .onExitCommand(perform: close)
@@ -189,7 +189,7 @@ struct NoteEditorCard: View {
             Button(L10n.s("Keep"), action: keepNote)
                 .buttonStyle(DroppyPressStyle())
                 .font(DroppyUI.emphasisFont(.medium))
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(DroppyUI.whiteForeground(0.7))
             Button(action: confirmDelete) {
                 Text(L10n.s("Delete"))
                     .font(DroppyUI.emphasisFont(.semibold))

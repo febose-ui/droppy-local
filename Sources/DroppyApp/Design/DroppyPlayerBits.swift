@@ -41,7 +41,7 @@ struct PlayerProgressBar: View {
                     Text("-" + clock(max(0, player.duration - player.elapsed)))
                 }
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.48))
+                .foregroundStyle(DroppyUI.whiteForeground(0.48))
             }
         }
     }

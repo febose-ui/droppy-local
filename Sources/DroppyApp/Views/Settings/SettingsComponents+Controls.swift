@@ -77,7 +77,7 @@ struct SMenu: View {
                 }
                 Image(systemName: "chevron.up.chevron.down")
                     .font(DroppyUI.captionFont(.bold))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.85))
                     .frame(width: 18, height: 18)
                     .background(SettingsMetrics.chip, in: Circle())
             }

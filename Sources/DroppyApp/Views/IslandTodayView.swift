@@ -251,7 +251,7 @@ struct IslandTodayView: View {
                 } label: {
                     Text(L10n.s("Today"))
                         .font(DroppyUI.bodyFont(.semibold))
-                        .foregroundStyle(.white.opacity(0.88))
+                        .foregroundStyle(DroppyUI.whiteForeground(0.88))
                         .padding(.horizontal, DroppyUI.Space.m)
                         .frame(height: ScheduleDayNavigationLayout.returnTargetHeight)
                         .background(Color.white.opacity(0.09), in: Capsule())
@@ -271,7 +271,7 @@ struct IslandTodayView: View {
         } label: {
             Image(systemName: symbol)
                 .font(DroppyUI.bodyFont(.bold))
-                .foregroundStyle(.white.opacity(0.88))
+                .foregroundStyle(DroppyUI.whiteForeground(0.88))
                 .frame(width: ScheduleDayNavigationLayout.targetSize, height: ScheduleDayNavigationLayout.targetSize)
                 .background(Color.white.opacity(0.08), in: Circle())
                 .contentShape(Circle())

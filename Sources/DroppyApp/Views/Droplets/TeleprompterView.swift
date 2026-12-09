@@ -118,7 +118,7 @@ struct TeleprompterView: View {
 
     private var composeRow: some View {
         HStack(alignment: .bottom, spacing: DroppyUI.Space.s) {
-            TextField("", text: $draft, prompt: Text(L10n.s("Paste a script here")).foregroundStyle(.white.opacity(0.35)), axis: .vertical)
+            TextField("", text: $draft, prompt: Text(L10n.s("Paste a script here")).foregroundStyle(DroppyUI.whiteForeground(0.35)), axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.text)

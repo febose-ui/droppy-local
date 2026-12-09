@@ -117,7 +117,7 @@ struct IslandClock: View {
             Text(context.date.formatted(date: .omitted, time: .shortened))
                 .font(DroppyUI.captionFont(.medium))
                 .monospacedDigit()
-                .foregroundStyle(.white.opacity(0.78))
+                .foregroundStyle(DroppyUI.whiteForeground(0.78))
         }
     }
 }

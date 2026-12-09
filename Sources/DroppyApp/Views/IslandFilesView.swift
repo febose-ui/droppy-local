@@ -454,7 +454,7 @@ struct IslandFilesView: View {
         } label: {
             Image(systemName: "eye")
                 .font(DroppyUI.bodyFont(.semibold))
-                .foregroundStyle(Color.white.opacity(0.78))
+                .foregroundStyle(DroppyUI.whiteForeground(0.78))
                 .frame(width: Self.actionTargetSize, height: Self.actionTargetSize)
                 .background(Color.white.opacity(0.065), in: Circle())
                 .overlay {

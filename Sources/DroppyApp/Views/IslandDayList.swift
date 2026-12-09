@@ -65,7 +65,7 @@ struct IslandDayList: View {
                         .foregroundStyle(DroppyUI.amber)
                     Text(L10n.f("No school on %@", day.formatted(.dateTime.weekday(.wide))))
                         .font(DroppyUI.bodyFont(.semibold))
-                        .foregroundStyle(.white.opacity(0.85))
+                        .foregroundStyle(DroppyUI.whiteForeground(0.85))
                 }
                 .padding(.leading, DroppyUI.Space.xxs)
                 nextDayPreview(next)
@@ -186,7 +186,7 @@ struct IslandDayList: View {
                     .font(DroppyUI.bodyFont(.semibold))
                 Image(systemName: "chevron.right").font(DroppyUI.captionFont(.bold))
             }
-            .foregroundStyle(.white.opacity(0.85))
+            .foregroundStyle(DroppyUI.whiteForeground(0.85))
             .padding(.horizontal, DroppyUI.Space.m)
             .frame(height: 24)
             .background(Color.white.opacity(0.08), in: Capsule())
