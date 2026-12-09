@@ -8,5 +8,26 @@ extension SnapshotRenderer {
         let accountModel = SettingsModel()
         render(LocalAccountPane().environmentObject(accountModel).preferredColorScheme(.dark), size: CGSize(width: 704, height: 900), to: url.appendingPathComponent("settings-local-account.png"))
         render(IntroView(openIsland: {}, openSettings: {}), size: CGSize(width: 500, height: 460), to: url.appendingPathComponent("intro-welcome.png"))
+
+        // The route→pane mapper exists so review captures can draw any pane
+        // offscreen; these scenes give the matrix the same coverage of the
+        // high-traffic panes the island pages already had.
+        let paneSize = CGSize(width: 704, height: 900)
+        for (route, name) in [
+            (SettingsRoute.general, "settings-general"),
+            (SettingsRoute.store, "settings-droplet-store"),
+            (SettingsRoute.clipboard, "settings-clipboard"),
+            (SettingsRoute.shortcuts, "settings-shortcuts"),
+            (SettingsRoute.shelf, "settings-shelf"),
+            (SettingsRoute.basket, "settings-basket"),
+        ] {
+            render(
+                SettingsRootView.pane(route, model: accountModel, store: scene.store, version: "1.0.0", onReplayIntro: {})
+                    .environmentObject(accountModel)
+                    .preferredColorScheme(.dark),
+                size: paneSize,
+                to: url.appendingPathComponent("\(name).png")
+            )
+        }
     }
 }
