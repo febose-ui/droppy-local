@@ -1,0 +1,714 @@
+{
+  "commit_count": 334,
+  "generated": "2026-12-09T09:35:03+00:00",
+  "label": "relay4-pageprobe-before",
+  "mismatched_commits": 0,
+  "overall": {
+    "max_ms": 67.28,
+    "mean_ms": 12.76,
+    "min_ms": 6.07,
+    "n": 333,
+    "p50_ms": 11.45,
+    "p95_ms": 25.5
+  },
+  "pair_count": 56,
+  "pairs": [
+    {
+      "max_ms": 15.37,
+      "mean_ms": 11.46,
+      "min_ms": 7.48,
+      "n": 6,
+      "p50_ms": 11.63,
+      "p95_ms": 15.01,
+      "source": "agents",
+      "target": "clipboard"
+    },
+    {
+      "max_ms": 31.09,
+      "mean_ms": 12.62,
+      "min_ms": 7.08,
+      "n": 6,
+      "p50_ms": 9.36,
+      "p95_ms": 26.09,
+      "source": "agents",
+      "target": "files"
+    },
+    {
+      "max_ms": 23.37,
+      "mean_ms": 11.88,
+      "min_ms": 7.87,
+      "n": 6,
+      "p50_ms": 10.19,
+      "p95_ms": 20.43,
+      "source": "agents",
+      "target": "homework"
+    },
+    {
+      "max_ms": 36.8,
+      "mean_ms": 15.07,
+      "min_ms": 7.26,
+      "n": 6,
+      "p50_ms": 11.5,
+      "p95_ms": 31.55,
+      "source": "agents",
+      "target": "notes"
+    },
+    {
+      "max_ms": 67.28,
+      "mean_ms": 26.09,
+      "min_ms": 11.36,
+      "n": 6,
+      "p50_ms": 18.93,
+      "p95_ms": 57.54,
+      "source": "agents",
+      "target": "shelf"
+    },
+    {
+      "max_ms": 22.13,
+      "mean_ms": 11.26,
+      "min_ms": 7.95,
+      "n": 6,
+      "p50_ms": 9.41,
+      "p95_ms": 19.2,
+      "source": "agents",
+      "target": "today"
+    },
+    {
+      "max_ms": 29.86,
+      "mean_ms": 15.59,
+      "min_ms": 8.22,
+      "n": 6,
+      "p50_ms": 14.6,
+      "p95_ms": 26.87,
+      "source": "agents",
+      "target": "usage"
+    },
+    {
+      "max_ms": 15.82,
+      "mean_ms": 12.28,
+      "min_ms": 7.6,
+      "n": 9,
+      "p50_ms": 13.79,
+      "p95_ms": 15.57,
+      "source": "clipboard",
+      "target": "agents"
+    },
+    {
+      "max_ms": 11.07,
+      "mean_ms": 8.84,
+      "min_ms": 6.44,
+      "n": 6,
+      "p50_ms": 8.89,
+      "p95_ms": 11.06,
+      "source": "clipboard",
+      "target": "files"
+    },
+    {
+      "max_ms": 13.69,
+      "mean_ms": 10.04,
+      "min_ms": 7.14,
+      "n": 6,
+      "p50_ms": 9.78,
+      "p95_ms": 13.41,
+      "source": "clipboard",
+      "target": "homework"
+    },
+    {
+      "max_ms": 16.22,
+      "mean_ms": 11.71,
+      "min_ms": 7.38,
+      "n": 6,
+      "p50_ms": 11.7,
+      "p95_ms": 16.07,
+      "source": "clipboard",
+      "target": "notes"
+    },
+    {
+      "max_ms": 26.84,
+      "mean_ms": 26.33,
+      "min_ms": 25.84,
+      "n": 3,
+      "p50_ms": 26.3,
+      "p95_ms": 26.79,
+      "source": "clipboard",
+      "target": "shelf"
+    },
+    {
+      "max_ms": 14.26,
+      "mean_ms": 10.15,
+      "min_ms": 7.52,
+      "n": 6,
+      "p50_ms": 9.87,
+      "p95_ms": 13.58,
+      "source": "clipboard",
+      "target": "today"
+    },
+    {
+      "max_ms": 18.95,
+      "mean_ms": 12.75,
+      "min_ms": 7.17,
+      "n": 6,
+      "p50_ms": 12.75,
+      "p95_ms": 18.52,
+      "source": "clipboard",
+      "target": "usage"
+    },
+    {
+      "max_ms": 14.59,
+      "mean_ms": 10.76,
+      "min_ms": 6.74,
+      "n": 6,
+      "p50_ms": 10.67,
+      "p95_ms": 14.5,
+      "source": "files",
+      "target": "agents"
+    },
+    {
+      "max_ms": 14.29,
+      "mean_ms": 9.86,
+      "min_ms": 6.33,
+      "n": 6,
+      "p50_ms": 9.25,
+      "p95_ms": 14.12,
+      "source": "files",
+      "target": "clipboard"
+    },
+    {
+      "max_ms": 11.06,
+      "mean_ms": 8.99,
+      "min_ms": 6.37,
+      "n": 6,
+      "p50_ms": 9.56,
+      "p95_ms": 11.04,
+      "source": "files",
+      "target": "homework"
+    },
+    {
+      "max_ms": 15.48,
+      "mean_ms": 11.09,
+      "min_ms": 6.88,
+      "n": 6,
+      "p50_ms": 11.04,
+      "p95_ms": 15.41,
+      "source": "files",
+      "target": "notes"
+    },
+    {
+      "max_ms": 25.37,
+      "mean_ms": 17.29,
+      "min_ms": 9.79,
+      "n": 6,
+      "p50_ms": 16.43,
+      "p95_ms": 25.34,
+      "source": "files",
+      "target": "shelf"
+    },
+    {
+      "max_ms": 10.04,
+      "mean_ms": 8.34,
+      "min_ms": 6.61,
+      "n": 6,
+      "p50_ms": 8.26,
+      "p95_ms": 10.02,
+      "source": "files",
+      "target": "today"
+    },
+    {
+      "max_ms": 16.28,
+      "mean_ms": 11.41,
+      "min_ms": 7.02,
+      "n": 6,
+      "p50_ms": 11.5,
+      "p95_ms": 15.99,
+      "source": "files",
+      "target": "usage"
+    },
+    {
+      "max_ms": 15.01,
+      "mean_ms": 11.0,
+      "min_ms": 6.96,
+      "n": 6,
+      "p50_ms": 11.03,
+      "p95_ms": 14.98,
+      "source": "homework",
+      "target": "agents"
+    },
+    {
+      "max_ms": 15.09,
+      "mean_ms": 11.04,
+      "min_ms": 7.49,
+      "n": 6,
+      "p50_ms": 10.82,
+      "p95_ms": 14.89,
+      "source": "homework",
+      "target": "clipboard"
+    },
+    {
+      "max_ms": 11.03,
+      "mean_ms": 8.58,
+      "min_ms": 6.22,
+      "n": 6,
+      "p50_ms": 8.65,
+      "p95_ms": 10.92,
+      "source": "homework",
+      "target": "files"
+    },
+    {
+      "max_ms": 16.19,
+      "mean_ms": 11.69,
+      "min_ms": 6.94,
+      "n": 6,
+      "p50_ms": 11.71,
+      "p95_ms": 16.14,
+      "source": "homework",
+      "target": "notes"
+    },
+    {
+      "max_ms": 25.63,
+      "mean_ms": 18.61,
+      "min_ms": 10.43,
+      "n": 6,
+      "p50_ms": 19.67,
+      "p95_ms": 25.61,
+      "source": "homework",
+      "target": "shelf"
+    },
+    {
+      "max_ms": 11.7,
+      "mean_ms": 9.24,
+      "min_ms": 7.35,
+      "n": 6,
+      "p50_ms": 8.96,
+      "p95_ms": 11.5,
+      "source": "homework",
+      "target": "today"
+    },
+    {
+      "max_ms": 17.98,
+      "mean_ms": 12.39,
+      "min_ms": 7.42,
+      "n": 6,
+      "p50_ms": 12.7,
+      "p95_ms": 17.48,
+      "source": "homework",
+      "target": "usage"
+    },
+    {
+      "max_ms": 15.07,
+      "mean_ms": 11.04,
+      "min_ms": 7.28,
+      "n": 6,
+      "p50_ms": 11.01,
+      "p95_ms": 14.84,
+      "source": "notes",
+      "target": "agents"
+    },
+    {
+      "max_ms": 15.22,
+      "mean_ms": 10.96,
+      "min_ms": 7.04,
+      "n": 6,
+      "p50_ms": 10.93,
+      "p95_ms": 14.95,
+      "source": "notes",
+      "target": "clipboard"
+    },
+    {
+      "max_ms": 12.48,
+      "mean_ms": 9.28,
+      "min_ms": 6.26,
+      "n": 6,
+      "p50_ms": 9.57,
+      "p95_ms": 12.08,
+      "source": "notes",
+      "target": "files"
+    },
+    {
+      "max_ms": 12.28,
+      "mean_ms": 9.71,
+      "min_ms": 7.11,
+      "n": 6,
+      "p50_ms": 9.76,
+      "p95_ms": 12.26,
+      "source": "notes",
+      "target": "homework"
+    },
+    {
+      "max_ms": 25.65,
+      "mean_ms": 18.42,
+      "min_ms": 10.83,
+      "n": 6,
+      "p50_ms": 18.73,
+      "p95_ms": 25.61,
+      "source": "notes",
+      "target": "shelf"
+    },
+    {
+      "max_ms": 11.84,
+      "mean_ms": 9.54,
+      "min_ms": 7.48,
+      "n": 6,
+      "p50_ms": 9.46,
+      "p95_ms": 11.67,
+      "source": "notes",
+      "target": "today"
+    },
+    {
+      "max_ms": 15.98,
+      "mean_ms": 11.86,
+      "min_ms": 7.96,
+      "n": 6,
+      "p50_ms": 11.84,
+      "p95_ms": 15.87,
+      "source": "notes",
+      "target": "usage"
+    },
+    {
+      "max_ms": 18.39,
+      "mean_ms": 18.28,
+      "min_ms": 18.15,
+      "n": 3,
+      "p50_ms": 18.32,
+      "p95_ms": 18.38,
+      "source": "shelf",
+      "target": "agents"
+    },
+    {
+      "max_ms": 20.54,
+      "mean_ms": 15.08,
+      "min_ms": 10.68,
+      "n": 6,
+      "p50_ms": 14.47,
+      "p95_ms": 19.99,
+      "source": "shelf",
+      "target": "clipboard"
+    },
+    {
+      "max_ms": 15.6,
+      "mean_ms": 14.79,
+      "min_ms": 13.98,
+      "n": 6,
+      "p50_ms": 14.83,
+      "p95_ms": 15.5,
+      "source": "shelf",
+      "target": "files"
+    },
+    {
+      "max_ms": 19.3,
+      "mean_ms": 16.45,
+      "min_ms": 14.1,
+      "n": 6,
+      "p50_ms": 16.54,
+      "p95_ms": 18.96,
+      "source": "shelf",
+      "target": "homework"
+    },
+    {
+      "max_ms": 20.89,
+      "mean_ms": 18.88,
+      "min_ms": 17.75,
+      "n": 6,
+      "p50_ms": 18.33,
+      "p95_ms": 20.66,
+      "source": "shelf",
+      "target": "notes"
+    },
+    {
+      "max_ms": 17.84,
+      "mean_ms": 16.06,
+      "min_ms": 14.78,
+      "n": 6,
+      "p50_ms": 15.59,
+      "p95_ms": 17.82,
+      "source": "shelf",
+      "target": "today"
+    },
+    {
+      "max_ms": 21.46,
+      "mean_ms": 20.14,
+      "min_ms": 19.47,
+      "n": 6,
+      "p50_ms": 19.92,
+      "p95_ms": 21.21,
+      "source": "shelf",
+      "target": "usage"
+    },
+    {
+      "max_ms": 15.36,
+      "mean_ms": 11.09,
+      "min_ms": 6.85,
+      "n": 6,
+      "p50_ms": 11.19,
+      "p95_ms": 15.27,
+      "source": "today",
+      "target": "agents"
+    },
+    {
+      "max_ms": 14.22,
+      "mean_ms": 11.14,
+      "min_ms": 7.16,
+      "n": 6,
+      "p50_ms": 11.46,
+      "p95_ms": 14.18,
+      "source": "today",
+      "target": "clipboard"
+    },
+    {
+      "max_ms": 11.79,
+      "mean_ms": 8.81,
+      "min_ms": 6.07,
+      "n": 6,
+      "p50_ms": 8.48,
+      "p95_ms": 11.76,
+      "source": "today",
+      "target": "files"
+    },
+    {
+      "max_ms": 13.88,
+      "mean_ms": 10.16,
+      "min_ms": 7.39,
+      "n": 6,
+      "p50_ms": 9.38,
+      "p95_ms": 13.77,
+      "source": "today",
+      "target": "homework"
+    },
+    {
+      "max_ms": 19.12,
+      "mean_ms": 12.49,
+      "min_ms": 7.01,
+      "n": 6,
+      "p50_ms": 12.21,
+      "p95_ms": 18.55,
+      "source": "today",
+      "target": "notes"
+    },
+    {
+      "max_ms": 27.65,
+      "mean_ms": 19.29,
+      "min_ms": 10.57,
+      "n": 6,
+      "p50_ms": 19.79,
+      "p95_ms": 27.41,
+      "source": "today",
+      "target": "shelf"
+    },
+    {
+      "max_ms": 18.42,
+      "mean_ms": 12.87,
+      "min_ms": 7.27,
+      "n": 6,
+      "p50_ms": 13.48,
+      "p95_ms": 18.06,
+      "source": "today",
+      "target": "usage"
+    },
+    {
+      "max_ms": 8.41,
+      "mean_ms": 7.78,
+      "min_ms": 7.2,
+      "n": 6,
+      "p50_ms": 7.8,
+      "p95_ms": 8.34,
+      "source": "usage",
+      "target": "agents"
+    },
+    {
+      "max_ms": 14.85,
+      "mean_ms": 11.55,
+      "min_ms": 8.67,
+      "n": 6,
+      "p50_ms": 11.08,
+      "p95_ms": 14.76,
+      "source": "usage",
+      "target": "clipboard"
+    },
+    {
+      "max_ms": 12.79,
+      "mean_ms": 9.33,
+      "min_ms": 6.83,
+      "n": 6,
+      "p50_ms": 9.13,
+      "p95_ms": 12.37,
+      "source": "usage",
+      "target": "files"
+    },
+    {
+      "max_ms": 12.89,
+      "mean_ms": 10.05,
+      "min_ms": 6.92,
+      "n": 6,
+      "p50_ms": 9.97,
+      "p95_ms": 12.85,
+      "source": "usage",
+      "target": "homework"
+    },
+    {
+      "max_ms": 19.96,
+      "mean_ms": 12.94,
+      "min_ms": 7.97,
+      "n": 6,
+      "p50_ms": 12.38,
+      "p95_ms": 19.2,
+      "source": "usage",
+      "target": "notes"
+    },
+    {
+      "max_ms": 30.08,
+      "mean_ms": 19.56,
+      "min_ms": 11.19,
+      "n": 6,
+      "p50_ms": 18.97,
+      "p95_ms": 29.11,
+      "source": "usage",
+      "target": "shelf"
+    },
+    {
+      "max_ms": 14.83,
+      "mean_ms": 10.52,
+      "min_ms": 7.43,
+      "n": 6,
+      "p50_ms": 10.16,
+      "p95_ms": 14.23,
+      "source": "usage",
+      "target": "today"
+    }
+  ],
+  "posts": 334,
+  "raw_pair_count": 334,
+  "requested_steps": 334,
+  "scope": "Latency is inside the isolated app, from receiving the scripted page notification to the first committed frame after the tab change. Window-server compositing and real input-device latency are not included.",
+  "slowest_by_p95": [
+    {
+      "max_ms": 67.28,
+      "mean_ms": 26.09,
+      "min_ms": 11.36,
+      "n": 6,
+      "p50_ms": 18.93,
+      "p95_ms": 57.54,
+      "source": "agents",
+      "target": "shelf"
+    },
+    {
+      "max_ms": 36.8,
+      "mean_ms": 15.07,
+      "min_ms": 7.26,
+      "n": 6,
+      "p50_ms": 11.5,
+      "p95_ms": 31.55,
+      "source": "agents",
+      "target": "notes"
+    },
+    {
+      "max_ms": 30.08,
+      "mean_ms": 19.56,
+      "min_ms": 11.19,
+      "n": 6,
+      "p50_ms": 18.97,
+      "p95_ms": 29.11,
+      "source": "usage",
+      "target": "shelf"
+    },
+    {
+      "max_ms": 27.65,
+      "mean_ms": 19.29,
+      "min_ms": 10.57,
+      "n": 6,
+      "p50_ms": 19.79,
+      "p95_ms": 27.41,
+      "source": "today",
+      "target": "shelf"
+    },
+    {
+      "max_ms": 29.86,
+      "mean_ms": 15.59,
+      "min_ms": 8.22,
+      "n": 6,
+      "p50_ms": 14.6,
+      "p95_ms": 26.87,
+      "source": "agents",
+      "target": "usage"
+    },
+    {
+      "max_ms": 26.84,
+      "mean_ms": 26.33,
+      "min_ms": 25.84,
+      "n": 3,
+      "p50_ms": 26.3,
+      "p95_ms": 26.79,
+      "source": "clipboard",
+      "target": "shelf"
+    },
+    {
+      "max_ms": 31.09,
+      "mean_ms": 12.62,
+      "min_ms": 7.08,
+      "n": 6,
+      "p50_ms": 9.36,
+      "p95_ms": 26.09,
+      "source": "agents",
+      "target": "files"
+    },
+    {
+      "max_ms": 25.63,
+      "mean_ms": 18.61,
+      "min_ms": 10.43,
+      "n": 6,
+      "p50_ms": 19.67,
+      "p95_ms": 25.61,
+      "source": "homework",
+      "target": "shelf"
+    },
+    {
+      "max_ms": 25.65,
+      "mean_ms": 18.42,
+      "min_ms": 10.83,
+      "n": 6,
+      "p50_ms": 18.73,
+      "p95_ms": 25.61,
+      "source": "notes",
+      "target": "shelf"
+    },
+    {
+      "max_ms": 25.37,
+      "mean_ms": 17.29,
+      "min_ms": 9.79,
+      "n": 6,
+      "p50_ms": 16.43,
+      "p95_ms": 25.34,
+      "source": "files",
+      "target": "shelf"
+    },
+    {
+      "max_ms": 21.46,
+      "mean_ms": 20.14,
+      "min_ms": 19.47,
+      "n": 6,
+      "p50_ms": 19.92,
+      "p95_ms": 21.21,
+      "source": "shelf",
+      "target": "usage"
+    },
+    {
+      "max_ms": 20.89,
+      "mean_ms": 18.88,
+      "min_ms": 17.75,
+      "n": 6,
+      "p50_ms": 18.33,
+      "p95_ms": 20.66,
+      "source": "shelf",
+      "target": "notes"
+    }
+  ],
+  "tabs": [
+    "agents",
+    "usage",
+    "today",
+    "homework",
+    "notes",
+    "files",
+    "clipboard",
+    "shelf"
+  ],
+  "trigger_count": 334
+}

@@ -284,6 +284,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Debug-only, cross-process open trigger. In a normal or isolated launch
         // this is a no-op; see OpenLatencyProbe for the gate.
         installOpenProbe()
+        installPageProbe()
         startupPhase("observers-probe")
         startupPhase("hotkeys-deferred")
         startDisplaySync()
@@ -327,6 +328,8 @@ extension Notification.Name {
     static let droppyOpenPage = Notification.Name("droppy.openPage")
     /// Local hop from the Darwin notify callback to the main-actor handler.
     static let droppyProbeOpenIsland = Notification.Name("droppy.probeOpenIsland")
+    /// Isolated-review-only hop for the page-switch probe.
+    static let droppyProbePageSwitch = Notification.Name("droppy.probePageSwitch")
 }
 
 /// Gate and naming for the scripted island-open probe. Kept as a pure helper so

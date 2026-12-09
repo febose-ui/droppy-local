@@ -34,6 +34,49 @@ extension AppDelegate {
         performShortcut(.toggleIsland)
     }
 
+    /// Isolated-review-only page probe. The Darwin notification carries no
+    /// payload; the destination is read back from a small file inside the
+    /// isolated root and must be one of `NotchHUDView.Tab`'s fixed raw values.
+    func installPageProbe() {
+        guard PageSwitchProbe.isEnabled(
+            isolated: AppRuntime.isIsolated,
+            environment: ProcessInfo.processInfo.environment
+        ) else { return }
+        CFNotificationCenterAddObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            nil,
+            { _, _, _, _, _ in
+                onMain { NotificationCenter.default.post(name: .droppyProbePageSwitch, object: nil) }
+            },
+            PageSwitchProbe.notificationName as CFString,
+            nil,
+            .deliverImmediately
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(probePageSwitch),
+            name: .droppyProbePageSwitch,
+            object: nil
+        )
+    }
+
+    @objc func probePageSwitch() {
+        guard let review = AppRuntime.review,
+              let target = PageSwitchProbe.target(in: review.root),
+              let panel = activeNotchPanel else { return }
+        ValidationRecorder.pageSwitchTrigger(sequence: probeSequence, target: target.rawValue)
+        probeSequence += 1
+        // The probe measures page switching, not opening. While the panel is
+        // already expanded, setting the destination directly keeps each step a
+        // pure tab change; `open(at:)` would re-run the whole open path in the
+        // offscreen review harness and flood the measurement with morph work.
+        if panel.island.isExpanded {
+            panel.island.destination = .page(target)
+        } else {
+            panel.open(at: .page(target))
+        }
+    }
+
     /// `droppy-local:` URLs from Shortcuts, Alfred or the command line. The
     /// router validates every command; nothing here opens arbitrary files or
     /// runs arbitrary code.
