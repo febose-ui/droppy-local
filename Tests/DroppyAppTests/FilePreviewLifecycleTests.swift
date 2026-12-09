@@ -86,10 +86,63 @@ final class FilePreviewLifecycleTests: XCTestCase {
         }
     }
 
+    private func requireRealWindowTests() throws {
+        guard ProcessInfo.processInfo.environment["DROPPY_REAL_WINDOW_TESTS"] == "1" else {
+            throw XCTSkip("Real AppKit fullscreen transitions are opt-in; set DROPPY_REAL_WINDOW_TESTS=1")
+        }
+    }
+
+    func testPreviewWindowStateMachineEscapeTransitionsWithoutRealFullscreen() {
+        let machine = PreviewWindowStateMachine()
+        XCTAssertEqual(machine.phase, .windowed)
+        XCTAssertEqual(machine.escapeAction(), .close)
+
+        XCTAssertTrue(machine.beginPendingFullScreenEntry())
+        XCTAssertEqual(machine.phase, .pendingFullScreenEntry)
+        XCTAssertEqual(machine.escapeAction(), .cancelPendingFullScreenEntryAndClose)
+        machine.cancelPendingFullScreenEntry()
+        XCTAssertEqual(machine.phase, .windowed)
+
+        XCTAssertTrue(machine.beginPendingFullScreenEntry())
+        XCTAssertTrue(machine.finishPendingFullScreenEntry())
+        XCTAssertEqual(machine.phase, .enteringFullScreen)
+        machine.didEnterFullScreen()
+        XCTAssertEqual(machine.phase, .fullScreen)
+        XCTAssertEqual(machine.escapeAction(), .exitFullScreen)
+
+        machine.willExitFullScreen()
+        XCTAssertEqual(machine.phase, .exitingFullScreen)
+        XCTAssertEqual(machine.escapeAction(), .waitForFullScreenExit)
+        machine.didExitFullScreen()
+        XCTAssertEqual(machine.phase, .windowed)
+        XCTAssertEqual(machine.escapeAction(), .close)
+    }
+
+    func testPreviewWindowStateMachineFailureTransitionsWithoutRealFullscreen() {
+        let machine = PreviewWindowStateMachine()
+        machine.beginFullScreenEntry()
+        XCTAssertEqual(machine.phase, .enteringFullScreen)
+        machine.didFailToEnterFullScreen()
+        XCTAssertEqual(machine.phase, .windowed)
+
+        machine.beginFullScreenEntry()
+        machine.didEnterFullScreen()
+        machine.willExitFullScreen()
+        machine.didFailToExitFullScreen()
+        XCTAssertEqual(machine.phase, .fullScreen)
+        XCTAssertEqual(machine.escapeAction(), .exitFullScreen)
+
+        machine.willExitFullScreen()
+        machine.didExitFullScreen()
+        machine.close()
+        XCTAssertEqual(machine.phase, .closed)
+    }
+
     func testRealPreviewWindowPDFSequenceFromTodaysFiles() throws {
         guard AppRuntime.review == nil else {
             throw XCTSkip("Requires non-ReviewTrayRoute runtime to instantiate live PreviewHostWindow")
         }
+        try requireRealWindowTests()
         let app = NSApplication.shared
         let originalPolicy = app.activationPolicy()
         defer { app.setActivationPolicy(originalPolicy) }
@@ -224,6 +277,7 @@ final class FilePreviewLifecycleTests: XCTestCase {
         guard AppRuntime.review == nil else {
             throw XCTSkip("Requires non-ReviewTrayRoute runtime to instantiate live PreviewHostWindow")
         }
+        try requireRealWindowTests()
         let app = NSApplication.shared
         let originalPolicy = app.activationPolicy()
         defer { app.setActivationPolicy(originalPolicy) }
