@@ -10,6 +10,12 @@ struct ShelfPanel: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.snapshotReduceTransparency) private var snapshotReduceTransparency
+
+    /// Reduce Transparency flattens glass exactly as it flattens materials:
+    /// the finish's glass path is only glass while the setting is off.
+    private var effectiveGlass: Bool {
+        finish.isGlass && !reduceTransparency && !snapshotReduceTransparency
+    }
     let topInset: CGFloat
     let collapsedSize: CGSize
     var isOpen = true
@@ -166,7 +172,7 @@ struct ShelfPanel: View {
         return ZStack {
             // Black at the notch, with the finish deciding how soon it gives
             // way to glass (`IslandFinish.blackStops`).
-            if finish.isGlass {
+            if effectiveGlass {
                 GlassBackdrop(cornerRadius: ShelfMetrics.cornerRadius)
             } else if reduceTransparency || snapshotReduceTransparency {
                 Rectangle().fill(DroppyUI.panel)
@@ -180,7 +186,7 @@ struct ShelfPanel: View {
                 startPoint: .top,
                 endPoint: .bottom
             )
-            if finish.isGlass {
+            if effectiveGlass {
                 // The lip catches a little light, so the glass reads as a surface.
                 LinearGradient(
                     stops: IslandFinish.easedStops(from: 0.45, to: 1, lip: 0).map {
@@ -219,7 +225,7 @@ struct ShelfPanel: View {
         .overlay {
             if isDropTargeted {
                 outline.stroke(accent.opacity(0.7), lineWidth: 1.5)
-            } else if finish.isGlass {
+            } else if effectiveGlass {
                 // Glass catches light on its lower edge and shoulders; a flat
                 // hairline would read as a sticker.
                 outline.stroke(GlassRim.gradient, lineWidth: 1)
@@ -295,9 +301,9 @@ struct ShelfPanel: View {
         }
         .frame(maxWidth: ShelfMetrics.schoolWidth)
         .frame(height: ShelfMetrics.pagerHeight)
-        .background(Color.black.opacity(finish.isGlass ? 0.18 : 0.32), in: pagerShape)
+        .background(Color.black.opacity(effectiveGlass ? 0.18 : 0.32), in: pagerShape)
         .background {
-            if finish.isGlass {
+            if effectiveGlass {
                 GlassBackdrop(cornerRadius: 15).clipShape(pagerShape)
             } else if reduceTransparency || snapshotReduceTransparency {
                 pagerShape.fill(DroppyUI.panel)
@@ -305,7 +311,7 @@ struct ShelfPanel: View {
                 pagerShape.fill(.ultraThinMaterial)
             }
         }
-        .overlay { pagerShape.strokeBorder(finish.isGlass ? AnyShapeStyle(GlassRim.gradient) : AnyShapeStyle(Color.white.opacity(0.14)), lineWidth: 1) }
+        .overlay { pagerShape.strokeBorder(effectiveGlass ? AnyShapeStyle(GlassRim.gradient) : AnyShapeStyle(Color.white.opacity(0.14)), lineWidth: 1) }
         .overlay(alignment: .top) {
             pagerShape.fill(LinearGradient(colors: [.white.opacity(0.1), .clear], startPoint: .top, endPoint: .bottom))
                 .frame(height: 1)
