@@ -127,7 +127,7 @@ struct ShareSheet: View {
             Spacer()
             Button { close() } label: {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 15))
+                    .font(DroppyUI.font(15))
                     .foregroundStyle(DroppyUI.textSecondary)
             }
             .buttonStyle(DroppyPressStyle())
@@ -138,7 +138,7 @@ struct ShareSheet: View {
     private func row(_ item: ShareItem) -> some View {
         HStack(spacing: 10) {
             Image(systemName: item.isDirectory ? "folder.fill" : "doc.fill")
-                .font(.system(size: 16))
+                .font(DroppyUI.font(16))
                 .foregroundStyle(DroppyUI.accent)
                 .frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
@@ -201,7 +201,7 @@ struct ShareSheet: View {
                             .foregroundStyle(DroppyUI.text)
                         Spacer()
                         Image(systemName: "clock.arrow.circlepath")
-                            .font(.system(size: 12))
+                            .font(DroppyUI.font(12))
                             .foregroundStyle(DroppyUI.textTertiary)
                     }
                     Text(HostedShare.reason)

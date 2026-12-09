@@ -52,9 +52,9 @@ struct IntroView: View {
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.s("Welcome to Droppy Local"))
-                        .font(.system(size: 22, weight: .bold))
+                        .font(DroppyUI.font(22, .bold))
                     Text(L10n.s("Your island for files, clipboard, agents and music."))
-                        .font(.system(size: 12))
+                        .font(DroppyUI.font(12))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -63,14 +63,14 @@ struct IntroView: View {
                 ForEach(IntroContent.rows, id: \.title) { row in
                     HStack(alignment: .top, spacing: 11) {
                         Image(systemName: row.symbol)
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(DroppyUI.font(14, .semibold))
                             .foregroundStyle(Color.accentColor)
                             .frame(width: 22, height: 22)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(row.title)
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(DroppyUI.font(12, .semibold))
                             Text(row.detail)
-                                .font(.system(size: 10.5))
+                                .font(DroppyUI.font(10.5))
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -79,7 +79,7 @@ struct IntroView: View {
             }
 
             Text(IntroContent.privacyNote)
-                .font(.system(size: 10))
+                .font(DroppyUI.font(10))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 

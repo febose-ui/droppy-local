@@ -269,21 +269,21 @@ struct ShortcutsSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(group.title).font(.system(size: 15, weight: .semibold))
+            Text(group.title).font(DroppyUI.font(15, .semibold))
             VStack(spacing: 8) {
                 ForEach(group.actions) { action in
                     HStack {
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(action.title).font(.system(size: 13))
+                            Text(action.title).font(DroppyUI.font(13))
                             // A refused registration names its rival; a clean
                             // but colliding combo still earns a quiet warning.
                             if let note = center.conflictNote(for: action) {
                                 Text(note)
-                                    .font(.system(size: 11))
+                                    .font(DroppyUI.font(11))
                                     .foregroundStyle(Color(hex: "#FF9F0A"))
                             } else if let advisory = center.advisories(for: action).first {
                                 Text(advisory.message)
-                                    .font(.system(size: 11))
+                                    .font(DroppyUI.font(11))
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -294,7 +294,7 @@ struct ShortcutsSheet: View {
             }
             HStack {
                 Text(L10n.s("Click a shortcut, then press the keys. Delete clears it, Esc cancels."))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.font(11))
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button(L10n.s("Done")) { dismiss() }.keyboardShortcut(.defaultAction)
@@ -388,7 +388,7 @@ struct ShortcutField: View {
     var body: some View {
         Button(action: toggleRecording) {
             Text(isRecording ? L10n.s("Press keys…") : combo?.display ?? L10n.s("Record"))
-                .font(.system(size: 12, weight: .medium))
+                .font(DroppyUI.font(12, .medium))
                 .foregroundStyle(isRecording ? DroppyUI.accent : combo == nil ? .secondary : .primary)
                 .lineLimit(1)
                 .frame(minWidth: 104)

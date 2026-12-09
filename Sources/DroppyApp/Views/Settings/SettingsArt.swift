@@ -212,9 +212,9 @@ struct MockPlayer: View {
                 SampleArtwork(size: 46 * scale)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(L10n.s("Sample Track"))
-                        .font(.system(size: 14 * scale, weight: .semibold))
+                        .font(DroppyUI.font(14 * scale, .semibold))
                     Text(L10n.s("Sample Artist"))
-                        .font(.system(size: 13 * scale))
+                        .font(DroppyUI.font(13 * scale))
                         .foregroundStyle(DroppyUI.whiteForeground(0.65))
                 }
                 Spacer(minLength: 0)
@@ -235,17 +235,17 @@ struct MockPlayer: View {
                 .frame(height: 4 * scale)
                 Text("-25:01")
             }
-            .font(.system(size: 11 * scale, weight: .medium))
+            .font(DroppyUI.font(11 * scale, .medium))
             .foregroundStyle(DroppyUI.whiteForeground(0.7))
             HStack(spacing: 28 * scale) {
                 Image(systemName: "backward.fill")
                 Image(systemName: "play.fill").font(.system(size: 26 * scale))
                 Image(systemName: "forward.fill")
                 Image(systemName: "laptopcomputer")
-                    .font(.system(size: 15 * scale))
+                    .font(DroppyUI.font(15 * scale))
                     .foregroundStyle(DroppyUI.whiteForeground(0.7))
             }
-            .font(.system(size: 22 * scale))
+            .font(DroppyUI.font(22 * scale))
         }
         .foregroundStyle(.white)
     }
@@ -264,7 +264,7 @@ struct SettingsTile: View {
             .frame(width: size, height: size)
             .overlay {
                 Image(systemName: symbol)
-                    .font(.system(size: size * glyphScale, weight: .semibold))
+                    .font(DroppyUI.font(size * glyphScale, .semibold))
                     .foregroundStyle(.white)
             }
     }

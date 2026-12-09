@@ -186,7 +186,7 @@ struct FloatingPlayerView: View {
             Button { player.playPause() } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                     .contentTransition(.symbolEffect(.replace))
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DroppyUI.font(12, .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 26, height: 26)
                     .contentShape(Circle())
@@ -211,7 +211,7 @@ struct FloatingPlayerView: View {
                         .frame(width: 20, height: 20)
                         .overlay {
                             Image(systemName: "music.note")
-                                .font(.system(size: 9, weight: .bold))
+                                .font(DroppyUI.font(9, .bold))
                                 .foregroundStyle(.white)
                         }
                         .padding(12)
@@ -241,7 +241,7 @@ struct FloatingPlayerView: View {
                         }
                     } label: {
                         Image(systemName: "ellipsis")
-                            .font(.system(size: 13, weight: .medium))
+                            .font(DroppyUI.font(13, .medium))
                             .foregroundStyle(DroppyUI.whiteForeground(0.55))
                             .frame(width: 28, height: 24)
                             .contentShape(Rectangle())
@@ -260,7 +260,7 @@ struct FloatingPlayerView: View {
 
                 HStack(spacing: 8) {
                     Image(systemName: "speaker.fill")
-                        .font(.system(size: 8))
+                        .font(DroppyUI.font(8))
                         .foregroundStyle(DroppyUI.whiteForeground(0.4))
                     Slider(value: Binding(get: { player.volume }, set: { player.setVolume($0) }), in: 0...1)
                         .controlSize(.mini)
@@ -268,7 +268,7 @@ struct FloatingPlayerView: View {
                         .disabled(player.source == nil)
                         .accessibilityLabel(L10n.s("Player volume"))
                     Image(systemName: "speaker.wave.3.fill")
-                        .font(.system(size: 8))
+                        .font(DroppyUI.font(8))
                         .foregroundStyle(DroppyUI.whiteForeground(0.4))
                 }
             }
@@ -285,7 +285,7 @@ struct FloatingPlayerView: View {
                             .frame(width: 11, height: 11)
                     } else {
                         Image(systemName: "hifispeaker")
-                            .font(.system(size: 9))
+                            .font(DroppyUI.font(9))
                     }
                     Text(player.source.map { L10n.f(player.isPlaying ? "Playing in %@" : "Paused in %@", $0) } ?? L10n.s("Open Music or Spotify"))
                         .font(DroppyUI.font(9.5, .medium))
@@ -338,7 +338,7 @@ struct FloatingPlayerView: View {
                     TransportControls(player: player, size: 12, spacing: 22)
                     Spacer()
                     Image(systemName: "hifispeaker")
-                        .font(.system(size: 10))
+                        .font(DroppyUI.font(10))
                         .foregroundStyle(DroppyUI.whiteForeground(0.4))
                 }
             }

@@ -20,7 +20,7 @@ struct CallCard: View {
         VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
             HStack(spacing: 10) {
                 Image(systemName: session.provider.symbolName)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(DroppyUI.font(16, .semibold))
                     .foregroundStyle(DroppyUI.accent)
                     .frame(width: 30, height: 30)
                     .background(DroppyUI.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -78,7 +78,7 @@ struct CallCard: View {
         } label: {
             VStack(spacing: 3) {
                 Image(systemName: control.symbolName)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(DroppyUI.font(13, .medium))
                 Text(control.label)
                     .font(DroppyUI.captionFont(.semibold))
                 if unavailable != nil {

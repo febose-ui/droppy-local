@@ -21,7 +21,7 @@ struct EmptyState: View {
     var body: some View {
         VStack(spacing: 10) {
             Image(systemName: icon)
-                .font(.system(size: 24, weight: .light))
+                .font(DroppyUI.font(24, .light))
                 .foregroundStyle(iconTint ?? DroppyUI.textTertiary)
                 .accessibilityHidden(true)
             Text(title)

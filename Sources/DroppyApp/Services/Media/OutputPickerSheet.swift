@@ -21,7 +21,7 @@ struct OutputPickerSheet: View {
         VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
             HStack(spacing: 8) {
                 Image(systemName: "hifispeaker.fill")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(DroppyUI.font(12, .medium))
                     .foregroundStyle(DroppyUI.whiteForeground(0.8))
                 Text(L10n.s("Audio output"))
                     .font(DroppyUI.display(13))
@@ -29,7 +29,7 @@ struct OutputPickerSheet: View {
                 Spacer()
                 Button(action: onClose) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(DroppyUI.font(9, .bold))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .frame(width: 22, height: 22)
                         .background(DroppyUI.card, in: Circle())
@@ -88,7 +88,7 @@ struct OutputPickerSheet: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: device.symbol)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(DroppyUI.font(11, .medium))
                     .frame(width: 16)
                 Text(name)
                     .font(DroppyUI.font(11, .medium))
@@ -96,7 +96,7 @@ struct OutputPickerSheet: View {
                 Spacer(minLength: 0)
                 if isCurrent {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(DroppyUI.font(10, .bold))
                         .foregroundStyle(Color(hex: 0x34D399))
                         .accessibilityLabel(L10n.s("Current output"))
                 }

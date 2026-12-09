@@ -40,7 +40,7 @@ struct PlayerProgressBar: View {
                     Spacer()
                     Text("-" + clock(max(0, player.duration - player.elapsed)))
                 }
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                .font(DroppyUI.mono(10, .medium))
                 .foregroundStyle(DroppyUI.whiteForeground(0.48))
             }
         }
@@ -63,7 +63,7 @@ struct TransportControls: View {
             Button { player.playPause() } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                     .contentTransition(.symbolEffect(.replace))
-                    .font(.system(size: size + 6))
+                    .font(DroppyUI.font(size + 6))
                     .frame(width: size + 18, height: size + 18)
                     .contentShape(Circle())
             }
@@ -78,7 +78,7 @@ struct TransportControls: View {
     private func transportIcon(_ symbol: String, label: String, size: CGFloat, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: size, weight: .medium))
+                .font(DroppyUI.font(size, .medium))
                 .frame(width: size + 14, height: size + 14)
                 .contentShape(Circle())
         }

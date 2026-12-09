@@ -98,7 +98,7 @@ struct MenuBarPopupView: View {
     private var header: some View {
         HStack(spacing: 10) {
             Image(systemName: store.menuIcon.symbol)
-                .font(.system(size: 17, weight: .medium))
+                .font(DroppyUI.font(17, .medium))
                 .foregroundStyle(store.accentColor)
                 .frame(width: 34, height: 34)
                 .background(store.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
@@ -118,7 +118,7 @@ struct MenuBarPopupView: View {
                     Text(L10n.s("Open island"))
                         .font(DroppyUI.bodyFont(.semibold))
                     Image(systemName: "arrow.up.right")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(DroppyUI.font(10, .bold))
                 }
                 .foregroundStyle(DroppyUI.text)
                 .padding(.horizontal, 10)
@@ -190,7 +190,7 @@ struct MenuBarPopupView: View {
         return Button(action: onOpenDropRecipes) {
             HStack(spacing: 10) {
                 Image(systemName: "wand.and.stars")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DroppyUI.font(13, .semibold))
                     .foregroundStyle(dropRecipesTint(status))
                     .frame(width: 28, height: 28)
                     .background(dropRecipesTint(status).opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -211,7 +211,7 @@ struct MenuBarPopupView: View {
                         .frame(width: 6, height: 6)
                 }
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(DroppyUI.font(10, .semibold))
                     .foregroundStyle(DroppyUI.textTertiary)
             }
             .padding(.horizontal, 10)
@@ -306,7 +306,7 @@ struct MenuBarPopupView: View {
     private func statItem(icon: String, tint: Color, text: String) -> some View {
         HStack(spacing: 5) {
             Image(systemName: icon)
-                .font(.system(size: 10, weight: .semibold))
+                .font(DroppyUI.font(10, .semibold))
                 .foregroundStyle(tint)
             Text(text)
                 .monospacedDigit()

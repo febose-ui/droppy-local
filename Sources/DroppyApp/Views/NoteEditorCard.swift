@@ -23,7 +23,7 @@ struct NoteEditorCard: View {
             HStack(spacing: 10) {
                 Button(action: toggleDone) {
                     Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 16))
+                        .font(DroppyUI.font(16))
                         .foregroundStyle(note.isCompleted ? DroppyUI.success : DroppyUI.whiteForeground(0.4))
                         .contentTransition(.symbolEffect(.replace))
                 }
@@ -47,7 +47,7 @@ struct NoteEditorCard: View {
                 .accessibilityAddTraits(note.isImportant ? .isSelected : [])
                 Button(action: close) {
                     Image(systemName: "chevron.up")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(DroppyUI.font(10, .bold))
                         .foregroundStyle(DroppyUI.whiteForeground(0.5))
                         .frame(width: 22, height: 22)
                 }

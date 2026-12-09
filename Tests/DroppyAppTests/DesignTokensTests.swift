@@ -121,6 +121,45 @@ final class DesignTokensTests: XCTestCase {
         XCTAssertTrue(violations.isEmpty, violations.joined(separator: "\n"))
     }
 
+    /// Fixed `.system(size:)` fonts cannot follow Dynamic Type, so user-facing
+    /// text must use the DroppyUI scaling tokens everywhere — not just in
+    /// Views/. The relay found 87 fixed-font hits across Services, Windows and
+    /// Design that the Views-only scan never reached. SF Symbol sizing is
+    /// exempt because symbol metrics are defined against the system font;
+    /// fixture/review scaffolding is exempt because it never ships.
+    func testFixedSystemFontsDoNotAppearOutsideExemptions() throws {
+        var violations: [String] = []
+        for (path, source) in try allAppSources() {
+            if Self.systemFontExemptionFiles.contains(where: { path.hasSuffix($0) }) { continue }
+            let lines = source.components(separatedBy: .newlines)
+            for (index, line) in lines.enumerated() {
+                guard line.contains(".font(.system(size:") || line.contains("Font.system(size:") else { continue }
+                let context = lines[max(0, index - 4)...index].joined(separator: " ")
+                if context.contains("Image(systemName") { continue }
+                violations.append("\(path):\(index + 1) fixed system font bypasses Dynamic Type — use DroppyUI.font/mono")
+            }
+        }
+        XCTAssertTrue(violations.isEmpty, violations.joined(separator: "\n"))
+    }
+
+    private func allAppSources(file: StaticString = #filePath) throws -> [(path: String, source: String)] {
+        var directory = URL(fileURLWithPath: String(describing: file)).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: directory.appendingPathComponent("Package.swift").path), directory.path != "/" {
+            directory.deleteLastPathComponent()
+        }
+        let root = directory.appendingPathComponent("Sources/DroppyApp")
+        guard let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) else { return [] }
+        var result: [(String, String)] = []
+        for case let url as URL in enumerator where url.pathExtension == "swift" {
+            let name = url.lastPathComponent
+            // The token machinery itself and review/fixture scaffolding are exempt.
+            if name.hasPrefix("DroppyDesign") || name.hasPrefix("SnapshotRenderer") || name.hasPrefix("SnapshotA11y") || name.contains("Review") { continue }
+            let path = url.path.replacingOccurrences(of: root.path + "/", with: "")
+            result.append((path, try String(contentsOf: url, encoding: .utf8)))
+        }
+        return result.sorted { $0.0 < $1.0 }
+    }
+
     private func viewSources(file: StaticString = #filePath) throws -> [(path: String, source: String)] {
         var directory = URL(fileURLWithPath: String(describing: file)).deletingLastPathComponent()
         while !FileManager.default.fileExists(atPath: directory.appendingPathComponent("Package.swift").path), directory.path != "/" {

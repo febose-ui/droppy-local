@@ -84,8 +84,8 @@ struct NowPlayingLockView: View {
                 .frame(width: 250, height: 250)
                 .shadow(radius: 24, y: 10)
             VStack(spacing: 5) {
-                Text(player.trackName).font(.system(size: 28, weight: .bold)).lineLimit(2).multilineTextAlignment(.center)
-                Text(player.artistName).font(.system(size: 17, weight: .medium)).foregroundStyle(DroppyUI.whiteForeground(0.65)).lineLimit(1)
+                Text(player.trackName).font(DroppyUI.font(28, .bold)).lineLimit(2).multilineTextAlignment(.center)
+                Text(player.artistName).font(DroppyUI.font(17, .medium)).foregroundStyle(DroppyUI.whiteForeground(0.65)).lineLimit(1)
             }
             VStack(spacing: 8) {
                 GeometryReader { proxy in
@@ -113,7 +113,7 @@ struct NowPlayingLockView: View {
                 control("backward.fill") { player.previous() }
                 Button { player.playPause() } label: {
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 25, weight: .bold))
+                        .font(DroppyUI.font(25, .bold))
                         .frame(width: 62, height: 62)
                         .background(.white, in: Circle())
                         .foregroundStyle(.black)
@@ -135,7 +135,7 @@ struct NowPlayingLockView: View {
     private var lyricsCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(L10n.s("Lyrics")).font(.system(size: 20, weight: .bold))
+                Text(L10n.s("Lyrics")).font(DroppyUI.font(20, .bold))
                 if lyrics.isApproximate { labelCapsule(L10n.s("Unsynced"), tint: DroppyUI.amber) }
                 Spacer()
             }
@@ -151,7 +151,7 @@ struct NowPlayingLockView: View {
                                 let active = index == activeLineIndex
                                 Button { seek(to: line.time) } label: {
                                     Text(line.text)
-                                        .font(.system(size: active ? 21 : 15, weight: active ? .bold : .medium))
+                                        .font(DroppyUI.font(active ? 21 : 15, active ? .bold : .medium))
                                         .foregroundStyle(active ? .white : DroppyUI.whiteForeground(0.43))
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                 }

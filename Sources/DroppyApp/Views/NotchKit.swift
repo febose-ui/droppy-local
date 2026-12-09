@@ -156,7 +156,7 @@ struct AgentToolTile: View {
                         .frame(width: size, height: size)
                 } else {
                     Image(systemName: style.symbol)
-                        .font(.system(size: size * 0.48, weight: .semibold))
+                        .font(DroppyUI.font(size * 0.48, .semibold))
                         .foregroundStyle(style.ink)
                 }
             }

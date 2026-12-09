@@ -86,7 +86,7 @@ struct CommandCenterBoard: View {
                         withAnimation(layoutAnimation) { model.setLayout(layout) }
                     } label: {
                         Image(systemName: layout.symbol)
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(DroppyUI.font(11, .semibold))
                             .foregroundStyle(selected ? DroppyUI.text : DroppyUI.textSecondary)
                             .frame(width: 26, height: 22)
                             .background(selected ? store.accentColor.opacity(0.22) : Color.clear,
@@ -143,7 +143,7 @@ struct CommandCenterBoard: View {
             }
         } label: {
             Image(systemName: "ellipsis.circle")
-                .font(.system(size: 14, weight: .semibold))
+                .font(DroppyUI.font(14, .semibold))
                 .foregroundStyle(DroppyUI.textSecondary)
                 .frame(width: 26, height: 22)
                 .modifier(HoverRowStyle(radius: 7))
@@ -164,7 +164,7 @@ struct CommandCenterBoard: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: page.symbol)
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(DroppyUI.font(9, .semibold))
                         Text(page.name)
                             .font(DroppyUI.bodyFont(selected ? .semibold : .regular))
                     }
@@ -291,7 +291,7 @@ struct CommandCenterBoard: View {
     private var emptyPage: some View {
         VStack(spacing: 8) {
             Image(systemName: "square.stack.3d.up")
-                .font(.system(size: 20, weight: .light))
+                .font(DroppyUI.font(20, .light))
                 .foregroundStyle(DroppyUI.textTertiary)
             Text(L10n.s("No tiles on this page"))
                 .font(DroppyUI.bodyFont(.medium))

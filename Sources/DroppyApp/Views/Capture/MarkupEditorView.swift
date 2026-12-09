@@ -148,7 +148,7 @@ public struct MarkupEditorView: View {
                     tool = item
                 } label: {
                     Image(systemName: item.symbolName)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(DroppyUI.font(13, .semibold))
                         .foregroundStyle(tool == item ? Color.black : DroppyUI.text)
                         .frame(width: 30, height: 26)
                         .background(

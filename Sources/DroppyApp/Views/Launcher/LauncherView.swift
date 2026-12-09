@@ -48,7 +48,7 @@ struct LauncherView: View {
     private var header: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 16, weight: .medium))
+                .font(DroppyUI.font(16, .medium))
                 .foregroundStyle(DroppyUI.textSecondary)
             TextField(L10n.s("Search Pulse — apps, files, settings, clips…"), text: Binding(
                 get: { center.query },
@@ -87,7 +87,7 @@ struct LauncherView: View {
         return Button { center.copyEvaluation() } label: {
             HStack(spacing: 12) {
                 Image(systemName: "equal.circle.fill")
-                    .font(.system(size: 18))
+                    .font(DroppyUI.font(18))
                     .foregroundStyle(DroppyUI.accent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(display.title)
@@ -135,7 +135,7 @@ struct LauncherView: View {
     private func sectionHeader(_ group: LauncherGroup) -> some View {
         HStack(spacing: 6) {
             Image(systemName: group.symbol)
-                .font(.system(size: 9))
+                .font(DroppyUI.font(9))
             Text(group.title.uppercased())
                 .font(DroppyUI.captionFont(.semibold))
             Spacer()
@@ -151,7 +151,7 @@ struct LauncherView: View {
         return Button { center.activate(item) } label: {
             HStack(spacing: 10) {
                 Image(systemName: item.symbol)
-                    .font(.system(size: 14))
+                    .font(DroppyUI.font(14))
                     .foregroundStyle(selected ? DroppyUI.accent : DroppyUI.textSecondary)
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 1) {
@@ -169,7 +169,7 @@ struct LauncherView: View {
                 Spacer(minLength: 0)
                 if selected {
                     Image(systemName: "return")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(DroppyUI.font(10, .semibold))
                         .foregroundStyle(DroppyUI.textTertiary)
                 }
             }
@@ -185,7 +185,7 @@ struct LauncherView: View {
     private var emptyState: some View {
         VStack(spacing: 8) {
             Image(systemName: center.query.isEmpty ? "bolt.horizontal.circle" : "magnifyingglass")
-                .font(.system(size: 26))
+                .font(DroppyUI.font(26))
                 .foregroundStyle(DroppyUI.textTertiary)
             Text(center.query.isEmpty ? L10n.s("Type to search with Pulse") : L10n.f("No matches for “%@”", center.query))
                 .font(DroppyUI.emphasisFont())
