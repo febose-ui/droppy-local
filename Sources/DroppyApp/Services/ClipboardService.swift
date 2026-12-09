@@ -3,6 +3,13 @@ import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
 
+struct ClipboardSearchDocumentKey: Hashable {
+    let text: String
+    let detail: String?
+    let tag: String?
+    let filePaths: [String]?
+}
+
 @MainActor
 public final class ClipboardService: ObservableObject {
     public static let shared = ClipboardService()
@@ -62,6 +69,7 @@ public final class ClipboardService: ObservableObject {
     var filteredCacheIDs: [UUID] = []
     var countCacheRevision: UInt64?
     var countCache: [ClipboardItemType: Int] = [:]
+    var searchDocumentCache: [ClipboardSearchDocumentKey: String] = [:]
     struct PendingRemoval {
         let text: String
         let type: ClipboardItemType

@@ -18,12 +18,8 @@ extension ClipboardService {
             result = result.filter { $0.type == selectedFilter }
         }
         if !q.isEmpty {
-            result = result.filter {
-                Self.searchText($0.text, contains: q)
-                    || ($0.filePaths?.contains { Self.searchText($0, contains: q) } ?? false)
-                    || ($0.detail.map { Self.searchText($0, contains: q) } ?? false)
-                    || ($0.tag.map { Self.searchText($0, contains: q) } ?? false)
-            }
+            let foldedQuery = Self.foldedForSearch(q)
+            result = result.filter { searchDocument(for: $0).contains(foldedQuery) }
         }
         result = Self.ordered(result, pinnedFirst: pinnedFirst)
         filteredCacheKey = key
@@ -48,6 +44,28 @@ extension ClipboardService {
     nonisolated static func searchText(_ text: String, contains query: String) -> Bool {
         text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive],
                    locale: posixSearchLocale) != nil
+    }
+
+
+    nonisolated static func foldedForSearch(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: posixSearchLocale)
+    }
+
+    /// Search the same fields as before, but fold each clip's immutable text
+    /// once instead of paying case/diacritic-insensitive comparison setup for
+    /// every keystroke. The key includes every searchable field, so a tag edit
+    /// naturally gets a fresh document while unchanged clips are reused.
+    func searchDocument(for item: ClipboardItem) -> String {
+        let key = ClipboardSearchDocumentKey(text: item.text, detail: item.detail, tag: item.tag, filePaths: item.filePaths)
+        if let cached = searchDocumentCache[key] { return cached }
+        var parts = [item.text]
+        if let detail = item.detail { parts.append(detail) }
+        if let tag = item.tag { parts.append(tag) }
+        if let filePaths = item.filePaths { parts.append(contentsOf: filePaths) }
+        let folded = Self.foldedForSearch(parts.joined(separator: "\n"))
+        if searchDocumentCache.count > max(1_000, items.count * 2) { searchDocumentCache.removeAll(keepingCapacity: true) }
+        searchDocumentCache[key] = folded
+        return folded
     }
 
     /// Pinned and favorite clips lead, otherwise newest first, as they arrive.
