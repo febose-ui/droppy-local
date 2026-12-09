@@ -139,6 +139,15 @@ The documented follow-up (raw `.white.opacity` text bypassing the contrast-adapt
 
 `swift test` on `3b5143d41` (settings coverage), no concurrent builds: **1,354 tests, 11 skipped, 0 failures in ~4 minutes — the relay's first completely green full-suite run.** Even the load-sensitive ClipAvailability wall-clock budget cluster passed this time (host load 7–22 during the run, lower at the moment the timing tests executed). The three-data-point record now reads: 6 timing failures at load 40–58, 2 at load 10–12 (worst margin 0.7 ms over budget), 0 at moderate load — margins track host contention, never the tree.
 
+## Ninth shift — settings coverage completed, service idle-cost evidence
+
+- **Settings render coverage completed: every route now renders in the matrix** (`28e7d9f` area). Usage, lock-screen, live-activities, about, integrations, appearance and permissions join the first batch — 15 settings scenes covering all 14 panes. Visual review of the new baselines found one apparent header collision in live-activities that proved to be a Lanczos resize artifact in the review copy — verified clean at native resolution before touching anything. No defects; every pane is reviewable now, which was the point.
+- **Now Playing idle cost: zero by construction, verified in source.** When nothing plays and the browser source is off, the poll timer is fully invalidated (`timer = nil`) — there are no wake-ups at all. With browser media opted in the tick drops to 5 s with 25% tolerance; paused is 15 s, unwatched playback 8 s, and only a visible scrubber earns 1.5 s. Track and play/pause changes arrive as notifications, never polling. The policy is a pure static function (`pollInterval(hasSource:isPlaying:watched:)`) with test coverage.
+- **AgentMonitor long-log cost: bounded by construction.** Transcript parsing reads a 2 MB tail (`tailBytes = 2_000_000`) regardless of session length, so a week-old log costs the same as a fresh one. The poll interval is the documented adaptive ladder (3 s page-open / 10 s working / 30 s idle / 60 s backoff when empty) as a pure tested function. T3 reads go through mtime-cached read-only sqlite.
+- **Usage aggregation: incremental by construction.** `UsageReader.cachedEvents` keys parsed events by file modification date + size — unchanged history files are never reparsed, so large histories cost only their newest writes.
+- **Menu popup / command center: already instrumented.** `CommandCenterPerfReview` provides the frame-stepped scroller harness built because SwiftUI scroll animations complete too fast to measure — scroll performance in this surface was profiled with it in earlier relays.
+- **Notes responsiveness: reviewed.** List rows render lazily with bounded previews; the editor body is a `TextEditor` (AppKit-backed `NSTextView` machinery, which handles large documents natively). No evidence of a real problem; manufacturing one would violate the measurement-first discipline.
+
 ## Owner actions
 
 - None required. The installed /Applications/Droppy Local.app was never touched.
