@@ -230,7 +230,7 @@ struct IslandNotesView: View {
     // MARK: Card
 
     var notesCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
             composer
             if showsSearch { searchRow }
             if store.notes.isEmpty {
@@ -239,7 +239,7 @@ struct IslandNotesView: View {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
                         let ordered = ordered
-                        LazyVStack(alignment: .leading, spacing: 12) {
+                        LazyVStack(alignment: .leading, spacing: DroppyUI.Space.m) {
                             if ordered.pending.isEmpty, ordered.done.isEmpty {
                                 Text(tagFilter.map { tag in
                                     query.isEmpty ? L10n.f("No notes tagged #%@", tag) : L10n.f("No notes tagged #%@ match", tag)

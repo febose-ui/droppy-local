@@ -40,6 +40,16 @@ final class IslandTodaySurfaceTests: XCTestCase {
         XCTAssertNil(ScheduleHomeworkUrgency.accessibilityLabel(overdue: 0, dueSoon: 0))
     }
 
+
+    func testDayStepButtonsUsePlainArrowKeyShortcuts() throws {
+        var directory = URL(fileURLWithPath: String(describing: #filePath)).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: directory.appendingPathComponent("Package.swift").path), directory.path != "/" {
+            directory.deleteLastPathComponent()
+        }
+        let source = try String(contentsOf: directory.appendingPathComponent("Sources/DroppyApp/Views/IslandTodayView.swift"), encoding: .utf8)
+        XCTAssertTrue(source.contains(".keyboardShortcut(days < 0 ? .leftArrow : .rightArrow, modifiers: [])"))
+    }
+
     func testDayNavigationTargetsStayComfortableAtCompactWidth() {
         XCTAssertGreaterThanOrEqual(ScheduleDayNavigationLayout.targetSize, 26)
         XCTAssertGreaterThanOrEqual(ScheduleDayNavigationLayout.spacing, 8)

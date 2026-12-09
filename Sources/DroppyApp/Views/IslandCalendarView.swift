@@ -594,9 +594,9 @@ struct IslandDayList: View {
             }
 
             Text(isLate ? L10n.f("Overdue \u{00B7} %@", islandShortTime(event.start)) : timeLabel(event, isDeadline: isDeadline))
-                .font(DroppyUI.emphasisFont(isLate ? .semibold : .regular))
+                .font(DroppyUI.bodyFont(isLate ? .semibold : .regular))
                 .monospacedDigit()
-                .foregroundStyle(isLate ? DroppyUI.danger : .white.opacity(0.55))
+                .foregroundStyle(isLate ? DroppyUI.danger : DroppyUI.textSecondary)
                 .fixedSize()
         }
         .padding(.horizontal, isNext ? Self.highlightInset : 0)

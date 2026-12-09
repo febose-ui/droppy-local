@@ -29,7 +29,7 @@ struct NoteRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .center, spacing: DroppyUI.Space.m) {
             Button { act(.toggleDone) } label: {
                 Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
                     .font(DroppyUI.font(16))
@@ -81,13 +81,13 @@ struct NoteRow: View {
                 .allowsHitTesting(showsControls)
                 .accessibilityHidden(!showsControls)
         }
-        .padding(.vertical, 9)
+        .padding(.vertical, DroppyUI.Space.sm)
         .padding(.horizontal, DroppyUI.Space.m)
         .notchSurface(tint: isShown ? DroppyUI.caution : nil,
-                      highlighted: hovering || isSelected, corner: 12)
+                      highlighted: hovering || isSelected, corner: DroppyUI.rSmall)
         .overlay {
             if isSelected || isShown {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
                     .strokeBorder(isSelected ? Color.white.opacity(0.34) : DroppyUI.caution.opacity(0.4),
                                   lineWidth: 1)
             }
@@ -103,7 +103,7 @@ struct NoteRow: View {
     }
 
     private var facts: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: DroppyUI.Space.sm) {
             if let doneAgo {
                 Label(doneAgo, systemImage: "checkmark")
                     .font(DroppyUI.bodyFont(.medium).monospacedDigit())
