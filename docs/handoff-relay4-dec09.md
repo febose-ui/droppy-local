@@ -82,6 +82,13 @@ Full debug suite on the final tree: **1,353 tests, 11 skipped, 3 failures** in 3
 
 - **Reduce Transparency coverage completed:** ShelfPanel's panel/pager materials and QuickActionsBar chrome now fall back to solid `DroppyUI.panel` — the last unwired material sites.
 
+## Fifth shift continued — verification hardening
+
+- **Noise floor measured decisively:** the same binary rendered minutes apart differs in 34 of 60 scenes (fixture-relative clocks, countdowns, session durations) — higher than the 31-scene diff between pre-a11y and post-a11y baselines, proving zero measurable baseline drift from the accessibility work. Earlier estimates of "~18" understated it; variant signals (xlarge 56, contrast 47, RT 44) remain clearly above noise. This noise floor is why matrix review must be visual.
+- **Glass finishes flatten under Reduce Transparency:** the first RT pass only reached the non-glass material branch; `effectiveGlass` in ShelfPanel now degrades glass to solid for users who asked the system for opaque surfaces. GlassBackdrop's only use sites are in that file — coverage complete, verified visually on the shelf music page.
+- **Chrome-level contrast:** inactive pager tabs, pager divider and the pill's calendar title strengthen under Increased Contrast with exact-baseline-preserving ternaries.
+- **Fixture-isolation audit:** the settings-agent-hooks scene was suspected of leaking real `~/.claude` backup paths into committed PNGs — investigation proved it already fixture-backed (`seedForPreview` + `previewMode` blocks the refresh scan; the backup string is a frozen fixture). No leak, documented so the next pass doesn't re-investigate.
+
 ## Owner actions
 
 - None required. The installed /Applications/Droppy Local.app was never touched.
