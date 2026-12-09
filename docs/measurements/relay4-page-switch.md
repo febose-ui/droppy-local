@@ -79,3 +79,13 @@ encodes the isolated-root contract so the measurement is one command.
 - Cross-run comparison against the pre-fix numbers is not honest (different
   harness, different host load); the within-run shelf premium is the reliable
   evidence, and it says the shelf is still the expensive destination.
+- Cause narrowed by code reading (no fix attempted — the gates were already
+  green for this tree): shelf transitions are the only tab switches that also
+  change the island's height. `ShelfPanel` reports `windowHeight` through
+  `NotchContentHeightKey` and scales its pages (`pageScale`, ShelfPanel.swift
+  90-136), so every shelf-bound switch is a window resize plus a full relayout
+  at new geometry, while same-height school-tab switches are pure body swaps.
+  Artwork decode adds to the music page but the resize-relayout is the
+  structural premium. Any fix (e.g. sizing the island once for all tabs, or
+  pre-laying-out the shelf at the target height inside one transaction) is a
+  design decision, not a micro-optimization — recorded here for the next round.
