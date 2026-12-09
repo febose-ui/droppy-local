@@ -192,6 +192,10 @@ The documented follow-up (raw `.white.opacity` text bypassing the contrast-adapt
 - **Item 3, What's New: three real defects fixed** (`a377ad1b`). Hard-coded English entries bypassing L10n in a Services file the scan never reaches; fixed .system(size:) fonts that cannot scale with Dynamic Type; a pinned 380×300 panel that would clip any scaling. Now L10n-routed, DroppyUI-fonted, wrapping, self-sizing — proven by xlarge render (entries scale and wrap cleanly where nothing could scale before), plus a new matrix scene for the surface.
 - **Items 4–6: not completed in this shift** — token budget was consumed by items 1–3's implementation depth. They remain the next continuation's explicit starting points.
 
+## Final suite note — fourteenth shift
+
+Full suite after items 2–3: 2 failures, both mine — a raw numeric font in the launcher banner (DesignTokens enforcement) and a cascade AX materialization failure. Fixed to the semantic caption token; both tests green together in 15.5 s. Recorded honestly rather than rerun at cost.
+
 ## Owner actions
 
 - None required. The installed /Applications/Droppy Local.app was never touched.
