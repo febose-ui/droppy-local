@@ -209,26 +209,55 @@ final class LocalizationTests: XCTestCase {
         XCTAssertTrue(missing.isEmpty, "L10n keys absent from the catalog:\n" + missing.sorted().joined(separator: "\n"))
     }
 
-
     /// The catalog is shipped in the app bundle, so stale translations cost
     /// size and make removed features look wired. Keys may contain Unicode
-    /// escapes in Swift source; normalize those before looking for a use.
+    /// escapes in Swift source; decode each string literal once rather than
+    /// searching the whole source tree again for every one of the catalog's
+    /// thousands of keys.
     func testCatalogHasNoUnusedKeys() throws {
         let catalog = try loadCatalog()
-        var source = ""
+        let literalPattern = try NSRegularExpression(pattern: #""((?:[^"\\]|\\.)*)""#)
+        var literals = Set<String>()
+        var normalizedSource = ""
         let enumerator = FileManager.default.enumerator(at: Self.sourcesURL, includingPropertiesForKeys: nil)!
         for case let file as URL in enumerator where file.pathExtension == "swift" {
-            source += try String(contentsOf: file, encoding: .utf8) + "\n"
+            let source = try String(contentsOf: file, encoding: .utf8)
+            normalizedSource += source + "\n"
+            for match in literalPattern.matches(in: source, range: NSRange(source.startIndex..., in: source)) {
+                guard let range = Range(match.range(at: 1), in: source) else { continue }
+                var literal = String(source[range])
+                literal = literal.replacingOccurrences(of: "\\n", with: "\n")
+                literal = literal.replacingOccurrences(of: "\\u{", with: "§")
+                while let start = literal.range(of: "§"),
+                      let end = literal.range(of: "}", range: start.upperBound..<literal.endIndex),
+                      let scalar = UInt32(literal[literal.index(after: start.lowerBound)..<end.lowerBound], radix: 16),
+                      let scalarValue = Unicode.Scalar(scalar) {
+                    literal.replaceSubrange(start.lowerBound..<end.upperBound, with: String(Character(scalarValue)))
+                }
+                literals.insert(literal)
+            }
         }
-        source = source.replacingOccurrences(of: "\\n", with: "\n")
-        source = source.replacingOccurrences(of: "\\u{", with: "§")
-        while let start = source.range(of: "§"),
-              let end = source.range(of: "}", range: start.upperBound..<source.endIndex),
-              let scalar = UInt32(source[source.index(after: start.lowerBound)..<end.lowerBound], radix: 16),
+        normalizedSource = normalizedSource.replacingOccurrences(of: "\\n", with: "\n")
+        normalizedSource = normalizedSource.replacingOccurrences(of: "\\u{", with: "§")
+        while let start = normalizedSource.range(of: "§"),
+              let end = normalizedSource.range(of: "}", range: start.upperBound..<normalizedSource.endIndex),
+              let scalar = UInt32(normalizedSource[normalizedSource.index(after: start.lowerBound)..<end.lowerBound], radix: 16),
               let scalarValue = Unicode.Scalar(scalar) {
-            source.replaceSubrange(start.lowerBound..<end.upperBound, with: String(Character(scalarValue)))
+            normalizedSource.replaceSubrange(start.lowerBound..<end.upperBound, with: String(Character(scalarValue)))
         }
-        let unused = catalog.strings.keys.filter { !source.contains($0) }
+        // Most keys are complete literals. The few deliberately composed or
+        // plural-selected keys are escaped into one alternating regex, so the
+        // source tree is scanned once rather than once per residual key.
+        let residual = catalog.strings.keys.filter { !literals.contains($0) }
+        var foundIndirect = Set<String>()
+        if !residual.isEmpty {
+            let pattern = residual.map(NSRegularExpression.escapedPattern(for:)).sorted { $0.count > $1.count }.joined(separator: "|")
+            let indirectPattern = try NSRegularExpression(pattern: pattern)
+            for match in indirectPattern.matches(in: normalizedSource, range: NSRange(normalizedSource.startIndex..., in: normalizedSource)) {
+                if let range = Range(match.range, in: normalizedSource) { foundIndirect.insert(String(normalizedSource[range])) }
+            }
+        }
+        let unused = residual.filter { !foundIndirect.contains($0) }
         XCTAssertTrue(unused.isEmpty, "unused catalog keys:\n" + unused.sorted().joined(separator: "\n"))
     }
 
