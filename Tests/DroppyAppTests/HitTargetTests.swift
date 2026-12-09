@@ -20,7 +20,10 @@ final class HitTargetTests: XCTestCase {
 
     func testPrimaryRowTogglesHaveRealHitFrames() throws {
         let notes = try source("Sources/DroppyApp/Views/NoteRow.swift")
-        let homework = try source("Sources/DroppyApp/Views/IslandHomeworkView.swift")
+        let homework = try ["Sources/DroppyApp/Views/IslandHomeworkView.swift",
+                            "Sources/DroppyApp/Views/IslandHomeworkView+Composer.swift",
+                            "Sources/DroppyApp/Views/IslandHomeworkView+Rows.swift"]
+            .map { try source($0) }.joined(separator: "\n")
         XCTAssertTrue(notes.contains(".frame(width: 28, height: 28)"),
                       "note completion/star controls need a 28 pt hit frame")
         XCTAssertTrue(homework.contains(".frame(width: 28, height: 28)"),

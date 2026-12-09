@@ -19,7 +19,7 @@ final class IslandPageStateConsistencyTests: XCTestCase {
 
     private let pageFiles = [
         "IslandClipboardView+List.swift", "IslandClipboardView.swift", "IslandFilesView.swift",
-        "IslandTodayView.swift", "IslandCalendarView.swift", "IslandHomeworkView.swift",
+        "IslandTodayView.swift", "IslandDayList.swift", "IslandDayList+Rows.swift", "IslandDayList+Strips.swift", "IslandHomeworkView.swift",
         "IslandNotesView.swift", "IslandNotesView+Composer.swift", "IslandAgentsView.swift",
     ]
 

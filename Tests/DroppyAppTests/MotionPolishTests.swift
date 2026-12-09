@@ -37,6 +37,8 @@ final class MotionPolishTests: XCTestCase {
         for relative in [
             "Sources/DroppyApp/Views/IslandNotesView.swift",
             "Sources/DroppyApp/Views/IslandHomeworkView.swift",
+            "Sources/DroppyApp/Views/IslandHomeworkView+Composer.swift",
+            "Sources/DroppyApp/Views/IslandHomeworkView+Rows.swift",
             "Sources/DroppyApp/Views/IslandClipboardView.swift",
             "Sources/DroppyApp/Views/IslandCompactPill.swift",
         ] {

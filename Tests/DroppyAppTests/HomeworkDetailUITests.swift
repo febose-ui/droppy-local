@@ -109,7 +109,7 @@ final class HomeworkDetailUITests: XCTestCase {
     }
 
     func testWrappedRowsKeepMetadataAndCompletionWithTheirOwnRow() throws {
-        let view = try source("Sources/DroppyApp/Views/IslandHomeworkView.swift")
+        let view = try homeworkViewSource()
         guard let titleStart = view.range(of: "Text(item.homeworkDisplayTitle)") else {
             return XCTFail("homework title missing")
         }
@@ -122,11 +122,21 @@ final class HomeworkDetailUITests: XCTestCase {
     }
 
     func testCompactHomeworkActionsKeepRealHitTargetsAndReuseExistingActions() throws {
-        let view = try source("Sources/DroppyApp/Views/IslandHomeworkView.swift")
+        let view = try homeworkViewSource()
         XCTAssertTrue(view.contains("L10n.s(\"Show all homework\")"), "the filter-empty exit should be visible")
         XCTAssertTrue(view.contains("setTonightFilter(false)"), "the exit reuses the existing filter semantics")
         XCTAssertTrue(view.contains(".frame(minHeight: 28)"), "compact controls need a real hit height")
         XCTAssertTrue(view.contains(".frame(width: 28, height: 28)"), "row completion/delete controls keep 28 pt hit frames")
+    }
+
+    /// The homework view is split across main/composer/rows files; the wiring
+    /// invariants above do not care which file a line lives in.
+    private func homeworkViewSource() throws -> String {
+        try ["Sources/DroppyApp/Views/IslandHomeworkView.swift",
+             "Sources/DroppyApp/Views/IslandHomeworkView+Composer.swift",
+             "Sources/DroppyApp/Views/IslandHomeworkView+Rows.swift"]
+            .map { try source($0) }
+            .joined(separator: "\n")
     }
 
     private func source(_ relative: String) throws -> String {
