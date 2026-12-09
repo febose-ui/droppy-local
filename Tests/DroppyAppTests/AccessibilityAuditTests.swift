@@ -71,6 +71,17 @@ final class AccessibilityAuditTests: XCTestCase {
             hosting.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
         }
+        // AX materialization is asynchronous through the window server and
+        // lags badly under host compile load; a fixed settle is what made the
+        // audit flaky. Poll until the window exists in the tree or the budget
+        // runs out — a genuinely broken surface still fails, a slow one doesn't.
+        for _ in 0..<40 {
+            let app = AXUIElementCreateApplication(getpid())
+            if !axChildren(app, attribute: kAXWindowsAttribute).isEmpty { break }
+            try? await Task.sleep(for: .milliseconds(50))
+            hosting.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+        }
         let issues = controlIssues(in: hosting, surface: name)
         // Reuse one window and order it out before replacing the fixture. The
         // crash this avoids is not window teardown itself: the Notes page used
