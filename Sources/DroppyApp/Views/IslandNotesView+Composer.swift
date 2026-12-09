@@ -138,38 +138,18 @@ extension IslandNotesView {
     }
 
     var emptyState: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "square.and.pencil")
-                .font(DroppyUI.font(22, .light))
-                .foregroundStyle(DroppyUI.caution.opacity(0.8))
-                .accessibilityHidden(true)
-            Text(L10n.s("Nothing here yet"))
-                .font(DroppyUI.emphasisFont(.semibold))
-                .foregroundStyle(.white.opacity(0.9))
-            VStack(spacing: 5) {
-                Text(L10n.s("Type above and press Return. Add a time in plain words, like \u{201C}call mum tomorrow 5pm\u{201D}, \u{201C}fri\u{201D} or \u{201C}in 2h\u{201D}, and it becomes the due date."))
-                Text(L10n.s("Drop text, a link or a file here to keep it in a note. Star one to keep it on the closed notch."))
-            }
-            .font(DroppyUI.bodyFont())
-            .foregroundStyle(.white.opacity(0.5))
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: 320)
-            Button {
+        EmptyState(
+            icon: "square.and.pencil",
+            title: L10n.s("Nothing here yet"),
+            subtitle: L10n.s("Type above and press Return. Add a time in plain words, like \u{201C}call mum tomorrow 5pm\u{201D}, \u{201C}fri\u{201D} or \u{201C}in 2h\u{201D}, and it becomes the due date.") + "\n" + L10n.s("Drop text, a link or a file here to keep it in a note. Star one to keep it on the closed notch."),
+            actionTitle: L10n.s("Write a note"),
+            action: {
                 island.makeKey()
                 editing = .draft
-            } label: {
-                Text(L10n.s("Write a note"))
-                    .font(DroppyUI.bodyFont(.semibold))
-                    .foregroundStyle(Color.black.opacity(0.85))
-                    .padding(.horizontal, DroppyUI.Space.ml)
-                    .frame(height: 28)
-                    .background(.white.opacity(0.92), in: Capsule())
-            }
-            .buttonStyle(DroppyPressStyle())
-            .padding(.top, DroppyUI.Space.xxs)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+            },
+            iconTint: DroppyUI.caution.opacity(0.8),
+            subtitleWidth: 320
+        )
     }
 
     var clearDoneButton: some View {

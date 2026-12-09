@@ -91,31 +91,16 @@ extension IslandClipboardView {
     }
 
     var emptyState: some View {
-        VStack(spacing: 7) {
-            Spacer(minLength: 0)
-            Image(systemName: "tray.and.arrow.down")
-                .font(DroppyUI.font(24, .light))
-                .foregroundStyle(Color.secondary)
-            Text(L10n.s("Nothing here yet"))
-                .font(DroppyUI.bodyFont(.semibold))
-                .foregroundStyle(Color.primary)
-            Text(L10n.s("Copy text or an image, or drop files on this page"))
-                .font(DroppyUI.captionFont())
-                .foregroundStyle(Color.secondary)
-            Button(action: chooseFiles) {
-                Text(L10n.s("Choose files…"))
-                    .font(DroppyUI.captionFont(.bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, DroppyUI.Space.ml)
-                    .padding(.vertical, DroppyUI.Space.xs)
-                    .background(Self.tint, in: Capsule())
-            }
-            .buttonStyle(DroppyPressStyle())
-            .accessibilityLabel(L10n.s("Choose files…"))
-            .accessibilityHint(L10n.s("Opens a file picker and adds the selected files to Clips."))
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        EmptyState(
+            icon: "tray.and.arrow.down",
+            title: L10n.s("Nothing here yet"),
+            subtitle: L10n.s("Copy text or an image, or drop files on this page"),
+            actionTitle: L10n.s("Choose files…"),
+            action: chooseFiles,
+            iconTint: Color.secondary,
+            accent: Self.tint,
+            actionHint: L10n.s("Opens a file picker and adds the selected files to Clips.")
+        )
     }
 
     var dropHint: some View {

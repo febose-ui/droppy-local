@@ -10,12 +10,20 @@ struct EmptyState: View {
     var action: (() -> Void)?
     var secondaryActionTitle: String?
     var secondaryAction: (() -> Void)?
+    /// Pages keep a tint of identity without re-rolling the layout: the icon
+    /// wash, and an accent capsule for the primary action instead of the
+    /// default white one.
+    var iconTint: Color?
+    var accent: Color?
+    var actionHint: String?
+    var subtitleWidth: CGFloat = 260
 
     var body: some View {
         VStack(spacing: 10) {
             Image(systemName: icon)
                 .font(.system(size: 24, weight: .light))
-                .foregroundStyle(DroppyUI.textTertiary)
+                .foregroundStyle(iconTint ?? DroppyUI.textTertiary)
+                .accessibilityHidden(true)
             Text(title)
                 .font(DroppyUI.font(12.5, .semibold))
                 .foregroundStyle(DroppyUI.text)
@@ -24,17 +32,19 @@ struct EmptyState: View {
                     .font(DroppyUI.font(11))
                     .foregroundStyle(DroppyUI.textSecondary)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: 260)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: subtitleWidth)
             }
             if let actionTitle, let action {
                 HStack(spacing: DroppyUI.Space.sm) {
                     Button(actionTitle, action: action)
                         .buttonStyle(DroppyPressStyle())
                         .font(DroppyUI.font(11, .semibold))
-                        .foregroundStyle(Color(hex: "#0D0D10"))
+                        .foregroundStyle(accent != nil ? .white : Color(hex: "#0D0D10"))
                         .padding(.horizontal, DroppyUI.Space.ml)
                         .frame(height: 28)
-                        .background(.white.opacity(0.92), in: Capsule())
+                        .background(accent ?? .white.opacity(0.92), in: Capsule())
+                        .accessibilityHint(actionHint ?? "")
                     if let secondaryActionTitle, let secondaryAction {
                         Button(secondaryActionTitle, action: secondaryAction)
                             .buttonStyle(DroppyPressStyle())

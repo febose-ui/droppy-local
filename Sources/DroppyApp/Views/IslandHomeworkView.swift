@@ -206,18 +206,12 @@ struct IslandHomeworkView: View {
             tonightOnly: tonightOnly
         )
         if emptyState == .noWork {
-            VStack(spacing: 6) {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(DroppyUI.font(24))
-                    .foregroundStyle(DroppyUI.mint)
-                Text(L10n.s("All caught up"))
-                    .font(DroppyUI.emphasisFont(.semibold))
-                    .foregroundStyle(.white)
-                Text(L10n.s("Nothing due in the next 10 days. Add a task above."))
-                    .font(DroppyUI.bodyFont())
-                    .foregroundStyle(DroppyUI.textSecondary)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            EmptyState(
+                icon: "checkmark.circle.fill",
+                title: L10n.s("All caught up"),
+                subtitle: L10n.s("Nothing due in the next 10 days. Add a task above."),
+                iconTint: DroppyUI.mint
+            )
         } else {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
