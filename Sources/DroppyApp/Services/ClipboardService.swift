@@ -4,10 +4,10 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ClipboardSearchDocumentKey: Hashable {
-    let text: String
-    let detail: String?
+    // Text, detail and filePaths are immutable for one clipboard identity;
+    // the tag is the one searchable field a row edit can change.
+    let id: UUID
     let tag: String?
-    let filePaths: [String]?
 }
 
 @MainActor

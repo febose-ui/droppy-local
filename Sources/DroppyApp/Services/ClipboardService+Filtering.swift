@@ -53,10 +53,12 @@ extension ClipboardService {
 
     /// Search the same fields as before, but fold each clip's immutable text
     /// once instead of paying case/diacritic-insensitive comparison setup for
-    /// every keystroke. The key includes every searchable field, so a tag edit
-    /// naturally gets a fresh document while unchanged clips are reused.
+    /// every keystroke. Text, detail and filePaths cannot change for one clip
+    /// identity, so the cache key only has to follow the editable tag. Hashing
+    /// two small fields instead of every searchable string is the point: a
+    /// 5,000-clip search must not spend its frame rehashing the history.
     func searchDocument(for item: ClipboardItem) -> String {
-        let key = ClipboardSearchDocumentKey(text: item.text, detail: item.detail, tag: item.tag, filePaths: item.filePaths)
+        let key = ClipboardSearchDocumentKey(id: item.id, tag: item.tag)
         if let cached = searchDocumentCache[key] { return cached }
         var parts = [item.text]
         if let detail = item.detail { parts.append(detail) }
