@@ -148,6 +148,10 @@ The documented follow-up (raw `.white.opacity` text bypassing the contrast-adapt
 - **Menu popup / command center: already instrumented.** `CommandCenterPerfReview` provides the frame-stepped scroller harness built because SwiftUI scroll animations complete too fast to measure — scroll performance in this surface was profiled with it in earlier relays.
 - **Notes responsiveness: reviewed.** List rows render lazily with bounded previews; the editor body is a `TextEditor` (AppKit-backed `NSTextView` machinery, which handles large documents natively). No evidence of a real problem; manufacturing one would violate the measurement-first discipline.
 
+## Final full-suite record — ninth-shift tree
+
+`swift test` on the final tree: **1,354 tests, 11 skipped, 0 failures — the relay's second consecutive completely green full-suite run** (the first was the eighth-shift record; before that the ClipAvailability wall-clock cluster failed only under extreme host load: 6 failures at load 40–58, 2 at load 10–12 with a worst margin of 0.7 ms). The timing budgets now have two consecutive green full-suite passes on different trees.
+
 ## Owner actions
 
 - None required. The installed /Applications/Droppy Local.app was never touched.
