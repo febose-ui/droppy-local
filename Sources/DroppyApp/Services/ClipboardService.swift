@@ -66,6 +66,14 @@ public final class ClipboardService: ObservableObject {
     }
     var filteredCacheKey: FilteredCacheKey?
     var filteredCacheItems: [ClipboardItem] = []
+    /// Incremental-search state: when the query grows by typing, substring
+    /// containment is monotonic, so only the survivors of the previous pass
+    /// can still match. This is the previous pre-ordering result set plus the
+    /// folded query and revision it was computed under.
+    var narrowingRevision: UInt64 = 0
+    var narrowingQuery: String = ""
+    var narrowingTypeFilter: ClipboardItemType = .all
+    var narrowingResult: [ClipboardItem] = []
     var filteredCacheIDs: [UUID] = []
     var countCacheRevision: UInt64?
     var countCache: [ClipboardItemType: Int] = [:]

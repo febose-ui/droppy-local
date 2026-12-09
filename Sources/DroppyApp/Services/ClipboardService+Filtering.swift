@@ -13,13 +13,33 @@ extension ClipboardService {
             return (filteredCacheItems, filteredCacheIDs)
         }
 
-        var result = items
+        var typeFiltered = items
         if selectedFilter != .all {
-            result = result.filter { $0.type == selectedFilter }
+            typeFiltered = typeFiltered.filter { $0.type == selectedFilter }
         }
-        if !q.isEmpty {
+        var result: [ClipboardItem]
+        if q.isEmpty {
+            result = typeFiltered
+            narrowingRevision = itemsRevision
+            narrowingQuery = ""
+            narrowingTypeFilter = selectedFilter
+            narrowingResult = typeFiltered
+        } else {
             let foldedQuery = Self.foldedForSearch(q)
-            result = result.filter { searchDocument(for: $0).contains(foldedQuery) }
+            // Typing forward only narrows: a clip that did not contain the
+            // shorter query cannot contain the longer one, so the survivors
+            // of the previous pass are the whole search space. The type
+            // filter and the item revision must match for that to hold.
+            let canNarrow = narrowingRevision == itemsRevision
+                && narrowingTypeFilter == selectedFilter
+                && !narrowingQuery.isEmpty
+                && foldedQuery.hasPrefix(narrowingQuery)
+            let candidates = canNarrow ? narrowingResult : typeFiltered
+            result = candidates.filter { searchDocument(for: $0).contains(foldedQuery) }
+            narrowingRevision = itemsRevision
+            narrowingQuery = foldedQuery
+            narrowingTypeFilter = selectedFilter
+            narrowingResult = result
         }
         result = Self.ordered(result, pinnedFirst: pinnedFirst)
         filteredCacheKey = key

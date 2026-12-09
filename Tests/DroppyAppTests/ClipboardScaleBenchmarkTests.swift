@@ -77,6 +77,79 @@ final class ClipboardScaleBenchmarkTests: XCTestCase {
         XCTAssertLessThan(repeatMs, HostScaleCalibration.budget(100), "unchanged clipboard reads must reuse one filtered snapshot")
     }
 
+    /// Typing is the real interaction shape: one keystroke at a time, each a
+    /// little longer than the last. Substring containment is monotonic, so a
+    /// clip that missed the shorter query can never match the longer one —
+    /// the survivors of the previous pass are the entire search space. This
+    /// test proves the narrowed result is identical to a cold full search and
+    /// measures how much cheaper the later keystrokes become.
+    func testTypedKeystrokesNarrowToSurvivorsWithIdenticalResults() throws {
+        let defaults = TestDefaults.make().defaults
+        defaults.set(true, forKey: SettingsKey.noEntryLimit)
+        let service = ClipboardService(startMonitoring: false, defaults: defaults,
+                                       pasteboard: TestDefaults.pasteboard())
+        let base = Date()
+        // Geometric narrowing: "m" matches half, "ma" a quarter, "mat" an
+        // eighth, "matt" a sixteenth of 5,000 clips.
+        func fixtureItems() -> [ClipboardItem] {
+            (0..<5_000).map { index in
+                var text = "filler padding words \(index)"
+                if index % 2 == 0 { text += " m" }
+                if index % 4 == 0 { text += "ma" }
+                if index % 8 == 0 { text += "mat" }
+                if index % 16 == 0 { text += "matt" }
+                return ClipboardItem(type: .all, text: text,
+                                     detail: nil, date: base.addingTimeInterval(Double(index)))
+            }
+        }
+        service.items = fixtureItems()
+        XCTAssertEqual(service.items.count, 5_000)
+
+        let keystrokes = ["m", "ma", "mat", "matt"]
+        var firstKeystrokeMs = 0.0
+        var laterKeystrokesMs = 0.0
+        var finalCount = 0
+        // Repetitions retype the whole sequence; each repetition's first
+        // keystroke cannot narrow (the previous query is longer), so the
+        // measurement always includes real full scans.
+        for _ in 0..<20 {
+            for (position, query) in keystrokes.enumerated() {
+                let start = clock()
+                service.searchQuery = query
+                finalCount = service.filteredItems.count
+                let elapsed = Double(clock() - start) * 1_000.0 / Double(CLOCKS_PER_SEC)
+                if position == 0 {
+                    firstKeystrokeMs += elapsed
+                } else {
+                    laterKeystrokesMs += elapsed
+                }
+            }
+        }
+        firstKeystrokeMs /= 20
+        laterKeystrokesMs /= 20
+        print("CLIP_NARROW_BENCH first_keystroke_ms=\(firstKeystrokeMs) later_three_ms=\(laterKeystrokesMs) final_matches=\(finalCount)")
+
+        // Correctness: the narrowed final state must be exactly what a cold
+        // full search produces on a fresh service over the same clips.
+        let cold = ClipboardService(startMonitoring: false, defaults: TestDefaults.make().defaults,
+                                    pasteboard: TestDefaults.pasteboard())
+        cold.items = fixtureItems()
+        cold.searchQuery = "matt"
+        XCTAssertEqual(service.filteredItems.map(\.text), cold.filteredItems.map(\.text),
+                       "incremental narrowing must produce exactly the cold-search result")
+        XCTAssertEqual(finalCount, (0..<5_000).filter { $0 % 16 == 0 }.count,
+                       "the geometric fixture should leave exactly the sixteenth-indexed clips")
+
+        // The win: the three narrowing keystrokes together cost far less than
+        // the one full scan that starts the sequence — before narrowing, each
+        // of them was a full scan of its own. The margin is wide because the
+        // survivor sets shrink geometrically (2,500 + 1,250 + 625 scans
+        // against 5,000 for the first, and the documents themselves are
+        // already folded in cache).
+        XCTAssertLessThan(laterKeystrokesMs, firstKeystrokeMs,
+                          "narrowed keystrokes (\(laterKeystrokesMs)ms) must cost less than the initial full scan (\(firstKeystrokeMs)ms)")
+    }
+
     func testFilteredCacheInvalidatesForQueryPinAndOrderingChanges() throws {
         let defaults = TestDefaults.make().defaults
         defaults.set(true, forKey: SettingsKey.noEntryLimit)
