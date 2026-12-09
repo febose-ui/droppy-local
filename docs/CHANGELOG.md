@@ -1,3 +1,5 @@
+- 2026-12-09 relay 3 performance/maintainability: clipboard image previews are bounded and rows are not rebuilt for one insertion, clipboard search documents are cached by clip identity, recipe history/search and basket review probes are split by responsibility, usage reporting and session laps parse incrementally, Notch Panel interaction/geometry is split, design tokens hard-fail in Views, and basket chrome gained explicit VoiceOver state labels.
+
 - 2026-11-29 smoothness/UI: Core Audio hardware reads and output switches no longer block the main thread, Home’s empty agenda fills its fixed-height area with an intentional quiet state, and note/homework/music controls have real hit targets while hidden hover menus no longer intercept clicks.
 
 - 2026-11-29 smoothness: Command Center scrolling now works across the whole pinned glass canopy — including over its controls — with native momentum/rubber-banding while clicks remain blocked from invisible tiles, and the menu popup opens with a compositor-scale SwiftUI morph instead of resizing its window frame every animation frame.
