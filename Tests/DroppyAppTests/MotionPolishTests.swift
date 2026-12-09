@@ -328,7 +328,9 @@ final class MotionPolishTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let source = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Windows/NotchPanel.swift"))
+        let source = try ["NotchPanel.swift", "NotchPanel+Interaction.swift", "NotchPanel+Geometry.swift"]
+            .map { try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Windows/\($0)")) }
+            .joined(separator: "\n")
         XCTAssertTrue(source.contains("guard Self.frameNeedsUpdate(frame, targetFrame) else { return }"),
                       "a different target frame must reach setFrame; inverting this guard leaves the island stuck closed")
         XCTAssertFalse(source.contains("guard !Self.frameNeedsUpdate(frame, targetFrame)"))
