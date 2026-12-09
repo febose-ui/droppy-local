@@ -46,7 +46,7 @@ public struct ScreenshotHUDView: View {
 
                     Text(monitor.annotationNotice ?? monitor.latestScreenshot?.extractedText ?? monitor.latestScreenshot?.filename ?? "")
                         .font(DroppyUI.captionFont())
-                        .foregroundStyle(monitor.annotationNotice == nil ? Color.white.opacity(0.5) : DroppyUI.mint)
+                        .foregroundStyle(monitor.annotationNotice == nil ? DroppyUI.whiteForeground(0.5) : DroppyUI.mint)
                         .lineLimit(1)
 
                     Spacer(minLength: 0)
@@ -67,7 +67,7 @@ public struct ScreenshotHUDView: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.68))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.68))
                     .frame(width: 28, height: 28)
                     .background(Color.white.opacity(0.08), in: Circle())
                     .contentShape(Circle())
@@ -155,7 +155,7 @@ public struct ScreenshotHUDView: View {
         } label: {
             Image(systemName: "camera.viewfinder")
                 .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(DroppyUI.whiteForeground(0.85))
                 .frame(width: 28, height: 28)
                 .background(Color.white.opacity(0.1), in: Circle())
                 .contentShape(Circle())
@@ -196,7 +196,7 @@ public struct ScreenshotHUDView: View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(DroppyUI.whiteForeground(0.85))
                 .frame(width: 28, height: 28)
                 .background(Color.white.opacity(0.1), in: Circle())
                 .contentShape(Circle())
@@ -225,7 +225,7 @@ public struct ScreenshotHUDView: View {
         Button(action: action) {
             Text(title)
                 .font(DroppyUI.captionFont(.medium))
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(DroppyUI.whiteForeground(0.85))
                 .lineLimit(1)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)

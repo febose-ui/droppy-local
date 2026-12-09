@@ -66,7 +66,7 @@ struct NowPlayingLockView: View {
                         Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).padding(10)
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.75))
                     .background(.white.opacity(0.12), in: Circle())
                     .keyboardShortcut(.escape, modifiers: [])
                 }
@@ -85,7 +85,7 @@ struct NowPlayingLockView: View {
                 .shadow(radius: 24, y: 10)
             VStack(spacing: 5) {
                 Text(player.trackName).font(.system(size: 28, weight: .bold)).lineLimit(2).multilineTextAlignment(.center)
-                Text(player.artistName).font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+                Text(player.artistName).font(.system(size: 17, weight: .medium)).foregroundStyle(DroppyUI.whiteForeground(0.65)).lineLimit(1)
             }
             VStack(spacing: 8) {
                 GeometryReader { proxy in
@@ -107,7 +107,7 @@ struct NowPlayingLockView: View {
                     Text("-" + islandClock(max(0, player.duration - player.elapsed)))
                 }
                 .font(DroppyUI.bodyFont(.medium).monospacedDigit())
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(DroppyUI.whiteForeground(0.55))
             }
             HStack(spacing: 24) {
                 control("backward.fill") { player.previous() }
@@ -141,7 +141,7 @@ struct NowPlayingLockView: View {
             }
             if lyrics.lines.isEmpty {
                 Text(LyricsService.isEnabled ? L10n.s("No lyrics for this track") : L10n.s("Install Lyrics in the Droplet Store"))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.5))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollViewReader { proxy in
@@ -152,7 +152,7 @@ struct NowPlayingLockView: View {
                                 Button { seek(to: line.time) } label: {
                                     Text(line.text)
                                         .font(.system(size: active ? 21 : 15, weight: active ? .bold : .medium))
-                                        .foregroundStyle(active ? .white : .white.opacity(0.43))
+                                        .foregroundStyle(active ? .white : DroppyUI.whiteForeground(0.43))
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                                 .buttonStyle(.plain)
@@ -190,7 +190,7 @@ struct NowPlayingLockView: View {
             Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.white.opacity(0.82))
+        .foregroundStyle(DroppyUI.whiteForeground(0.82))
     }
 
     private func labelCapsule(_ text: String, tint: Color) -> some View {

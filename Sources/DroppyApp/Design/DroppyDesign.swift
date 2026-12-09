@@ -78,9 +78,13 @@ enum DroppyUI {
 
     /// White foreground for quiet text and affordances on dark chrome, for
     /// the surfaces that predate the tokens. The default render is exactly
-    /// `base`; Increased Contrast lifts it most of the way to opaque.
+    /// `base`. Increased Contrast compresses the distance to opaque
+    /// (0.3→0.76, 0.5→0.83, 0.7→0.9, 0.9→0.97) rather than adding a flat
+    /// amount, because the lift must be monotonic: state pairs like
+    /// `available ? 0.95 : 0.35` have to keep their ordering and never
+    /// collapse to the same value or invert.
     static func whiteForeground(_ base: Double) -> Color {
-        Color.white.opacity(increasedContrast ? min(1.0, base + 0.55) : base)
+        Color.white.opacity(increasedContrast ? 1.0 - (1.0 - base) * 0.35 : base)
     }
 
     /// Gentler lift for placeholder/prompt text, which must stay visibly
