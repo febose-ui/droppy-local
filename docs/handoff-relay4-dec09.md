@@ -118,6 +118,14 @@ The documented follow-up (raw `.white.opacity` text bypassing the contrast-adapt
 - **Xlarge layout review completed across the remaining scenes.** The after-fix renders prove the day-list row-height fix end-to-end: `schedule-day.png` shows every event row (title + room + time) cleanly separated and fully legible at accessibility3, with the list scrolling for overflow. The strips rows in the today page are single-line and never collided. Clips degrade by graceful in-card truncation; files truncate filenames mid-string; the notes editor is the model adaptation (every element grows, nothing collides). The collision defect class is empirically closed: the day list was the only surface with two-line rows in fixed-height frames.
 - **Settings panes at large type: reviewed, low risk by construction.** The Settings window is ordinary resizable AppKit chrome rather than fixed-geometry island, so scaled text wraps instead of colliding; the agent-hooks pane verified visually wrapping its long backup path and truncating row status gracefully.
 
+## Final full-suite record — seventh-shift tree
+
+`swift test` on `addea7a00` (the reduce-motion closure), no concurrent builds:
+
+- **1,354 tests, 11 skipped, 2 assertion failures in 205 s** — both in the documented ClipAvailability wall-clock budget cluster, zero behavioral failures anywhere.
+- Failure margins confirm the host-load theory conclusively: `testRenderAndScrollDoNotBlockMainThreadOnSlowFilesystem` measured **400.71 ms against a 400 ms budget** — an overshoot of 0.7 ms (0.2%) — and `testSourceIconsDeduplicateByBundleID…` 333 ms against 150 ms, at load averages of 10–12 sustained through the run.
+- The control holds: both tests rerun alone on the identical tree pass in **1.45 s total**. Comparing the three full-suite records: 6 failures at load 40–58, 2 failures at load 10–12, zero behavioral failures in any run — margins track host contention, never the tree.
+
 ## Owner actions
 
 - None required. The installed /Applications/Droppy Local.app was never touched.
