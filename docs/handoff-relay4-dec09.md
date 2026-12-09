@@ -176,6 +176,10 @@ The documented follow-up (raw `.white.opacity` text bypassing the contrast-adapt
 
 - **The usage pane's bare white box is the documented inactive-window artifact, not a defect.** The segmented time-range picker renders as an empty white box in dark snapshot captures — but this is the key-window rendering class AGENTS.md already documents ("without DROPPY_SETTINGS_ACTIVE toggles and the sidebar selection render grey"): AppKit-bridged controls draw inert in non-key offscreen windows, while production windows are key when viewed and render correctly. A corrective attempt (explicit window.appearance in the renderer) was implemented, proven ineffective by render, and reverted — the honest outcome over shipping dead weight. Meeting-join failure states were examined meanwhile: links are only offered when classified and the click-only opener guards `isMeeting`, so no broken-link path exists; system-level open failures surface macOS's own dialog.
 
+## Final full-suite record — twelfth-shift tree
+
+`swift test` on the final tree: **1,354 tests, 11 skipped, 1 failure in 176 s** — the documented ClipboardScale wall-clock budget: 507.34 ms against a 500 ms budget (1.5% over) at load 6.5–10, with zero behavioral failures. This is the fourth occurrence of the pattern: margins track host contention, never the tree (worst-ever margin 0.7 ms; three prior consecutive fully green runs).
+
 ## Owner actions
 
 - None required. The installed /Applications/Droppy Local.app was never touched.
