@@ -23,11 +23,3 @@ extension EnvironmentValues {
         set { self[SnapshotIncreaseContrastKey.self] = newValue }
     }
 }
-
-extension View {
-    /// The effective Reduce Transparency value: the real accessibility
-    /// environment, or the snapshot-matrix override when rendered offscreen.
-    func snapshotReduceTransparency(system: Bool, override: Bool) -> Bool {
-        system || override
-    }
-}
