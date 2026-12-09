@@ -27,17 +27,26 @@ final class LocalisationAndLoggingEnforcementTests: XCTestCase {
         return result.sorted { $0.0 < $1.0 }
     }
 
-    /// `Text("literal")` containing Latin letters is user-facing prose and
-    /// must go through L10n. Pure interpolations (`\(count)`), punctuation
-    /// and symbols are data presentation, not prose.
+    /// `Text("literal")`/`Label("literal", ...)` containing Latin letters is
+    /// user-facing prose and must go through L10n — anywhere in the app, not
+    /// just in Views/: the relay found hard-coded release notes in
+    /// Services/WhatsNewCenter and error copy in Windows/FilePreviewWindow,
+    /// both invisible to a Views-only scan. Pure interpolations (`\(count)`),
+    /// punctuation and symbols are data presentation, not prose.
+    /// SnapshotRenderer files are excluded: their strings are fixture content
+    /// for review captures, deliberately not localized.
     func testViewsDoNotHardcodeUserFacingProse() throws {
         var violations: [String] = []
-        let pattern = try NSRegularExpression(pattern: #"Text\("([^"\\]{2,})"\)"#)
-        for (path, source) in try swiftFiles(under: "Sources/DroppyApp/Views") {
+        let pattern = try NSRegularExpression(pattern: #"(?:Text|Label)\("([^"\\]{2,})""#)
+        let errorPattern = try NSRegularExpression(pattern: #"errorDescription: String\? \{ "([^"\\]{2,})""#)
+        for (path, source) in try swiftFiles(under: "Sources/DroppyApp") {
+            if path.hasPrefix("Design/SnapshotRenderer") || path == "Design/SnapshotRenderer.swift" { continue }
             for (index, line) in source.components(separatedBy: .newlines).enumerated() {
                 guard !line.contains("L10n") else { continue }
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                if trimmed.hasPrefix("//") { continue }
                 let range = NSRange(line.startIndex..<line.endIndex, in: line)
-                for match in pattern.matches(in: line, range: range) {
+                for match in pattern.matches(in: line, range: range) + errorPattern.matches(in: line, range: range) {
                     guard let literalRange = Range(match.range(at: 1), in: line) else { continue }
                     let literal = String(line[literalRange])
                     // Language-neutral acronyms and format names (CSV, JSON)

@@ -101,7 +101,7 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
 
     enum Failure: LocalizedError {
         case unavailable
-        var errorDescription: String? { "This file is no longer available. Check its location in Finder." }
+        var errorDescription: String? { L10n.s("This file is no longer available. Check its location in Finder.") }
     }
 
     nonisolated static func preferredWindowStyle() -> NSWindow.StyleMask {

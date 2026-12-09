@@ -33,6 +33,6 @@ final class LocalAccount: ObservableObject {
 
     enum AccountError: LocalizedError {
         case invalidName
-        var errorDescription: String? { "Enter a name between 1 and 80 characters." }
+        var errorDescription: String? { L10n.s("Enter a name between 1 and 80 characters.") }
     }
 }
