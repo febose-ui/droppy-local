@@ -161,6 +161,12 @@ The documented follow-up (raw `.white.opacity` text bypassing the contrast-adapt
 
 `swift test` on the final tree: **1,354 tests, 11 skipped, 0 failures in 152 s — the relay's third consecutive completely green full-suite run.** The ClipAvailability wall-clock cluster has now passed three full-suite runs in a row on three different trees; the only failures this relay ever recorded were under extreme host contention (load 40–58) with worst margin 0.7 ms over budget.
 
+## Eleventh shift — edge-case areas examined
+
+- **Calendar/meetings edge cases: correct by construction.** Multi-day and all-day events use overlap logic (`start < nextDay && (end > startOfDay || start >= startOfDay)`) — an event spanning midnight correctly appears on both days; all-day entries sort first, carry the localized "All day" label, and are excluded from the timed-event filters; day boundaries use `Calendar.current.startOfDay` throughout, so they follow the user's time zone rather than UTC. Examined, no defect.
+- **First-run window at xlarge type: clean.** The intro renders with feature subtitles wrapping gracefully to two lines without collisions, buttons legible, privacy copy intact.
+- **Error/permission states: exemplary, verified in source.** The homework permission-denied card names what happened ("Calendar access is off"), why it matters, and offers two recovery paths — "Open Permissions" deep-linking to the correct settings pane, plus "Retry". The shared `EmptyState` carries action + secondary-action by design and `IslandPageStateConsistencyTests` enforces its use.
+
 ## Owner actions
 
 - None required. The installed /Applications/Droppy Local.app was never touched.
