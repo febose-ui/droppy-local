@@ -62,6 +62,24 @@ extension IslandClipboardView {
 
     func clipRow(_ item: ClipboardItem) -> some View {
         let status = availability.status(for: item)
+        let fingerprint = ClipRowFingerprint(
+            item: item,
+            status: status,
+            copied: copiedID == item.id,
+            showTags: showTags,
+            showSource: showSourceOverride ?? showSource,
+            sourceRevision: sourceIcons.revision,
+            canLocate: clipboard.canLocateOriginal(item),
+            nearbyAvailable: nearbyCapability.isAvailable,
+            savesToNotes: saveToNotes != nil,
+            reduceMotion: reduceMotion
+        )
+        return ClipRowRender(fingerprint: fingerprint) {
+            clipRowContent(item, status: status)
+        }
+    }
+
+    func clipRowContent(_ item: ClipboardItem, status: ClipFileAvailability) -> some View {
         let missing = status == .missing
         let copied = copiedID == item.id
         let title = ClipIntakePresentation.title(for: item)

@@ -1,0 +1,104 @@
+import AppKit
+import XCTest
+@testable import DroppyApp
+
+@MainActor
+final class ClipboardImageMemoryTests: XCTestCase {
+    override func tearDown() async throws {
+        TestDefaults.removeAll()
+        try await super.tearDown()
+    }
+
+    nonisolated func footprintMiB() -> Double {
+        var info = rusage_info_v4()
+        let result = withUnsafeMutablePointer(to: &info) { ptr in
+            ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { rebound in
+                proc_pid_rusage(getpid(), RUSAGE_INFO_V4, rebound)
+            }
+        }
+        guard result == 0 else { return 0 }
+        return Double(info.ri_phys_footprint) / 1_048_576
+    }
+
+    func makeLargeImages(count: Int) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("DroppyClipMemory-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2400, pixelsHigh: 1600,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        memset(rep.bitmapData!, 170, rep.bytesPerRow * rep.pixelsHigh)
+        let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+        let source = folder.appendingPathComponent("large-000.png")
+        try png.write(to: source)
+        for index in 1..<count {
+            try FileManager.default.linkItem(at: source, to: folder.appendingPathComponent(String(format: "large-%03d.png", index)))
+        }
+        return folder
+    }
+
+    func forceDecode(_ image: NSImage?) {
+        guard let cg = image?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.draw(cg, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+    }
+
+    func testThumbnailCacheBoundsPeakAcrossAFiveThousandClipHistory() async throws {
+        let uniqueCount = 36
+        let folder = try makeLargeImages(count: uniqueCount)
+        let paths = (0..<uniqueCount).map { folder.appendingPathComponent(String(format: "large-%03d.png", $0)).path }
+        let defaults = TestDefaults.make().defaults
+        defaults.set(true, forKey: SettingsKey.noEntryLimit)
+        let service = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
+        service.items = (0..<5_000).map { index in
+            ClipboardItem(type: .images, text: paths[index % uniqueCount], detail: ClipboardService.copiedImageDetail,
+                          date: Date().addingTimeInterval(Double(index)))
+        }
+        XCTAssertEqual(service.items.count, 5_000)
+
+        await ClipThumbnailStore.shared.resetForTesting()
+        _ = footprintMiB()
+        let base = footprintMiB()
+        var peak = base
+        for path in paths {
+            let art = await ClipThumbnailStore.shared.load(path: path)
+            forceDecode(art.image)
+            peak = max(peak, footprintMiB())
+        }
+        let stats = await ClipThumbnailStore.shared.statistics()
+        let increase = peak - base
+        print(String(format: "CLIP_IMAGE_MEMORY_AFTER history=5000 unique=%d cardPixels=%d cache_entries=%d cache_bytes=%d completed_loads=%d peak_increase_mib=%.1f",
+                     uniqueCount, ClipArtwork.cardPixels, stats.entries, stats.bytes, stats.completedLoads, increase))
+        XCTAssertLessThanOrEqual(stats.bytes, ClipThumbnailStore.maximumBytes)
+        XCTAssertLessThanOrEqual(stats.entries, ClipThumbnailStore.maximumEntries)
+        XCTAssertEqual(stats.completedLoads, uniqueCount, "each distinct file decodes once even though 5,000 clips reference them")
+        XCTAssertLessThan(increase, 32, "bounded thumbnails must stay far below retaining full screenshots or 1280px per-row bitmaps")
+    }
+
+    func testThumbnailCacheDeduplicatesAndInvalidatesWhenFileChanges() async throws {
+        let folder = try makeLargeImages(count: 1)
+        let path = folder.appendingPathComponent("large-000.png").path
+        await ClipThumbnailStore.shared.resetForTesting()
+
+        async let first = ClipThumbnailStore.shared.load(path: path)
+        async let second = ClipThumbnailStore.shared.load(path: path)
+        _ = await (first, second)
+        var stats = await ClipThumbnailStore.shared.statistics()
+        XCTAssertEqual(stats.completedLoads, 1, "simultaneous cards for one image share one decode")
+        XCTAssertEqual(stats.entries, 1)
+
+        try await Task.sleep(for: .milliseconds(20))
+        let replacement = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 32, pixelsHigh: 32,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        memset(replacement.bitmapData!, 40, replacement.bytesPerRow * replacement.pixelsHigh)
+        let data = try XCTUnwrap(replacement.representation(using: .png, properties: [:]))
+        try data.write(to: URL(fileURLWithPath: path), options: .atomic)
+        _ = await ClipThumbnailStore.shared.load(path: path)
+        stats = await ClipThumbnailStore.shared.statistics()
+        XCTAssertEqual(stats.completedLoads, 2, "a changed file stamp gets a fresh thumbnail instead of stale art")
+    }
+}
