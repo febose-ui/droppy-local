@@ -236,7 +236,12 @@ struct IslandNotesView: View {
             if store.notes.isEmpty {
                 emptyState
             } else {
-                ScrollViewReader { proxy in
+                // Type-erased on purpose: the scroll/gesture/mask chain is the
+                // deepest opaque-type nesting in the app, and copying it whole
+                // in a fresh hosting view overflowed debug stacks. AnyView caps
+                // the depth here; the type cost of the erasure is negligible
+                // against a layout pass.
+                AnyView(ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
                         let ordered = ordered
                         LazyVStack(alignment: .leading, spacing: DroppyUI.Space.m) {
@@ -288,7 +293,7 @@ struct IslandNotesView: View {
                         Color.black
                         LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 22)
                     }
-                }
+                })
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
