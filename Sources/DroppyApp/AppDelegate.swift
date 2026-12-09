@@ -335,14 +335,14 @@ enum OpenLatencyProbe {
     /// Darwin notify name posted by `scripts/probe-open-latency-post.c`.
     static let notificationName = "droppy.probeOpenIsland"
 
-    /// The trigger is armed only when a real (non-isolated) copy is launched
-    /// with both an explicit debug flag and a validation log. Normal launches,
-    /// review runs and isolated runs never observe the notification.
+    /// The trigger is armed only with both an explicit debug flag and a
+    /// validation log. A real launch needs nothing else; an isolated review
+    /// launch must also opt into probe measurement explicitly, so snapshots and
+    /// ordinary review renders never observe the notification accidentally.
     static func isEnabled(isolated: Bool, environment: [String: String]) -> Bool {
-        guard !isolated,
-              environment["DROPPY_OPEN_PROBE"] == "1",
+        guard environment["DROPPY_OPEN_PROBE"] == "1",
               let log = environment["DROPPY_VALIDATION_LOG"], !log.isEmpty else { return false }
-        return true
+        return !isolated || environment["DROPPY_OPEN_PROBE_ISOLATED"] == "1"
     }
 }
 

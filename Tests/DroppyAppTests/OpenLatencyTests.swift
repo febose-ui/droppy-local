@@ -10,9 +10,15 @@ final class OpenLatencyTests: XCTestCase {
         XCTAssertFalse(OpenLatencyProbe.isEnabled(isolated: false, environment: [:]))
     }
 
-    func testProbeIsOffInAnIsolatedOrReviewRunEvenWithFlags() {
+    func testProbeIsOffInAnIsolatedOrReviewRunWithoutItsOwnOptIn() {
         let armed = ["DROPPY_OPEN_PROBE": "1", "DROPPY_VALIDATION_LOG": "/tmp/probe"]
         XCTAssertFalse(OpenLatencyProbe.isEnabled(isolated: true, environment: armed))
+    }
+
+    func testProbeCanRunInAnExplicitlyOptedInIsolatedReview() {
+        let armed = ["DROPPY_OPEN_PROBE": "1", "DROPPY_VALIDATION_LOG": "/tmp/probe",
+                     "DROPPY_OPEN_PROBE_ISOLATED": "1"]
+        XCTAssertTrue(OpenLatencyProbe.isEnabled(isolated: true, environment: armed))
     }
 
     func testProbeIsOffWithoutAnExplicitDebugFlag() {
@@ -29,7 +35,7 @@ final class OpenLatencyTests: XCTestCase {
         ))
     }
 
-    func testProbeIsArmedOnlyForAnOptedInRealLaunch() {
+    func testProbeIsArmedForAnOptedInRealLaunch() {
         let armed = ["DROPPY_OPEN_PROBE": "1", "DROPPY_VALIDATION_LOG": "/tmp/probe"]
         XCTAssertTrue(OpenLatencyProbe.isEnabled(isolated: false, environment: armed))
     }
