@@ -58,3 +58,24 @@ shape, not the delta: shelf transitions are the slowest cluster in both.
 - The shelf's music page construction is the remaining big cost. Candidates:
   defer the queue/lyrics rows until after first frame, reuse the downsampled
   artwork across switches, or keep the shelf pages alive once built.
+
+## Second-shift reconciliation (same harness, final tree)
+
+Artifact: `page-switch-relay4-final.json` (n=326 steps, 56 pairs, 3 repetitions),
+driven end-to-end by `scripts/probe-page-switch-run.sh release 3` — the runner
+encodes the isolated-root contract so the measurement is one command.
+
+- overall p50/p95/max: 18.75/51.75/2497.47 ms; 7 mismatched commits.
+- The multi-hundred-ms maxes sit inside pairs whose p50 is 14-23 ms: isolated
+  host preemption, not app behaviour (this machine never dropped below load ~6
+  during the run; absolute numbers remain upper bounds).
+- **Structural finding that survives the noise: shelf-involved switches are
+  consistently the slowest cluster within this one same-harness run** — mean
+  pair p50 29.7 ms vs 16.7 ms for pairs not involving the shelf, with tight
+  maxes (45-81 ms) that rule out host stalls for those samples. The
+  actor-cached Core Audio snapshot removed re-enumeration, so the remaining
+  ~13 ms shelf premium lives elsewhere: artwork decode, queue-artwork loads or
+  the shelf morph are the candidates for the next round.
+- Cross-run comparison against the pre-fix numbers is not honest (different
+  harness, different host load); the within-run shelf premium is the reliable
+  evidence, and it says the shelf is still the expensive destination.
