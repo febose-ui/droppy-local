@@ -70,7 +70,7 @@ final class MenuBarPopupTests: XCTestCase {
                       "long pinned notes receive a second line instead of collapsing to a few words")
         XCTAssertTrue(source.contains(".frame(minHeight: 28)"),
                       "secondary utility actions keep a pointer-sized hit target")
-        XCTAssertTrue(source.contains("DroppyUI.font(DroppyUI.TextSize.body"),
+        XCTAssertTrue(source.contains("DroppyUI.bodyFont"),
                       "launcher/status/utility chrome uses the shared native type scale")
     }
 
