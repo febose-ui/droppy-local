@@ -69,7 +69,7 @@ struct IslandUsageView: View {
         if cliProxy.hasKey && cliProxy.isLoading {
             return (L10n.s("Syncing"), DroppyUI.activity)
         }
-        return (report.tokens.isEmpty ? L10n.s("Local") : UsageFormatting.compact(report.tokens.total), DroppyUI.textTertiary)
+        return (report.tokens.isEmpty ? L10n.s("Local") : report.presentation.compactTotalTokens, DroppyUI.textTertiary)
     }
 
     private var headerControls: some View {
@@ -301,7 +301,7 @@ struct IslandUsageView: View {
     private var summaryBar: some View {
         HStack(spacing: DroppyUI.Space.s) {
             HStack(spacing: 5) {
-                Text(report.tokens.isEmpty ? "—" : L10n.f("%@ tok", UsageFormatting.compact(report.tokens.total)))
+                Text(report.tokens.isEmpty ? "—" : L10n.f("%@ tok", report.presentation.compactTotalTokens))
                     .font(DroppyUI.number(11, .semibold))
                     .foregroundStyle(DroppyUI.text)
                 Text("·")

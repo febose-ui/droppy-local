@@ -108,7 +108,8 @@ extension SnapshotRenderer {
                     byModel: [],
                     byProject: [],
                     workspace: .empty,
-                    hiddenFolderCount: 0
+                    hiddenFolderCount: 0,
+                    presentation: .make(tokens: TokenCounts(input: 45_000, cachedRead: 1_100_000, cacheWrite: 12_000, output: 83_000), models: [], projects: [])
                 )
             )
             .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)

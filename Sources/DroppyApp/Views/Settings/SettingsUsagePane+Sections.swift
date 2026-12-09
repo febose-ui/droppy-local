@@ -7,7 +7,7 @@ extension SettingsUsagePane {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 metricCard(
                     title: L10n.s("Total tokens"),
-                    value: UsageFormatting.compactTotalOrDash(report.tokens),
+                    value: report.presentation.compactTotalTokens,
                     detail: report.tokens.isEmpty ? "—" : L10n.f("In %@ · Cache %@ · Out %@",
                                    UsageFormatting.compact(report.tokens.input),
                                    UsageFormatting.compact(report.tokens.cachedRead + report.tokens.cacheWrite),
@@ -55,8 +55,7 @@ extension SettingsUsagePane {
     }
 
     var modelsSection: some View {
-        let limit = showAllModels ? report.byModel.count : 6
-        let visible = Array(report.byModel.prefix(limit))
+        let visible = showAllModels ? report.byModel : report.presentation.modelPreview
         return SSection(title: L10n.s("By model")) {
             SCard {
                 if visible.isEmpty {
@@ -77,8 +76,7 @@ extension SettingsUsagePane {
     }
 
     var projectsSection: some View {
-        let limit = showAllProjects ? report.byProject.count : 8
-        let visible = Array(report.byProject.prefix(limit))
+        let visible = showAllProjects ? report.byProject : report.presentation.projectPreview
         return SSection(
             title: L10n.s("By project"),
             subtitle: L10n.s("Folder names only; full paths stay off exports.")

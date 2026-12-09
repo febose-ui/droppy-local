@@ -177,3 +177,32 @@ final class UsageReportTests: XCTestCase {
         XCTAssertGreaterThan(host.fittingSize.height, 200)
     }
 }
+
+extension UsageReportTests {
+    func testAggregationGroupsSortsAndPrecomputesPresentation() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let events = [
+            UsageReader.TokenEvent(timestamp: now, sessionKey: "s1", agent: "claude", model: "opus", projectPath: "/tmp/shop", tokens: TokenCounts(input: 100, cachedRead: 20, cacheWrite: 10, output: 5)),
+            UsageReader.TokenEvent(timestamp: now, sessionKey: "s2", agent: "claude", model: "opus", projectPath: "/tmp/shop", tokens: TokenCounts(input: 50, cachedRead: 0, cacheWrite: 0, output: 25)),
+            UsageReader.TokenEvent(timestamp: now, sessionKey: "s3", agent: "codex", model: "gpt", projectPath: "/tmp/api", tokens: TokenCounts(input: 10, cachedRead: 0, cacheWrite: 0, output: 5))
+        ]
+        let report = UsageReader.aggregate(
+            window: .sevenDays,
+            now: now,
+            events: events,
+            laps: [],
+            summary: .empty,
+            workspace: .empty,
+            hiddenFolderCount: 0
+        )
+        XCTAssertEqual(report.tokens.total, 225)
+        XCTAssertEqual(report.byAgent.map(\.name), ["claude", "codex"])
+        XCTAssertEqual(report.byAgent.first?.sessions, 2)
+        XCTAssertEqual(report.byModel.first?.name, "opus")
+        XCTAssertEqual(report.byModel.first?.tokens.total, 210)
+        XCTAssertEqual(report.byProject.first?.name, "shop")
+        XCTAssertEqual(report.presentation.modelPreview, report.byModel)
+        XCTAssertEqual(report.presentation.projectPreview, report.byProject)
+        XCTAssertEqual(report.presentation.compactTotalTokens, "225")
+    }
+}
