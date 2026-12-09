@@ -27,7 +27,7 @@ enum SettingsControlAudit {
             id: "lockScreen.controls",
             state: .comingLater,
             reason: "Drawing a player on the lock screen needs Apple's private SkyLight APIs, which this build deliberately avoids.",
-            evidence: "SettingsLockAndShortcutsPanes.swift: SComingLaterNotice + disabled group; no reader for any lock.* key"
+            evidence: "SettingsLockPane.swift: SComingLaterNotice + disabled group; no reader for any lock.* key"
         ),
         Control(
             id: "audioControl.systemOutput",

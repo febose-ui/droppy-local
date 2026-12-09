@@ -15,6 +15,8 @@ enum SettingsMetrics {
     static let tertiaryOpacity: Double = 0.5
     static let secondary = Color.white.opacity(secondaryOpacity)
     static let tertiary = Color.white.opacity(tertiaryOpacity)
+    static let cardRadius: CGFloat = 12
+    static let chipRadius: CGFloat = 7
 }
 
 // MARK: - Page shells
@@ -123,7 +125,7 @@ struct SCard<Content: View>: View {
         VStack(spacing: 0) { content() }
             .padding(.top, -1)
             .background(SettingsMetrics.card)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius, style: .continuous))
             .padding(.bottom, bottomGap)
     }
 }
@@ -212,6 +214,47 @@ struct SRowSeparator: View {
     }
 }
 
+/// Shared title/subtitle text column used by the standard settings row and
+/// the denser shortcut rows, so the two layouts can't drift apart.
+struct SRowText: View {
+    let title: String
+    var subtitle: String?
+    var secondary: Color = SettingsMetrics.secondary
+    var help: String?
+    var symbol: String?
+    var tile: AnyView?
+    var symbolInsideTitle = true
+    var titleLineLimit: Int?
+    var subtitleLineLimit: Int?
+    var wrapsSubtitle = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 7) {
+                if symbolInsideTitle, let symbol {
+                    Image(systemName: symbol)
+                        .font(DroppyUI.emphasisFont())
+                        .foregroundStyle(secondary)
+                        .frame(width: 15)
+                }
+                if let tile { tile }
+                Text(title)
+                    .font(DroppyUI.emphasisFont())
+                    .lineLimit(titleLineLimit)
+                    .truncationMode(.tail)
+                if let help { SInfo(help: help) }
+            }
+            if let subtitle {
+                Text(subtitle)
+                    .font(DroppyUI.bodyFont())
+                    .foregroundStyle(secondary)
+                    .lineLimit(subtitleLineLimit)
+                    .fixedSize(horizontal: false, vertical: wrapsSubtitle)
+            }
+        }
+    }
+}
+
 struct SRow<Trailing: View>: View {
     let title: String
     var subtitle: String?
@@ -225,24 +268,7 @@ struct SRow<Trailing: View>: View {
         VStack(spacing: 0) {
             SRowSeparator()
             HStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 7) {
-                        if let symbol {
-                            Image(systemName: symbol)
-                                .font(DroppyUI.emphasisFont())
-                                .foregroundStyle(SettingsMetrics.secondary)
-                                .frame(width: 15)
-                        }
-                        if let tile { tile }
-                        Text(title).font(DroppyUI.emphasisFont())
-                        if let help { SInfo(help: help) }
-                    }
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(DroppyUI.bodyFont())
-                            .foregroundStyle(SettingsMetrics.secondary)
-                    }
-                }
+                SRowText(title: title, subtitle: subtitle, help: help, symbol: symbol, tile: tile)
                 Spacer(minLength: 8)
                 trailing()
             }
@@ -253,554 +279,3 @@ struct SRow<Trailing: View>: View {
 }
 
 /// System switch, at the size the recording shows.
-struct SSwitch: View {
-    @Binding var isOn: Bool
-
-    var body: some View {
-        Toggle("", isOn: $isOn)
-            .labelsHidden()
-            .toggleStyle(.switch)
-            .controlSize(.mini)
-    }
-}
-
-struct SToggleRow: View {
-    let title: String
-    var subtitle: String?
-    var help: String?
-    var symbol: String?
-    var tile: AnyView?
-    @AppStorage private var isOn: Bool
-
-    init(_ title: String, key: String, on: Bool = false, subtitle: String? = nil, help: String? = nil, symbol: String? = nil, tile: AnyView? = nil) {
-        self.title = title
-        self.subtitle = subtitle
-        self.help = help
-        self.symbol = symbol
-        self.tile = tile
-        _isOn = AppStorage(wrappedValue: on, SettingsKey.storageKey(key), store: .droppy)
-    }
-
-    var body: some View {
-        SRow(title: title, subtitle: subtitle, help: help, symbol: symbol, tile: tile) { SSwitch(isOn: $isOn) }
-    }
-}
-
-struct SCheck: View {
-    let title: String
-    @AppStorage private var isOn: Bool
-
-    init(_ title: String, key: String, on: Bool = false) {
-        self.title = title
-        _isOn = AppStorage(wrappedValue: on, SettingsKey.storageKey(key), store: .droppy)
-    }
-
-    var body: some View {
-        Toggle(title, isOn: $isOn)
-            .toggleStyle(.checkbox)
-            .font(DroppyUI.emphasisFont())
-    }
-}
-
-struct SMenu: View {
-    let options: [String]
-    var symbols: [String: String] = [:]
-    @AppStorage private var selection: String
-
-    init(key: String, options: [String], selected: String, symbols: [String: String] = [:]) {
-        self.options = options
-        self.symbols = symbols
-        _selection = AppStorage(wrappedValue: selected, SettingsKey.storageKey(key), store: .droppy)
-    }
-
-    var body: some View {
-        Menu {
-            ForEach(options, id: \.self) { option in
-                Button(L10n.s(option)) { selection = option }
-            }
-        } label: {
-            HStack(spacing: 8) {
-                HStack(spacing: 4) {
-                    if let symbol = symbols[selection] {
-                        Image(systemName: symbol).font(DroppyUI.bodyFont())
-                    }
-                    Text(L10n.s(selection)).font(DroppyUI.emphasisFont())
-                }
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(DroppyUI.captionFont(.bold))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .frame(width: 18, height: 18)
-                    .background(SettingsMetrics.chip, in: Circle())
-            }
-            .contentShape(Rectangle())
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-    }
-}
-
-struct SMenuRow: View {
-    let title: String
-    var help: String?
-    let key: String
-    let options: [String]
-    let selected: String
-    var symbols: [String: String] = [:]
-
-    var body: some View {
-        SRow(title: title, help: help) {
-            SMenu(key: key, options: options, selected: selected, symbols: symbols)
-        }
-    }
-}
-
-struct SFlatButtonStyle: ButtonStyle {
-    var prominent = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(DroppyUI.emphasisFont(prominent ? .semibold : .regular))
-            .foregroundStyle(.white)
-            .padding(.horizontal, prominent ? 14 : 12)
-            .frame(height: prominent ? 26 : 25)
-            .background(
-                prominent ? Color(hex: "#1070FD") : SettingsMetrics.chip,
-                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-            )
-            .opacity(configuration.isPressed ? 0.7 : 1)
-    }
-}
-
-struct SSetUp: View {
-    @EnvironmentObject private var model: SettingsModel
-    var label = L10n.s("Set up")
-    var name = "Set up"
-    var chevron = true
-    var action: (() -> Void)?
-
-    init(label: String = L10n.s("Set up"), name: String = "Set up", chevron: Bool = true, action: (() -> Void)? = nil) {
-        self.label = label
-        self.name = name
-        self.chevron = chevron
-        self.action = action
-    }
-
-    /// A button with nothing behind it is not drawn at all, rather than
-    /// offering a click that does nothing.
-    @ViewBuilder
-    var body: some View {
-        if let action { button(action) }
-    }
-
-    private func button(_ action: @escaping () -> Void) -> some View {
-        Button {
-            action()
-        } label: {
-            HStack(spacing: 7) {
-                Text(label)
-                if chevron {
-                    Image(systemName: "chevron.right").font(DroppyUI.captionFont(.bold))
-                }
-            }
-        }
-        .buttonStyle(SFlatButtonStyle())
-    }
-}
-
-struct SButtonRow: View {
-    let title: String
-    var help: String?
-    let button: String
-    var chevron = false
-    var action: (() -> Void)?
-
-    var body: some View {
-        SRow(title: title, help: help, height: 40) {
-            SSetUp(label: button, name: title, chevron: chevron, action: action)
-        }
-    }
-}
-
-/// A right-aligned action sitting outside any card.
-struct SLooseButton: View {
-    let title: String
-    var action: (() -> Void)?
-
-    var body: some View {
-        HStack {
-            Spacer()
-            SSetUp(label: title, name: title, chevron: false, action: action)
-        }
-    }
-}
-
-/// "Add app…" with the chosen apps listed above it. Empty, it is only the
-/// button, as in the recording.
-struct SAppList: View {
-    @AppStorage private var stored: String
-
-    init(key: String) {
-        _stored = AppStorage(wrappedValue: "", key, store: .droppy)
-    }
-
-    private var apps: [String] {
-        stored.split(separator: "\n").map(String.init)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 15) {
-            if !apps.isEmpty {
-                SCard {
-                    ForEach(apps, id: \.self) { id in
-                        SRow(title: name(of: id), tile: AnyView(icon(of: id))) {
-                            Button { remove(id) } label: {
-                                Image(systemName: "minus.circle.fill").foregroundStyle(SettingsMetrics.secondary)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(IslandAccessibility.removeItem(kind: L10n.s("app"), name: name(of: id)))
-                            .help(L10n.f("Remove %@", name(of: id)))
-                        }
-                    }
-                }
-            }
-            SLooseButton(title: L10n.s("Add app…"), action: choose)
-        }
-    }
-
-    private func location(of id: String) -> URL? {
-        NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
-    }
-
-    private func name(of id: String) -> String {
-        location(of: id).map { FileManager.default.displayName(atPath: $0.path) } ?? id
-    }
-
-    @ViewBuilder
-    private func icon(of id: String) -> some View {
-        if let path = location(of: id)?.path {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: path))
-                .resizable()
-                .frame(width: 20, height: 20)
-        }
-    }
-
-    private func remove(_ id: String) {
-        stored = apps.filter { $0 != id }.joined(separator: "\n")
-    }
-
-    private func choose() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.application]
-        panel.allowsMultipleSelection = true
-        panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.prompt = L10n.s("Add")
-        panel.begin { response in
-            guard response == .OK else { return }
-            let chosen = panel.urls.compactMap { Bundle(url: $0)?.bundleIdentifier }
-            var list = apps
-            for id in chosen where !list.contains(id) { list.append(id) }
-            stored = list.joined(separator: "\n")
-        }
-    }
-}
-
-/// A list of folders, kept one path per line.
-struct SFolderList: View {
-    @AppStorage private var stored: String
-
-    init(key: String) {
-        _stored = AppStorage(wrappedValue: "", key, store: .droppy)
-    }
-
-    private var folders: [String] { stored.split(separator: "\n").map(String.init) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 15) {
-            if !folders.isEmpty {
-                SCard {
-                    ForEach(folders, id: \.self) { path in
-                        SRow(title: FileManager.default.displayName(atPath: path), tile: AnyView(icon(path))) {
-                            Button { stored = folders.filter { $0 != path }.joined(separator: "\n") } label: {
-                                Image(systemName: "minus.circle.fill").foregroundStyle(SettingsMetrics.secondary)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(IslandAccessibility.removeItem(kind: L10n.s("folder"), name: FileManager.default.displayName(atPath: path)))
-                            .help(L10n.s("Remove folder"))
-                        }
-                    }
-                }
-            }
-            SLooseButton(title: L10n.s("Add folder…"), action: choose)
-        }
-    }
-
-    private func icon(_ path: String) -> some View {
-        Image(nsImage: NSWorkspace.shared.icon(forFile: path)).resizable().frame(width: 20, height: 20)
-    }
-
-    private func choose() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = true
-        panel.prompt = L10n.s("Add")
-        panel.begin { response in
-            guard response == .OK else { return }
-            var list = folders
-            for url in panel.urls where !list.contains(url.path) { list.append(url.path) }
-            stored = list.joined(separator: "\n")
-        }
-    }
-}
-
-struct SSliderRow: View {
-    let title: String
-    var help: String?
-    let range: ClosedRange<Double>
-    var step: Double?
-    var snap: Double?
-    var trackWidth: CGFloat = 307
-    let value: (Double) -> String
-    var chip = true
-    @AppStorage private var current: Double
-
-    /// `step` draws tick marks; `snap` rounds the value without them.
-    init(_ title: String, key: String, range: ClosedRange<Double>, initial: Double, step: Double? = nil, snap: Double? = nil, help: String? = nil, trackWidth: CGFloat = 307, chip: Bool = true, value: @escaping (Double) -> String) {
-        self.title = title
-        self.help = help
-        self.range = range
-        self.step = step
-        self.snap = snap
-        self.trackWidth = trackWidth
-        self.chip = chip
-        self.value = value
-        _current = AppStorage(wrappedValue: initial, SettingsKey.storageKey(key), store: .droppy)
-    }
-
-    private func snapped(_ raw: Double) -> Double {
-        guard let snap else { return raw }
-        return (raw / snap).rounded() * snap
-    }
-
-    var body: some View {
-        SRow(title: title, help: help, height: 41) {
-            HStack(spacing: 10) {
-                Group {
-                    if let step {
-                        Slider(value: $current, in: range, step: step)
-                    } else {
-                        Slider(value: Binding(
-                            get: { current },
-                            set: { current = snapped($0) }
-                        ), in: range)
-                    }
-                }
-                .labelsHidden()
-                .controlSize(.small)
-                .frame(width: trackWidth)
-
-                if chip {
-                    Text(value(current))
-                        .font(DroppyUI.emphasisFont())
-                        .fixedSize()
-                        .padding(.horizontal, DroppyUI.Space.m)
-                        .frame(height: 26)
-                        .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                } else {
-                    Text(value(current))
-                        .font(DroppyUI.emphasisFont())
-                        .fixedSize()
-                        .foregroundStyle(SettingsMetrics.secondary)
-                }
-            }
-        }
-    }
-}
-
-struct SSpeedRow: View {
-    let title: String
-    var help: String?
-    @AppStorage private var speed: Int
-    private let symbols = ["tortoise.fill", "figure.walk", "hare.fill", "bird.fill"]
-
-    init(_ title: String, key: String, help: String? = nil) {
-        self.title = title
-        self.help = help
-        _speed = AppStorage(wrappedValue: 1, SettingsKey.storageKey(key), store: .droppy)
-    }
-
-    var body: some View {
-        SRow(title: title, help: help, height: 37) {
-            HStack(spacing: 2) {
-                ForEach(symbols.indices, id: \.self) { index in
-                    Button {
-                        speed = index
-                    } label: {
-                        Image(systemName: symbols[index])
-                            .font(DroppyUI.emphasisFont())
-                            .frame(width: 30, height: 22)
-                            .foregroundStyle(.white)
-                            .background(speed == index ? Color(hex: "#0A6CE8") : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(IslandAccessibility.speedLabel(index: index))
-                    .accessibilityAddTraits(speed == index ? .isSelected : [])
-                }
-            }
-            .background(SettingsMetrics.chip.opacity(0.7), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-        }
-    }
-}
-
-/// Icon, title, subtitle and a chevron: rows that lead to another page.
-/// Rows with neither a route nor an action are not drawn.
-struct SLinkRow: View {
-    let title: String
-    let subtitle: String
-    var route: SettingsRoute?
-    var iconRoute: SettingsRoute?
-    var action: (() -> Void)?
-    @EnvironmentObject private var model: SettingsModel
-
-    @ViewBuilder
-    var body: some View {
-        if action != nil || route != nil { row }
-    }
-
-    private var row: some View {
-        VStack(spacing: 0) {
-            SRowSeparator()
-            Button {
-                if let action { action() } else if let route { model.go(route) }
-            } label: {
-                HStack(spacing: 12) {
-                    if let iconRoute { SettingsTile(route: iconRoute, size: 28) }
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(title).font(DroppyUI.emphasisFont(iconRoute == nil ? .regular : .medium))
-                        Text(subtitle).font(DroppyUI.bodyFont()).foregroundStyle(SettingsMetrics.secondary)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(DroppyUI.bodyFont(.semibold))
-                        .foregroundStyle(SettingsMetrics.tertiary)
-                        .padding(.trailing, DroppyUI.Space.xxs)
-                }
-                .padding(.horizontal, DroppyUI.Space.m)
-                .frame(height: 51)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        }
-    }
-}
-
-/// Thumbnail choices such as "Open settings" and "Hide".
-struct SThumbChoice: Identifiable {
-    let id: String
-    let notch: AnyView
-}
-
-struct SThumbRow: View {
-    let title: String
-    var help: String?
-    let choices: [SThumbChoice]
-    var thumbWidth: CGFloat = 104
-    var thumbHeight: CGFloat = 50
-    @AppStorage private var selection: String
-
-    init(_ title: String, key: String, selected: String, help: String? = nil, thumbWidth: CGFloat = 104, thumbHeight: CGFloat = 50, choices: [SThumbChoice]) {
-        self.title = title
-        self.help = help
-        self.choices = choices
-        self.thumbWidth = thumbWidth
-        self.thumbHeight = thumbHeight
-        _selection = AppStorage(wrappedValue: selected, SettingsKey.storageKey(key), store: .droppy)
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            SRowSeparator()
-            HStack(alignment: .top) {
-                HStack(spacing: 7) {
-                    Text(title).font(DroppyUI.emphasisFont())
-                    if let help { SInfo(help: help) }
-                }
-                .padding(.top, DroppyUI.Space.m)
-                Spacer()
-                HStack(spacing: 11) {
-                    ForEach(Array(choices.enumerated()), id: \.element.id) { index, choice in
-                        Button {
-                            selection = choice.id
-                        } label: {
-                            VStack(spacing: 5) {
-                                CloudBanner(width: thumbWidth, height: thumbHeight, seed: 11 + index, radius: 8) { choice.notch }
-                                    .padding(DroppyUI.Space.xxs)
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
-                                            .strokeBorder(selection == choice.id ? Color(hex: "#0A84FF") : .clear, lineWidth: 2.5)
-                                    }
-                                Text(L10n.s(choice.id))
-                                    .font(DroppyUI.bodyFont(selection == choice.id ? .semibold : .regular))
-                                    .foregroundStyle(selection == choice.id ? .white : SettingsMetrics.secondary)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(selection == choice.id ? .isSelected : [])
-                    }
-                }
-                .padding(.vertical, 9)
-            }
-            .padding(.horizontal, DroppyUI.Space.m)
-        }
-    }
-}
-
-/// A row that is just a label over a preview.
-struct SBlockRow<Content: View>: View {
-    let title: String
-    var help: String?
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SRowSeparator()
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 7) {
-                    Text(title).font(DroppyUI.emphasisFont())
-                    if let help { SInfo(help: help) }
-                }
-                content()
-            }
-            .padding(.horizontal, DroppyUI.Space.m)
-            .padding(.top, DroppyUI.Space.m)
-            .padding(.bottom, DroppyUI.Space.m)
-        }
-    }
-}
-
-struct SToast: View {
-    let text: String
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    var body: some View {
-        Text(text)
-            .font(DroppyUI.emphasisFont(.medium))
-            .padding(.horizontal, DroppyUI.Space.l)
-            .frame(height: 30)
-            // Reduce Transparency: a solid chip instead of the frosted material.
-            .background {
-                if reduceTransparency {
-                    Capsule().fill(Color(hex: "#1C1C1E"))
-                } else {
-                    Capsule().fill(.ultraThinMaterial)
-                }
-            }
-            .overlay { Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1) }
-            .clipShape(Capsule())
-            // A toast appears without focus, so VoiceOver would never reach it.
-            .onAppear { AccessibilityNotification.Announcement(text).post() }
-    }
-}
