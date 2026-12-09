@@ -3505,6 +3505,23 @@
         }
       }
     },
+    "Add a note or to-do": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a note or to-do"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar nota ou tarefa"
+          }
+        }
+      }
+    },
     "Add a note or to-do…": {
       "extractionState": "manual",
       "localizations": {
@@ -3620,6 +3637,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Adicionar pasta…"
+          }
+        }
+      }
+    },
+    "Add homework task": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add homework task"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar tarefa"
           }
         }
       }
@@ -6250,6 +6284,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Por projeto"
+          }
+        }
+      }
+    },
+    "CLIProxyAPI management key": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CLIProxyAPI management key"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chave de gestão do CLIProxyAPI"
+          }
+        }
+      }
+    },
+    "CLIProxyAPI proxy address": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CLIProxyAPI proxy address"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Endereço do proxy CLIProxyAPI"
           }
         }
       }

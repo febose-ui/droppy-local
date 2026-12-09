@@ -291,7 +291,7 @@ final class LiveActivitiesTests: XCTestCase {
         }
         XCTAssertFalse(musicSource.contains("AudioOutput.currentDeviceName()"),
                        "view bodies must not perform a synchronous Core Audio read for a tooltip")
-        XCTAssertTrue(musicSource.contains("AudioOutput.snapshotOffMain()"), "the Music page reads the output off the main actor")
+        XCTAssertTrue(musicSource.contains("AudioOutput.cachedSnapshotOffMain()"), "the Music page reads the output off the main actor")
         XCTAssertTrue(pickerSource.contains("AudioOutput.setDefaultOffMain"))
         XCTAssertFalse(pickerSource.contains("AudioOutput.setDefault(id)"),
                        "switching outputs is a synchronous Core Audio write and must be detached")
