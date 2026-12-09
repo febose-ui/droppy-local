@@ -20,6 +20,13 @@ extension SnapshotRenderer {
             (SettingsRoute.shortcuts, "settings-shortcuts"),
             (SettingsRoute.shelf, "settings-shelf"),
             (SettingsRoute.basket, "settings-basket"),
+            (SettingsRoute.usage, "settings-usage"),
+            (SettingsRoute.lockScreen, "settings-lock-screen"),
+            (SettingsRoute.liveActivities, "settings-live-activities"),
+            (SettingsRoute.about, "settings-about"),
+            (SettingsRoute.integrations, "settings-integrations"),
+            (SettingsRoute.appearance, "settings-appearance"),
+            (SettingsRoute.permissions, "settings-permissions"),
         ] {
             render(
                 SettingsRootView.pane(route, model: accountModel, store: scene.store, version: "1.0.0", onReplayIntro: {})
