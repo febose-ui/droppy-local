@@ -1,0 +1,46 @@
+import AppKit
+import SwiftUI
+
+extension SnapshotRenderer {
+    static func renderUtilityScenes(scene: Scene) {
+        let store = scene.store
+        let url = scene.url
+
+        render(
+            ScreenshotHUDView()
+                .frame(width: 440)
+                .padding(10),
+            size: CGSize(width: 460, height: 75),
+            to: url.appendingPathComponent("notch-screenshot-hud.png")
+        )
+
+        render(
+            DroppyRulerSlider(value: .constant(50), range: 0...100, tintColor: Color(hex: 0x34D399))
+                .frame(width: 420)
+                .padding(10),
+            size: CGSize(width: 440, height: 60),
+            to: url.appendingPathComponent("notch-volume-ruler.png")
+        )
+
+        render(
+            DroppyRulerSlider(value: .constant(0), range: 0...100, tintColor: Color(hex: 0x34D399), isMutedStyle: true)
+                .frame(width: 420)
+                .padding(10),
+            size: CGSize(width: 440, height: 60),
+            to: url.appendingPathComponent("notch-volume-ruler-muted.png")
+        )
+
+        render(
+            MenuBarPopupView(store: store, displays: DisplaySummary(), onShowNotch: {}, onQuit: {}),
+            size: CGSize(width: 360, height: 600),
+            to: url.appendingPathComponent("menu.png")
+        )
+
+        render(
+            IslandBackground(finish: .dynamic, cornerRadius: 24, tint: .blue, artwork: DropletArtwork.appIcon)
+                .frame(width: 460, height: 140),
+            size: CGSize(width: 460, height: 140),
+            to: url.appendingPathComponent("island-tinted.png")
+        )
+    }
+}
