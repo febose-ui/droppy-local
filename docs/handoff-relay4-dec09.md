@@ -152,6 +152,11 @@ The documented follow-up (raw `.white.opacity` text bypassing the contrast-adapt
 
 `swift test` on the final tree: **1,354 tests, 11 skipped, 0 failures — the relay's second consecutive completely green full-suite run** (the first was the eighth-shift record; before that the ClipAvailability wall-clock cluster failed only under extreme host load: 6 failures at load 40–58, 2 at load 10–12 with a worst margin of 0.7 ms). The timing budgets now have two consecutive green full-suite passes on different trees.
 
+## Tenth shift — settings variant review, localisation scan
+
+- **New settings baselines reviewed at xlarge type and Increased Contrast.** Type scaling provably reaches the bare settings renders (pixel diffs of 422k–932k vs baseline across usage/general/store — far beyond the noise floor), and the panes degrade as designed for a scrolling window surface: no collisions, no truncation that hides controls. One apparent section-header doubling in the appearance pane was investigated to hard pixel zoom at native resolution and proven to be the Inter Tight heavy-bold typeface itself plus downscale artifacts in review copies — single-draw, correctly rendered. No fix applied; verified before touching, as with the live-activities false positive in the ninth shift.
+- **Localisation bypass scan: clean.** Beyond the enforced `Text("literal")` scan (Views), an empirical sweep of the bypass shapes the enforcement does not cover — `.help("…")`, `Button("…")`, `Label("…")` literals across all of Sources — found zero hard-coded user-facing strings. The L10n discipline is genuinely clean, not just enforced-clean.
+
 ## Owner actions
 
 - None required. The installed /Applications/Droppy Local.app was never touched.
