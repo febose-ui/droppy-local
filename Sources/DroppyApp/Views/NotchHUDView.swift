@@ -194,12 +194,16 @@ struct NotchHUDView: View {
         .onChange(of: shelfEnabled) { _, enabled in
             if !enabled, tab == .shelf { tab = .today }
         }
-        .onReceive(Timer.publish(every: Self.calendarPollSeconds, on: .main, in: .common).autoconnect()) { _ in
+        .task {
             // A poll only stats the timetable's files (`TimetableSource`); sqlite3
             // runs when StudyEnhanced actually wrote something, so homework shows
-            // up within seconds of being added. The collapsed pill, which only
-            // shows the next entry, polls less often than the open panel.
-            if island.isExpanded || Date().timeIntervalSince(lastCalendarRefresh) > Self.closedCalendarPollSeconds {
+            // up within seconds of being added. The adaptive sleep keeps the
+            // collapsed pill at one cheap stat per minute instead of waking a
+            // five-second timer just to decide not to poll.
+            while !Task.isCancelled {
+                let delay = island.isExpanded ? Self.calendarPollSeconds : Self.closedCalendarPollSeconds
+                try? await Task.sleep(for: .seconds(delay))
+                guard !Task.isCancelled else { return }
                 refreshCalendar()
             }
         }
