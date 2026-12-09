@@ -5,29 +5,29 @@ import SwiftUI
 /// Agents waiting on you come first, with Deny and Approve right in the row.
 /// Tapping a row opens its session sheet.
 struct IslandAgentsView: View {
-    @ObservedObject private var monitor = AgentMonitor.shared
-    @ObservedObject private var hub = AgentHub.shared
-    @ObservedObject private var hooks = AgentHookCenter.shared
+    @ObservedObject var monitor = AgentMonitor.shared
+    @ObservedObject var hub = AgentHub.shared
+    @ObservedObject var hooks = AgentHookCenter.shared
     var island: IslandState?
     @AppStorage(AgentVisibility.key(.antigravity), store: .droppy) private var antigravityEnabled = true
-    @State private var hiddenFolders = LapPrivacy.hiddenFolders()
-    @State private var showsAntigravity = false
-    @State private var antigravityID: String?
-    @State private var showsLaunch = false
+    @State var hiddenFolders = LapPrivacy.hiddenFolders()
+    @State var showsAntigravity = false
+    @State var antigravityID: String?
+    @State var showsLaunch = false
     /// The row whose session sheet is open.
-    @State private var detailRowID: String?
+    @State var detailRowID: String?
     /// The finished or stuck row being handed to another agent.
-    @State private var handOffRowID: String?
-    @ObservedObject private var handoffs = AgentHandoffs.shared
+    @State var handOffRowID: String?
+    @ObservedObject var handoffs = AgentHandoffs.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var quickMotion: Animation? {
+    var quickMotion: Animation? {
         DroppyUI.Motion.adaptive(DroppyUI.Motion.quick, reduceMotion: reduceMotion)
     }
-    private var rowReorderMotion: Animation? {
+    var rowReorderMotion: Animation? {
         DroppyUI.Motion.adaptive(DroppyUI.Motion.rowReorder, reduceMotion: reduceMotion)
     }
-    private var fadeMotion: Animation? {
+    var fadeMotion: Animation? {
         DroppyUI.Motion.adaptive(DroppyUI.Motion.fade, reduceMotion: reduceMotion)
     }
 
@@ -69,7 +69,7 @@ struct IslandAgentsView: View {
         }
     }
 
-    private var agentList: some View {
+    var agentList: some View {
         // Elapsed times move once a second; nothing on this page ticks faster.
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let rows = AgentBoard.rows(sessions: monitor.sessions, hook: hub.sessions, pending: hub.pending, now: context.date)
@@ -119,7 +119,7 @@ struct IslandAgentsView: View {
         }
     }
 
-    private var antigravityButton: some View {
+    var antigravityButton: some View {
         Button { showsAntigravity = true } label: {
             AgentToolTile(tool: AgentSession.Tool.antigravity.rawValue, size: 22)
         }
@@ -128,7 +128,7 @@ struct IslandAgentsView: View {
         .help(L10n.s("Antigravity tasks"))
     }
 
-    private var newButton: some View {
+    var newButton: some View {
         Button { withAnimation(quickMotion) { showsLaunch = true } } label: {
             Label(L10n.s("New"), systemImage: "plus")
                 .font(DroppyUI.bodyFont(.semibold))
@@ -230,7 +230,7 @@ struct IslandAgentsView: View {
     }
 
     /// Each section's rows, in order; empty sections are left out.
-    private func items(_ rows: [AgentRowModel]) -> [Item] {
+    func items(_ rows: [AgentRowModel]) -> [Item] {
         AgentSection.allCases.flatMap { section -> [Item] in
             let members = rows.filter { AgentSection.of($0.state) == section }
             guard !members.isEmpty else { return [] }
@@ -239,7 +239,7 @@ struct IslandAgentsView: View {
     }
 
     /// The approval this row's agent is waiting on, by its hook or session id.
-    private func approval(for row: AgentRowModel) -> PendingApproval? {
+    func approval(for row: AgentRowModel) -> PendingApproval? {
         let keys = Set([row.hookID, row.monitor?.nativeSessionID].compactMap { $0?.lowercased() })
         guard !keys.isEmpty else { return nil }
         return hub.pending.first { keys.contains($0.request.agentId.lowercased()) }
@@ -247,7 +247,7 @@ struct IslandAgentsView: View {
 
     /// `covered` is true while a sheet is open over the list; the rows under it
     /// must not take keys then.
-    private func list(_ rows: [AgentRowModel], now: Date, covered: Bool) -> some View {
+    func list(_ rows: [AgentRowModel], now: Date, covered: Bool) -> some View {
         let items = items(rows)
         let matched = Set(items.compactMap { item -> String? in
             if case .row(_, let approval) = item { return approval?.id }
@@ -317,7 +317,7 @@ struct IslandAgentsView: View {
         .animation(fadeMotion, value: rows.isEmpty)
     }
 
-    private func openSheet(_ row: AgentRowModel) {
+    func openSheet(_ row: AgentRowModel) {
         if antigravityEnabled, let session = row.monitor, session.tool == .antigravity || session.via == .antigravity {
             antigravityID = session.nativeSessionID?.lowercased() ?? session.id
             showsAntigravity = true
@@ -329,7 +329,7 @@ struct IslandAgentsView: View {
     /// "Codex isn't connected to the notch · Connect": only for an agent whose
     /// CLI is installed and whose hook is missing or needs repair.
     @ViewBuilder
-    private var connectPrompt: some View {
+    var connectPrompt: some View {
         let needs = AgentHookInstaller.Agent.allCases.filter { agent in
             guard let status = hooks.statuses[agent], AgentHookCenter.cliInstalled(agent) else { return false }
             return !status.isGood && (status.reachable || !status.installed)
@@ -374,7 +374,7 @@ struct IslandAgentsView: View {
 
     // MARK: Session sheet
 
-    private func sheet(for row: AgentRowModel, rows: [AgentRowModel], now: Date) -> some View {
+    func sheet(for row: AgentRowModel, rows: [AgentRowModel], now: Date) -> some View {
         AgentSessionSheet(
             row: row,
             session: row.hookID.flatMap { hub.sessions[$0] },
@@ -393,144 +393,5 @@ struct IslandAgentsView: View {
             onSteer: row.hookID.flatMap { id in { text in hub.steer(id, text: text) } },
             onEditingChanged: { editing in island?.isEditingText = editing }
         )
-    }
-
-    // MARK: Launch, resume, open terminal, stop
-
-    /// Where agents have worked lately, newest first: the folder menu's shortcuts.
-    private var recentFolders: [String] {
-        var seen = Set<String>()
-        let paths = monitor.sessions.sorted { $0.statusSince > $1.statusSince }.compactMap(\.repoPath)
-            + hub.sessions.values.sorted { $0.lastEventAt > $1.lastEventAt }.map(\.repoPath)
-        return paths.filter { seen.insert($0).inserted && AgentTerminalLauncher.isFolder(URL(fileURLWithPath: $0)) }.prefix(6).map { $0 }
-    }
-
-    /// The agent's own process: the monitor's record, else the hook's.
-    private func pid(of row: AgentRowModel) -> Int32? {
-        row.monitor?.processID ?? row.hookID.flatMap { hub.sessions[$0]?.pid }
-    }
-
-    /// The process Stop may interrupt: a terminal agent's own, never a host
-    /// app's (a T3 thread's process is T3 itself).
-    private func interruptiblePID(of row: AgentRowModel) -> Int32? {
-        if let session = row.monitor {
-            guard session.via == nil, [.claude, .codex, .gemini, .cursor, .copilot].contains(session.tool) else { return nil }
-            return session.processID ?? row.hookID.flatMap { hub.sessions[$0]?.pid }
-        }
-        return row.hookID.flatMap { hub.sessions[$0]?.pid }
-    }
-
-    private func canStop(_ row: AgentRowModel) -> Bool {
-        guard [.running, .waiting, .stuck].contains(row.state) else { return false }
-        let steerable = row.hookID.flatMap { hub.sessions[$0] }.map { $0.kind.canSteer } ?? false
-        return steerable || approval(for: row) != nil || interruptiblePID(of: row) != nil
-    }
-
-    /// Its terminal tab to the front (by tty), else its app.
-    private func openTerminal(_ row: AgentRowModel) {
-        if AgentTerminalLauncher.openTerminal(pid: pid(of: row)) { return }
-        jump(to: row)
-    }
-
-    /// The app the agent runs in (Terminal, T3 Code, the agent's own app).
-    private func jump(to row: AgentRowModel) {
-        if let session = row.monitor {
-            AgentLauncher.open(session) {}
-        } else if let pid = pid(of: row) {
-            _ = AgentLauncher.activateOwner(of: pid)
-        }
-    }
-
-    private func stop(_ row: AgentRowModel) {
-        // The approval's own agent id: a row can match its approval by the
-        // session's native id while having no hook id of its own.
-        let agent = approval(for: row)?.request.agentId ?? row.hookID
-        let stopped = hub.stop(agent: agent, pid: interruptiblePID(of: row))
-        let name = AgentNames.short(row.viaName ?? row.toolName)
-        LiveActivityCenter.shared.announce(stopped ? L10n.f("Stopped %@", name) : L10n.f("Couldn't stop %@", name),
-                                           symbol: stopped ? "stop.fill" : "exclamationmark.triangle.fill",
-                                           tint: stopped ? DroppyUI.dangerHex : DroppyUI.cautionHex)
-        if stopped { withAnimation(quickMotion) { detailRowID = nil } }
-    }
-
-    private func actions(for row: AgentRowModel) -> [AgentRowAction] {
-        var actions = [AgentRowAction(symbol: "terminal", title: L10n.s("Open terminal")) { openTerminal(row) }]
-        if [.done, .observing, .stuck, .errored].contains(row.state) {
-            actions.append(AgentRowAction(symbol: "arrowshape.turn.up.right", title: L10n.s("Hand to\u{2026}")) {
-                withAnimation(quickMotion) { handOffRowID = row.id }
-            })
-        }
-        if let session = row.monitor, row.state == .done || row.state == .observing, AgentTerminalLauncher.canResume(session) {
-            actions.append(AgentRowAction(symbol: "arrow.clockwise", title: L10n.s("Resume")) { resume(session) })
-        }
-        return actions
-    }
-
-    // MARK: Hand to…
-
-    private func repo(of row: AgentRowModel) -> String? {
-        row.monitor?.repoPath ?? row.hookID.flatMap { hub.sessions[$0]?.repoPath }
-    }
-
-    private func tool(of row: AgentRowModel) -> AgentSession.Tool? {
-        if let tool = row.monitor?.tool { return tool }
-        return row.hookID.flatMap { hub.sessions[$0]?.kind }.flatMap(\.sessionTool)
-    }
-
-    /// The original task, what it did and what it changed, ready to edit.
-    private func handoffTask(for row: AgentRowModel) -> String {
-        let session = row.hookID.flatMap { hub.sessions[$0] }
-        return AgentHandoffs.task(fromTool: row.toolName, project: row.project, task: session?.task ?? row.title,
-                                  steps: session?.steps ?? [], changedFiles: AgentHandoffs.changedFiles(repo: repo(of: row), edited: session?.editedFiles ?? []))
-    }
-
-    private func handOff(_ row: AgentRowModel, _ request: AgentLaunchRequest) {
-        switch AgentTerminalLauncher.start(tool: request.tool, task: request.task, folder: request.folder, ownWorktree: request.ownWorktree) {
-        case .success(let launch):
-            if let key = AgentHandoffs.key(for: row) {
-                handoffs.add(AgentHandoff(id: UUID().uuidString, fromKey: key, fromTool: row.toolName, launch: launch, task: request.task))
-            }
-            if let hookID = row.hookID {
-                hub.noteHandoff(from: hookID, text: L10n.f("Handed to %@ \u{00B7} %@", request.tool.rawValue, AgentHandoffs.firstLine(request.task)))
-            }
-            withAnimation(quickMotion) { handOffRowID = nil }
-            LiveActivityCenter.shared.announce(L10n.f("Handed to %@", request.tool.rawValue), symbol: "arrowshape.turn.up.right.fill", tint: DroppyUI.cautionHex)
-        case .failure(let error):
-            report(error, tool: request.tool)
-        }
-    }
-
-    /// The other end of a hand-off: its sheet.
-    private func openLink(_ link: AgentSessionLink, rows: [AgentRowModel]) {
-        guard let id = link.rowID, rows.contains(where: { $0.id == id }) else { return }
-        withAnimation(quickMotion) { detailRowID = id }
-    }
-
-    private func resume(_ session: AgentSession) {
-        switch AgentTerminalLauncher.resume(session) {
-        case .success: LiveActivityCenter.shared.announce(L10n.f("Resuming %@", session.tool.rawValue), symbol: "arrow.clockwise", tint: DroppyUI.activityHex)
-        case .failure(let error): report(error, tool: session.tool)
-        }
-    }
-
-    private func launch(_ request: AgentLaunchRequest) {
-        switch AgentTerminalLauncher.start(tool: request.tool, task: request.task, folder: request.folder, ownWorktree: request.ownWorktree) {
-        case .success:
-            withAnimation(quickMotion) { showsLaunch = false }
-            LiveActivityCenter.shared.announce(L10n.f("Started %@", request.tool.rawValue), symbol: "play.fill", tint: DroppyUI.activityHex)
-        case .failure(let error):
-            report(error, tool: request.tool)
-        }
-    }
-
-    private func report(_ error: AgentTerminalLauncher.StartError, tool: AgentSession.Tool) {
-        let text: String = switch error {
-        case .notInstalled: L10n.f("%@ isn't installed", tool.rawValue)
-        case .folderMissing: L10n.s("That folder is gone")
-        case .notResumable: L10n.s("Can't resume this one")
-        case .couldNotWrite: L10n.s("Couldn't open Terminal")
-        case .worktreeFailed: L10n.s("Couldn't make the worktree")
-        }
-        LiveActivityCenter.shared.announce(text, symbol: "exclamationmark.triangle.fill", tint: DroppyUI.cautionHex)
     }
 }

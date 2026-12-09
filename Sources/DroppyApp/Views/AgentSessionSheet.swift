@@ -23,12 +23,12 @@ struct AgentSessionSheet: View {
     var onSteer: ((String) -> Void)?
     var onEditingChanged: (Bool) -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var confirming: String?
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @State var confirming: String?
     /// Stop asks once: the first click arms it for a few seconds.
-    @State private var stopArmed = false
-    @State private var steerText = ""
-    @FocusState private var steerFocused: Bool
+    @State var stopArmed = false
+    @State var steerText = ""
+    @FocusState var steerFocused: Bool
 
     /// Snapshots can open with a checkpoint's undo question showing.
     init(row: AgentRowModel, session: HookSession?, now: Date = Date(), links: [AgentSessionLink] = [],
@@ -92,13 +92,13 @@ struct AgentSessionSheet: View {
         .onDisappear { onEditingChanged(false) }
     }
 
-    private var canShowSteer: Bool {
+    var canShowSteer: Bool {
         onSteer != nil && row.canSteer && (row.state == .running || row.state == .waiting)
     }
 
     // MARK: Header
 
-    private var header: some View {
+    var header: some View {
         let quiet = row.state == .done || row.state == .observing
         let status = AgentListRow.status(row)
         return HStack(alignment: .top, spacing: DroppyUI.Space.m) {
@@ -138,7 +138,7 @@ struct AgentSessionSheet: View {
         }
     }
 
-    private func heading(_ text: String) -> some View {
+    func heading(_ text: String) -> some View {
         Text(text)
             .font(DroppyUI.bodyFont(.semibold))
             .foregroundStyle(DroppyUI.textTertiary)
@@ -146,7 +146,7 @@ struct AgentSessionSheet: View {
 
     // MARK: Steps & Reply
 
-    private var stepSection: some View {
+    var stepSection: some View {
         let steps = (session?.steps.isEmpty == false ? session?.steps : nil) ?? row.monitor?.recentSteps ?? []
         return VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
             heading(L10n.s("Recent steps"))
@@ -169,7 +169,7 @@ struct AgentSessionSheet: View {
         }
     }
 
-    private func replySection(_ reply: String) -> some View {
+    func replySection(_ reply: String) -> some View {
         VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
             heading(L10n.s("Last reply"))
             Text(reply)
@@ -183,298 +183,4 @@ struct AgentSessionSheet: View {
                 .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         }
     }
-
-    // MARK: Checkpoints
-
-    private func checkpointSection(_ session: HookSession) -> some View {
-        VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
-            heading(L10n.s("Checkpoints"))
-            ForEach(session.checkpoints.reversed()) { checkpoint in
-                VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
-                    HStack(spacing: DroppyUI.Space.s) {
-                        Image(systemName: "clock.arrow.circlepath")
-                            .font(DroppyUI.bodyFont(.medium))
-                            .foregroundStyle(DroppyUI.textSecondary)
-                            .frame(width: 16)
-                        Text(checkpoint.label)
-                            .font(DroppyUI.bodyFont())
-                            .foregroundStyle(DroppyUI.text.opacity(checkpoint.undone ? 0.45 : 0.9))
-                            .lineLimit(1)
-                        Spacer(minLength: DroppyUI.Space.s)
-                        Text(checkpoint.date, format: .dateTime.hour().minute())
-                            .font(DroppyUI.number(9.5, .medium))
-                            .foregroundStyle(DroppyUI.textTertiary)
-                        if checkpoint.undone {
-                            Text(L10n.s("Undone"))
-                                .font(DroppyUI.captionFont(.semibold))
-                                .foregroundStyle(DroppyUI.textTertiary)
-                        } else if confirming != checkpoint.id {
-                            Button(L10n.s("Undo to here")) { withAnimation(DroppyUI.Motion.adaptive(.snappy(duration: 0.15), reduceMotion: reduceMotion)) { confirming = checkpoint.id } }
-                                .buttonStyle(.plain)
-                                .font(DroppyUI.bodyFont(.semibold))
-                                .foregroundStyle(DroppyUI.amber)
-                        }
-                    }
-                    if confirming == checkpoint.id {
-                        HStack(spacing: DroppyUI.Space.s) {
-                            Text(L10n.s("Put the project's files back as they were? What's there now is saved as another checkpoint first."))
-                                .font(DroppyUI.bodyFont())
-                                .foregroundStyle(DroppyUI.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Spacer(minLength: DroppyUI.Space.xs)
-                            Button(L10n.s("Cancel")) { confirming = nil }
-                                .buttonStyle(.plain)
-                                .font(DroppyUI.bodyFont(.medium))
-                                .foregroundStyle(DroppyUI.textSecondary)
-                            Button(L10n.s("Undo")) {
-                                confirming = nil
-                                onUndo(checkpoint)
-                            }
-                            .buttonStyle(.plain)
-                            .font(DroppyUI.bodyFont(.semibold))
-                            .foregroundStyle(AgentInk.onBright)
-                            .padding(.horizontal, DroppyUI.Space.m)
-                            .frame(height: 22)
-                            .background(DroppyUI.amber, in: Capsule())
-                        }
-                        .padding(DroppyUI.Space.s + 2)
-                        .background(DroppyUI.amber.opacity(0.08), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
-                    }
-                }
-                .id(checkpoint.id)
-            }
-        }
-    }
-
-    // MARK: Hand-offs
-
-    private var linkSection: some View {
-        VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
-            heading(L10n.s("Hand-offs"))
-            ForEach(links) { link in
-                Button { onOpenLink(link) } label: {
-                    HStack(spacing: DroppyUI.Space.s) {
-                        Image(systemName: link.direction == .to ? "arrow.turn.up.right" : "arrow.turn.down.left")
-                            .font(DroppyUI.bodyFont(.semibold))
-                            .foregroundStyle(DroppyUI.amber)
-                            .frame(width: 16)
-                        Text(link.direction == .to ? L10n.f("Handed to %@", link.tool) : L10n.f("Handed from %@", link.tool))
-                            .font(DroppyUI.bodyFont(.medium))
-                            .foregroundStyle(DroppyUI.text.opacity(0.9))
-                            .fixedSize()
-                        Text(link.task)
-                            .font(DroppyUI.bodyFont())
-                            .foregroundStyle(DroppyUI.textSecondary)
-                            .lineLimit(1)
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-
-    // MARK: Steer
-
-    private var steerBar: some View {
-        let name = AgentNames.short(row.viaName ?? row.toolName)
-        let trimmed = steerText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: DroppyUI.Space.s) {
-                TextField(L10n.f("Tell %@ what to do next\u{2026}", name), text: $steerText)
-                    .textFieldStyle(.plain)
-                    .font(DroppyUI.bodyFont())
-                    .foregroundStyle(DroppyUI.text)
-                    .focused($steerFocused)
-                    .onSubmit(submitSteer)
-                Button(action: submitSteer) {
-                    Image(systemName: "arrow.up")
-                        .font(DroppyUI.bodyFont(.bold))
-                        .foregroundStyle(trimmed.isEmpty ? DroppyUI.textTertiary : AgentInk.onBright)
-                        .frame(width: 20, height: 20)
-                        .background(trimmed.isEmpty ? DroppyUI.card : Color.white.opacity(0.92), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .disabled(trimmed.isEmpty)
-                .accessibilityLabel(L10n.f("Send instruction to %@", name))
-                .help(L10n.f("Send instruction to %@ on its next hook event", name))
-            }
-            .padding(.leading, DroppyUI.Space.m)
-            .padding(.trailing, 5)
-            .frame(height: 30)
-            .background(DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
-                    .strokeBorder(steerFocused ? DroppyUI.strokeStrong : DroppyUI.stroke, lineWidth: 1)
-            }
-            if let receipt = steerReceipt, now.timeIntervalSince(receipt.date) < 20 {
-                let statusText: String = switch receipt.status {
-                case .queued: L10n.s("Queued for next step")
-                case .delivered: L10n.s("Instruction delivered")
-                case .sentWithDenial: L10n.s("Sent instead of approval")
-                }
-                Text(L10n.f("%@ \u{00B7} %@", statusText, receipt.text))
-                    .font(DroppyUI.bodyFont())
-                    .foregroundStyle(receipt.status == .delivered ? AgentDisplayState.done.tint : DroppyUI.amber)
-                    .lineLimit(1)
-            }
-        }
-    }
-
-    private func submitSteer() {
-        let trimmed = steerText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        onSteer?(trimmed)
-        steerText = ""
-    }
-
-    // MARK: Actions
-
-    private var actionBar: some View {
-        HStack(spacing: DroppyUI.Space.s) {
-            SheetButton(title: L10n.s("Open terminal"), symbol: "terminal", enabled: canOpenTerminal, action: onOpenTerminal)
-                .help(canOpenTerminal ? L10n.s("Bring its terminal tab to the front") : L10n.s("It isn't running in a terminal"))
-            SheetButton(title: L10n.s("Jump to"), symbol: "arrow.up.forward.app", enabled: canJump, action: onJump)
-                .help(L10n.s("Switch to the app it runs in"))
-            Spacer(minLength: 0)
-            if canStop {
-                SheetButton(title: stopArmed ? L10n.s("Stop it?") : L10n.s("Stop"), symbol: "stop.fill", style: stopArmed ? .destructiveFilled : .destructive) {
-                    if stopArmed {
-                        stopArmed = false
-                        onStop()
-                    } else {
-                        withAnimation(DroppyUI.Motion.adaptive(.snappy(duration: 0.15), reduceMotion: reduceMotion)) { stopArmed = true }
-                    }
-                }
-                .help(L10n.s("Deny what it's waiting on, or interrupt it as Ctrl-C would"))
-                .task(id: stopArmed) {
-                    guard stopArmed else { return }
-                    try? await Task.sleep(for: .seconds(3))
-                    withAnimation(DroppyUI.Motion.adaptive(.snappy(duration: 0.15), reduceMotion: reduceMotion)) { stopArmed = false }
-                }
-            }
-        }
-    }
-}
-
-/// One step: an icon for its kind, what happened, and when.
-private struct StepLine: View {
-    let step: ReplayStep
-
-    var body: some View {
-        HStack(spacing: DroppyUI.Space.s) {
-            // A rail behind the icons ties the steps into one timeline. The
-            // opaque node punches a gap in it so each step reads as a point.
-            ZStack {
-                Rectangle()
-                    .fill(tint.opacity(0.32))
-                    .frame(width: 1)
-                    .frame(maxHeight: .infinity)
-                Circle()
-                    .fill(DroppyUI.panel)
-                    .frame(width: 15, height: 15)
-                Circle()
-                    .fill(tint.opacity(0.16))
-                    .frame(width: 12, height: 12)
-                Image(systemName: symbol)
-                    .font(DroppyUI.captionFont(.semibold))
-                    .foregroundStyle(tint)
-            }
-            .frame(width: 16)
-            Text(step.text)
-                .font(DroppyUI.bodyFont())
-                .foregroundStyle(DroppyUI.text.opacity(step.isStepIn ? 0.95 : 0.72))
-                .lineLimit(1)
-                .truncationMode(.middle)
-            Spacer(minLength: DroppyUI.Space.s)
-            Text(step.date, format: .dateTime.hour().minute())
-                .font(DroppyUI.number(9.5, .medium))
-                .foregroundStyle(DroppyUI.textTertiary)
-        }
-        .frame(height: 22)
-        .help(step.text)
-    }
-
-    private var symbol: String {
-        switch step.kind {
-        case .prompt: "text.bubble"
-        case .read: "doc.text"
-        case .edit: "pencil"
-        case .ran: "terminal"
-        case .failed: "xmark.octagon"
-        case .askedToRun: "questionmark.circle"
-        case .allowed, .alwaysAllowed, .autoAllowed: "checkmark.circle"
-        case .denied: "hand.raised"
-        case .steered: "arrow.turn.down.right"
-        case .committed: "arrow.triangle.branch"
-        case .other: "circle.dashed"
-        }
-    }
-
-    private var tint: Color {
-        switch step.kind {
-        case .failed, .denied: DroppyUI.danger
-        case .askedToRun: DroppyUI.amber
-        case .allowed, .alwaysAllowed, .autoAllowed, .committed: AgentDisplayState.done.tint
-        case .prompt, .steered: DroppyUI.activity
-        default: DroppyUI.textSecondary
-        }
-    }
-}
-
-/// A button in the sheet's action bar.
-private struct SheetButton: View {
-    enum Style { case plain, destructive, destructiveFilled }
-    let title: String
-    let symbol: String
-    var enabled = true
-    var style: Style = .plain
-    let action: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            Label(title, systemImage: symbol)
-                .font(DroppyUI.bodyFont(.semibold))
-                .labelStyle(.titleAndIcon)
-                .foregroundStyle(foreground)
-                .padding(.horizontal, DroppyUI.Space.m)
-                .frame(height: 28)
-                .background(background.opacity(hovering && enabled ? 0.8 : 1), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
-                .fixedSize()
-        }
-        .buttonStyle(DroppyPressStyle())
-        .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.4)
-        .onHover { hovering = $0 }
-    }
-
-    private var foreground: Color {
-        switch style {
-        case .plain: DroppyUI.text.opacity(0.9)
-        case .destructive: DroppyUI.danger
-        case .destructiveFilled: AgentInk.onBright
-        }
-    }
-
-    private var background: Color {
-        switch style {
-        case .plain: DroppyUI.cardRaised
-        case .destructive: DroppyUI.danger.opacity(0.14)
-        case .destructiveFilled: DroppyUI.danger
-        }
-    }
-}
-
-/// A hand-off between two sessions, as the sheet shows it.
-struct AgentSessionLink: Identifiable, Equatable {
-    enum Direction { case to, from }
-    let id: String
-    let direction: Direction
-    let tool: String
-    let task: String
-    /// The other session's row, when it's on the list.
-    let rowID: String?
 }
