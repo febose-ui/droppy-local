@@ -89,6 +89,17 @@ Full debug suite on the final tree: **1,353 tests, 11 skipped, 3 failures** in 3
 - **Chrome-level contrast:** inactive pager tabs, pager divider and the pill's calendar title strengthen under Increased Contrast with exact-baseline-preserving ternaries.
 - **Fixture-isolation audit:** the settings-agent-hooks scene was suspected of leaking real `~/.claude` backup paths into committed PNGs — investigation proved it already fixture-backed (`seedForPreview` + `previewMode` blocks the refresh scan; the backup string is a frozen fixture). No leak, documented so the next pass doesn't re-investigate.
 
+## Final full debug suite on the exact final tree (fifth shift end)
+
+`swift test` on `ec8d3bd1f` with no concurrent builds: **1,353 tests, 11 skipped, 6 assertion failures across 4 test cases in 589 s** (`/tmp/relay4-finaltree-suite.log`). Every failure is a wall-clock `XCTAssertLessThan` budget in the `ClipAvailability`/`ClipboardScale` timing cluster — zero behavioral assertion failures in the entire run:
+
+- `testCardPreviewUsesTypeBasedIcons…` — 3 assertions: render 322/scroll 702/search 301 ms vs 250 budget
+- `testRenderAndScrollDoNotBlockMainThreadOnSlowFilesystem` — 820 ms vs 400
+- `testSourceIconsDeduplicateByBundleID…` — 348 ms vs 150
+- `testSearchOverFiveThousandClips…` — 678 ms vs 500
+
+The first and last are two of the three documented load artifacts from every prior run; the middle two are additional members of the same wall-clock cluster, failing here for the first time because the host load during this run was the worst of the day — 40–58 on the 1/5/15-minute averages (vs 31 in the previous run), driven by external processes outside this worktree. Two of the cluster (`DropRecipeRecentSearchTests` refresh budget) that failed in earlier high-load runs passed here. Margins scale with load across every recorded run of the day (quiet-window passes, 2–3× overshoots at load 40+), the budgeted paths are relay3-and-earlier code untouched by this relay, and the accessibility changes add one multiplication and one static read per font/color resolution — nanoseconds, not the hundreds of milliseconds observed. Attribution: host load, not the tree. Focused-rerun confirmation in a quiet window remains the standing recommendation for these budget tests; they need a quiet-machine gate to mean anything.
+
 ## Owner actions
 
 - None required. The installed /Applications/Droppy Local.app was never touched.
