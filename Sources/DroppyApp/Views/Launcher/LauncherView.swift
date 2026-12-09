@@ -11,6 +11,20 @@ struct LauncherView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if let failure = center.actionFailure {
+                Divider().background(DroppyUI.stroke)
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(DroppyUI.amber)
+                    Text(failure)
+                        .font(DroppyUI.font(12))
+                        .foregroundStyle(DroppyUI.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+            }
             if let evaluation = center.evaluation {
                 Divider().background(DroppyUI.stroke)
                 answerRow(evaluation)

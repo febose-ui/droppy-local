@@ -31,6 +31,10 @@ final class LauncherCenter: ObservableObject {
     /// A plain-English reason when the chosen shortcut is refused or known
     /// to collide. Nil while the key is cleanly ours.
     @Published private(set) var registrationFailure: String?
+    /// Why the last activation failed, in user language. Stays set until the
+    /// next successful action or keystroke — the panel does not close on
+    /// failure, because a failure the user cannot see never happened.
+    @Published private(set) var actionFailure: String?
     /// Carbon's latest answer to our registration attempt; `.inactive`
     /// while Pulse is off, the recorder is open, or an isolated review runs.
     @Published private(set) var hotkeyRegistration: HotKeyRegistration = .inactive
@@ -211,6 +215,7 @@ final class LauncherCenter: ObservableObject {
             selectedID = nil
             return
         }
+        actionFailure = nil
         searchTask = Task { @MainActor in
             // A short dwell keeps a fast typist from launching a query per key.
             try? await Task.sleep(nanoseconds: searchDwell)
@@ -296,22 +301,38 @@ final class LauncherCenter: ObservableObject {
     func activate(_ item: LauncherItem) {
         switch item.payload {
         case .app(let path), .file(let path):
-            NSWorkspace.shared.open(URL(fileURLWithPath: path))
+            let url = URL(fileURLWithPath: path)
+            guard FileManager.default.fileExists(atPath: path) else {
+                return fail(L10n.f("%@ isn't there any more — it may have been moved or deleted. Search again to refresh the results.", item.title))
+            }
+            if !NSWorkspace.shared.open(url) {
+                return fail(L10n.f("macOS couldn't open %@. Try opening it from Finder instead.", item.title))
+            }
         case .settingsPane(let raw):
             guard let route = SettingsRoute(rawValue: raw) else { return }
             NotificationCenter.default.post(name: .droppyOpenSettings, object: route)
         case .clip(let id):
-            guard let clip = ClipboardService.shared.items.first(where: { $0.id.uuidString == id }) else { return }
+            guard let clip = ClipboardService.shared.items.first(where: { $0.id.uuidString == id }) else {
+                return fail(L10n.s("That clip isn't in your history any more — it may have expired. Search again to refresh the results."))
+            }
             copy(clip.text)
         case .snippet(let id):
-            guard let snippet = LauncherSnippets.load(from: defaults).first(where: { $0.id == id }) else { return }
+            guard let snippet = LauncherSnippets.load(from: defaults).first(where: { $0.id == id }) else {
+                return fail(L10n.s("That snippet was deleted. Search again to refresh the results."))
+            }
             copy(snippet.text)
         case .window(let owner):
-            NSWorkspace.shared.runningApplications
-                .first { $0.localizedName == owner }?
-                .activate(options: [.activateAllWindows])
+            guard let app = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == owner }) else {
+                return fail(L10n.f("%@ isn't running any more. Search again to refresh the results.", owner))
+            }
+            app.activate(options: [.activateAllWindows])
         }
+        actionFailure = nil
         close()
+    }
+
+    private func fail(_ message: String) {
+        actionFailure = message
     }
 
     func copyEvaluation() {

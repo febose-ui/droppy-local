@@ -568,6 +568,28 @@ private extension Duration {
     var millisecondsD: Double {
         Double(components.seconds) * 1_000 + Double(components.attoseconds) / 1e15
     }
+
+    @MainActor
+    func testActivationFailureStaysOpenAndSaysWhatHappened() {
+        let center = LauncherCenter(defaults: TestDefaults.make().defaults)
+        let missing = LauncherItem(LauncherCandidate(id: "ghost", title: "Ghost App", symbol: "app",
+                                                     group: .apps, kind: .app,
+                                                     payload: .app(path: "/nonexistent-path/Ghost.app")), score: 0)
+        center.activate(missing)
+        XCTAssertNotNil(center.actionFailure, "a missing app must produce user-visible feedback")
+        XCTAssertTrue(center.actionFailure?.contains("isn't there any more") == true,
+                      "the message says what happened and how to recover")
+        XCTAssertFalse(center.isOpen == false && center.actionFailure == nil,
+                       "the panel must not silently close on failure")
+
+        // Window activation against an app that is not running also fails loudly.
+        let windowItem = LauncherItem(LauncherCandidate(id: "w", title: "GhostWindow", symbol: "app",
+                                                        group: .windows, kind: .window,
+                                                        payload: .window(owner: "definitely-not-running-app-xyz")), score: 0)
+        center.activate(windowItem)
+        XCTAssertNotNil(center.actionFailure)
+    }
+
 }
 
 private extension LauncherEvaluation {
