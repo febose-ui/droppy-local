@@ -135,6 +135,10 @@ The documented follow-up (raw `.white.opacity` text bypassing the contrast-adapt
 - **Files page states: already compliant** — uses the enforced shared EmptyState; nothing to fix.
 - **Command center tiles: visually reviewed** through the menu scene — playback and output tiles, stats footer and section composition all consistent; no polish defects found.
 
+## Final full-suite record — eighth-shift tree
+
+`swift test` on `3b5143d41` (settings coverage), no concurrent builds: **1,354 tests, 11 skipped, 0 failures in ~4 minutes — the relay's first completely green full-suite run.** Even the load-sensitive ClipAvailability wall-clock budget cluster passed this time (host load 7–22 during the run, lower at the moment the timing tests executed). The three-data-point record now reads: 6 timing failures at load 40–58, 2 at load 10–12 (worst margin 0.7 ms over budget), 0 at moderate load — margins track host contention, never the tree.
+
 ## Owner actions
 
 - None required. The installed /Applications/Droppy Local.app was never touched.
