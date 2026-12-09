@@ -64,7 +64,7 @@ struct NoteRow: View {
                 Button { act(.toggleStar) } label: {
                     Image(systemName: note.isImportant ? "star.fill" : "star")
                         .font(DroppyUI.emphasisFont())
-                        .foregroundStyle(note.isImportant ? DroppyUI.amber : .white.opacity(0.4))
+                        .foregroundStyle(note.isImportant ? DroppyUI.amber : DroppyUI.whiteForeground(0.4))
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
@@ -117,7 +117,7 @@ struct NoteRow: View {
                 let complete = note.checklistDone == note.checklist.count
                 Label("\(note.checklistDone)/\(note.checklist.count)", systemImage: complete ? "checklist.checked" : "checklist")
                     .font(DroppyUI.bodyFont(.semibold).monospacedDigit())
-                    .foregroundStyle(complete ? DroppyUI.success : .white.opacity(0.5))
+                    .foregroundStyle(complete ? DroppyUI.success : DroppyUI.whiteForeground(0.5))
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
             }
@@ -126,7 +126,7 @@ struct NoteRow: View {
             }
             ForEach(note.attachments.prefix(2)) { AttachmentChip(attachment: $0) }
             if note.attachments.count > 2 {
-                Text("+\(note.attachments.count - 2)").font(DroppyUI.bodyFont(.semibold)).foregroundStyle(.white.opacity(0.45))
+                Text("+\(note.attachments.count - 2)").font(DroppyUI.bodyFont(.semibold)).foregroundStyle(DroppyUI.whiteForeground(0.45))
             }
             if isShown {
                 Label(L10n.s("On the closed notch"), systemImage: "pin.fill")
@@ -137,7 +137,7 @@ struct NoteRow: View {
             } else if let bodyPreview, note.attachments.isEmpty {
                 Text(bodyPreview)
                     .font(DroppyUI.bodyFont())
-                    .foregroundStyle(.white.opacity(0.4))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.4))
                     .lineLimit(1)
             }
         }
@@ -207,7 +207,7 @@ struct NoteRow: View {
         } label: {
             Image(systemName: "ellipsis")
                 .font(DroppyUI.bodyFont(.bold))
-                .foregroundStyle(.white.opacity(0.45))
+                .foregroundStyle(DroppyUI.whiteForeground(0.45))
                 .frame(width: 22, height: 22)
         }
         .menuStyle(.borderlessButton)

@@ -75,6 +75,19 @@ enum DroppyUI {
     /// they climb to 0.85/0.78 when the setting is on.
     static var textSecondary: Color { Color.white.opacity(increasedContrast ? 0.85 : textSecondaryOpacity) }
     static var textTertiary: Color { Color.white.opacity(increasedContrast ? 0.78 : textTertiaryOpacity) }
+
+    /// White foreground for quiet text and affordances on dark chrome, for
+    /// the surfaces that predate the tokens. The default render is exactly
+    /// `base`; Increased Contrast lifts it most of the way to opaque.
+    static func whiteForeground(_ base: Double) -> Color {
+        Color.white.opacity(increasedContrast ? min(1.0, base + 0.55) : base)
+    }
+
+    /// Gentler lift for placeholder/prompt text, which must stay visibly
+    /// quieter than entered text even under Increased Contrast.
+    static func whitePlaceholder(_ base: Double) -> Color {
+        Color.white.opacity(increasedContrast ? min(1.0, base + 0.35) : base)
+    }
 }
 
 extension DroppyUI {

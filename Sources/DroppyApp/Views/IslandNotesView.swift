@@ -195,12 +195,12 @@ struct IslandNotesView: View {
         HStack(spacing: 10) {
             Image(systemName: "trash")
                 .font(DroppyUI.bodyFont(.semibold))
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(DroppyUI.whiteForeground(0.55))
                 .accessibilityHidden(true)
             Text(store.noteRemovals.last?.label ?? L10n.s("Deleted"))
                 .font(DroppyUI.emphasisFont(.medium))
                 .foregroundStyle(.white.opacity(0.85))
-            Text("\u{00B7}").foregroundStyle(.white.opacity(0.3))
+            Text("\u{00B7}").foregroundStyle(DroppyUI.whiteForeground(0.3))
             Button(action: undo) {
                 HStack(spacing: 5) {
                     Text(L10n.s("Undo")).font(DroppyUI.emphasisFont(.semibold))
@@ -250,7 +250,7 @@ struct IslandNotesView: View {
                                     query.isEmpty ? L10n.f("No notes tagged #%@", tag) : L10n.f("No notes tagged #%@ match", tag)
                                 } ?? L10n.f("No notes match \u{201C}%@\u{201D}", query))
                                     .font(DroppyUI.emphasisFont())
-                                    .foregroundStyle(.white.opacity(0.45))
+                                    .foregroundStyle(DroppyUI.whiteForeground(0.45))
                                     .frame(maxWidth: .infinity)
                                     .padding(.top, DroppyUI.Space.xxl)
                             }

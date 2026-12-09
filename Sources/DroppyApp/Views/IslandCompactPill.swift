@@ -254,7 +254,7 @@ struct IslandCompactPill: View {
                     if announcing, let approval {
                         Text(URL(fileURLWithPath: approval.request.repoPath).lastPathComponent)
                             .font(DroppyUI.captionFont(.medium))
-                            .foregroundStyle(.white.opacity(0.7))
+                            .foregroundStyle(DroppyUI.whiteForeground(0.7))
                             .lineLimit(1)
                             .help((AlwaysAllowRule.isShell(approval.request.tool) ? "$ " : "") + approval.request.command)
                     } else if let secondaryActivity {

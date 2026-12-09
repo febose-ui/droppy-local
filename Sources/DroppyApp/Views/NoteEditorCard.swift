@@ -24,12 +24,12 @@ struct NoteEditorCard: View {
                 Button(action: toggleDone) {
                     Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 16))
-                        .foregroundStyle(note.isCompleted ? DroppyUI.success : .white.opacity(0.4))
+                        .foregroundStyle(note.isCompleted ? DroppyUI.success : DroppyUI.whiteForeground(0.4))
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityLabel(IslandAccessibility.doneToggle(isDone: note.isCompleted, subject: title))
-                TextField(L10n.s("Title"), text: $title, prompt: Text(L10n.s("Title")).foregroundStyle(.white.opacity(0.3)))
+                TextField(L10n.s("Title"), text: $title, prompt: Text(L10n.s("Title")).foregroundStyle(DroppyUI.whitePlaceholder(0.3)))
                     .textFieldStyle(.plain)
                     .font(DroppyUI.titleFont(.semibold))
                     .foregroundStyle(.white)
@@ -39,7 +39,7 @@ struct NoteEditorCard: View {
                 Button(action: toggleStar) {
                     Image(systemName: note.isImportant ? "star.fill" : "star")
                         .font(DroppyUI.emphasisFont())
-                        .foregroundStyle(note.isImportant ? DroppyUI.amber : .white.opacity(0.4))
+                        .foregroundStyle(note.isImportant ? DroppyUI.amber : DroppyUI.whiteForeground(0.4))
                         .frame(width: 22, height: 22)
                 }
                 .buttonStyle(DroppyPressStyle())
@@ -48,7 +48,7 @@ struct NoteEditorCard: View {
                 Button(action: close) {
                     Image(systemName: "chevron.up")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(DroppyUI.whiteForeground(0.5))
                         .frame(width: 22, height: 22)
                 }
                 .buttonStyle(DroppyPressStyle())
@@ -60,7 +60,7 @@ struct NoteEditorCard: View {
                 if body_.isEmpty {
                     Text(L10n.s("Notes\u{2026}  (\u{201C}- [ ] item\u{201D} makes a checklist line)"))
                         .font(DroppyUI.emphasisFont())
-                        .foregroundStyle(.white.opacity(0.28))
+                        .foregroundStyle(DroppyUI.whitePlaceholder(0.28))
                         .padding(.leading, 5)
                         .allowsHitTesting(false)
                 }
@@ -100,19 +100,19 @@ struct NoteEditorCard: View {
                 Button(action: addItem) {
                     Label(L10n.s("Add item"), systemImage: "plus")
                         .font(DroppyUI.bodyFont(.medium))
-                        .foregroundStyle(.white.opacity(0.55))
+                        .foregroundStyle(DroppyUI.whiteForeground(0.55))
                 }
                 .buttonStyle(DroppyPressStyle())
                 if !note.isCompleted, let label = NoteDue.label(note) { DueChip(label: label, urgency: NoteDue.urgency(note)) }
                 if !note.checklist.isEmpty {
                     Text(L10n.f("%lld/%lld done", note.checklistDone, note.checklist.count))
                         .font(DroppyUI.bodyFont(.medium).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.4))
+                        .foregroundStyle(DroppyUI.whiteForeground(0.4))
                 }
                 Spacer(minLength: 0)
                 Text(L10n.s("Saved \u{00B7} Esc to close"))
                     .font(DroppyUI.bodyFont())
-                    .foregroundStyle(.white.opacity(0.3))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.3))
             }
             .padding(.leading, 26)
 
@@ -149,14 +149,14 @@ struct NoteEditorCard: View {
             } label: {
                 Image(systemName: item.done ? "checkmark.square.fill" : "square")
                     .font(DroppyUI.emphasisFont())
-                    .foregroundStyle(item.done ? DroppyUI.success : .white.opacity(0.4))
+                    .foregroundStyle(item.done ? DroppyUI.success : DroppyUI.whiteForeground(0.4))
             }
             .buttonStyle(DroppyPressStyle())
             .accessibilityLabel(IslandAccessibility.doneToggle(isDone: item.done, subject: item.text))
             TextField(L10n.s("Item"), text: Binding(
                 get: { note.checklist.first { $0.id == item.id }?.text ?? "" },
                 set: { text in update { note in if let i = note.checklist.firstIndex(where: { $0.id == item.id }) { note.checklist[i].text = text } } }
-            ), prompt: Text(L10n.s("Item")).foregroundStyle(.white.opacity(0.25)))
+            ), prompt: Text(L10n.s("Item")).foregroundStyle(DroppyUI.whitePlaceholder(0.25)))
             .textFieldStyle(.plain)
             .font(DroppyUI.emphasisFont())
             .strikethrough(item.done, color: .white.opacity(0.3))
@@ -168,7 +168,7 @@ struct NoteEditorCard: View {
                 Button {
                     update { $0.checklist.removeAll { $0.id == item.id } }
                 } label: {
-                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white.opacity(0.4))
+                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(DroppyUI.whiteForeground(0.4))
                 }
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityLabel(L10n.s("Remove checklist item"))
@@ -289,7 +289,7 @@ struct AttachmentChip: View {
             .help(help)
             if let onRemove, hovering {
                 Button(action: onRemove) {
-                    Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(.white.opacity(0.5))
+                    Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(DroppyUI.whiteForeground(0.5))
                 }
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityLabel(L10n.s("Remove attachment"))

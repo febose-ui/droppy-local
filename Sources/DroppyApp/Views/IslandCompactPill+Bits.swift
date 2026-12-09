@@ -35,7 +35,7 @@ struct LiveActivityDetail: View {
                 if let detail = activity.detail {
                     Text(detail)
                         .font(DroppyUI.captionFont(.medium))
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(DroppyUI.whiteForeground(0.7))
                         .lineLimit(1)
                 }
                 LiveActivityActionButton(action: action)
@@ -61,7 +61,7 @@ struct LiveActivityDetail: View {
         } else if let detail = activity.detail {
             Text(detail)
                 .font(DroppyUI.captionFont(.medium))
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(DroppyUI.whiteForeground(0.7))
                 .lineLimit(1)
         }
     }

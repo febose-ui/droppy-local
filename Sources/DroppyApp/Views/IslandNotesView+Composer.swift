@@ -6,9 +6,9 @@ extension IslandNotesView {
         HStack(spacing: 8) {
             Image(systemName: "plus.circle.fill")
                 .font(DroppyUI.titleFont())
-                .foregroundStyle(editing == .draft ? DroppyUI.caution : .white.opacity(0.3))
+                .foregroundStyle(editing == .draft ? DroppyUI.caution : DroppyUI.whiteForeground(0.3))
 
-            TextField("", text: $draft, prompt: Text(L10n.s("Add a note or to-do\u{2026}")).foregroundStyle(.white.opacity(0.35)))
+            TextField("", text: $draft, prompt: Text(L10n.s("Add a note or to-do\u{2026}")).foregroundStyle(DroppyUI.whitePlaceholder(0.35)))
                 .accessibilityLabel(L10n.s("Add a note or to-do"))
                 .textFieldStyle(.plain)
                 .font(DroppyUI.emphasisFont())
@@ -55,7 +55,7 @@ extension IslandNotesView {
             Button { important.toggle() } label: {
                 Image(systemName: important ? "star.fill" : "star")
                     .font(DroppyUI.emphasisFont())
-                    .foregroundStyle(important ? DroppyUI.amber : .white.opacity(0.3))
+                    .foregroundStyle(important ? DroppyUI.amber : DroppyUI.whiteForeground(0.3))
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 24, height: 24)
             }
@@ -94,8 +94,8 @@ extension IslandNotesView {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .font(DroppyUI.bodyFont(.semibold))
-                .foregroundStyle(.white.opacity(editing == .search ? 0.7 : 0.35))
-            TextField("", text: $query, prompt: Text(L10n.s("Search notes")).foregroundStyle(.white.opacity(0.3)))
+                .foregroundStyle(DroppyUI.whiteForeground(editing == .search ? 0.7 : 0.35))
+            TextField("", text: $query, prompt: Text(L10n.s("Search notes")).foregroundStyle(DroppyUI.whitePlaceholder(0.3)))
                 .accessibilityLabel(L10n.s("Search notes"))
                 .textFieldStyle(.plain)
                 .font(DroppyUI.emphasisFont())
@@ -124,9 +124,9 @@ extension IslandNotesView {
             if !query.isEmpty {
                 Text("\(ordered.pending.count + ordered.done.count)")
                     .font(DroppyUI.bodyFont(.semibold).monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.4))
+                    .foregroundStyle(DroppyUI.whiteForeground(0.4))
                 Button { query = "" } label: {
-                    Image(systemName: "xmark.circle.fill").font(DroppyUI.bodyFont()).foregroundStyle(.white.opacity(0.35))
+                    Image(systemName: "xmark.circle.fill").font(DroppyUI.bodyFont()).foregroundStyle(DroppyUI.whiteForeground(0.35))
                 }
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityLabel(L10n.s("Clear search"))
@@ -158,7 +158,7 @@ extension IslandNotesView {
         } label: {
             Text(L10n.s("Clear"))
                 .font(DroppyUI.bodyFont(.medium))
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(DroppyUI.whiteForeground(0.5))
         }
         .buttonStyle(DroppyPressStyle())
         .accessibilityLabel(L10n.s("Clear completed notes"))
