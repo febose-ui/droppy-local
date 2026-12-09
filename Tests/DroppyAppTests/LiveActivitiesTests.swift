@@ -248,7 +248,11 @@ final class LiveActivitiesTests: XCTestCase {
             if FileManager.default.fileExists(atPath: center.path),
                FileManager.default.fileExists(atPath: music.path),
                FileManager.default.fileExists(atPath: picker.path) {
-                centerSource = try String(contentsOf: center, encoding: .utf8)
+                let serviceDirectory = center.deletingLastPathComponent()
+                let centerParts = try FileManager.default.contentsOfDirectory(atPath: serviceDirectory.path)
+                    .filter { $0 == "LiveActivityCenter.swift" || ($0.hasPrefix("LiveActivityCenter+") && $0.hasSuffix(".swift")) }
+                    .sorted()
+                centerSource = try centerParts.map { try String(contentsOf: serviceDirectory.appendingPathComponent($0), encoding: .utf8) }.joined(separator: "\n")
                 musicSource = try String(contentsOf: music, encoding: .utf8)
                 pickerSource = try String(contentsOf: picker, encoding: .utf8)
                 break
@@ -278,9 +282,9 @@ final class LiveActivitiesTests: XCTestCase {
             return nil
         }
 
-        for signature in ["private func refreshAudio(announceOutput: Bool)",
-                          "private func volumeChanged(on device: AudioObjectID)",
-                          "private func micChanged(on device: AudioObjectID)"] {
+        for signature in ["func refreshAudio(announceOutput: Bool)",
+                          "func volumeChanged(on device: AudioObjectID)",
+                          "func micChanged(on device: AudioObjectID)"] {
             let body = try XCTUnwrap(body(of: signature, in: centerSource), "missing \(signature)")
             XCTAssertTrue(body.contains("Task.detached"), "\(signature) must read Core Audio off the main actor")
             XCTAssertFalse(body.contains("AudioObjectGetPropertyData"), "\(signature) must not read hardware synchronously on the main actor")

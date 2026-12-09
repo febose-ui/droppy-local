@@ -1,5 +1,14 @@
 import XCTest
 
+
+private func concatenatedAppDelegateSources(root: URL) throws -> String {
+    let directory = root.appendingPathComponent("Sources/DroppyApp", isDirectory: true)
+    let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        .filter { $0 == "AppDelegate.swift" || ($0.hasPrefix("AppDelegate+") && $0.hasSuffix(".swift")) }
+        .sorted { ($0 == "AppDelegate.swift" ? "0" : "1\($0)") < ($1 == "AppDelegate.swift" ? "0" : "1\($1)") }
+    return try names.map { try String(contentsOf: directory.appendingPathComponent($0), encoding: .utf8) }.joined(separator: "\n")
+}
+
 final class StartupDeferralTests: XCTestCase {
     /// Guards the launch-path split: global chords and filesystem/watch service
     /// configuration are started by the deferred task, not before the first
@@ -8,9 +17,9 @@ final class StartupDeferralTests: XCTestCase {
     func testHotkeysAndServiceSettingsAreDeferredFromLaunchPath() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
-        let source = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/AppDelegate.swift"))
+        let source = try concatenatedAppDelegateSources(root: root)
         guard let launch = source.range(of: "func applicationDidFinishLaunching"),
-              let deferred = source.range(of: "private func startDeferredStartupServices"),
+              let deferred = source.range(of: "func startDeferredStartupServices"),
               let launchEnd = source.range(of: "scheduleDeferredStartupServices()", range: launch.lowerBound..<source.endIndex) else {
             return XCTFail("startup sections not found")
         }
