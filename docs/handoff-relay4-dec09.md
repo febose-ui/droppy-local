@@ -186,6 +186,12 @@ The documented follow-up (raw `.white.opacity` text bypassing the contrast-adapt
 - Launcher/share failure copy and What's New large-type layout remain unexamined — next continuation's starting points.
 - **Final full suite: 1,354 tests, 11 skipped, 0 failures in 148 s** — decisive validation of the conversion: the first full-suite run since the fix, green inside the exact multi-core contention environment that produced all four previous cluster failures.
 
+## Fourteenth shift — launcher failure states, What's New scaling
+
+- **Item 2, launcher/share failure states: real defect fixed** (`e564ba43`). Every Pulse activation path failed silently — deleted apps and moved files ignored the open result, vanished window targets fell through optional chains, expired clips/snippets hit bare guards — and the panel closed regardless, so nothing visibly happened. Now each failure produces copy that says what happened and how to recover, keeps the panel open with an amber banner, and clears on the next keystroke. Test-proven for missing-app and not-running-window paths.
+- **Item 3, What's New: three real defects fixed** (`a377ad1b`). Hard-coded English entries bypassing L10n in a Services file the scan never reaches; fixed .system(size:) fonts that cannot scale with Dynamic Type; a pinned 380×300 panel that would clip any scaling. Now L10n-routed, DroppyUI-fonted, wrapping, self-sizing — proven by xlarge render (entries scale and wrap cleanly where nothing could scale before), plus a new matrix scene for the surface.
+- **Items 4–6: not completed in this shift** — token budget was consumed by items 1–3's implementation depth. They remain the next continuation's explicit starting points.
+
 ## Owner actions
 
 - None required. The installed /Applications/Droppy Local.app was never touched.
