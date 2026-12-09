@@ -81,6 +81,18 @@ enum IslandMotion {
             : .timingCurve(0.18, 0.9, 0.24, 1, duration: menuDuration(reduceMotion: false))
     }
 
+    /// Transient HUD cards (screenshot recognition, charging) arrive with a
+    /// spring and leave on an ease-out. Both are positional motion a
+    /// vestibular-sensitive user never asked for, so Reduce Motion collapses
+    /// them to a near-instant change, the same treatment panel morphs get.
+    static func hudAnimation(reduceMotion: Bool) -> Animation {
+        reduceMotion ? .linear(duration: 0.01) : .spring(response: 0.35, dampingFraction: 0.8)
+    }
+
+    static func hudDismissalAnimation(reduceMotion: Bool) -> Animation {
+        reduceMotion ? .linear(duration: 0.01) : .easeOut(duration: 0.2)
+    }
+
     /// Ease into the exit rather than mirroring the springy arrival. The same
     /// compositor scale/opacity properties are animated, so closing stays out
     /// of the window layout path exactly like opening does.

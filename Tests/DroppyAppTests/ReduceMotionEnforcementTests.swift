@@ -30,10 +30,19 @@ final class ReduceMotionEnforcementTests: XCTestCase {
         "withAnimation(layoutAnimation)",
         // ShelfPanel.spring goes through IslandMotion.panelAnimation with reduceMotion.
         "withAnimation(spring) { page = destination }",
+        // NotchPanel+Interaction.spring is IslandMotion.panelAnimation(timing:reduceMotion:)
+        // built two lines earlier from IslandMotion.systemReduceMotion.
+        "withAnimation(spring) {",
+        "withAnimation(spring) { island.isExpanded = false }",
     ]
 
     func testNoAnimationInViewsBypassesReduceMotion() throws {
-        let views = projectRoot().appendingPathComponent("Sources/DroppyApp/Views")
+        // Not just Views/: the scan covers every directory that ships UI
+        // animation, because the violations it exists to catch do not respect
+        // directory boundaries — the switch thumb in Design/DroppyControls and
+        // the HUD springs in Services both bypassed Reduce Motion until this
+        // scan reached them.
+        let views = projectRoot().appendingPathComponent("Sources/DroppyApp")
         guard let enumerator = FileManager.default.enumerator(at: views, includingPropertiesForKeys: nil) else { return }
         let trigger = try NSRegularExpression(pattern: #"withAnimation\(|\.animation\("#)
         let gated = try NSRegularExpression(pattern: #"reduceMotion|systemReduceMotion|Motion"#)

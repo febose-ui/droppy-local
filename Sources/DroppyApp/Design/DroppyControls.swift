@@ -47,9 +47,11 @@ struct DroppyButtonStyle: ButtonStyle {
 
 /// A compact switch in Droppy's own type, rather than the system control.
 struct DroppySwitchStyle: ToggleStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         Button {
-            withAnimation(.spring(response: 0.24, dampingFraction: 0.8)) {
+            withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.8)) {
                 configuration.isOn.toggle()
             }
         } label: {
@@ -103,6 +105,7 @@ struct HoverRowStyle: ViewModifier {
     var base: Double = 0.035
     var hover: Double = 0.085
     var radius: CGFloat = 7
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
 
     func body(content: Content) -> some View {
@@ -113,7 +116,7 @@ struct HoverRowStyle: ViewModifier {
             )
             .contentShape(Rectangle())
             .onHover { entering in
-                withAnimation(.easeOut(duration: 0.12)) { hovering = entering }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) { hovering = entering }
             }
     }
 }
@@ -123,6 +126,7 @@ struct HoverRowStyle: ViewModifier {
 struct HoverSheen: ViewModifier {
     var radius: CGFloat
     var amount: Double = 0.055
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
 
     func body(content: Content) -> some View {
@@ -133,7 +137,7 @@ struct HoverSheen: ViewModifier {
                     .allowsHitTesting(false)
             }
             .onHover { entering in
-                withAnimation(.easeOut(duration: 0.12)) { hovering = entering }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) { hovering = entering }
             }
     }
 }

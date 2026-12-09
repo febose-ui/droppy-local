@@ -180,7 +180,7 @@ struct FloatingPlayerView: View {
                     .lineLimit(1)
                     .contentTransition(.opacity)
             }
-            .animation(.easeOut(duration: 0.2), value: player.trackName)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: player.trackName)
             Spacer(minLength: 0)
             WaveformBadge(player: player, height: 13, width: 17)
             Button { player.playPause() } label: {
@@ -233,7 +233,7 @@ struct FloatingPlayerView: View {
                             .lineLimit(1)
                             .contentTransition(.opacity)
                     }
-                    .animation(.easeOut(duration: 0.2), value: player.trackName)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: player.trackName)
                     Spacer(minLength: 0)
                     Menu {
                         ForEach(PlayerSize.allCases) { size in
@@ -327,7 +327,7 @@ struct FloatingPlayerView: View {
                             .lineLimit(1)
                             .contentTransition(.opacity)
                     }
-                    .animation(.easeOut(duration: 0.2), value: player.trackName)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: player.trackName)
                     Spacer()
                     WaveformBadge(player: player, height: 14, width: 20)
                 }
@@ -354,6 +354,7 @@ struct FloatingPlayerView: View {
 
 /// Album artwork for the current track, or a gradient placeholder while none is loaded.
 struct ArtworkTile: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var cornerRadius: CGFloat
     @ObservedObject private var player = NowPlayingService.shared
 
@@ -400,6 +401,6 @@ struct ArtworkTile: View {
                 }
             }
         }
-        .animation(.easeInOut(duration: 0.3), value: player.artwork)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: player.artwork)
     }
 }

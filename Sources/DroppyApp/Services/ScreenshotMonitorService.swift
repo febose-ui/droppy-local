@@ -101,7 +101,7 @@ public final class ScreenshotMonitorService: ObservableObject {
         isExtractingText = false
         annotationNotice = nil
         latestScreenshot = ScreenshotItem(filename: filename, url: url, timestamp: Date(), image: image)
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+        withAnimation(IslandMotion.hudAnimation(reduceMotion: IslandMotion.systemReduceMotion)) {
             isHUDVisible = true
         }
         scheduleDismiss()
@@ -125,7 +125,7 @@ public final class ScreenshotMonitorService: ObservableObject {
     public func dismiss() {
         dismissWorkItem?.cancel()
         dismissWorkItem = nil
-        withAnimation(.easeOut(duration: 0.2)) {
+        withAnimation(IslandMotion.hudDismissalAnimation(reduceMotion: IslandMotion.systemReduceMotion)) {
             isHUDVisible = false
         }
     }

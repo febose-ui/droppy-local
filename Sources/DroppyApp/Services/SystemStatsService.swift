@@ -417,12 +417,12 @@ final class SystemStatsService: ObservableObject {
     func triggerChargingHUD(duration: TimeInterval = 3.0) {
         guard SettingsKey.bool(SettingsKey.batteryStatus, default: true) else { return }
         chargingHUDWorkItem?.cancel()
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+        withAnimation(IslandMotion.hudAnimation(reduceMotion: IslandMotion.systemReduceMotion)) {
             isChargingHUDActive = true
         }
 
         let item = DispatchWorkItem { [weak self] in
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+            withAnimation(IslandMotion.hudAnimation(reduceMotion: IslandMotion.systemReduceMotion)) {
                 self?.isChargingHUDActive = false
             }
         }
