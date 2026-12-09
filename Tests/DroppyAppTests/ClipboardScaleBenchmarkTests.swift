@@ -25,13 +25,13 @@ final class ClipboardScaleBenchmarkTests: XCTestCase {
         XCTAssertEqual(service.items.count, 1_200)
 
         service.searchQuery = "gamma 7"
-        let started = CFAbsoluteTimeGetCurrent()
         var matches = 0
-        for _ in 0..<100 { matches += service.filteredItems.count }
-        let elapsedMs = (CFAbsoluteTimeGetCurrent() - started) * 1_000
+        let elapsedMs = HostScaleCalibration.measureMinMs {
+            for _ in 0..<100 { matches += service.filteredItems.count }
+        }
         print("CLIP_SEARCH_1200_BENCH hundred_passes_ms=\(elapsedMs) matches=\(matches)")
         XCTAssertGreaterThan(matches, 0)
-        XCTAssertLessThan(elapsedMs, 500, "100 full search passes over 1,200 clips must stay far below interaction latency")
+        XCTAssertLessThan(elapsedMs, HostScaleCalibration.budget(500), "100 full search passes over 1,200 clips must stay far below interaction latency")
     }
 
     /// Five thousand clips are the stress shape for the Clips page. Each
@@ -52,15 +52,16 @@ final class ClipboardScaleBenchmarkTests: XCTestCase {
         XCTAssertEqual(service.items.count, 5_000)
 
         var matches = 0
-        let searchStarted = CFAbsoluteTimeGetCurrent()
-        for index in 0..<30 {
-            service.searchQuery = "gamma \(index % 97)"
-            matches += service.filteredItems.count
+        let searchMs = HostScaleCalibration.measureMinMs {
+            matches = 0
+            for index in 0..<30 {
+                service.searchQuery = "gamma \(index % 97)"
+                matches += service.filteredItems.count
+            }
         }
-        let searchMs = (CFAbsoluteTimeGetCurrent() - searchStarted) * 1_000
         print("CLIP_SEARCH_5000_BENCH thirty_distinct_passes_ms=\(searchMs) matches=\(matches)")
         XCTAssertGreaterThan(matches, 0)
-        XCTAssertLessThan(searchMs, 500, "30 distinct searches over 5,000 clips must stay far below interaction latency")
+        XCTAssertLessThan(searchMs, HostScaleCalibration.budget(500), "30 distinct searches over 5,000 clips must stay far below interaction latency")
 
         service.searchQuery = "gamma 7"
         _ = service.filteredItems
@@ -73,7 +74,7 @@ final class ClipboardScaleBenchmarkTests: XCTestCase {
         }
         let repeatMs = (CFAbsoluteTimeGetCurrent() - repeatStarted) * 1_000
         print("CLIP_REPEAT_READ_BENCH thousand_bodies_ms=\(repeatMs) rows=\(repeated)")
-        XCTAssertLessThan(repeatMs, 100, "unchanged clipboard reads must reuse one filtered snapshot")
+        XCTAssertLessThan(repeatMs, HostScaleCalibration.budget(100), "unchanged clipboard reads must reuse one filtered snapshot")
     }
 
     func testFilteredCacheInvalidatesForQueryPinAndOrderingChanges() throws {

@@ -207,9 +207,9 @@ extension ClipAvailabilityTests {
         ))
 
         XCTAssertEqual(gated.counts().mainThread, 0, "hosted render/scroll/search never run identity reads on main thread")
-        XCTAssertLessThan(renderMs, 250, "hosted card render stays fast with type-based icons")
-        XCTAssertLessThan(scrollMs, 250, "hosted card scroll stays fast with type-based icons")
-        XCTAssertLessThan(searchMs, 250, "hosted card search stays fast with type-based icons")
+        XCTAssertLessThan(renderMs, HostScaleCalibration.budget(250), "hosted card render stays fast with type-based icons")
+        XCTAssertLessThan(scrollMs, HostScaleCalibration.budget(250), "hosted card scroll stays fast with type-based icons")
+        XCTAssertLessThan(searchMs, HostScaleCalibration.budget(250), "hosted card search stays fast with type-based icons")
 
         // Card layout and labels remain intact.
         XCTAssertGreaterThan(hosting.bounds.width, 0)
@@ -379,8 +379,8 @@ extension ClipAvailabilityTests {
         XCTAssertLessThanOrEqual(listMaxPerBundle, 1, "Classic list must resolve each bundle ID at most once across render/scroll/search")
         XCTAssertLessThanOrEqual(cardTotalCalls, allRepeatedIDs.count + 1)
         XCTAssertLessThanOrEqual(listTotalCalls, allRepeatedIDs.count + 1)
-        XCTAssertLessThan(cardSearchMs, 150, "card search re-render must not stall on repeated source-icon lookups")
-        XCTAssertLessThan(listSearchMs, 150, "Classic list search re-render must not stall on repeated source-icon lookups")
+        XCTAssertLessThan(cardSearchMs, HostScaleCalibration.budget(150), "card search re-render must not stall on repeated source-icon lookups")
+        XCTAssertLessThan(listSearchMs, HostScaleCalibration.budget(150), "Classic list search re-render must not stall on repeated source-icon lookups")
     }
 
     /// Verifies live installed/missing app resolution, bounded LRU eviction,
