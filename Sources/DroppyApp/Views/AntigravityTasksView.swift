@@ -135,7 +135,7 @@ struct AntigravityTasksView: View {
                     // A 135pt column fits about a dozen characters at large
                     // type; letting the title take a second line there keeps
                     // "Review the checkout changes" recognisable.
-                    .lineLimit(DroppyUI.typeScale < 1.2 ? 1 : 2)
+                    .lineLimit(DroppyUI.isLargeType() ? 2 : 1)
                     .fixedSize(horizontal: false, vertical: true)
                 Label(status(task.session), systemImage: "circle.fill")
                     .font(DroppyUI.captionFont(.medium))

@@ -92,7 +92,7 @@ struct ShareSheet: View {
     /// 360×430 the subtitle truncated and the file list showed barely one row.
     /// Capped so the sheet never takes over the screen.
     static func sheetWidth(scale: CGFloat = DroppyUI.typeScale) -> CGFloat {
-        360 * min(max(scale, 1), 1.5)
+        360 * DroppyUI.windowScale(scale)
     }
 
     var body: some View {

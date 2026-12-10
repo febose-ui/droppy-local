@@ -8,7 +8,7 @@ final class BasketPanel: LazyContentPanel {
     /// the tile names and "Drag all" were clipped. Capped so it never takes
     /// over the screen.
     static var fullSize: NSSize {
-        let scale = min(max(DroppyUI.typeScale, 1), 1.5)
+        let scale = DroppyUI.windowScale()
         return NSSize(width: 264 * scale, height: 180 * scale)
     }
     static let tuckedSize = NSSize(width: 56, height: 56)

@@ -357,3 +357,12 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
     - Before: median **7.67 ms**, max 18.23 ms.
     - After: median **1.55 ms**, max 3.75 ms (−80% median). The 6 ms budget guards the isolation.
   - **Verification:** `SettingsTests|SettingsWiringTests|Clipboard*|LocalizationTests|DesignTokensTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests|KeyboardFocusAuditTests` — 212/212 passed in 41.3s.
+
+## Full debug suite (after R5-30 … R5-36)
+
+- **Command:** `swift test` (2026-12-10 05:18:15 – 05:21:36 UTC, 199.8s)
+- **Result:** `Executed 1390 tests, with 11 tests skipped and 2 failures (0 unexpected)` — the same two screen-lock AX-tree walks; every other suite passed.
+
+- **R5-37: One policy for "large type" and the floating-window cap.**
+  - **What changed:** the 1.2× threshold (second lines, the menu chevron giving way) and the 1.5× cap for windows that grow with Dynamic Type were copied in six places. `DroppyUI.isLargeType(scale:)` and `DroppyUI.windowScale(_:)` (`Sources/DroppyApp/Design/DroppyDesign+Type.swift`) now hold both policies; `AntigravityTasksView`, `DropletStoreLayout`, `CommandCenterTiles`' output chevron, `BasketPanel.fullSize`, `ShareSheet.sheetWidth` and `SharePanelController.contentSize` use them. No geometry changes.
+  - **Verification:** `DesignTokensTests|SettingsTests|ClipShareTests|BasketFeatureTests|Antigravity*|CommandCenterTests|LocalizationTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 179 run, 1 skipped, 0 failures in 39.3s, including new `testLargeTypeThresholdAndWindowScaleCap`.

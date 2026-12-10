@@ -120,7 +120,7 @@ private struct StoreScrollKey: PreferenceKey {
 /// takes a second line and the chip grows so its caption cannot clip.
 enum DropletStoreLayout {
     static func blurbLineLimit(scale: CGFloat = DroppyUI.typeScale) -> Int {
-        scale < 1.2 ? 1 : 2
+        DroppyUI.isLargeType(scale: scale) ? 2 : 1
     }
 
     static func newChipHeight(scale: CGFloat = DroppyUI.typeScale) -> CGFloat {

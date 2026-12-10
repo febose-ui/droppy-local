@@ -179,3 +179,20 @@ final class DesignTokensTests: XCTestCase {
     }
 
 }
+
+extension DesignTokensTests {
+    /// The large-type threshold and the floating-window cap live in one place:
+    /// xLarge is still the default layout, xxxLarge is "large type", and a
+    /// window never scales past 1.5×.
+    func testLargeTypeThresholdAndWindowScaleCap() {
+        XCTAssertFalse(DroppyUI.isLargeType(scale: 1.0))
+        XCTAssertFalse(DroppyUI.isLargeType(scale: DroppyUI.typeScale(for: .xLarge)))
+        XCTAssertTrue(DroppyUI.isLargeType(scale: DroppyUI.typeScale(for: .xxxLarge)))
+        XCTAssertTrue(DroppyUI.isLargeType(scale: DroppyUI.typeScale(for: .accessibility3)))
+
+        XCTAssertEqual(DroppyUI.windowScale(0.8), 1)
+        XCTAssertEqual(DroppyUI.windowScale(1.0), 1)
+        XCTAssertEqual(DroppyUI.windowScale(1.47), 1.47, accuracy: 0.001)
+        XCTAssertEqual(DroppyUI.windowScale(2.0), 1.5)
+    }
+}

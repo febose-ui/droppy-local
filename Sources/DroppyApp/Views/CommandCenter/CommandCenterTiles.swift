@@ -277,7 +277,7 @@ struct OutputCommandTile: View {
                     Spacer(minLength: 2)
                     // At large type the device name needs the chevron's room;
                     // the whole tile is the menu, so the hint can go.
-                    if DroppyUI.typeScale < 1.2 {
+                    if !DroppyUI.isLargeType() {
                         Image(systemName: "chevron.up.chevron.down")
                             .font(DroppyUI.captionFont(.semibold))
                             .foregroundStyle(DroppyUI.textTertiary)

@@ -75,6 +75,19 @@ extension DroppyUI {
         typeScale = typeScale(for: category)
     }
 
+    /// True from the first larger Dynamic Type step on (xLarge and up): the
+    /// point where a secondary line may take a second row and a secondary hint
+    /// (such as a menu chevron) makes room for the primary value.
+    static func isLargeType(scale: CGFloat = typeScale) -> Bool {
+        scale >= 1.2
+    }
+
+    /// Floating windows that grow with Dynamic Type cap at 1.5× the reference
+    /// size, so an accessibility size can never make them take over the screen.
+    static func windowScale(_ scale: CGFloat = typeScale) -> CGFloat {
+        min(max(scale, 1), 1.5)
+    }
+
     static func scaled(_ size: CGFloat) -> CGFloat {
         size * typeScale
     }
