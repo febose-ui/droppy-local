@@ -68,6 +68,25 @@ extension SnapshotRenderer {
             to: url.appendingPathComponent("notch-files-selected.png")
         )
         IslandFilesView.previewSelectedID = nil
+        // A real selection (not just the preview highlight) so the batch
+        // action strip is in the review matrix at both type scales.
+        let recipesDomain = AppRuntime.review?.root.appendingPathComponent("DroppyApp.SnapshotFilesRecipes").path ?? "DroppyApp.SnapshotFilesRecipes"
+        let recipeDefaults = UserDefaults(suiteName: recipesDomain)!
+        recipeDefaults.removePersistentDomain(forName: recipesDomain)
+        defer { recipeDefaults.removePersistentDomain(forName: recipesDomain) }
+        let selectionRecipes = DropRecipeStore(defaults: recipeDefaults)
+        _ = selectionRecipes.create(name: "Web Screenshots",
+                                    destinationPath: scene.url.appendingPathComponent("files-selection-destination", isDirectory: true).path)
+        if let firstID = IslandFilesView.todaysFiles(from: populatedFiles.items).first?.id {
+            render(
+                IslandFilesView(clipboard: populatedFiles, island: IslandState(),
+                                recipeStore: selectionRecipes, initialSelectionOrder: [firstID])
+                    .padding(18)
+                    .background(IslandBackground(finish: store.finish, cornerRadius: 24)),
+                size: clipsPageSize,
+                to: url.appendingPathComponent("files-selection-actions.png")
+            )
+        }
         if AppRuntime.isIsolated {
             let language = UserDefaults.droppy.string(forKey: SettingsKey.language)
             L10n.applyOverride("pt-PT")

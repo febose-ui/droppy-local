@@ -305,6 +305,8 @@ struct IslandFilesView: View {
                 } label: {
                     Text(L10n.s("Review in Drop Recipes"))
                         .font(DroppyUI.captionFont(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
                 .buttonStyle(DroppyPressStyle())
                 .disabled(reviewInProgress)
