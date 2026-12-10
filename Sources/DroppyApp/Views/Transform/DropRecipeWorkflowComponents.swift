@@ -115,36 +115,43 @@ struct DropRecipeDropZone: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                .strokeBorder(
-                    isTargeted ? DropRecipeWorkflowUI.accent : Color.primary.opacity(0.22),
-                    style: StrokeStyle(lineWidth: 1.5, dash: [7, 5])
-                )
-                .background(
-                    RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                        .fill(isTargeted ? DroppyUI.mint.opacity(0.08) : DropRecipeWorkflowUI.quietFill)
-                )
-                .frame(height: compact ? 96 : 110)
-                .overlay {
-                    VStack(spacing: 5) {
-                        Image(systemName: "wand.and.stars")
-                            .font(DroppyUI.font(compact ? 18 : 20))
-                            .foregroundStyle(isTargeted ? DropRecipeWorkflowUI.accent : Color.primary)
-                        Text(L10n.f("Drop PNG or JPEG files for %@", recipeName))
-                            .font(DroppyUI.emphasisFont(.semibold))
-                            .multilineTextAlignment(.center)
-                            .lineLimit(2)
-                        Text(L10n.s("Preview filenames first. Originals are never modified."))
-                            .font(DroppyUI.bodyFont())
-                            .foregroundStyle(Color.secondary)
-                            .multilineTextAlignment(.center)
-                            .lineLimit(2)
-                    }
-                    .padding(.horizontal, DroppyUI.Space.ml)
+            // A ZStack rather than an overlay on a fixed-height shape: the
+            // prompt and the two-line hint grow with Dynamic Type, and a fixed
+            // 96/110pt zone clipped them to one ellipsised line. `minHeight`
+            // keeps the reference proportions at the default scale.
+            ZStack {
+                RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                    .strokeBorder(
+                        isTargeted ? DropRecipeWorkflowUI.accent : Color.primary.opacity(0.22),
+                        style: StrokeStyle(lineWidth: 1.5, dash: [7, 5])
+                    )
+                    .background(
+                        RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                            .fill(isTargeted ? DroppyUI.mint.opacity(0.08) : DropRecipeWorkflowUI.quietFill)
+                    )
+                VStack(spacing: 5) {
+                    Image(systemName: "wand.and.stars")
+                        .font(DroppyUI.font(compact ? 18 : 20))
+                        .foregroundStyle(isTargeted ? DropRecipeWorkflowUI.accent : Color.primary)
+                    Text(L10n.f("Drop PNG or JPEG files for %@", recipeName))
+                        .font(DroppyUI.emphasisFont(.semibold))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(L10n.s("Preview filenames first. Originals are never modified."))
+                        .font(DroppyUI.bodyFont())
+                        .foregroundStyle(Color.secondary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .onDrop(of: [.fileURL], isTargeted: $isTargeted, perform: onDrop)
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(L10n.f("Drop PNG or JPEG files for %@", recipeName))
+                .padding(.horizontal, DroppyUI.Space.ml)
+                .padding(.vertical, DroppyUI.Space.m)
+            }
+            .frame(minHeight: compact ? 96 : 110)
+            .onDrop(of: [.fileURL], isTargeted: $isTargeted, perform: onDrop)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(L10n.f("Drop PNG or JPEG files for %@", recipeName))
 
             HStack {
                 if compact {

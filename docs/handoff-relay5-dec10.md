@@ -221,3 +221,20 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
     - `ClipboardService.todaysFileClips(_:now:calendar:)` (`Sources/DroppyApp/Services/ClipboardService+Filtering.swift`) is now the single filter behind Today's Files: the cached instance method `todaysFiles(now:calendar:)` and `IslandFilesView.todaysFiles(from:now:calendar:)` both call it, so the day interval and the "file-backed, not copied pixels" rule can't drift between the page, the snapshot renderer and the tests. `DropRecipeSession.isFileTrayBacked` is `nonisolated` (it only reads clip fields), which lets the shared filter stay pure.
     - Deleted `ClipKind.fileKind(_ path:)`, the variant that did a synchronous `FileManager.fileExists` on the calling thread. Its only remaining caller was a test; `SettingsTests+IslandAndContent` now uses the pure `fileKind(forPath:isDirectory:)`, the form every view already uses with a verified flag.
   - **Verification:** `IslandFilesViewTests|DropRecipeFileTray*|SettingsTests|SwipeNavigationTests|ClipboardScaleBenchmarkTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 111 run, 1 skipped (environment-gated), 0 failures in 11.137s.
+
+## Full debug suite (after R5-15 … R5-20)
+
+- **Command:** `swift test` (2026-12-10 03:28:40 – 03:31:28 UTC, 147.8s)
+- **Result:** `Executed 1377 tests, with 11 tests skipped and 2 failures (0 unexpected)`
+  - The 2 failures are the same `AXUIElementCreateApplication(getpid())` self-pid walks blocked by the locked screen (`AccessibilityAuditTests.testEverySurfaceExposesLabelsForEveryControl`: "usage: no controls or text materialized"; `Relay5AccessibilityAndKeyboardTests.testPopulatedIslandPagesAndModalsExposeAccessibilityLabels`: every surface `0 AX controls`). Every other suite passed, including all six new relay-6 tests.
+  - 1377 vs relay 5's 1370: +4 from `ClipboardImageMemoryTests` / `ClipboardRowReuseTests`, +1 from `IslandPageStateConsistencyTests`, +1 from `SettingsTests`, +1 from `DropRecipeSurfaceTests` (one added test each in the last two, the other suites unchanged).
+
+## Area E — further app-changing work
+
+- **R5-21: Drop Recipes window large-type fit: the drop zone grows instead of clipping its prompt, and the recipe summary and destination stack instead of truncating.**
+  - **What changed:**
+    - `DropRecipeDropZone` (`Sources/DroppyApp/Views/Transform/DropRecipeWorkflowComponents.swift`) drew its two-line prompt and hint as an overlay on a shape with a fixed 96/110pt height. At accessibility type that clipped the prompt to "Drop PNG or JPEG files for Web Screen…" on one ellipsised line. It is now a `ZStack` with `.frame(minHeight: 96/110)` and `fixedSize(horizontal: false, vertical: true)` on both texts, so the dashed zone keeps its reference height at the default scale and grows with the content.
+    - The recipe selector's second row (`Sources/DroppyApp/Views/Transform/DropRecipesQuickView+Support.swift`) put `shortSummary` and the destination path on one `HStack`, so at large type both truncated ("≤1600 px · JPEG · -w…", "missing…stination"). A `ViewThatFits(in: .horizontal)` keeps the one-row layout at the default scale and stacks the two facts (each with its own line) when they no longer fit.
+  - **Before / After visual renders (`drop-recipes-run-validation-light.png`, 420×520 window):**
+    - Before: `build/relay6-review/r6-4-full-xlarge/drop-recipes-run-validation-light.png`; after: `build/relay6-review/r6-5-full-xlarge/drop-recipes-run-validation-light.png`. The recipe row now reads "≤1600 px · JPEG · -web" and "missing-drop-recipe-destination" in full on separate lines, and the drop prompt wraps to "Drop PNG or JPEG files for Web …" instead of ellipsising mid-word.
+  - **Verification:** `DropRecipeSurfaceTests|DropRecipeTests|DropRecipeHistoryTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 19/19 passed, including new `testDropZoneGrowsPastItsReferenceHeightAtLargeType` (fitting height ≥110 at 1.0 and > +20pt at 1.47).

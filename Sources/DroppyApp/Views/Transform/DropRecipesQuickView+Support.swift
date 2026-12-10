@@ -38,27 +38,45 @@ extension DropRecipesQuickView {
                     Spacer(minLength: 4)
                 }
 
-                HStack(spacing: 6) {
-                    Text(recipe.shortSummary)
-                        .font(DroppyUI.bodyFont())
-                        .foregroundStyle(Color.secondary)
-                        .lineLimit(1)
-                    Spacer(minLength: 4)
-                    if let dest = recipe.destinationURL {
-                        Label(dest.lastPathComponent, systemImage: "folder")
-                            .font(DroppyUI.bodyFont())
-                            .foregroundStyle(Color.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .help(dest.path)
-                    } else {
-                        Text(L10n.s("Not selected"))
-                            .font(DroppyUI.bodyFont())
-                            .foregroundStyle(DroppyUI.amber)
+                // Two facts on one line at the default scale; when Dynamic
+                // Type widens them past the card they stack, so neither the
+                // output summary nor the destination has to truncate.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        recipeSummaryText(recipe)
+                        Spacer(minLength: 4)
+                        recipeDestinationText(recipe)
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        recipeSummaryText(recipe)
+                        recipeDestinationText(recipe)
                     }
                 }
             }
             .padding(DroppyUI.Space.ml)
+        }
+    }
+
+    private func recipeSummaryText(_ recipe: DropRecipe) -> some View {
+        Text(recipe.shortSummary)
+            .font(DroppyUI.bodyFont())
+            .foregroundStyle(Color.secondary)
+            .lineLimit(1)
+    }
+
+    @ViewBuilder
+    private func recipeDestinationText(_ recipe: DropRecipe) -> some View {
+        if let dest = recipe.destinationURL {
+            Label(dest.lastPathComponent, systemImage: "folder")
+                .font(DroppyUI.bodyFont())
+                .foregroundStyle(Color.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .help(dest.path)
+        } else {
+            Text(L10n.s("Not selected"))
+                .font(DroppyUI.bodyFont())
+                .foregroundStyle(DroppyUI.amber)
         }
     }
 
