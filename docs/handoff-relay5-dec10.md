@@ -466,3 +466,8 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
 - **R5-50: Settings pane-switch latency measured; the banner art is cached and the release budget is guarded.**
   - **Measurement:** new `SettingsRedrawTests.testSettingsPaneSwitchLatency` hosts the real 1050×700 Settings window and switches every route, timing the committed frame. Release (`swift test -c release`): first visits — Clipboard **93.6 ms**, Live Activities **200.2 ms**, Converter 73.2, Droplets 66.3, Usage/Store/Shelf/Account 41–54, everything else ≤39; second visits — Clipboard **66.7 ms**, Live Activities **129.9 ms** (the `CloudBanner` art is cached after the first render; the rest is the pane's rows). Debug builds are several times slower and load-sensitive (630–1171 ms Clipboard, 834–1560 ms Live Activities), so the 250 ms assertion runs only in release; debug prints the numbers.
   - **Verification:** `SettingsRedrawTests` — 2/2 passed in release (2.3s, Clipboard redraw median 1.30 ms) and in debug (prints only).
+
+## Final full debug suite (after R5-50)
+
+- **Command:** `swift test` (2026-12-10 09:52 – 09:55 UTC, 147.5s)
+- **Result:** `Executed 1396 tests, with 11 tests skipped and 0 failures (0 unexpected)` — fully green, including the Settings pane-switch measurement test (assertion release-only). The app code is unchanged since the R5-49 bundle, which remains the final bundle.
