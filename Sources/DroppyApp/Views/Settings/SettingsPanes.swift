@@ -50,7 +50,7 @@ struct GeneralPane: View {
         SPage {
             SSection(title: L10n.s("Startup")) {
                 SCard {
-                    SRow(title: L10n.s("Launch at login"), help: L10n.s("Start Droppy when you log in.")) { SSwitch(isOn: $store.launchAtLogin) }
+                    SRow(title: L10n.s("Launch at login"), help: L10n.s("Start Droppy when you log in.")) { SSwitch(isOn: $store.launchAtLogin, label: L10n.s("Launch at login")) }
                     SRow(title: L10n.s("Visibility"), subtitle: L10n.s("At least one stays on so Droppy remains reachable.")) {
                         VisibilityChecks()
                     }
@@ -59,7 +59,7 @@ struct GeneralPane: View {
             SSection(title: L10n.s("Power")) {
                 SCard {
                     SRow(title: L10n.s("Stay awake"), subtitle: L10n.s("Keep the display and Mac awake while you work.")) {
-                        SSwitch(isOn: $store.stayAwakeEnabled)
+                        SSwitch(isOn: $store.stayAwakeEnabled, label: L10n.s("Stay awake"))
                     }
                     SRow(title: L10n.s("Duration"), help: L10n.s("Choose how long Stay Awake keeps running.")) {
                         Menu {

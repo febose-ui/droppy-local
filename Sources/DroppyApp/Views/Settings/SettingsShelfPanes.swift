@@ -17,7 +17,7 @@ struct ShelfPane: View {
             }
             SSection(title: L10n.s("Opening and closing")) {
                 SCard {
-                    SRow(title: L10n.s("Auto-expand"), help: L10n.s("Open the shelf when the pointer rests on the notch.")) { SSwitch(isOn: $store.hoverToExpand) }
+                    SRow(title: L10n.s("Auto-expand"), help: L10n.s("Open the shelf when the pointer rests on the notch.")) { SSwitch(isOn: $store.hoverToExpand, label: L10n.s("Auto-expand")) }
                     SToggleRow(L10n.s("Auto-collapse"), key: SettingsKey.autoCollapse, on: true, help: L10n.s("Close the shelf when the pointer leaves it."))
                     SSliderRow(L10n.s("Collapse delay"), key: SettingsKey.collapseDelay, range: 0.1...2, initial: NotchPanel.defaultCollapseDelay, help: L10n.s("How long to wait before closing.")) { value in
                         value.formatted(.number.precision(.fractionLength(2))) + "s"

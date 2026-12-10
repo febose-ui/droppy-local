@@ -4,12 +4,16 @@ import UniformTypeIdentifiers
 
 struct SSwitch: View {
     @Binding var isOn: Bool
+    /// The row's title. A labels-hidden switch has no AX title of its own, so
+    /// every use must pass one.
+    var label: String = ""
 
     var body: some View {
         Toggle("", isOn: $isOn)
             .labelsHidden()
             .toggleStyle(.switch)
             .controlSize(.mini)
+            .accessibilityLabel(label)
     }
 }
 
@@ -31,7 +35,7 @@ struct SToggleRow: View {
     }
 
     var body: some View {
-        SRow(title: title, subtitle: subtitle, help: help, symbol: symbol, tile: tile) { SSwitch(isOn: $isOn) }
+        SRow(title: title, subtitle: subtitle, help: help, symbol: symbol, tile: tile) { SSwitch(isOn: $isOn, label: title) }
     }
 }
 

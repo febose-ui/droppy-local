@@ -110,6 +110,7 @@ struct ClipboardPane: View {
                         .labelsHidden()
                         .toggleStyle(.switch)
                         .controlSize(.mini)
+                        .accessibilityLabel(L10n.s("Encrypt history"))
                     }
                     if clipboard.historyUnavailable {
                         HStack(alignment: .top, spacing: 10) {

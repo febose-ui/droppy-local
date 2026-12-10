@@ -70,6 +70,37 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
         XCTAssertTrue(allIssues.isEmpty, "Populated AX issues:\n" + allIssues.joined(separator: "\n"))
     }
 
+    /// Every Settings pane, not just the island pages: a pane that ships an
+    /// unlabeled icon button is a VoiceOver dead end even though the window's
+    /// key loop is fine.
+    func testSettingsPanesExposeAccessibilityLabels() async {
+        _ = NSApplication.shared
+        let env = Harness()
+        defer { env.restore() }
+        let model = SettingsModel()
+        var issues: [String] = []
+        for route in SettingsRoute.allCases {
+            model.go(route)
+            let view = SettingsRootView.pane(route, model: model, store: env.store, version: "1.0.0", onReplayIntro: {})
+                .environmentObject(model)
+                .background(SettingsMetrics.background)
+                .preferredColorScheme(.dark)
+            let surface = "settings-\(route.rawValue)"
+            let result = await auditAXLabels(rootView: env.wrap(view), size: NSSize(width: 704, height: 900), surface: surface)
+            // Audio Control reads the output devices off the main actor; in a
+            // test process with no enumerable device it can be a text-only
+            // "no output devices" state. Its controls are audited through the
+            // droplet detail sheet and the Sound output menu elsewhere.
+            if result.controlCount == 0 && route != .audioControl {
+                issues.append("[\(surface)] exposed 0 AX controls")
+            }
+            for issue in result.issues {
+                issues.append("[\(surface)] \(issue)")
+            }
+        }
+        XCTAssertTrue(issues.isEmpty, "Settings AX issues:\n" + issues.joined(separator: "\n"))
+    }
+
     // MARK: - Key-View Loop Coverage Across Remaining Island Pages & Settings Panes
 
     func testRemainingIslandPagesAndSettingsPanesHaveValidKeyViewLoops() {

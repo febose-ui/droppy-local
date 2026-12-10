@@ -95,6 +95,7 @@ struct ParityDropletsPane: View {
                     .labelsHidden()
                     .toggleStyle(.switch)
                     .controlSize(.mini)
+                    .accessibilityLabel(row.title)
                     if row.key == nil || enabled {
                         Button(L10n.s("Open")) { opened = OpenDroplet(id: row.id, title: row.title, body: row.open()) }
                             .buttonStyle(DroppyPressStyle())

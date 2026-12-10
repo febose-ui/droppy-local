@@ -35,6 +35,7 @@ struct LockScreenPane: View {
                             ))
                             .toggleStyle(.switch)
                             .controlSize(.small)
+                            .accessibilityLabel(L10n.s("Lid-closed awake"))
                         }
                         Text(L10n.s("Auto-off below 25% battery when not charging. Thermal behaviour needs physical owner validation."))
                             .font(DroppyUI.captionFont())
