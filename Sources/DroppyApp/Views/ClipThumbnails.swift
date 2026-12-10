@@ -8,54 +8,68 @@ actor ClipThumbnailStore {
     static let maximumBytes = 12 * 1024 * 1024
     static let maximumEntries = 48
 
-    private struct Key: Hashable {
-        let path: String
+    /// The file stamp a cached decode was made from. A changed size or
+    /// modification date replaces the thumbnail; an unchanged one is a hit.
+    private struct Stamp: Equatable {
         let size: Int64
         let modified: TimeInterval
     }
 
     private struct Entry {
         let art: ClipArtwork.Art
+        let stamp: Stamp
         let bytes: Int
         var access: UInt64
     }
 
-    private var entries: [Key: Entry] = [:]
-    private var inFlight: [Key: Task<ClipArtwork.Art, Never>] = [:]
+    private var entries: [String: Entry] = [:]
+    private var inFlight: [String: Task<ClipArtwork.Art, Never>] = [:]
     private var accessCounter: UInt64 = 0
     private var bytes = 0
     private var completedLoads = 0
+    private var statCount = 0
 
     func load(path: String) async -> ClipArtwork.Art {
         guard !path.isEmpty else { return ClipArtwork.Art(image: nil, pixelSize: nil) }
-        let stamp = await Task.detached(priority: .utility) {
-            let attributes = try? FileManager.default.attributesOfItem(atPath: path)
-            return (
-                size: (attributes?[.size] as? NSNumber)?.int64Value ?? -1,
-                modified: (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
-            )
-        }.value
-        let key = Key(path: path, size: stamp.size, modified: stamp.modified)
+        // The stamp read is a single `stat`. It runs here rather than in a
+        // detached task: a cached card used to pay a task hop (and cooperative
+        // thread hand-off) before it could return art it already had, on every
+        // re-render and every scroll pass. The actor's serial executor makes
+        // one cheap syscall at a time, which is well below a thread hop.
+        let stamp = stamp(atPath: path)
         accessCounter &+= 1
-        if var entry = entries[key] {
+        if var entry = entries[path], entry.stamp == stamp {
             entry.access = accessCounter
-            entries[key] = entry
+            entries[path] = entry
             return entry.art
         }
-        if let task = inFlight[key] { return await task.value }
+        if let task = inFlight[path] { return await task.value }
 
         let task = Task.detached(priority: .utility) { ClipArtwork.loadSync(path: path) }
-        inFlight[key] = task
+        inFlight[path] = task
         let art = await task.value
-        inFlight.removeValue(forKey: key)
+        inFlight.removeValue(forKey: path)
         completedLoads += 1
-        guard art.image != nil else { return art }
+        guard art.image != nil else {
+            if let old = entries.removeValue(forKey: path) { bytes -= old.bytes }
+            return art
+        }
 
         let artBytes = Self.decodedBytes(art.image)
-        entries[key] = Entry(art: art, bytes: artBytes, access: accessCounter)
+        if let old = entries[path] { bytes -= old.bytes }
+        entries[path] = Entry(art: art, stamp: stamp, bytes: artBytes, access: accessCounter)
         bytes += artBytes
         evictIfNeeded()
         return art
+    }
+
+    private func stamp(atPath path: String) -> Stamp {
+        statCount += 1
+        let attributes = try? FileManager.default.attributesOfItem(atPath: path)
+        return Stamp(
+            size: (attributes?[.size] as? NSNumber)?.int64Value ?? -1,
+            modified: (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        )
     }
 
     private func evictIfNeeded() {
@@ -71,14 +85,51 @@ actor ClipThumbnailStore {
         return cg.bytesPerRow * cg.height
     }
 
-    func statistics() -> (entries: Int, bytes: Int, completedLoads: Int) {
-        (entries.count, bytes, completedLoads)
+    func statistics() -> (entries: Int, bytes: Int, completedLoads: Int, statCount: Int) {
+        (entries.count, bytes, completedLoads, statCount)
     }
 
-    func resetForTesting() {
+    func resetForTesting() async {
         entries.removeAll()
         inFlight.removeAll()
         bytes = 0
         completedLoads = 0
+        statCount = 0
+        await MainActor.run { ClipArtworkMemo.reset() }
     }
+}
+
+/// A synchronous, bounded mirror of the most recent thumbnails the store
+/// returned. Actor calls are asynchronous, so a card that is recreated — a tab
+/// switch back to Clips, a scroll pass returning to a row — would draw its
+/// placeholder for at least one frame even when the bitmap is already decoded
+/// in memory. Seeding from this map lets the first frame show the previous
+/// image; the store still revalidates the file stamp and replaces it if the
+/// file changed. It holds the same `NSImage` objects the store caches, never a
+/// second decode, and keeps only a screenful so evicted art is released.
+@MainActor
+enum ClipArtworkMemo {
+    static let limit = 16
+    private static var order: [String] = []
+    private static var arts: [String: ClipArtwork.Art] = [:]
+
+    static func art(for path: String) -> ClipArtwork.Art? {
+        arts[path]
+    }
+
+    static func remember(_ art: ClipArtwork.Art, for path: String) {
+        guard art.image != nil else { return }
+        if arts[path] == nil { order.append(path) }
+        arts[path] = art
+        while order.count > limit {
+            arts.removeValue(forKey: order.removeFirst())
+        }
+    }
+
+    static func reset() {
+        order.removeAll()
+        arts.removeAll()
+    }
+
+    static var count: Int { arts.count }
 }

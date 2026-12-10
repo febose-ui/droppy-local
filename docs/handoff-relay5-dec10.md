@@ -164,3 +164,16 @@ Branch `relay5/droppy-dec10`. Local commits only, nothing pushed. Continues from
   - **Before / After visual renders (under `DROPPY_SNAPSHOT_XLARGE_TYPE=1`):**
     - `player.png` (before: `build/relay5-areaB/after-r5-6-xlarge/player.png`; after: `build/relay5-areaB/after-r5-14-xlarge/player.png`): `"Paused in Spotify"` capsule is no longer sliced vertically at the bottom edge, while `after-r5-14-default/player.png` preserves default geometry.
   - **Verification:** `LockNowPlayingTests|MotionPolishTests|DesignTokensTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 39/39 passed.
+
+## Relay 6 continuation — 10 Dec (branch `relay6/droppy-dec10`)
+
+Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 continues the same areas on the same tree. Every item below is local-only, with the same gates.
+
+- **R5-15: Clips thumbnail cache skips the per-hit stat task hop, and recreated cards draw their remembered bitmap on the first frame.**
+  - **What changed:**
+    - `ClipThumbnailStore` (`Sources/DroppyApp/Views/ClipThumbnails.swift`) now keys its bounded cache by path with the file stamp stored beside the bitmap. A cache hit used to await a `Task.detached` just to read `attributesOfItem` before it could return art it already had — one cooperative-thread hop per visible card on every body re-evaluation, scroll pass and tab return. The stamp read is now one `stat` on the actor's own executor (a cheap syscall, well below a hop), and only a changed stamp starts a decode. `statistics()` adds `statCount` for the benchmark; `resetForTesting()` is now `async` so it can clear the mirror.
+    - Added `ClipArtworkMemo` (`Sources/DroppyApp/Views/ClipThumbnails.swift`): a bounded (16 entry, main-actor) mirror of the latest returned thumbnails, holding the same `NSImage` instances the store caches. `ClipCardArt` (`Sources/DroppyApp/Views/IslandClipboardView.swift`) seeds its `@State` from it in `init`, so returning to Clips (or scrolling back) paints the previous image immediately instead of flashing the placeholder; the `.task` still revalidates through the store and only reassigns when the `NSImage` identity differs. New `ClipCardArt.seededArt(path:)` is the pure read.
+  - **Before / After measurement** (`ClipboardImageMemoryTests.testCachedThumbnailLoadsStayCheapAcrossAFullGridScroll`, 8 decodes then 400 cached loads):
+    - Before: `elapsed_ms=85.97`, `per_load_us=214.9`, 8 decodes.
+    - After (three runs of the same test): `42.77 / 45.84 / 62.51 ms` → `106.9 / 114.6 / 156.3 µs` per cached load, still 8 decodes (≈ -42% at the median, and no re-decode in any run).
+  - **Verification:** `ClipboardImageMemoryTests` — 4/4 passed (incl. new `testCachedThumbnailLoadsStayCheapAcrossAFullGridScroll` and `testRecreatedClipCardSeedsRememberedArtOnItsFirstFrame`); `ClipboardRowReuseTests|ClipAvailabilityTests|ClipsAuditTests|ClipsFeatureTests|ClipboardCaptureTests|ClipboardScaleBenchmarkTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 43/43 passed in 11.853s.

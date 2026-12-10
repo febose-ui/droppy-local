@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 @testable import DroppyApp
 
@@ -76,6 +77,50 @@ final class ClipboardImageMemoryTests: XCTestCase {
         XCTAssertLessThanOrEqual(stats.entries, ClipThumbnailStore.maximumEntries)
         XCTAssertEqual(stats.completedLoads, uniqueCount, "each distinct file decodes once even though 5,000 clips reference them")
         XCTAssertLessThan(increase, 32, "bounded thumbnails must stay far below retaining full screenshots or 1280px per-row bitmaps")
+    }
+
+    func testCachedThumbnailLoadsStayCheapAcrossAFullGridScroll() async throws {
+        let count = 8
+        let folder = try makeLargeImages(count: count)
+        let paths = (0..<count).map { folder.appendingPathComponent(String(format: "large-%03d.png", $0)).path }
+        await ClipThumbnailStore.shared.resetForTesting()
+        for path in paths {
+            _ = await ClipThumbnailStore.shared.load(path: path)
+        }
+        let loads = 400
+        let start = Date()
+        for index in 0..<loads {
+            _ = await ClipThumbnailStore.shared.load(path: paths[index % count])
+        }
+        let elapsed = Date().timeIntervalSince(start) * 1000
+        let stats = await ClipThumbnailStore.shared.statistics()
+        print(String(format: "CLIP_THUMB_CACHED_LOADS loads=%d elapsed_ms=%.2f per_load_us=%.1f completed_decodes=%d",
+                     loads, elapsed, elapsed * 1000 / Double(loads), stats.completedLoads))
+        XCTAssertEqual(stats.completedLoads, count, "cached hits must never decode again")
+        XCTAssertEqual(stats.entries, count)
+        XCTAssertLessThan(elapsed, 900, "400 cached thumbnail hits for one scroll pass must stay well inside a second")
+    }
+
+    func testRecreatedClipCardSeedsRememberedArtOnItsFirstFrame() async throws {
+        let folder = try makeLargeImages(count: 2)
+        let first = folder.appendingPathComponent("large-000.png").path
+        let second = folder.appendingPathComponent("large-001.png").path
+        await ClipThumbnailStore.shared.resetForTesting()
+        let art = await ClipThumbnailStore.shared.load(path: first)
+        XCTAssertNotNil(art.image)
+        ClipArtworkMemo.remember(art, for: first)
+        XCTAssertNotNil(ClipCardArt<EmptyView>.seededArt(path: first).image,
+                        "a recreated card draws the remembered bitmap before the actor answers")
+        XCTAssertNil(ClipCardArt<EmptyView>.seededArt(path: second).image,
+                     "a path that was never decoded still starts empty")
+
+        for index in 0..<(ClipArtworkMemo.limit + 8) {
+            ClipArtworkMemo.remember(ClipArtwork.Art(image: NSImage(size: NSSize(width: 1, height: 1)), pixelSize: nil),
+                                     for: "memo-\(index)")
+        }
+        XCTAssertLessThanOrEqual(ClipArtworkMemo.count, ClipArtworkMemo.limit,
+                                 "the synchronous mirror stays bounded to a screenful")
+        ClipArtworkMemo.reset()
     }
 
     func testThumbnailCacheDeduplicatesAndInvalidatesWhenFileChanges() async throws {

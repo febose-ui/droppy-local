@@ -250,15 +250,32 @@ enum ClipArtwork {
 /// a cancelled load (the card scrolled away or moved) publishes nothing.
 struct ClipCardArt<Content: View>: View {
     let path: String
-    @State var art = ClipArtwork.Art(image: nil, pixelSize: nil)
+    @State var art: ClipArtwork.Art
     let content: (ClipArtwork.Art) -> Content
+
+    init(path: String, @ViewBuilder content: @escaping (ClipArtwork.Art) -> Content) {
+        self.path = path
+        self.content = content
+        _art = State(initialValue: Self.seededArt(path: path))
+    }
+
+    /// The art a recreated card can draw before the store answers. Pure memory
+    /// read; the actor load still revalidates the file stamp afterwards.
+    static func seededArt(path: String) -> ClipArtwork.Art {
+        ClipArtworkMemo.art(for: path) ?? ClipArtwork.Art(image: nil, pixelSize: nil)
+    }
 
     var body: some View {
         content(art)
             .task(id: path) {
                 let loaded = await ClipThumbnailStore.shared.load(path: path)
                 guard !Task.isCancelled else { return }
-                art = loaded
+                // Cache hits return the same `NSImage` instance, so identity
+                // comparison keeps an unchanged seed from redrawing the card.
+                if art.image !== loaded.image {
+                    art = loaded
+                }
+                ClipArtworkMemo.remember(loaded, for: path)
             }
     }
 }
