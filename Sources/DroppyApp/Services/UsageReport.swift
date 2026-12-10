@@ -322,7 +322,7 @@ actor UsageReader {
         let since = window.lapSince(relativeTo: now)
 
         async let loadedLaps = lapsLoader(since, now, hidden)
-        let events = loadTokenEvents(cutoff: cutoff, now: now, hidden: hidden)
+        let events = await loadTokenEvents(cutoff: cutoff, now: now, hidden: hidden)
         let lapSources = await loadedLaps
 
         let mergedLaps = LapBoard.merge(
@@ -348,30 +348,90 @@ actor UsageReader {
 
     // MARK: - Log discovery & caching
 
-    private func loadTokenEvents(cutoff: Date?, now: Date, hidden: [String]) -> [TokenEvent] {
+    private struct DiscoveredFile: Sendable {
+        enum Kind: Sendable { case claude, codex }
+        let url: URL
+        let kind: Kind
+        let modificationDate: Date?
+        let fileSize: Int64?
+    }
+
+    private func loadTokenEvents(cutoff: Date?, now: Date, hidden: [String]) async -> [TokenEvent] {
         var collected: [TokenEvent] = []
         // Skip unchanged old logs during live use, while never skipping synthetic
         // fixture files when tests supply a non-wall-clock `now`.
         let modCutoff = abs(now.timeIntervalSinceNow) < 3600 ? cutoff?.addingTimeInterval(-300) : nil
 
+        var discovered: [DiscoveredFile] = []
         for root in claudeRoots() {
             let projectsDir = root.appendingPathComponent("projects", isDirectory: true)
-            for file in Self.jsonlFiles(under: projectsDir) {
-                guard let events = cachedEvents(for: file, modCutoff: modCutoff, parser: { Self.parseClaudeJSONL(at: file) }) else {
-                    continue
-                }
-                appendFiltered(events, cutoff: cutoff, hidden: hidden, into: &collected)
+            discovered.append(contentsOf: Self.jsonlFiles(under: projectsDir, kind: .claude))
+        }
+        discovered.append(contentsOf: Self.jsonlFiles(under: codexRoot, kind: .codex))
+
+        var toParse: [DiscoveredFile] = []
+        for file in discovered {
+            if let modCutoff, let modDate = file.modificationDate, modDate < modCutoff {
+                continue
+            }
+            if let cached = fileCache[file.url],
+               cached.modificationDate == file.modificationDate,
+               cached.fileSize == file.fileSize {
+                appendFiltered(cached.events, cutoff: cutoff, hidden: hidden, into: &collected)
+            } else {
+                toParse.append(file)
             }
         }
 
-        for file in Self.jsonlFiles(under: codexRoot) {
-            guard let events = cachedEvents(for: file, modCutoff: modCutoff, parser: { Self.parseCodexJSONL(at: file) }) else {
-                continue
+        if toParse.count == 1, let single = toParse.first {
+            parseCountForTesting += 1
+            let parsed = Self.parse(file: single)
+            fileCache[single.url] = CachedFile(
+                modificationDate: single.modificationDate,
+                fileSize: single.fileSize,
+                events: parsed
+            )
+            appendFiltered(parsed, cutoff: cutoff, hidden: hidden, into: &collected)
+        } else if toParse.count > 1 {
+            parseCountForTesting += toParse.count
+            let maxConcurrency = min(toParse.count, 8)
+            var nextIndex = 0
+            let parsedResults = await withTaskGroup(of: (DiscoveredFile, [TokenEvent]).self) { group in
+                while nextIndex < maxConcurrency {
+                    let file = toParse[nextIndex]
+                    nextIndex += 1
+                    group.addTask { (file, Self.parse(file: file)) }
+                }
+                var results: [(DiscoveredFile, [TokenEvent])] = []
+                results.reserveCapacity(toParse.count)
+                for await result in group {
+                    results.append(result)
+                    if nextIndex < toParse.count {
+                        let file = toParse[nextIndex]
+                        nextIndex += 1
+                        group.addTask { (file, Self.parse(file: file)) }
+                    }
+                }
+                return results
             }
-            appendFiltered(events, cutoff: cutoff, hidden: hidden, into: &collected)
+            for (file, parsed) in parsedResults {
+                fileCache[file.url] = CachedFile(
+                    modificationDate: file.modificationDate,
+                    fileSize: file.fileSize,
+                    events: parsed
+                )
+                appendFiltered(parsed, cutoff: cutoff, hidden: hidden, into: &collected)
+            }
         }
 
         return collected
+    }
+
+    private static func parse(file: DiscoveredFile) -> [TokenEvent] {
+        switch file.kind {
+        case .claude: Self.parseClaudeJSONL(at: file.url)
+        case .codex: Self.parseCodexJSONL(at: file.url)
+        }
     }
 
     private func appendFiltered(
@@ -389,43 +449,34 @@ actor UsageReader {
         }
     }
 
-    private func cachedEvents(
-        for url: URL,
-        modCutoff: Date?,
-        parser: () -> [TokenEvent]
-    ) -> [TokenEvent]? {
-        let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
-        let modDate = values?.contentModificationDate
-        if let modCutoff, let modDate, modDate < modCutoff {
-            return nil
-        }
-        let fileSize = values?.fileSize.map(Int64.init)
-        if let cached = fileCache[url], cached.modificationDate == modDate, cached.fileSize == fileSize {
-            return cached.events
-        }
-        parseCountForTesting += 1
-        let parsed = parser()
-        fileCache[url] = CachedFile(modificationDate: modDate, fileSize: fileSize, events: parsed)
-        return parsed
-    }
+    private static let resourceKeys: [URLResourceKey] = [
+        .isRegularFileKey, .contentModificationDateKey, .fileSizeKey,
+    ]
+    private static let resourceKeySet: Set<URLResourceKey> = Set(resourceKeys)
 
-    private static func jsonlFiles(under directory: URL) -> [URL] {
+    private static func jsonlFiles(under directory: URL, kind: DiscoveredFile.Kind) -> [DiscoveredFile] {
         let fm = FileManager.default
         guard fm.fileExists(atPath: directory.path),
               let enumerator = fm.enumerator(
                   at: directory,
-                  includingPropertiesForKeys: [.isRegularFileKey],
+                  includingPropertiesForKeys: resourceKeys,
                   options: [.skipsHiddenFiles, .skipsPackageDescendants]
               )
         else { return [] }
 
-        var urls: [URL] = []
+        var files: [DiscoveredFile] = []
         while let item = enumerator.nextObject() as? URL {
             if item.pathExtension == "jsonl" {
-                urls.append(item)
+                let values = try? item.resourceValues(forKeys: resourceKeySet)
+                files.append(DiscoveredFile(
+                    url: item,
+                    kind: kind,
+                    modificationDate: values?.contentModificationDate,
+                    fileSize: values?.fileSize.map(Int64.init)
+                ))
             }
         }
-        return urls
+        return files
     }
 
     // MARK: - JSONL parsers

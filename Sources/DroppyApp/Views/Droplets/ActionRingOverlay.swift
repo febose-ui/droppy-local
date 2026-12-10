@@ -133,6 +133,7 @@ private struct ActionRingOverlayView: View {
                 Circle()
                     .stroke(.white.opacity(0.12), lineWidth: 1)
                     .frame(width: RingOverlayLayout.radius * 2, height: RingOverlayLayout.radius * 2)
+                    .accessibilityHidden(true)
 
                 VStack(spacing: 3) {
                     Text(L10n.s("Ring"))
@@ -155,19 +156,26 @@ private struct ActionRingOverlayView: View {
                                     .font(.system(size: 14, weight: .semibold))
                                 Text(L10n.s(action.title))
                                     .font(DroppyUI.font(9))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
                             }
                             .frame(width: 52, height: 46)
                             .foregroundStyle(hovered == index ? .white : DroppyUI.text)
                             .background(.white.opacity(hovered == index ? 0.22 : 0.08),
                                         in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
                         .buttonStyle(DroppyPressStyle())
                         .position(point)
-                        .accessibilityLabel(L10n.s(action.title))
+                        .help(L10n.s(action.title))
+                        .accessibilityLabel(Text(L10n.s(action.title)))
+                        .accessibilityHint(Text(L10n.s(DropletRingAction.isCopyAction(action) ? "Copy" : "Open")))
                     }
                 }
             }
             .frame(width: RingOverlayLayout.size.width, height: RingOverlayLayout.size.height)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Text(L10n.s("Ring")))
         }
     }
 }

@@ -5,10 +5,15 @@ import UniformTypeIdentifiers
 // MARK: - Lock screen
 
 struct LockScreenPane: View {
+    @ObservedObject private var awake = AwakeService.shared
+
     var body: some View {
         SPinnedPage(caption: L10n.s("Now Playing")) {
             Color(hex: "#1414E8")
-                .frame(width: SettingsMetrics.contentWidth, height: 190)
+                // Follow a narrower detail column instead of clipping the
+                // banner at a hard 704pt.
+                .frame(maxWidth: SettingsMetrics.contentWidth)
+                .frame(height: 190)
                 .overlay {
                     MockPlayer(scale: 0.8)
                         .padding(14)
@@ -20,28 +25,20 @@ struct LockScreenPane: View {
         } content: {
             SSection(title: L10n.s("Available now"), subtitle: L10n.s("These controls work in this build."), trailingSpace: 12) {
                 SCard {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(L10n.s("Lock-style Now Playing"))
-                            .font(DroppyUI.font(12, .semibold))
-                        Text(L10n.s("macOS does not expose the secure lock screen to public APIs. Droppy opens a full-screen Now Playing surface instead."))
-                            .font(DroppyUI.font(9))
-                            .foregroundStyle(DroppyUI.textSecondary)
-                        HStack {
-                            Button(L10n.s("Open Now Playing lock view")) { NowPlayingLockWindowController.shared.show() }
-                            Spacer()
-                            Toggle(L10n.s("Lid-closed awake"), isOn: Binding(
-                                get: { AwakeService.shared.isLidClosedActive },
-                                set: { AwakeService.shared.setLidClosedActive($0) }
-                            ))
-                            .toggleStyle(.switch)
-                            .controlSize(.small)
+                    SRow(title: L10n.s("Lock-style Now Playing"),
+                         subtitle: L10n.s("macOS does not expose the secure lock screen to public APIs. Droppy opens a full-screen Now Playing surface instead.")) {
+                        SSetUp(label: L10n.s("Open Now Playing lock view"), chevron: false) {
+                            NowPlayingLockWindowController.shared.show()
                         }
-                        Text(L10n.s("Auto-off below 25% battery when not charging. Thermal behaviour needs physical owner validation."))
-                            .font(DroppyUI.font(8))
-                            .foregroundStyle(DroppyUI.textTertiary)
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
+                    SRow(title: L10n.s("Lid-closed awake"),
+                         subtitle: L10n.s("Auto-off below 25% battery when not charging. Thermal behaviour needs physical owner validation.")) {
+                        SSwitch(isOn: Binding(
+                            get: { awake.isLidClosedActive },
+                            set: { awake.setLidClosedActive($0) }
+                        ))
+                        .accessibilityLabel(L10n.s("Lid-closed awake"))
+                    }
                 }
             }
             SComingLaterNotice(notice: ComingLater.lockScreen)
@@ -53,7 +50,16 @@ struct LockScreenPane: View {
                         SToggleRow(L10n.s("High Alert"), key: "lock.highAlert", on: true)
                         SToggleRow(L10n.s("Fullscreen animated artwork"), key: "lock.artwork", on: true)
                     }
-                    SCard { SLinkRow(title: L10n.s("Now Playing"), subtitle: L10n.s("The media card on the lock screen and its position.")) }
+                    SCard {
+                        // A disabled row still has to be seen; the old link
+                        // drew nothing because it had no destination.
+                        SRow(title: L10n.s("Now Playing"), subtitle: L10n.s("The media card on the lock screen and its position.")) {
+                            Image(systemName: "lock.fill")
+                                .font(.system(size: 11))
+                                .foregroundStyle(SettingsMetrics.tertiary)
+                                .accessibilityHidden(true)
+                        }
+                    }
                 }
                 .padding(.bottom, 29)
                 SSection(title: L10n.s("Edge sliders")) {
@@ -81,9 +87,10 @@ struct LockScreenPane: View {
                 }
             }
             // No reader exists for any lock.* key; the rows are kept for later
-            // but must not offer a switch that pretends to do something.
+            // but must not offer a switch that pretends to do something. The
+            // section subtitle says why, so the labels stay readable instead of
+            // fading the whole preview to grey.
             .disabled(true)
-            .opacity(0.6)
         }
     }
 }
@@ -348,7 +355,9 @@ private struct ShortcutSection<Content: View>: View {
         VStack(alignment: .leading, spacing: 11) {
             if let title {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 13, weight: .bold))
+                    Text(title)
+                        .font(.system(size: 13, weight: .bold))
+                        .accessibilityAddTraits(.isHeader)
                     if let subtitle {
                         Text(subtitle)
                             .font(.system(size: 13))
@@ -451,6 +460,7 @@ private struct ShortcutActionGroupCard: View {
             HStack(spacing: 8) {
                 Text(ShortcutPanePresentation.groupTitle(group))
                     .font(.system(size: 12, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 Text(ShortcutPanePresentation.assignedSummary(assigned: assigned, total: group.actions.count))
                     .font(.system(size: 11))
@@ -489,6 +499,18 @@ private struct ShortcutBindingRow: View {
         }
     }
 
+    /// Restore the advertised default, or clear a combo that has no default.
+    /// Nil when the row is already at its advertised state.
+    private var resetLabel: String? {
+        guard presentation.combo != action.defaultCombo else { return nil }
+        if action.defaultCombo != nil { return L10n.s("Reset") }
+        return presentation.combo == nil ? nil : L10n.s("Clear")
+    }
+
+    private var resetSymbol: String {
+        action.defaultCombo == nil ? "xmark" : "arrow.uturn.backward"
+    }
+
     var body: some View {
         let palette = ShortcutSettingsPalette(scheme: colorScheme)
         let status = statusColor(palette)
@@ -505,10 +527,16 @@ private struct ShortcutBindingRow: View {
                 Text(presentation.statusText)
                     .font(.system(size: 11))
                     .foregroundStyle(presentation.state == .assigned ? palette.secondary : status)
-                    .lineLimit(2)
+                    // Refusal copy can be two sentences; the row grows instead
+                    // of clipping the reason at the fixed rhythm.
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            ShortcutResetControl(title: action.title,
+                                 label: resetLabel,
+                                 symbol: resetSymbol) {
+                center.set(action.defaultCombo, for: action)
+            }
             ShortcutField(target: .action(action), center: center, launcher: launcher)
                 .fixedSize()
                 .layoutPriority(1)
@@ -516,6 +544,36 @@ private struct ShortcutBindingRow: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
         .frame(minHeight: 46)
+    }
+}
+
+/// The reset/clear affordance beside a recorder. The slot is always the same
+/// width, even when the row is at its default, so every recorder lines up on
+/// the card's trailing edge.
+private struct ShortcutResetControl: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let title: String
+    let label: String?
+    let symbol: String
+    let action: () -> Void
+
+    var body: some View {
+        ZStack {
+            if let label {
+                Button(action: action) {
+                    Image(systemName: symbol)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(ShortcutSettingsPalette(scheme: colorScheme).secondary)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.f("%@ · %@", label, title))
+                .help(label)
+            }
+        }
+        .frame(width: 22, height: 22)
+        .accessibilityHidden(label == nil)
     }
 }
 
@@ -554,6 +612,7 @@ private struct ShortcutControlRow<Trailing: View>: View {
                     .font(.system(size: 12))
                     .foregroundStyle(palette.secondary)
                     .frame(width: 15)
+                    .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -564,7 +623,6 @@ private struct ShortcutControlRow<Trailing: View>: View {
                     Text(subtitle)
                         .font(.system(size: 11))
                         .foregroundStyle(palette.secondary)
-                        .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -592,6 +650,7 @@ private struct ShortcutStatusRow: View {
                 .foregroundStyle(palette.warning)
                 .frame(width: 15)
                 .padding(.top, 1)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 13))
                 Text(message)
@@ -610,6 +669,17 @@ private struct ShortcutPulseCard: View {
     let center: ShortcutCenter
     let launcher: LauncherCenter
 
+    /// Pulse's key is stored even while the feature is off, but it is only
+    /// registered when Pulse is on. Recording while off would look like it did
+    /// something, so the recorder is disabled until the switch above is on.
+    private var statusSubtitle: String {
+        launcher.isEnabled ? L10n.s("Global shortcut; needs Pulse enabled.") : L10n.s("Pulse is off")
+    }
+
+    private var resetLabel: String? {
+        launcher.hotkey == LauncherCenter.defaultHotkey ? nil : L10n.s("Reset")
+    }
+
     var body: some View {
         ShortcutCard {
             ShortcutControlRow(title: L10n.s("Enable Pulse"),
@@ -627,17 +697,26 @@ private struct ShortcutPulseCard: View {
             }
             ShortcutSeparator()
             ShortcutControlRow(title: L10n.s("Open Pulse"),
-                               subtitle: L10n.s("Global shortcut; needs Pulse enabled."),
+                               subtitle: statusSubtitle,
                                symbol: "command") {
-                ShortcutField(target: .launcher, center: center, launcher: launcher)
+                HStack(spacing: 6) {
+                    ShortcutResetControl(title: L10n.s("Open Pulse"),
+                                         label: resetLabel,
+                                         symbol: "arrow.uturn.backward") {
+                        launcher.setHotkey(LauncherCenter.defaultHotkey)
+                    }
+                    ShortcutField(target: .launcher, center: center, launcher: launcher)
+                }
+                .disabled(!launcher.isEnabled)
             }
-            if let advisory = launcher.hotkeyAdvisories.first {
-                ShortcutSeparator()
-                ShortcutStatusRow(title: L10n.s("Shortcut conflict"), message: advisory.message)
-            }
-            if let failure = launcher.registrationFailure {
+            // A refusal already names the rival, so showing the advisory too
+            // would repeat the same explanation.
+            if let failure = launcher.registrationFailure, launcher.isEnabled {
                 ShortcutSeparator()
                 ShortcutStatusRow(title: L10n.s("Shortcut unavailable"), message: failure)
+            } else if let advisory = launcher.hotkeyAdvisories.first, launcher.isEnabled {
+                ShortcutSeparator()
+                ShortcutStatusRow(title: L10n.s("Shortcut conflict"), message: advisory.message)
             }
         }
     }

@@ -1,49 +1,73 @@
 import SwiftUI
 
-/// A single, flat card that every part-A droplet is drawn inside. Keeps the
-/// island's one-surface look: no nested cards, no second tab bar.
+/// The one flat card every droplet is drawn inside. It owns the header,
+/// status, header actions and close control so all droplets start on the same
+/// grid: same title position, same 12pt body inset, same surface and corner.
 struct DropletHostView<Content: View>: View {
     let title: String
     let symbol: String
     var subtitle: String?
+    var status: DropletStatus?
+    var headerAction: DropletHeaderAction?
+    var headerButton: DropletHeaderButton?
+    var spacing: CGFloat = 10
+    @Environment(\.dropletDismiss) private var dismiss
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: symbol)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(DroppyUI.accent)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title)
-                        .font(DroppyUI.font(12.5, .semibold))
-                        .foregroundStyle(DroppyUI.text)
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(DroppyUI.font(10))
-                            .foregroundStyle(DroppyUI.textSecondary)
-                            .lineLimit(2)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            NotchHairline(faded: true)
+                .padding(.top, 9)
+                .padding(.bottom, spacing)
             content
         }
         .padding(12)
-        .notchSurface()
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .notchSurface(corner: 16)
+        .accessibilityElement(children: .contain)
     }
-}
 
-/// Row used inside droplet views for a value and its short explanation.
-struct DropletFactRow: View {
-    let label: String
-    let value: String
+    private var header: some View {
+        HStack(alignment: .center, spacing: 9) {
+            DropletSymbolTile(symbol: symbol)
 
-    var body: some View {
-        HStack {
-            Text(label).font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
-            Spacer(minLength: 8)
-            Text(value).font(DroppyUI.font(11, .semibold)).foregroundStyle(DroppyUI.text)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(DroppyUI.font(12.5, .semibold))
+                    .foregroundStyle(DroppyUI.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .accessibilityAddTraits(.isHeader)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(DroppyUI.font(10))
+                        .foregroundStyle(DroppyUI.textSecondary)
+                        .lineLimit(2)
+                        .truncationMode(.tail)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Spacer(minLength: 4)
+
+            if let status {
+                DropletStatusTag(status: status)
+            }
+            if let headerButton {
+                DropletHeaderTextButton(title: headerButton.title, action: headerButton.action)
+            }
+            if let headerAction {
+                DropletHeaderIconButton(
+                    symbol: headerAction.symbol,
+                    label: headerAction.label,
+                    isEnabled: headerAction.isEnabled,
+                    action: headerAction.action
+                )
+            }
+            if let dismiss {
+                DropletCloseButton(action: dismiss)
+            }
         }
     }
 }

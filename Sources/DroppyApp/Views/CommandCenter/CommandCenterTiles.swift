@@ -17,10 +17,13 @@ struct CommandTileFrame<Content: View>: View {
                 Image(systemName: symbol)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(tint)
+                    .accessibilityHidden(true)
                 Text(title)
                     .font(DroppyUI.font(11, .semibold))
                     .foregroundStyle(DroppyUI.text)
                     .lineLimit(1)
+                    .truncationMode(.tail)
+                    .help(title)
                 Spacer(minLength: 2)
                 if let badge {
                     Text(badge)
@@ -30,7 +33,8 @@ struct CommandTileFrame<Content: View>: View {
                         .fixedSize()
                         .padding(.horizontal, 5)
                         .padding(.vertical, 2)
-                        .background(Color.white.opacity(0.06), in: Capsule())
+                        .background(DroppyUI.card, in: Capsule())
+                        .help(badge)
                 }
             }
             content
@@ -62,21 +66,26 @@ struct PlaybackCommandTile: View {
                             .font(DroppyUI.font(11, .medium))
                             .foregroundStyle(DroppyUI.text)
                             .lineLimit(1)
+                            .truncationMode(.tail)
+                            .help(trackName)
                         Text(isPlaying ? (source ?? L10n.s("Playing")) : L10n.s("Paused"))
                             .font(DroppyUI.font(9))
                             .foregroundStyle(DroppyUI.textSecondary)
                             .lineLimit(1)
+                            .help(isPlaying ? (source ?? L10n.s("Playing")) : L10n.s("Paused"))
                     }
                     Spacer(minLength: 2)
                     Image(systemName: isPlaying ? "pause.circle.fill" : "play.circle.fill")
                         .font(.system(size: 22))
                         .foregroundStyle(isPlaying ? DroppyUI.mint : DroppyUI.text)
+                        .accessibilityHidden(true)
                 }
             }
         }
         .buttonStyle(DroppyPressStyle())
         .help(isPlaying ? L10n.s("Pause") : L10n.s("Play"))
         .accessibilityLabel(isPlaying ? L10n.s("Pause playback") : L10n.s("Play"))
+        .accessibilityValue("\(trackName) · \(isPlaying ? L10n.s("Playing") : L10n.s("Paused"))")
         .onReceive(NowPlayingService.shared.$trackName.removeDuplicates()) { trackName = $0 }
         .onReceive(NowPlayingService.shared.$isPlaying.removeDuplicates()) { isPlaying = $0 }
         .onReceive(NowPlayingService.shared.$source.removeDuplicates()) { source = $0 }
@@ -107,8 +116,13 @@ struct StayAwakeCommandTile: View {
                     Text(awakePrimaryText)
                         .font(DroppyUI.font(11, .medium))
                         .foregroundStyle(DroppyUI.text)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .help(awakePrimaryText)
                     Text(awakeIsActive ? L10n.s("Power assertion active") : L10n.s("No assertion"))
                         .font(DroppyUI.font(9))
+                        .lineLimit(1)
+                        .help(awakeIsActive ? L10n.s("Power assertion active") : L10n.s("No assertion"))
                 }
                 Spacer(minLength: 2)
                 VStack(alignment: .trailing, spacing: 3) {
@@ -117,6 +131,8 @@ struct StayAwakeCommandTile: View {
                         .toggleStyle(.switch)
                         .controlSize(.mini)
                         .tint(store.accentColor)
+                        .help(L10n.s("Keep the display and Mac awake while you work."))
+                        .accessibilityHint(L10n.s("Keep the display and Mac awake while you work."))
                     Menu {
                         ForEach(StayAwakeDuration.allCases) { duration in
                             Button(duration.title) { store.stayAwakeDurationMinutes = duration.minutes }
@@ -124,8 +140,13 @@ struct StayAwakeCommandTile: View {
                     } label: {
                         Text(StayAwakeDuration(minutes: store.stayAwakeDurationMinutes).title)
                             .font(DroppyUI.font(8, .medium))
+                            .lineLimit(1)
                     }
                     .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help(L10n.s("Duration"))
+                    .accessibilityLabel(L10n.s("Duration"))
+                    .accessibilityValue(StayAwakeDuration(minutes: store.stayAwakeDurationMinutes).title)
                 }
             }
         }
@@ -161,16 +182,23 @@ struct ConnectivityCommandTile: View {
                 HStack(spacing: 5) {
                     Image(systemName: networkSymbol)
                         .font(.system(size: 11, weight: .semibold))
+                        .accessibilityHidden(true)
                     Text(localizedNetworkName)
                         .font(DroppyUI.font(11, .medium))
                         .foregroundStyle(DroppyUI.text)
+                        .lineLimit(1)
+                        .help(localizedNetworkName)
                 }
                 HStack(spacing: 5) {
                     Image(systemName: "bluetooth")
                         .font(.system(size: 11, weight: .semibold))
+                        .accessibilityHidden(true)
                     Text(L10n.s("Bluetooth needs a private API"))
                         .font(DroppyUI.font(9))
                         .foregroundStyle(DroppyUI.textTertiary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .help(L10n.s("Bluetooth needs a private API"))
                     Spacer(minLength: 2)
                     Button {
                         CallPanelController.shared.show()
@@ -223,7 +251,13 @@ struct BrightnessCommandTile: View {
                 Text(L10n.s("Adjusting needs a private API · coming later"))
                     .font(DroppyUI.font(9))
                     .foregroundStyle(DroppyUI.textTertiary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .help(L10n.s("Adjusting needs a private API · coming later"))
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.s("Brightness"))
+            .accessibilityValue(level.map { L10n.f("%lld percent", Int(($0 * 100).rounded())) } ?? L10n.s("Unavailable"))
         }
         .task { brightness.ensureLoaded() }
     }
@@ -247,6 +281,13 @@ struct OutputCommandTile: View {
         }
     }
 
+    private var statusText: String {
+        if let current {
+            return AudioOutput.compactName(name: current.name, transport: current.transport)
+        }
+        return loaded ? L10n.s("No output device") : L10n.s("Reading devices…")
+    }
+
     var body: some View {
         Menu {
             if devices.isEmpty {
@@ -267,20 +308,32 @@ struct OutputCommandTile: View {
                 HStack(spacing: 6) {
                     Image(systemName: current?.symbol ?? "speaker.wave.2")
                         .font(.system(size: 12, weight: .semibold))
-                    Text(current.map { AudioOutput.compactName(name: $0.name, transport: $0.transport) } ?? (loaded ? L10n.s("No output device") : L10n.s("Reading devices…")))
+                        .accessibilityHidden(true)
+                    Text(statusText)
                         .font(DroppyUI.font(11, .medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
+                        .truncationMode(.tail)
+                        .help(statusText)
                     Spacer(minLength: 2)
+                    if !loaded {
+                        ProgressView()
+                            .controlSize(.mini)
+                            .accessibilityHidden(true)
+                    }
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(DroppyUI.textTertiary)
+                        .accessibilityHidden(true)
                 }
             }
         }
         .menuIndicator(.hidden)
         .onAppear { if !loaded { reload() } }
         .help(L10n.s("Choose the system sound output"))
+        .accessibilityLabel(L10n.s("Sound output"))
+        .accessibilityValue(statusText)
+        .accessibilityHint(L10n.s("Choose the system sound output"))
     }
 }
 
@@ -318,17 +371,36 @@ struct ScreenshotCommandTile: View {
                         .font(DroppyUI.font(11, .medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(headline)
                     Text(detail)
                         .font(DroppyUI.font(9))
+                        .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(spacing: 6) {
                     Spacer(minLength: 2)
-                if !watchingEnabled {
+                    if !watchingEnabled {
+                        Button {
+                            ScreenshotMonitorService.shared.setFolderWatching(true)
+                        } label: {
+                            Image(systemName: "eye")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(DroppyUI.textSecondary)
+                                .frame(width: 28, height: 28)
+                                .background(Color.white.opacity(0.07), in: Circle())
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(DroppyPressStyle())
+                        .help(L10n.s("Watch the screenshot folder; macOS may ask permission."))
+                        .accessibilityLabel(L10n.s("Watch the screenshot folder; macOS may ask permission."))
+                    }
                     Button {
-                        ScreenshotMonitorService.shared.setFolderWatching(true)
+                        // Screen Recording is requested only when this opens and
+                        // the owner presses Start inside the capture studio.
+                        CaptureStudioWindowController.shared.show()
                     } label: {
-                        Image(systemName: "eye")
+                        Image(systemName: "record.circle")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(DroppyUI.textSecondary)
                             .frame(width: 28, height: 28)
@@ -336,39 +408,23 @@ struct ScreenshotCommandTile: View {
                             .contentShape(Circle())
                     }
                     .buttonStyle(DroppyPressStyle())
-                    .help(L10n.s("Watch the screenshot folder; macOS may ask permission."))
-                    .accessibilityLabel(L10n.s("Watch the screenshot folder; macOS may ask permission."))
-                }
-                Button {
-                    // Screen Recording is requested only when this opens and
-                    // the owner presses Start inside the capture studio.
-                    CaptureStudioWindowController.shared.show()
-                } label: {
-                    Image(systemName: "record.circle")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(DroppyUI.textSecondary)
-                        .frame(width: 28, height: 28)
-                        .background(Color.white.opacity(0.07), in: Circle())
-                        .contentShape(Circle())
-                }
-                .buttonStyle(DroppyPressStyle())
-                .help(L10n.s("Open Capture Studio"))
-                .accessibilityLabel(L10n.s("Open Capture Studio"))
-                if let url = revealURL {
-                    Button {
-                        NSWorkspace.shared.activateFileViewerSelecting([url])
-                    } label: {
-                        Image(systemName: "folder")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(DroppyUI.textSecondary)
-                            .frame(width: 28, height: 28)
-                            .background(Color.white.opacity(0.07), in: Circle())
-                            .contentShape(Circle())
+                    .help(L10n.s("Open Capture Studio"))
+                    .accessibilityLabel(L10n.s("Open Capture Studio"))
+                    if let url = revealURL {
+                        Button {
+                            NSWorkspace.shared.activateFileViewerSelecting([url])
+                        } label: {
+                            Image(systemName: "folder")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(DroppyUI.textSecondary)
+                                .frame(width: 28, height: 28)
+                                .background(Color.white.opacity(0.07), in: Circle())
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(DroppyPressStyle())
+                        .help(L10n.s("Reveal in Finder"))
+                        .accessibilityLabel(L10n.s("Reveal screenshot in Finder"))
                     }
-                    .buttonStyle(DroppyPressStyle())
-                    .help(L10n.s("Reveal in Finder"))
-                    .accessibilityLabel(L10n.s("Reveal screenshot in Finder"))
-                }
                 }
             }
         }
@@ -394,11 +450,15 @@ struct LauncherCommandTile: View {
                 Text(L10n.s("Quick launcher · open request sent"))
                     .font(DroppyUI.font(10))
                     .foregroundStyle(DroppyUI.textSecondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .help(L10n.s("Quick launcher · open request sent"))
             }
         }
         .buttonStyle(DroppyPressStyle())
         .help(L10n.s("Send an open request to Pulse"))
         .accessibilityLabel(L10n.s("Open Pulse launcher"))
+        .accessibilityHint(L10n.s("Send an open request to Pulse"))
     }
 }
 
@@ -421,10 +481,13 @@ struct TimersCommandTile: View {
                     Text(countdownText)
                         .font(DroppyUI.number(15).monospacedDigit())
                         .foregroundStyle(DroppyUI.text)
+                        .lineLimit(1)
                     Text(phase.label)
                         .font(DroppyUI.font(9))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
+                        .truncationMode(.tail)
+                        .help(phase.label)
                 }
                 Spacer(minLength: 2)
                 Button {
@@ -439,6 +502,7 @@ struct TimersCommandTile: View {
                 .buttonStyle(DroppyPressStyle())
                 .help(isRunning ? L10n.s("Pause") : L10n.s("Start"))
                 .accessibilityLabel(isRunning ? L10n.s("Pause") : L10n.s("Start"))
+                .accessibilityValue("\(countdownText) · \(phase.label)")
             }
         }
         .onReceive(TimerDropletService.shared.$remaining) { remaining in

@@ -5,9 +5,36 @@ import SwiftUI
 // a mood orb and plain title on the left, an UPPERCASE monospace status tag on
 // the right, monospace state lines, small agent tiles and dark inner cards.
 
+/// The notch shell's fixed geometry, kept in one place: every page header,
+/// status tag, surface and the pager read the same numbers, so switching tabs
+/// never moves the title, changes a corner or re-spaces a divider.
+enum NotchMetrics {
+    /// One header row on every tab, tall enough for a title with its subtitle
+    /// beneath it without the hairline striking the second line.
+    static let headerHeight: CGFloat = 34
+    /// The leading mark's slot. An orb page and a pip page keep the same
+    /// column, so every page title starts on the same x.
+    static let headerMarkSlot: CGFloat = 20
+    static let headerSpacing: CGFloat = 8
+    static let headerTitleSize: CGFloat = 15.5
+    static let headerSubtitleSize: CGFloat = 9.5
+    /// The subtitle's line is reserved even when a page has none, so the
+    /// title's baseline is the same on every tab.
+    static let headerSubtitleLineHeight: CGFloat = 11.5
+    static let headerTagSize: CGFloat = 10.5
+    /// Between the header and the body, and between body sections.
+    static let pageSpacing: CGFloat = 12
+    /// Every hairline in the notch is this weight.
+    static let hairlineWidth: CGFloat = 0.5
+    static let hairlineOpacity: Double = 0.11
+    static let surfaceCorner: CGFloat = DroppyUI.rTile
+    static let surfaceStroke: CGFloat = 0.75
+    static let cardPadding: CGFloat = 12
+}
+
 enum NotchType {
     /// Status tags, state lines and card titles: small, spaced, monospace.
-    static func caps(_ size: CGFloat = 10.5) -> Font { .system(size: size, weight: .regular, design: .monospaced) }
+    static func caps(_ size: CGFloat = NotchMetrics.headerTagSize) -> Font { .system(size: size, weight: .regular, design: .monospaced) }
     static func mono(_ size: CGFloat = 12, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight, design: .monospaced) }
     static let capsTracking: CGFloat = 1.1
 }
@@ -16,9 +43,9 @@ enum NotchType {
 struct CapsText: View {
     let text: String
     var tint: Color = .white.opacity(0.5)
-    var size: CGFloat = 10.5
+    var size: CGFloat = NotchMetrics.headerTagSize
 
-    init(_ text: String, tint: Color = .white.opacity(0.5), size: CGFloat = 10.5) {
+    init(_ text: String, tint: Color = .white.opacity(0.5), size: CGFloat = NotchMetrics.headerTagSize) {
         self.text = text
         self.tint = tint
         self.size = size
@@ -30,6 +57,12 @@ struct CapsText: View {
             .tracking(NotchType.capsTracking)
             .foregroundStyle(tint)
             .lineLimit(1)
+            // A crowded header truncates the tag rather than pushing a page
+            // control off the 432pt page.
+            .truncationMode(.tail)
+            .allowsTightening(true)
+            // Spoken in the case it was written in, not the caps it is drawn in.
+            .accessibilityLabel(Text(text))
     }
 }
 
@@ -84,7 +117,9 @@ struct MoodOrb: View {
         .frame(width: size * 1.9, height: size * 1.9)
         .onAppear(perform: restart)
         .onChange(of: mood) { _, _ in restart() }
-        .accessibilityLabel(Text("Mood: \(String(describing: mood))"))
+        // The orb is a glanceable colour, not a control: the page's status tag
+        // and the row's text already say the same thing in words.
+        .accessibilityHidden(true)
     }
 
     private var period: Double {
@@ -145,9 +180,11 @@ struct AgentToolTile: View {
         }
     }
 
+    private var corner: CGFloat { size * 0.26 }
+
     private var symbolTile: some View {
         let style = Self.style(tool)
-        return RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+        return RoundedRectangle(cornerRadius: corner, style: .continuous)
             .fill(style.background)
             .frame(width: size, height: size)
             .overlay {
@@ -161,7 +198,7 @@ struct AgentToolTile: View {
                 }
             }
             .overlay {
-                RoundedRectangle(cornerRadius: size * 0.26, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 0.5)
+                RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 0.5)
             }
             .accessibilityHidden(true)
     }
@@ -233,45 +270,93 @@ enum AgentAppIcons {
     }
 }
 
-/// The refined surface shared by the notch's cards and rows: a soft vertical
-/// wash with a hairline top highlight and a faint edge. Purely visual — it
-/// adds no size, so pages keep their fixed heights. `tint` lets a card pick up
-/// the colour of the thing it represents (a tile, a state, a subject).
+/// The refined surface shared by the notch's cards and rows: a dark pane with
+/// an optional tint and a hairline edge. Purely visual — it adds no size, so
+/// pages keep their fixed heights. `tint` lets a card pick up the colour of
+/// the thing it represents (a tile, a state, a subject).
 struct NotchSurface: ViewModifier {
     var tint: Color? = nil
     var highlighted: Bool = false
-    var corner: CGFloat = DroppyUI.rTile
+    var corner: CGFloat = NotchMetrics.surfaceCorner
 
     func body(content: Content) -> some View {
         let base = tint ?? Color.white
         content
             .background {
                 RoundedRectangle(cornerRadius: corner, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                base.opacity(highlighted ? 0.16 : 0.085),
-                                base.opacity(highlighted ? 0.07 : 0.03),
-                            ],
-                            startPoint: .top, endPoint: .bottom
-                        )
-                    )
+                    .fill(Color(hex: "#0D0E12").opacity(highlighted ? 0.80 : 0.68))
+                    .overlay {
+                        if highlighted, tint != nil {
+                            RoundedRectangle(cornerRadius: corner, style: .continuous)
+                                .fill(base.opacity(0.085))
+                        } else {
+                            RoundedRectangle(cornerRadius: corner, style: .continuous)
+                                .fill(Color.white.opacity(0.03))
+                        }
+                    }
             }
             .overlay {
                 RoundedRectangle(cornerRadius: corner, style: .continuous)
                     .strokeBorder(
-                        LinearGradient(
-                            colors: [.white.opacity(highlighted ? 0.2 : 0.13), .white.opacity(0.045)],
-                            startPoint: .top, endPoint: .bottom
-                        ),
-                        lineWidth: 1
+                        highlighted && tint != nil
+                            ? base.opacity(0.28)
+                            : Color.white.opacity(0.085),
+                        lineWidth: NotchMetrics.surfaceStroke
                     )
             }
     }
 }
 
+/// Zero-GeometryReader proportional progress bar: avoids layout double-passes
+/// inside scrolling lists while keeping crisp capsule geometry.
+struct CleanProgressBar: View {
+    let fraction: Double
+    let tint: Color
+    var height: CGFloat = 4
+    var trackOpacity: Double = 0.10
+
+    var body: some View {
+        let clamped = max(0, min(1, fraction))
+        ZStack(alignment: .leading) {
+            Capsule(style: .continuous)
+                .fill(Color.white.opacity(trackOpacity))
+            if clamped > 0 {
+                Capsule(style: .continuous)
+                    .fill(tint)
+                    .scaleEffect(x: max(0.02, clamped), y: 1, anchor: .leading)
+            }
+        }
+        .frame(height: height)
+        .clipShape(Capsule(style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
+/// One hairline for the shell: faded at both ends under the header, flat
+/// between body sections. Drawn, not a layout view, so it adds no height.
+struct NotchHairline: View {
+    var faded = false
+
+    var body: some View {
+        Group {
+            if faded {
+                LinearGradient(
+                    colors: [.clear, Color.primary.opacity(NotchMetrics.hairlineOpacity), .clear],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+            } else {
+                Color.primary.opacity(NotchMetrics.hairlineOpacity)
+            }
+        }
+        .frame(height: NotchMetrics.hairlineWidth)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 extension View {
-    func notchSurface(tint: Color? = nil, highlighted: Bool = false, corner: CGFloat = DroppyUI.rTile) -> some View {
+    func notchSurface(tint: Color? = nil, highlighted: Bool = false, corner: CGFloat = NotchMetrics.surfaceCorner) -> some View {
         modifier(NotchSurface(tint: tint, highlighted: highlighted, corner: corner))
     }
 }
@@ -282,12 +367,12 @@ struct NotchCard: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .padding(12)
+            .padding(NotchMetrics.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(hex: "#0F1013"), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .background(Color(hex: "#0F1013"), in: RoundedRectangle(cornerRadius: NotchMetrics.surfaceCorner, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .strokeBorder(highlight?.opacity(0.45) ?? .white.opacity(0.09), lineWidth: 1)
+                RoundedRectangle(cornerRadius: NotchMetrics.surfaceCorner, style: .continuous)
+                    .strokeBorder(highlight?.opacity(0.45) ?? .white.opacity(0.09), lineWidth: NotchMetrics.surfaceStroke)
             }
     }
 }

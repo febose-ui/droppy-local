@@ -106,6 +106,11 @@ struct IslandNotesView: View {
         return match
     }
 
+    /// The hand-off chooser scales in unless Reduce Motion asks for a plain fade.
+    private var handoffTransition: AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.97))
+    }
+
     var body: some View {
         IslandPageTemplate(
             icon: "note.text",
@@ -148,11 +153,11 @@ struct IslandNotesView: View {
             }
         }
         .onChange(of: store.noteRemovals.last?.id) { _, latest in
-            withAnimation(.snappy(duration: 0.2)) { undoBarID = latest }
+            withAnimation(ListMotion.animation(.snappy(duration: 0.2), reduceMotion: reduceMotion)) { undoBarID = latest }
             guard let latest else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.undoBarSeconds) {
                 guard undoBarID == latest else { return }
-                withAnimation(.easeOut(duration: 0.2)) { undoBarID = nil }
+                withAnimation(ListMotion.animation(.easeOut(duration: 0.2), reduceMotion: reduceMotion)) { undoBarID = nil }
             }
         }
         .background {
@@ -252,7 +257,7 @@ struct IslandNotesView: View {
                             pendingSections(ordered.pending)
                             doneSection(ordered.done)
                         }
-                        .padding(.bottom, 6)
+                        .padding(.bottom, 24)
                         // A note added from Clips or a reminder, or one that
                         // lands in another group as its due date passes, eases
                         // in and out; typing and opening a note don't change ids.
@@ -265,22 +270,20 @@ struct IslandNotesView: View {
                     .bottomScrollFade()
                     .onChange(of: expandedID) { _, id in
                         guard let id else { return }
-                        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .top) }
+                        withAnimation(ListMotion.animation(.easeOut(duration: 0.2), reduceMotion: reduceMotion)) {
+                            proxy.scrollTo(id, anchor: .top)
+                        }
                     }
                     .onChange(of: selectedID) { _, id in
                         guard let id else { return }
-                        withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(id) }
+                        withAnimation(ListMotion.animation(.easeOut(duration: 0.12), reduceMotion: reduceMotion)) {
+                            proxy.scrollTo(id)
+                        }
                     }
                     .focusable()
                     .focused($editing, equals: .list)
                     .focusEffectDisabled()
                     .onKeyPress(phases: .down) { press in handleListKey(press) }
-                }
-                .mask {
-                    VStack(spacing: 0) {
-                        Color.black
-                        LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 22)
-                    }
                 }
             }
         }
@@ -304,12 +307,12 @@ struct IslandNotesView: View {
         .overlay {
             if let id = handoffNoteID, let note = store.notes.first(where: { $0.id == id }) {
                 HandoffChooser(note: note, recentFolders: recentFolders, onCancel: {
-                    withAnimation(.snappy(duration: 0.18)) { handoffNoteID = nil }
+                    withAnimation(ListMotion.animation(.snappy(duration: 0.18), reduceMotion: reduceMotion)) { handoffNoteID = nil }
                     island.isEditingText = false
                 }, onStart: { tool, folder in
                     startHandoff(note, tool: tool, folder: folder)
                 }, island: island)
-                .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                .transition(handoffTransition)
             }
         }
         .onChange(of: agents.sessions.map(\.id) + agents.sessions.map { $0.isWorking ? "w" : "i" }) { _, _ in
@@ -438,7 +441,7 @@ struct IslandNotesView: View {
                                     }
                                     return provider
                                 }
-                                .onDrop(of: [Self.noteDragType], delegate: NoteReorderDrop(target: note.id, store: store, dragging: $draggingID))
+                                .onDrop(of: [Self.noteDragType], delegate: NoteReorderDrop(target: note.id, store: store, dragging: $draggingID, reduceMotion: reduceMotion))
                         }
                     }
                     .id(note.id)
@@ -473,13 +476,17 @@ struct IslandNotesView: View {
                     // SwiftUI's key handlers, so it's read from the text.)
                     if let match = Self.dateTurnedDown(old: old, new: text, dismissed: dismissedPhrase) {
                         draft = old
-                        withAnimation(.snappy(duration: 0.15)) { dismissedPhrase = match }
+                        withAnimation(ListMotion.animation(.snappy(duration: 0.15), reduceMotion: reduceMotion)) {
+                            dismissedPhrase = match
+                        }
                     }
                 }
 
             if let match = draftMatch {
                 Button {
-                    withAnimation(.snappy(duration: 0.15)) { dismissedPhrase = match.phrase }
+                    withAnimation(ListMotion.animation(.snappy(duration: 0.15), reduceMotion: reduceMotion)) {
+                        dismissedPhrase = match.phrase
+                    }
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "calendar").font(.system(size: 9.5, weight: .semibold))
@@ -525,15 +532,11 @@ struct IslandNotesView: View {
             }
         }
         .padding(.horizontal, 10)
-        .frame(height: 38)
-        .background(.white.opacity(editing == .draft ? 0.07 : 0.045), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(editing == .draft ? Color(hex: 0xFBBF24).opacity(0.45) : .white.opacity(0.06), lineWidth: 1)
-        }
+        .frame(height: 36)
+        .notchSurface(tint: editing == .draft ? Color(hex: 0xFBBF24) : nil, highlighted: editing == .draft, corner: 11)
         .animation(.easeOut(duration: 0.15), value: editing == .draft)
-        .animation(.snappy(duration: 0.18), value: trimmedDraft.isEmpty)
-        .animation(.snappy(duration: 0.18), value: draftMatch?.phrase)
+        .animation(ListMotion.animation(.snappy(duration: 0.18), reduceMotion: reduceMotion), value: trimmedDraft.isEmpty)
+        .animation(ListMotion.animation(.snappy(duration: 0.18), reduceMotion: reduceMotion), value: draftMatch?.phrase)
     }
 
     private var searchRow: some View {
@@ -551,7 +554,11 @@ struct IslandNotesView: View {
                 }
                 .onSubmit { enterList() }
             if let tagFilter {
-                Button { withAnimation(.snappy(duration: 0.15)) { self.tagFilter = nil } } label: {
+                Button {
+                    withAnimation(ListMotion.animation(.snappy(duration: 0.15), reduceMotion: reduceMotion)) {
+                        self.tagFilter = nil
+                    }
+                } label: {
                     HStack(spacing: 4) {
                         Text("#" + tagFilter).font(.system(size: 11, weight: .semibold))
                         Image(systemName: "xmark").font(.system(size: 8, weight: .bold))
@@ -579,7 +586,7 @@ struct IslandNotesView: View {
         }
         .padding(.horizontal, 10)
         .frame(height: 30)
-        .background(.white.opacity(editing == .search ? 0.06 : 0.035), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .notchSurface(tint: editing == .search ? Color(hex: 0xFBBF24) : nil, highlighted: editing == .search, corner: 10)
     }
 
     private var emptyState: some View {
@@ -652,9 +659,11 @@ struct IslandNotesView: View {
         case .snooze(let option): NoteReminders.shared.snooze(note.id, option)
         case .handOff:
             island.isEditingText = true
-            withAnimation(.snappy(duration: 0.18)) { handoffNoteID = note.id }
+            withAnimation(ListMotion.animation(.snappy(duration: 0.18), reduceMotion: reduceMotion)) { handoffNoteID = note.id }
         case .filterTag(let tag):
-            withAnimation(.snappy(duration: 0.15)) { tagFilter = tagFilter == tag ? nil : tag }
+            withAnimation(ListMotion.animation(.snappy(duration: 0.15), reduceMotion: reduceMotion)) {
+                tagFilter = tagFilter == tag ? nil : tag
+            }
         case .openHandoff:
             guard let handoff = note.handoff, let session = NoteHandoffs.session(for: handoff, in: agents.sessions) else { return }
             AgentLauncher.open(session, fallback: {})
@@ -693,7 +702,7 @@ struct IslandNotesView: View {
             }
             LiveActivityCenter.shared.announce(message, symbol: "exclamationmark.triangle.fill", tint: "#FF6B6B")
         }
-        withAnimation(.snappy(duration: 0.18)) { handoffNoteID = nil }
+        withAnimation(ListMotion.animation(.snappy(duration: 0.18), reduceMotion: reduceMotion)) { handoffNoteID = nil }
         island.isEditingText = false
     }
 
@@ -786,7 +795,7 @@ struct IslandNotesView: View {
         if let open = expandedID, !collapse(open) { return }
         editTitle = note.text
         confirmDeleteID = nil
-        withAnimation(.snappy(duration: 0.2)) { expandedID = note.id }
+        withAnimation(ListMotion.animation(.snappy(duration: 0.2), reduceMotion: reduceMotion)) { expandedID = note.id }
         island.isEditingText = true
         // Focus once the field exists; setting it in this same update does nothing.
         DispatchQueue.main.async { editing = .title(note.id) }
@@ -801,11 +810,11 @@ struct IslandNotesView: View {
             return true
         }
         guard let tidy = Self.tidiedOnClose(note, title: editTitle) else {
-            withAnimation(.snappy(duration: 0.15)) { confirmDeleteID = id }
+            withAnimation(ListMotion.animation(.snappy(duration: 0.15), reduceMotion: reduceMotion)) { confirmDeleteID = id }
             return false
         }
         store.updateNote(id: id) { $0 = tidy }
-        withAnimation(.snappy(duration: 0.2)) {
+        withAnimation(ListMotion.animation(.snappy(duration: 0.2), reduceMotion: reduceMotion)) {
             expandedID = nil
             confirmDeleteID = nil
         }
@@ -850,6 +859,7 @@ struct NoteRow: View {
     var activeTag: String?
     let act: (Action) -> Void
     @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum Action {
         case toggleDone, toggleStar, showInIsland, beginEdit, delete
@@ -889,6 +899,7 @@ struct NoteRow: View {
                     .strikethrough(note.isCompleted, color: .white.opacity(0.35))
                     .foregroundStyle(.white.opacity(note.isCompleted ? 0.4 : 0.95))
                     .lineLimit(2)
+                    .help(note.text)
                 if hasFacts { facts }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -932,7 +943,7 @@ struct NoteRow: View {
             }
         }
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.15), value: hovering)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: hovering)
     }
 
     /// "Done 2h ago" on a finished note.
@@ -942,6 +953,31 @@ struct NoteRow: View {
     }
 
     private var facts: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            // Chips shrink by dropping the optional groups first, so a note with
+            // many tags or attachments never paints past its card.
+            ViewThatFits(in: .horizontal) {
+                factRow(tags: 2, attachments: 2, showsNotchLabel: true)
+                factRow(tags: 1, attachments: 1, showsNotchLabel: true)
+                factRow(tags: 0, attachments: 0, showsNotchLabel: true)
+                factRow(tags: 0, attachments: 0, showsNotchLabel: false)
+            }
+            .lineLimit(1)
+            if !isShown, note.attachments.isEmpty, let bodyPreview {
+                Text(bodyPreview)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.4))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .help(note.body)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .clipped()
+    }
+
+    @ViewBuilder
+    private func factRow(tags: Int, attachments: Int, showsNotchLabel: Bool) -> some View {
         HStack(spacing: 8) {
             if let doneAgo {
                 Label(doneAgo, systemImage: "checkmark")
@@ -960,24 +996,22 @@ struct NoteRow: View {
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
             }
-            ForEach(note.tags.prefix(3), id: \.self) { tag in
+            ForEach(note.tags.prefix(tags), id: \.self) { tag in
                 TagChip(tag: tag, active: tag == activeTag) { act(.filterTag(tag)) }
             }
-            ForEach(note.attachments.prefix(2)) { AttachmentChip(attachment: $0) }
-            if note.attachments.count > 2 {
-                Text("+\(note.attachments.count - 2)").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
+            ForEach(note.attachments.prefix(attachments)) { AttachmentChip(attachment: $0) }
+            if attachments > 0, note.attachments.count > attachments {
+                Text("+\(note.attachments.count - attachments)")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.45))
+                    .fixedSize()
             }
-            if isShown {
+            if isShown, showsNotchLabel {
                 Label(L10n.s("On the closed notch"), systemImage: "pin.fill")
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(Color(hex: 0xFBBF24).opacity(0.85))
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
-            } else if let bodyPreview, note.attachments.isEmpty {
-                Text(bodyPreview)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.4))
-                    .lineLimit(1)
             }
         }
     }
@@ -1018,6 +1052,7 @@ struct NoteRow: View {
             }
         }
         .layoutPriority(1)
+        .fixedSize(horizontal: true, vertical: false)
     }
 
     private var menu: some View {
@@ -1065,7 +1100,8 @@ extension NoteRow {
     }
 }
 
-/// "Overdue" in red, today in amber, the rest quiet.
+/// "Overdue" in red, today in amber, the rest quiet — clean inline metadata
+/// without a redundant pill box inside each note card.
 struct DueChip: View {
     let label: String
     let urgency: NoteDue.Urgency?
@@ -1074,17 +1110,15 @@ struct DueChip: View {
         let tint: Color = switch urgency {
         case .overdue: Color(hex: "#FF6B6B")
         case .today: DroppyUI.amber
-        default: .white.opacity(0.55)
+        default: .white.opacity(0.48)
         }
-        HStack(spacing: 3) {
+        HStack(spacing: 4) {
             Image(systemName: urgency == .overdue ? "exclamationmark.circle.fill" : "calendar")
-                .font(.system(size: 9, weight: .semibold))
-            Text(label).font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                .font(.system(size: 9.5, weight: .semibold))
+            Text(label)
+                .font(.system(size: 10.5, weight: urgency == .overdue || urgency == .today ? .semibold : .medium).monospacedDigit())
         }
         .foregroundStyle(tint)
-        .padding(.horizontal, 6)
-        .frame(height: 17)
-        .background(tint.opacity(urgency == .overdue || urgency == .today ? 0.14 : 0.08), in: Capsule())
         .fixedSize()
     }
 }
@@ -1095,12 +1129,13 @@ struct NoteReorderDrop: DropDelegate {
     let target: UUID
     let store: DroppyStore
     @Binding var dragging: UUID?
+    var reduceMotion = false
 
     func validateDrop(info: DropInfo) -> Bool { dragging != nil }
 
     func dropEntered(info: DropInfo) {
         guard let dragging, dragging != target else { return }
-        withAnimation(.snappy(duration: 0.18)) { _ = store.moveNote(dragging, to: target) }
+        withAnimation(ListMotion.animation(.snappy(duration: 0.18), reduceMotion: reduceMotion)) { _ = store.moveNote(dragging, to: target) }
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }

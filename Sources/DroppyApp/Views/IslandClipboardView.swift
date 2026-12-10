@@ -117,9 +117,11 @@ struct IslandClipboardView: View {
     @AppStorage("settings.clipboard.showSource", store: .droppy) private var showSource = true
     @AppStorage("settings.clipboard.tags", store: .droppy) private var showTags = true
     @AppStorage("settings.clipboard.autoFocus", store: .droppy) private var autoFocus = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let tint = Color(hex: 0x06B6D4)
     private static let inverseInk = Color(nsColor: .windowBackgroundColor)
+    private static let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
 
     init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil, saveToNotes: ((ClipboardItem) -> Void)? = nil, availability: ClipAvailabilityStore? = nil, sourceIcons: ClipSourceIconCache? = nil, nearbyCapability: ClipNearbyCapability? = nil, layoutOverride: String? = nil, showSourceOverride: Bool? = nil, announceFeedback: (@MainActor (String, String, String) -> Void)? = nil, pickOriginal: (@MainActor (ClipboardItem) -> URL?)? = nil) {
         _clipboard = ObservedObject(wrappedValue: clipboard)
@@ -139,7 +141,8 @@ struct IslandClipboardView: View {
     }
 
     var body: some View {
-        IslandPageTemplate(
+        let filtered = clipboard.filteredItems
+        return IslandPageTemplate(
             icon: "doc.on.clipboard.fill",
             iconTint: Self.tint,
             title: L10n.s("Clips"),
@@ -148,12 +151,7 @@ struct IslandClipboardView: View {
                 : L10n.f("%lld items \u{00B7} Kept across restarts", clipboard.items.count),
             trailingHeader: { headerControls },
             card: {
-                cardContent
-                    .id(clipboard.selectedFilter)
-                    .transition(.asymmetric(
-                        insertion: .move(edge: filterInsertion).combined(with: .opacity),
-                        removal: .move(edge: filterRemoval).combined(with: .opacity)
-                    ))
+                cardContent(filtered)
             }
         )
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted, perform: acceptDrop)
@@ -178,7 +176,7 @@ struct IslandClipboardView: View {
             availability.cancelAll()
             sourceIcons.stopObserving()
         }
-        .animation(.spring(response: SettingsKey.springResponse(forKey: "settings.clipboard.animationSpeed"), dampingFraction: 0.85), value: clipboard.filteredItems.map(\.id))
+        .animation(reduceMotion ? nil : .spring(response: SettingsKey.springResponse(forKey: "settings.clipboard.animationSpeed"), dampingFraction: 0.85), value: filtered.map(\.id))
     }
 
     // MARK: Header
@@ -228,33 +226,53 @@ struct IslandClipboardView: View {
 
     // MARK: Card
 
-    private var cardContent: some View {
-        let filtered = clipboard.filteredItems
-        return VStack(spacing: 8) {
+    private func cardContent(_ filtered: [ClipboardItem]) -> some View {
+        VStack(spacing: 8) {
             searchField
             if showFilters { filterPills }
-            if clipboard.items.isEmpty {
-                emptyState
-            } else if filtered.isEmpty {
-                EmptyState(icon: "magnifyingglass", title: L10n.s("No matching clips"), subtitle: L10n.s("Try another search or filter"))
-            } else if (layoutOverride ?? layout) == "New clipboard" {
-                ScrollView(.vertical, showsIndicators: false) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-                        ForEach(filtered) { clipCard($0) }
-                    }
-                    .padding(2)
-                }
-            } else {
-                ScrollView(.vertical, showsIndicators: true) {
-                    LazyVStack(spacing: 4) {
-                        ForEach(filtered) { item in
-                            clipRow(item)
-                        }
-                    }
-                }
-            }
+            results(filtered)
+                .id(clipboard.selectedFilter)
+                .transition(filterTransition)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// A filter switch slides the results in; Reduce Motion fades them instead.
+    private var filterTransition: AnyTransition {
+        reduceMotion
+            ? .opacity
+            : .asymmetric(
+                insertion: .move(edge: filterInsertion).combined(with: .opacity),
+                removal: .move(edge: filterRemoval).combined(with: .opacity)
+            )
+    }
+
+    @ViewBuilder
+    private func results(_ filtered: [ClipboardItem]) -> some View {
+        if clipboard.items.isEmpty {
+            emptyState
+        } else if filtered.isEmpty {
+            EmptyState(icon: "magnifyingglass", title: L10n.s("No matching clips"), subtitle: L10n.s("Try another search or filter"))
+        } else if (layoutOverride ?? layout) == "New clipboard" {
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVGrid(columns: Self.gridColumns, spacing: 8) {
+                    ForEach(filtered) { clipCard($0) }
+                }
+                .padding(2)
+                .padding(.bottom, 20)
+            }
+            .bottomScrollFade(18)
+        } else {
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVStack(spacing: 4) {
+                    ForEach(filtered) { item in
+                        clipRow(item)
+                    }
+                }
+                .padding(.bottom, 16)
+            }
+            .bottomScrollFade(18)
+        }
     }
 
     private var searchField: some View {
@@ -267,15 +285,12 @@ struct IslandClipboardView: View {
                 .font(DroppyUI.font(9.5))
                 .foregroundStyle(Color.primary)
                 .focused($searchFocused)
+                .accessibilityLabel(L10n.s("Search clips"))
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .background(Color.primary.opacity(searchFocused ? 0.08 : 0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Self.tint.opacity(searchFocused ? 0.5 : 0), lineWidth: 1)
-        }
-        .animation(.easeOut(duration: 0.15), value: searchFocused)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5.5)
+        .notchSurface(tint: searchFocused ? Self.tint : nil, highlighted: searchFocused, corner: 9)
+        .animation(.easeOut(duration: 0.14), value: searchFocused)
     }
 
     private var filterPills: some View {
@@ -287,7 +302,7 @@ struct IslandClipboardView: View {
                     let newIndex = ClipboardItemType.allCases.firstIndex(of: type) ?? 0
                     filterInsertion = newIndex >= oldIndex ? .trailing : .leading
                     filterRemoval = newIndex >= oldIndex ? .leading : .trailing
-                    withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.8)) {
                         clipboard.selectedFilter = type
                     }
                 } label: {
@@ -384,16 +399,20 @@ struct IslandClipboardView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             .frame(height: 108)
-            .background(swatch.map { Color(nsColor: $0) } ?? Color.primary.opacity(0.07), in: shape)
+            .background(swatch.map { Color(nsColor: $0) } ?? Color(hex: "#0F1116"), in: shape)
             .overlay(alignment: .bottom) {
                 cardFooter(item, kind: kind, missing: missing, copied: copied, pixelSize: art.pixelSize, swatch: swatch)
             }
             .overlay { groupDragOverlay(item, availability: status) }
             .overlay(alignment: .top) { cardHeader(item, kind: kind, onArt: onArt, availability: status) }
             .overlay {
-                shape.strokeBorder(copied ? Color.primary.opacity(0.9) : Color.primary.opacity(item.isPinned ? 0.34 : 0.1), lineWidth: copied ? 2 : 1)
+                shape.strokeBorder(
+                    copied ? Self.tint.opacity(0.9) : Color.white.opacity(item.isPinned ? 0.24 : 0.08),
+                    lineWidth: copied ? 1.5 : 0.75
+                )
             }
             .clipShape(shape)
+            .modifier(HoverSheen(radius: 12, amount: 0.04))
             .background { shareAnchor(item) }
             .contentShape(shape)
             .onTapGesture { copy(item) }
@@ -401,8 +420,7 @@ struct IslandClipboardView: View {
             .contextMenu { clipMenu(item, availability: status) }
             .help(item.text)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(IslandAccessibility.clip(kind: kind.label, ago: ClipKind.ago(item.date),
-                                                        pinned: item.isPinned, starred: item.isStarred))
+            .accessibilityLabel(cardAccessibilityLabel(item, kind: kind, status: status, copied: copied))
             .accessibilityHint(L10n.s("Copies this clip to the clipboard"))
             .accessibilityAction(named: L10n.s("Copy clip")) { copy(item) }
         }
@@ -413,22 +431,23 @@ struct IslandClipboardView: View {
 
     private func cardHeader(_ item: ClipboardItem, kind: ClipKind, onArt: Bool, availability status: ClipFileAvailability) -> some View {
         let ink: Color = onArt ? .black : Color.primary
-        let fill: Color = onArt ? .white.opacity(0.92) : Color.primary.opacity(0.1)
+        let fill: Color = onArt ? .white.opacity(0.92) : .clear
         return HStack(spacing: 3) {
             if showTitles || (showTags && item.tag != nil) {
                 HStack(spacing: 3) {
                     if (showSourceOverride ?? showSource), let icon = sourceIcon(item) {
                         Image(nsImage: icon).resizable().frame(width: 11, height: 11)
+                            .accessibilityHidden(true)
                     }
                     Text(showTags ? (item.tag ?? kind.label) : kind.label)
                         .font(.system(size: 8.5, weight: .semibold))
-                        .foregroundStyle(ink)
+                        .foregroundStyle(ink.opacity(onArt ? 1 : 0.85))
                     Text(L10n.f("\u{00B7} %@", ClipKind.ago(item.date)))
                         .font(.system(size: 8.5))
-                        .foregroundStyle(ink.opacity(0.55))
+                        .foregroundStyle(ink.opacity(onArt ? 0.58 : 0.45))
                 }
                 .lineLimit(1)
-                .padding(.horizontal, 5)
+                .padding(.horizontal, onArt ? 5 : 2)
                 .frame(height: 17)
                 .background(fill, in: Capsule())
             }
@@ -438,22 +457,37 @@ struct IslandClipboardView: View {
                     .accessibilityHidden(true)
             }
             if item.isPinned {
-                Image(systemName: "pin.fill").font(.system(size: 7.5)).foregroundStyle(onArt ? .black.opacity(0.7) : Color.primary)
+                Image(systemName: "pin.fill").font(.system(size: 7.5)).foregroundStyle(onArt ? .black.opacity(0.7) : Color.primary.opacity(0.75))
                     .accessibilityHidden(true)
             }
             Menu { clipMenu(item, availability: status) } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(ink.opacity(0.8))
-                    .frame(width: 20, height: 17)
+                    .foregroundStyle(ink.opacity(onArt ? 0.8 : 0.55))
+                    .frame(width: 18, height: 17)
                     .background(fill, in: Capsule())
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .accessibilityLabel(L10n.s("More options for this clip"))
+            .accessibilityLabel(L10n.f("More options for %@", ClipIntakePresentation.title(for: item)))
+            .help(L10n.s("More options for this clip"))
         }
-        .padding(5)
+        .padding(.horizontal, 6)
+        .padding(.top, 5)
+    }
+
+    /// A file card is announced by its file name and state, not just its kind;
+    /// other cards keep the kind, age and pin/star facts.
+    private func cardAccessibilityLabel(_ item: ClipboardItem, kind: ClipKind,
+                                        status: ClipFileAvailability, copied: Bool) -> String {
+        if item.type == .files || item.type == .images {
+            return ClipIntakePresentation.accessibilityLabel(for: item, availability: status, copied: copied)
+        }
+        var label = IslandAccessibility.clip(kind: kind.label, ago: ClipKind.ago(item.date),
+                                             pinned: item.isPinned, starred: item.isStarred)
+        if copied { label += ", " + L10n.s("Copied") }
+        return label
     }
 
     @ViewBuilder
@@ -503,9 +537,10 @@ struct IslandClipboardView: View {
             case .link:
                 Image(systemName: "link")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(Self.tint)
                     .frame(width: 30, height: 30)
-                    .background(Color(hex: "#3B5BFF"), in: Circle())
+                    .background(Self.tint.opacity(0.16), in: Circle())
+                    .overlay { Circle().strokeBorder(Self.tint.opacity(0.28), lineWidth: 0.75) }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.top, 6)
             case .color(let hex):
@@ -518,6 +553,8 @@ struct IslandClipboardView: View {
                 Text(item.previewText)
                     .font(kind == .code ? Font.system(size: 9, design: .monospaced) : DroppyUI.font(9.5, .medium))
                     .foregroundStyle(Color.primary)
+                    .lineLimit(3)
+                    .truncationMode(.tail)
                     .padding(.horizontal, 8)
                     .padding(.top, 28)
                     .padding(.bottom, 20)
@@ -547,7 +584,12 @@ struct IslandClipboardView: View {
                     .buttonStyle(DroppyPressStyle())
                     .help(L10n.s("Locate Original…"))
                 } else {
-                    Text(L10n.s("Missing")).foregroundStyle(DroppyUI.amber)
+                    Text(L10n.s("Missing"))
+                        .foregroundStyle(DroppyUI.amber)
+                        .padding(.horizontal, 6)
+                        .frame(height: 15)
+                        .background(DroppyUI.amber.opacity(0.14), in: Capsule())
+                        .help(L10n.s("A file is missing. Check its location in Finder."))
                 }
             } else if kind == .image {
                 if let size = pixelSize {
@@ -676,6 +718,7 @@ struct IslandClipboardView: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(item.isPinned ? Self.tint : Color.secondary)
                 .frame(width: 16, height: 28)
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
@@ -684,7 +727,10 @@ struct IslandClipboardView: View {
                         .foregroundStyle(missing ? Color.secondary : Color.primary)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    if missing { TagPill(text: L10n.s("Missing"), tint: DroppyUI.amber) }
+                    if missing {
+                        TagPill(text: L10n.s("Missing"), tint: DroppyUI.amber)
+                            .help(L10n.s("A file is missing. Check its location in Finder."))
+                    }
                 }
                 if let context {
                     Text(context)
@@ -692,6 +738,7 @@ struct IslandClipboardView: View {
                         .foregroundStyle(missing ? DroppyUI.amber : Color.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
+                        .help(context)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -718,6 +765,7 @@ struct IslandClipboardView: View {
             }
             if (showSourceOverride ?? showSource), let icon = sourceIcon(item) {
                 Image(nsImage: icon).resizable().frame(width: 13, height: 13)
+                    .accessibilityHidden(true)
             }
 
             Text(copied ? L10n.s("Copied") : item.timeFormatted)
@@ -745,9 +793,16 @@ struct IslandClipboardView: View {
             .accessibilityLabel(L10n.f("More options for %@", title))
             .help(L10n.s("More options for this clip"))
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .modifier(HoverRowStyle(base: item.isPinned ? 0.07 : 0.035))
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+        .modifier(HoverRowStyle(base: item.isPinned ? 0.07 : 0.035, radius: 9))
+        .overlay {
+            if missing {
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(DroppyUI.amber.opacity(0.35), lineWidth: 0.75)
+                    .allowsHitTesting(false)
+            }
+        }
         .background { shareAnchor(item) }
         .contentShape(Rectangle())
         .onTapGesture { copy(item) }

@@ -61,6 +61,7 @@ enum CLIProxyKeychain {
 
 enum CLIProxySettings {
     static let baseURLKey = "settings.cliproxy.baseURL"
+    static let cachedSnapshotKey = "settings.cliproxy.cachedSnapshot.v1"
     static let defaultBaseURL = "http://127.0.0.1:8317"
 
     static func normalizedBaseURL(_ raw: String) -> URL? {
@@ -83,7 +84,7 @@ enum CLIProxySettings {
     }
 }
 
-struct CLIProxyLimitWindow: Identifiable, Equatable, Sendable {
+struct CLIProxyLimitWindow: Identifiable, Equatable, Sendable, Codable {
     let id: String
     let label: String
     /// Remaining share from 0.0 (exhausted) to 1.0 (full).
@@ -126,14 +127,14 @@ struct CLIProxyLimitWindow: Identifiable, Equatable, Sendable {
     }
 }
 
-enum CLIProxyAccountStatus: Equatable, Sendable {
+enum CLIProxyAccountStatus: Equatable, Sendable, Codable {
     case active
     case coolingDown(String?)
     case disabled
     case unavailable(String?)
 }
 
-struct CLIProxyAccountLimit: Identifiable, Equatable, Sendable {
+struct CLIProxyAccountLimit: Identifiable, Equatable, Sendable, Codable {
     let id: String
     let authIndex: String?
     let rawName: String
@@ -145,18 +146,42 @@ struct CLIProxyAccountLimit: Identifiable, Equatable, Sendable {
     let quotaError: String?
 }
 
-struct CLIProxySnapshot: Equatable, Sendable {
+struct CLIProxySnapshot: Equatable, Sendable, Codable {
     let fetchedAt: Date
     let baseURL: String
     let accounts: [CLIProxyAccountLimit]
     let proxyRequests: Int?
     let proxyTokens: Int?
+
+    /// Single-pass lowest remaining percentage across all account windows (zero allocations).
+    var lowestRemainingPercent: Int? {
+        var lowest: Int?
+        for account in accounts {
+            for win in account.windows {
+                let pct = win.remainingPercent
+                if let current = lowest {
+                    if pct < current { lowest = pct }
+                } else {
+                    lowest = pct
+                }
+            }
+        }
+        return lowest
+    }
+
+    var hasLowQuota: Bool {
+        if let lowest = lowestRemainingPercent { return lowest <= 15 }
+        return false
+    }
 }
 
 enum CLIProxyError: LocalizedError, Equatable, Sendable {
     case invalidURL
     case missingKey
     case unauthorized
+    /// HTTP 429. `retryAfter` is the parsed `Retry-After` delay in seconds,
+    /// when the server sent one. The store never retries on its own.
+    case rateLimited(retryAfter: TimeInterval?)
     case unreachable(String)
     case unexpectedResponse
 
@@ -168,11 +193,34 @@ enum CLIProxyError: LocalizedError, Equatable, Sendable {
             return L10n.s("Enter your CLIProxyAPI management key to connect.")
         case .unauthorized:
             return L10n.s("CLIProxyAPI rejected the management key (HTTP 401/403).")
+        case .rateLimited(let retryAfter):
+            guard let retryAfter else {
+                return L10n.s("CLIProxyAPI is rate-limiting quota checks (HTTP 429). Try again later.")
+            }
+            return L10n.f(
+                "CLIProxyAPI is rate-limiting quota checks (HTTP 429). Try again in %@.",
+                Self.retryAfterLabel(retryAfter)
+            )
         case .unreachable(let detail):
             return L10n.f("Couldn’t reach CLIProxyAPI (%@).", detail)
         case .unexpectedResponse:
             return L10n.s("CLIProxyAPI returned an unexpected response.")
         }
+    }
+
+    /// Compact, locale-neutral duration for `Retry-After` ("45s", "3m", "1h 5m").
+    static func retryAfterLabel(_ seconds: TimeInterval) -> String {
+        let total = Int(max(0, seconds).rounded(.up))
+        if total < 60 { return "\(total)s" }
+        let minutes = total / 60
+        if minutes < 60 { return "\(minutes)m" }
+        let hours = minutes / 60
+        let remainder = minutes % 60
+        if hours < 24 {
+            return remainder > 0 ? "\(hours)h \(remainder)m" : "\(hours)h"
+        }
+        let days = hours / 24
+        return "\(days)d"
     }
 }
 
@@ -190,8 +238,18 @@ actor CLIProxyClient {
             self.transport = transport
         } else {
             let config = URLSessionConfiguration.ephemeral
-            config.timeoutIntervalForRequest = 8
-            config.timeoutIntervalForResource = 12
+            // Upstream OAuth token refreshes + quota API calls through CLIProxyAPI
+            // can take 6–12s on cold tokens; keep high concurrency with generous
+            // upstream timeouts while streaming each account as soon as it lands.
+            config.timeoutIntervalForRequest = 15
+            config.timeoutIntervalForResource = 25
+            config.httpMaximumConnectionsPerHost = 24
+            config.waitsForConnectivity = false
+            config.requestCachePolicy = .reloadIgnoringLocalCacheData
+            config.urlCache = nil
+            config.httpCookieAcceptPolicy = .never
+            config.httpShouldSetCookies = false
+            config.httpShouldUsePipelining = true
             let session = URLSession(configuration: config)
             self.transport = { request in
                 try await session.data(for: request)
@@ -199,7 +257,12 @@ actor CLIProxyClient {
         }
     }
 
-    func fetch(baseURL rawBaseURL: String, managementKey rawKey: String, now: Date = Date()) async throws -> CLIProxySnapshot {
+    func fetch(
+        baseURL rawBaseURL: String,
+        managementKey rawKey: String,
+        now: Date = Date(),
+        onUpdate: (@Sendable (CLIProxySnapshot, Set<String>) async -> Void)? = nil
+    ) async throws -> CLIProxySnapshot {
         guard let base = CLIProxySettings.normalizedBaseURL(rawBaseURL) else {
             throw CLIProxyError.invalidURL
         }
@@ -208,58 +271,103 @@ actor CLIProxyClient {
             throw CLIProxyError.missingKey
         }
 
-        let authData = try await requestJSON(
+        // Fire all three bootstrap requests in parallel; optional localhost probes
+        // use a tight 1.5s cap so they can never stall account enrichment.
+        async let authTask = requestJSON(
             base: base,
             path: "/v0/management/auth-files",
             method: "GET",
             body: nil,
-            key: key
+            key: key,
+            timeoutOverride: 8
         )
-        let parsedAuth = Self.parseAuthFiles(from: authData, now: now)
-
         async let supportedTask = try? requestJSON(
             base: base,
             path: "/v0/management/quota/providers",
             method: "GET",
             body: nil,
-            key: key
+            key: key,
+            timeoutOverride: 1.5
         )
         async let usageTask = try? requestJSON(
             base: base,
             path: "/v0/management/usage-queue",
             method: "GET",
             body: nil,
-            key: key
+            key: key,
+            timeoutOverride: 1.5
         )
 
+        let authData = try await authTask
+        let parsedAuth = Self.parseAuthFiles(from: authData, now: now).sorted { lhs, rhs in
+            Self.canonicalOrder(lhs.account, rhs.account)
+        }
         let supportedProviders = Self.parseSupportedProviders(from: await supportedTask)
-        let (proxyRequests, proxyTokens) = Self.parseUsageSummary(from: await usageTask)
 
         var enriched = parsedAuth.map(\.account)
-        await withTaskGroup(of: (Int, CLIProxyAccountLimit).self) { group in
-            for (index, item) in parsedAuth.enumerated() {
-                group.addTask {
-                    let updated = await self.enrichAccount(
-                        item,
-                        base: base,
-                        key: key,
-                        supportedProviders: supportedProviders,
-                        now: now
-                    )
-                    return (index, updated)
-                }
+        let enrichableIndices = parsedAuth.enumerated().compactMap { index, item -> Int? in
+            Self.needsRemoteQuotaFetch(item, supportedProviders: supportedProviders) ? index : nil
+        }
+        var pendingIDs = Set(enrichableIndices.map { enriched[$0].id })
+
+        if let onUpdate {
+            let initial = CLIProxySnapshot(
+                fetchedAt: now,
+                baseURL: base.absoluteString,
+                accounts: enriched,
+                proxyRequests: nil,
+                proxyTokens: nil
+            )
+            await onUpdate(initial, pendingIDs)
+        }
+
+        if !enrichableIndices.isEmpty {
+            // Bound the sweep: one click must never open an upstream call for
+            // every account at once. Three at a time, refilled as each lands,
+            // so `onUpdate` still streams results in completion order while
+            // the final array keeps the canonical account order.
+            let work = enrichableIndices.map { ($0, parsedAuth[$0]) }
+            let enrich: @Sendable (Int, ParsedAuthAccount) async -> (Int, CLIProxyAccountLimit) = { index, item in
+                let updated = await self.enrichAccount(
+                    item,
+                    base: base,
+                    key: key,
+                    supportedProviders: supportedProviders,
+                    now: now
+                )
+                return (index, updated)
             }
-            for await (index, updated) in group {
-                enriched[index] = updated
+            await withTaskGroup(of: (Int, CLIProxyAccountLimit).self) { group in
+                var next = 0
+                let initialCount = min(Self.maxConcurrentQuotaEnrichment, work.count)
+                while next < initialCount {
+                    let (index, item) = work[next]
+                    next += 1
+                    group.addTask { await enrich(index, item) }
+                }
+                for await (index, updated) in group {
+                    enriched[index] = updated
+                    pendingIDs.remove(updated.id)
+                    if let onUpdate {
+                        let partial = CLIProxySnapshot(
+                            fetchedAt: now,
+                            baseURL: base.absoluteString,
+                            accounts: enriched,
+                            proxyRequests: nil,
+                            proxyTokens: nil
+                        )
+                        await onUpdate(partial, pendingIDs)
+                    }
+                    if next < work.count {
+                        let (nextIndex, nextItem) = work[next]
+                        next += 1
+                        group.addTask { await enrich(nextIndex, nextItem) }
+                    }
+                }
             }
         }
 
-        enriched.sort { lhs, rhs in
-            if lhs.provider != rhs.provider {
-                return lhs.provider.localizedCaseInsensitiveCompare(rhs.provider) == .orderedAscending
-            }
-            return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
-        }
+        let (proxyRequests, proxyTokens) = Self.parseUsageSummary(from: await usageTask)
 
         return CLIProxySnapshot(
             fetchedAt: now,
@@ -268,6 +376,92 @@ actor CLIProxyClient {
             proxyRequests: proxyRequests,
             proxyTokens: proxyTokens
         )
+    }
+
+    private static func canonicalOrder(_ lhs: CLIProxyAccountLimit, _ rhs: CLIProxyAccountLimit) -> Bool {
+        if lhs.provider != rhs.provider {
+            return lhs.provider.localizedCaseInsensitiveCompare(rhs.provider) == .orderedAscending
+        }
+        return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
+    }
+
+    /// Upper bound on simultaneous per-account quota enrichment requests.
+    static let maxConcurrentQuotaEnrichment = 3
+
+    private static func hasUpstreamFallback(rawProvider: String) -> Bool {
+        rawProvider.contains("claude")
+            || rawProvider.contains("anthropic")
+            || rawProvider.contains("codex")
+            || rawProvider.contains("openai")
+            || rawProvider.contains("antigravity")
+    }
+
+    private static func needsRemoteQuotaFetch(
+        _ parsed: ParsedAuthAccount,
+        supportedProviders: Set<String>
+    ) -> Bool {
+        // Only skip explicitly disabled accounts; transiently unavailable or
+        // cooling-down accounts can still report valid upstream quota windows.
+        if parsed.account.status == .disabled { return false }
+        guard parsed.account.authIndex != nil else { return false }
+        let normalizedProvider = parsed.rawProvider.lowercased()
+        return parsed.supportsQuota
+            || supportedProviders.contains(normalizedProvider)
+            || hasUpstreamFallback(rawProvider: normalizedProvider)
+    }
+
+    /// Decides whether the `/v0/management/api-call` upstream fallback may run
+    /// for an account after the built-in quota endpoint was tried.
+    ///
+    /// - No built-in attempt (provider not supported there): keep the old
+    ///   fallback.
+    /// - Built-in attempt produced windows: no second call.
+    /// - Built-in attempt produced no windows and an explicit throttling error
+    ///   (rate limit, cooldown, quota exhausted): do not immediately repeat the
+    ///   same account against `/api-call`; the sweep moves on instead.
+    /// - Built-in attempt produced no windows and no explicit error (404,
+    ///   empty payload, transport failure): keep the old fallback.
+    static func shouldFetchUpstreamFallback(
+        builtInAttempted: Bool,
+        builtInWindows: [CLIProxyLimitWindow],
+        builtInErrorMessage: String?
+    ) -> Bool {
+        guard builtInAttempted else { return true }
+        guard builtInWindows.isEmpty else { return false }
+        return !isThrottlingQuotaError(builtInErrorMessage)
+    }
+
+    /// True when the message explicitly reports throttling rather than a
+    /// missing/unsupported quota source. "Quota not supported" must still be
+    /// allowed to use the upstream fallback.
+    static func isThrottlingQuotaError(_ message: String?) -> Bool {
+        guard let raw = message else { return false }
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !text.isEmpty else { return false }
+        let markers = [
+            "rate limit", "rate_limit", "ratelimit",
+            "too many requests", "429",
+            "cooldown", "cool down", "cooling down",
+            "quota exceeded", "quota_exceeded",
+            "quota exhausted", "quota_exhausted",
+            "quota limit", "quota_limit",
+            "insufficient quota", "insufficient_quota",
+            "usage limit", "usage_limit",
+            "limit reached", "limit_reached",
+            "resource exhausted", "resource_exhausted",
+            "overloaded", "try again later", "retry after",
+        ]
+        if markers.contains(where: { text.contains($0) }) { return true }
+        // A bare "quota" error still means the quota source is unhappy; don't
+        // duplicate the same account upstream. Explicitly "not supported"
+        // responses are the exception and keep the fallback.
+        if text.contains("quota"),
+           !text.contains("not supported"),
+           !text.contains("unsupported"),
+           !text.contains("not available") {
+            return true
+        }
+        return false
     }
 
     private func enrichAccount(
@@ -280,6 +474,7 @@ actor CLIProxyClient {
         var windows = parsed.account.windows
         var plan = parsed.account.plan
         var quotaError = parsed.account.quotaError
+        var builtInQuotaError: String?
 
         let authIndex = parsed.account.authIndex
         let normalizedProvider = parsed.rawProvider.lowercased()
@@ -292,13 +487,14 @@ actor CLIProxyClient {
             if !parsed.account.rawName.isEmpty {
                 payload["name"] = parsed.account.rawName
             }
-            if let quotaData = try? await requestJSON(
-                base: base,
-                path: "/v0/management/quota/fetch",
-                method: "POST",
-                body: payload,
-                key: key
-            ) {
+            do {
+                let quotaData = try await requestJSON(
+                    base: base,
+                    path: "/v0/management/quota/fetch",
+                    method: "POST",
+                    body: payload,
+                    key: key
+                )
                 let fetched = Self.parseQuotaFetchResponse(data: quotaData, now: now)
                 if !fetched.windows.isEmpty {
                     windows = fetched.windows
@@ -309,13 +505,30 @@ actor CLIProxyClient {
                 }
                 if windows.isEmpty, let msg = fetched.errorMessage {
                     quotaError = msg
+                    builtInQuotaError = msg
                 }
+            } catch let error as CLIProxyError {
+                // A 429 on this account is recorded as its quota error and the
+                // fallback is skipped; the sweep never retries automatically.
+                if case .rateLimited = error {
+                    let message = error.localizedDescription
+                    builtInQuotaError = message
+                    if windows.isEmpty { quotaError = message }
+                }
+            } catch {
+                // Transport or decoding failures keep the historical fallback.
             }
         }
 
+        let fallbackAllowed = Self.shouldFetchUpstreamFallback(
+            builtInAttempted: canFetchBuiltInQuota,
+            builtInWindows: windows,
+            builtInErrorMessage: builtInQuotaError
+        )
+
         if parsed.account.status != .disabled,
            let authIndex,
-           !canFetchBuiltInQuota || windows.isEmpty,
+           fallbackAllowed,
            let fallback = await fetchUpstreamFallback(
                rawProvider: normalizedProvider,
                authIndex: authIndex,
@@ -368,14 +581,19 @@ actor CLIProxyClient {
                     "Accept": "application/json",
                 ],
             ]
-            guard let data = try? await requestJSON(
-                base: base,
-                path: "/v0/management/api-call",
-                method: "POST",
-                body: body,
-                key: key
-            ) else { return nil }
-            return Self.parseAnthropicOAuthUsage(envelopeData: data, now: now)
+            do {
+                let data = try await requestJSON(
+                    base: base,
+                    path: "/v0/management/api-call",
+                    method: "POST",
+                    body: body,
+                    key: key
+                )
+                return Self.parseAnthropicOAuthUsage(envelopeData: data, now: now)
+                    ?? Self.extractAPICallErrorDetails(from: data)
+            } catch {
+                return ParsedQuotaDetails(windows: [], plan: nil, errorMessage: error.localizedDescription)
+            }
         }
 
         if rawProvider.contains("codex") || rawProvider.contains("openai") {
@@ -392,14 +610,19 @@ actor CLIProxyClient {
                 "url": "https://chatgpt.com/backend-api/wham/usage",
                 "header": headers,
             ]
-            guard let data = try? await requestJSON(
-                base: base,
-                path: "/v0/management/api-call",
-                method: "POST",
-                body: body,
-                key: key
-            ) else { return nil }
-            return Self.parseCodexWhamUsage(envelopeData: data, now: now)
+            do {
+                let data = try await requestJSON(
+                    base: base,
+                    path: "/v0/management/api-call",
+                    method: "POST",
+                    body: body,
+                    key: key
+                )
+                return Self.parseCodexWhamUsage(envelopeData: data, now: now)
+                    ?? Self.extractAPICallErrorDetails(from: data)
+            } catch {
+                return ParsedQuotaDetails(windows: [], plan: nil, errorMessage: error.localizedDescription)
+            }
         }
 
         if rawProvider.contains("antigravity") {
@@ -414,14 +637,19 @@ actor CLIProxyClient {
                 ],
                 "data": "{}",
             ]
-            guard let data = try? await requestJSON(
-                base: base,
-                path: "/v0/management/api-call",
-                method: "POST",
-                body: body,
-                key: key
-            ) else { return nil }
-            return Self.parseAntigravityModels(envelopeData: data, now: now)
+            do {
+                let data = try await requestJSON(
+                    base: base,
+                    path: "/v0/management/api-call",
+                    method: "POST",
+                    body: body,
+                    key: key
+                )
+                return Self.parseAntigravityModels(envelopeData: data, now: now)
+                    ?? Self.extractAPICallErrorDetails(from: data)
+            } catch {
+                return ParsedQuotaDetails(windows: [], plan: nil, errorMessage: error.localizedDescription)
+            }
         }
 
         return nil
@@ -432,12 +660,16 @@ actor CLIProxyClient {
         path: String,
         method: String,
         body: [String: Any]?,
-        key: String
+        key: String,
+        timeoutOverride: TimeInterval? = nil
     ) async throws -> Data {
         let trimmedPath = path.hasPrefix("/") ? String(path.dropFirst()) : path
         let url = base.appendingPathComponent(trimmedPath)
         var request = URLRequest(url: url)
         request.httpMethod = method
+        if let timeoutOverride {
+            request.timeoutInterval = timeoutOverride
+        }
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         request.setValue(key, forHTTPHeaderField: "X-Management-Key")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -465,11 +697,42 @@ actor CLIProxyClient {
             }
             throw CLIProxyError.unauthorized
         }
+        if http.statusCode == 429 {
+            throw CLIProxyError.rateLimited(
+                retryAfter: Self.parseRetryAfter(http.value(forHTTPHeaderField: "Retry-After"))
+            )
+        }
         guard (200..<300).contains(http.statusCode) else {
             let detail = Self.extractErrorMessage(from: data) ?? "HTTP \(http.statusCode)"
             throw CLIProxyError.unreachable(detail)
         }
         return data
+    }
+
+    /// Parses `Retry-After` as delta-seconds or an HTTP-date (IMF-fixdate,
+    /// RFC 850, or asctime). Returns nil when absent or unparseable; the caller
+    /// never retries on its own either way.
+    static func parseRetryAfter(_ raw: String?, now: Date = Date()) -> TimeInterval? {
+        guard let raw else { return nil }
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        if let seconds = Double(text), seconds.isFinite {
+            return max(0, seconds)
+        }
+        for format in [
+            "EEE, dd MMM yyyy HH:mm:ss zzz",
+            "EEEE, dd-MMM-yy HH:mm:ss zzz",
+            "EEE MMM d HH:mm:ss yyyy",
+        ] {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = TimeZone(identifier: "GMT")
+            formatter.dateFormat = format
+            if let date = formatter.date(from: text) {
+                return max(0, date.timeIntervalSince(now))
+            }
+        }
+        return nil
     }
 
     private static func extractErrorMessage(from data: Data) -> String? {
@@ -511,7 +774,7 @@ actor CLIProxyClient {
         return rows.compactMap { row in
             let rawName = stringValue(row["name"]) ?? stringValue(row["id"]) ?? ""
             let rawProvider = stringValue(row["provider"]) ?? stringValue(row["type"]) ?? "unknown"
-            let authIndex = stringValue(row["auth_index"]) ?? stringValue(row["AuthIndex"])
+            let authIndex = stringOrIntValue(row["auth_index"]) ?? stringOrIntValue(row["AuthIndex"])
             let id = authIndex ?? (!rawName.isEmpty ? rawName : UUID().uuidString)
 
             let email = stringValue(row["email"])
@@ -850,6 +1113,34 @@ actor CLIProxyClient {
         return windows
     }
 
+    private static func extractAPICallErrorDetails(from data: Data) -> ParsedQuotaDetails? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        if let err = stringValue(root["error"]) ?? stringValue(root["message"]) {
+            return ParsedQuotaDetails(windows: [], plan: nil, errorMessage: err)
+        }
+        if let statusCode = intValue(root["status_code"]), !(200..<300).contains(statusCode) {
+            var detail = "HTTP \(statusCode)"
+            if let bodyStr = root["body"] as? String,
+               let bodyData = bodyStr.data(using: .utf8),
+               let parsed = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any] {
+                if let errDict = parsed["error"] as? [String: Any],
+                   let msg = stringValue(errDict["message"]) ?? stringValue(errDict["code"]) {
+                    detail = "HTTP \(statusCode) · \(msg)"
+                } else if let msg = stringValue(parsed["error"]) ?? stringValue(parsed["message"]) {
+                    detail = "HTTP \(statusCode) · \(msg)"
+                }
+            }
+            return ParsedQuotaDetails(windows: [], plan: nil, errorMessage: detail)
+        }
+        return nil
+    }
+
+    private static func stringOrIntValue(_ raw: Any?) -> String? {
+        if let str = stringValue(raw) { return str }
+        if let num = intValue(raw) { return String(num) }
+        return nil
+    }
+
     private static func unwrapAPICallBody(_ data: Data) -> [String: Any]? {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         if let statusCode = intValue(root["status_code"]), !(200..<300).contains(statusCode) {
@@ -950,32 +1241,89 @@ final class CLIProxyStore: ObservableObject {
 
     @Published var baseURL: String {
         didSet {
-            UserDefaults.droppy.set(baseURL, forKey: CLIProxySettings.baseURLKey)
+            baseURLDefaults.set(baseURL, forKey: CLIProxySettings.baseURLKey)
         }
     }
     @Published private(set) var hasKey: Bool
     @Published private(set) var isLoading = false
+    @Published private(set) var loadingAccountIDs: Set<String> = []
+    @Published private(set) var totalFetchCount = 0
+    @Published private(set) var completedFetchCount = 0
     @Published private(set) var errorMessage: String?
     @Published private(set) var snapshot: CLIProxySnapshot?
+    /// Local cooldown set when CLIProxyAPI answers HTTP 429. Repeated manual
+    /// refreshes are a no-op until this passes; nothing resumes automatically.
+    @Published private(set) var retryAfter: Date? = nil
+
+    /// Conservative fallback when a 429 carries no usable `Retry-After`.
+    nonisolated static let defaultRateLimitCooldown: TimeInterval = 30
+
+    /// True while a local 429 cooldown blocks explicit refresh presses.
+    var isQuotaRefreshCoolingDown: Bool {
+        guard let retryAfter else { return false }
+        return clock() < retryAfter
+    }
+
+    /// Retained for API compatibility. Quotas are only fetched when the user
+    /// explicitly asks (Refresh / Connect); no path uses this window to poll.
+    nonisolated static let defaultFreshnessInterval: TimeInterval = 30
 
     private let client: CLIProxyClient
     private let keychainLoad: () -> String?
     private let keychainSave: (String) -> Bool
     private let keychainClear: () -> Void
+    private let cacheDefaults: UserDefaults?
+    private let baseURLDefaults: UserDefaults
+    private let clock: () -> Date
+    private var activeFetchTask: Task<Bool, Never>?
+    /// Bumped whenever a tracked fetch is cancelled or the store is reset.
+    /// Stale tasks compare against it before touching published state.
+    private var fetchGeneration: UInt64 = 0
+    private var lastSuccessfulFetch: Date?
 
     init(
         client: CLIProxyClient = .shared,
         keychainLoad: @escaping () -> String? = { CLIProxyKeychain.load() },
         keychainSave: @escaping (String) -> Bool = { CLIProxyKeychain.save($0) },
-        keychainClear: @escaping () -> Void = { CLIProxyKeychain.clear() }
+        keychainClear: @escaping () -> Void = { CLIProxyKeychain.clear() },
+        cacheDefaults: UserDefaults? = (AppRuntime.isIsolated || NSClassFromString("XCTestCase") != nil) ? nil : .droppy,
+        baseURLDefaults: UserDefaults = .droppy,
+        clock: @escaping () -> Date = { Date() }
     ) {
         self.client = client
         self.keychainLoad = keychainLoad
         self.keychainSave = keychainSave
         self.keychainClear = keychainClear
-        self.baseURL = UserDefaults.droppy.string(forKey: CLIProxySettings.baseURLKey)
+        self.cacheDefaults = cacheDefaults
+        self.baseURLDefaults = baseURLDefaults
+        self.clock = clock
+        self.baseURL = baseURLDefaults.string(forKey: CLIProxySettings.baseURLKey)
             ?? CLIProxySettings.defaultBaseURL
-        self.hasKey = keychainLoad() != nil
+        let hasSavedKey = keychainLoad() != nil
+        self.hasKey = hasSavedKey
+        if hasSavedKey,
+           let data = cacheDefaults?.data(forKey: CLIProxySettings.cachedSnapshotKey),
+           let cached = try? JSONDecoder().decode(CLIProxySnapshot.self, from: data) {
+            self.snapshot = cached
+        }
+    }
+
+    /// Re-checks whether a management key exists in Keychain without making
+    /// any network request.
+    func syncKeyStatus() {
+        let keyPresent = keychainLoad() != nil
+        hasKey = keyPresent
+        if !keyPresent {
+            invalidateFetch()
+            isLoading = false
+            snapshot = nil
+            errorMessage = nil
+            loadingAccountIDs = []
+            totalFetchCount = 0
+            completedFetchCount = 0
+            retryAfter = nil
+            lastSuccessfulFetch = nil
+        }
     }
 
     static func preview(snapshot: CLIProxySnapshot) -> CLIProxyStore {
@@ -983,18 +1331,61 @@ final class CLIProxyStore: ObservableObject {
             client: CLIProxyClient { _ in throw CLIProxyError.unexpectedResponse },
             keychainLoad: { "preview" },
             keychainSave: { _ in true },
-            keychainClear: {}
+            keychainClear: {},
+            cacheDefaults: nil
         )
         store.snapshot = snapshot
         store.hasKey = true
         return store
     }
 
-    func refreshIfConfigured() async {
-        hasKey = keychainLoad() != nil
-        guard let key = keychainLoad(), !key.isEmpty else {
+    /// Reconciles Keychain state and joins an in-flight fetch without starting
+    /// one. Automatic quota refreshes are deliberately disabled: the owner
+    /// asked for fetches only when Refresh or Connect is pressed.
+    func refreshIfNeeded(maxAge: TimeInterval = CLIProxyStore.defaultFreshnessInterval, now: Date = Date()) async {
+        let key = keychainLoad()
+        hasKey = key != nil
+        guard let key, !key.isEmpty else {
+            invalidateFetch()
+            isLoading = false
             snapshot = nil
             errorMessage = nil
+            loadingAccountIDs = []
+            totalFetchCount = 0
+            completedFetchCount = 0
+            retryAfter = nil
+            lastSuccessfulFetch = nil
+            return
+        }
+        _ = maxAge
+        _ = now
+        if let existing = activeFetchTask {
+            _ = await existing.value
+        }
+    }
+
+    /// The only refresh entry point that may start a request. `force: false`
+    /// keeps the old API shape but never fetches on its own.
+    func refreshIfConfigured(force: Bool = true) async {
+        if !force {
+            await refreshIfNeeded()
+            return
+        }
+        // A local 429 cooldown makes every press a no-op: no request, no state
+        // changes, and no automatic sweep when the date passes.
+        if isQuotaRefreshCoolingDown { return }
+        retryAfter = nil
+        let key = keychainLoad()
+        hasKey = key != nil
+        guard let key, !key.isEmpty else {
+            invalidateFetch()
+            isLoading = false
+            snapshot = nil
+            errorMessage = nil
+            loadingAccountIDs = []
+            totalFetchCount = 0
+            completedFetchCount = 0
+            lastSuccessfulFetch = nil
             return
         }
         await performFetch(url: baseURL, key: key, saveOnSuccess: false)
@@ -1008,33 +1399,167 @@ final class CLIProxyStore: ObservableObject {
             errorMessage = CLIProxyError.missingKey.localizedDescription
             return false
         }
+        // Connect is explicit: a new key or target bypasses the old cooldown.
+        retryAfter = nil
         return await performFetch(url: targetURL, key: trimmed, saveOnSuccess: true)
     }
 
     func disconnect() {
+        invalidateFetch()
         keychainClear()
+        cacheDefaults?.removeObject(forKey: CLIProxySettings.cachedSnapshotKey)
         hasKey = false
+        isLoading = false
+        loadingAccountIDs = []
+        totalFetchCount = 0
+        completedFetchCount = 0
         snapshot = nil
         errorMessage = nil
+        retryAfter = nil
+        lastSuccessfulFetch = nil
+    }
+
+    /// Cancels and forgets the tracked fetch. Bumping the generation is what
+    /// stops a cancelled transport, which may ignore cancellation, from
+    /// writing stale loading/error/snapshot state later.
+    private func invalidateFetch() {
+        fetchGeneration &+= 1
+        activeFetchTask?.cancel()
+        activeFetchTask = nil
     }
 
     @discardableResult
     private func performFetch(url: String, key: String, saveOnSuccess: Bool) async -> Bool {
-        isLoading = true
-        errorMessage = nil
-        defer { isLoading = false }
-
-        do {
-            let result = try await client.fetch(baseURL: url, managementKey: key)
-            if saveOnSuccess {
-                _ = keychainSave(key)
-                hasKey = true
-            }
-            snapshot = result
-            return true
-        } catch {
-            errorMessage = error.localizedDescription
-            return false
+        // Non-connect refreshes are single-flight: join whatever is running.
+        if !saveOnSuccess, let existing = activeFetchTask {
+            return await existing.value
         }
+        // Connect is user-initiated and may replace an in-flight sweep, but it
+        // leaves exactly one tracked task behind.
+        if saveOnSuccess {
+            invalidateFetch()
+        }
+        let generation = fetchGeneration
+
+        let previousAccountsByID: [String: CLIProxyAccountLimit] = Dictionary(
+            uniqueKeysWithValues: (snapshot?.accounts ?? []).map { ($0.id, $0) }
+        )
+
+        let task = Task<Bool, Never> { @MainActor [weak self] in
+            guard let self else { return false }
+            guard self.fetchGeneration == generation else { return false }
+            self.isLoading = true
+            self.errorMessage = nil
+            self.totalFetchCount = 0
+            self.completedFetchCount = 0
+            self.loadingAccountIDs = []
+            defer {
+                if self.fetchGeneration == generation {
+                    self.isLoading = false
+                    self.loadingAccountIDs = []
+                    self.activeFetchTask = nil
+                }
+            }
+
+            do {
+                let result = try await self.client.fetch(
+                    baseURL: url,
+                    managementKey: key,
+                    onUpdate: { partial, pendingIDs in
+                        await self.applyProgressiveUpdate(
+                            partial: partial,
+                            pendingIDs: pendingIDs,
+                            previousByID: previousAccountsByID,
+                            generation: generation
+                        )
+                    }
+                )
+                guard !Task.isCancelled, self.fetchGeneration == generation else { return false }
+                if saveOnSuccess {
+                    _ = self.keychainSave(key)
+                    self.hasKey = true
+                }
+                self.snapshot = result
+                self.loadingAccountIDs = []
+                self.completedFetchCount = self.totalFetchCount
+                self.retryAfter = nil
+                self.lastSuccessfulFetch = Date()
+                if let encoded = try? JSONEncoder().encode(result) {
+                    self.cacheDefaults?.set(encoded, forKey: CLIProxySettings.cachedSnapshotKey)
+                }
+                return true
+            } catch {
+                guard !Task.isCancelled, self.fetchGeneration == generation else { return false }
+                // Keep the last good snapshot visible; only the message changes.
+                self.errorMessage = error.localizedDescription
+                if let proxyError = error as? CLIProxyError,
+                   case .rateLimited(let serverDelay) = proxyError {
+                    let delay = serverDelay ?? Self.defaultRateLimitCooldown
+                    self.retryAfter = self.clock().addingTimeInterval(delay)
+                }
+                return false
+            }
+        }
+        activeFetchTask = task
+        return await task.value
+    }
+
+    private func applyProgressiveUpdate(
+        partial: CLIProxySnapshot,
+        pendingIDs: Set<String>,
+        previousByID: [String: CLIProxyAccountLimit],
+        generation: UInt64
+    ) {
+        guard fetchGeneration == generation, !Task.isCancelled else { return }
+        if totalFetchCount == 0 && !pendingIDs.isEmpty {
+            totalFetchCount = pendingIDs.count
+        }
+        if totalFetchCount > 0 {
+            completedFetchCount = max(0, totalFetchCount - pendingIDs.count)
+        }
+        let merged = Self.mergingPendingWindows(
+            partial: partial,
+            pendingIDs: pendingIDs,
+            previousByID: previousByID
+        )
+        snapshot = merged
+        loadingAccountIDs = pendingIDs
+    }
+
+    /// Keeps previously loaded quota bars visible for accounts still awaiting a
+    /// fresh upstream reply so clicking Refresh updates smoothly in place.
+    private static func mergingPendingWindows(
+        partial: CLIProxySnapshot,
+        pendingIDs: Set<String>,
+        previousByID: [String: CLIProxyAccountLimit]
+    ) -> CLIProxySnapshot {
+        guard !pendingIDs.isEmpty, !previousByID.isEmpty else { return partial }
+        let mergedAccounts = partial.accounts.map { account -> CLIProxyAccountLimit in
+            guard pendingIDs.contains(account.id),
+                  account.windows.isEmpty,
+                  let prior = previousByID[account.id],
+                  !prior.windows.isEmpty
+            else {
+                return account
+            }
+            return CLIProxyAccountLimit(
+                id: account.id,
+                authIndex: account.authIndex,
+                rawName: account.rawName,
+                displayName: account.displayName,
+                provider: account.provider,
+                plan: account.plan ?? prior.plan,
+                status: account.status,
+                windows: prior.windows,
+                quotaError: account.quotaError
+            )
+        }
+        return CLIProxySnapshot(
+            fetchedAt: partial.fetchedAt,
+            baseURL: partial.baseURL,
+            accounts: mergedAccounts,
+            proxyRequests: partial.proxyRequests,
+            proxyTokens: partial.proxyTokens
+        )
     }
 }

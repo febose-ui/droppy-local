@@ -48,7 +48,8 @@ final class DropRecipesWindowController: NSObject, NSWindowDelegate {
             historyStore: historyStore,
             initialTab: initialTab,
             initialExpandedBatchID: initialExpandedBatchID,
-            onOpenSettings: onOpenSettings
+            onOpenSettings: onOpenSettings,
+            onClose: { [weak self] in self?.close() }
         )
     }
 
@@ -65,11 +66,13 @@ final class DropRecipesWindowController: NSObject, NSWindowDelegate {
             created.title = L10n.s("Drop Recipes")
             created.titleVisibility = .hidden
             created.titlebarAppearsTransparent = true
+            created.titlebarSeparatorStyle = .none
             created.isMovableByWindowBackground = true
             created.appearance = NSAppearance(named: .darkAqua)
             created.backgroundColor = NSColor(srgbRed: 0.094, green: 0.094, blue: 0.094, alpha: 1)
             created.minSize = NSSize(width: 360, height: 380)
             created.level = .floating
+            created.tabbingMode = .disallowed
             created.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             created.delegate = self
             created.center()
@@ -135,6 +138,7 @@ struct DropRecipesQuickView: View {
     @ObservedObject var historyStore: DropRecipeHistoryStore
     @ObservedObject private var l10n = L10n.shared
     let onOpenSettings: () -> Void
+    let onClose: (() -> Void)?
     let initialSearchOpen: Bool
     let initialSearchQuery: String
     let initialSelectedOutputs: [DropRecipeRecentOutputSelection]
@@ -165,7 +169,8 @@ struct DropRecipesQuickView: View {
         initialBasketFeedback: BasketVerifiedOutputAdditionReport? = nil,
         initialExpandedBatchID: UUID? = nil,
         initialBasketReviewRequest: UUID? = nil,
-        onOpenSettings: @escaping () -> Void
+        onOpenSettings: @escaping () -> Void,
+        onClose: (() -> Void)? = nil
     ) {
         self.store = store
         self.session = session
@@ -179,6 +184,7 @@ struct DropRecipesQuickView: View {
         self._expandedBatchID = State(initialValue: initialExpandedBatchID)
         self._basketReviewRequest = State(initialValue: initialBasketReviewRequest)
         self.onOpenSettings = onOpenSettings
+        self.onClose = onClose
     }
 
     private var visibleRecentBatches: [DropRecipeBatchRecord] {
@@ -224,6 +230,8 @@ struct DropRecipesQuickView: View {
                     scrollProxy.scrollTo("recentTop", anchor: .top)
                 }
             }
+            Divider().opacity(0.25)
+            footerBar
         }
         .foregroundStyle(Color.primary)
         .background(Color(nsColor: .windowBackgroundColor))
@@ -336,7 +344,6 @@ struct DropRecipesQuickView: View {
                 symbol: "clock.arrow.circlepath",
                 shortcut: "2"
             )
-            Spacer(minLength: 0)
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 10)
@@ -352,10 +359,12 @@ struct DropRecipesQuickView: View {
                     .font(.system(size: 11, weight: .semibold))
                 Text(title)
                     .font(.system(size: 11.5, weight: active ? .semibold : .medium))
+                    .lineLimit(1)
             }
             .foregroundStyle(active ? Color.primary : Color.secondary)
             .padding(.horizontal, 10)
-            .padding(.vertical, 5)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity)
             .background(
                 active ? DropRecipeWorkflowUI.accent.opacity(0.18) : DropRecipeWorkflowUI.quietFill,
                 in: RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -364,77 +373,152 @@ struct DropRecipesQuickView: View {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .strokeBorder(active ? DropRecipeWorkflowUI.accent.opacity(0.45) : DropRecipeWorkflowUI.cardStroke, lineWidth: 1)
             }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .keyboardShortcut(shortcut, modifiers: .command)
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 
+    // MARK: - Footer status
+
+    private var footerBar: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(footerStatus.tint)
+                .frame(width: 6, height: 6)
+                .accessibilityHidden(true)
+            Text(footerStatus.text)
+                .font(.system(size: 10.5))
+                .foregroundStyle(Color.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .help(footerStatus.text)
+                .accessibilityLabel(footerStatus.text)
+            Spacer(minLength: 6)
+            if let onClose {
+                Button(L10n.s("Close"), action: onClose)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help(L10n.s("Close"))
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+    }
+
+    private var footerStatus: (text: String, tint: Color) {
+        switch session.menuStatus {
+        case .running(let name, let completed, let total):
+            return (L10n.f("Running %@", name) + " · " + L10n.f("Processing %lld of %lld", completed, total),
+                    DroppyUI.mint)
+        case .finished(let name, _, let failed, let cancelled):
+            let state = failed > 0 ? L10n.s("Needs review") : (cancelled ? L10n.s("Cancelled") : L10n.s("Done"))
+            return (L10n.f("Drop Recipes: %@", name) + " · " + state, failed > 0 || cancelled ? DroppyUI.amber : DroppyUI.mint)
+        case .stopped(let name, let notAttempted):
+            return (L10n.f("Drop Recipes: %@", name) + " · " + L10n.f("%lld not run", notAttempted), DroppyUI.amber)
+        case .staged(let name, let count):
+            return (L10n.f("Drop Recipes: %@", name) + " · " + L10n.f("%lld ready to save", count), DropRecipeWorkflowUI.accent)
+        case .idle(_, let selectedName, let needsDestination):
+            let name = selectedName ?? L10n.s("No recipe is selected.")
+            let detail = needsDestination ? L10n.s("Choose a destination folder") : L10n.s("Ready to save")
+            return (name + " · " + detail, needsDestination ? DroppyUI.amber : Color.secondary)
+        }
+    }
+
     // MARK: - Run Tab
 
     @ViewBuilder
     private var runContent: some View {
-        if !session.phase.isRunning { DropRecipeTransferCard(session: session) }
-        if !session.phase.isRunning { DropRecipeSavedDraftCard(session: session) }
-        switch session.phase {
-        case .running(let job):
-            VStack(alignment: .leading, spacing: 8) {
-                Text(L10n.s("Active job"))
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.secondary)
-                    .textCase(.uppercase)
+        VStack(alignment: .leading, spacing: 14) {
+            if !session.phase.isRunning {
+                DropRecipeTransferCard(session: session)
+                DropRecipeSavedDraftCard(session: session)
+            }
+            sectionHeader(L10n.s("Run recipe"), tag: runTag.text, tint: runTag.tint)
+            switch session.phase {
+            case .running(let job):
                 DropRecipeRunningCard(
                     job: job,
                     differsFromSelection: session.activeJobDiffersFromSelection,
                     persistenceError: historyStore.runError,
                     onCancel: { session.cancelRun(id: job.id) }
                 )
-            }
 
-        case .finished(let summary):
-            DropRecipeSummaryCard(
-                summary: summary,
-                compact: true,
-                onRetryFailed: session.retryFinishedAction(for: summary),
-                pendingPartCount: session.pendingPartCount,
-                isReviewingPart: session.isReviewingPart,
-                onPreviewNextPart: session.pendingPartCount > 0 ? { session.previewNextPart(after: summary.id) } : nil,
-                remainingIsSaved: session.isPendingPartSaved,
-                onSaveRemaining: session.canSaveRemainingDraft ? { Task { await session.saveRemainingDraft(after: summary.id) } } : nil,
-                isSavingRemaining: session.isChangingDraft,
-                onReceipt: { receiptRequest = DropRecipeReceiptRequest.summary(summary) },
-                onOpenRecent: { _ = DropRecipesWindowController.shared.showRecentBatch(summary.id, activate: false) },
-                onReveal: { _ = session.revealSucceededOutputs(reviewing: summary.id) },
-                onDone: { session.clearBatch(reviewing: summary.id) }
-            )
+            case .finished(let summary):
+                DropRecipeSummaryCard(
+                    summary: summary,
+                    compact: true,
+                    onRetryFailed: session.retryFinishedAction(for: summary),
+                    pendingPartCount: session.pendingPartCount,
+                    isReviewingPart: session.isReviewingPart,
+                    onPreviewNextPart: session.pendingPartCount > 0 ? { session.previewNextPart(after: summary.id) } : nil,
+                    remainingIsSaved: session.isPendingPartSaved,
+                    onSaveRemaining: session.canSaveRemainingDraft ? { Task { await session.saveRemainingDraft(after: summary.id) } } : nil,
+                    isSavingRemaining: session.isChangingDraft,
+                    onReceipt: { receiptRequest = DropRecipeReceiptRequest.summary(summary) },
+                    onOpenRecent: { _ = DropRecipesWindowController.shared.showRecentBatch(summary.id, activate: false) },
+                    onReveal: { _ = session.revealSucceededOutputs(reviewing: summary.id) },
+                    onDone: { session.clearBatch(reviewing: summary.id) }
+                )
 
-        case .idle:
-            if let warning = store.loadWarning {
-                warningBanner(warning)
-            }
-            if !session.hasPartPreview {
-                if let recipe = session.selectedRecipe {
-                    recipeSelectorCard(recipe)
-                } else {
-                    emptyGuidanceCard
+            case .idle:
+                if let warning = store.loadWarning {
+                    warningBanner(warning)
+                }
+                if !session.hasPartPreview {
+                    if let recipe = session.selectedRecipe {
+                        recipeSelectorCard(recipe)
+                    } else {
+                        emptyGuidanceCard
+                    }
+                }
+                if let batch = session.stagedBatch {
+                    DropRecipePreviewCard(batch: batch, session: session, compact: true, onOpenEditor: onOpenSettings)
+                        .id(batch.id)
+                } else if let recipe = session.selectedRecipe, !recipe.hasDestinationPath || !selectedValidationIssues.isEmpty {
+                    setupGuidanceCard(recipe: recipe, issues: selectedValidationIssues)
+                }
+                if let recipe = session.selectedRecipe, !session.hasPartPreview {
+                    DropRecipeDropZone(
+                        recipeName: recipe.name,
+                        compact: true,
+                        isTargeted: $isDropTargeted,
+                        onDrop: { session.stageDrop($0) },
+                        onChooseFiles: { session.chooseInputFiles() }
+                    )
                 }
             }
-            if let batch = session.stagedBatch {
-                DropRecipePreviewCard(batch: batch, session: session, compact: true, onOpenEditor: onOpenSettings)
-                    .id(batch.id)
-            } else if let recipe = session.selectedRecipe, !recipe.hasDestinationPath || !selectedValidationIssues.isEmpty {
-                setupGuidanceCard(recipe: recipe, issues: selectedValidationIssues)
-            }
-            if let recipe = session.selectedRecipe, !session.hasPartPreview {
-                DropRecipeDropZone(
-                    recipeName: recipe.name,
-                    compact: true,
-                    isTargeted: $isDropTargeted,
-                    onDrop: { session.stageDrop($0) },
-                    onChooseFiles: { session.chooseInputFiles() }
-                )
+        }
+    }
+
+    private var runTag: (text: String, tint: Color) {
+        switch session.phase {
+        case .running:
+            return (L10n.s("Active job"), DroppyUI.mint)
+        case .finished(let summary):
+            if summary.failedCount > 0 { return (L10n.s("Needs review"), DroppyUI.amber) }
+            if summary.wasCancelled { return (L10n.s("Cancelled"), DroppyUI.amber) }
+            return (L10n.s("Done"), DroppyUI.mint)
+        case .idle:
+            if session.stagedBatch != nil { return (L10n.s("Ready to save"), DropRecipeWorkflowUI.accent) }
+            if session.selectedRecipe == nil { return (L10n.s("Choose recipe"), Color.secondary) }
+            return (L10n.s("Idle"), Color.secondary)
+        }
+    }
+
+    private func sectionHeader(_ title: String, tag: String? = nil, tint: Color = .secondary) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(Color.primary)
+            Spacer(minLength: 6)
+            if let tag {
+                TagPill(text: tag, tint: tint)
             }
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     // MARK: - Recent Batches Tab
@@ -454,17 +538,27 @@ struct DropRecipesQuickView: View {
             selectedTab = .run
         }
 
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.s("Recent batches"))
-                    .font(.system(size: 13, weight: .semibold))
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(L10n.s("Recent batches"))
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(Color.primary)
+                    if !visibleRecentBatches.isEmpty {
+                        TagPill(text: String(visibleRecentBatches.count), tint: DropRecipeWorkflowUI.accent)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
                 Text(L10n.s("Clearing history never deletes exported files."))
                     .font(.system(size: 10.5))
                     .foregroundStyle(Color.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 if session.phase.isRunning {
                     Text(L10n.s("Clearing Recent keeps recovery for the active batch."))
                         .font(.system(size: 10.5))
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(DroppyUI.amber)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 4)
@@ -481,26 +575,49 @@ struct DropRecipesQuickView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
                 .disabled(historyStore.isEditing)
+                .help(L10n.s("Clearing history never deletes exported files."))
             }
         }
 
         if !historyStore.isLoaded {
-            ProgressView(L10n.s("Loading recent batches…"))
-                .controlSize(.small)
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text(L10n.s("Loading recent batches…"))
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Color.secondary)
+            }
+            .accessibilityElement(children: .combine)
         } else if historyStore.isEditing {
-            ProgressView(L10n.s("Updating recent batches…"))
-                .controlSize(.small)
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text(L10n.s("Updating recent batches…"))
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Color.secondary)
+            }
+            .accessibilityElement(children: .combine)
         }
 
         if historyStore.isLoaded && visibleRecentBatches.isEmpty && historyStore.loadWarning == nil {
             DropRecipeWorkflowCard {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(L10n.s("No recent batches yet"))
-                        .font(.system(size: 12.5, weight: .semibold))
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "clock.arrow.circlepath")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(DroppyUI.mint)
+                            .frame(width: 28, height: 28)
+                            .background(DroppyUI.mint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .accessibilityHidden(true)
+                        Text(L10n.s("No recent batches yet"))
+                            .font(.system(size: 12.5, weight: .semibold))
+                    }
                     Text(L10n.s("Completed, cancelled, and interrupted runs appear here and stay available after Droppy relaunches."))
                         .font(.system(size: 11))
                         .foregroundStyle(Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    Button(L10n.s("Run")) { selectedTab = .run }
+                        .buttonStyle(.borderedProminent)
+                        .tint(DroppyUI.mint)
+                        .controlSize(.small)
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -516,25 +633,32 @@ struct DropRecipesQuickView: View {
 
     private func recentBatchCard(_ batch: DropRecipeBatchRecord) -> some View {
         let isExpanded = expandedBatchID == batch.id
+        let jobMembers = DropRecipeJobReceipt.members(for: batch, in: historyStore.batches)
         return DropRecipeWorkflowCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: 8) {
                     Button {
                         expandedBatchID = isExpanded ? nil : batch.id
                     } label: {
-                        HStack(alignment: .top, spacing: 8) {
+                        HStack(alignment: .top, spacing: 9) {
                             Image(systemName: batchStatusSymbol(batch))
-                                .font(.system(size: 12))
+                                .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(batchStatusTint(batch))
-                                .padding(.top, 2)
-                            VStack(alignment: .leading, spacing: 2) {
+                                .frame(width: 28, height: 28)
+                                .background(batchStatusTint(batch).opacity(0.12),
+                                            in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 3) {
                                 HStack(spacing: 6) {
                                     Text(batch.recipe.name)
                                         .font(.system(size: 12.5, weight: .semibold))
                                         .foregroundStyle(Color.primary)
                                         .lineLimit(1)
-                                    if batch.isInterrupted {
-                                        TagPill(text: L10n.s("Interrupted"), tint: DroppyUI.amber)
+                                        .truncationMode(.middle)
+                                        .help(batch.recipe.name)
+                                    TagPill(text: batchStatusLabel(batch), tint: batchStatusTint(batch))
+                                    if let part = batchPartLabel(batch) {
+                                        TagPill(text: part, tint: DropRecipeWorkflowUI.accent)
                                     }
                                 }
                                 Text(batchCountsText(batch))
@@ -545,6 +669,12 @@ struct DropRecipesQuickView: View {
                                 Text(batch.finishedAt.formatted(date: .abbreviated, time: .shortened))
                                     .font(.system(size: 10))
                                     .foregroundStyle(Color.secondary)
+                                Text(batch.recipe.shortSummary)
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(Color.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                    .help(batch.recipe.shortSummary)
                             }
                             Spacer(minLength: 4)
                             Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
@@ -571,108 +701,91 @@ struct DropRecipesQuickView: View {
                         Image(systemName: "trash")
                             .font(.system(size: 11))
                             .foregroundStyle(Color.secondary)
+                            .frame(width: 24, height: 24)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .help(L10n.s("Remove from history"))
                     .accessibilityLabel(L10n.f("Remove %@ batch from history", batch.recipe.name))
                     .disabled(historyStore.isEditing)
                 }
+                .padding(12)
 
-                if batch.unknownReportCount > 0 || batch.mayBeLegacyTruncated {
-                    Text(batch.unknownReportCount > 0
-                         ? L10n.f("Only %lld of %lld files are recorded. Unrecorded files are not available for recovery.",
-                                  batch.reports.count, batch.inputCount ?? batch.reports.count)
-                         : L10n.f("This older record may be incomplete. History previously kept at most %lld files.",
-                                  DropRecipeHistoryStore.maxReportsPerBatch))
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(DroppyUI.amber)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                if batch.summarizedSkipCount > 0 {
-                    Text(L10n.f("Individual reports: %lld · Skips summarized: %lld", batch.reports.count, batch.summarizedSkipCount))
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(Color.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                if let count = batch.unapprovedReadyCount, count > 0 {
-                    Text(L10n.f("At approval, %lld other ready files were staged outside this part. Check Run for a saved draft.", count))
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(Color.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                if isExpanded {
-                    Divider().opacity(0.25)
-
-                    Text(batch.recipe.shortSummary)
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(Color.secondary)
-
-                    Group {
-                        if batch.reports.count > 6 {
-                            ScrollView(.vertical) {
-                                DropRecipeReportList(reports: batch.reports, liveSnapshot: liveSnapshots[batch.id])
-                            }
-                            .frame(maxHeight: 150)
-                        } else {
-                            DropRecipeReportList(reports: batch.reports, liveSnapshot: liveSnapshots[batch.id])
-                        }
-                    }
-
-                    if let skips = batch.summarizedSkips {
-                        ForEach(DropRecipeSkipReason.allCases, id: \.self) { reason in
-                            if let count = skips[reason] {
-                                Text(L10n.f("%lld skipped: %@", count, reason.message))
-                                    .font(.system(size: 10.5))
-                                    .foregroundStyle(Color.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                    }
-
-                    if batch.isInterrupted {
-                        Text(batch.unconfirmedCount > 0
-                             ? L10n.s("This batch stopped before finishing. Unconfirmed files stopped mid-file and are never run or marked saved automatically.")
-                             : L10n.s("This batch stopped before finishing. Nothing resumes automatically; preview the remaining files when ready."))
+                VStack(alignment: .leading, spacing: 4) {
+                    if batch.unknownReportCount > 0 || batch.mayBeLegacyTruncated {
+                        Text(batch.unknownReportCount > 0
+                             ? L10n.f("Only %lld of %lld files are recorded. Unrecorded files are not available for recovery.",
+                                      batch.reports.count, batch.inputCount ?? batch.reports.count)
+                             : L10n.f("This older record may be incomplete. History previously kept at most %lld files.",
+                                      DropRecipeHistoryStore.maxReportsPerBatch))
                             .font(.system(size: 10.5))
                             .foregroundStyle(DroppyUI.amber)
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
+                    if batch.summarizedSkipCount > 0 {
+                        Text(L10n.f("Individual reports: %lld · Skips summarized: %lld", batch.reports.count, batch.summarizedSkipCount))
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(Color.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    if let count = batch.unapprovedReadyCount, count > 0 {
+                        Text(L10n.f("At approval, %lld other ready files were staged outside this part. Check Run for a saved draft.", count))
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(Color.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, isExpanded ? 0 : 10)
+
+                if isExpanded {
                     Divider().opacity(0.25)
 
-                    HStack(spacing: 8) {
-                        Button(L10n.s("Receipt…")) {
-                            receiptRequest = .archive(batch, revision: historyStore.archiveRevision)
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        if let jobMembers = DropRecipeJobReceipt.members(for: batch, in: historyStore.batches) {
-                            Button(L10n.s("Job receipt…")) {
-                                receiptRequest = .job(root: jobMembers[0], members: Array(jobMembers.dropFirst()),
-                                                      revision: historyStore.archiveRevision)
+                    VStack(alignment: .leading, spacing: 8) {
+                        if batch.reports.isEmpty {
+                            Text(L10n.s("No files can be reviewed."))
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(Color.secondary)
+                        } else {
+                            Group {
+                                if batch.reports.count > 6 {
+                                    ScrollView(.vertical) {
+                                        DropRecipeReportList(reports: batch.reports, liveSnapshot: liveSnapshots[batch.id])
+                                    }
+                                    .frame(maxHeight: 150)
+                                } else {
+                                    DropRecipeReportList(reports: batch.reports, liveSnapshot: liveSnapshots[batch.id])
+                                }
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            Button(L10n.s("View job results")) {
-                                jobScopeRequest = batch.id
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .help(L10n.s("Show only the batches proven to belong to this job"))
                         }
-                        if let remainder = session.recentRemainderHandoff(for: batch, in: historyStore.batches),
-                           let record = remainder.records.first {
-                            Button(L10n.s("Review saved remainder")) {
-                                reviewRecentRemainder(record)
+
+                        if let skips = batch.summarizedSkips {
+                            ForEach(DropRecipeSkipReason.allCases, id: \.self) { reason in
+                                if let count = skips[reason] {
+                                    Text(L10n.f("%lld skipped: %@", count, reason.message))
+                                        .font(.system(size: 10.5))
+                                        .foregroundStyle(Color.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .help(L10n.s("Reviewing checks the originals and destination. Nothing runs until you confirm."))
-                            .disabled(!recentRemainderCanOpen(record))
                         }
+
+                        if batch.isInterrupted {
+                            Text(batch.unconfirmedCount > 0
+                                 ? L10n.s("This batch stopped before finishing. Unconfirmed files stopped mid-file and are never run or marked saved automatically.")
+                                 : L10n.s("This batch stopped before finishing. Nothing resumes automatically; preview the remaining files when ready."))
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(DroppyUI.amber)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .padding(12)
+
+                    Divider().opacity(0.25)
+
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 146), spacing: 8)], alignment: .leading, spacing: 8) {
                         if batch.reports.contains(where: { report in
                             guard report.outputIdentity != nil,
                                   case .succeeded = report.status else { return false }
@@ -684,6 +797,7 @@ struct DropRecipesQuickView: View {
                             .buttonStyle(.borderedProminent)
                             .tint(DroppyUI.mint)
                             .controlSize(.small)
+                            .frame(maxWidth: .infinity)
                             .keyboardShortcut("b", modifiers: .command)
                             .help(L10n.s("Opens the explicit Basket review. Nothing is copied until you confirm."))
                             .accessibilityLabel(L10n.s("Review outputs for Basket"))
@@ -696,6 +810,8 @@ struct DropRecipesQuickView: View {
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityHint(L10n.s("Opens only successfully saved output files in Finder."))
                         }
                         if batch.isInterrupted && batch.notAttemptedCount > 0 {
                             Button(L10n.s("Preview Remaining")) {
@@ -707,6 +823,7 @@ struct DropRecipesQuickView: View {
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
+                            .frame(maxWidth: .infinity)
                             .disabled(session.phase.isRunning || historyStore.isEditing || !recoveryActionsReady)
                         }
                         if batch.failedCount > 0 {
@@ -719,15 +836,68 @@ struct DropRecipesQuickView: View {
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
+                            .frame(maxWidth: .infinity)
                             .disabled(session.phase.isRunning || historyStore.isEditing || !recoveryActionsReady)
                         }
-                        Spacer(minLength: 0)
+                        Button(L10n.s("Receipt…")) {
+                            receiptRequest = .archive(batch, revision: historyStore.archiveRevision)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .frame(maxWidth: .infinity)
+                        if let jobMembers {
+                            Button(L10n.s("Job receipt…")) {
+                                receiptRequest = .job(root: jobMembers[0], members: Array(jobMembers.dropFirst()),
+                                                      revision: historyStore.archiveRevision)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .frame(maxWidth: .infinity)
+                            Button(L10n.s("View job results")) {
+                                jobScopeRequest = batch.id
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .frame(maxWidth: .infinity)
+                            .help(L10n.s("Show only the batches proven to belong to this job"))
+                        }
+                        if let remainder = session.recentRemainderHandoff(for: batch, in: historyStore.batches),
+                           let record = remainder.records.first {
+                            Button(L10n.s("Review saved remainder")) {
+                                reviewRecentRemainder(record)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .frame(maxWidth: .infinity)
+                            .help(L10n.s("Reviewing checks the originals and destination. Nothing runs until you confirm."))
+                            .disabled(!recentRemainderCanOpen(record))
+                        }
                     }
+                    .padding(12)
                 }
             }
-            .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private func batchStatusLabel(_ batch: DropRecipeBatchRecord) -> String {
+        if batch.isInterrupted { return L10n.s("Interrupted") }
+        if batch.wasCancelled { return L10n.s("Cancelled") }
+        if batch.failedCount > 0 && batch.succeededCount == 0 { return L10n.s("Failed") }
+        if batch.failedCount > 0 { return L10n.s("Needs review") }
+        return L10n.s("Completed")
+    }
+
+    private func batchPartLabel(_ batch: DropRecipeBatchRecord) -> String? {
+        guard let members = DropRecipeJobReceipt.members(for: batch, in: historyStore.batches),
+              members.count > 1 else { return nil }
+        let approved = batch.jobPartIndex ?? (batch.jobID == nil ? 1 : nil)
+        let index = approved ?? ((members.firstIndex(where: { $0.id == batch.id }) ?? 0) + 1)
+        if DropRecipeJobReceipt.coverageProven(members),
+           let total = members.dropFirst().compactMap(\.jobPartIndex).max() {
+            return L10n.f("Part %lld of %lld", index, total)
+        }
+        return L10n.f("Part %lld", index)
     }
 
     private func recentRemainderCanOpen(_ record: DropRecipeSession.JobRemainderRecord) -> Bool {
@@ -782,9 +952,13 @@ struct DropRecipesQuickView: View {
 
     private func persistenceErrorBanner(_ message: String) -> some View {
         DropRecipeWorkflowCard {
-            HStack(alignment: .top, spacing: 8) {
+            HStack(alignment: .top, spacing: 9) {
                 Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.red)
+                    .frame(width: 24, height: 24)
+                    .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .accessibilityHidden(true)
                 Text(message)
                     .font(.system(size: 11))
                     .foregroundStyle(.red)
@@ -792,6 +966,7 @@ struct DropRecipesQuickView: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -799,9 +974,13 @@ struct DropRecipesQuickView: View {
 
     private func warningBanner(_ warning: String) -> some View {
         DropRecipeWorkflowCard {
-            HStack(alignment: .top, spacing: 8) {
+            HStack(alignment: .top, spacing: 9) {
                 Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(DroppyUI.amber)
+                    .frame(width: 24, height: 24)
+                    .background(DroppyUI.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .accessibilityHidden(true)
                 Text(warning)
                     .font(.system(size: 11.5))
                     .foregroundStyle(DroppyUI.amber)
@@ -809,64 +988,115 @@ struct DropRecipesQuickView: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
         }
     }
 
     private func recipeSelectorCard(_ recipe: DropRecipe) -> some View {
         DropRecipeWorkflowCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    Text(L10n.s("Recipe"))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Color.secondary)
-                    Picker(L10n.s("Recipe"), selection: Binding(
-                        get: { store.selectedID ?? store.recipes.first?.id },
-                        set: { session.selectRecipe($0) }
-                    )) {
-                        ForEach(store.recipes) { item in
-                            Text(item.name).tag(Optional(item.id))
-                        }
-                    }
-                    .labelsHidden()
-                    .accessibilityLabel(L10n.s("Selected recipe"))
-                    Spacer(minLength: 4)
-                }
-
-                HStack(spacing: 6) {
-                    Text(recipe.shortSummary)
-                        .font(.system(size: 11))
-                        .foregroundStyle(Color.secondary)
-                        .lineLimit(1)
-                    Spacer(minLength: 4)
-                    if let dest = recipe.destinationURL {
-                        Label(dest.lastPathComponent, systemImage: "folder")
-                            .font(.system(size: 11))
+            VStack(spacing: 0) {
+                HStack(alignment: .center, spacing: 10) {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(DroppyUI.mint)
+                        .frame(width: 30, height: 30)
+                        .background(DroppyUI.mint.opacity(0.13), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(recipe.name)
+                            .font(.system(size: 13, weight: .semibold))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .help(recipe.name)
+                        Text(recipe.shortSummary)
+                            .font(.system(size: 10.5))
                             .foregroundStyle(Color.secondary)
                             .lineLimit(1)
                             .truncationMode(.middle)
-                            .help(dest.path)
-                    } else {
+                            .help(recipe.shortSummary)
+                    }
+                    Spacer(minLength: 6)
+                    Menu {
+                        ForEach(store.recipes) { item in
+                            Button {
+                                session.selectRecipe(item.id)
+                            } label: {
+                                if item.id == recipe.id {
+                                    Label(item.name, systemImage: "checkmark")
+                                } else {
+                                    Text(item.name)
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(L10n.s("Choose recipe"))
+                                .font(.system(size: 10.5, weight: .medium))
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.system(size: 8, weight: .semibold))
+                        }
+                        .foregroundStyle(Color.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(DropRecipeWorkflowUI.quietFill, in: Capsule())
+                        .contentShape(Capsule())
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .accessibilityLabel(L10n.s("Selected recipe"))
+                }
+                .padding(12)
+
+                Divider().opacity(0.25)
+
+                HStack(spacing: 7) {
+                    Image(systemName: "folder")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(recipe.destinationURL == nil ? DroppyUI.amber : Color.secondary)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(recipe.destinationURL?.lastPathComponent ?? L10n.s("No destination selected"))
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(recipe.destinationURL == nil ? DroppyUI.amber : Color.primary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        if let path = recipe.destinationURL?.deletingLastPathComponent().path, !path.isEmpty {
+                            Text(path)
+                                .font(.system(size: 9.5))
+                                .foregroundStyle(Color.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                    }
+                    Spacer(minLength: 4)
+                    if recipe.destinationURL == nil {
                         Text(L10n.s("Not selected"))
-                            .font(.system(size: 11))
+                            .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(DroppyUI.amber)
                     }
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .help(recipe.destinationURL?.path ?? L10n.s("Choose a destination before running this recipe."))
             }
-            .padding(12)
         }
     }
 
     private func setupGuidanceCard(recipe: DropRecipe, issues: [DropRecipe.ValidationIssue]) -> some View {
         DropRecipeWorkflowCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 8) {
                     Image(systemName: "folder.badge.gearshape")
-                        .font(.system(size: 13))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(DroppyUI.amber)
+                        .frame(width: 28, height: 28)
+                        .background(DroppyUI.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .accessibilityHidden(true)
                     Text(recipe.hasDestinationPath
                          ? L10n.s("Destination needs attention")
                          : L10n.s("Choose a destination folder to get started"))
                         .font(.system(size: 12.5, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 if !recipe.hasDestinationPath {
@@ -875,11 +1105,19 @@ struct DropRecipesQuickView: View {
                         .foregroundStyle(Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    ForEach(issues, id: \.self) { issue in
-                        Text(issue.message)
-                            .font(.system(size: 11))
-                            .foregroundStyle(DroppyUI.amber)
-                            .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 5) {
+                        ForEach(issues, id: \.self) { issue in
+                            HStack(alignment: .top, spacing: 6) {
+                                Image(systemName: "exclamationmark.circle.fill")
+                                    .font(.system(size: 10.5))
+                                    .foregroundStyle(DroppyUI.amber)
+                                    .padding(.top, 1)
+                                Text(issue.message)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(DroppyUI.amber)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
                     }
                 }
 
@@ -887,6 +1125,7 @@ struct DropRecipesQuickView: View {
                     .buttonStyle(.borderedProminent)
                     .tint(DroppyUI.mint)
                     .controlSize(.small)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -895,11 +1134,14 @@ struct DropRecipesQuickView: View {
 
     private var emptyGuidanceCard: some View {
         DropRecipeWorkflowCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 8) {
                     Image(systemName: "wand.and.stars")
-                        .font(.system(size: 13))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(DroppyUI.mint)
+                        .frame(width: 28, height: 28)
+                        .background(DroppyUI.mint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .accessibilityHidden(true)
                     Text(L10n.s("Create your first Drop Recipe"))
                         .font(.system(size: 12.5, weight: .semibold))
                 }
@@ -911,6 +1153,7 @@ struct DropRecipesQuickView: View {
                     .buttonStyle(.borderedProminent)
                     .tint(DroppyUI.mint)
                     .controlSize(.small)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)

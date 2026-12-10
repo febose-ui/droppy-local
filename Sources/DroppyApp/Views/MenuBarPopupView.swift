@@ -16,7 +16,7 @@ struct MenuBarPopupView: View {
     @ObservedObject var recipeStore: DropRecipeStore
     @ObservedObject var recipeSession: DropRecipeSession
     @ObservedObject private var shortcuts: ShortcutCenter
-    @ObservedObject private var stats: SystemStatsService
+    private let stats: SystemStatsService
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject var presentation: CommandCenterPresentation
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -45,7 +45,7 @@ struct MenuBarPopupView: View {
         _recipeStore = ObservedObject(wrappedValue: recipeStore ?? .shared)
         _recipeSession = ObservedObject(wrappedValue: recipeSession ?? .shared)
         _shortcuts = ObservedObject(wrappedValue: shortcuts ?? .shared)
-        _stats = ObservedObject(wrappedValue: stats ?? .shared)
+        self.stats = stats ?? .shared
         _presentation = ObservedObject(wrappedValue: presentation)
         self.onShowNotch = onShowNotch
         self.onQuit = onQuit
@@ -106,6 +106,7 @@ struct MenuBarPopupView: View {
                 Text(L10n.s("Your island"))
                     .font(DroppyUI.font(DroppyUI.TextSize.title, .semibold))
                     .tracking(-0.3)
+                    .accessibilityAddTraits(.isHeader)
                 Text(openShortcutSummary)
                     .font(DroppyUI.font(DroppyUI.TextSize.body))
                     .foregroundStyle(DroppyUI.textSecondary)
@@ -144,12 +145,19 @@ struct MenuBarPopupView: View {
         let noteText = store.pinnedNote?.text ?? L10n.s("Room for what matters")
         return Button(action: onShowNotch) {
             VStack(alignment: .leading, spacing: 13) {
-                HStack {
-                    Label(L10n.s("LIVE PREVIEW"), systemImage: "circle.fill")
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(store.accentColor)
+                        .frame(width: 5, height: 5)
+                    Text(L10n.s("LIVE PREVIEW"))
                         .font(DroppyUI.font(8, .semibold)).tracking(1)
                         .foregroundStyle(DroppyUI.textSecondary)
-                    Spacer()
-                    Text(store.finish.name).font(DroppyUI.font(9)).foregroundStyle(DroppyUI.textSecondary)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 6)
+                    Text(store.finish.name)
+                        .font(DroppyUI.font(9, .medium))
+                        .foregroundStyle(DroppyUI.text.opacity(0.72))
+                        .lineLimit(1)
                 }
                 HStack(alignment: .top, spacing: 7) {
                     Image(systemName: store.pinnedNote == nil ? "sparkles" : "pin.fill")
@@ -271,11 +279,75 @@ struct MenuBarPopupView: View {
         }
     }
 
-    /// A thin real-state strip. It no longer owns a whole card; the board is
-    /// the popup's main content.
     private var statsStrip: some View {
+        MenuBarStatsStrip(stats: stats, accentColor: store.accentColor)
+    }
+
+    private var footer: some View {
+        HStack(spacing: 8) {
+            Label(displays.count == 1 ? L10n.f("%lld display", displays.count) : L10n.f("%lld displays", displays.count), systemImage: "display")
+                .font(DroppyUI.font(DroppyUI.TextSize.body, .medium))
+                .foregroundStyle(DroppyUI.textSecondary)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            soundButton
+            utilityButton(
+                title: L10n.s("Settings…"),
+                action: onOpenSettings,
+                accessibilityLabel: L10n.s("Open settings")
+            )
+            utilityButton(
+                title: L10n.s("Quit"),
+                action: onQuit,
+                accessibilityLabel: L10n.s("Quit Droppy Local")
+            )
+        }
+        .frame(minHeight: 30)
+        .padding(.top, 8)
+        .overlay(alignment: .top) {
+            Rectangle().fill(.white.opacity(0.07)).frame(height: 0.5)
+        }
+    }
+
+    /// The app's feedback sounds, the same flag `DroppyStore.playFeedback`
+    /// reads. Kept beside Settings and Quit so the popup has one actions row.
+    private var soundButton: some View {
+        Button { store.soundEnabled.toggle() } label: {
+            Image(systemName: store.soundEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(store.soundEnabled ? DroppyUI.text.opacity(0.8) : DroppyUI.textTertiary)
+                .frame(width: 24, height: 28)
+                .contentShape(Rectangle())
+        }
+        .modifier(HoverSheen(radius: 7, amount: 0.06))
+        .accessibilityLabel(L10n.s("Sound effects"))
+        .accessibilityValue(L10n.s(store.soundEnabled ? "On" : "Off"))
+        .help(L10n.f("%@ · %@", L10n.s("Sound effects"), L10n.s(store.soundEnabled ? "On" : "Off")))
+    }
+
+    private func utilityButton(title: String, action: @escaping () -> Void, accessibilityLabel: String) -> some View {
+        Button(title, action: action)
+            .font(DroppyUI.font(DroppyUI.TextSize.body, .medium))
+            .foregroundStyle(DroppyUI.text.opacity(0.8))
+            .lineLimit(1)
+            .padding(.horizontal, 6)
+            .frame(minHeight: 28)
+            .contentShape(Rectangle())
+            .modifier(HoverSheen(radius: 7, amount: 0.06))
+            .accessibilityLabel(accessibilityLabel)
+            .help(accessibilityLabel)
+    }
+}
+
+/// Isolated stats observer so periodic CPU/RAM ticks only redraw this 1-line strip
+/// rather than the entire Command Center popup.
+private struct MenuBarStatsStrip: View {
+    @ObservedObject var stats: SystemStatsService
+    let accentColor: Color
+
+    var body: some View {
         let cpuPercent = Int((stats.cpuUsageFraction * 100).rounded())
-        return HStack(spacing: 12) {
+        HStack(spacing: 12) {
             if stats.battery.hasBattery {
                 statItem(
                     icon: stats.battery.symbolName,
@@ -285,7 +357,7 @@ struct MenuBarPopupView: View {
             }
             statItem(
                 icon: "cpu",
-                tint: store.accentColor,
+                tint: accentColor,
                 text: L10n.f("%lld%% CPU", cpuPercent)
             )
             statItem(
@@ -325,36 +397,5 @@ struct MenuBarPopupView: View {
         parts.append(L10n.f("CPU %lld%%", cpuPercent))
         parts.append(L10n.f("Memory %@", stats.memory.formatted))
         return parts.joined(separator: ", ")
-    }
-
-    private var footer: some View {
-        HStack(spacing: 10) {
-            Label(displays.count == 1 ? L10n.f("%lld display", displays.count) : L10n.f("%lld displays", displays.count), systemImage: "display")
-                .font(DroppyUI.font(DroppyUI.TextSize.body, .medium))
-                .foregroundStyle(DroppyUI.textSecondary)
-                .lineLimit(1)
-            Spacer(minLength: 8)
-            utilityButton(
-                title: L10n.s("Settings…"),
-                action: onOpenSettings,
-                accessibilityLabel: L10n.s("Open settings")
-            )
-            utilityButton(
-                title: L10n.s("Quit"),
-                action: onQuit,
-                accessibilityLabel: L10n.s("Quit Droppy Local")
-            )
-        }
-        .frame(minHeight: 30)
-    }
-
-    private func utilityButton(title: String, action: @escaping () -> Void, accessibilityLabel: String) -> some View {
-        Button(title, action: action)
-            .font(DroppyUI.font(DroppyUI.TextSize.body, .medium))
-            .foregroundStyle(DroppyUI.text.opacity(0.72))
-            .padding(.horizontal, 6)
-            .frame(minHeight: 28)
-            .contentShape(Rectangle())
-            .accessibilityLabel(accessibilityLabel)
     }
 }

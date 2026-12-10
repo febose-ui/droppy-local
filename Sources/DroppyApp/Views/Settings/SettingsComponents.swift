@@ -22,7 +22,9 @@ struct SPage<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) { content() }
-                .frame(width: SettingsMetrics.contentWidth)
+                // Cap at the 704pt column but let it shrink with the detail
+                // column instead of clipping when the sidebar is wide.
+                .frame(maxWidth: SettingsMetrics.contentWidth)
                 .padding(.top, 20)
                 .padding(.bottom, 24)
                 .frame(maxWidth: .infinity)
@@ -53,7 +55,7 @@ struct SPinnedPage<Banner: View, Content: View>: View {
                     .background(SettingsMetrics.background)
                 }
             }
-            .frame(width: SettingsMetrics.contentWidth)
+            .frame(maxWidth: SettingsMetrics.contentWidth)
             .padding(.top, 20)
             .frame(maxWidth: .infinity)
         }
@@ -70,9 +72,14 @@ struct SHero: View {
             SettingsTile(route: route, size: 64)
             Text(route.localizedTitle)
                 .font(.system(size: 24, weight: .bold))
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 13)
             HStack(spacing: 5) {
                 Text(subtitle)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let help { SInfo(help: help) }
             }
             .font(.system(size: 13))
@@ -80,6 +87,7 @@ struct SHero: View {
             .padding(.top, 5)
         }
         .frame(maxWidth: .infinity)
+        .padding(.horizontal, 24)
         .padding(.bottom, 60)
     }
 }
@@ -96,13 +104,18 @@ struct SSection<Content: View>: View {
         VStack(alignment: .leading, spacing: 11) {
             if let title {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 13, weight: .bold))
+                    Text(title)
+                        .font(.system(size: 13, weight: .bold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
                     if let subtitle {
                         Text(subtitle)
                             .font(.system(size: 13))
                             .foregroundStyle(SettingsMetrics.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, 10)
             }
             content()
@@ -118,6 +131,7 @@ struct SCard<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) { content() }
+            .frame(maxWidth: .infinity)
             .padding(.top, -1)
             .background(SettingsMetrics.card)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -170,7 +184,11 @@ struct SInfo: View {
 
 struct SRowSeparator: View {
     var body: some View {
-        Rectangle().fill(SettingsMetrics.separator).frame(height: 1).padding(.horizontal, 10)
+        Rectangle()
+            .fill(SettingsMetrics.separator)
+            .frame(height: 1)
+            .padding(.horizontal, 10)
+            .accessibilityHidden(true)
     }
 }
 
@@ -194,22 +212,34 @@ struct SRow<Trailing: View>: View {
                                 .font(.system(size: 12))
                                 .foregroundStyle(SettingsMetrics.secondary)
                                 .frame(width: 15)
+                                .accessibilityHidden(true)
                         }
                         if let tile { tile }
-                        Text(title).font(.system(size: 13))
+                        Text(title)
+                            .font(.system(size: 13))
+                            // Rows keep a fixed rhythm, so a title that cannot
+                            // fit truncates instead of wrapping under the clip.
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .help(title)
                         if let help { SInfo(help: help) }
                     }
                     if let subtitle {
                         Text(subtitle)
                             .font(.system(size: 11))
                             .foregroundStyle(SettingsMetrics.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: 8)
                 trailing()
+                    // Controls keep their intrinsic width; long titles truncate.
+                    .layoutPriority(1)
             }
             .padding(.horizontal, 10)
-            .frame(height: height ?? (subtitle == nil ? 36 : 52))
+            // Explicit heights are minimums so a wrapped subtitle grows the
+            // row instead of being clipped by it.
+            .frame(minHeight: height ?? (subtitle == nil ? 36 : 52))
         }
     }
 }
@@ -244,7 +274,12 @@ struct SToggleRow: View {
     }
 
     var body: some View {
-        SRow(title: title, subtitle: subtitle, help: help, symbol: symbol, tile: tile) { SSwitch(isOn: $isOn) }
+        SRow(title: title, subtitle: subtitle, help: help, symbol: symbol, tile: tile) {
+            // The title sits in an adjacent Text, so the switch carries the
+            // same label for VoiceOver.
+            SSwitch(isOn: $isOn)
+                .accessibilityLabel(title)
+        }
     }
 }
 
@@ -286,7 +321,12 @@ struct SMenu: View {
                     if let symbol = symbols[selection] {
                         Image(systemName: symbol).font(.system(size: 11))
                     }
-                    Text(L10n.s(selection)).font(.system(size: 13))
+                    Text(L10n.s(selection))
+                        .font(.system(size: 13))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: 220, alignment: .trailing)
+                        .help(L10n.s(selection))
                 }
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 8, weight: .bold))
@@ -362,6 +402,10 @@ struct SSetUp: View {
         } label: {
             HStack(spacing: 7) {
                 Text(label)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: 260, alignment: .trailing)
+                    .help(label)
                 if chevron {
                     Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
                 }
@@ -381,6 +425,8 @@ struct SButtonRow: View {
     var body: some View {
         SRow(title: title, help: help, height: 40) {
             SSetUp(label: button, name: title, chevron: chevron, action: action)
+                .accessibilityLabel(button)
+                .accessibilityHint(title)
         }
     }
 }
@@ -562,6 +608,8 @@ struct SSliderRow: View {
                 .labelsHidden()
                 .controlSize(.small)
                 .frame(width: trackWidth)
+                .accessibilityLabel(title)
+                .accessibilityValue(value(current))
 
                 if chip {
                     Text(value(current))
@@ -641,8 +689,17 @@ struct SLinkRow: View {
                 HStack(spacing: 12) {
                     if let iconRoute { SettingsTile(route: iconRoute, size: 28) }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(title).font(.system(size: 13, weight: iconRoute == nil ? .regular : .medium))
-                        Text(subtitle).font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                        Text(title)
+                            .font(.system(size: 13, weight: iconRoute == nil ? .regular : .medium))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .help(title)
+                        Text(subtitle)
+                            .font(.system(size: 11))
+                            .foregroundStyle(SettingsMetrics.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .help(subtitle)
                     }
                     Spacer()
                     Image(systemName: "chevron.right")
@@ -687,10 +744,15 @@ struct SThumbRow: View {
             SRowSeparator()
             HStack(alignment: .top) {
                 HStack(spacing: 7) {
-                    Text(title).font(.system(size: 13))
+                    Text(title)
+                        .font(.system(size: 13))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .help(title)
                     if let help { SInfo(help: help) }
                 }
                 .padding(.top, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Spacer()
                 HStack(spacing: 11) {
                     ForEach(Array(choices.enumerated()), id: \.element.id) { index, choice in
@@ -707,6 +769,9 @@ struct SThumbRow: View {
                                 Text(L10n.s(choice.id))
                                     .font(.system(size: 11, weight: selection == choice.id ? .semibold : .regular))
                                     .foregroundStyle(selection == choice.id ? .white : SettingsMetrics.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                                    .help(L10n.s(choice.id))
                             }
                         }
                         .buttonStyle(.plain)
@@ -731,7 +796,11 @@ struct SBlockRow<Content: View>: View {
             SRowSeparator()
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 7) {
-                    Text(title).font(.system(size: 13))
+                    Text(title)
+                        .font(.system(size: 13))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .help(title)
                     if let help { SInfo(help: help) }
                 }
                 content()
@@ -750,6 +819,9 @@ struct SToast: View {
     var body: some View {
         Text(text)
             .font(.system(size: 12, weight: .medium))
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .help(text)
             .padding(.horizontal, 14)
             .frame(height: 30)
             // Reduce Transparency: a solid chip instead of the frosted material.

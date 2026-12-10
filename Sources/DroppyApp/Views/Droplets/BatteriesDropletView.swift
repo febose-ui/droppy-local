@@ -5,47 +5,44 @@ import SwiftUI
 struct BatteriesDropletView: View {
     @ObservedObject private var service = BatteriesDroplet.shared
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.s("Batteries")).font(DroppyUI.display(15)).foregroundStyle(DroppyUI.text)
-                    Text(L10n.s("This Mac and paired accessories"))
-                        .font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
-                }
-                Spacer(minLength: 8)
-                Button { service.refresh() } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 11, weight: .semibold))
-                        .frame(width: 26, height: 26)
-                        .background(DroppyUI.card, in: Circle())
-                }
-                .buttonStyle(DroppyPressStyle())
-                .accessibilityLabel(L10n.s("Refresh battery levels"))
-                .disabled(!BatteriesDroplet.isEnabled)
-            }
+    private var headerStatus: DropletStatus? {
+        service.isRefreshing ? DropletStatus(L10n.s("Working"), tone: .active) : nil
+    }
 
-            if service.devices.isEmpty {
-                EmptyState(
-                    icon: "battery.0",
-                    title: L10n.s("No battery reported"),
-                    subtitle: L10n.s("This Mac has no internal battery, and no paired accessory reported a charge level.")
-                )
-            } else {
-                VStack(spacing: DroppyUI.Space.s) {
-                    ForEach(service.devices) { device in
-                        BatteryRow(device: device)
+    var body: some View {
+        DropletHostView(
+            title: L10n.s("Batteries"),
+            symbol: "battery.75percent",
+            subtitle: L10n.s("This Mac and paired accessories"),
+            status: headerStatus,
+            headerAction: DropletHeaderAction(
+                symbol: "arrow.clockwise",
+                label: L10n.s("Refresh battery levels"),
+                isEnabled: BatteriesDroplet.isEnabled
+            ) {
+                service.refresh()
+            }
+        ) {
+            VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
+                if service.devices.isEmpty {
+                    DropletMessage(
+                        symbol: "battery.0",
+                        title: L10n.s("No battery reported"),
+                        detail: L10n.s("This Mac has no internal battery, and no paired accessory reported a charge level.")
+                    )
+                } else {
+                    VStack(spacing: DroppyUI.Space.s) {
+                        ForEach(service.devices) { device in
+                            BatteryRow(device: device)
+                        }
                     }
                 }
-            }
 
-            Text(L10n.s("Read from the system's public power readings. Nothing is paired, renamed or charged here."))
-                .font(DroppyUI.font(10))
-                .foregroundStyle(DroppyUI.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
+                DropletFootnote(
+                    text: L10n.s("Read from the system's public power readings. Nothing is paired, renamed or charged here.")
+                )
+            }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear {
             if BatteriesDroplet.isEnabled { service.start() }
         }
@@ -56,34 +53,42 @@ private struct BatteryRow: View {
     let device: BatteryDevice
 
     var body: some View {
-        HStack(spacing: DroppyUI.Space.m) {
-            Image(systemName: device.symbolName)
-                .font(.system(size: 18))
-                .foregroundStyle(device.isCharging ? DroppyUI.mint : DroppyUI.text)
-                .frame(width: 26)
+        DropletInset(padding: 10, spacing: 5) {
+            HStack(spacing: DroppyUI.Space.m) {
+                Image(systemName: device.symbolName)
+                    .font(.system(size: 18))
+                    .foregroundStyle(device.isCharging ? DroppyUI.mint : DroppyUI.text)
+                    .frame(width: 26)
+                    .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(device.name).font(DroppyUI.font(12, .semibold)).foregroundStyle(DroppyUI.text)
-                    Spacer(minLength: 6)
-                    Text(device.levelDescription)
-                        .font(DroppyUI.font(11, .semibold))
-                        .foregroundStyle(device.isCharging ? DroppyUI.mint : DroppyUI.textSecondary)
-                }
-                GeometryReader { proxy in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(.white.opacity(0.12))
-                        Capsule()
-                            .fill(device.isCharging ? DroppyUI.mint : DroppyUI.accent)
-                            .frame(width: proxy.size.width * fraction)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(device.name)
+                            .font(DroppyUI.font(12, .semibold))
+                            .foregroundStyle(DroppyUI.text)
+                            .lineLimit(1)
+                        Spacer(minLength: 6)
+                        Text(device.levelDescription)
+                            .font(DroppyUI.number(12))
+                            .foregroundStyle(device.isCharging ? DroppyUI.mint : DroppyUI.textSecondary)
+                            .lineLimit(1)
                     }
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(.white.opacity(0.12))
+                            Capsule()
+                                .fill(device.isCharging ? DroppyUI.mint : DroppyUI.accent)
+                                .frame(width: proxy.size.width * fraction)
+                        }
+                    }
+                    .frame(height: 4)
+                    .accessibilityHidden(true)
                 }
-                .frame(height: 4)
-                .accessibilityHidden(true)
             }
         }
-        .padding(10)
-        .notchSurface()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(device.name))
+        .accessibilityValue(Text(device.levelDescription))
     }
 
     private var fraction: CGFloat {

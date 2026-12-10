@@ -88,17 +88,17 @@ final class SystemStatsService: ObservableObject {
     @Published private(set) var memory: MemorySnapshot
     @Published var isChargingHUDActive: Bool = false
 
-    /// Samples taken every `pollInterval`; the stats tab draws them as sparklines.
+    /// Samples taken every `pollInterval` while open.
     static let historyLength = 30
-    static let pollInterval: TimeInterval = 2
-    @Published public private(set) var cpuHistory: [Double] = []
-    @Published public private(set) var memoryHistory: [Double] = []
-    @Published public private(set) var networkDownloadHistory: [Double] = []
-    @Published public private(set) var networkUploadHistory: [Double] = []
-    @Published public private(set) var currentDownloadKBps: Double = 0
-    @Published public private(set) var currentUploadKBps: Double = 0
-    @Published public private(set) var diskFreeGB: Double = 0
-    @Published public private(set) var diskTotalGB: Double = 0
+    static let pollInterval: TimeInterval = 5
+    public private(set) var cpuHistory: [Double] = []
+    public private(set) var memoryHistory: [Double] = []
+    public private(set) var networkDownloadHistory: [Double] = []
+    public private(set) var networkUploadHistory: [Double] = []
+    public private(set) var currentDownloadKBps: Double = 0
+    public private(set) var currentUploadKBps: Double = 0
+    public private(set) var diskFreeGB: Double = 0
+    public private(set) var diskTotalGB: Double = 0
     /// The active connection type ("Wi-Fi", "Ethernet", "Connected"), or
     /// "Offline". The Wi-Fi network name needs Location permission, so it is not read.
     @Published public private(set) var networkName: String = "Offline"
@@ -288,9 +288,10 @@ final class SystemStatsService: ObservableObject {
         lastAppliedSequence = sample.sequence
         applyBattery(sample.battery)
         if memory != sample.memory { memory = sample.memory }
-        cpuUsageFraction = min(1.0, max(0.0, sample.cpu))
-        append(cpuUsageFraction, to: &cpuHistory)
-        append(memory.fraction, to: &memoryHistory)
+        let nextCpu = min(1.0, max(0.0, sample.cpu))
+        if cpuUsageFraction != nextCpu { cpuUsageFraction = nextCpu }
+        append(nextCpu, to: &cpuHistory)
+        append(sample.memory.fraction, to: &memoryHistory)
 
         let counters = sample.counters
         if let previous = previousNetwork {

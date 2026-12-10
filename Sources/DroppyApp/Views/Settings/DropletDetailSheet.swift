@@ -12,18 +12,28 @@ struct DropletDetailSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 SettingsTile(symbol: symbol, colors: colors, size: 40)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(detail.title).font(DroppyUI.display(15)).foregroundStyle(Color.white)
+                    Text(detail.title)
+                        .font(DroppyUI.display(15))
+                        .foregroundStyle(Color.white)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .help(detail.title)
+                        .accessibilityAddTraits(.isHeader)
                     Text(L10n.s("Droplet Store")).font(.system(size: 10, weight: .medium)).foregroundStyle(SettingsMetrics.tertiary)
                 }
-                Spacer()
+                Spacer(minLength: 8)
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
                         .foregroundStyle(SettingsMetrics.secondary)
-                        .frame(width: 24, height: 24)
+                        .frame(width: 26, height: 26)
                         .background(SettingsMetrics.chip, in: Circle())
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
+                .help(L10n.s("Close"))
                 .accessibilityLabel(L10n.s("Close"))
             }
 
@@ -37,6 +47,7 @@ struct DropletDetailSheet: View {
             ScrollView {
                 content
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, 2)
             }
             .frame(minHeight: 140, maxHeight: 340)
         }
@@ -87,37 +98,54 @@ private struct AIStatsDetail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            let numbers: [(String, String)] = [
-                (L10n.s("Agent time"), L10n.f("%lld min", Int(summary.agentMinutes.rounded()))),
-                (L10n.s("Hands on"), summary.handsOnText),
-                (L10n.s("Step-ins"), "\(summary.stepIns)"),
-                (L10n.s("Commits"), "\(summary.commits)"),
-            ]
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                ForEach(numbers, id: \.0) { label, value in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(label).font(.system(size: 10)).foregroundStyle(SettingsMetrics.tertiary)
-                        Text(value).font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.white)
+            if loaded {
+                let numbers: [(String, String)] = [
+                    (L10n.s("Agent time"), L10n.f("%lld min", Int(summary.agentMinutes.rounded()))),
+                    (L10n.s("Hands on"), summary.handsOnText),
+                    (L10n.s("Step-ins"), "\(summary.stepIns)"),
+                    (L10n.s("Commits"), "\(summary.commits)"),
+                ]
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                    ForEach(numbers, id: \.0) { label, value in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(label).font(.system(size: 10)).foregroundStyle(SettingsMetrics.tertiary)
+                            Text(value).font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.white)
+                                .monospacedDigit()
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                        .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .accessibilityElement(children: .combine)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(10)
-                    .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
-            }
-            if let leverage = summary.leverage {
-                Text(L10n.f("Leverage %.1f×  ·  %lld sessions in the last 7 days", leverage, summary.sessions))
-                    .font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                if let leverage = summary.leverage {
+                    Text(L10n.f("Leverage %.1f×  ·  %lld sessions in the last 7 days", leverage, summary.sessions))
+                        .font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(L10n.f("%lld sessions in the last 7 days · hands-on time was not measured", summary.sessions))
+                        .font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Button(L10n.s("Open all Usage…")) {
+                    NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.usage)
+                    onOpenUsage()
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Color(hex: "#5B8DF6"))
             } else {
-                Text(L10n.f("%lld sessions in the last 7 days · hands-on time was not measured", summary.sessions))
-                    .font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                // The zeros are not a reading: keep the sheet blank until the
+                // recorded activity has actually loaded.
+                VStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(L10n.s("Reading…"))
+                        .font(.system(size: 11))
+                        .foregroundStyle(SettingsMetrics.secondary)
+                }
+                .frame(maxWidth: .infinity, minHeight: 120, alignment: .center)
+                .accessibilityElement(children: .combine)
             }
-            Button(L10n.s("Open all Usage…")) {
-                NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.usage)
-                onOpenUsage()
-            }
-            .buttonStyle(.plain)
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(Color(hex: "#5B8DF6"))
         }
         .task {
             let since = Date().addingTimeInterval(-7 * 86400)
@@ -126,9 +154,6 @@ private struct AIStatsDetail: View {
             async let hostedLaps = T3LapReader.shared.laps(since: since, hidden: LapPrivacy.hiddenFolders(), recordsSteps: false)
             summary = AgentStatsSummary.from(hook: await hookedLaps ?? [], log: await loggedLaps, hosted: await hostedLaps)
             loaded = true
-        }
-        .overlay {
-            if !loaded { ProgressView().controlSize(.small) }
         }
     }
 }
@@ -147,6 +172,7 @@ private struct MarketsDetail: View {
                 if markets.quotes.isEmpty {
                     Text(markets.errorMessage ?? (markets.isFetching ? L10n.s("Loading quotes…") : L10n.s("No quotes yet.")))
                         .font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 } else {
                     ForEach(markets.quotes) { quote in
                         HStack {
@@ -162,6 +188,7 @@ private struct MarketsDetail: View {
                     }
                     if let error = markets.errorMessage {
                         Text(error).font(.system(size: 10)).foregroundStyle(SettingsMetrics.tertiary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 HStack {
@@ -169,6 +196,7 @@ private struct MarketsDetail: View {
                         .buttonStyle(.plain)
                         .foregroundStyle(Color(hex: "#5B8DF6"))
                         .disabled(markets.isFetching)
+                        .opacity(markets.isFetching ? 0.5 : 1)
                     Spacer()
                     Text(L10n.f("Cached for %llds · no key, no account", Int(MarketService.cacheSeconds)))
                         .font(.system(size: 10)).foregroundStyle(SettingsMetrics.tertiary)
@@ -219,10 +247,14 @@ struct AudioControlDetail: View {
                 ForEach(snapshot.devices) { device in
                     HStack(spacing: 8) {
                         Image(systemName: device.symbolName).frame(width: 18)
+                            .accessibilityHidden(true)
                         Text(device.name).font(.system(size: 12)).lineLimit(1)
+                            .truncationMode(.tail)
+                            .help(device.name)
                         Spacer()
                         if device.id == snapshot.current {
                             Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(hex: "#34C759"))
+                                .accessibilityLabel(L10n.s("In use"))
                         } else {
                             Button(L10n.s("Use")) {
                                 let id = device.id
@@ -234,9 +266,12 @@ struct AudioControlDetail: View {
                             }
                             .buttonStyle(.plain)
                             .foregroundStyle(Color(hex: "#5B8DF6"))
+                            .accessibilityLabel(L10n.s("Use"))
+                            .accessibilityValue(device.name)
                         }
                     }
                     .foregroundStyle(Color.white)
+                    .accessibilityElement(children: .contain)
                 }
             }
             Text(ComingLater.audioControl.detail)
@@ -293,9 +328,15 @@ private struct WindowListDetail: View {
                 ForEach(windows.prefix(12)) { window in
                     HStack(spacing: 8) {
                         Image(systemName: "app.dashed").frame(width: 18)
+                            .accessibilityHidden(true)
                         Text(window.owner).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.white)
+                            .lineLimit(1)
+                            .help(window.owner)
                         Text(window.title).font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary).lineLimit(1)
+                            .truncationMode(.tail)
+                            .help(window.title)
                     }
+                    .accessibilityElement(children: .combine)
                 }
             }
             Text(DropletDetail.dockDoor.summary)
@@ -325,6 +366,7 @@ private struct NearbyShareDetail: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(L10n.s("Select a file clip in Clips and choose Nearby share to send it with AirDrop — no account, no server."))
                 .font(.system(size: 12)).foregroundStyle(SettingsMetrics.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Button(L10n.s("Open Clips")) {
                 NotificationCenter.default.post(name: .droppyOpenPage, object: nil, userInfo: ["tab": "clipboard"])
                 onOpenClips()

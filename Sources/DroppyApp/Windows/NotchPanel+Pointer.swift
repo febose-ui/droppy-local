@@ -51,7 +51,10 @@ extension NotchPanel {
 
     /// The closed pill on this display, whatever size the window is right now.
     var compactHotZone: NSRect {
-        let geometry = NotchDetector.geometry(for: display)
+        compactHotZone(for: NotchDetector.geometry(for: display))
+    }
+
+    private func compactHotZone(for geometry: NotchGeometry) -> NSRect {
         let size = island.compactSize
         return NSRect(x: geometry.compactFrame.midX - size.width / 2, y: geometry.compactFrame.maxY - size.height,
                       width: size.width, height: size.height).insetBy(dx: -6, dy: -5)
@@ -67,17 +70,39 @@ extension NotchPanel {
         }
         guard !isHiddenByUser, !isHiddenForApp else {
             schedulePointerTimer(every: Self.idlePointerInterval)
-            NapGate.shared.hold("notch-\(displayID)", false)
+            NapGate.shared.hold(napGateKey, false)
             return
         }
-        if CGDisplayIsBuiltin(displayID) == 0 { applyHiddenAlpha() }
-        let mouseNow = NSEvent.mouseLocation
+        if !isBuiltinDisplay { applyHiddenAlpha() }
+
+        let mouse = NSEvent.mouseLocation
+        let screenFrame = display.frame
+
+        // Fast-path reject for closed panels when the pointer is far below the top
+        // band or on another monitor — skips AppKit NotchDetector geometry queries
+        // on >95% of mouse moves across the screen.
+        if !island.isPanelMounted && !island.isExpanded {
+            let inTopBand = mouse.x >= screenFrame.minX - 20
+                && mouse.x <= screenFrame.maxX + 20
+                && mouse.y >= screenFrame.maxY - 120
+                && mouse.y <= screenFrame.maxY + 20
+            if !inTopBand {
+                hoverStartedAt = nil
+                schedulePointerTimer(every: Self.idlePointerInterval)
+                NapGate.shared.hold(napGateKey, false)
+                return
+            }
+        }
+
+        // Sample geometry once per tick and reuse for hot-zone, top-band, and wing checks.
+        let currentGeometry = NotchDetector.geometry(for: display)
+        let hotZone = compactHotZone(for: currentGeometry)
         // `contains` leaves out a rect's top and right edges: a pointer parked
         // at the very top of the screen read as far, kept the 30s tick and
         // never finished its hover dwell.
-        let isNear = island.isPanelMounted || Self.pointerHolds(mouseNow, frame: compactHotZone, margin: 20)
+        let isNear = island.isPanelMounted || Self.pointerHolds(mouse, frame: hotZone, margin: 20)
         schedulePointerTimer(every: isNear ? Self.activePointerInterval : Self.idlePointerInterval)
-        NapGate.shared.hold("notch-\(displayID)", isNear)
+        NapGate.shared.hold(napGateKey, isNear)
 
         if island.isExpanded && island.isEditingText && isKeyWindow {
             collapseWorkItem?.cancel()
@@ -85,24 +110,23 @@ extension NotchPanel {
             return
         }
 
-        let mouse = NSEvent.mouseLocation
-
         if island.isExpanded {
+            let now = Date()
             // Stay open if the pointer is inside the card, or in the area the card
             // just vacated by shrinking (a tab switch shouldn't close it).
             if Self.pointerHolds(mouse, frame: frame)
                 || Self.vacatedAreaContains(mouse, guardFrame: guardFrame,
-                                            lastInteraction: island.lastInteraction, now: Date()) {
+                                            lastInteraction: island.lastInteraction, now: now) {
                 waitingForPointerUntil = nil
                 collapseWorkItem?.cancel()
                 collapseWorkItem = nil
                 return
             }
             if let until = waitingForPointerUntil {
-                if Date() < until { return }
+                if now < until { return }
                 waitingForPointerUntil = nil
             }
-            if Date().timeIntervalSince(island.lastInteraction) > 0.4,
+            if now.timeIntervalSince(island.lastInteraction) > 0.4,
                SettingsKey.bool(SettingsKey.autoCollapse, default: true) {
                 scheduleCollapse()
             }
@@ -113,9 +137,16 @@ extension NotchPanel {
         // only the pill's own area counts. The hot zone reaches the display's
         // top edge, which `NSRect.contains` leaves out — the inclusive test
         // keeps a pointer pushed against the top able to hover the island open.
-        guard Self.pointerHolds(mouse, frame: display.frame, margin: 0),
-              Self.pointerHolds(mouse, frame: compactHotZone, margin: 0),
-              NotchDetector.isPointerAtTop(of: display, pillWidth: island.compactSize.width) else {
+        guard Self.pointerHolds(mouse, frame: screenFrame, margin: 0),
+              Self.pointerHolds(mouse, frame: hotZone, margin: 0),
+              NotchDetector.isPointerAtTop(
+                  mouse: mouse,
+                  screenFrame: screenFrame,
+                  visibleFrame: display.visibleFrame,
+                  hasPhysicalNotch: currentGeometry.hasPhysicalNotch,
+                  compactFrame: currentGeometry.compactFrame,
+                  pillWidth: island.compactSize.width
+              ) else {
             hoverStartedAt = nil
             return
         }
@@ -129,11 +160,10 @@ extension NotchPanel {
         if SettingsKey.bool("settings.live.agents", default: true), AgentMonitor.shared.summary != nil,
            AgentHub.shared.pending.isEmpty,
            !LiveActivityCenter.shared.isShown(on: display) {
-            let geometry = NotchDetector.geometry(for: display)
             let size = island.compactSize
-            let wing = max(0, (size.width - geometry.compactFrame.width) / 2)
-            let control = NSRect(x: geometry.compactFrame.midX - size.width / 2,
-                                 y: geometry.compactFrame.maxY - size.height, width: wing, height: size.height)
+            let wing = max(0, (size.width - currentGeometry.compactFrame.width) / 2)
+            let control = NSRect(x: currentGeometry.compactFrame.midX - size.width / 2,
+                                 y: currentGeometry.compactFrame.maxY - size.height, width: wing, height: size.height)
             if Self.pointerHolds(mouse, frame: control, margin: 0) {
                 hoverStartedAt = nil
                 return
@@ -144,13 +174,14 @@ extension NotchPanel {
         // must not open the island underneath them.
         guard store.hoverToExpand, !ScreenshotMonitorService.shared.isHUDVisible else { return }
 
+        let now = Date()
         if let hoverStartedAt {
-            if Date().timeIntervalSince(hoverStartedAt) >= Self.hoverDwell {
+            if now.timeIntervalSince(hoverStartedAt) >= Self.hoverDwell {
                 self.hoverStartedAt = nil
                 setExpanded(true, byPointer: true)
             }
         } else {
-            hoverStartedAt = Date()
+            hoverStartedAt = now
         }
     }
 

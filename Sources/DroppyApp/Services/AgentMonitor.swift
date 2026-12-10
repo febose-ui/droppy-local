@@ -401,11 +401,12 @@ actor AgentActivityReader {
     private func claudeSessions(root: URL) -> [AgentSession] {
         let folder = root.appendingPathComponent("sessions")
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        let decoder = JSONDecoder()
         return files
             .filter { $0.pathExtension == "json" }
             .compactMap { file -> AgentSession? in
                 guard let data = try? Data(contentsOf: file),
-                      let record = try? JSONDecoder().decode(ClaudeRecord.self, from: data),
+                      let record = try? decoder.decode(ClaudeRecord.self, from: data),
                       isAlive(record.pid) else { return nil }
 
                 let folderName = String(record.cwd.map { $0.isLetter || $0.isNumber ? $0 : "-" })
@@ -432,15 +433,15 @@ actor AgentActivityReader {
             }
     }
 
-    private static func readClaudeTail(_ lines: [Data]) -> Digest {
+    private static func readClaudeTail(_ tail: TailBuffer) -> Digest {
         var digest = Digest()
         // A short nudge ("continue") is kept only if no real request is found.
         var followUp: String?
         var collected: [(ReplayStep.Kind, String, Date?)] = []
         let stepLimit = 6
-        for line in lines.reversed() {
-            if digest.task != nil, digest.activity != nil, digest.lastReply != nil, collected.count >= stepLimit { break }
-            guard let object = json(line) else { continue }
+        tail.forEachLineReversed { slice in
+            if digest.task != nil, digest.activity != nil, digest.lastReply != nil, collected.count >= stepLimit { return false }
+            guard let object = json(slice) else { return true }
             let timestamp = date(object["timestamp"])
             switch object["type"] as? String {
             case "last-prompt" where digest.task == nil:
@@ -477,6 +478,7 @@ actor AgentActivityReader {
             default:
                 break
             }
+            return true
         }
         if digest.task == nil { digest.task = followUp }
         digest.recentSteps = Self.finalizeSteps(collected)
@@ -551,7 +553,7 @@ actor AgentActivityReader {
                       let modified = try? file.resourceValues(forKeys: Set(keys)).contentModificationDate,
                       now.timeIntervalSince(modified) < Self.codexQuietLimit else { return nil }
 
-                var digest = self.digest(of: file, using: Self.readCodexTail)
+                var digest = self.digest(of: file, knownModified: modified, using: Self.readCodexTail)
                 if digest.project == nil || digest.startedAt == nil || digest.cwd == nil { fillCodexHeader(of: file, into: &digest) }
                 let project = digest.project ?? "Codex"
                 let startedAt = digest.startedAt ?? modified
@@ -574,14 +576,14 @@ actor AgentActivityReader {
         }
     }
 
-    private static func readCodexTail(_ lines: [Data]) -> Digest {
+    private static func readCodexTail(_ tail: TailBuffer) -> Digest {
         var digest = Digest()
         var foundStatus = false
         var collected: [(ReplayStep.Kind, String, Date?)] = []
         let stepLimit = 6
-        for line in lines.reversed() {
-            if foundStatus, digest.task != nil, digest.activity != nil, digest.lastReply != nil, collected.count >= stepLimit { break }
-            guard let object = json(line), let payload = object["payload"] as? [String: Any] else { continue }
+        tail.forEachLineReversed { slice in
+            if foundStatus, digest.task != nil, digest.activity != nil, digest.lastReply != nil, collected.count >= stepLimit { return false }
+            guard let object = json(slice), let payload = object["payload"] as? [String: Any] else { return true }
             let timestamp = date(object["timestamp"])
             switch (object["type"] as? String, payload["type"] as? String) {
             case ("event_msg", "task_started"?) where !foundStatus:
@@ -621,6 +623,7 @@ actor AgentActivityReader {
             default:
                 break
             }
+            return true
         }
         digest.recentSteps = Self.finalizeSteps(collected)
         return digest
@@ -903,9 +906,11 @@ actor AgentActivityReader {
     }
 
     static func cleanReply(_ raw: String, limit: Int = 180) -> String? {
-        let noFences = replacing(codeFenceRegex, in: raw, with: " ")
+        let noFences = raw.contains("```") ? replacing(codeFenceRegex, in: raw, with: " ") : raw
         let stripped = cleanPrompt(noFences) ?? ""
-        let noMarkdown = replacing(markdownNoiseRegex, in: stripped, with: "")
+        let noMarkdown = stripped.contains(where: { $0 == "`" || $0 == "*" || $0 == "_" || $0 == "#" || $0 == ">" })
+            ? replacing(markdownNoiseRegex, in: stripped, with: "")
+            : stripped
         let trimmed = replacing(whitespaceRegex, in: noMarkdown, with: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
@@ -914,38 +919,71 @@ actor AgentActivityReader {
         return String(redacted.prefix(limit - 1)).trimmingCharacters(in: .whitespaces) + "…"
     }
 
+    /// Zero-copy tail buffer: walks newline-delimited slices backwards without
+    /// copying every line of a 2 MB transcript into individual heap `Data`s.
+    private struct TailBuffer {
+        let data: Data
+        let dropFirstLine: Bool
+
+        func forEachLineReversed(_ visit: (Data.SubSequence) -> Bool) {
+            guard !data.isEmpty else { return }
+            let startBound: Data.Index
+            if dropFirstLine, let firstNewline = data.firstIndex(of: 0x0A) {
+                startBound = data.index(after: firstNewline)
+            } else {
+                startBound = data.startIndex
+            }
+            var end = data.endIndex
+            while end > startBound {
+                // Trim trailing newlines.
+                while end > startBound, data[data.index(before: end)] == 0x0A {
+                    end = data.index(before: end)
+                }
+                guard end > startBound else { break }
+                var lineStart = end
+                while lineStart > startBound {
+                    let prev = data.index(before: lineStart)
+                    if data[prev] == 0x0A { break }
+                    lineStart = prev
+                }
+                let slice = data[lineStart..<end]
+                if !slice.isEmpty, !visit(slice) { break }
+                end = lineStart
+            }
+        }
+    }
+
     /// Parsed only when the file has changed, since a transcript can be tens of megabytes.
-    private func digest(of file: URL, using parse: ([Data]) -> Digest) -> Digest {
-        guard let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else {
+    private func digest(of file: URL, knownModified: Date? = nil, using parse: (TailBuffer) -> Digest) -> Digest {
+        guard let modified = knownModified ?? (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else {
             return Digest()
         }
         if let cached = cache[file], cached.modified == modified { return cached.digest }
-        let result = parse(Self.tailLines(of: file))
+        let result = parse(Self.tailBuffer(of: file))
         cache[file] = (modified, result)
         return result
     }
 
-    private static func tailLines(of file: URL) -> [Data] {
-        guard let handle = try? FileHandle(forReadingFrom: file) else { return [] }
+    private static func tailBuffer(of file: URL) -> TailBuffer {
+        guard let handle = try? FileHandle(forReadingFrom: file) else { return TailBuffer(data: Data(), dropFirstLine: false) }
         defer { try? handle.close() }
-        guard let size = try? handle.seekToEnd() else { return [] }
+        guard let size = try? handle.seekToEnd() else { return TailBuffer(data: Data(), dropFirstLine: false) }
         let offset = size > UInt64(tailBytes) ? size - UInt64(tailBytes) : 0
-        guard (try? handle.seek(toOffset: offset)) != nil, let data = try? handle.readToEnd() else { return [] }
-        var lines = data.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: true).map { Data($0) }
-        // The first line of a partial read starts mid-record.
-        if offset > 0, !lines.isEmpty { lines.removeFirst() }
-        return lines
+        guard (try? handle.seek(toOffset: offset)) != nil, let data = try? handle.readToEnd() else {
+            return TailBuffer(data: Data(), dropFirstLine: false)
+        }
+        return TailBuffer(data: data, dropFirstLine: offset > 0)
     }
 
-    private static func json(_ line: Data) -> [String: Any]? {
+    private static func json(_ line: Data.SubSequence) -> [String: Any]? {
         guard line.count <= longestLine else { return nil }
-        return (try? JSONSerialization.jsonObject(with: line)) as? [String: Any]
+        return (try? JSONSerialization.jsonObject(with: Data(line))) as? [String: Any]
     }
 
     /// Drops the tags and attachment notes tools add around what the person typed.
     static func cleanPrompt(_ raw: String) -> String? {
-        let noTags = replacing(xmlTagRegex, in: raw, with: " ")
-        let noImages = replacing(imageAttachmentRegex, in: noTags, with: " ")
+        let noTags = raw.contains("<") ? replacing(xmlTagRegex, in: raw, with: " ") : raw
+        let noImages = noTags.contains("[") ? replacing(imageAttachmentRegex, in: noTags, with: " ") : noTags
         let cleaned = replacing(whitespaceRegex, in: noImages, with: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return cleaned.isEmpty ? nil : cleaned

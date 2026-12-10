@@ -100,12 +100,15 @@ struct QuickActionsBar: View {
     @ObservedObject private var drag = FileDragState.shared
     @AppStorage("settings.general.quickActions", store: .droppy) private var isEnabled = true
     @AppStorage(QuickAction.storageKey, store: .droppy) private var stored = QuickAction.serialize(QuickAction.defaultTiles)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let tiles = QuickAction.parse(stored)
         if isEnabled, drag.isDragging, !tiles.isEmpty {
             QuickActionsBarPresentation(tiles: tiles)
-                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                // The bar is a drag-time affordance; Reduce Motion keeps only
+                // the fade, never the pop.
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.9)))
         }
     }
 }
@@ -115,6 +118,10 @@ struct QuickActionsBarPresentation: View {
     let syntheticFeedback: [QuickAction: QuickActionDropFeedback]?
     let reduceMotionOverride: Bool?
     @State private var liveFeedback: [QuickAction: QuickActionDropFeedback] = [:]
+    /// A tile whose dropped files are still being read. The action runs once,
+    /// after every provider has resolved, so a second drop onto the same tile
+    /// cannot start it twice.
+    @State private var busy: Set<QuickAction> = []
     @Environment(\.colorScheme) private var colorScheme
 
     init(tiles: [QuickAction], syntheticFeedback: [QuickAction: QuickActionDropFeedback]? = nil, reduceMotionOverride: Bool? = nil) {
@@ -128,9 +135,10 @@ struct QuickActionsBarPresentation: View {
             HStack(spacing: QuickActionTileMetrics.spacing) {
                 ForEach(tiles) { action in
                     if let syntheticFeedback {
-                        QuickActionTileVisual(action: action, feedback: syntheticFeedback[action] ?? .idle, reduceMotionOverride: reduceMotionOverride)
+                        QuickActionTileVisual(action: action, feedback: syntheticFeedback[action] ?? .idle,
+                                              busy: busy.contains(action), reduceMotionOverride: reduceMotionOverride)
                     } else {
-                        QuickActionTile(action: action, feedback: liveBinding(for: action))
+                        QuickActionTile(action: action, feedback: liveBinding(for: action), busy: busyBinding(for: action))
                     }
                 }
             }
@@ -138,6 +146,7 @@ struct QuickActionsBarPresentation: View {
                 .font(DroppyUI.font(9, .medium))
                 .foregroundStyle(captionColor)
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .truncationMode(.tail)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 11)
@@ -152,6 +161,7 @@ struct QuickActionsBarPresentation: View {
                 .strokeBorder(chromeStroke, lineWidth: 1)
         }
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityElement(children: .contain)
     }
 
     private var chromeFill: Color {
@@ -170,7 +180,14 @@ struct QuickActionsBarPresentation: View {
         return nil
     }
 
+    private var busyAction: QuickAction? {
+        tiles.first { busy.contains($0) }
+    }
+
     private var captionText: String {
+        if let busyAction {
+            return L10n.f("%@ · %@", busyAction.title, L10n.s("Working on your files…"))
+        }
         guard let activeFeedback else { return L10n.s("Drop on an action") }
         switch activeFeedback.state {
         case .idle:
@@ -183,10 +200,11 @@ struct QuickActionsBarPresentation: View {
     }
 
     private var captionColor: Color {
+        let active = activeFeedback != nil || busyAction != nil
         if colorScheme == .dark {
-            return Color.white.opacity(activeFeedback == nil ? 0.65 : 0.94)
+            return Color.white.opacity(active ? 0.94 : 0.65)
         }
-        return Color.black.opacity(activeFeedback == nil ? 0.62 : 0.88)
+        return Color.black.opacity(active ? 0.88 : 0.62)
     }
 
     private func feedback(for action: QuickAction) -> QuickActionDropFeedback {
@@ -199,52 +217,71 @@ struct QuickActionsBarPresentation: View {
             set: { liveFeedback[action] = $0 }
         )
     }
+
+    private func busyBinding(for action: QuickAction) -> Binding<Bool> {
+        Binding(
+            get: { busy.contains(action) },
+            set: { isBusy in
+                if isBusy { busy.insert(action) } else { busy.remove(action) }
+            }
+        )
+    }
 }
 
 struct QuickActionTileVisual: View {
     let action: QuickAction
     let feedback: QuickActionDropFeedback
+    var busy = false
     var reduceMotionOverride: Bool?
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     private var reduceMotion: Bool { reduceMotionOverride ?? systemReduceMotion }
 
     var body: some View {
-        Image(systemName: action.symbol)
-            .font(.system(size: 13, weight: feedback == .highlighted ? .bold : .semibold))
-            .foregroundStyle(iconColor.opacity(iconOpacity))
-            .frame(width: QuickActionTileMetrics.size.width, height: QuickActionTileMetrics.size.height)
-            .background(Color.primary.opacity(fillOpacity), in: Capsule())
-            .overlay {
-                Capsule().strokeBorder(
+        ZStack {
+            Capsule()
+                .fill(Color.primary.opacity(fillOpacity))
+            Capsule()
+                .strokeBorder(
                     Color.primary.opacity(strokeOpacity),
                     style: StrokeStyle(lineWidth: feedback == .highlighted ? 1.5 : 1,
                                        dash: feedback == .unavailable ? [3, 2] : [])
                 )
+            if busy {
+                ProgressView()
+                    .controlSize(.mini)
+                    .tint(iconColor)
+            } else {
+                Image(systemName: action.symbol)
+                    .font(.system(size: 13, weight: feedback == .highlighted ? .bold : .semibold))
+                    .foregroundStyle(iconColor.opacity(iconOpacity))
             }
-            .clipShape(Capsule())
-            .overlay(alignment: .bottom) {
-                if feedback == .highlighted {
-                    Capsule()
-                        .fill(Color.primary.opacity(0.9))
-                        .frame(width: 16, height: 2.5)
-                        .padding(.bottom, 4)
-                }
+        }
+        .frame(width: QuickActionTileMetrics.size.width, height: QuickActionTileMetrics.size.height)
+        .clipShape(Capsule())
+        .overlay(alignment: .bottom) {
+            if feedback == .highlighted, !busy {
+                Capsule()
+                    .fill(Color.primary.opacity(0.9))
+                    .frame(width: 16, height: 2.5)
+                    .padding(.bottom, 4)
             }
-            .overlay(alignment: .topTrailing) {
-                if feedback == .unavailable {
-                    Image(systemName: "slash.circle.fill")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(Color.primary.opacity(0.72))
-                        .padding(3)
-                }
+        }
+        .overlay(alignment: .topTrailing) {
+            if feedback == .unavailable, !busy {
+                Image(systemName: "slash.circle.fill")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(Color.primary.opacity(0.72))
+                    .padding(3)
             }
-            .scaleEffect(QuickActionTileMetrics.scale(for: feedback, reduceMotion: reduceMotion))
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: feedback)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(action.title)
-            .accessibilityHint(helpText)
-            .help(helpText)
+        }
+        .scaleEffect(QuickActionTileMetrics.scale(for: feedback, reduceMotion: reduceMotion))
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: feedback)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(action.title)
+        .accessibilityValue(accessibilityValue)
+        .accessibilityHint(accessibilityHint)
+        .help(helpText)
     }
 
     private var iconColor: Color {
@@ -275,33 +312,48 @@ struct QuickActionTileVisual: View {
         }
     }
 
+    private var accessibilityValue: String {
+        if busy { return L10n.s("Working on your files…") }
+        return feedback == .unavailable ? L10n.s("Unavailable") : ""
+    }
+
+    private var accessibilityHint: String {
+        if busy { return "" }
+        return feedback == .unavailable ? L10n.s("Not available for these files") : L10n.s("Drop on an action")
+    }
+
     private var helpText: String {
-        feedback == .unavailable
-            ? L10n.f("%@ · %@", action.title, L10n.s("Not available for these files"))
-            : action.title
+        busy
+            ? L10n.f("%@ · %@", action.title, L10n.s("Working on your files…"))
+            : feedback == .unavailable
+                ? L10n.f("%@ · %@", action.title, L10n.s("Not available for these files"))
+                : action.title
     }
 }
 
 struct QuickActionTile: View {
     let action: QuickAction
     @Binding var feedback: QuickActionDropFeedback
+    @Binding var busy: Bool
 
     var body: some View {
-        QuickActionTileVisual(action: action, feedback: feedback)
+        QuickActionTileVisual(action: action, feedback: feedback, busy: busy)
             .contentShape(Capsule())
-            .onDrop(of: [.fileURL], delegate: QuickActionTileDropDelegate(action: action, feedback: $feedback))
+            .onDrop(of: [.fileURL], delegate: QuickActionTileDropDelegate(action: action, feedback: $feedback, busy: $busy))
     }
 }
 
 struct QuickActionTileDropDelegate: DropDelegate {
     let action: QuickAction
     @Binding var feedback: QuickActionDropFeedback
+    @Binding var busy: Bool
 
     func validateDrop(info: DropInfo) -> Bool {
-        info.hasItemsConforming(to: [UTType.fileURL.identifier])
+        !busy && info.hasItemsConforming(to: [UTType.fileURL.identifier])
     }
 
     func dropEntered(info: DropInfo) {
+        guard !busy else { return }
         let availability = QuickActionDropSupport.availability(
             of: action,
             providers: info.itemProviders(for: [UTType.fileURL.identifier])
@@ -310,14 +362,21 @@ struct QuickActionTileDropDelegate: DropDelegate {
     }
 
     func dropExited(info: DropInfo) {
-        feedback = .idle
+        if !busy { feedback = .idle }
     }
 
     func performDrop(info: DropInfo) -> Bool {
+        guard !busy else { return false }
         feedback = .idle
         let tile = action
         let providers = info.itemProviders(for: [UTType.fileURL.identifier])
-        return providers.loadFileURLs { FileActions.perform(tile, on: $0) }
+        busy = true
+        let started = providers.loadFileURLs { urls in
+            busy = false
+            FileActions.perform(tile, on: urls)
+        }
+        if !started { busy = false }
+        return started
     }
 }
 
@@ -346,6 +405,7 @@ struct QuickTilesEditor: View {
                 .buttonStyle(.plain)
                 .menuIndicator(.hidden)
                 .help(tile.title)
+                .accessibilityLabel(tile.title)
             }
             if tiles.count < QuickAction.maximumTiles, !unused.isEmpty {
                 Menu {
@@ -359,6 +419,7 @@ struct QuickTilesEditor: View {
                 .buttonStyle(.plain)
                 .menuIndicator(.hidden)
                 .help(L10n.s("Add a tile"))
+                .accessibilityLabel(L10n.s("Add a tile"))
             }
         }
         .padding(.horizontal, 2)

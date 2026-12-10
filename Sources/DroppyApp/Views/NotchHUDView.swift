@@ -21,7 +21,7 @@ struct NotchHUDView: View {
 
         var icon: String {
             switch self {
-            case .shelf: "tray.fill"
+            case .shelf: "music.note"
             case .today: "calendar"
             case .files: "folder.fill"
             case .homework: "checklist"
@@ -34,7 +34,7 @@ struct NotchHUDView: View {
 
         var shortLabel: String {
             switch self {
-            case .shelf: "Shelf"
+            case .shelf: "Music"
             case .today: "Schedule"
             case .files: "Files"
             case .homework: "Homework"
@@ -87,16 +87,13 @@ struct NotchHUDView: View {
     @ObservedObject var island: IslandState
     @ObservedObject var screenModel: IslandScreenModel
     @ObservedObject private var calendar = CalendarService.shared
-    @ObservedObject private var hub = AgentHub.shared
-    @ObservedObject private var agentMonitor = AgentMonitor.shared
-    @ObservedObject private var cliProxy = CLIProxyStore.shared
     let onExpand: (Bool) -> Void
     /// Files page history source. The running app uses the shared store; snapshot
     /// review injects fixtures so a render never reads the owner's copies.
     let filesClipboard: ClipboardService?
     var onContentHeight: ((CGFloat) -> Void)?
     var onPreferredWidth: ((CGFloat) -> Void)?
-    @State private var tab: Tab = .agents
+    @State private var tab: Tab = .today
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("settings.shelf.enabled", store: .droppy) private var shelfEnabled = true
     @ObservedObject private var screenshotMonitor = ScreenshotMonitorService.shared
@@ -172,8 +169,8 @@ struct NotchHUDView: View {
         }
         .onChange(of: island.isPanelMounted) { _, mounted in
             if mounted { prewarmingExpanded = false }
-            // The notch opens on Agents while any agent source is on; with
-            // every source off it opens on the shelf, as in the recording.
+            // Reset to the user's configured opening page (Schedule by default)
+            // so the next open lands cleanly where expected, never forcing Agents.
             if !mounted { tab = Self.openingTab(shelfEnabled: shelfEnabled) }
         }
         .onChange(of: island.destination) { _, destination in
@@ -181,8 +178,8 @@ struct NotchHUDView: View {
             switch destination {
             case .clipboard: tab = .clipboard
             case .agents: tab = .agents
-            case .shelf: if shelfEnabled { tab = .shelf }
-            case .page(let page): tab = page
+            case .shelf: tab = resolved(.shelf)
+            case .page(let page): tab = resolved(page)
             case .newNote:
                 tab = .notes
                 island.composeNote = true
@@ -195,13 +192,16 @@ struct NotchHUDView: View {
         .onChange(of: shelfEnabled) { _, enabled in
             if !enabled, tab == .shelf { tab = .today }
         }
-        .onReceive(Timer.publish(every: Self.calendarPollSeconds, on: .main, in: .common).autoconnect()) { _ in
-            // A poll only stats the timetable's files (`TimetableSource`); sqlite3
-            // runs when StudyEnhanced actually wrote something, so homework shows
-            // up within seconds of being added. The collapsed pill, which only
-            // shows the next entry, polls less often than the open panel.
-            if island.isExpanded || Date().timeIntervalSince(lastCalendarRefresh) > Self.closedCalendarPollSeconds {
-                refreshCalendar()
+        .task(id: island.isExpanded) {
+            // Adaptive background calendar polling: avoids waking the main thread
+            // every 5s while the notch is collapsed.
+            let intervalSeconds: Double = island.isExpanded ? Self.calendarPollSeconds : Self.closedCalendarPollSeconds
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(intervalSeconds))
+                guard !Task.isCancelled else { break }
+                if island.isExpanded || Date().timeIntervalSince(lastCalendarRefresh) >= Self.closedCalendarPollSeconds {
+                    refreshCalendar()
+                }
             }
         }
     }
@@ -255,19 +255,24 @@ struct NotchHUDView: View {
 
     // MARK: Small panel
 
+    /// With the shelf switched off there is no Music page; a request for it
+    /// lands on Schedule instead of leaving a stale tab id behind the pager.
+    private func resolved(_ target: Tab) -> Tab {
+        target == .shelf && !shelfEnabled ? .today : target
+    }
+
     /// Everything open is one shape with one page control. Music is the shelf's
     /// one page; with the shelf off there is no Music page.
     private var expandedPanel: some View {
-        let page = tab == .shelf && !shelfEnabled ? Tab.today : tab
+        let page = resolved(tab)
         return ShelfPanel(
             topInset: topInset,
             collapsedSize: island.compactSize,
             isOpen: island.isExpanded,
             island: island,
             accent: store.accentColor,
-            navItems: navItems,
-            leadingNavItems: leadingNavItems,
-            activeNav: page == .shelf ? nil : page.rawValue,
+            navSections: taskBarSections,
+            activeNav: page.rawValue,
             schoolPage: page == .shelf ? nil : AnyView(panelBody(for: page)),
             showsShelfPages: shelfEnabled,
             finish: store.finish,
@@ -284,25 +289,40 @@ struct NotchHUDView: View {
         )
     }
 
-    /// The page a fresh open lands on.
+    /// The page a fresh open lands on. Defaults to Schedule (never forcing Agents),
+    /// and honours the user's Opening page preference in Settings › Shelf.
     static func openingTab(shelfEnabled: Bool, defaults: UserDefaults = .droppy) -> Tab {
-        if !AgentVisibility.enabled(in: defaults).isEmpty { return .agents }
-        return shelfEnabled ? .shelf : .today
+        switch defaults.string(forKey: SettingsKey.openingTab) {
+        case "Music": shelfEnabled ? .shelf : .today
+        case "Usage": .usage
+        case "Homework": .homework
+        case "Notes": .notes
+        case "Files": .files
+        case "Clips": .clipboard
+        case "Agents": .agents
+        default: .today
+        }
     }
 
-    private var leadingNavItems: [IslandNavItem] {
-        agentsLead ? Self.agentTabs.map(navItem) : []
+    /// Organised 3-group task bar:
+    /// 1. Daily: Schedule · Homework · Notes
+    /// 2. Media & Files: Music · Files · Clips (matches horizontal swipe order)
+    /// 3. AI: Agents · Usage
+    static func taskBarGroups(shelfEnabled: Bool) -> [[Tab]] {
+        [
+            [.today, .homework, .notes],
+            shelfEnabled ? [.shelf, .files, .clipboard] : [.files, .clipboard],
+            [.agents, .usage],
+        ]
     }
 
-    /// The agent parts lead the pager, ahead of the shelf, as in Aria.
+    /// The agent tabs kept grouped at the AI section of the task bar.
     static let agentTabs: [Tab] = [.agents, .usage]
 
-    private var agentsLead: Bool { !AgentVisibility.enabled(in: .droppy).isEmpty }
-
-    private var navItems: [IslandNavItem] {
-        Tab.allCases
-            .filter { $0 != .shelf && (!Self.agentTabs.contains($0) || !agentsLead) }
-            .map(navItem)
+    private var taskBarSections: [[IslandNavItem]] {
+        Self.taskBarGroups(shelfEnabled: shelfEnabled).map { group in
+            group.map(navItem)
+        }
     }
 
     private func navItem(_ item: Tab) -> IslandNavItem {
@@ -311,10 +331,9 @@ struct NotchHUDView: View {
             symbol: item.icon,
             title: item.label,
             caption: item.shortLabel,
-            // Calendar days, not 86 400 s: on a clock-change day those differ.
-            badge: item == .homework && !HomeworkBoard.tonight(pendingHomework, now: Date()).isEmpty
-                || item == .agents && (!hub.pending.isEmpty || agentMonitor.sessions.contains { $0.waitingFor != nil })
-                || item == .usage && (cliProxy.snapshot?.accounts.flatMap(\.windows).contains { $0.remainingPercent <= 15 } ?? false),
+            // Agents and Usage badges are observed inside isolated dock dot views
+            // so background agent polls and quota updates never invalidate NotchHUDView.
+            badge: item == .homework && !HomeworkBoard.tonight(pendingHomework, now: Date()).isEmpty,
             tint: item.tint
         ) { select(item) }
     }
@@ -326,10 +345,12 @@ struct NotchHUDView: View {
         onExpand(true)
     }
 
-    private func select(_ target: Tab) {
-        withAnimation(reduceMotion ? .linear(duration: 0.01) : .spring(response: 0.26, dampingFraction: 0.82)) {
+    private func select(_ requested: Tab) {
+        island.lastInteraction = Date()
+        let target = resolved(requested)
+        guard tab != target else { return }
+        withAnimation(reduceMotion ? .linear(duration: 0.01) : .spring(response: 0.19, dampingFraction: 0.88)) {
             tab = target
-            island.lastInteraction = Date()
         }
     }
 
@@ -338,10 +359,7 @@ struct NotchHUDView: View {
         switch tab {
         case .today:
             IslandTodayView(store: store, calendar: calendar, open: { target in
-                withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
-                    self.tab = target
-                }
-                island.lastInteraction = Date()
+                select(target)
             })
         case .agents:
             IslandAgentsView(island: island)

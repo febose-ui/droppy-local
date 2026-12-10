@@ -36,6 +36,7 @@ struct IslandCompactPill: View {
     /// Each wing's content at its natural width (capped at `contentCap`).
     @State private var leftWidth: CGFloat = 0
     @State private var rightWidth: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Padding at the pill's outer ends, and the gap kept clear of the notch.
     static let outerPad: CGFloat = 10
@@ -93,7 +94,7 @@ struct IslandCompactPill: View {
                                         .font(DroppyUI.font(9.5, .semibold))
                                         .foregroundStyle(DroppyUI.amber)
                                         .lineLimit(1)
-                                        .fixedSize()
+                                        .truncationMode(.tail)
                                         .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
                                 } else {
                                     MoodOrb(mood: .waiting, size: 6)
@@ -102,6 +103,7 @@ struct IslandCompactPill: View {
                                         Text("\(hub.pending.count)")
                                             .font(DroppyUI.number(9.5, .semibold))
                                             .foregroundStyle(DroppyUI.amber)
+                                            .lineLimit(1)
                                     }
                                 }
                             }
@@ -205,6 +207,7 @@ struct IslandCompactPill: View {
                                     .font(DroppyUI.font(9))
                                     .foregroundStyle(DroppyUI.textSecondary)
                                     .lineLimit(1)
+                                    .truncationMode(.tail)
                                     .frame(maxWidth: 104, alignment: .leading)
                             }
                             .contentShape(Rectangle())
@@ -239,7 +242,7 @@ struct IslandCompactPill: View {
                 }
                 .id(leftID)
                 .transition(.opacity)
-                .animation(.easeOut(duration: 0.18), value: leftID)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: leftID)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { leftWidth = $0 }
                 .padding(.leading, Self.outerPad)
@@ -270,6 +273,7 @@ struct IslandCompactPill: View {
                                 .font(DroppyUI.font(9, .semibold))
                                 .foregroundStyle(.white.opacity(0.88))
                                 .lineLimit(1)
+                                .truncationMode(.tail)
                                 .frame(maxWidth: 96, alignment: .trailing)
                         }
                         .accessibilityElement(children: .combine)
@@ -335,10 +339,11 @@ struct IslandCompactPill: View {
                                                 .font(DroppyUI.font(9.5, .medium))
                                                 .foregroundStyle(.white.opacity(0.62))
                                                 .lineLimit(1)
+                                                .truncationMode(.tail)
                                         }
                                     }
                                     .frame(maxWidth: 96, alignment: .trailing)
-                                    .animation(.easeOut(duration: 0.3), value: schedule.shortText)
+                                    .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: schedule.shortText)
                                     .help(schedule.longText)
                                     .accessibilityElement(children: .ignore)
                                     .accessibilityLabel(schedule.longText)
@@ -361,7 +366,7 @@ struct IslandCompactPill: View {
                 }
                 .id(rightID)
                 .transition(.opacity)
-                .animation(.easeOut(duration: 0.18), value: rightID)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: rightID)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rightWidth = $0 }
                 .padding(.trailing, Self.outerPad)
@@ -407,7 +412,7 @@ struct IslandCompactPill: View {
             .accessibilityHint(L10n.s("Tap the pill to expand the island"))
             .accessibilityAction(named: L10n.text("Open island")) { onExpand(true) }
             .onHover { hovering in
-                withAnimation(.easeOut(duration: 0.18)) { pillHovering = hovering }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { pillHovering = hovering }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
@@ -416,10 +421,10 @@ struct IslandCompactPill: View {
         // pill collapses to the icon and dot until it's answered.
         .task(id: hub.pending.first?.id) {
             guard let id = hub.pending.first?.id else { announcedApproval = nil; return }
-            withAnimation(.snappy(duration: 0.25)) { announcedApproval = id }
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { announcedApproval = id }
             try? await Task.sleep(for: .seconds(3))
             guard !Task.isCancelled else { return }
-            withAnimation(.snappy(duration: 0.3)) { announcedApproval = nil }
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { announcedApproval = nil }
         }
     }
 }
@@ -462,17 +467,13 @@ struct LiveActivityDetail: View {
                         .font(DroppyUI.font(9, .medium))
                         .foregroundStyle(.white.opacity(0.7))
                         .lineLimit(1)
+                        .truncationMode(.tail)
                 }
                 LiveActivityActionButton(action: action)
             }
         } else if let level = activity.level {
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.2))
-                    Capsule().fill(.white).frame(width: proxy.size.width * level)
-                }
-            }
-            .frame(width: 56, height: 4)
+            CleanProgressBar(fraction: level, tint: .white, height: 4, trackOpacity: 0.2)
+                .frame(width: 56)
         } else if let volume = activity.ejectVolume {
             Button { LiveActivityCenter.shared.eject(volume) } label: {
                 Text(L10n.s("Eject"))
@@ -488,6 +489,7 @@ struct LiveActivityDetail: View {
                 .font(DroppyUI.font(9, .medium))
                 .foregroundStyle(.white.opacity(0.7))
                 .lineLimit(1)
+                .truncationMode(.tail)
         }
     }
 }
@@ -519,23 +521,27 @@ struct LessonProgressDot: View {
     let color: Color
     /// 0…1 through the current lesson; nil when the entry is still to come.
     let progress: Double?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
             if let progress {
-                Circle().stroke(color.opacity(0.25), lineWidth: 1.6)
                 Circle()
-                    .trim(from: 0, to: progress)
+                    .stroke(color.opacity(0.25), lineWidth: 1.6)
+                    .frame(width: 10, height: 10)
+                Circle()
+                    .trim(from: 0, to: max(0, min(1, progress)))
                     .stroke(color, style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+                    .frame(width: 10, height: 10)
                     .rotationEffect(.degrees(-90))
-                    .animation(.easeOut(duration: 0.6), value: progress)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.6), value: progress)
             }
             Circle()
                 .fill(color)
                 .frame(width: progress == nil ? 5 : 3.5, height: progress == nil ? 5 : 3.5)
-                .shadow(color: color.opacity(0.8), radius: 3)
         }
-        .frame(width: 10, height: 10)
+        .frame(width: 11, height: 11)
+        .fixedSize()
         .accessibilityHidden(true)
     }
 }

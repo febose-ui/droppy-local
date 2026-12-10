@@ -42,6 +42,13 @@ struct ShelfMusicPage: View {
     /// Artwork steps down while Playing Next is open, to leave it the room.
     private var artworkSize: CGFloat { queue.isOpen ? 64 : 134 }
     private var tint: Color { player.artworkTint ?? accent }
+    /// Music and Spotify accept the transport AppleScript; a browser tab is
+    /// read-only, and with no source the controls have nothing to command. The
+    /// row dims and stops taking input instead of looking live but doing nothing.
+    private var canControlPlayback: Bool {
+        player.source == "Music" || player.source == "Spotify"
+    }
+    private var canSeek: Bool { canControlPlayback && player.duration > 0 }
 
     var body: some View {
         ZStack {
@@ -88,7 +95,7 @@ struct ShelfMusicPage: View {
 
             if showsOutputPicker {
                 OutputPickerSheet(onClose: {
-                    withAnimation(.snappy(duration: 0.2)) { showsOutputPicker = false }
+                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { showsOutputPicker = false }
                 })
                 .transition(.opacity.combined(with: .scale(scale: 0.98)))
             }
@@ -99,7 +106,7 @@ struct ShelfMusicPage: View {
         }
         .onChange(of: player.upNext.count, initial: true) { _, count in
             if queue.rows != count {
-                withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { queue.rows = count }
+                withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.86)) { queue.rows = count }
             }
         }
     }
@@ -108,9 +115,9 @@ struct ShelfMusicPage: View {
     private var transport: some View {
         VStack(spacing: 0) {
             progressRow
-            controlRow.padding(.top, 6)
-            Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5).padding(.top, 12).padding(.bottom, 10)
-            IslandVolumeSlider(player: player, tint: .white.opacity(0.85))
+            controlRow.padding(.top, 4)
+            Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5).padding(.top, 8).padding(.bottom, 6)
+            IslandVolumeSlider(player: player, tint: .white.opacity(0.85), enabled: canControlPlayback)
         }
     }
 
@@ -124,33 +131,45 @@ struct ShelfMusicPage: View {
                 .scaleEffect(player.isPlaying || reduceMotion ? 1 : 0.94)
                 .opacity(player.isPlaying ? 1 : 0.82)
                 .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8), value: player.isPlaying)
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(player.trackName)
                     .font(.system(size: queue.isOpen ? 15 : 19, weight: .semibold))
                     .foregroundStyle(.white)
-                    .lineLimit(2)
+                    // With the queue open the artwork is 64 pt tall; a second
+                    // title line would push the artist into the scrubber.
+                    .lineLimit(queue.isOpen ? 1 : 2)
                 Text(player.artistName)
                     .font(.system(size: 13))
                     .foregroundStyle(.white.opacity(0.6))
                     .lineLimit(1)
-                Text(sourceLine)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(DroppyUI.textTertiary)
-                    .lineLimit(1)
-                    .padding(.top, 3)
+                // With no source, the artist line already says "Open Music or
+                // Spotify"; a second line naming both apps would only repeat it.
+                if player.source != nil {
+                    Text(sourceLine)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.5))
+                        .lineLimit(1)
+                        .padding(.top, 3)
+                }
             }
             // A new track slides its words in rather than swapping them.
             .id(player.trackName)
             .transition(.opacity.combined(with: .offset(y: 5)))
             // Centred beside the artwork, whatever size it is.
             .frame(height: artworkSize)
+            .accessibilityElement(children: .combine)
 
             Spacer(minLength: 6)
 
-            HomeWaveform(isPlaying: player.isPlaying, tint: tint)
-                .frame(width: 26, height: 16)
-                .padding(.top, 4)
+            // A waveform over "Nothing playing" would claim playback that
+            // isn't happening; it appears once there is a source.
+            if player.source != nil {
+                HomeWaveform(isPlaying: player.isPlaying, tint: tint)
+                    .frame(width: 26, height: 16)
+                    .padding(.top, queue.isOpen ? 2 : 4)
+            }
         }
         .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.86), value: player.trackName)
     }
@@ -183,7 +202,7 @@ struct ShelfMusicPage: View {
                             .foregroundStyle(.white.opacity(0.4))
                     }
                 }
-                .animation(.easeInOut(duration: 0.25), value: line)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: line)
             }
             // A browser tab title is a best-effort read, never a verified Now
             // Playing state, and a true queue isn't always available: say so.
@@ -204,24 +223,33 @@ struct ShelfMusicPage: View {
     /// A bar 18 pt tall to hit, 5 pt (8 under the pointer or a drag) to look
     /// at. Dragging moves it and the times live; letting go seeks.
     private var progressRow: some View {
-        let shown = scrub ?? player.progress
+        let shown = min(1, max(0, scrub ?? player.progress))
         let elapsed = scrub.map { $0 * player.duration } ?? player.elapsed
-        let active = hoversScrubber || scrub != nil
+        let active = canSeek && (hoversScrubber || scrub != nil)
+        let hasTiming = player.duration > 0
         return HStack(spacing: 8) {
-            Text(islandClock(elapsed))
+            // Times keep a column each, so a track crossing ten minutes moves
+            // neither the bar nor the other time. With no track there is no
+            // time to show, and "-0:00" would read as a countdown.
+            Text(hasTiming ? islandClock(max(0, elapsed)) : "--:--")
+                .frame(minWidth: 38, alignment: .leading)
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(active ? 0.22 : 0.16))
-                    Capsule().fill(.white.opacity(active ? 1 : 0.85))
-                        .frame(width: max(5, proxy.size.width * shown))
+                    Capsule().fill(.white.opacity(active ? 0.22 : (canSeek ? 0.16 : 0.09)))
+                    Capsule().fill(.white.opacity(active ? 1 : (canSeek ? 0.85 : 0.3)))
+                        .frame(width: hasTiming ? max(5, proxy.size.width * shown) : 0)
                 }
                 .frame(height: active ? 8 : 5)
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
-                        .onChanged { scrub = MusicScrub.fraction(x: $0.location.x, width: proxy.size.width) }
+                        .onChanged { value in
+                            guard canSeek else { return }
+                            scrub = MusicScrub.fraction(x: value.location.x, width: proxy.size.width)
+                        }
                         .onEnded { value in
+                            guard canSeek else { return }
                             player.seek(toFraction: MusicScrub.fraction(x: value.location.x, width: proxy.size.width))
                             scrub = nil
                         }
@@ -236,24 +264,29 @@ struct ShelfMusicPage: View {
             .accessibilityLabel(L10n.s("Playback position"))
             .accessibilityValue(L10n.f("%lld percent", Int(player.progress * 100)))
             .accessibilityAdjustableAction { direction in
+                guard canSeek else { return }
                 player.seek(toFraction: IslandAccessibility.seekFraction(
                     current: player.progress, forward: direction == .increment))
             }
             // Keyboard path to the same seek the drag and VoiceOver give.
-            .focusable()
+            .focusable(canSeek)
             .onKeyPress(.leftArrow) {
+                guard canSeek else { return .ignored }
                 player.seek(toFraction: IslandAccessibility.seekFraction(current: player.progress, forward: false))
                 return .handled
             }
             .onKeyPress(.rightArrow) {
+                guard canSeek else { return .ignored }
                 player.seek(toFraction: IslandAccessibility.seekFraction(current: player.progress, forward: true))
                 return .handled
             }
-            Text("-" + islandClock(max(0, player.duration - elapsed)))
+            Text(hasTiming ? "-" + islandClock(max(0, player.duration - elapsed)) : "--:--")
+                .frame(minWidth: 38, alignment: .trailing)
         }
         .font(.system(size: 11))
         .monospacedDigit()
-        .foregroundStyle(.white.opacity(0.55))
+        .foregroundStyle(.white.opacity(canSeek ? 0.55 : 0.3))
+        .allowsHitTesting(canSeek)
     }
 
     /// Queue on the left, output on the right, transport dead centre between.
@@ -265,6 +298,8 @@ struct ShelfMusicPage: View {
                     .contentTransition(.symbolEffect(.replace))
                 control("forward.fill", size: 17, label: L10n.s("Next track")) { player.next() }
             }
+            .opacity(canControlPlayback ? 1 : 0.35)
+            .disabled(!canControlPlayback)
             HStack {
                 queueButton
                 Spacer()
@@ -278,7 +313,7 @@ struct ShelfMusicPage: View {
         Button {
             let opening = !queue.isOpen
             if opening { player.refreshQueue() }
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) { queue.isOpen = opening }
+            withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.86)) { queue.isOpen = opening }
         } label: {
             Image(systemName: "list.bullet")
                 .font(.system(size: 14, weight: .semibold))
@@ -309,7 +344,7 @@ struct ShelfMusicPage: View {
             }
             Divider()
             Button(L10n.s("Choose audio output")) {
-                withAnimation(.snappy(duration: 0.2)) { showsOutputPicker = true }
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { showsOutputPicker = true }
             }
         } label: {
             Image(systemName: output?.symbol ?? "laptopcomputer")
@@ -340,6 +375,7 @@ struct ShelfMusicPage: View {
         }
         .buttonStyle(DroppyPressStyle())
         .accessibilityLabel(label)
+        .help(label)
     }
 }
 
@@ -356,7 +392,9 @@ struct HomeWaveform: View {
             let time = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
             HStack(alignment: .center, spacing: 2) {
                 ForEach(weights.indices, id: \.self) { index in
-                    let phase = isPlaying ? sin(time * 7 + Double(index) * 1.7) * 0.5 + 0.5 : 0.12
+                    // Paused, the bars settle into a short resting pattern rather
+                    // than collapsing to dots that read as an ellipsis.
+                    let phase = isPlaying ? sin(time * 7 + Double(index) * 1.7) * 0.5 + 0.5 : 0.35
                     Capsule()
                         .fill(tint)
                         .frame(width: 2.5, height: 3 + 12 * weights[index] * CGFloat(phase))
@@ -386,6 +424,7 @@ struct PlayingNextList: View {
                     .foregroundStyle(.white.opacity(0.55))
                     .frame(height: 16)
                     .padding(.bottom, 6)
+                    .accessibilityAddTraits(.isHeader)
                 // Takes the room the page has left and scrolls past it, so the
                 // page never grows (every page is one height).
                 ScrollView(.vertical, showsIndicators: false) {
@@ -395,6 +434,9 @@ struct PlayingNextList: View {
                         }
                     }
                 }
+                // A queue longer than the room it has fades at the page's edge
+                // instead of ending on half a row.
+                .bottomScrollFade(16)
             }
         }
     }

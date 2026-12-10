@@ -172,4 +172,35 @@ final class UsageReportTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         XCTAssertGreaterThan(host.fittingSize.height, 200)
     }
+
+    func testParallelMultiFileParsingAggregatesAllFilesAndCachesSecondRead() async throws {
+        let projectsDir = tempRoot.appendingPathComponent(".claude/projects/many", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectsDir, withIntermediateDirectories: true)
+
+        let fileCount = 12
+        for idx in 0..<fileCount {
+            let file = projectsDir.appendingPathComponent("sess-\(idx).jsonl")
+            let line = #"{"type":"assistant","cwd":"/Users/dev/droppy","timestamp":"2026-12-08T10:00:05Z","message":{"id":"msg_\#(idx)","model":"claude-opus-5-5","usage":{"input_tokens":100,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"output_tokens":50}}}"#
+            try line.write(to: file, atomically: true, encoding: .utf8)
+        }
+
+        let now = ISO8601DateFormatter().date(from: "2026-12-08T12:00:00Z")!
+        let reader = UsageReader(
+            claudeRoots: { [self.tempRoot.appendingPathComponent(".claude")] },
+            codexRoot: tempRoot.appendingPathComponent(".codex/sessions"),
+            hiddenFolders: { [] },
+            lapsLoader: { _, _, _ in UsageReader.LapSources(hook: [], log: [], hosted: []) }
+        )
+
+        let first = await reader.report(window: .today, now: now)
+        XCTAssertEqual(first.tokens.input, 100 * fileCount)
+        XCTAssertEqual(first.tokens.output, 50 * fileCount)
+        let parsesAfterFirst = await reader.parseCountForTesting
+        XCTAssertEqual(parsesAfterFirst, fileCount)
+
+        let second = await reader.report(window: .today, now: now)
+        XCTAssertEqual(second.tokens, first.tokens)
+        let parsesAfterSecond = await reader.parseCountForTesting
+        XCTAssertEqual(parsesAfterSecond, fileCount)
+    }
 }

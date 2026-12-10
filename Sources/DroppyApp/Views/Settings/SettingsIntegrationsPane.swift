@@ -9,11 +9,12 @@ struct IntegrationsPane: View {
 
     var body: some View {
         SPage {
-            header
+            SHero(route: .integrations, subtitle: L10n.s("Local ways into your notch"))
+
             SSection(title: L10n.s("Local MCP server"), subtitle: L10n.s("Your Mac, your approval")) {
                 SCard {
                     SToggleRow(L10n.s("Enable local MCP server"), key: IntegrationSettings.mcpEnabledKey, on: false,
-                               subtitle: L10n.s("Off by default. Start the server only when you need it."),
+                               subtitle: toggleSubtitle,
                                help: L10n.s("A small JSON-RPC server for local tools. It never connects to the internet."),
                                symbol: "network")
                     if enabled && server.isRunning {
@@ -21,16 +22,24 @@ struct IntegrationsPane: View {
                             Text(server.port.map { "127.0.0.1:\($0)" } ?? L10n.s("Not listening"))
                                 .font(.system(size: 11, design: .monospaced))
                                 .foregroundStyle(SettingsMetrics.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .frame(maxWidth: 190, alignment: .trailing)
                                 .textSelection(.enabled)
+                                .help(server.port.map { "127.0.0.1:\($0)" } ?? L10n.s("Not listening"))
                         }
                         SRow(title: L10n.s("Session token"), subtitle: L10n.s("New on every launch · never saved")) {
-                            HStack(spacing: 8) {
+                            HStack(spacing: 6) {
                                 Text(server.token ?? "—")
                                     .font(.system(size: 10, design: .monospaced))
                                     .lineLimit(1)
                                     .truncationMode(.middle)
+                                    .frame(maxWidth: 220, alignment: .trailing)
                                     .foregroundStyle(SettingsMetrics.secondary)
                                     .textSelection(.enabled)
+                                    .help(server.token ?? L10n.s("Not listening"))
+                                    .accessibilityLabel(L10n.s("Session token"))
+                                    .accessibilityValue(server.token ?? "—")
                                 Button {
                                     if let token = server.token {
                                         AppRuntime.clipboard.clearContents()
@@ -39,8 +48,11 @@ struct IntegrationsPane: View {
                                 } label: {
                                     Image(systemName: "doc.on.doc")
                                         .font(.system(size: 11))
+                                        .frame(width: 24, height: 24)
+                                        .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
+                                .disabled(server.token == nil)
                                 .help(L10n.s("Copy session token"))
                                 .accessibilityLabel(L10n.s("Copy session token"))
                             }
@@ -68,6 +80,7 @@ struct IntegrationsPane: View {
                 Text(L10n.s("Nothing here signs in to a service or sends data off this Mac."))
                     .font(.system(size: 11))
                     .foregroundStyle(SettingsMetrics.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 10)
             }
         }
@@ -84,22 +97,10 @@ struct IntegrationsPane: View {
         }
     }
 
-    private var header: some View {
-        VStack(spacing: 0) {
-            Image(systemName: "network")
-                .font(.system(size: 28, weight: .semibold))
-                .foregroundStyle(DroppyUI.accent)
-                .frame(width: 64, height: 64)
-                .background(SettingsMetrics.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            Text(L10n.s("Integrations"))
-                .font(.system(size: 24, weight: .bold))
-                .padding(.top, 13)
-            Text(L10n.s("Local ways into your notch"))
-                .font(.system(size: 13))
-                .foregroundStyle(SettingsMetrics.secondary)
-                .padding(.top, 5)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.bottom, 60)
+    /// The switch's subtitle reports the live loopback state instead of
+    /// repeating the "off by default" line after it is already on.
+    private var toggleSubtitle: String {
+        guard enabled else { return L10n.s("Off by default. Start the server only when you need it.") }
+        return L10n.s(server.isRunning ? "Droppy is listening" : "Droppy isn't listening")
     }
 }

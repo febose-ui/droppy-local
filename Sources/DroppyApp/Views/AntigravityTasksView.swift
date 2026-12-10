@@ -56,6 +56,7 @@ struct AntigravityTasksView: View {
                             .foregroundStyle(DroppyUI.textSecondary)
                     }
                     .buttonStyle(DroppyPressStyle())
+                    .help(L10n.s("Agents"))
                     ScrollView {
                         LazyVStack(spacing: 4) {
                             ForEach(tasks) { task in taskButton(task) }
@@ -72,6 +73,7 @@ struct AntigravityTasksView: View {
                     }
                     .buttonStyle(DroppyPressStyle())
                     .help(L10n.s("Start a task in Antigravity"))
+                    .accessibilityHint(L10n.s("Start a task in Antigravity"))
                 }
                 .frame(width: 135)
 
@@ -80,20 +82,14 @@ struct AntigravityTasksView: View {
                 if let selected {
                     detailPane(selected)
                 } else {
-                    VStack(alignment: .leading) {
-                        if loaded || preview != nil {
-                            Text(L10n.s("No Antigravity tasks found"))
-                                .font(DroppyUI.font(12))
-                                .foregroundStyle(DroppyUI.textSecondary)
-                        } else {
-                            ProgressView().controlSize(.small)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                    placeholder
                 }
             }
             .padding(.bottom, DroppyUI.Space.s)
         }
+        // The reader polls only while this panel is open, so "Live" is the
+        // honest label for a real reading; a fixture preview never claims it.
+        .tag(preview == nil && loaded ? L10n.s("Live") : nil, tint: DroppyUI.mint.opacity(0.8))
         .task {
             guard preview == nil else { return }
             while !Task.isCancelled {
@@ -115,6 +111,42 @@ struct AntigravityTasksView: View {
         }
     }
 
+    /// No task selected: the first read shows a spinner, then an empty state
+    /// that still offers the app which creates tasks.
+    @ViewBuilder
+    private var placeholder: some View {
+        if loaded || preview != nil {
+            VStack(spacing: 8) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(DroppyUI.textSecondary)
+                    .accessibilityHidden(true)
+                Text(L10n.s("No Antigravity tasks found"))
+                    .font(DroppyUI.font(12, .semibold))
+                    .foregroundStyle(DroppyUI.textSecondary)
+                    .multilineTextAlignment(.center)
+                Button {
+                    AgentLauncher.open(tool: .antigravity, fallback: {})
+                } label: {
+                    Label(L10n.s("Open in Antigravity"), systemImage: "arrow.up.right.square")
+                        .font(DroppyUI.font(10.5, .semibold))
+                        .foregroundStyle(DroppyUI.textSecondary)
+                        .frame(minHeight: 26)
+                }
+                .buttonStyle(DroppyPressStyle())
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+            .padding(.horizontal, DroppyUI.Space.s)
+            .accessibilityElement(children: .contain)
+        } else {
+            ProgressView()
+                .controlSize(.small)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                .accessibilityLabel(L10n.s("Antigravity tasks"))
+                .accessibilityValue(L10n.s("Reading…"))
+        }
+    }
+
     private var tabs: some View {
         Picker(selection: $pane) {
             ForEach(Pane.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -128,40 +160,63 @@ struct AntigravityTasksView: View {
 
     private func taskButton(_ task: AntigravityTask) -> some View {
         let active = task.id == selected?.id
+        let title = SecretRedactor.redact(task.session.task)
         return Button { selectedID = task.id } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(SecretRedactor.redact(task.session.task))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
                     .font(DroppyUI.font(11.5, .semibold))
-                    .lineLimit(1)
-                Label(status(task.session), systemImage: "circle.fill")
-                    .font(DroppyUI.font(9.5, .medium))
-                    .foregroundStyle(tint(task.session))
-                    .lineLimit(1)
+                    .foregroundStyle(DroppyUI.text)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(tint(task.session))
+                        .frame(width: 5, height: 5)
+                        .accessibilityHidden(true)
+                    Text(status(task.session))
+                        .font(DroppyUI.font(9.5, .medium))
+                        .foregroundStyle(tint(task.session))
+                        .lineLimit(1)
+                }
             }
             .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .background(active ? DroppyUI.cardRaised : .clear, in: RoundedRectangle(cornerRadius: 9))
             .contentShape(Rectangle())
         }
         .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel(title)
+        .accessibilityValue(L10n.f("%@ · %@", status(task.session), SecretRedactor.redact(task.session.project)))
         .accessibilityAddTraits(active ? [.isSelected] : [])
-        .help(SecretRedactor.redact(task.session.task))
+        .help(title)
     }
 
     private func detailPane(_ task: AntigravityTask) -> some View {
-        VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
+        let title = SecretRedactor.redact(task.session.task)
+        let project = SecretRedactor.redact(task.session.project)
+        let path = SecretRedactor.redact(task.session.repoPath ?? project)
+        return VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
             HStack(spacing: 7) {
                 AgentToolTile(tool: AgentSession.Tool.antigravity.rawValue, size: 23)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(SecretRedactor.redact(task.session.task))
+                    Text(title)
                         .font(DroppyUI.font(13, .semibold))
                         .lineLimit(2)
-                    Text(SecretRedactor.redact(task.session.project))
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .help(title)
+                    Text(project)
                         .font(DroppyUI.font(10))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(path)
                 }
             }
+            .accessibilityElement(children: .combine)
             ScrollView {
                 VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
                     switch pane {
@@ -182,23 +237,45 @@ struct AntigravityTasksView: View {
                     .frame(minHeight: 29)
             }
             .buttonStyle(DroppyPressStyle())
+            .help(task.session.via == .antigravity ? L10n.s("Open in T3 Code") : L10n.s("Open in Antigravity"))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
+    /// The selected task's state and the live read of its steps.
+    private func statusRow(_ task: AntigravityTask) -> some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(tint(task.session))
+                .frame(width: 5, height: 5)
+                .accessibilityHidden(true)
+            Text(status(task.session))
+                .font(DroppyUI.font(11, .semibold))
+                .foregroundStyle(tint(task.session))
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            if preview == nil, detail?.id != task.id {
+                ProgressView()
+                    .controlSize(.mini)
+                    .accessibilityLabel(L10n.s("Reading…"))
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
     @ViewBuilder
     private func progress(_ task: AntigravityTask) -> some View {
-        Label(status(task.session), systemImage: "circle.fill")
-            .font(DroppyUI.font(11, .semibold))
-            .foregroundStyle(tint(task.session))
+        statusRow(task)
         let updates = preview?.updates ?? (detail?.id == task.id ? detail?.updates : nil) ?? []
         if updates.isEmpty {
-            if let reply = task.session.lastReply {
-                updateCopy(SecretRedactor.redact(reply))
+            if let reply = task.session.lastReply, !reply.isEmpty {
+                updateCard(SecretRedactor.redact(reply))
             } else if task.session.recentSteps.isEmpty {
-                updateCopy(L10n.s("No progress updates available yet"))
+                updateCard(L10n.s("No progress updates available yet"))
             }
-            ForEach(task.session.recentSteps.suffix(4)) { step in updateCopy(SecretRedactor.redact(step.text)) }
+            ForEach(task.session.recentSteps.suffix(4)) { step in
+                updateCard(SecretRedactor.redact(step.text))
+            }
         }
         ForEach(updates) { update in
             VStack(alignment: .leading, spacing: 4) {
@@ -210,7 +287,15 @@ struct AntigravityTasksView: View {
             .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: 9))
+            .accessibilityElement(children: .combine)
         }
+    }
+
+    private func updateCard(_ text: String) -> some View {
+        updateCopy(text)
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: 9))
     }
 
     private func updateCopy(_ text: String) -> some View {
@@ -235,9 +320,14 @@ struct AntigravityTasksView: View {
     private func metric(_ label: String, _ value: String) -> some View {
         GridRow {
             Text(label).foregroundStyle(DroppyUI.textSecondary)
+                .lineLimit(1)
             Text(value).foregroundStyle(DroppyUI.text).gridColumnAlignment(.trailing)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.9)
         }
         .font(DroppyUI.font(11, .medium))
+        .accessibilityElement(children: .combine)
     }
 
     private func status(_ session: AgentSession) -> String {

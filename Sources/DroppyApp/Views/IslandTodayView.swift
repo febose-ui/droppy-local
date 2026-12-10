@@ -49,14 +49,40 @@ enum ScheduleDayNavigationLayout {
     static let targetSize: CGFloat = 28
     static let spacing: CGFloat = 8
     static let returnTargetHeight: CGFloat = 24
+    /// The "Today" return control keeps its slot even while it is hidden, so
+    /// stepping off today never shifts the centred date.
+    static let returnTargetWidth: CGFloat = 52
 }
 
-/// The island's landing tab: the selected day's timetable, filling the page.
-/// The header steps one day at a time, jumps back to today, and shows homework due soon.
+/// Isolated observer for battery updates so SystemStatsService ticks never
+/// invalidate the Schedule timetable or week strip.
+private struct ScheduleBatteryPill: View {
+    @ObservedObject private var stats = SystemStatsService.shared
+
+    var body: some View {
+        if stats.battery.hasBattery {
+            HStack(spacing: 3) {
+                Image(systemName: stats.battery.symbolName)
+                    .font(.system(size: 8, weight: .semibold))
+                    .foregroundStyle(stats.battery.isCharging ? DroppyUI.mint : DroppyUI.textTertiary)
+                Text(L10n.f("%lld%%", stats.battery.level))
+                    .font(DroppyUI.number(9, .medium))
+                    .foregroundStyle(DroppyUI.textSecondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(stats.battery.isCharging ? L10n.f("Battery %lld percent, charging", stats.battery.level) : L10n.f("Battery %lld percent", stats.battery.level))
+            .padding(.horizontal, 6.5)
+            .padding(.vertical, 3)
+            .background(Color.white.opacity(0.06), in: Capsule())
+        }
+    }
+}
+
+/// The island's landing tab: clean week strip, understated Now/Next card,
+/// and calm typographic timetable rows.
 struct IslandTodayView: View {
     @ObservedObject var store: DroppyStore
     @ObservedObject var calendar: CalendarService
-    @ObservedObject private var stats = SystemStatsService.shared
     let open: (NotchHUDView.Tab) -> Void
 
     @State private var selected: Date
@@ -88,7 +114,7 @@ struct IslandTodayView: View {
 
             IslandPageTemplate(
                 icon: "calendar",
-                iconTint: store.accentColor,
+                iconTint: NotchHUDView.Tab.today.tint,
                 title: L10n.s("Schedule"),
                 subtitle: "",
                 trailingHeader: {
@@ -102,15 +128,13 @@ struct IslandTodayView: View {
                             .buttonStyle(DroppyPressStyle())
                             .accessibilityLabel(ScheduleHomeworkUrgency.accessibilityLabel(overdue: overdue, dueSoon: dueSoon) ?? L10n.s("Homework"))
                         }
-                        batteryPill
+                        ScheduleBatteryPill()
                     }
                 },
                 card: {
-                    VStack(spacing: 6) {
+                    VStack(spacing: 8) {
                         dayNavigationBar(now: now, isToday: isToday)
-                        // A ZStack so the outgoing and incoming day overlap while
-                        // one slides out and the other in, instead of sharing the
-                        // card's height between them.
+                        weekStrip(now: now)
                         ZStack {
                             IslandDayList(store: store, calendar: calendar, day: selected, now: now,
                                           filter: $filter, jump: { go(to: $0) })
@@ -120,6 +144,7 @@ struct IslandTodayView: View {
                     }
                 }
             )
+            .environment(\.colorScheme, .dark)
         }
         .task(id: CalendarService.islandWeekStart(containing: selected)) {
             await calendar.refresh(weekContaining: selected)
@@ -132,14 +157,10 @@ struct IslandTodayView: View {
 
     // MARK: Header controls
 
-    /// Moves the page to `day`, sliding the new day in from the side it lies on.
-    /// The direction is set first and the move follows on the next turn: a
-    /// leaving view keeps the transition it was last drawn with, so both have
-    /// to be settled before the animation starts or it would leave the wrong way.
     private func go(to day: Date) {
-        let calendar = Calendar.current
-        guard !calendar.isDate(day, inSameDayAs: selected) else { return }
-        forward = calendar.startOfDay(for: day) > calendar.startOfDay(for: selected)
+        let cal = Calendar.current
+        guard !cal.isDate(day, inSameDayAs: selected) else { return }
+        forward = cal.startOfDay(for: day) > cal.startOfDay(for: selected)
         DispatchQueue.main.async {
             withAnimation(ListMotion.animation(reduceMotion: reduceMotion)) { selected = day }
         }
@@ -174,40 +195,119 @@ struct IslandTodayView: View {
     private func dayNavigationBar(now: Date, isToday: Bool) -> some View {
         HStack(spacing: ScheduleDayNavigationLayout.spacing) {
             dayStepButton("chevron.left", days: -1)
-            HStack(spacing: 6) {
-                Spacer(minLength: 0)
-                if isToday {
-                    CapsText(L10n.s("Today"), tint: Color(hex: "#5B8DEF"), size: 9)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color(hex: "#5B8DEF").opacity(0.14), in: Capsule())
-                }
-                Text(selected.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                    .font(DroppyUI.font(12, .semibold))
-                    .foregroundStyle(.white.opacity(0.9))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                    .layoutPriority(1)
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity)
-            if !isToday {
-                Button {
-                    go(to: now)
-                } label: {
-                    Text(L10n.s("Today"))
-                        .font(DroppyUI.font(11, .semibold))
-                        .foregroundStyle(.white.opacity(0.88))
-                        .padding(.horizontal, 10)
-                        .frame(height: ScheduleDayNavigationLayout.returnTargetHeight)
-                        .background(Color.white.opacity(0.09), in: Capsule())
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(DroppyPressStyle())
-            }
+            Text(selected.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                .font(DroppyUI.font(12.5, .semibold))
+                .foregroundStyle(.white.opacity(0.95))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityValue(isToday ? L10n.s("Today") : "")
+            todayReturnButton(now: now, isToday: isToday)
             dayStepButton("chevron.right", days: 1)
         }
         .frame(height: ScheduleDayNavigationLayout.targetSize)
+    }
+
+    /// The way back to today. Its slot is always there (an empty spacer on
+    /// today) so the date keeps one position while stepping through days.
+    @ViewBuilder
+    private func todayReturnButton(now: Date, isToday: Bool) -> some View {
+        if isToday {
+            Text(L10n.s("Today"))
+                .font(DroppyUI.font(10.5, .medium))
+                .foregroundStyle(Color(hex: "#78A6FF").opacity(0.7))
+                .lineLimit(1)
+                .frame(width: ScheduleDayNavigationLayout.returnTargetWidth,
+                       height: ScheduleDayNavigationLayout.returnTargetHeight)
+                .accessibilityHidden(true)
+        } else {
+            Button {
+                go(to: now)
+            } label: {
+                Text(L10n.s("Today"))
+                    .font(DroppyUI.font(10.5, .medium))
+                    .foregroundStyle(Color(hex: "#78A6FF"))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 9)
+                    .frame(height: ScheduleDayNavigationLayout.returnTargetHeight)
+                    .background(Color(hex: "#5B8DEF").opacity(0.14), in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(DroppyPressStyle())
+            .frame(width: ScheduleDayNavigationLayout.returnTargetWidth,
+                   height: ScheduleDayNavigationLayout.returnTargetHeight)
+        }
+    }
+
+    /// Clean, borderless 7-day strip using cached weekday symbols and
+    /// zero-allocation event presence checks.
+    private func weekStrip(now: Date) -> some View {
+        let cal = Calendar.current
+        let symbols = cal.shortWeekdaySymbols
+        let monday = CalendarService.islandWeekStart(containing: selected)
+
+        return HStack(spacing: 4) {
+            ForEach(0..<7, id: \.self) { offset in
+                if let date = cal.date(byAdding: .day, value: offset, to: monday) {
+                    let isSelected = cal.isDate(date, inSameDayAs: selected)
+                    let isToday = cal.isDate(date, inSameDayAs: now)
+                    let hasEvents = calendar.hasScheduleEvents(on: date)
+                    let weekdayIndex = max(0, min(symbols.count - 1, cal.component(.weekday, from: date) - 1))
+                    let weekdayLabel = symbols[weekdayIndex].prefix(3).uppercased()
+                    let dayNumber = cal.component(.day, from: date)
+
+                    Button {
+                        go(to: date)
+                    } label: {
+                        VStack(spacing: 1.5) {
+                            Text(weekdayLabel)
+                                .font(.system(size: 7.5, weight: .semibold))
+                                .tracking(0.3)
+                                .foregroundStyle(
+                                    isSelected ? Color.white.opacity(0.82)
+                                        : isToday ? Color(hex: "#78A6FF")
+                                        : DroppyUI.textTertiary
+                                )
+                            Text("\(dayNumber)")
+                                .font(DroppyUI.display(12, isSelected || isToday ? .semibold : .medium).monospacedDigit())
+                                .foregroundStyle(
+                                    isSelected ? Color.white
+                                        : isToday ? Color(hex: "#8BB4FF")
+                                        : hasEvents ? Color.white.opacity(0.86) : DroppyUI.textTertiary
+                                )
+                            Circle()
+                                .fill(
+                                    hasEvents
+                                        ? (isSelected ? Color.white.opacity(0.8) : (isToday ? Color(hex: "#5B8DEF") : Color.white.opacity(0.28)))
+                                        : Color.clear
+                                )
+                                .frame(width: 3, height: 3)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 34)
+                        .background {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .fill(Color(hex: "#4C82F7"))
+                            } else if isToday {
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .fill(Color(hex: "#5B8DEF").opacity(0.12))
+                            }
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                    .accessibilityValue(isToday ? L10n.s("Today") : "")
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+        }
+        .padding(.vertical, 2)
     }
 
     private func dayStepButton(_ symbol: String, days: Int) -> some View {
@@ -216,33 +316,14 @@ struct IslandTodayView: View {
             go(to: moved)
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(.white.opacity(0.88))
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.82))
                 .frame(width: ScheduleDayNavigationLayout.targetSize, height: ScheduleDayNavigationLayout.targetSize)
-                .background(Color.white.opacity(0.08), in: Circle())
+                .background(Color.white.opacity(0.065), in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(DroppyPressStyle())
         .accessibilityLabel(days < 0 ? L10n.s("Previous day") : L10n.s("Next day"))
         .help(days < 0 ? L10n.s("Previous day") : L10n.s("Next day"))
-    }
-
-    @ViewBuilder
-    private var batteryPill: some View {
-        if stats.battery.hasBattery {
-            HStack(spacing: 3) {
-                Image(systemName: stats.battery.symbolName)
-                    .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(stats.battery.isCharging ? DroppyUI.mint : DroppyUI.textTertiary)
-                Text(L10n.f("%lld%%", stats.battery.level))
-                    .font(DroppyUI.font(8.5, .semibold))
-                    .foregroundStyle(DroppyUI.textSecondary)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(stats.battery.isCharging ? L10n.f("Battery %lld percent, charging", stats.battery.level) : L10n.f("Battery %lld percent", stats.battery.level))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3)
-            .background(Color.white.opacity(0.06), in: Capsule())
-        }
     }
 }

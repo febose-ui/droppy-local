@@ -28,6 +28,7 @@ struct AgentSessionSheet: View {
     @State private var stopArmed = false
     @State private var steerText = ""
     @FocusState private var steerFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Snapshots can open with a checkpoint's undo question showing.
     init(row: AgentRowModel, session: HookSession?, now: Date = Date(), links: [AgentSessionLink] = [],
@@ -64,7 +65,8 @@ struct AgentSessionSheet: View {
                 .foregroundStyle(DroppyUI.textSecondary)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
-            Rectangle().fill(DroppyUI.stroke).frame(height: 1)
+                .help(row.title)
+            NotchHairline()
             ScrollViewReader { proxy in
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: DroppyUI.Space.l) {
@@ -73,15 +75,15 @@ struct AgentSessionSheet: View {
                         if let session, !session.checkpoints.isEmpty { checkpointSection(session) }
                         if !links.isEmpty { linkSection }
                     }
-                    .padding(.bottom, DroppyUI.Space.s)
+                    .padding(.bottom, DroppyUI.Space.l)
                 }
                 // An Undo question opening low in the list scrolls into view.
                 .onChange(of: confirming, initial: true) { _, id in
                     guard let id else { return }
-                    withAnimation(.snappy(duration: 0.25)) { proxy.scrollTo(id, anchor: .bottom) }
+                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { proxy.scrollTo(id, anchor: .bottom) }
                 }
             }
-            .bottomScrollFade(14)
+            .bottomScrollFade(16)
             if canShowSteer { steerBar }
             actionBar
         }
@@ -100,6 +102,7 @@ struct AgentSessionSheet: View {
     private var header: some View {
         let quiet = row.state == .done || row.state == .observing
         let status = AgentListRow.status(row)
+        let elapsed = agentShortElapsed(now.timeIntervalSince(row.since), finished: quiet)
         return HStack(alignment: .top, spacing: DroppyUI.Space.m) {
             AgentRowIcon(row: row, size: 32)
             VStack(alignment: .leading, spacing: 3) {
@@ -107,21 +110,30 @@ struct AgentSessionSheet: View {
                     .font(DroppyUI.display(15))
                     .foregroundStyle(DroppyUI.text)
                     .lineLimit(1)
+                    .allowsTightening(true)
+                    .minimumScaleFactor(0.9)
+                    .help(row.headline)
                 HStack(spacing: DroppyUI.Space.xs) {
                     AgentOrb(state: row.state, size: 6)
                         .frame(width: 12, height: 12)
                         .padding(.leading, -3)
+                        .accessibilityHidden(true)
                     Text(status)
                         .foregroundStyle(row.state.tint)
                         .contentTransition(.opacity)
-                    Text(L10n.f("\u{00B7}  %@", agentShortElapsed(now.timeIntervalSince(row.since), finished: quiet)))
+                        .help(status)
+                    Text(L10n.f("\u{00B7}  %@", elapsed))
                         .foregroundStyle(DroppyUI.textTertiary)
                         .monospacedDigit()
                 }
                 .font(DroppyUI.font(11, .medium))
                 .lineLimit(1)
+                .allowsTightening(true)
                 .animation(.easeInOut(duration: 0.25), value: status)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(L10n.f("%@, %@, %@", row.toolName, row.headline, status))
+            .accessibilityValue(elapsed)
             Spacer(minLength: DroppyUI.Space.s)
             Button(action: onClose) {
                 Image(systemName: "xmark")
@@ -141,6 +153,7 @@ struct AgentSessionSheet: View {
         Text(text)
             .font(DroppyUI.font(11, .semibold))
             .foregroundStyle(DroppyUI.textTertiary)
+            .accessibilityAddTraits(.isHeader)
     }
 
     // MARK: Steps & Reply
@@ -195,46 +208,58 @@ struct AgentSessionSheet: View {
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(DroppyUI.textSecondary)
                             .frame(width: 16)
+                            .accessibilityHidden(true)
                         Text(checkpoint.label)
                             .font(DroppyUI.font(11))
                             .foregroundStyle(DroppyUI.text.opacity(checkpoint.undone ? 0.45 : 0.9))
                             .lineLimit(1)
+                            .truncationMode(.middle)
+                            .help(checkpoint.label)
                         Spacer(minLength: DroppyUI.Space.s)
                         Text(checkpoint.date, format: .dateTime.hour().minute())
                             .font(DroppyUI.number(9.5, .medium))
                             .foregroundStyle(DroppyUI.textTertiary)
+                            .fixedSize()
                         if checkpoint.undone {
                             Text(L10n.s("Undone"))
                                 .font(DroppyUI.font(9.5, .semibold))
                                 .foregroundStyle(DroppyUI.textTertiary)
+                                .fixedSize()
                         } else if confirming != checkpoint.id {
-                            Button(L10n.s("Undo to here")) { withAnimation(.snappy(duration: 0.15)) { confirming = checkpoint.id } }
+                            Button(L10n.s("Undo to here")) { withAnimation(reduceMotion ? nil : .snappy(duration: 0.15)) { confirming = checkpoint.id } }
                                 .buttonStyle(.plain)
                                 .font(DroppyUI.font(11, .semibold))
                                 .foregroundStyle(DroppyUI.amber)
+                                .fixedSize()
                         }
                     }
                     if confirming == checkpoint.id {
-                        HStack(spacing: DroppyUI.Space.s) {
+                        VStack(alignment: .leading, spacing: DroppyUI.Space.s) {
                             Text(L10n.s("Put the project's files back as they were? What's there now is saved as another checkpoint first."))
                                 .font(DroppyUI.font(11))
                                 .foregroundStyle(DroppyUI.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
-                            Spacer(minLength: DroppyUI.Space.xs)
-                            Button(L10n.s("Cancel")) { confirming = nil }
+                            HStack(spacing: DroppyUI.Space.s) {
+                                Spacer(minLength: 0)
+                                Button(L10n.s("Cancel")) {
+                                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.15)) { confirming = nil }
+                                }
                                 .buttonStyle(.plain)
                                 .font(DroppyUI.font(11, .medium))
                                 .foregroundStyle(DroppyUI.textSecondary)
-                            Button(L10n.s("Undo")) {
-                                confirming = nil
-                                onUndo(checkpoint)
+                                .padding(.horizontal, DroppyUI.Space.s)
+                                .frame(height: 22)
+                                Button(L10n.s("Undo")) {
+                                    confirming = nil
+                                    onUndo(checkpoint)
+                                }
+                                .buttonStyle(.plain)
+                                .font(DroppyUI.font(11, .semibold))
+                                .foregroundStyle(AgentInk.onBright)
+                                .padding(.horizontal, DroppyUI.Space.m)
+                                .frame(height: 22)
+                                .background(DroppyUI.amber, in: Capsule())
                             }
-                            .buttonStyle(.plain)
-                            .font(DroppyUI.font(11, .semibold))
-                            .foregroundStyle(AgentInk.onBright)
-                            .padding(.horizontal, DroppyUI.Space.m)
-                            .frame(height: 22)
-                            .background(DroppyUI.amber, in: Capsule())
                         }
                         .padding(DroppyUI.Space.s + 2)
                         .background(DroppyUI.amber.opacity(0.08), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
@@ -257,6 +282,7 @@ struct AgentSessionSheet: View {
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(DroppyUI.amber)
                             .frame(width: 16)
+                            .accessibilityHidden(true)
                         Text(link.direction == .to ? L10n.f("Handed to %@", link.tool) : L10n.f("Handed from %@", link.tool))
                             .font(DroppyUI.font(11, .medium))
                             .foregroundStyle(DroppyUI.text.opacity(0.9))
@@ -265,11 +291,13 @@ struct AgentSessionSheet: View {
                             .font(DroppyUI.font(11))
                             .foregroundStyle(DroppyUI.textSecondary)
                             .lineLimit(1)
+                            .help(link.task)
                         Spacer(minLength: 0)
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
             }
         }
     }
@@ -317,6 +345,7 @@ struct AgentSessionSheet: View {
                     .font(DroppyUI.font(10))
                     .foregroundStyle(receipt.status == .delivered ? AgentDisplayState.done.tint : DroppyUI.amber)
                     .lineLimit(1)
+                    .help(L10n.f("%@ \u{00B7} %@", statusText, receipt.text))
             }
         }
     }
@@ -332,25 +361,30 @@ struct AgentSessionSheet: View {
 
     private var actionBar: some View {
         HStack(spacing: DroppyUI.Space.s) {
-            SheetButton(title: L10n.s("Open terminal"), symbol: "terminal", enabled: canOpenTerminal, action: onOpenTerminal)
+            SheetButton(title: L10n.s("Open terminal"), symbol: "terminal", enabled: canOpenTerminal,
+                        hint: canOpenTerminal ? L10n.s("Bring its terminal tab to the front") : L10n.s("It isn't running in a terminal"),
+                        action: onOpenTerminal)
                 .help(canOpenTerminal ? L10n.s("Bring its terminal tab to the front") : L10n.s("It isn't running in a terminal"))
-            SheetButton(title: L10n.s("Jump to"), symbol: "arrow.up.forward.app", enabled: canJump, action: onJump)
+            SheetButton(title: L10n.s("Jump to"), symbol: "arrow.up.forward.app", enabled: canJump,
+                        hint: L10n.s("Switch to the app it runs in"), action: onJump)
                 .help(L10n.s("Switch to the app it runs in"))
             Spacer(minLength: 0)
             if canStop {
-                SheetButton(title: stopArmed ? L10n.s("Stop it?") : L10n.s("Stop"), symbol: "stop.fill", style: stopArmed ? .destructiveFilled : .destructive) {
+                SheetButton(title: stopArmed ? L10n.s("Stop it?") : L10n.s("Stop"), symbol: "stop.fill",
+                            style: stopArmed ? .destructiveFilled : .destructive,
+                            hint: L10n.s("Deny what it's waiting on, or interrupt it as Ctrl-C would")) {
                     if stopArmed {
                         stopArmed = false
                         onStop()
                     } else {
-                        withAnimation(.snappy(duration: 0.15)) { stopArmed = true }
+                        withAnimation(reduceMotion ? nil : .snappy(duration: 0.15)) { stopArmed = true }
                     }
                 }
                 .help(L10n.s("Deny what it's waiting on, or interrupt it as Ctrl-C would"))
                 .task(id: stopArmed) {
                     guard stopArmed else { return }
                     try? await Task.sleep(for: .seconds(3))
-                    withAnimation(.snappy(duration: 0.15)) { stopArmed = false }
+                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.15)) { stopArmed = false }
                 }
             }
         }
@@ -379,6 +413,7 @@ private struct StepLine: View {
                 Image(systemName: symbol)
                     .font(.system(size: 8.5, weight: .semibold))
                     .foregroundStyle(tint)
+                    .accessibilityHidden(true)
             }
             .frame(width: 16)
             Text(step.text)
@@ -390,9 +425,11 @@ private struct StepLine: View {
             Text(step.date, format: .dateTime.hour().minute())
                 .font(DroppyUI.number(9.5, .medium))
                 .foregroundStyle(DroppyUI.textTertiary)
+                .fixedSize()
         }
         .frame(height: 22)
         .help(step.text)
+        .accessibilityElement(children: .combine)
     }
 
     private var symbol: String {
@@ -429,14 +466,27 @@ private struct SheetButton: View {
     let symbol: String
     var enabled = true
     var style: Style = .plain
+    /// Why it is unavailable, when it is: VoiceOver gets the same words as the tooltip.
+    var hint: String? = nil
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
+        Group {
+            if let hint {
+                button.accessibilityHint(hint)
+            } else {
+                button
+            }
+        }
+    }
+
+    private var button: some View {
         Button(action: action) {
             Label(title, systemImage: symbol)
                 .font(DroppyUI.font(11, .semibold))
                 .labelStyle(.titleAndIcon)
+                .lineLimit(1)
                 .foregroundStyle(foreground)
                 .padding(.horizontal, DroppyUI.Space.m)
                 .frame(height: 28)

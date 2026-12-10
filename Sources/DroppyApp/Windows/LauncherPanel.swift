@@ -8,7 +8,9 @@ import SwiftUI
 final class LauncherPanel: LazyContentPanel {
     weak var center: LauncherCenter?
 
-    private static let size = NSSize(width: 640, height: 460)
+    /// The same size `LauncherView` draws, so the window can never be smaller
+    /// than its content.
+    private static let size = LauncherView.contentSize
 
     init(center: LauncherCenter) {
         self.center = center
@@ -36,14 +38,23 @@ final class LauncherPanel: LazyContentPanel {
     /// keyboard launcher should appear.
     func placeAndShow() {
         let screen = NotchDetector.screen(containing: NSEvent.mouseLocation) ?? NSScreen.main
-        guard let screen else { orderFrontRegardless(); return }
-        let visible = screen.visibleFrame
         let size = Self.size
-        let origin = NSPoint(
-            x: visible.midX - size.width / 2,
-            y: visible.maxY - size.height - 88
-        )
-        setFrame(NSRect(origin: origin, size: size), display: true)
+        guard let screen else {
+            // No resolvable screen is effectively unreachable; keep the panel's
+            // existing placement rather than moving it to the origin.
+            orderFrontRegardless()
+            makeKey()
+            return
+        }
+        let visible = screen.visibleFrame
+        let inset: CGFloat = 16
+        // Keep the whole panel on the display even on a short screen; the
+        // preferred spot stays 88 pt below the menu bar.
+        let x = min(max(visible.midX - size.width / 2, visible.minX + inset),
+                    max(visible.minX + inset, visible.maxX - size.width - inset))
+        let y = min(max(visible.maxY - size.height - 88, visible.minY + inset),
+                    max(visible.minY + inset, visible.maxY - size.height - inset))
+        setFrame(NSRect(origin: NSPoint(x: x, y: y), size: size), display: true)
         orderFrontRegardless()
         makeKey()
     }

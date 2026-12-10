@@ -60,55 +60,34 @@ struct DropRecipeReceiptPreviewView: View {
 
     var body: some View {
         let content = receiptContent
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "doc.text")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(accentColor)
-                    .frame(width: 32, height: 32)
-                    .background(accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.s(isJob ? "Job receipt" : "Batch receipt"))
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color.primary)
-                    Text(focusedReceipt == nil
-                         ? L10n.s("Preview the exact local record before copying or saving it.")
-                         : L10n.s("The selected file is summarized first; the export still contains the whole receipt."))
+        return VStack(spacing: 0) {
+            header
+            cardDivider
+            VStack(alignment: .leading, spacing: 10) {
+                if !isCurrent {
+                    Text(L10n.s("This Recent record changed. Close and reopen the receipt."))
                         .font(.system(size: 11))
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(warningColor)
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(9)
+                        .background(warningColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .accessibilityLabel(L10n.s("This Recent record changed. Close and reopen the receipt."))
                 }
-                Spacer(minLength: 6)
-                Button(L10n.s("Done")) { dismiss() }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-            }
 
-            if !isCurrent {
-                Text(L10n.s("This Recent record changed. Close and reopen the receipt."))
-                    .font(.system(size: 11))
-                    .foregroundStyle(warningColor)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(9)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(warningColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            }
+                if let focusedReceipt {
+                    selectedFileCard(focusedReceipt, rowText: focusedRowText(in: content))
+                }
 
-            if let focusedReceipt {
-                selectedFileCard(focusedReceipt)
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     Picker(L10n.s("Format"), selection: $format) {
                         Text(L10n.s("Plain text")).tag(DropRecipeReceiptFormat.text)
                         Text("CSV").tag(DropRecipeReceiptFormat.csv)
                     }
                     .labelsHidden()
                     .pickerStyle(.segmented)
-                    .frame(width: 170)
+                    .frame(width: 150)
                     .accessibilityLabel(L10n.s("Receipt format"))
-
                     Button(isChecking ? L10n.s("Checking files…") : L10n.s("Check files now")) {
                         checkFiles()
                     }
@@ -117,71 +96,73 @@ struct DropRecipeReceiptPreviewView: View {
                     .disabled(isChecking || !isCurrent)
                     .help(L10n.s("Explicitly re-check recorded files without changing them."))
                     if isChecking {
-                        ProgressView().controlSize(.small)
+                        ProgressView()
+                            .controlSize(.small)
                             .accessibilityLabel(L10n.s("Checking files…"))
                     }
-                    Spacer(minLength: 4)
-                }
-                HStack(spacing: 8) {
-                    Button(L10n.s("Copy receipt")) { copyReceipt() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(accentColor)
-                        .controlSize(.small)
-                        .disabled(!isCurrent)
-                    Button(L10n.s("Save receipt…")) { saveReceipt() }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .disabled(!isCurrent)
-                    Text(L10n.s(isJob ? "Exports the whole job receipt" : "Exports the whole batch receipt"))
-                        .font(.system(size: 10))
-                        .foregroundStyle(Color.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Spacer(minLength: 4)
-                }
-            }
-
-            if let focusedReceipt, let rowText = focusedRowText(in: content) {
-                focusedRowCard(focusedReceipt, text: rowText)
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Label(L10n.s("Full receipt"), systemImage: "doc.plaintext")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Color.primary)
                     Spacer(minLength: 4)
                     Text(L10n.s("Exact export contents"))
                         .font(.system(size: 9.5))
                         .foregroundStyle(Color.secondary)
+                        .lineLimit(1)
                 }
-                DropRecipeReceiptTextSurface(
-                    content: content,
-                    focusedRow: focusedReceiptRow,
-                    format: format
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1)
-                )
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
 
-            if let notice {
-                Text(notice)
-                    .font(.system(size: 11))
-                    .foregroundStyle(Color.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            receiptSection(content: content)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            cardDivider
+            footer
         }
-        .padding(16)
         .frame(minWidth: 460, idealWidth: 560, minHeight: 430, idealHeight: 620)
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
-    private func selectedFileCard(_ focused: DropRecipeReceiptFocusedRow) -> some View {
+    private var cardDivider: some View {
+        Rectangle()
+            .fill(Color.primary.opacity(0.09))
+            .frame(height: 1)
+            .accessibilityHidden(true)
+    }
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "doc.text")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(accentColor)
+                .frame(width: 34, height: 34)
+                .background(accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(L10n.s(isJob ? "Job receipt" : "Batch receipt"))
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color.primary)
+                }
+                Text(focusedReceipt == nil
+                     ? L10n.s("Preview the exact local record before copying or saving it.")
+                     : L10n.s("The selected file is summarized first; the export still contains the whole receipt."))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Button(L10n.s("Done")) { dismiss() }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .keyboardShortcut(.cancelAction)
+                .help(L10n.s("Close"))
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 16)
+        .padding(.bottom, 12)
+    }
+
+    private func selectedFileCard(_ focused: DropRecipeReceiptFocusedRow, rowText: String?) -> some View {
         let report = focused.report
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 9) {
@@ -191,11 +172,11 @@ struct DropRecipeReceiptPreviewView: View {
                     .frame(width: 30, height: 30)
                     .background(receiptOutcomeTint(focused.row.outcome).opacity(0.13),
                                 in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(L10n.s("Selected file"))
+                    Text(L10n.s("Selected file").uppercased())
                         .font(.system(size: 9.5, weight: .semibold))
                         .foregroundStyle(Color.secondary)
-                        .textCase(.uppercase)
                     Text(report.sourceName)
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Color.primary)
@@ -220,6 +201,7 @@ struct DropRecipeReceiptPreviewView: View {
                     .foregroundStyle(Color.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                    .help(outputLine)
             }
             Text(folderContext(for: report))
                 .font(.system(size: 10))
@@ -231,6 +213,28 @@ struct DropRecipeReceiptPreviewView: View {
                 .font(.system(size: 10))
                 .foregroundStyle(focused.row.verification == .notChecked ? Color.secondary : verificationTint(focused.row.verification))
                 .fixedSize(horizontal: false, vertical: true)
+            if let rowText {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(L10n.s("Focused row"))
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(Color.secondary)
+                    Text(rowText)
+                        .font(.system(size: 9.5, design: .monospaced))
+                        .foregroundStyle(Color.primary)
+                        .lineLimit(2)
+                        .truncationMode(.middle)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                        .help(rowText)
+                    Spacer(minLength: 0)
+                    Text(focused.row.key)
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(Color.secondary)
+                        .lineLimit(1)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(L10n.f("Focused receipt row %@", focused.row.key))
+            }
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -243,39 +247,67 @@ struct DropRecipeReceiptPreviewView: View {
         .accessibilityLabel(L10n.f("Receipt for %@", report.sourceName))
     }
 
-    private func focusedRowCard(_ focused: DropRecipeReceiptFocusedRow, text: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+    private func receiptSection(content: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Label(L10n.s("Focused row"), systemImage: "scope")
-                    .font(.system(size: 10, weight: .semibold))
+                Label(L10n.s("Full receipt"), systemImage: "doc.plaintext")
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Color.primary)
                 Spacer(minLength: 4)
-                Text(focused.row.key)
-                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                Text(L10n.s("Exact export contents"))
+                    .font(.system(size: 9.5))
                     .foregroundStyle(Color.secondary)
+                    .lineLimit(1)
             }
-            Text(text)
-                .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(Color.primary)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
+            DropRecipeReceiptTextSurface(
+                content: content,
+                focusedRow: focusedReceiptRow,
+                format: format
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1)
+            )
+            .accessibilityLabel(L10n.s("Full receipt"))
+            .accessibilityHint(L10n.s("Exact export contents"))
         }
-        .padding(.leading, 12)
-        .padding([.top, .trailing, .bottom], 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(alignment: .leading) {
-            RoundedRectangle(cornerRadius: 2, style: .continuous)
-                .fill(receiptOutcomeTint(focused.row.outcome))
-                .frame(width: 4)
-                .padding(.leading, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var footer: some View {
+        HStack(alignment: .center, spacing: 10) {
+            if let notice {
+                Label(notice, systemImage: notice == L10n.s("Receipt copied") || notice == L10n.s("Receipt saved")
+                      ? "checkmark.circle.fill" : "info.circle.fill")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(notice == L10n.s("Receipt copied") || notice == L10n.s("Receipt saved")
+                                     ? accentColor : Color.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(notice)
+            } else {
+                Text(L10n.s(isJob ? "Exports the whole job receipt" : "Exports the whole batch receipt"))
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            Spacer(minLength: 6)
+            Button(L10n.s("Save receipt…")) { saveReceipt() }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(!isCurrent)
+            Button(L10n.s("Copy receipt")) { copyReceipt() }
+                .buttonStyle(.borderedProminent)
+                .tint(accentColor)
+                .controlSize(.small)
+                .disabled(!isCurrent)
+                .keyboardShortcut(.defaultAction)
         }
-        .background(Color.primary.opacity(0.032), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
-        )
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(L10n.f("Focused receipt row %@", focused.row.key))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 
     private func outputSummary(for report: DropRecipeItemReport) -> String? {

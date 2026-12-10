@@ -1,4 +1,5 @@
 import Foundation
+import os
 import SQLite3
 
 /// Notes on disk: `~/.notchagent/notes.db`, next to the agents' data, readable
@@ -164,7 +165,7 @@ final class NotesDatabase: @unchecked Sendable {
     @discardableResult
     func importLegacy(from defaults: UserDefaults, now: Date = Date()) -> ImportResult {
         if meta(Self.importedMarker) != nil { return .alreadyImported }
-        let stamp = ISO8601DateFormatter().string(from: now)
+        let stamp = Self.isoStamp(from: now)
         guard let data = defaults.data(forKey: Self.legacyKey), !data.isEmpty else {
             return queue.sync { write(currentNotes(), meta: (Self.importedMarker, stamp)) } ? .nothingToImport : .failed
         }
@@ -208,11 +209,20 @@ final class NotesDatabase: @unchecked Sendable {
         }
     }
 
-    private func writeBackup(_ data: Data, now: Date) -> URL? {
-        let folder = url.deletingLastPathComponent()
+    private static let backupDateFormatterLock: OSAllocatedUnfairLock<DateFormatter> = {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyyMMdd-HHmmss"
-        let file = folder.appendingPathComponent("notes-v1-backup-\(formatter.string(from: now)).json")
+        return OSAllocatedUnfairLock(initialState: formatter)
+    }()
+
+    private static func isoStamp(from date: Date) -> String {
+        date.ISO8601Format()
+    }
+
+    private func writeBackup(_ data: Data, now: Date) -> URL? {
+        let folder = url.deletingLastPathComponent()
+        let stamp = Self.backupDateFormatterLock.withLock { $0.string(from: now) }
+        let file = folder.appendingPathComponent("notes-v1-backup-\(stamp).json")
         guard FileManager.default.createFile(atPath: file.path, contents: data, attributes: [.posixPermissions: 0o600]) else { return nil }
         return file
     }

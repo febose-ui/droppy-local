@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Counts direction changes of a dragged pointer. A shake is three quick
 /// reversals, each travelling at least `minimumTravel` points.
@@ -100,6 +101,13 @@ final class BasketModel: ObservableObject {
     @Published var presentationScale: CGFloat = 1
     @Published var presentationOpacity: Double = 1
 
+    /// This basket's zero-based slot. The header names the basket and offers
+    /// the other slots only while more than one is actually wired up.
+    var slot = 0
+    /// Every basket store, so the header can say what the siblings hold.
+    /// Empty in reviews and previews, which only ever have the one store.
+    var slotStores: [ShelfTrayStore] = []
+
     var onClose: () -> Void = {}
     var onEmptied: () -> Void = {}
     var onPointer: (Bool) -> Void = { _ in }
@@ -108,6 +116,10 @@ final class BasketModel: ObservableObject {
     }
     var recipeStore: DropRecipeStore?
     var onCancelReview: () -> Void = {}
+    /// The header's slot control asks the controller to show another slot in
+    /// place. Each slot keeps its own panel and store, so this only changes
+    /// which panel is on screen.
+    var onSelectSlot: (Int) -> Void = { _ in }
 
     init(store: ShelfTrayStore) {
         self.store = store
@@ -184,6 +196,10 @@ final class BasketPanel: LazyContentPanel {
 
     func dismiss() {
         tuckWorkItem?.cancel()
+        // A hidden panel is not under the pointer. Leaving a stale `true`
+        // here would silently disable Auto-hide the next time this slot is
+        // shown somewhere the pointer never enters.
+        isPointerInside = false
         orderOut(nil)
     }
 
@@ -293,6 +309,13 @@ final class BasketController {
                                         recipeSession: self.recipeSession, recipesController: self.recipesController)
         }
         let panel = BasketPanel(model: model)
+        model.slot = slot
+        model.slotStores = ownStores
+        model.onSelectSlot = { [weak self, weak panel] target in
+            guard let self, let panel else { return }
+            // Let the menu finish closing before its window changes slots.
+            Task { @MainActor in self.presentSlot(target, replacing: panel) }
+        }
         model.onClose = { [weak panel] in
             guard let panel else { return }
             panel.model.store.clear()
@@ -304,6 +327,17 @@ final class BasketController {
         }
         panels[slot] = panel
         return panel
+    }
+
+    /// Shows another slot's panel where the current one sits. Nothing is
+    /// moved, cleared or remapped: every slot keeps its own panel, store,
+    /// delivery target and prefs, so switching is purely which panel shows.
+    private func presentSlot(_ slot: Int, replacing source: BasketPanel) {
+        guard (0..<BasketSlots.maximum).contains(slot), slot != source.model.slot else { return }
+        let centre = NSPoint(x: source.frame.midX, y: source.frame.midY)
+        let target = panel(forSlot: slot)
+        source.dismiss()
+        target.present(near: centre)
     }
 
     private var createdPanels: [BasketPanel] {
@@ -540,9 +574,36 @@ struct BasketView: View {
     }
 }
 
+/// What a drop actually changed, so the well can say it instead of silently
+/// swallowing a repeat. Counts come from the same duplicate rule the store's
+/// `insert` uses: a source path already present (as itself or as a private
+/// copy's source) is a repeat, and a path repeated inside one drop counts once.
+struct BasketDropResult: Equatable {
+    var added: Int
+    var duplicates: Int
+
+    var isRepeatOnly: Bool { added == 0 }
+
+    var summary: String {
+        switch (added, duplicates) {
+        case (0, 0):
+            return L10n.s("Already here")
+        case (0, _):
+            return L10n.f("%lld already present", duplicates)
+        case (_, 0):
+            return L10n.f("%lld added", added)
+        default:
+            return L10n.f("%lld added", added) + " · " + L10n.f("%lld already present", duplicates)
+        }
+    }
+}
+
 private struct BasketContent: View {
     @ObservedObject var model: BasketModel
     @ObservedObject var store: ShelfTrayStore
+    /// The bar replaces the recipe row while a drag is live, so it can stay
+    /// directly below the well without squeezing the well to nothing.
+    @ObservedObject private var drag = FileDragState.shared
     @State private var isDropTargeted = false
     @State private var selectedIDs: Set<UUID> = []
     @State private var actionBusy = false
@@ -552,6 +613,10 @@ private struct BasketContent: View {
     @State private var chosenRecipe: DropRecipe?
     /// The folder header currently under the pointer during a file drop.
     @State private var folderDropTarget: String?
+    /// The receipt for the last drop. It stays until the pointer leaves and
+    /// comes back, never on a timer.
+    @State private var dropResult: BasketDropResult?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
     private let well = RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -566,13 +631,25 @@ private struct BasketContent: View {
         .background(Color.black, in: shape)
         .overlay { shape.strokeBorder(.white.opacity(isDropTargeted ? 0.4 : 0.1), lineWidth: 1) }
         .contentShape(shape)
-        .onHover { model.onPointer($0) }
-        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { store.accept($0) }
+        .onHover { inside in
+            model.onPointer(inside)
+            // The drop receipt is short-lived: it clears when the pointer
+            // comes back, so it never becomes permanent furniture.
+            if inside, dropResult != nil { dropResult = nil }
+        }
+        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { acceptDrop($0) }
         .onChange(of: isDropTargeted) { _, targeted in
-            if targeted { model.onPointer(true) }
+            if targeted {
+                model.onPointer(true)
+                dropResult = nil
+            }
         }
         .onChange(of: store.items.isEmpty) { _, empty in
             if empty { model.onEmptied() }
+        }
+        .onChange(of: selectedIDs) { _, _ in
+            // Acting on a row means the drop receipt has been read.
+            if dropResult != nil { dropResult = nil }
         }
         // Explicit use only: the Basket appearing is the moment the user is
         // about to act on parked rows, so the bounded evidence comparison runs
@@ -587,74 +664,214 @@ private struct BasketContent: View {
                 .font(.system(size: 20))
                 .foregroundStyle(.white.opacity(0.8))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Text("\(store.items.count)")
+            if autoHideEnabled {
+                Image(systemName: "timer")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .padding(6)
+                    .accessibilityHidden(true)
+            }
+            Text(String(store.items.count))
                 .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(.white)
                 .frame(minWidth: 16, minHeight: 16)
                 .background(Color(hex: "#1219ED"), in: Circle())
                 .padding(6)
+                .accessibilityHidden(true)
         }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(summaryText)
+        .accessibilityValue(autoHideEnabled ? L10n.s("Auto-hide") : "")
     }
 
     private var full: some View {
         VStack(spacing: 8) {
             header
             if !selectedItems.isEmpty { selectionActions }
-            well
-                .stroke(.white.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [7, 5]))
-                .overlay {
-                    if store.items.isEmpty { emptyState } else { files }
-                }
-            // Beside the well, not on it: a basket opens under the pointer, and
-            // a file let go there must land in the basket, not on a tile.
-            QuickActionsBar()
-            if !store.items.isEmpty { reviewInRecipesControl }
+            dropWell
+            if drag.isDragging {
+                // The bar takes the recipe row's place while a drag is live:
+                // it stays below the well, and the well keeps enough room to
+                // receive the file on a full basket.
+                QuickActionsBar()
+            } else if !store.items.isEmpty {
+                reviewInRecipesControl
+            }
         }
         .padding(10)
     }
 
+    // MARK: Header
+
+    private var basketDefaults: UserDefaults { store.defaultsDomain }
+
+    private var showsSlotIdentity: Bool {
+        let multi = basketDefaults.object(forKey: SettingsKey.basketMulti) as? Bool ?? true
+        return multi && model.slotStores.count > 1
+    }
+
+    private var autoHideEnabled: Bool {
+        basketDefaults.object(forKey: SettingsKey.basketAutoHide) as? Bool ?? false
+    }
+
+    private var instantAppearEnabled: Bool {
+        basketDefaults.object(forKey: SettingsKey.basketInstant) as? Bool ?? false
+    }
+
+    private var slotTitle: String {
+        showsSlotIdentity ? L10n.f("Basket %lld", model.slot + 1) : L10n.s("Basket")
+    }
+
+    private var countText: String {
+        let count = store.items.count
+        guard count > 0 else { return "" }
+        return L10n.f(count == 1 ? "%lld file" : "%lld files", count)
+    }
+
+    private var summaryText: String {
+        countText.isEmpty ? slotTitle : slotTitle + " · " + countText
+    }
+
     private var header: some View {
         let dragURLs = store.massDragURLs()
-        return HStack(spacing: 6) {
-            Image(systemName: "basket.fill").font(.system(size: 11))
-            Text(store.items.isEmpty ? L10n.s("Basket") : L10n.f(store.items.count == 1 ? "%lld file" : "%lld files", store.items.count))
-                .font(.system(size: 12, weight: .semibold))
-            Spacer()
-            if store.canUndoClear {
-                Button {
-                    store.undoClear()
-                    LiveActivityCenter.shared.announce(L10n.s("Tray clear undone"), symbol: "arrow.uturn.backward", tint: "#34D399")
-                } label: {
-                    Image(systemName: "arrow.uturn.backward")
-                        .font(.system(size: 10, weight: .bold))
-                        .frame(width: 20, height: 20)
-                        .background(.white.opacity(0.12), in: Circle())
-                }
-                .buttonStyle(DroppyPressStyle())
-                .keyboardShortcut("z", modifiers: .command)
-                .help(L10n.s("Undo clear · ⌘Z"))
-            }
+        return HStack(spacing: 4) {
+            slotControl
+            Spacer(minLength: 2)
+            if store.canUndoClear { undoClearButton }
             if !store.items.isEmpty {
                 // No chips on an empty slot: a drag or a toggle that does
                 // nothing is not drawn at all.
                 if !dragURLs.isEmpty { dragAllChip(dragURLs) }
+                if autoHideEnabled { autoHideGlyph }
                 clearAfterDropToggle
             }
-            Button(action: model.onClose) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .bold))
-                    .frame(width: 20, height: 20)
-                    .background(.white.opacity(0.12), in: Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(DroppyPressStyle())
-            .keyboardShortcut("w", modifiers: .command)
-            .help(L10n.s("Clear and close · ⌘W"))
+            closeButton
         }
         .foregroundStyle(.white.opacity(0.8))
         .padding(.horizontal, 4)
         .frame(height: 22)
         .background { WindowDragHandle() }
+    }
+
+    /// The basket's identity and, when more than one is wired, the way to its
+    /// siblings. The count badge and slot name keep one width whether the
+    /// basket is empty or full, so the header does not jump.
+    @ViewBuilder
+    private var slotControl: some View {
+        if showsSlotIdentity {
+            Menu {
+                slotMenuItems
+            } label: {
+                slotLabel
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .help(summaryText)
+            .accessibilityLabel(slotTitle)
+            .accessibilityValue(countText)
+        } else {
+            slotLabel
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(slotTitle)
+                .accessibilityValue(countText)
+        }
+    }
+
+    private var slotLabel: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "basket.fill")
+                .font(.system(size: 11))
+            if store.items.count > 0 {
+                Text(String(store.items.count))
+                    .font(.system(size: 9, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.95))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(DroppyUI.accent.opacity(0.24), in: Capsule())
+                    .accessibilityHidden(true)
+            }
+            Text(slotTitle)
+                .font(.system(size: 12, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.82)
+                .layoutPriority(1)
+            if showsSlotIdentity {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 7, weight: .bold))
+                    .opacity(0.55)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var slotMenuItems: some View {
+        ForEach(Array(model.slotStores.indices), id: \.self) { index in
+            Button {
+                model.onSelectSlot(index)
+            } label: {
+                if index == model.slot {
+                    Label(slotMenuTitle(index), systemImage: "checkmark")
+                } else {
+                    Text(slotMenuTitle(index))
+                }
+            }
+            .disabled(index == model.slot)
+        }
+    }
+
+    private func slotMenuTitle(_ index: Int) -> String {
+        let title = L10n.f("Basket %lld", index + 1)
+        guard model.slotStores.indices.contains(index) else { return title }
+        let count = model.slotStores[index].items.count
+        guard count > 0 else { return title }
+        return title + " · " + L10n.f(count == 1 ? "%lld file" : "%lld files", count)
+    }
+
+    private var undoClearButton: some View {
+        Button {
+            store.undoClear()
+            LiveActivityCenter.shared.announce(L10n.s("Tray clear undone"), symbol: "arrow.uturn.backward", tint: "#34D399")
+        } label: {
+            Image(systemName: "arrow.uturn.backward")
+                .font(.system(size: 10, weight: .bold))
+                .frame(width: 20, height: 20)
+                .background(.white.opacity(0.12), in: Circle())
+        }
+        .buttonStyle(DroppyPressStyle())
+        .keyboardShortcut("z", modifiers: .command)
+        .help(L10n.s("Undo clear · ⌘Z"))
+        .accessibilityLabel(L10n.s("Undo clear · ⌘Z"))
+    }
+
+    /// Auto-hide explains why the basket shrinks when the pointer leaves; it
+    /// is a plain status glyph, not a control.
+    private var autoHideGlyph: some View {
+        Image(systemName: "timer")
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(.white.opacity(0.5))
+            .frame(width: 12, height: 20)
+            .help(L10n.s("Auto-hide"))
+            .accessibilityLabel(L10n.s("Auto-hide"))
+            .accessibilityValue(L10n.s("On"))
+    }
+
+    private var closeButton: some View {
+        Button(action: model.onClose) {
+            Image(systemName: "xmark")
+                .font(.system(size: 9, weight: .bold))
+                .frame(width: 20, height: 20)
+                .background(.white.opacity(0.12), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(DroppyPressStyle())
+        .keyboardShortcut("w", modifiers: .command)
+        .help(L10n.s("Clear and close · ⌘W"))
+        .accessibilityLabel(L10n.s("Clear and close · ⌘W"))
     }
 
     /// One drag carrying every distinct, still-existing file in this slot.
@@ -664,6 +881,8 @@ private struct BasketContent: View {
         HStack(spacing: 3) {
             Image(systemName: "square.and.arrow.up")
             Text(L10n.s("Drag all"))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
         }
         .font(.system(size: 10, weight: .medium))
         .foregroundStyle(.white.opacity(0.72))
@@ -690,6 +909,11 @@ private struct BasketContent: View {
             }
         }
         .help(L10n.f("Drag all %lld files out", urls.count))
+        .accessibilityLabel(L10n.f("Drag all %lld files out", urls.count))
+    }
+
+    private var clearAfterDropHelp: String {
+        store.clearAfterDrop ? L10n.s("Clear after drop · On") : L10n.s("Clear after drop · Off")
     }
 
     private var clearAfterDropToggle: some View {
@@ -700,7 +924,9 @@ private struct BasketContent: View {
                 .frame(width: 20, height: 20)
         }
         .buttonStyle(DroppyPressStyle())
-        .help(store.clearAfterDrop ? L10n.s("Clear after drop · On") : L10n.s("Clear after drop · Off"))
+        .help(clearAfterDropHelp)
+        .accessibilityLabel(clearAfterDropHelp)
+        .accessibilityAddTraits(store.clearAfterDrop ? [.isSelected] : [])
     }
 
     private func startReview(items: [ShelfTrayStore.Item], scope: DropRecipeSession.BasketReviewScope, label: String) {
@@ -810,12 +1036,109 @@ private struct BasketContent: View {
         }
     }
 
+    /// The drop area, its empty/files content and the last drop's receipt.
+    /// It shares the window's target state, so the well lights up wherever
+    /// the basket will accept the drop.
+    private var dropWell: some View {
+        ZStack {
+            well.fill(isDropTargeted ? DroppyUI.accent.opacity(0.10) : Color.clear)
+            well.stroke(
+                isDropTargeted ? DroppyUI.accent.opacity(0.85) : .white.opacity(0.2),
+                style: StrokeStyle(lineWidth: 1.5, dash: isDropTargeted ? [] : [7, 5])
+            )
+            if store.items.isEmpty { emptyState } else { files }
+            if let dropResult {
+                dropFeedbackChip(dropResult)
+                    .padding(6)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .clipShape(well)
+        .contentShape(well)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isDropTargeted)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: dropResult)
+        .contextMenu {
+            // Reveal only files that still pass the same live checks the drag
+            // sources use, so a moved or replaced row is never opened in Finder
+            // as though it were the original.
+            let urls = store.massDragURLs()
+            if !urls.isEmpty {
+                Button(L10n.s("Show in Finder")) {
+                    NSWorkspace.shared.activateFileViewerSelecting(urls)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L10n.s("Basket"))
+        .accessibilityValue(countText)
+        .accessibilityHint(L10n.s("Drop files here"))
+    }
+
     private var emptyState: some View {
         VStack(spacing: 5) {
-            Image(systemName: "basket.fill").font(.system(size: 21))
-            Text(L10n.s("Drop files here")).font(.system(size: 12, weight: .semibold))
+            Image(systemName: "basket.fill")
+                .font(.system(size: 21))
+                .scaleEffect(isDropTargeted && !reduceMotion ? 1.08 : 1)
+            Text(L10n.s("Drop files here"))
+                .font(.system(size: 12, weight: .semibold))
+            if instantAppearEnabled {
+                Label(L10n.s("Instant appear"), systemImage: "bolt.fill")
+                    .font(.system(size: 9, weight: .medium))
+                    .opacity(isDropTargeted ? 0.95 : 0.6)
+            }
         }
-        .foregroundStyle(.white.opacity(0.45))
+        .foregroundStyle(.white.opacity(isDropTargeted ? 0.92 : 0.45))
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isDropTargeted)
+        // The well already announces the drop area and its count; this is
+        // purely its visual.
+        .accessibilityHidden(true)
+    }
+
+    private func dropFeedbackChip(_ result: BasketDropResult) -> some View {
+        let tint = result.isRepeatOnly ? DroppyUI.amber : DroppyUI.mint
+        return HStack(spacing: 4) {
+            Image(systemName: result.isRepeatOnly ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
+            Text(result.summary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+        }
+        .font(.system(size: 9, weight: .semibold))
+        .foregroundStyle(tint)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .background(.black.opacity(0.78), in: Capsule())
+        .overlay { Capsule().strokeBorder(tint.opacity(0.35), lineWidth: 1) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(result.summary)
+    }
+
+    /// The Basket's own drop path, matching `ShelfTrayStore.accept` (provider
+    /// filter, validation events, one-store write, haptic) but able to say
+    /// afterwards what changed. The store remains the only writer and applies
+    /// its own de-duplication and protected-copy rules.
+    private func acceptDrop(_ providers: [NSItemProvider]) -> Bool {
+        let files = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !files.isEmpty else { return false }
+        ValidationRecorder.event("drop-accepted", fields: [
+            "store": BasketSlots.storeKey(forSlot: model.slot),
+            "providers": String(files.count),
+        ])
+        return files.loadFileURLs { urls in
+            guard !urls.isEmpty else { return }
+            for _ in urls { ValidationRecorder.event("drop-loaded") }
+            // Count against the pre-add snapshot and within the drop itself,
+            // so repeats are reported honestly and a path repeated in one
+            // drag never reads as two additions.
+            var seen = Set(store.items.filter { !$0.copyFailed }.map { $0.source ?? $0.path })
+            var added = 0
+            for url in urls where seen.insert(url.path).inserted { added += 1 }
+            store.add(urls)
+            DroppyHaptics.drop()
+            let result = BasketDropResult(added: added, duplicates: urls.count - added)
+            dropResult = result
+            AccessibilityNotification.Announcement(result.summary).post()
+        }
     }
 
     private var files: some View {
@@ -852,10 +1175,12 @@ private struct BasketContent: View {
 
     private var selectionActions: some View {
         HStack(spacing: 6) {
-            Text(L10n.f(selectedItems.count == 1 ? "%lld selected" : "%lld selected", selectedItems.count))
+            Text(L10n.f("%lld selected", selectedItems.count))
                 .font(.system(size: 9, weight: .medium))
                 .foregroundStyle(.white.opacity(0.55))
-            Spacer()
+                .lineLimit(1)
+                .fixedSize()
+            Spacer(minLength: 2)
             trayAction("checkmark.shield", checkingEvidence ? L10n.s("Checking…") : L10n.s("Check selected files")) { checkSelected() }
                 .disabled(actionBusy || checkingEvidence || !selectedItems.contains(where: { $0.outputSignet != nil }))
             trayAction("link", L10n.f("Copy local link · %@ · %@ · ⇧⌘S", LocalShareLink.limitsSummary, LocalShareLink.expirySummary)) { perform(.share) }
@@ -1013,6 +1338,7 @@ private struct BasketContent: View {
             Text(String(members))
                 .font(.system(size: 9))
                 .foregroundStyle(.white.opacity(0.45))
+                .fixedSize()
             Spacer()
             if pinned {
                 Image(systemName: "pin.fill")
@@ -1031,11 +1357,19 @@ private struct BasketContent: View {
                 let members = store.items(inFolder: folder.id)
                 startReview(items: members, scope: .folder(id: folder.id, name: folder.name), label: folder.name)
             }
+            Button(L10n.s("Show in Finder")) {
+                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: folder.path)])
+            }
             Button(pinned ? L10n.s("Stop keeping folder") : L10n.s("Keep folder")) { store.togglePinnedFolder(folder.path) }
             Button(L10n.s("Remove folder"), role: .destructive) { store.removeFolder(folder.id) }
         }
         .onDrop(of: [.fileURL], isTargeted: folderDropBinding(for: folder.id)) { store.accept($0, intoFolder: folder.id) }
         .help(Text(L10n.s("Drop a file here to add it to the folder")))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(folder.name)
+        .accessibilityValue(L10n.f(members == 1 ? "%lld file" : "%lld files", members)
+                            + (pinned ? " · " + L10n.s("Pin") : ""))
+        .accessibilityHint(L10n.s("Drop a file here to add it to the folder"))
     }
 
     private func folderDropBinding(for id: String) -> Binding<Bool> {

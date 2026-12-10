@@ -16,6 +16,10 @@ struct IslandFilesView: View {
     @State private var chosenRecipe: DropRecipe?
     @State private var reviewFeedback: String?
     @State private var reviewInProgress = false
+    /// Passive, off-main-actor file status for the rows (never authorizes an
+    /// action: Quick Look and Share still hand the live path to their own UI).
+    @StateObject private var availability: ClipAvailabilityStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let tint = Color(hex: "#64D2FF")
     static let actionTargetSize: CGFloat = 28
@@ -29,12 +33,17 @@ struct IslandFilesView: View {
         recipeStore: DropRecipeStore? = nil,
         initialSelectionOrder: [UUID] = [],
         initialChosenRecipe: DropRecipe? = nil,
+        availability: ClipAvailabilityStore? = nil,
         onReviewInRecipes: ReviewHandler? = nil
     ) {
         self.clipboard = clipboard
         self.island = island
         self.recipeStore = recipeStore ?? .shared
         self.onReviewInRecipes = onReviewInRecipes ?? Self.defaultReviewHandler
+        _availability = StateObject(wrappedValue: availability ?? ClipAvailabilityStore(
+            probe: clipboard.fileProbe,
+            currentItems: { [weak clipboard] in clipboard?.items ?? [] }
+        ))
         _selectionOrder = State(initialValue: initialSelectionOrder)
         _chosenRecipe = State(initialValue: initialChosenRecipe)
     }
@@ -81,8 +90,9 @@ struct IslandFilesView: View {
         L10n.f("Quick Look %@", previewedFileName(for: item))
     }
 
-    static func rowAccessibilityLabel(for item: ClipboardItem) -> String {
-        L10n.f("File %@, %@", displayName(for: item), item.timeFormatted)
+    static func rowAccessibilityLabel(for item: ClipboardItem, missing: Bool = false) -> String {
+        let base = L10n.f("File %@, %@", displayName(for: item), item.timeFormatted)
+        return missing ? base + ", " + L10n.s("Missing") : base
     }
 
     private var files: [ClipboardItem] { Self.todaysFiles(from: clipboard.items) }
@@ -126,6 +136,18 @@ struct IslandFilesView: View {
             let idSet = Set(ids)
             selectionOrder.removeAll { !idSet.contains($0) }
         }
+        .onChange(of: clipboard.items) { _, items in
+            availability.reconcile(with: items)
+        }
+        .onDisappear {
+            availability.cancelAll()
+        }
+    }
+
+    /// The selection bar docks below the list instead of pushing it down, so
+    /// choosing a row never moves the rows already on screen.
+    private var selectionTransition: AnyTransition {
+        reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)
     }
 
     private var trayButton: some View {
@@ -213,7 +235,7 @@ struct IslandFilesView: View {
 
     private var content: some View {
         VStack(spacing: 6) {
-            scopeStrip
+            if !files.isEmpty { scopeStrip }
             Group {
                 if files.isEmpty {
                     EmptyState(
@@ -222,13 +244,23 @@ struct IslandFilesView: View {
                         subtitle: L10n.s("Drop files here or on the notch for Clips.\nThe floating tray is separate from this list.")
                     )
                 } else {
-                    VStack(spacing: 5) {
-                        if !selectedFiles.isEmpty { selectionStrip }
-                        ScrollView(.vertical, showsIndicators: false) {
-                            LazyVStack(spacing: 4) {
-                                ForEach(files) { fileRow($0) }
+                    ScrollView(.vertical, showsIndicators: false) {
+                        LazyVStack(spacing: 4) {
+                            ForEach(files) { item in
+                                fileRow(item)
+                                    .transition(ListMotion.row)
                             }
-                            .padding(2)
+                        }
+                        .padding(2)
+                        .padding(.bottom, 20)
+                        .listMotion(value: files.map(\.id))
+                    }
+                    .bottomScrollFade(18)
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        if !selectedFiles.isEmpty {
+                            selectionStrip
+                                .padding(.top, 4)
+                                .transition(selectionTransition)
                         }
                     }
                 }
@@ -239,17 +271,14 @@ struct IslandFilesView: View {
     }
 
     private var scopeStrip: some View {
-        HStack(spacing: 5) {
-            scopeLabel("calendar", L10n.s("Today only"))
-                .layoutPriority(2)
-            Spacer(minLength: 6)
+        HStack(spacing: 8) {
             scopeLabel("doc.on.clipboard", L10n.s("Drop here for Clips"))
                 .layoutPriority(1)
+            Spacer(minLength: 6)
             scopeLabel("tray.and.arrow.down", L10n.s("Tray is separate"))
         }
-        .padding(.horizontal, 8)
-        .frame(height: 22)
-        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(.horizontal, 2)
+        .frame(height: 18)
         .accessibilityElement(children: .combine)
     }
 
@@ -270,6 +299,8 @@ struct IslandFilesView: View {
                 Text(L10n.f("%lld selected", selectedFiles.count))
                     .font(DroppyUI.font(9, .semibold))
                     .foregroundStyle(DroppyUI.textSecondary)
+                    .lineLimit(1)
+                    .fixedSize()
                 Spacer(minLength: 3)
                 if chosenRecipe == nil, !recipeStore.recipes.isEmpty {
                     Menu {
@@ -278,6 +309,7 @@ struct IslandFilesView: View {
                         Label(L10n.s("Choose recipe"), systemImage: "wand.and.sparkles")
                             .font(DroppyUI.font(9, .semibold))
                             .foregroundStyle(Color(hex: "#BF5AF2"))
+                            .lineLimit(1)
                     }
                     .menuStyle(.button)
                     .buttonStyle(.plain)
@@ -289,16 +321,20 @@ struct IslandFilesView: View {
                 } label: {
                     Text(L10n.s("Review in Drop Recipes"))
                         .font(DroppyUI.font(9, .semibold))
+                        .lineLimit(1)
                 }
                 .buttonStyle(DroppyPressStyle())
                 .disabled(reviewInProgress)
                 .accessibilityHint(L10n.s("Opens a preview before anything runs"))
                 Button(L10n.s("Clear")) {
-                    selectionOrder.removeAll()
+                    withAnimation(ListMotion.animation(.snappy(duration: 0.2), reduceMotion: reduceMotion)) {
+                        selectionOrder.removeAll()
+                    }
                     reviewFeedback = nil
                 }
                 .buttonStyle(DroppyPressStyle())
                 .font(DroppyUI.font(9))
+                .fixedSize()
             }
             if let recipe = chosenRecipe {
                 Text(L10n.f("Recipe: %@ · %@", recipe.name, recipe.destinationURL?.path ?? L10n.s("No destination folder")))
@@ -314,9 +350,14 @@ struct IslandFilesView: View {
                     .lineLimit(2)
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .background(Color(white: 0.115), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+        .background(Color(hex: "#0B0C10").opacity(0.96), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.09), lineWidth: 0.75)
+        }
+        .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
         .padding(.horizontal, 2)
     }
 
@@ -354,10 +395,12 @@ struct IslandFilesView: View {
     }
 
     private func toggleSelection(_ item: ClipboardItem) {
-        if let index = selectionOrder.firstIndex(of: item.id) {
-            selectionOrder.remove(at: index)
-        } else {
-            selectionOrder.append(item.id)
+        withAnimation(ListMotion.animation(.snappy(duration: 0.2), reduceMotion: reduceMotion)) {
+            if let index = selectionOrder.firstIndex(of: item.id) {
+                selectionOrder.remove(at: index)
+            } else {
+                selectionOrder.append(item.id)
+            }
         }
         reviewFeedback = nil
     }
@@ -367,41 +410,62 @@ struct IslandFilesView: View {
         let url = urls.first ?? URL(fileURLWithPath: item.text)
         let batchSelected = selectionOrder.contains(item.id)
         let selected = batchSelected || selectedID == item.id || Self.previewSelectedID == item.id
+        let missing = availability.status(for: item) == .missing
+        let name = Self.displayName(for: item)
         return HStack(spacing: 8) {
             Button { toggleSelection(item) } label: {
                 Image(systemName: batchSelected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(batchSelected ? Self.tint : DroppyUI.textTertiary)
+                    .frame(width: 16, height: 24)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(L10n.f(batchSelected ? "Deselect %@" : "Select %@", Self.displayName(for: item)))
+            .accessibilityLabel(L10n.f(batchSelected ? "Deselect %@" : "Select %@", name))
 
             Image(nsImage: ClipFileIcon.icon(forPath: item.text))
                 .resizable()
                 .frame(width: 22, height: 22)
                 .padding(3)
                 .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(Self.displayName(for: item))
+                Text(name)
                     .font(DroppyUI.font(11, .semibold))
+                    .foregroundStyle(Color.primary.opacity(missing ? 0.6 : 1))
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Text(item.timeFormatted)
-                    .font(DroppyUI.font(9.5))
-                    .foregroundStyle(DroppyUI.textTertiary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                    .help(name)
+                HStack(spacing: 5) {
+                    Text(item.timeFormatted)
+                        .font(DroppyUI.font(9.5))
+                        .foregroundStyle(DroppyUI.textTertiary)
+                        .monospacedDigit()
+                    if missing {
+                        Label(L10n.s("Missing"), systemImage: "exclamationmark.triangle.fill")
+                            .font(DroppyUI.font(9.5, .semibold))
+                            .foregroundStyle(DroppyUI.amber)
+                            .labelStyle(.titleAndIcon)
+                            .fixedSize()
+                            .help(L10n.s("A file is missing. Check its location in Finder."))
+                    }
+                }
+                .lineLimit(1)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 4)
             quickLookButton(item, url: url)
+            actionMenu(item, url: url, batchSelected: batchSelected)
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 9)
         .padding(.vertical, 6)
-        .modifier(HoverRowStyle(base: selected ? 0.105 : 0.05, hover: selected ? 0.13 : 0.085, radius: 10))
+        .notchSurface(tint: selected ? Self.tint : nil, highlighted: selected, corner: 11)
+        .modifier(HoverSheen(radius: 11, amount: 0.05))
         .overlay {
-            if selected {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Self.tint.opacity(0.72), lineWidth: 1)
+            if selected || missing {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .strokeBorder(selected ? Self.tint.opacity(0.75) : DroppyUI.amber.opacity(0.35),
+                                  lineWidth: selected ? 1 : 0.75)
                     .allowsHitTesting(false)
             }
         }
@@ -424,7 +488,7 @@ struct IslandFilesView: View {
             return NSItemProvider(object: url as NSURL)
         }
         .contextMenu {
-            Button(L10n.f(batchSelected ? "Deselect %@" : "Select %@", Self.displayName(for: item))) { toggleSelection(item) }
+            Button(L10n.f(batchSelected ? "Deselect %@" : "Select %@", name)) { toggleSelection(item) }
             Button(L10n.s("Quick Look")) {
                 selectedID = item.id
                 FilePreviewWindow.shared.show(url)
@@ -435,14 +499,48 @@ struct IslandFilesView: View {
             Button(L10n.s("Share with Droppy…")) { SharePanelController.shared.show(urls: [url]) }
             Button(L10n.s("Open floating tray")) { BasketController.active?.presentFromNotch() }
         }
+        .task(id: ClipAvailabilityKey(item)) {
+            await availability.checkIfNeeded(for: item)
+        }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Self.rowAccessibilityLabel(for: item))
-        .accessibilityHint(L10n.s("Opens Quick Look. Drag to copy this file."))
+        .accessibilityLabel(Self.rowAccessibilityLabel(for: item, missing: missing))
+        .accessibilityHint(missing
+            ? L10n.s("A file is missing. Check its location in Finder.")
+            : L10n.s("Opens Quick Look. Drag to copy this file."))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityAction(named: L10n.s("Quick Look")) {
             selectedID = item.id
             FilePreviewWindow.shared.show(url)
         }
+    }
+
+    private func actionMenu(_ item: ClipboardItem, url: URL, batchSelected: Bool) -> some View {
+        Menu {
+            Button(L10n.s("Quick Look")) {
+                selectedID = item.id
+                FilePreviewWindow.shared.show(url)
+            }
+            Button(L10n.s("Share with Droppy…")) { SharePanelController.shared.show(urls: [url]) }
+            Button(L10n.s("Review in Drop Recipes")) {
+                startReview(batchSelected ? selectedFiles : [item])
+            }
+            Divider()
+            Button(L10n.f(batchSelected ? "Deselect %@" : "Select %@", Self.displayName(for: item))) {
+                toggleSelection(item)
+            }
+            Button(L10n.s("Open floating tray")) { BasketController.active?.presentFromNotch() }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(Color.white.opacity(0.5))
+                .frame(width: 20, height: Self.actionTargetSize)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel(L10n.f("More options for %@", Self.displayName(for: item)))
+        .help(L10n.s("More options for this clip"))
     }
 
     private func quickLookButton(_ item: ClipboardItem, url: URL) -> some View {

@@ -19,11 +19,17 @@ struct IslandAgentsView: View {
     /// The finished or stuck row being handed to another agent.
     @State private var handOffRowID: String?
     @ObservedObject private var handoffs = AgentHandoffs.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(island: IslandState? = nil, showsLaunch: Bool = false, detailRowID: String? = nil) {
         self.island = island
         _showsLaunch = State(initialValue: showsLaunch)
         _detailRowID = State(initialValue: detailRowID)
+    }
+
+    /// A sheet grows out of the list unless Reduce Motion asks for a plain fade.
+    private var sheetTransition: AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98))
     }
 
     var body: some View {
@@ -59,8 +65,13 @@ struct IslandAgentsView: View {
     }
 
     private var agentList: some View {
-        // Elapsed times move once a second; nothing on this page ticks faster.
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        // Elapsed labels resolve in minutes: tick every 5s while an agent is
+        // actively running/waiting and every 30s when idle to save CPU/battery.
+        let hasActiveWork = !hub.pending.isEmpty
+            || monitor.sessions.contains(where: \.isWorking)
+            || hub.sessions.values.contains(where: { $0.state == .running || $0.state == .waitingApproval })
+        let cadence: TimeInterval = hasActiveWork ? 5 : 30
+        return TimelineView(.periodic(from: .now, by: cadence)) { context in
             let rows = AgentBoard.rows(sessions: monitor.sessions, hook: hub.sessions, pending: hub.pending, now: context.date)
             let tag = Self.headerTag(rows: rows, pending: hub.pending.count)
             IslandPageTemplate(
@@ -82,7 +93,7 @@ struct IslandAgentsView: View {
                             .allowsHitTesting(!covered)
                         if let row = rows.first(where: { $0.id == detailRowID }) {
                             sheet(for: row, rows: rows, now: context.date)
-                                .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                                .transition(sheetTransition)
                         }
                         if let row = rows.first(where: { $0.id == handOffRowID }) {
                             AgentLaunchSheet(title: L10n.s("Hand to\u{2026}"), context: L10n.f("From %@ \u{00B7} %@", row.toolName, row.title),
@@ -91,14 +102,14 @@ struct IslandAgentsView: View {
                                              onCancel: { withAnimation(.snappy(duration: 0.2)) { handOffRowID = nil } },
                                              onStart: { request in handOff(row, request) })
                                 .frame(maxHeight: .infinity, alignment: .top)
-                                .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                                .transition(sheetTransition)
                         }
                         if showsLaunch {
                             AgentLaunchSheet(title: L10n.s("New agent"), recentFolders: recentFolders, island: island,
                                              onCancel: { withAnimation(.snappy(duration: 0.2)) { showsLaunch = false } },
                                              onStart: { request in launch(request) })
                                 .frame(maxHeight: .infinity, alignment: .top)
-                                .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                                .transition(sheetTransition)
                         }
                     }
                 }
@@ -122,11 +133,14 @@ struct IslandAgentsView: View {
             Label(L10n.s("New"), systemImage: "plus")
                 .font(DroppyUI.font(11, .semibold))
                 .foregroundStyle(DroppyUI.text.opacity(0.9))
+                .lineLimit(1)
                 .padding(.horizontal, DroppyUI.Space.m)
                 .frame(height: 22)
                 .background(DroppyUI.cardRaised, in: Capsule())
+                .fixedSize()
         }
         .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel(L10n.s("New agent"))
         .help(L10n.s("Start Claude Code, Codex or OpenCode in a project"))
     }
 
@@ -288,9 +302,9 @@ struct IslandAgentsView: View {
             .padding(.bottom, DroppyUI.Space.s)
         }
         .bottomScrollFade()
-        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: items.map(\.key))
-        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: orphans.map(\.id))
-        .animation(.easeInOut(duration: 0.25), value: rows.isEmpty)
+        .animation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.86), value: items.map(\.key))
+        .animation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.86), value: orphans.map(\.id))
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: rows.isEmpty)
     }
 
     private func openSheet(_ row: AgentRowModel) {
@@ -318,9 +332,12 @@ struct IslandAgentsView: View {
                     Text(status?.installed == true || status?.stale == true ? L10n.f("%@ needs a repair", agent.displayName) : L10n.f("%@ isn't connected", agent.displayName))
                         .font(DroppyUI.font(12.5, .medium))
                         .foregroundStyle(DroppyUI.text)
+                        .lineLimit(1)
+                        .allowsTightening(true)
                     Text(L10n.s("Approvals show up here once it is"))
                         .font(DroppyUI.font(11))
                         .foregroundStyle(DroppyUI.textSecondary)
+                        .lineLimit(1)
                 }
                 Spacer(minLength: DroppyUI.Space.s)
                 if hooks.busy == agent {
@@ -333,12 +350,12 @@ struct IslandAgentsView: View {
                         .padding(.horizontal, DroppyUI.Space.m)
                         .frame(height: 24)
                         .background(.white.opacity(0.92), in: Capsule())
+                        .accessibilityHint(L10n.f("Backs up %@ first; other hooks stay", agent == .claude ? "~/.claude/settings.json" : "~/.codex/hooks.json"))
                         .help(L10n.f("Backs up %@ first; other hooks stay", agent == .claude ? "~/.claude/settings.json" : "~/.codex/hooks.json"))
                 }
             }
             .padding(DroppyUI.Space.m)
-            .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous).strokeBorder(DroppyUI.stroke, lineWidth: 1) }
+            .notchSurface()
         }
         if let message = hooks.message, hooks.busy == nil, needs.isEmpty == false || message.contains("connected") {
             Text(message)
@@ -520,6 +537,23 @@ private enum AgentsSymbol {
     static let name = NotchHUDView.Tab.agents.icon
 }
 
+/// The tooltip every row shares: the tool, the project and task (or whichever
+/// one exists), and what a click does. Long names that truncate on the row stay
+/// readable here.
+private func agentRowHelp(_ row: AgentRowModel) -> String {
+    let name: String
+    if row.hasRealProject, row.hasRealTitle, row.project != row.title {
+        name = L10n.f("%@ \u{00B7} %@", row.project, row.title)
+    } else if row.hasRealProject {
+        name = row.project
+    } else if row.hasRealTitle {
+        name = row.title
+    } else {
+        name = L10n.s("no project")
+    }
+    return L10n.f("%@ \u{00B7} %@ \u{00B7} click for the session", row.toolName, name)
+}
+
 extension View {
     /// The look every sheet over the Agents list shares.
     func agentSheetChrome() -> some View {
@@ -541,6 +575,7 @@ private struct AgentsEmptyState: View {
         VStack(spacing: DroppyUI.Space.l) {
             VStack(spacing: DroppyUI.Space.m) {
                 AgentOrb(state: .observing, size: 9, breathes: false)
+                    .accessibilityHidden(true)
                 Text(L10n.s("No agents running"))
                     .font(DroppyUI.font(12.5, .semibold))
                     .foregroundStyle(DroppyUI.text.opacity(0.9))
@@ -596,6 +631,7 @@ private struct AgentHowToRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -658,6 +694,9 @@ private struct AgentSectionHeading: View {
             Text(title)
                 .font(DroppyUI.font(11, .semibold))
                 .foregroundStyle(tint)
+                .lineLimit(1)
+                .allowsTightening(true)
+                .accessibilityAddTraits(.isHeader)
             Text("\(count)")
                 .font(DroppyUI.number(9.5, .semibold))
                 .foregroundStyle(DroppyUI.textTertiary)
@@ -665,15 +704,19 @@ private struct AgentSectionHeading: View {
                 .frame(height: 15)
                 .background(DroppyUI.card, in: Capsule())
                 .contentTransition(.numericText())
+                .fixedSize()
             Spacer(minLength: 0)
             if let actionTitle, let onAction {
                 Button(actionTitle, action: onAction)
                     .buttonStyle(.plain)
                     .font(DroppyUI.font(10.5, .semibold))
                     .foregroundStyle(AgentInk.onBright)
+                    .lineLimit(1)
                     .padding(.horizontal, DroppyUI.Space.s + 2)
                     .frame(height: 18)
                     .background(AgentDisplayState.done.tint, in: Capsule())
+                    .fixedSize()
+                    .help(actionTitle)
             }
         }
         .padding(.leading, 2)
@@ -708,18 +751,23 @@ struct AgentRowSummary: View {
         let quiet = row.state == .done || row.state == .observing
         let status = AgentListRow.status(row)
         let last = row.caption(now: now)
+        let elapsed = agentShortElapsed(now.timeIntervalSince(row.since), finished: quiet)
         HStack(alignment: .top, spacing: DroppyUI.Space.m) {
             AgentRowIcon(row: row)
                 .opacity(quiet ? 0.8 : 1)
                 .padding(.top, 2)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: DroppyUI.Space.s) {
                     Text(row.headline)
                         .font(DroppyUI.font(12.5, .semibold))
                         .foregroundStyle(DroppyUI.text.opacity(quiet ? 0.7 : 1))
                         .lineLimit(1)
+                        .truncationMode(.tail)
+                        .allowsTightening(true)
+                        .help(row.headline)
                     Spacer(minLength: DroppyUI.Space.s)
-                    Text(agentShortElapsed(now.timeIntervalSince(row.since), finished: quiet))
+                    Text(elapsed)
                         .font(DroppyUI.number(11, .medium))
                         .foregroundStyle(DroppyUI.textTertiary)
                         .fixedSize()
@@ -728,11 +776,14 @@ struct AgentRowSummary: View {
                     AgentOrb(state: row.state, size: 6)
                         .frame(width: 12, height: 12)
                         .padding(.leading, -3)
+                        .accessibilityHidden(true)
                     Text(status)
                         .font(DroppyUI.font(11, .medium))
                         .foregroundStyle(row.state.tint.opacity(quiet ? 0.85 : 1))
                         .lineLimit(1)
+                        .allowsTightening(true)
                         .contentTransition(.opacity)
+                        .help(status)
                 }
                 .animation(.easeInOut(duration: 0.25), value: status)
                 Text(last)
@@ -740,12 +791,16 @@ struct AgentRowSummary: View {
                     .foregroundStyle(DroppyUI.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .allowsTightening(true)
                     .contentTransition(.opacity)
                     .animation(.easeInOut(duration: 0.25), value: last)
+                    .help(last)
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(L10n.f("%@, %@, %@. %@", row.toolName, row.headline, status, last))
+        .accessibilityValue(elapsed)
+        .accessibilityHint(L10n.s("Open session"))
     }
 }
 
@@ -786,9 +841,15 @@ struct AgentListRow: View {
         .animation(.easeOut(duration: 0.15), value: hovering)
         .contextMenu {
             Button(L10n.s("Open session"), action: open)
+            if !actions.isEmpty { Divider() }
             ForEach(actions) { item in Button(item.title, action: item.action) }
         }
-        .help(L10n.f("%@ \u{00B7} %@ \u{00B7} click for the session", row.toolName, row.hasRealProject ? row.project : L10n.s("no project")))
+        // The row-level actions the right-click menu offers, for VoiceOver and
+        // the keyboard rotor, so they don't depend on a pointer.
+        .accessibilityActions {
+            ForEach(actions) { item in Button(item.title, action: item.action) }
+        }
+        .help(agentRowHelp(row))
     }
 
     /// The row's short status, the state's word first where it matters:
@@ -856,20 +917,33 @@ struct AgentApprovalRow: View {
                 AgentRowSummary(row: row, now: now).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .help(agentRowHelp(row))
             ApprovalCommand(request: request)
             ApprovalChoices(item: item)
         }
         .padding(DroppyUI.Space.m)
-        .background {
-            RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                .fill(LinearGradient(colors: [DroppyUI.amber.opacity(0.14), DroppyUI.amber.opacity(0.05)],
-                                     startPoint: .top, endPoint: .bottom))
-        }
+        .modifier(ApprovalSurface())
         .modifier(ApprovalKeys(item: item, island: island, autoFocus: autoFocus, covered: covered))
         .contextMenu {
             Button(L10n.s("Open session"), action: open)
             if let rule = item.proposedRule {
                 Button(L10n.f("Always allow \u{201C}%@\u{201D}", rule.label)) { hub.decide(item.id, .alwaysAllow) }
+            }
+        }
+    }
+}
+
+/// The softly lit pane an approval sits on, shared by the row and an orphaned
+/// card so both read as the same request.
+private struct ApprovalSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        content.background {
+            ZStack {
+                RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                    .fill(Color(hex: "#0F1116"))
+                RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
+                    .fill(LinearGradient(colors: [DroppyUI.amber.opacity(0.09), .clear],
+                                         startPoint: .top, endPoint: .bottom))
             }
         }
     }
@@ -894,6 +968,7 @@ private struct ApprovalCommand: View {
             .overlay {
                 RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous).strokeBorder(DroppyUI.stroke, lineWidth: 1)
             }
+            .accessibilityLabel(L10n.f("Wants to run %@", request.command))
             .help(request.command)
     }
 }
@@ -904,13 +979,16 @@ private struct ApprovalChoices: View {
     @ObservedObject private var hub = AgentHub.shared
 
     var body: some View {
+        // Once the hub has answered, the item leaves `pending`; keep the buttons
+        // from taking a second click while the row fades out.
+        let live = hub.pending.contains { $0.id == item.id }
         HStack(spacing: DroppyUI.Space.s) {
-            ChoiceButton(title: L10n.s("Deny"), key: "esc", style: .deny) { hub.decide(item.id, .deny) }
+            ChoiceButton(title: L10n.s("Deny"), key: "esc", style: .deny, enabled: live) { hub.decide(item.id, .deny) }
             if let rule = item.proposedRule {
-                ChoiceButton(title: L10n.s("Always"), key: "\u{21E7}\u{21B5}", style: .always) { hub.decide(item.id, .alwaysAllow) }
+                ChoiceButton(title: L10n.s("Always"), key: "\u{21E7}\u{21B5}", style: .always, enabled: live) { hub.decide(item.id, .alwaysAllow) }
                     .help(L10n.f("Always allow \u{201C}%@\u{201D} in this repo", rule.label))
             }
-            ChoiceButton(title: L10n.s("Approve"), key: "\u{21B5}", style: .allow) { hub.decide(item.id, .allow) }
+            ChoiceButton(title: L10n.s("Approve"), key: "\u{21B5}", style: .allow, enabled: live) { hub.decide(item.id, .allow) }
         }
     }
 }
@@ -945,12 +1023,14 @@ private struct ApprovalKeys: ViewModifier {
     var covered = false
     @ObservedObject private var hub = AgentHub.shared
     @FocusState private var focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
             .overlay {
                 RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
                     .strokeBorder(DroppyUI.amber.opacity(focused ? 0.7 : 0.3), lineWidth: 1)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: focused)
             }
             .focusable()
             .focusEffectDisabled()
@@ -1006,6 +1086,7 @@ private struct ConfirmationLine: View {
         .padding(.horizontal, DroppyUI.Space.m)
         .frame(height: 26)
         .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+        .help(confirmation.text)
     }
 }
 
@@ -1028,22 +1109,24 @@ struct ApprovalCard: View {
                     Text(L10n.f("%@ wants to run", request.agentType.shortName))
                         .font(DroppyUI.font(12.5, .semibold))
                         .foregroundStyle(DroppyUI.text)
+                        .lineLimit(1)
+                        .allowsTightening(true)
                     Text(URL(fileURLWithPath: request.repoPath).lastPathComponent)
                         .font(DroppyUI.font(11))
                         .foregroundStyle(DroppyUI.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(request.repoPath)
                 }
                 Spacer(minLength: 0)
                 AgentOrb(state: .waiting, size: 6)
+                    .accessibilityHidden(true)
             }
             ApprovalCommand(request: request)
             ApprovalChoices(item: item)
         }
         .padding(DroppyUI.Space.m)
-        .background {
-            RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                .fill(LinearGradient(colors: [DroppyUI.amber.opacity(0.14), DroppyUI.amber.opacity(0.05)],
-                                     startPoint: .top, endPoint: .bottom))
-        }
+        .modifier(ApprovalSurface())
         .modifier(ApprovalKeys(item: item, island: island, autoFocus: autoFocus, covered: covered))
     }
 }
@@ -1054,14 +1137,28 @@ private struct ChoiceButton: View {
     let title: String
     let key: String
     let style: Style
+    var enabled = true
     let action: () -> Void
     @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: DroppyUI.Space.xs + 1) {
-                Text(title).font(DroppyUI.font(11, .semibold))
-                Text(key).font(DroppyUI.font(9.5, .medium)).opacity(0.55)
+                Text(title)
+                    .font(DroppyUI.font(11, .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .allowsTightening(true)
+                // A small keycap, drawn once so the hint reads as a key and
+                // never wraps or changes the button's height.
+                Text(key)
+                    .font(NotchType.caps(9.5))
+                    .opacity(0.62)
+                    .padding(.horizontal, 3)
+                    .frame(minWidth: 14, minHeight: 14)
+                    .background(.black.opacity(0.14), in: RoundedRectangle(cornerRadius: 3.5, style: .continuous))
+                    .fixedSize()
                     .accessibilityHidden(true)
             }
             .foregroundStyle(foreground)
@@ -1072,8 +1169,12 @@ private struct ChoiceButton: View {
         }
         .buttonStyle(DroppyPressStyle())
         .onHover { hovering = $0 }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovering)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.55)
         .accessibilityLabel(spokenLabel)
         .accessibilityHint(spokenHint)
+        .help(spokenHint)
     }
 
     /// The keycap is decorative; VoiceOver gets the action and what it does.

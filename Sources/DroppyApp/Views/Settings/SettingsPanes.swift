@@ -50,7 +50,10 @@ struct GeneralPane: View {
         SPage {
             SSection(title: L10n.s("Startup")) {
                 SCard {
-                    SRow(title: L10n.s("Launch at login"), help: L10n.s("Start Droppy when you log in.")) { SSwitch(isOn: $store.launchAtLogin) }
+                    SRow(title: L10n.s("Launch at login"), help: L10n.s("Start Droppy when you log in.")) {
+                        SSwitch(isOn: $store.launchAtLogin)
+                            .accessibilityLabel(L10n.s("Launch at login"))
+                    }
                     SRow(title: L10n.s("Visibility"), subtitle: L10n.s("At least one stays on so Droppy remains reachable.")) {
                         VisibilityChecks()
                     }
@@ -60,6 +63,7 @@ struct GeneralPane: View {
                 SCard {
                     SRow(title: L10n.s("Stay awake"), subtitle: L10n.s("Keep the display and Mac awake while you work.")) {
                         SSwitch(isOn: $store.stayAwakeEnabled)
+                            .accessibilityLabel(L10n.s("Stay awake"))
                     }
                     SRow(title: L10n.s("Duration"), help: L10n.s("Choose how long Stay Awake keeps running.")) {
                         Menu {
@@ -69,7 +73,10 @@ struct GeneralPane: View {
                         } label: {
                             Text(StayAwakeDuration(minutes: store.stayAwakeDurationMinutes).title)
                                 .font(.system(size: 13))
+                                .lineLimit(1)
                         }
+                        .accessibilityLabel(L10n.s("Duration"))
+                        .accessibilityValue(StayAwakeDuration(minutes: store.stayAwakeDurationMinutes).title)
                     }
                 }
             }
@@ -112,7 +119,16 @@ struct GeneralPane: View {
                 SCard {
                     SToggleRow(L10n.s("Show Quick Actions"), key: "general.quickActions", on: true, help: L10n.s("Show action tiles when dragging files."))
                     SBlockRow(title: L10n.s("Quick Action tiles")) {
-                        CloudBanner(width: SettingsMetrics.innerWidth, height: 120, seed: 5) { QuickTilesEditor() }
+                        // Follow the card's inner width so the banner never
+                        // spills past the 704pt column when it has to shrink.
+                        GeometryReader { proxy in
+                            CloudBanner(
+                                width: min(SettingsMetrics.innerWidth, max(1, proxy.size.width)),
+                                height: 120,
+                                seed: 5
+                            ) { QuickTilesEditor() }
+                        }
+                        .frame(height: 120)
                         HStack(spacing: 6) {
                             Image(systemName: "hand.tap.fill").font(.system(size: 11))
                             Text(L10n.s("Tap a tile to change or remove it, or + to add one. They appear while you drag files."))
@@ -130,6 +146,9 @@ struct GeneralPane: View {
                     if smartExport {
                         SRow(title: L10n.s("Export folder"), help: L10n.s("Converted files go here.")) {
                             SSetUp(label: exportFolderName, chevron: false, action: chooseExportFolder)
+                                .accessibilityLabel(L10n.s("Export folder"))
+                                .accessibilityValue(exportFolderName)
+                                .accessibilityHint(L10n.s("Converted files go here."))
                         }
                     }
                     SToggleRow(L10n.s("Tracked folders"), key: "general.trackedFolders", help: L10n.s("Add new files from chosen folders to Clips."))
@@ -204,6 +223,7 @@ struct AppearancePane: View {
                         }
                         .labelsHidden()
                         .fixedSize()
+                        .accessibilityLabel(L10n.s("Surface"))
                     }
                     SRow(title: L10n.s("Menu icon")) {
                         Picker("", selection: $store.menuIcon) {
@@ -211,6 +231,7 @@ struct AppearancePane: View {
                         }
                         .labelsHidden()
                         .fixedSize()
+                        .accessibilityLabel(L10n.s("Menu icon"))
                     }
                 }
             }
@@ -245,6 +266,8 @@ private struct LanguageMenu: View {
             ForEach(L10n.pickerLocales, id: \.code) { Text(L10n.s($0.label)).tag($0.code) }
         }
         .labelsHidden()
+        .fixedSize()
+        .accessibilityLabel(L10n.s("App language"))
         .onChange(of: language) { _, newValue in L10n.applyOverride(newValue.isEmpty ? nil : newValue) }
     }
 }

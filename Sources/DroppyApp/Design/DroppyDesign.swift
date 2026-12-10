@@ -213,20 +213,50 @@ extension Color {
     }
 
     public init(hex: String) {
-        let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+        let utf8 = hex.utf8
+        var start = utf8.startIndex
+        var end = utf8.endIndex
+        @inline(__always)
+        func isASCIIAlphanumeric(_ b: UInt8) -> Bool {
+            (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
+        }
+        while start < end, !isASCIIAlphanumeric(utf8[start]) {
+            utf8.formIndex(after: &start)
+        }
+        while end > start {
+            let prev = utf8.index(before: end)
+            if isASCIIAlphanumeric(utf8[prev]) { break }
+            end = prev
+        }
+        let cleanedLength = utf8.distance(from: start, to: end)
         var value: UInt64 = 0
-        Scanner(string: cleaned).scanHexInt64(&value)
+        var idx = start
+        while idx < end {
+            let byte = utf8[idx]
+            let digit: UInt64
+            if byte >= 48 && byte <= 57 {
+                digit = UInt64(byte - 48)
+            } else if byte >= 65 && byte <= 70 {
+                digit = UInt64(byte - 55)
+            } else if byte >= 97 && byte <= 102 {
+                digit = UInt64(byte - 87)
+            } else {
+                break
+            }
+            value = (value &<< 4) | digit
+            utf8.formIndex(after: &idx)
+        }
+        let inv255 = 1.0 / 255.0
         let r, g, b, a: Double
-        switch cleaned.count {
-        case 8:
-            r = Double((value >> 24) & 0xFF) / 255
-            g = Double((value >> 16) & 0xFF) / 255
-            b = Double((value >> 8) & 0xFF) / 255
-            a = Double(value & 0xFF) / 255
-        default:
-            r = Double((value >> 16) & 0xFF) / 255
-            g = Double((value >> 8) & 0xFF) / 255
-            b = Double(value & 0xFF) / 255
+        if cleanedLength == 8 {
+            r = Double((value >> 24) & 0xFF) * inv255
+            g = Double((value >> 16) & 0xFF) * inv255
+            b = Double((value >> 8) & 0xFF) * inv255
+            a = Double(value & 0xFF) * inv255
+        } else {
+            r = Double((value >> 16) & 0xFF) * inv255
+            g = Double((value >> 8) & 0xFF) * inv255
+            b = Double(value & 0xFF) * inv255
             a = 1
         }
         self.init(.sRGB, red: r, green: g, blue: b, opacity: a)

@@ -251,11 +251,13 @@ struct DropletStorePane: View {
                 .frame(height: 0)
 
                 hero
-                LazyVStack(spacing: 0) {
+                LazyVStack(spacing: 2) {
                     ForEach(visible) { DropletRow(item: $0) { selectedDetail = $0 } }
                 }
                 .padding(.top, 14)
-
+                if visible.isEmpty {
+                    emptyResults
+                }
             }
             .frame(maxWidth: 903)
             .padding(.top, 20)
@@ -273,10 +275,16 @@ struct DropletStorePane: View {
     private var hero: some View {
         VStack(spacing: 0) {
             SettingsTile(route: .store, size: 64)
-            Text(L10n.s("Droplet Store")).font(.system(size: 24, weight: .bold)).padding(.top, 13)
+                .accessibilityHidden(true)
+            Text(L10n.s("Droplet Store"))
+                .font(.system(size: 24, weight: .bold))
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, 13)
             Text(L10n.s("Pick the extras you want. Skip the rest."))
                 .font(.system(size: 13))
                 .foregroundStyle(SettingsMetrics.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 5)
             HStack(spacing: 0) {
                 ForEach(Filter.allCases) { item in
@@ -285,7 +293,9 @@ struct DropletStorePane: View {
                     } label: {
                         HStack(spacing: 6) {
                             Text(L10n.s(item.rawValue)).font(.system(size: 13, weight: .medium))
+                                .lineLimit(1)
                             Text("\(count(item))").font(.system(size: 13, weight: .medium))
+                                .monospacedDigit()
                                 .foregroundStyle(.white.opacity(0.8))
                         }
                         .foregroundStyle(.white)
@@ -295,11 +305,47 @@ struct DropletStorePane: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(L10n.s(item.rawValue))
+                    .accessibilityValue(matchCount(count(item)))
+                    .accessibilityAddTraits(model.storeFilter == item ? [.isSelected] : [])
                 }
             }
             .background(SettingsMetrics.chip.opacity(0.75), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             .padding(.top, 18)
         }
+    }
+
+    /// "1 match" / "51 matches", so a filter chip's count is spoken as a count.
+    private func matchCount(_ count: Int) -> String {
+        count == 1 ? L10n.s("1 match") : L10n.f("%lld matches", count)
+    }
+
+    /// A search that matches nothing says so, with the words to try instead of
+    /// an empty page under the chips.
+    private var emptyResults: some View {
+        VStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(SettingsMetrics.tertiary)
+                .accessibilityHidden(true)
+            Text(L10n.f("No matches for “%@”", storeQuery))
+                .font(.system(size: 13, weight: .semibold))
+                .multilineTextAlignment(.center)
+            Text(L10n.s("Try another search or filter"))
+                .font(.system(size: 12))
+                .foregroundStyle(SettingsMetrics.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 40)
+        .padding(.bottom, 24)
+        .padding(.horizontal, 24)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The trimmed query the results were filtered by.
+    private var storeQuery: String {
+        model.storeQuery.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
@@ -358,6 +404,77 @@ private struct DropletRow: View {
         }
     }
 
+    /// Only a row that leaves this list shows a chevron; a row that installs
+    /// in place (or cannot be used) must not look like navigation.
+    private var navigates: Bool {
+        switch item.availability {
+        case .page, .pane, .detail: true
+        case .toggle, .comingLater, .unavailable: false
+        }
+    }
+
+    /// What VoiceOver says after the name: what the droplet does, then either
+    /// the action the row performs or why there is none.
+    private var accessibilityValue: String {
+        var parts: [String] = [item.blurb]
+        if item.isNew { parts.append(L10n.s("New")) }
+        if let reason = notOfferedReason {
+            parts.append(reason)
+        } else {
+            parts.append(actionLabel)
+        }
+        switch item.author {
+        case .droppy: parts.append(L10n.s("By Droppy"))
+        case .community: parts.append(L10n.s("Community"))
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    /// The catalog's install count, so "Most installed" sorting is visible.
+    /// Rows that cannot be used spend that space on the reason instead.
+    @ViewBuilder
+    private var installsCount: some View {
+        if notOfferedReason == nil {
+            HStack(spacing: 3) {
+                Image(systemName: "arrow.down.to.line")
+                    .font(.system(size: 8.5, weight: .semibold))
+                Text(DropletCatalog.compact(item.installs))
+                    .font(.system(size: 10, weight: .medium))
+                    .monospacedDigit()
+            }
+            .foregroundStyle(SettingsMetrics.tertiary)
+            .frame(minWidth: 30, alignment: .trailing)
+            .fixedSize()
+            .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder
+    private var trailingStatus: some View {
+        if let reason = notOfferedReason {
+            Text(reason)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(SettingsMetrics.tertiary)
+                .lineLimit(2)
+                .truncationMode(.tail)
+                .multilineTextAlignment(.trailing)
+                .frame(maxWidth: 210, alignment: .trailing)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
+        } else {
+            HStack(spacing: 4) {
+                Image(systemName: isInstalled ? "checkmark.circle.fill" : isDetail ? "info.circle" : "arrow.down.circle.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(isInstalled ? Color(hex: "#34C759") : Color(hex: "#F08A24"))
+                    .accessibilityHidden(true)
+                Text(actionLabel)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(SettingsMetrics.secondary)
+                    .fixedSize()
+            }
+        }
+    }
+
     private func open() {
         switch item.availability {
         case .page(let tab):
@@ -380,9 +497,13 @@ private struct DropletRow: View {
         Button(action: open) {
             HStack(spacing: 10) {
                 SettingsTile(symbol: item.symbol, colors: item.colors, size: 32)
-                VStack(alignment: .leading, spacing: 0) {
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 7) {
-                        Text(item.name).font(.system(size: 13, weight: .semibold))
+                        Text(item.name)
+                            .font(.system(size: 13, weight: .semibold))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                         if item.isNew {
                             Text(L10n.s("New"))
                                 .font(.system(size: 9, weight: .semibold))
@@ -390,50 +511,44 @@ private struct DropletRow: View {
                                 .padding(.horizontal, 6)
                                 .frame(height: 15)
                                 .background(SettingsMetrics.chip, in: Capsule())
+                                .fixedSize()
+                                .accessibilityHidden(true)
                         }
                     }
                     Text(item.blurb)
                         .font(.system(size: 11))
                         .foregroundStyle(SettingsMetrics.secondary)
                         .lineLimit(1)
+                        .truncationMode(.tail)
                 }
                 Spacer(minLength: 12)
+                installsCount
                 authorBadge
+                    .accessibilityHidden(true)
                 Image(systemName: item.kind.symbol)
                     .font(.system(size: 10))
                     .foregroundStyle(SettingsMetrics.secondary)
                     .frame(width: 14)
-                HStack(spacing: 4) {
-                    if let reason = notOfferedReason {
-                        Text(reason)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(SettingsMetrics.tertiary)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.trailing)
-                            .frame(maxWidth: 220, alignment: .trailing)
-                    } else {
-                        Image(systemName: isInstalled ? "checkmark.circle.fill" : isDetail ? "info.circle" : "arrow.down.circle.fill")
-                            .font(.system(size: 11))
-                            .foregroundStyle(isInstalled ? Color(hex: "#34C759") : Color(hex: "#F08A24"))
-                        Text(actionLabel)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(SettingsMetrics.secondary)
-                    }
+                    .accessibilityHidden(true)
+                trailingStatus
+                if navigates {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(SettingsMetrics.tertiary)
+                        .accessibilityHidden(true)
                 }
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(SettingsMetrics.tertiary)
-                    .opacity(notOfferedReason != nil ? 0 : 1)
             }
             .opacity(notOfferedReason != nil ? 0.55 : 1)
-            .padding(.leading, 8)
-            .padding(.trailing, 8)
-            .frame(height: 48)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 48)
             .background(hovering ? Color.white.opacity(0.04) : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(notOfferedReason != nil)
+        .help(notOfferedReason ?? item.blurb)
+        .accessibilityLabel(item.name)
+        .accessibilityValue(accessibilityValue)
         .onHover { hovering = $0 && notOfferedReason == nil }
     }
 
