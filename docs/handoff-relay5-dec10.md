@@ -440,3 +440,9 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
 - **R5-47: The standalone AX audit retries under host load instead of declaring surfaces inaccessible.**
   - **What changed:** `AccessibilityAuditTests.audit` waited a single 2s budget for the AX server to expose the hosted window. Under a heavy host (that full run took 328s instead of 145s) 23 surfaces reported "no AX windows materialized" and the audit failed; the same test passed 15s standalone minutes later. It now polls up to 3s and, if the window still is not in the tree, retries once for another second before failing — the same slow-host allowance the Relay5 audit already had.
   - **Verification:** `AccessibilityAuditTests` — passed standalone in 15.3s after the change; the earlier full-run failure was the host/AX-server stall, not a surface.
+
+## Final full debug suite (after R5-47)
+
+- **Command:** `swift test` (2026-12-10 08:48 – 08:52 UTC, 188.9s)
+- **Result:** `Executed 1395 tests, with 11 tests skipped and 0 failures (0 unexpected)` — fully green: the stricter slider rule, the Notes-editor/handoff/agent-sheet/Files-strip AX surfaces, the all-Settings-panes audit, the load-tolerant AX window budget, and the page-aware Command Center tile grids.
+- **Final bundle gate (after R5-47):** `scripts/bundle.sh` succeeded — release build 145.0s, `build/Droppy Local.app` re-signed and bundled. Not installed or launched; the installed copy and the owner's real hook settings were not touched.
