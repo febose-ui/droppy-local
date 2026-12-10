@@ -401,3 +401,9 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
 - **R5-43: The AX audit covers the Files batch strip and both agent launch sheets; their task field and worktree switch get names.**
   - **What changed:** added `files-selection` (a real selection through `initialSelectionOrder`, so the batch action strip is in the tree), `agent-launch` and `agent-handoff` to the populated audit. It found two unlabeled controls in both sheets: the task `TextField` (empty label with only a prompt) and the "Run in its own worktree" `Toggle` (its title is drawn inside the label closure, so the AX checkbox had none). `AgentLaunchSheet` now labels both.
   - **Verification:** the populated audit passes with the three new surfaces; `Relay5AccessibilityAndKeyboardTests|AccessibilityAuditTests|Agent*|NotesTests|NoteHandoffTests|LocalizationTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 164/164 passed in 62.3s.
+
+## Final full debug suite (after R5-43)
+
+- **Command:** `swift test` (2026-12-10 06:33 – 06:36 UTC, 199.7s)
+- **Result:** `Executed 1393 tests, with 11 tests skipped and 0 failures (0 unexpected)` — fully green, including the expanded populated AX audit (island pages, Files batch strip, both agent launch sheets, Basket, Transform, Drop Recipes, lock view), the all-Settings-panes AX audit and the flaky-host isolation fix.
+- **Final bundle gate (after R5-43):** `scripts/bundle.sh` succeeded — release build 206.0s, `build/Droppy Local.app` re-signed and bundled. Not installed or launched; the installed copy and the owner's real hook settings were not touched.
