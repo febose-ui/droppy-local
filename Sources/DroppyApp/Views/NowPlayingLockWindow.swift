@@ -69,6 +69,7 @@ struct NowPlayingLockView: View {
                     .foregroundStyle(DroppyUI.whiteForeground(0.75))
                     .background(.white.opacity(0.12), in: Circle())
                     .keyboardShortcut(.escape, modifiers: [])
+                    .accessibilityLabel(L10n.s("Close"))
                 }
                 Spacer()
             }
@@ -110,7 +111,7 @@ struct NowPlayingLockView: View {
                 .foregroundStyle(DroppyUI.whiteForeground(0.55))
             }
             HStack(spacing: 24) {
-                control("backward.fill") { player.previous() }
+                control("backward.fill", label: L10n.s("Previous track")) { player.previous() }
                 Button { player.playPause() } label: {
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                         .font(DroppyUI.font(25, .bold))
@@ -119,7 +120,8 @@ struct NowPlayingLockView: View {
                         .foregroundStyle(.black)
                 }
                 .buttonStyle(.plain)
-                control("forward.fill") { player.next() }
+                .accessibilityLabel(player.isPlaying ? L10n.s("Pause") : L10n.s("Play"))
+                control("forward.fill", label: L10n.s("Next track")) { player.next() }
             }
             Toggle(L10n.s("Stay awake with lid closed"), isOn: Binding(
                 get: { awake.isLidClosedActive },
@@ -185,12 +187,13 @@ struct NowPlayingLockView: View {
         player.seek(toFraction: time / player.duration)
     }
 
-    private func control(_ symbol: String, action: @escaping () -> Void) -> some View {
+    private func control(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
         .foregroundStyle(DroppyUI.whiteForeground(0.82))
+        .accessibilityLabel(label)
     }
 
     private func labelCapsule(_ text: String, tint: Color) -> some View {

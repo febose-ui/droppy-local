@@ -36,6 +36,7 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
             ("whats-new", NSSize(width: 380, height: 560), env.wrap(WhatsNewView(version: "1.0.0", close: {}))),
             ("share-sheet", NSSize(width: 360, height: 420), env.wrap(ShareSheet.snapshot())),
             ("droplet-detail", NSSize(width: 420, height: 380), env.wrap(DropletDetailSheet(detail: .audioControl))),
+            ("lock-now-playing", NSSize(width: 900, height: 640), env.wrap(NowPlayingLockView(close: {}))),
         ]
 
         var allIssues: [String] = []
@@ -86,6 +87,7 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
             ("whats-new", NSSize(width: 380, height: 560), env.wrap(WhatsNewView(version: "1.0.0", close: {}))),
             ("share-sheet", NSSize(width: 360, height: 420), env.wrap(ShareSheet.snapshot())),
             ("droplet-detail", NSSize(width: 420, height: 380), env.wrap(DropletDetailSheet(detail: .audioControl))),
+            ("lock-now-playing", NSSize(width: 900, height: 640), env.wrap(NowPlayingLockView(close: {}))),
         ]
 
         let model = SettingsModel()
@@ -145,6 +147,12 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
         .environment(\.colorScheme, .dark)
         _ = sendEscapeKey(to: transformView, size: NSSize(width: 480, height: 560))
         XCTAssertTrue(transformClosed, "Pressing Escape in TransformSheet should close the sheet")
+
+        // 5. NowPlayingLockView Escape closes lock view
+        var lockClosed = false
+        let lockView = NowPlayingLockView(close: { lockClosed = true })
+        _ = sendEscapeKey(to: lockView, size: NSSize(width: 900, height: 640))
+        XCTAssertTrue(lockClosed, "Pressing Escape in NowPlayingLockView should close")
     }
 
     // MARK: - AX & Key-Loop Runners
@@ -158,35 +166,38 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
     private static var sharedHost: (window: NSWindow, hosting: NSHostingView<AnyView>)?
     private static var didFinishLaunching = false
 
-    private func auditAXLabels(rootView: AnyView, size: NSSize, surface: String) async -> AXAuditResult {
+    private func obtainHost(view: AnyView, size: NSSize) -> (window: NSWindow, hosting: NSHostingView<AnyView>) {
         if !Self.didFinishLaunching {
             NSApplication.shared.finishLaunching()
             Self.didFinishLaunching = true
         }
-        let pair: (window: NSWindow, hosting: NSHostingView<AnyView>)
         if let existing = Self.sharedHost {
-            existing.hosting.rootView = rootView
+            existing.hosting.rootView = view
             existing.hosting.frame = NSRect(origin: .zero, size: size)
             existing.window.setFrame(NSRect(x: -30000, y: -30000, width: size.width, height: size.height), display: false)
             existing.window.orderFrontRegardless()
-            pair = existing
-        } else {
-            let hosting = NSHostingView(rootView: rootView)
-            hosting.frame = NSRect(origin: .zero, size: size)
-            let window = NSWindow(
-                contentRect: NSRect(x: -30000, y: -30000, width: size.width, height: size.height),
-                styleMask: .borderless,
-                backing: .buffered,
-                defer: false
-            )
-            window.isReleasedWhenClosed = false
-            window.ignoresMouseEvents = true
-            window.appearance = NSAppearance(named: .darkAqua)
-            window.contentView = hosting
-            window.orderFrontRegardless()
-            Self.sharedHost = (window, hosting)
-            pair = (window, hosting)
+            return existing
         }
+        let hosting = NSHostingView(rootView: view)
+        hosting.frame = NSRect(origin: .zero, size: size)
+        let window = NSWindow(
+            contentRect: NSRect(x: -30000, y: -30000, width: size.width, height: size.height),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.ignoresMouseEvents = true
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.setAccessibilityIdentifier("Relay5AXHost")
+        window.contentView = hosting
+        window.orderFrontRegardless()
+        Self.sharedHost = (window, hosting)
+        return (window, hosting)
+    }
+
+    private func auditAXLabels(rootView: AnyView, size: NSSize, surface: String) async -> AXAuditResult {
+        let pair = obtainHost(view: rootView, size: size)
 
         let app = AXUIElementCreateApplication(getpid())
         var axWindow: AXUIElement?
@@ -198,7 +209,12 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
             var windowsRef: CFTypeRef?
             if AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windowsRef) == .success,
                let axWindows = windowsRef as? [AXUIElement], !axWindows.isEmpty {
-                axWindow = axWindows[0]
+                axWindow = axWindows.first { window in
+                    var childrenRef: CFTypeRef?
+                    guard AXUIElementCopyAttributeValue(window, kAXChildrenAttribute as CFString, &childrenRef) == .success,
+                          let children = childrenRef as? [AXUIElement] else { return false }
+                    return !children.isEmpty
+                } ?? axWindows[0]
                 break
             }
         }
@@ -260,24 +276,15 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
     }
 
     private func auditKeyViewLoop(rootView: AnyView, size: NSSize, name: String) -> String? {
-        let host = NSHostingView(rootView: rootView)
-        host.frame = NSRect(origin: .zero, size: size)
-
-        let window = NSWindow(
-            contentRect: NSRect(origin: NSPoint(x: -5000, y: -5000), size: size),
-            styleMask: [.titled],
-            backing: .buffered,
-            defer: false
-        )
-        window.contentView = host
-        window.autorecalculatesKeyViewLoop = true
-        host.layoutSubtreeIfNeeded()
+        let pair = obtainHost(view: rootView, size: size)
+        pair.window.autorecalculatesKeyViewLoop = true
+        pair.hosting.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        window.recalculateKeyViewLoop()
-        defer { window.orderOut(nil) }
+        pair.window.recalculateKeyViewLoop()
+        defer { pair.window.orderOut(nil) }
 
         var keyViews: [NSView] = []
-        collectKeyViews(in: host, into: &keyViews)
+        collectKeyViews(in: pair.hosting, into: &keyViews)
         guard keyViews.count >= 2 else { return nil }
 
         // Walk the forward key-view chain starting from the first key view and
@@ -311,17 +318,9 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
 
     @discardableResult
     private func sendEscapeKey<V: View>(to view: V, size: NSSize) -> Bool {
-        let host = NSHostingView(rootView: view)
-        host.frame = NSRect(origin: .zero, size: size)
-        let window = NSWindow(
-            contentRect: NSRect(origin: NSPoint(x: -5000, y: -5000), size: size),
-            styleMask: [.titled],
-            backing: .buffered,
-            defer: false
-        )
-        window.contentView = host
-        host.layoutSubtreeIfNeeded()
-        window.makeFirstResponder(host)
+        let pair = obtainHost(view: AnyView(view), size: size)
+        pair.hosting.layoutSubtreeIfNeeded()
+        pair.window.makeFirstResponder(pair.hosting)
         RunLoop.main.run(until: Date().addingTimeInterval(0.04))
 
         guard let event = NSEvent.keyEvent(
@@ -329,22 +328,22 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
             location: NSPoint(x: 20, y: 20),
             modifierFlags: [],
             timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: window.windowNumber,
+            windowNumber: pair.window.windowNumber,
             context: nil,
             characters: "\u{1B}",
             charactersIgnoringModifiers: "\u{1B}",
             isARepeat: false,
             keyCode: 53
         ) else {
-            window.orderOut(nil)
+            pair.window.orderOut(nil)
             return false
         }
-        let handled = host.performKeyEquivalent(with: event)
+        let handled = pair.hosting.performKeyEquivalent(with: event)
         if !handled {
-            host.keyDown(with: event)
+            pair.hosting.keyDown(with: event)
         }
         RunLoop.main.run(until: Date().addingTimeInterval(0.04))
-        window.orderOut(nil)
+        pair.window.orderOut(nil)
         return handled
     }
 
