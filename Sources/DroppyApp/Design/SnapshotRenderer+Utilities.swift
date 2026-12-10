@@ -42,6 +42,25 @@ extension SnapshotRenderer {
                 to: url.appendingPathComponent("\(name).png")
             )
         }
+        // The list and focus layouts are user choices; render the System page
+        // in both so a different tile shape cannot hide a clipping bug.
+        for (layout, name) in [(CommandCenterLayout.list, "menu-system-list"),
+                               (.focus, "menu-system-focus")] {
+            let domain = AppRuntime.review?.root
+                .appendingPathComponent("DroppyApp.SnapshotCommandCenter-\(layout.rawValue)").path
+                ?? "DroppyApp.SnapshotCommandCenter-\(layout.rawValue)"
+            let defaults = UserDefaults(suiteName: domain)!
+            defaults.removePersistentDomain(forName: domain)
+            defer { defaults.removePersistentDomain(forName: domain) }
+            let model = CommandCenterModel(defaults: defaults)
+            model.setLayout(layout)
+            render(
+                MenuBarPopupView(store: store, displays: DisplaySummary(), commandCenterModel: model,
+                                 commandCenterPage: .system, onShowNotch: {}, onQuit: {}),
+                size: CGSize(width: 360, height: xlargeType ? 740 : 600),
+                to: url.appendingPathComponent("\(name).png")
+            )
+        }
 
         render(
             IslandBackground(finish: .dynamic, cornerRadius: 24, tint: .blue, artwork: DropletArtwork.appIcon)

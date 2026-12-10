@@ -232,14 +232,16 @@ final class CommandCenterTests: XCTestCase {
         XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 0, layout: .grid), 132)
         XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 1, layout: .grid), 74)
         XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 2, layout: .grid), 74)
-        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid), 146)
-        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 1, layout: .list), 74)
-        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 2, layout: .list), 146)
-        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .list), 196)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid), 154)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 1, layout: .list), 76)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 2, layout: .list), 158)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .list), 240)
         XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 8, layout: .focus), 74)
-        // System/Tools pages are taller: two 100pt rows fit inside the 220 cap.
-        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid, page: .system), 202)
-        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid, page: .tools), 202)
+        // System/Tools pages are taller: two 100pt rows (plus the 8pt gap) fit
+        // inside the 220 cap, and their three-row list fits under the 244 cap.
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid, page: .system), 210)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid, page: .tools), 210)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .list, page: .system), 240)
     }
 
     func testPinnedChromeInsetPreservesTheVisibleTileArea() {
@@ -611,6 +613,7 @@ extension CommandCenterTests {
         XCTAssertEqual(CommandCenterMetrics.rowPitch(scale: 1.07), 72 * 1.07, accuracy: 0.001)
         XCTAssertEqual(CommandCenterMetrics.rowPitch(scale: 1.0, page: .system), 100)
         XCTAssertEqual(CommandCenterMetrics.rowPitch(scale: 1.0, page: .tools), 100)
+        XCTAssertEqual(CommandCenterMetrics.rowPitch(scale: 1.0, page: .system, layout: .list), 74)
         let large = CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid, scale: 1.47)
         let small = CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid, scale: 1.0)
         XCTAssertGreaterThan(large, small * 1.47)

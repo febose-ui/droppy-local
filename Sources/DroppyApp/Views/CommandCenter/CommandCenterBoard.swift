@@ -15,6 +15,11 @@ extension EnvironmentValues {
     }
 }
 
+struct CommandCenterContentHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
 /// The menu-bar tile board: a layout switcher, a page pager and the tiles for
 /// the selected page. Everything is driven by the persisted
 /// `CommandCenterConfiguration`, including page order and tile placement.
@@ -24,6 +29,10 @@ struct CommandCenterBoard: View {
     var onBoardHeightChange: ((CGFloat) -> Void)? = nil
     @StateObject private var model: CommandCenterModel
     @State private var selectedPage: CommandCenterPage
+    /// The scroll content's measured height, including the pinned chrome
+    /// inset. The metric heights are the fallback and the cap; the viewport
+    /// itself follows the real tile content, which varies by page and layout.
+    @State private var measuredContentHeight: CGFloat = 0
 
     init(store: DroppyStore, onBoardHeightChange: ((CGFloat) -> Void)? = nil,
          model: CommandCenterModel? = nil, initialPage: CommandCenterPage = .playback) {
@@ -48,7 +57,14 @@ struct CommandCenterBoard: View {
     }
 
     private var boardHeight: CGFloat {
-        CommandCenterMetrics.boardHeight(tileCount: visibleTiles.count, layout: model.configuration.layout, scale: typeScale, page: selectedPage)
+        let inset = CommandCenterMetrics.pinnedChromeInset(scale: typeScale)
+        let cap = CommandCenterMetrics.maximumTileAreaHeight(scale: typeScale, page: selectedPage,
+                                                             layout: model.configuration.layout) + inset
+        guard measuredContentHeight > 0 else {
+            return CommandCenterMetrics.boardHeight(tileCount: visibleTiles.count, layout: model.configuration.layout,
+                                                   scale: typeScale, page: selectedPage)
+        }
+        return min(measuredContentHeight, cap)
     }
 
     var body: some View {
@@ -291,8 +307,17 @@ struct CommandCenterBoard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, CommandCenterMetrics.pinnedChromeInset)
             .padding(.bottom, 2)
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.preference(key: CommandCenterContentHeightKey.self, value: proxy.size.height)
+                }
+            }
         }
         .modifier(CommandCenterScrollFadeMask(surface: chromeSurface))
+        .onPreferenceChange(CommandCenterContentHeightKey.self) { height in
+            guard height > 0, abs(height - measuredContentHeight) > 0.5 else { return }
+            measuredContentHeight = height
+        }
     }
 
     private var emptyPage: some View {

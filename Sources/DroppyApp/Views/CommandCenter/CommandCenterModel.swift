@@ -22,17 +22,28 @@ enum CommandCenterMetrics {
 
     /// System and Tools tiles carry a two-line status, a detail and a control;
     /// their pages need more tile height than Playback's single-value cards.
+    /// The list layout's rows are full-width and shorter, so its cap is a
+    /// three-row height on every page.
     static func maximumTileAreaHeight(scale: CGFloat = DroppyUI.typeScale,
-                                      page: CommandCenterPage = .playback) -> CGFloat {
-        (page == .playback ? 196 : 220) * scale
+                                      page: CommandCenterPage = .playback,
+                                      layout: CommandCenterLayout = .grid) -> CGFloat {
+        if layout == .list { return 280 * scale }
+        return (page == .playback ? 196 : 220) * scale
     }
     static var rowPitch: CGFloat { rowPitch(scale: DroppyUI.typeScale) }
 
     /// The tile width stays fixed while the text scales, so a large-type tile
     /// wraps onto more lines than a linear scale accounts for. Rows grow by an
     /// extra factor from 1.2× on; below that the reference pitch is exact.
-    static func rowPitch(scale: CGFloat, page: CommandCenterPage = .playback) -> CGFloat {
-        let base: CGFloat = page == .playback ? 72 : 100
+    static func rowPitch(scale: CGFloat, page: CommandCenterPage = .playback,
+                         layout: CommandCenterLayout = .grid) -> CGFloat {
+        let base: CGFloat
+        if layout == .list {
+            // Full-width rows: one line of status rather than a wrapped card.
+            base = 74
+        } else {
+            base = page == .playback ? 72 : 100
+        }
         return base * scale * (scale >= 1.2 ? 1.35 : 1)
     }
     static var emptyHeight: CGFloat { 132 * DroppyUI.typeScale }
@@ -63,8 +74,12 @@ enum CommandCenterMetrics {
         case .grid: rows = (tileCount + layout.columns - 1) / layout.columns
         case .focus: rows = 1
         }
-        return min(maximumTileAreaHeight(scale: scale, page: page),
-                   CGFloat(rows) * rowPitch(scale: scale, page: page) + 2)
+        // The 8pt gaps between rows are part of the viewport; the old formula
+        // left the last row a few points under the fold (most visible in the
+        // list layout, where every row is short).
+        let gaps = CGFloat(max(0, rows - 1)) * 8
+        return min(maximumTileAreaHeight(scale: scale, page: page, layout: layout),
+                   CGFloat(rows) * rowPitch(scale: scale, page: page, layout: layout) + gaps + 2)
     }
 
     /// Total scroll viewport height. Subtracting the pinned inset leaves the
