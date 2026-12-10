@@ -322,3 +322,11 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
   - **Before / After visual render (`settings-droplet-store.png` at xlarge):**
     - Before: `build/relay6-review/r6-13-xlarge/settings-droplet-store.png`; after: `build/relay6-review/r6-31-settings-xlarge/settings-droplet-store.png`. Meetings reads "Mute and share without leaving / your work" in full and the "New" chips are tall enough for their captions; the pane scrolls as before.
   - **Verification:** `SettingsTests|LocalizationTests|DesignTokensTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 104/104 passed, including new `testDropletStoreRowLayoutFollowsTypeScale`.
+
+- **R5-32: The Basket window scales with Dynamic Type, and the Basket joins the snapshot matrix.**
+  - **What changed:**
+    - `BasketPanel.fullSize` (`Sources/DroppyApp/Views/Basket/BasketWindowController.swift`) was a fixed 264×180, sized for the default scale. At accessibility type the tile names were cut by the well and "Drag all" showed "Dra…". It is now `264×180 × min(max(typeScale, 1), 1.5)`, read whenever the panel is presented, unfolded or tucked; the 56pt tucked state stays fixed. The Intro window already scales this way.
+    - Added `SnapshotRenderer+Basket.swift`: `basket-files.png` renders `BasketView` from three fixed files in its own preferences domain at the panel's real size, and `basket-tucked.png` renders the tucked state. The Basket had no snapshot coverage before.
+  - **Before / After visual renders (xlarge):**
+    - `basket-files.png` (before: `build/relay6-review/r6-32-xlarge/basket-files.png`, 264×180 with names clipped and "Dra…"; after: `build/relay6-review/r6-33-xlarge/basket-files.png`, 389×265 with "Drag all" and all three names legible). The default render stays 264×180 (`build/relay6-review/r6-32-default/basket-files.png`).
+  - **Verification:** `BasketFeatureTests|BasketAuditTests|FloatingTrayTests|TrayRelinkHarnessTests|TrayMoveRecoveryTests|LocalizationTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 84 run, 4 skipped (environment-gated), 0 failures in 13.94s, including new `testBasketWindowSizeFollowsTypeScale`.

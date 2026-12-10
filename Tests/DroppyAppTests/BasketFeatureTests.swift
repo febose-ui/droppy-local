@@ -59,3 +59,26 @@ final class BasketFeatureTests: XCTestCase {
         return (root, copies)
     }
 }
+
+extension BasketFeatureTests {
+    /// The Basket's floating window was a fixed 264×180; at accessibility type
+    /// the tile names and "Drag all" were clipped. It now scales with the type
+    /// size, capped at 1.5× so it cannot take over the screen.
+    @MainActor
+    func testBasketWindowSizeFollowsTypeScale() {
+        let previous = DroppyUI.typeScale
+        defer { DroppyUI.typeScale = previous }
+
+        DroppyUI.typeScale = 1.0
+        XCTAssertEqual(BasketPanel.fullSize.width, 264)
+        XCTAssertEqual(BasketPanel.fullSize.height, 180)
+
+        DroppyUI.typeScale = 1.47
+        XCTAssertEqual(BasketPanel.fullSize.width, 264 * 1.47, accuracy: 0.001)
+        XCTAssertEqual(BasketPanel.fullSize.height, 180 * 1.47, accuracy: 0.001)
+
+        DroppyUI.typeScale = 2.0
+        XCTAssertEqual(BasketPanel.fullSize.width, 264 * 1.5, accuracy: 0.001)
+        XCTAssertEqual(BasketPanel.fullSize.height, 180 * 1.5, accuracy: 0.001)
+    }
+}

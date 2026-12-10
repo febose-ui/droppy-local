@@ -3,7 +3,14 @@ import SwiftUI
 
 @MainActor
 final class BasketPanel: LazyContentPanel {
-    static let fullSize = NSSize(width: 264, height: 180)
+    /// The Basket's window follows Dynamic Type like the Intro window: its
+    /// fixed 264×180 was sized for the default scale, and at accessibility type
+    /// the tile names and "Drag all" were clipped. Capped so it never takes
+    /// over the screen.
+    static var fullSize: NSSize {
+        let scale = min(max(DroppyUI.typeScale, 1), 1.5)
+        return NSSize(width: 264 * scale, height: 180 * scale)
+    }
     static let tuckedSize = NSSize(width: 56, height: 56)
     private static let idleDelay: TimeInterval = 4
 
