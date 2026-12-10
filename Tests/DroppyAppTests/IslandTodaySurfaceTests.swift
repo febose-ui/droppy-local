@@ -117,3 +117,14 @@ final class IslandTodaySurfaceTests: XCTestCase {
         XCTAssertEqual(service.nowAndNext(on: now, now: now).next?.id, "next")
     }
 }
+
+extension IslandTodaySurfaceTests {
+    /// The next-school-day preview's time gutter is 38pt at the default scale,
+    /// sized for "11:30". At accessibility type that width wrapped the digits
+    /// onto two lines ("11:3" / "0"), so it now scales with the type size.
+    func testNextDayPreviewTimeGutterScalesWithType() {
+        XCTAssertEqual(IslandDayList.lessonTimeColumnWidth(scale: 1.0), 38)
+        XCTAssertEqual(IslandDayList.lessonTimeColumnWidth(scale: 1.47), 38 * 1.47, accuracy: 0.001)
+        XCTAssertGreaterThan(IslandDayList.lessonTimeColumnWidth(scale: 1.47), 55)
+    }
+}

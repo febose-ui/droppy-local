@@ -238,3 +238,10 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
   - **Before / After visual renders (`drop-recipes-run-validation-light.png`, 420×520 window):**
     - Before: `build/relay6-review/r6-4-full-xlarge/drop-recipes-run-validation-light.png`; after: `build/relay6-review/r6-5-full-xlarge/drop-recipes-run-validation-light.png`. The recipe row now reads "≤1600 px · JPEG · -web" and "missing-drop-recipe-destination" in full on separate lines, and the drop prompt wraps to "Drop PNG or JPEG files for Web …" instead of ellipsising mid-word.
   - **Verification:** `DropRecipeSurfaceTests|DropRecipeTests|DropRecipeHistoryTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 19/19 passed, including new `testDropZoneGrowsPastItsReferenceHeightAtLargeType` (fitting height ≥110 at 1.0 and > +20pt at 1.47).
+
+- **R5-22: The next-school-day preview's time gutter scales with Dynamic Type instead of wrapping "11:30" onto two lines.**
+  - **What changed:**
+    - `IslandDayList.nextDayPreview` (`Sources/DroppyApp/Views/IslandDayList.swift`) drew each lesson's start time in a fixed 38pt column with no line limit. At accessibility type "11:30" and "14:00" needed more room and wrapped to "11:3" / "0" and "14:0" / "0". The width now comes from the pure `lessonTimeColumnWidth(scale:)` (38 × scale) and the text is `.lineLimit(1)`.
+  - **Before / After visual render (`today-after-school.png` at xlarge):**
+    - Before: `build/relay6-review/r6-5-full-xlarge/today-after-school.png`; after: `build/relay6-review/r6-6-full-xlarge/today-after-school.png`. "11:30" and "14:00" sit on one line in their column; the default render keeps the 38pt gutter.
+  - **Verification:** `IslandTodaySurfaceTests|HomeworkScheduleTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 29/29 passed, including new `testNextDayPreviewTimeGutterScalesWithType`.

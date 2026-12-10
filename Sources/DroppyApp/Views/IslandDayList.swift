@@ -89,6 +89,12 @@ struct IslandDayList: View {
         entries.filter { !["sch-tutor-time", "sch-break", "sch-lunch"].contains($0.category ?? "") && !$0.isHomeworkDeadline }
     }
 
+    /// The preview's time gutter. It is sized for a five-character "11:30", so
+    /// it has to grow with Dynamic Type or the digits wrap onto two lines.
+    static func lessonTimeColumnWidth(scale: CGFloat = DroppyUI.typeScale) -> CGFloat {
+        38 * scale
+    }
+
     /// The next school day at a glance: its lessons and the homework due on it.
     /// A tap anywhere goes to that day.
     private func nextDayPreview(_ next: (day: Date, entries: [CalendarEntry])) -> some View {
@@ -120,7 +126,8 @@ struct IslandDayList: View {
                             .font(DroppyUI.bodyFont(.medium))
                             .monospacedDigit()
                             .foregroundStyle(DroppyUI.textSecondary)
-                            .frame(width: 38, alignment: .leading)
+                            .lineLimit(1)
+                            .frame(width: Self.lessonTimeColumnWidth(), alignment: .leading)
                         RoundedRectangle(cornerRadius: 1.5)
                             .fill(Color(hex: lesson.colorHex ?? DroppyUI.accentHex))
                             .frame(width: 3, height: 14)
