@@ -209,32 +209,38 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
         let pair = obtainHost(view: rootView, size: size)
 
         let app = AXUIElementCreateApplication(getpid())
-        var axWindow: AXUIElement?
-        for _ in 0..<15 {
+        // Swapping the hosting view's root leaves the AX server catching up:
+        // the window can answer before its new children materialize. Poll the
+        // window and its tree together until controls appear (every audited
+        // surface except droplet-detail has at least one) so a slow swap does
+        // not read as a surface with no accessibility at all.
+        var result = AXAuditResult()
+        var foundWindow = false
+        for _ in 0..<40 {
             pair.window.orderFrontRegardless()
             pair.hosting.layoutSubtreeIfNeeded()
             pair.window.displayIfNeeded()
             try? await Task.sleep(for: .milliseconds(50))
             var windowsRef: CFTypeRef?
-            if AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windowsRef) == .success,
-               let axWindows = windowsRef as? [AXUIElement], !axWindows.isEmpty {
-                axWindow = axWindows.first { window in
-                    var childrenRef: CFTypeRef?
-                    guard AXUIElementCopyAttributeValue(window, kAXChildrenAttribute as CFString, &childrenRef) == .success,
-                          let children = childrenRef as? [AXUIElement] else { return false }
-                    return !children.isEmpty
-                } ?? axWindows[0]
-                break
-            }
+            guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windowsRef) == .success,
+                  let axWindows = windowsRef as? [AXUIElement], !axWindows.isEmpty else { continue }
+            let targetWindow = axWindows.first { window in
+                var childrenRef: CFTypeRef?
+                guard AXUIElementCopyAttributeValue(window, kAXChildrenAttribute as CFString, &childrenRef) == .success,
+                      let children = childrenRef as? [AXUIElement] else { return false }
+                return !children.isEmpty
+            } ?? axWindows[0]
+            foundWindow = true
+            var visited = Set<AXUIElementWrapper>()
+            var attempt = AXAuditResult()
+            walkAX(targetWindow, path: [], visited: &visited, result: &attempt)
+            result = attempt
+            if attempt.controlCount > 0 || surface == "droplet-detail" { break }
         }
 
-        guard let targetWindow = axWindow else {
+        guard foundWindow else {
             return AXAuditResult(issues: ["no AX windows materialized for \(surface)"])
         }
-
-        var result = AXAuditResult()
-        var visited = Set<AXUIElementWrapper>()
-        walkAX(targetWindow, path: [], visited: &visited, result: &result)
         return result
     }
 
