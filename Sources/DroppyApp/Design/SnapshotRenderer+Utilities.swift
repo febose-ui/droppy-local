@@ -30,9 +30,11 @@ extension SnapshotRenderer {
             to: url.appendingPathComponent("notch-volume-ruler-muted.png")
         )
 
+        let xlargeType = ProcessInfo.processInfo.environment["DROPPY_SNAPSHOT_XLARGE_TYPE"] == "1"
+        DroppyUI.updateTypeScale(xlargeType ? .accessibility3 : .large)
         render(
             MenuBarPopupView(store: store, displays: DisplaySummary(), onShowNotch: {}, onQuit: {}),
-            size: CGSize(width: 360, height: 600),
+            size: CGSize(width: 360, height: xlargeType ? 740 : 600),
             to: url.appendingPathComponent("menu.png")
         )
 

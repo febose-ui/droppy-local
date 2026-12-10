@@ -261,6 +261,19 @@ final class CommandCenterTests: XCTestCase {
         )
     }
 
+    func testCommandCenterMetricsAndTileAreaScaleAtXLargeDynamicType() {
+        let scale = DroppyUI.typeScale(for: .accessibility3)
+        XCTAssertGreaterThan(scale, 1.0)
+        XCTAssertGreaterThan(
+            CommandCenterMetrics.boardHeight(tileCount: 4, layout: .grid, scale: scale),
+            CommandCenterMetrics.boardHeight(tileCount: 4, layout: .grid, scale: 1.0)
+        )
+        XCTAssertGreaterThan(
+            CommandCenterMetrics.pinnedChromeRowHeight(scale: scale),
+            CommandCenterMetrics.pinnedChromeRowHeight(scale: 1.0)
+        )
+    }
+
     func testScrollingTilesUseNarrowServiceSubscriptions() throws {
         var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         var tilesSource = ""

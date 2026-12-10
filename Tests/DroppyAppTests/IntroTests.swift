@@ -1,3 +1,5 @@
+import AppKit
+import SwiftUI
 import XCTest
 @testable import DroppyApp
 
@@ -30,5 +32,29 @@ final class IntroTests: XCTestCase {
         XCTAssertTrue(details.contains("Pulse shortcut"))
         XCTAssertTrue(details.contains("Permissions"))
         XCTAssertTrue(IntroContent.privacyNote.contains("on this Mac"))
+    }
+
+    @MainActor
+    func testIntroViewExpandsBeyondDefaultHeightAtXLargeDynamicType() {
+        defer { DroppyUI.updateTypeScale(.large) }
+
+        DroppyUI.updateTypeScale(.large)
+        let defaultHost = NSHostingView(
+            rootView: IntroView(openIsland: {}, openSettings: {})
+                .environment(\.dynamicTypeSize, .large)
+        )
+        defaultHost.frame = NSRect(x: 0, y: 0, width: 500, height: 800)
+        defaultHost.layoutSubtreeIfNeeded()
+
+        DroppyUI.updateTypeScale(.accessibility3)
+        let xlargeHost = NSHostingView(
+            rootView: IntroView(openIsland: {}, openSettings: {})
+                .environment(\.dynamicTypeSize, .accessibility3)
+        )
+        xlargeHost.frame = NSRect(x: 0, y: 0, width: 500, height: 900)
+        xlargeHost.layoutSubtreeIfNeeded()
+
+        XCTAssertGreaterThan(xlargeHost.fittingSize.height, defaultHost.fittingSize.height)
+        XCTAssertGreaterThan(xlargeHost.fittingSize.height, 460)
     }
 }

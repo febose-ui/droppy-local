@@ -20,6 +20,7 @@ struct MenuBarPopupView: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject var presentation: CommandCenterPresentation
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let onShowNotch: () -> Void
     let onQuit: () -> Void
     var onOpenSettings: () -> Void = {}
@@ -84,9 +85,13 @@ struct MenuBarPopupView: View {
         // menu bar instead of letting SwiftUI centre it in the transparent slack.
         .frame(maxHeight: .infinity, alignment: .top)
         .onAppear {
+            DroppyUI.updateTypeScale(dynamicTypeSize)
             withAnimation(IslandMotion.menuPresentationAnimation(reduceMotion: reduceMotion)) {
                 presentation.presented = true
             }
+        }
+        .onChange(of: dynamicTypeSize) { _, size in
+            DroppyUI.updateTypeScale(size)
         }
         .preferredColorScheme(.dark)
     }

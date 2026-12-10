@@ -35,13 +35,18 @@ struct CommandCenterBoard: View {
     @Environment(\.snapshotReduceTransparency) private var snapshotReduceTransparency
     @Environment(\.commandCenterReduceTransparencyOverride) private var reduceTransparencyOverride
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var typeScale: CGFloat {
+        DroppyUI.typeScale(for: dynamicTypeSize)
+    }
 
     private var visibleTiles: [CommandTileID] {
         model.configuration.tiles(on: selectedPage)
     }
 
     private var boardHeight: CGFloat {
-        CommandCenterMetrics.boardHeight(tileCount: visibleTiles.count, layout: model.configuration.layout)
+        CommandCenterMetrics.boardHeight(tileCount: visibleTiles.count, layout: model.configuration.layout, scale: typeScale)
     }
 
     var body: some View {
@@ -170,7 +175,7 @@ struct CommandCenterBoard: View {
                     }
                     .foregroundStyle(selected ? DroppyUI.text : DroppyUI.textSecondary)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 26)
+                    .frame(height: CommandCenterMetrics.pinnedChromeRowHeight(scale: typeScale))
                     .background(selected ? store.accentColor.opacity(0.16) : (usesTranslucentChrome ? Color.black.opacity(0.4) : DroppyUI.cardSunken),
                                 in: RoundedRectangle(cornerRadius: 8))
                     .overlay {
@@ -212,7 +217,7 @@ struct CommandCenterBoard: View {
     private var canopyHitShield: some View {
         CommandCenterCanopyHitShield()
             .frame(maxWidth: .infinity)
-            .frame(height: CommandCenterMetrics.pinnedChromeInset)
+            .frame(height: CommandCenterMetrics.pinnedChromeInset(scale: typeScale))
             .accessibilityHidden(true)
     }
 
@@ -221,11 +226,11 @@ struct CommandCenterBoard: View {
             header
                 .padding(.horizontal, 6)
                 .frame(maxWidth: .infinity)
-                .frame(height: CommandCenterMetrics.pinnedChromeRowHeight)
+                .frame(height: CommandCenterMetrics.pinnedChromeRowHeight(scale: typeScale))
             pager
                 .padding(.horizontal, 3)
                 .frame(maxWidth: .infinity)
-                .frame(height: CommandCenterMetrics.pinnedChromeRowHeight)
+                .frame(height: CommandCenterMetrics.pinnedChromeRowHeight(scale: typeScale))
         }
         .padding(.top, CommandCenterMetrics.pinnedChromeTopPadding)
         .padding(.bottom, CommandCenterMetrics.pinnedChromeBottomPadding)

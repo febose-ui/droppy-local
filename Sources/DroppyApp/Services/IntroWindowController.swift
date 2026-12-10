@@ -41,6 +41,7 @@ enum IntroContent {
 struct IntroView: View {
     let openIsland: () -> Void
     let openSettings: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -53,9 +54,11 @@ struct IntroView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.s("Welcome to Droppy Local"))
                         .font(DroppyUI.font(22, .bold))
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(L10n.s("Your island for files, clipboard, agents and music."))
                         .font(DroppyUI.font(12))
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
@@ -83,6 +86,8 @@ struct IntroView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
+            Spacer(minLength: 0)
+
             HStack {
                 Button(L10n.s("Settings…"), action: openSettings)
                 Spacer()
@@ -92,8 +97,15 @@ struct IntroView: View {
             }
         }
         .padding(22)
-        .frame(width: 500, height: 460)
+        .frame(width: 500)
+        .frame(minHeight: 460)
         .background(Color(nsColor: .windowBackgroundColor))
+        .onAppear {
+            DroppyUI.updateTypeScale(dynamicTypeSize)
+        }
+        .onChange(of: dynamicTypeSize) { _, size in
+            DroppyUI.updateTypeScale(size)
+        }
     }
 }
 
@@ -121,7 +133,10 @@ final class IntroWindowController {
             panel.isReleasedWhenClosed = false
             self.panel = panel
         }
-        panel?.contentView = NSHostingView(rootView: content)
+        let hosting = NSHostingView(rootView: content)
+        panel?.contentView = hosting
+        hosting.layoutSubtreeIfNeeded()
+        panel?.setContentSize(NSSize(width: 500, height: max(460, ceil(hosting.fittingSize.height))))
         panel?.center()
         panel?.makeKeyAndOrderFront(nil)
     }

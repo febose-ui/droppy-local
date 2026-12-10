@@ -10,6 +10,7 @@ struct CommandTileFrame<Content: View>: View {
     var tint: Color = DroppyUI.textSecondary
     var badge: String? = nil
     @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -39,7 +40,7 @@ struct CommandTileFrame<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(10)
-        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 64 * DroppyUI.typeScale(for: dynamicTypeSize), alignment: .leading)
         .notchSurface()
     }
 }
