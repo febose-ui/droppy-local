@@ -346,3 +346,7 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
     - 300 assignments: **906.11 ms → 268.93 ms** first layout (3.4× faster; 280/269 across runs).
     - Baseline in the same test: empty page 12.4 ms; 50 assignments 30.8 ms — a realistic term now builds in one or two frames.
   - **Verification:** `Homework*|IslandTodaySurfaceTests|Pass22HomeworkFreshnessTests|LocalizationTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests|DesignTokensTests` — 78/78 passed in 16.6s.
+
+- **R5-35: Notes search measured over 500 notes; inside budget, guard added (no code change needed).**
+  - **Measurement:** `NoteText.matches` over 500 notes (title, body, checklist, tags) with a two-word query: **7.23 ms per keystroke** (20 passes, 144.7 ms), well inside a frame. The empty-query path returns before folding, so an idle Notes page pays nothing. No optimisation was warranted; `NotesTests.testNotesSearchOverFiveHundredNotesStaysInsideAFrameBudget` now guards the 25 ms/keystroke budget.
+  - **Verification:** `NotesTests|NoteDateTests|NoteHandoffTests|LocalizationTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 61/61 passed in 12.72s.

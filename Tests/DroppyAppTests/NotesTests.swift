@@ -681,3 +681,29 @@ final class NoteDateTests: XCTestCase {
         XCTAssertEqual(NoteDue.ago(now.addingTimeInterval(-3 * 86_400), now: now), "3d ago")
     }
 }
+
+extension NotesTests {
+    /// The Notes search folds each note's title, body, checklist, tags and
+    /// attachments per keystroke. Five hundred notes must still narrow inside
+    /// a frame budget.
+    func testNotesSearchOverFiveHundredNotesStaysInsideAFrameBudget() {
+        let notes = (0..<500).map { index in
+            IslandNote(
+                text: "Note \(index) about #geo fieldwork and the coastal study",
+                body: "Bring the case study notes for chapter \(index % 12), plus the map extract and the data table for the river survey. #school",
+                checklist: [ChecklistItem(text: "Print the worksheet"), ChecklistItem(text: "Pack the clipboard")]
+            )
+        }
+        var matches = 0
+        let passes = 20
+        let start = Date()
+        for _ in 0..<passes {
+            matches += notes.filter { NoteText.matches($0, query: "geo fieldwork") }.count
+        }
+        let elapsed = Date().timeIntervalSince(start) * 1000
+        print(String(format: "NOTES_SEARCH_BENCH notes=%d passes=%d elapsed_ms=%.2f per_pass_ms=%.2f matches=%d",
+                     500, passes, elapsed, elapsed / Double(passes), matches))
+        XCTAssertGreaterThan(matches, 0)
+        XCTAssertLessThan(elapsed / Double(passes), 25, "one keystroke over 500 notes must stay well inside two frames")
+    }
+}
