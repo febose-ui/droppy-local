@@ -29,7 +29,7 @@ private struct LiveActivityPrimaryPill: View {
                 AgentToolTile(tool: tool, size: 14)
             } else {
                 Image(systemName: activity.symbol)
-                    .font(DroppyUI.font(9, .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(Color(hex: activity.tint))
                     .frame(width: 14, height: 14)
             }
@@ -53,7 +53,7 @@ private struct LiveActivitySidePill: View {
                 AgentToolTile(tool: tool, size: 11)
             } else {
                 Image(systemName: activity.symbol)
-                    .font(DroppyUI.font(7, .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(Color(hex: activity.tint))
             }
         }

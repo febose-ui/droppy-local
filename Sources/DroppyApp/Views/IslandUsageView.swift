@@ -79,7 +79,7 @@ struct IslandUsageView: View {
                 NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.usage)
             } label: {
                 Image(systemName: "arrow.up.forward.app")
-                    .font(DroppyUI.font(10.5, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(DroppyUI.textSecondary)
                     .frame(width: 22, height: 22)
                     .background(DroppyUI.cardRaised, in: Circle())
@@ -102,7 +102,7 @@ struct IslandUsageView: View {
                         ProgressView().controlSize(.mini)
                     } else {
                         Image(systemName: "arrow.clockwise")
-                            .font(DroppyUI.font(10.5, .semibold))
+                            .font(DroppyUI.bodyFont(.semibold))
                     }
                 }
                 .foregroundStyle(DroppyUI.textSecondary)
@@ -161,7 +161,7 @@ struct IslandUsageView: View {
             if let error = cliProxy.errorMessage {
                 HStack(spacing: DroppyUI.Space.s) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.amber)
                     Text(error)
                         .font(DroppyUI.bodyFont())

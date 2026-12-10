@@ -47,7 +47,7 @@ struct NoteEditorCard: View {
                 .accessibilityAddTraits(note.isImportant ? .isSelected : [])
                 Button(action: close) {
                     Image(systemName: "chevron.up")
-                        .font(DroppyUI.font(10, .bold))
+                        .font(DroppyUI.bodyFont(.bold))
                         .foregroundStyle(DroppyUI.whiteForeground(0.5))
                         .frame(width: 22, height: 22)
                 }

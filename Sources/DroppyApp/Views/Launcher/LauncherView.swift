@@ -135,7 +135,7 @@ struct LauncherView: View {
     private func sectionHeader(_ group: LauncherGroup) -> some View {
         HStack(spacing: 6) {
             Image(systemName: group.symbol)
-                .font(DroppyUI.font(9))
+                .font(DroppyUI.captionFont())
             Text(group.title.uppercased())
                 .font(DroppyUI.captionFont(.semibold))
             Spacer()
@@ -151,7 +151,7 @@ struct LauncherView: View {
         return Button { center.activate(item) } label: {
             HStack(spacing: 10) {
                 Image(systemName: item.symbol)
-                    .font(DroppyUI.font(14))
+                    .font(DroppyUI.titleFont())
                     .foregroundStyle(selected ? DroppyUI.accent : DroppyUI.textSecondary)
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 1) {
@@ -169,7 +169,7 @@ struct LauncherView: View {
                 Spacer(minLength: 0)
                 if selected {
                     Image(systemName: "return")
-                        .font(DroppyUI.font(10, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(DroppyUI.textTertiary)
                 }
             }

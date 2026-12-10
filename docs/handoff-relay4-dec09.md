@@ -196,6 +196,49 @@ The documented follow-up (raw `.white.opacity` text bypassing the contrast-adapt
 
 Full suite after items 2–3: 2 failures, both mine — a raw numeric font in the launcher banner (DesignTokens enforcement) and a cascade AX materialization failure. Fixed to the semantic caption token; both tests green together in 15.5 s. Recorded honestly rather than rerun at cost.
 
+## Fifteenth shift — localisation and type-scale enforcement everywhere, incremental clipboard search
+
+### A. Localisation enforcement covers all of Sources — two real hits fixed (committed)
+The prose scan only reached Views/, and both gaps were exactly where it did not reach:
+FilePreviewWindow's error copy ("This file is no longer available…") and LocalAccount's
+validation message were hard-coded English, the same class as the What's New release notes.
+The scan now covers every Swift file under Sources/DroppyApp — SnapshotRenderer fixtures
+excluded, since their strings are deliberately-English review content — skips comment lines,
+matches Label( alongside Text(, and covers the errorDescription return shape both real
+defects took. Both hits route through L10n; scan green.
+
+### B. 88 fixed system fonts converted — all-Sources enforcement (committed)
+`.system(size:)` cannot follow Dynamic Type. 87 mechanical hits across 21 files plus the
+one ternary in the lock-screen player now use the DroppyUI scaling tokens; icon sizing
+stays on system-font metrics by design, and the three documented exemption files keep
+theirs. `testFixedSystemFontsDoNotAppearOutsideExemptions` scans all of Sources — the
+Views-only scan is how these survived — and is green on the converted tree.
+
+### 4. Codebase inventory — no worthwhile split, zero dead private functions
+Largest files re-assessed: SystemStatsService (557) is one cohesive adaptive-sampling job;
+CommandCenterTiles and DropRecipeReceipt+Job carry documented whole-file judgments;
+IslandFilesView is a single view; ShelfMusicPage's five types are all page-scoped
+components. A token-set scan of every private/fileprivate func found zero never-called
+definitions — the earlier dead-code sweeps hold. A same-signature scan across files found
+only protocol conformances and one-line delegations (renderPill), no duplicated helpers.
+Recorded per the mandate's one-line rule; no ceremonial splits.
+
+### 5. Clipboard search narrows to survivors while typing — 3x faster sequences (committed)
+Every keystroke used to rescan the whole history: ~5.2 ms per full scan over 5,000 clips,
+per character typed. Substring containment is monotonic, so once the query grows, only the
+survivors of the previous pass can still match. The filter now keeps the previous
+pre-ordering result keyed by revision, folded query and type filter, and scans only it when
+the query extends. Measured: the three keystrokes after the first cost 4.85 ms combined
+instead of ~15 ms as three full scans — 3x faster real typing, scaling with selectivity.
+Correctness pinned exactly against a cold full search; timing uses process CPU time so host
+contention cannot flip it.
+
+### 6. Clip card badges — timestamp survives at xlarge type (in verification)
+Every clip card's badge truncated the timestamp at xlarge ("Text · 2…") because the kind
+label — redundant with the card artwork — won the truncation fight. The timestamp now
+carries layoutPriority(1) so it survives, and the capsule sizes to scaled content instead
+of clipping at a fixed 17 pt.
+
 ## Owner actions
 
 - None required. The installed /Applications/Droppy Local.app was never touched.
