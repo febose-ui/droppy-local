@@ -64,7 +64,10 @@ struct AgentLaunchSheet: View {
                     Button { tool = candidate } label: {
                         HStack(spacing: 6) {
                             AgentToolTile(tool: candidate.rawValue, size: 16)
-                            Text(candidate.rawValue).font(DroppyUI.bodyFont(.semibold))
+                            Text(candidate.rawValue)
+                                .font(DroppyUI.bodyFont(.semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                         }
                         .foregroundStyle(DroppyUI.whiteForeground(available ? 0.95 : 0.35))
                         .padding(.horizontal, 9)

@@ -263,3 +263,10 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
   - **What changed:** the footnote under Settings › Local Account (`Sources/DroppyApp/Views/Settings/SettingsLocalAccountPane.swift`) was a bare `Text` at the section level, so it ran edge-to-edge while every other footnote sits at `DroppyUI.Space.m`. It now has that inset and `fixedSize(horizontal: false, vertical: true)`.
   - **Before / After visual render (`settings-local-account.png` at xlarge):**
     - Before: `build/relay6-review/r6-8-xlarge/settings-local-account.png` (first line starts at the pane's left edge and is cut at the right edge); after: `build/relay6-review/r6-9-settings-xlarge/settings-local-account.png` (both lines inset and fully readable). The default pane gets the same correction.
+
+- **R5-25: The New agent / Hand to… tool chips keep the full "Claude Code" at large type instead of truncating to "Claude C…".**
+  - **What changed:** the tool chips in `AgentLaunchSheet` and `NoteHandoffChooser` (`Sources/DroppyApp/Views/AgentLaunchSheet.swift`, `Sources/DroppyApp/Views/NoteHandoffChooser.swift`) let their labels truncate when the three-chip row ran out of width at accessibility type. The labels now have `.lineLimit(1)` and `.minimumScaleFactor(0.85)`, so the row keeps one line and shrinks the longest name just enough instead of ellipsising it.
+  - **Before / After visual renders (xlarge):**
+    - `notch-agents-new.png` (before: `build/relay6-review/r6-8-xlarge/notch-agents-new.png`; after: `build/relay6-review/r6-10-agents-xlarge/notch-agents-new.png`): "Claude C…" → "Claude Code".
+    - `notch-agents-handoff.png` (after: `build/relay6-review/r6-10-agents-xlarge/notch-agents-handoff.png`): both chips ("Claude Code", "OpenCode") render in full.
+  - **Verification:** `Agent*Tests|NotesTests|NoteHandoffTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 142/142 passed in 10.85s.
