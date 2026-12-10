@@ -77,17 +77,10 @@ struct IslandDayList: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
-            VStack(spacing: 6) {
-                Spacer(minLength: 0)
-                Image(systemName: "calendar")
-                    .font(DroppyUI.font(24, .light))
-                    .foregroundStyle(DroppyUI.textTertiary)
-                Text(L10n.f("No schedule for %@", day.formatted(.dateTime.weekday(.wide))))
-                    .font(DroppyUI.bodyFont(.semibold))
-                    .foregroundStyle(.white)
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            EmptyState(
+                icon: "calendar",
+                title: L10n.f("No schedule for %@", day.formatted(.dateTime.weekday(.wide)))
+            )
         }
     }
 

@@ -8,7 +8,14 @@ extension SnapshotRenderer {
         let accountModel = SettingsModel()
         let xlargeType = ProcessInfo.processInfo.environment["DROPPY_SNAPSHOT_XLARGE_TYPE"] == "1"
         DroppyUI.updateTypeScale(xlargeType ? .accessibility3 : .large)
-        render(LocalAccountPane().environmentObject(accountModel).preferredColorScheme(.dark), size: CGSize(width: 704, height: 900), to: url.appendingPathComponent("settings-local-account.png"))
+        render(
+            LocalAccountPane()
+                .environmentObject(accountModel)
+                .background(SettingsMetrics.background)
+                .preferredColorScheme(.dark),
+            size: CGSize(width: 704, height: 900),
+            to: url.appendingPathComponent("settings-local-account.png")
+        )
         render(IntroView(openIsland: {}, openSettings: {}), size: CGSize(width: 500, height: xlargeType ? 660 : 460), to: url.appendingPathComponent("intro-welcome.png"))
         render(WhatsNewView(version: "1.0.0", close: {}).preferredColorScheme(.dark), size: CGSize(width: 380, height: 560), to: url.appendingPathComponent("whats-new.png"))
 
@@ -34,6 +41,7 @@ extension SnapshotRenderer {
             render(
                 SettingsRootView.pane(route, model: accountModel, store: scene.store, version: "1.0.0", onReplayIntro: {})
                     .environmentObject(accountModel)
+                    .background(SettingsMetrics.background)
                     .preferredColorScheme(.dark),
                 size: paneSize,
                 to: url.appendingPathComponent("\(name).png")

@@ -54,6 +54,7 @@ final class IslandPageStateConsistencyTests: XCTestCase {
             "IslandClipboardView+List.swift": "Clips",
             "IslandFilesView.swift": "Files",
             "IslandTodayView.swift": "Schedule",
+            "IslandDayList.swift": "Schedule day list",
             "IslandHomeworkView.swift": "Homework",
             "IslandNotesView+Composer.swift": "Notes",
         ]
@@ -61,6 +62,17 @@ final class IslandPageStateConsistencyTests: XCTestCase {
             let source = try String(contentsOf: views.appendingPathComponent(file), encoding: .utf8)
             XCTAssertTrue(source.contains("EmptyState("),
                           "\(page) (\(file)) never uses the shared EmptyState")
+        }
+
+        let loadingFiles: [String: String] = [
+            "IslandTodayView.swift": "Schedule",
+            "IslandHomeworkView.swift": "Homework",
+            "IslandAgentsView.swift": "Agents",
+        ]
+        for (file, page) in loadingFiles {
+            let source = try String(contentsOf: views.appendingPathComponent(file), encoding: .utf8)
+            XCTAssertTrue(source.contains("QuietLoadingState("),
+                          "\(page) (\(file)) never uses the shared QuietLoadingState")
         }
     }
 }

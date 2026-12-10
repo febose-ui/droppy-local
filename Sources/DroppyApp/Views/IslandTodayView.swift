@@ -158,13 +158,7 @@ struct IslandTodayView: View {
     private func scheduleStateCard(_ state: ScheduleLoadState) -> some View {
         switch state {
         case .loading:
-            HStack(spacing: DroppyUI.Space.sm) {
-                ProgressView().controlSize(.small)
-                Text(L10n.s("Loading schedule…"))
-                    .font(DroppyUI.bodyFont())
-                    .foregroundStyle(DroppyUI.textSecondary)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            QuietLoadingState(title: L10n.s("Loading schedule…"))
         case .permissionDenied:
             EmptyState(
                 icon: "calendar.badge.exclamationmark",
