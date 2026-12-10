@@ -141,12 +141,20 @@ extension ClipboardService {
         if todaysFilesCacheKey == key {
             return todaysFilesCacheItems
         }
-        let nextDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) ?? startOfDay.addingTimeInterval(86_400)
-        let filtered = items.filter {
-            $0.date >= startOfDay && $0.date < nextDay && DropRecipeSession.isFileTrayBacked($0)
-        }
+        let filtered = Self.todaysFileClips(items, now: now, calendar: calendar)
         todaysFilesCacheKey = key
         todaysFilesCacheItems = filtered
         return filtered
+    }
+
+    /// The one filter behind Today's Files: file-backed clips stamped inside
+    /// the calendar day. The cached instance method above and the page's pure
+    /// helper both use it so their boundaries can never drift apart.
+    nonisolated static func todaysFileClips(_ items: [ClipboardItem], now: Date = Date(), calendar: Calendar = .current) -> [ClipboardItem] {
+        let startOfDay = calendar.startOfDay(for: now)
+        let nextDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) ?? startOfDay.addingTimeInterval(86_400)
+        return items.filter {
+            $0.date >= startOfDay && $0.date < nextDay && DropRecipeSession.isFileTrayBacked($0)
+        }
     }
 }

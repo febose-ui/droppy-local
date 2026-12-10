@@ -244,7 +244,7 @@ extension SettingsTests {
         XCTAssertEqual(kind("/tmp/a.png", .images), .image)
         XCTAssertEqual(ClipKind.text.footnote(for: "Launch review"), "13 characters")
         XCTAssertEqual(ClipKind.code.footnote(for: "a\nb"), "2 lines")
-        XCTAssertEqual(ClipKind.fileKind("/tmp/Lookbook.pdf"), "PDF")
+        XCTAssertEqual(ClipKind.fileKind(forPath: "/tmp/Lookbook.pdf", isDirectory: false), "PDF")
     }
 
     func testClipAgeReadsLikeDroppys() {

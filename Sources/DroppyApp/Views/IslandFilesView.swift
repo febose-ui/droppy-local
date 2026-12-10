@@ -58,9 +58,7 @@ struct IslandFilesView: View {
     }
 
     static func todaysFiles(from items: [ClipboardItem], now: Date = Date(), calendar: Calendar = .current) -> [ClipboardItem] {
-        let startOfDay = calendar.startOfDay(for: now)
-        let nextDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) ?? startOfDay.addingTimeInterval(86_400)
-        return items.filter { $0.date >= startOfDay && $0.date < nextDay && DropRecipeSession.isFileTrayBacked($0) }
+        ClipboardService.todaysFileClips(items, now: now, calendar: calendar)
     }
 
     static func displayName(for item: ClipboardItem) -> String {

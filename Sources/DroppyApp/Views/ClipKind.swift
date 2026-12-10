@@ -90,12 +90,6 @@ enum ClipKind: Equatable {
         return ext.isEmpty ? "File" : ext.uppercased()
     }
 
-    static func fileKind(_ path: String) -> String {
-        var isDirectory: ObjCBool = false
-        let dir = FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
-        return fileKind(forPath: path, isDirectory: dir)
-    }
-
     /// "Just now", "2 min. ago", "3 hr. ago", then days.
     static func ago(_ date: Date, now: Date = Date()) -> String {
         let seconds = max(0, now.timeIntervalSince(date))
