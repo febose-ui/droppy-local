@@ -37,6 +37,27 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
             ("share-sheet", NSSize(width: 360, height: 420), env.wrap(ShareSheet.snapshot())),
             ("droplet-detail", NSSize(width: 420, height: 380), env.wrap(DropletDetailSheet(detail: .audioControl))),
             ("lock-now-playing", NSSize(width: 900, height: 640), env.wrap(NowPlayingLockView(close: {}))),
+            ("files-selection", islandSize, env.wrap(
+                IslandFilesView(clipboard: env.clipboard, island: env.island, recipeStore: env.recipeStore,
+                                initialSelectionOrder: IslandFilesView.todaysFiles(from: env.clipboard.items).prefix(1).map(\.id))
+            )),
+            ("agent-launch", islandSize, env.wrap(
+                AgentLaunchSheet(title: L10n.s("New agent"), recentFolders: ["/System/Library/CoreServices"],
+                                 onCancel: {}, onStart: { _ in })
+                    .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
+                    .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32, alignment: .top)
+                    .background(Color.black)
+            )),
+            ("agent-handoff", islandSize, env.wrap(
+                AgentLaunchSheet(title: L10n.s("Hand to\u{2026}"),
+                                 context: "From Codex \u{00B7} Migrate orders table to the new schema",
+                                 initialTask: "Task: Migrate orders table to the new schema",
+                                 initialFolder: "/Users/me/shop", excluding: .codex,
+                                 recentFolders: ["/Users/me/shop"], onCancel: {}, onStart: { _ in })
+                    .padding(.horizontal, ShelfMetrics.schoolInset).padding(.vertical, 16)
+                    .frame(width: ShelfMetrics.schoolWidth, height: IslandPageMetrics.totalHeight + 32, alignment: .top)
+                    .background(Color.black)
+            )),
             ("basket-files", NSSize(width: 264, height: 180), env.wrap(BasketView(model: env.basketModel))),
             ("basket-tucked", NSSize(width: 56, height: 56), env.wrap(BasketView(model: env.tuckedBasketModel))),
             ("transform-sheet", NSSize(width: 480, height: 560), env.wrap(TransformSheet(urls: [env.transformFixture], onClose: {}))),

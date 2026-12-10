@@ -86,6 +86,7 @@ struct AgentLaunchSheet: View {
             folderMenu
             TextField("", text: $task, prompt: Text(L10n.s("What should it do?")).foregroundStyle(DroppyUI.whitePlaceholder(0.35)), axis: .vertical)
                 .textFieldStyle(.plain)
+                .accessibilityLabel(L10n.s("What should it do?"))
                 .font(DroppyUI.emphasisFont())
                 .foregroundStyle(.white)
                 .lineLimit(2...7)
@@ -103,6 +104,7 @@ struct AgentLaunchSheet: View {
             }
             .toggleStyle(.switch)
             .controlSize(.mini)
+            .accessibilityLabel(L10n.s("Run in its own worktree"))
             .disabled(!isRepo)
             HStack {
                 Spacer()
