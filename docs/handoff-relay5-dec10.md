@@ -436,3 +436,7 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
     - `menu-system.png` (before: `build/relay6-review/r6-48b-default/menu-system.png`, the Brightness tile sliced by the board's bottom edge; after: `build/relay6-review/r6-49-default/menu-system.png`, all three tiles complete with the 100% bar and note).
     - `menu-tools.png` (before: `build/relay6-review/r6-48b-default/menu-tools.png`, the Timers tile cut; after: `build/relay6-review/r6-49-default/menu-tools.png`, Screenshots, Pulse and Timers complete). `menu.png` Playback keeps its 74pt cards unchanged.
   - **Verification:** `CommandCenterTests` — 32/32 passed; the exact default geometry test now also asserts the 202pt System/Tools viewport and their 100pt row pitch.
+
+- **R5-47: The standalone AX audit retries under host load instead of declaring surfaces inaccessible.**
+  - **What changed:** `AccessibilityAuditTests.audit` waited a single 2s budget for the AX server to expose the hosted window. Under a heavy host (that full run took 328s instead of 145s) 23 surfaces reported "no AX windows materialized" and the audit failed; the same test passed 15s standalone minutes later. It now polls up to 3s and, if the window still is not in the tree, retries once for another second before failing — the same slow-host allowance the Relay5 audit already had.
+  - **Verification:** `AccessibilityAuditTests` — passed standalone in 15.3s after the change; the earlier full-run failure was the host/AX-server stall, not a surface.
