@@ -16,7 +16,7 @@ struct CommandTileFrame<Content: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: symbol)
-                    .font(DroppyUI.font(12, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(tint)
                 Text(title)
                     .font(DroppyUI.bodyFont(.semibold))
@@ -161,14 +161,14 @@ struct ConnectivityCommandTile: View {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 5) {
                     Image(systemName: networkSymbol)
-                        .font(DroppyUI.font(11, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                     Text(localizedNetworkName)
                         .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(DroppyUI.text)
                 }
                 HStack(spacing: 5) {
                     Image(systemName: "bluetooth")
-                        .font(DroppyUI.font(11, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                     Text(L10n.s("Bluetooth needs a private API"))
                         .font(DroppyUI.captionFont())
                         .foregroundStyle(DroppyUI.textTertiary)
@@ -177,7 +177,7 @@ struct ConnectivityCommandTile: View {
                         CallPanelController.shared.show()
                     } label: {
                         Image(systemName: "video")
-                            .font(DroppyUI.font(11, .semibold))
+                            .font(DroppyUI.bodyFont(.semibold))
                             .foregroundStyle(DroppyUI.textSecondary)
                             .frame(width: 28, height: 28)
                             .background(Color.white.opacity(0.07), in: Circle())
@@ -267,14 +267,14 @@ struct OutputCommandTile: View {
             CommandTileFrame(title: L10n.s("Sound output"), symbol: "hifispeaker.fill", tint: DroppyUI.text) {
                 HStack(spacing: 6) {
                     Image(systemName: current?.symbol ?? "speaker.wave.2")
-                        .font(DroppyUI.font(12, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                     Text(current.map { AudioOutput.compactName(name: $0.name, transport: $0.transport) } ?? (loaded ? L10n.s("No output device") : L10n.s("Reading devices…")))
                         .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                     Spacer(minLength: 2)
                     Image(systemName: "chevron.up.chevron.down")
-                        .font(DroppyUI.font(9, .semibold))
+                        .font(DroppyUI.captionFont(.semibold))
                         .foregroundStyle(DroppyUI.textTertiary)
                 }
             }
@@ -330,7 +330,7 @@ struct ScreenshotCommandTile: View {
                         ScreenshotMonitorService.shared.setFolderWatching(true)
                     } label: {
                         Image(systemName: "eye")
-                            .font(DroppyUI.font(13, .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                             .foregroundStyle(DroppyUI.textSecondary)
                             .frame(width: 28, height: 28)
                             .background(Color.white.opacity(0.07), in: Circle())
@@ -346,7 +346,7 @@ struct ScreenshotCommandTile: View {
                     CaptureStudioWindowController.shared.show()
                 } label: {
                     Image(systemName: "record.circle")
-                        .font(DroppyUI.font(13, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .frame(width: 28, height: 28)
                         .background(Color.white.opacity(0.07), in: Circle())
@@ -360,7 +360,7 @@ struct ScreenshotCommandTile: View {
                         NSWorkspace.shared.activateFileViewerSelecting([url])
                     } label: {
                         Image(systemName: "folder")
-                            .font(DroppyUI.font(13, .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                             .foregroundStyle(DroppyUI.textSecondary)
                             .frame(width: 28, height: 28)
                             .background(Color.white.opacity(0.07), in: Circle())

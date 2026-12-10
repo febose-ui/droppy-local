@@ -45,7 +45,7 @@ public struct DroppyRulerSlider: View {
             // Left icon (if volume)
             if range == 0...100 {
                 Image(systemName: (value <= 0 || isMutedStyle) ? "speaker.slash" : "speaker.wave.2")
-                    .font(DroppyUI.font(15, .medium))
+                    .font(DroppyUI.titleFont(.medium))
                     .foregroundStyle(activeColor)
                     .frame(width: 20)
             }
@@ -117,7 +117,7 @@ public struct DroppyRulerSlider: View {
 
                         // Pointer triangle
                         Image(systemName: "triangle.fill")
-                            .font(DroppyUI.font(7))
+                            .font(DroppyUI.captionFont())
                             .foregroundStyle(activeColor)
                             .rotationEffect(.degrees(0))
                     }

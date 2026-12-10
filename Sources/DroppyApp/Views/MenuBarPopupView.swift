@@ -123,7 +123,7 @@ struct MenuBarPopupView: View {
                     Text(L10n.s("Open island"))
                         .font(DroppyUI.bodyFont(.semibold))
                     Image(systemName: "arrow.up.right")
-                        .font(DroppyUI.font(10, .bold))
+                        .font(DroppyUI.bodyFont(.bold))
                 }
                 .foregroundStyle(DroppyUI.text)
                 .padding(.horizontal, 10)
@@ -195,7 +195,7 @@ struct MenuBarPopupView: View {
         return Button(action: onOpenDropRecipes) {
             HStack(spacing: 10) {
                 Image(systemName: "wand.and.stars")
-                    .font(DroppyUI.font(13, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(dropRecipesTint(status))
                     .frame(width: 28, height: 28)
                     .background(dropRecipesTint(status).opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -216,7 +216,7 @@ struct MenuBarPopupView: View {
                         .frame(width: 6, height: 6)
                 }
                 Image(systemName: "chevron.right")
-                    .font(DroppyUI.font(10, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(DroppyUI.textTertiary)
             }
             .padding(.horizontal, 10)
@@ -311,7 +311,7 @@ struct MenuBarPopupView: View {
     private func statItem(icon: String, tint: Color, text: String) -> some View {
         HStack(spacing: 5) {
             Image(systemName: icon)
-                .font(DroppyUI.font(10, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(tint)
             Text(text)
                 .monospacedDigit()

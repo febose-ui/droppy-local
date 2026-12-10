@@ -372,6 +372,40 @@
         }
       }
     },
+    "%@ isn't running any more. Search again to refresh the results.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ isn't running any more. Search again to refresh the results."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ já não está em execução. Pesquisa novamente para atualizar os resultados."
+          }
+        }
+      }
+    },
+    "%@ isn't there any more — it may have been moved or deleted. Search again to refresh the results.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ isn't there any more — it may have been moved or deleted. Search again to refresh the results."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ já não existe — pode ter sido movido ou apagado. Pesquisa novamente para atualizar os resultados."
+          }
+        }
+      }
+    },
     "%@ left": {
       "extractionState": "manual",
       "localizations": {
@@ -12302,6 +12336,23 @@
         }
       }
     },
+    "Enter a name between 1 and 80 characters.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a name between 1 and 80 characters."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introduz um nome entre 1 e 80 caracteres."
+          }
+        }
+      }
+    },
     "Enter a note name.": {
       "extractionState": "manual",
       "localizations": {
@@ -16914,6 +16965,23 @@
         }
       }
     },
+    "Lock-style Now Playing with synced lyrics": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock-style Now Playing with synced lyrics"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now Playing em estilo de bloqueio com letras sincronizadas"
+          }
+        }
+      }
+    },
     "Long break": {
       "extractionState": "manual",
       "localizations": {
@@ -17931,6 +17999,23 @@
         }
       }
     },
+    "Motion polish and two-sided Live Activities": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motion polish and two-sided Live Activities"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Movimento refinado e Live Activities nos dois lados"
+          }
+        }
+      }
+    },
     "Move left": {
       "extractionState": "manual",
       "localizations": {
@@ -18049,6 +18134,23 @@
         }
       }
     },
+    "Multi-select tray actions, Zip/Unzip/Pack and local share links": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multi-select tray actions, Zip/Unzip/Pack and local share links"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ações de multi-seleção no tabuleiro, Zip/Unzip/Pack e ligações de partilha locais"
+          }
+        }
+      }
+    },
     "Multiple folders": {
       "extractionState": "manual",
       "localizations": {
@@ -18096,6 +18198,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Música"
+          }
+        }
+      }
+    },
+    "Music → Files → Clipboard swipe navigation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Music → Files → Clipboard swipe navigation"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navegação por deslize Música → Ficheiros → Clipboard"
           }
         }
       }
@@ -30723,6 +30842,23 @@
         }
       }
     },
+    "That clip isn't in your history any more — it may have expired. Search again to refresh the results.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That clip isn't in your history any more — it may have expired. Search again to refresh the results."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse clip já não está no histórico — pode ter expirado. Pesquisa novamente para atualizar os resultados."
+          }
+        }
+      }
+    },
     "That display is no longer available.": {
       "extractionState": "manual",
       "localizations": {
@@ -30974,6 +31110,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esse caminho está fora do vault."
+          }
+        }
+      }
+    },
+    "That snippet was deleted. Search again to refresh the results.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That snippet was deleted. Search again to refresh the results."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse excerto foi apagado. Pesquisa novamente para atualizar os resultados."
           }
         }
       }
@@ -32183,6 +32336,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Este ficheiro já não está disponível."
+          }
+        }
+      }
+    },
+    "This file is no longer available. Check its location in Finder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file is no longer available. Check its location in Finder."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este ficheiro já não está disponível. Vê a sua localização no Finder."
           }
         }
       }
@@ -33737,6 +33907,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Anular limpeza · ⌘Z"
+          }
+        }
+      }
+    },
+    "Undo for clearing tray and clipboard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo for clearing tray and clipboard"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anular limpeza do tabuleiro e da área de transferência"
           }
         }
       }
@@ -36440,6 +36627,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "localizações aspeto disposição tipo filtros títulos origem animação etiquetas favorito foco automático histórico limite entradas fixados duplicados importar privacidade palavras-passe excluídas"
+          }
+        }
+      }
+    },
+    "macOS couldn't open %@. Try opening it from Finder instead.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS couldn't open %@. Try opening it from Finder instead."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O macOS não conseguiu abrir %@. Tenta abrir a partir do Finder."
           }
         }
       }

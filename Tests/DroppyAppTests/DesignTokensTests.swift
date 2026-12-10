@@ -68,6 +68,10 @@ final class DesignTokensTests: XCTestCase {
             let lines = source.components(separatedBy: .newlines)
             for (index, line) in lines.enumerated() {
                 if let match = line.range(of: #"DroppyUI\.font\((\d+(?:\.\d+)?)"#, options: .regularExpression) {
+                    // The documented exemption files keep deliberate numeric
+                    // type — the ruler's public defaults and the generated
+                    // illustration art scale numerically on purpose.
+                    if Self.systemFontExemptionFiles.contains(where: { path.hasSuffix($0) }) { continue }
                     let number = String(line[match]).replacingOccurrences(of: "DroppyUI.font(", with: "")
                     if let size = Double(number), size <= 15 {
                         violations.append("\(path):\(index + 1) numeric type-scale font \(line.trimmingCharacters(in: .whitespaces))")

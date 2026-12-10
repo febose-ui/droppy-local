@@ -66,7 +66,7 @@ public struct ScreenshotHUDView: View {
                 monitor.dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(DroppyUI.font(9, .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(DroppyUI.whiteForeground(0.68))
                     .frame(width: 28, height: 28)
                     .background(Color.white.opacity(0.08), in: Circle())
@@ -154,7 +154,7 @@ public struct ScreenshotHUDView: View {
             }
         } label: {
             Image(systemName: "camera.viewfinder")
-                .font(DroppyUI.font(10, .bold))
+                .font(DroppyUI.bodyFont(.bold))
                 .foregroundStyle(DroppyUI.whiteForeground(0.85))
                 .frame(width: 28, height: 28)
                 .background(Color.white.opacity(0.1), in: Circle())
@@ -181,7 +181,7 @@ public struct ScreenshotHUDView: View {
                     .background(Color.white, in: Capsule())
             } else {
                 Image(systemName: "doc.on.doc")
-                    .font(DroppyUI.font(10, .bold))
+                    .font(DroppyUI.bodyFont(.bold))
                     .foregroundStyle(.black)
                     .frame(width: 28, height: 28)
                     .background(Color.white, in: Circle())
@@ -195,7 +195,7 @@ public struct ScreenshotHUDView: View {
     private func iconActionButton(_ systemName: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(DroppyUI.font(10, .bold))
+                .font(DroppyUI.bodyFont(.bold))
                 .foregroundStyle(DroppyUI.whiteForeground(0.85))
                 .frame(width: 28, height: 28)
                 .background(Color.white.opacity(0.1), in: Circle())

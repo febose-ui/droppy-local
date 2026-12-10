@@ -127,7 +127,7 @@ struct ShareSheet: View {
             Spacer()
             Button { close() } label: {
                 Image(systemName: "xmark.circle.fill")
-                    .font(DroppyUI.font(15))
+                    .font(DroppyUI.titleFont())
                     .foregroundStyle(DroppyUI.textSecondary)
             }
             .buttonStyle(DroppyPressStyle())
@@ -201,7 +201,7 @@ struct ShareSheet: View {
                             .foregroundStyle(DroppyUI.text)
                         Spacer()
                         Image(systemName: "clock.arrow.circlepath")
-                            .font(DroppyUI.font(12))
+                            .font(DroppyUI.emphasisFont())
                             .foregroundStyle(DroppyUI.textTertiary)
                     }
                     Text(HostedShare.reason)

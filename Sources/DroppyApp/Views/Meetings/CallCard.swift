@@ -78,7 +78,7 @@ struct CallCard: View {
         } label: {
             VStack(spacing: 3) {
                 Image(systemName: control.symbolName)
-                    .font(DroppyUI.font(13, .medium))
+                    .font(DroppyUI.emphasisFont(.medium))
                 Text(control.label)
                     .font(DroppyUI.captionFont(.semibold))
                 if unavailable != nil {

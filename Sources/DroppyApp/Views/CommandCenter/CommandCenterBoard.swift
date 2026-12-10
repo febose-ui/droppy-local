@@ -91,7 +91,7 @@ struct CommandCenterBoard: View {
                         withAnimation(layoutAnimation) { model.setLayout(layout) }
                     } label: {
                         Image(systemName: layout.symbol)
-                            .font(DroppyUI.font(11, .semibold))
+                            .font(DroppyUI.bodyFont(.semibold))
                             .foregroundStyle(selected ? DroppyUI.text : DroppyUI.textSecondary)
                             .frame(width: 26, height: 22)
                             .background(selected ? store.accentColor.opacity(0.22) : Color.clear,
@@ -148,7 +148,7 @@ struct CommandCenterBoard: View {
             }
         } label: {
             Image(systemName: "ellipsis.circle")
-                .font(DroppyUI.font(14, .semibold))
+                .font(DroppyUI.titleFont(.semibold))
                 .foregroundStyle(DroppyUI.textSecondary)
                 .frame(width: 26, height: 22)
                 .modifier(HoverRowStyle(radius: 7))
@@ -169,7 +169,7 @@ struct CommandCenterBoard: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: page.symbol)
-                            .font(DroppyUI.font(9, .semibold))
+                            .font(DroppyUI.captionFont(.semibold))
                         Text(page.name)
                             .font(DroppyUI.bodyFont(selected ? .semibold : .regular))
                     }
