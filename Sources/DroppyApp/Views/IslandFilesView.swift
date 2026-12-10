@@ -247,16 +247,25 @@ struct IslandFilesView: View {
     }
 
     private var scopeStrip: some View {
-        HStack(spacing: 5) {
-            scopeLabel("calendar", L10n.s("Today only"))
-                .layoutPriority(2)
-            Spacer(minLength: 6)
-            scopeLabel("doc.on.clipboard", L10n.s("Drop here for Clips"))
-                .layoutPriority(1)
-            scopeLabel("tray.and.arrow.down", L10n.s("Tray is separate"))
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 5) {
+                scopeLabel("calendar", L10n.s("Today only"))
+                Spacer(minLength: 6)
+                scopeLabel("doc.on.clipboard", L10n.s("Drop here for Clips"))
+                scopeLabel("tray.and.arrow.down", L10n.s("Tray is separate"))
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    scopeLabel("calendar", L10n.s("Today only"))
+                    Spacer(minLength: 6)
+                    scopeLabel("doc.on.clipboard", L10n.s("Drop here for Clips"))
+                }
+                scopeLabel("tray.and.arrow.down", L10n.s("Tray is separate"))
+            }
         }
         .padding(.horizontal, DroppyUI.Space.sm)
-        .frame(height: 22)
+        .padding(.vertical, DroppyUI.typeScale > 1 ? 3 : 0)
+        .frame(minHeight: 22 * DroppyUI.typeScale)
         .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .accessibilityElement(children: .combine)
     }
@@ -268,6 +277,7 @@ struct IslandFilesView: View {
             Text(text)
                 .font(DroppyUI.captionFont(.medium))
                 .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
         }
         .foregroundStyle(DroppyUI.textTertiary)
     }

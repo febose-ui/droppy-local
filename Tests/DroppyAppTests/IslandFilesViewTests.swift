@@ -210,4 +210,50 @@ final class IslandFilesViewTests: XCTestCase {
         print(String(format: "FILES_5000_BENCH sixty_filter_ms=%.2f sixty_cached_ms=%.2f ten_layouts_ms=%.2f count=%d", filterMs, cachedFilterMs, renderMs, count))
         XCTAssertEqual(count, 200 * 60)
     }
+
+    @MainActor
+    func testXLargeTypeLayoutsExpandFilesScopeSettingsRowsAndLiveMock() {
+        defer { DroppyUI.updateTypeScale(.large) }
+
+        DroppyUI.updateTypeScale(.large)
+        let defaultMock = NSHostingView(rootView: LiveMock().environment(\.dynamicTypeSize, .large))
+        defaultMock.layoutSubtreeIfNeeded()
+        let defaultRow = NSHostingView(
+            rootView: SRow(title: "Management key", subtitle: "Stored only in this Mac's Keychain (local.febose.droppy.cliproxy).") {
+                Text("Connect")
+            }
+            .frame(width: 480)
+            .environment(\.dynamicTypeSize, .large)
+        )
+        defaultRow.layoutSubtreeIfNeeded()
+
+        DroppyUI.updateTypeScale(.accessibility3)
+        let xlargeMock = NSHostingView(rootView: LiveMock().environment(\.dynamicTypeSize, .accessibility3))
+        xlargeMock.layoutSubtreeIfNeeded()
+        let xlargeRow = NSHostingView(
+            rootView: SRow(title: "Management key", subtitle: "Stored only in this Mac's Keychain (local.febose.droppy.cliproxy).") {
+                Text("Connect")
+            }
+            .frame(width: 480)
+            .environment(\.dynamicTypeSize, .accessibility3)
+        )
+        xlargeRow.layoutSubtreeIfNeeded()
+
+        XCTAssertGreaterThan(xlargeMock.fittingSize.width, defaultMock.fittingSize.width)
+        XCTAssertGreaterThan(xlargeMock.fittingSize.height, defaultMock.fittingSize.height)
+        XCTAssertGreaterThan(xlargeRow.fittingSize.height, defaultRow.fittingSize.height)
+
+        let defaultsName = "DroppyAppTests.FilesXLarge.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: defaultsName)!
+        defer { defaults.removePersistentDomain(forName: defaultsName) }
+        let service = ClipboardService(startMonitoring: false, defaults: defaults)
+        let island = IslandState()
+        let filesHost = NSHostingView(
+            rootView: IslandFilesView(clipboard: service, island: island)
+                .frame(width: 424, height: IslandPageMetrics.totalHeight)
+                .environment(\.dynamicTypeSize, .accessibility3)
+        )
+        filesHost.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThanOrEqual(filesHost.fittingSize.height, IslandPageMetrics.totalHeight - 1)
+    }
 }

@@ -124,7 +124,10 @@ struct LiveMock: View {
                 }
             HStack(spacing: 8) {
                 Image(systemName: "phone.fill").font(DroppyUI.font(16))
-                Text("05:12").font(DroppyUI.font(19, .medium))
+                Text("05:12")
+                    .font(DroppyUI.font(19, .medium))
+                    .monospacedDigit()
+                    .fixedSize(horizontal: true, vertical: false)
                 Spacer()
                 HStack(spacing: 2) {
                     ForEach([5, 9, 12, 16, 12, 18, 14, 20, 12, 16, 9, 6, 4], id: \.self) { height in
@@ -134,7 +137,7 @@ struct LiveMock: View {
             }
             .foregroundStyle(DroppyUI.Palette.liveGreen)
             .padding(.horizontal, DroppyUI.Space.xl)
-            .frame(width: 210, height: 44)
+            .frame(minWidth: 210 * DroppyUI.typeScale, minHeight: 44 * DroppyUI.typeScale)
             .background(.black, in: Capsule())
             Circle().fill(.black).frame(width: 50, height: 50)
                 .overlay { SampleArtwork(size: 32, radius: 16) }

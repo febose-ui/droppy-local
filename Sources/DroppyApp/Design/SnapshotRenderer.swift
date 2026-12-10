@@ -27,6 +27,7 @@ enum SnapshotRenderer {
         seedNoteFixtures(in: store)
         let scene = Scene(url: url, store: store)
         if ProcessInfo.processInfo.environment["DROPPY_SNAPSHOT_CLIPS_ONLY"] == "1" {
+            scene.island.isExpanded = true
             renderClipAndFileScenes(scene: scene)
             return true
         }

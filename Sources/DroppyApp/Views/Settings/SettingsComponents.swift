@@ -268,12 +268,13 @@ struct SRow<Trailing: View>: View {
         VStack(spacing: 0) {
             SRowSeparator()
             HStack(spacing: 0) {
-                SRowText(title: title, subtitle: subtitle, help: help, symbol: symbol, tile: tile)
+                SRowText(title: title, subtitle: subtitle, help: help, symbol: symbol, tile: tile, wrapsSubtitle: true)
                 Spacer(minLength: 8)
                 trailing()
             }
             .padding(.horizontal, DroppyUI.Space.m)
-            .frame(height: height ?? (subtitle == nil ? 36 : 52))
+            .padding(.vertical, DroppyUI.typeScale > 1 && subtitle != nil ? 6 : 0)
+            .frame(minHeight: (height ?? (subtitle == nil ? 36 : 52)) * DroppyUI.typeScale)
         }
     }
 }
