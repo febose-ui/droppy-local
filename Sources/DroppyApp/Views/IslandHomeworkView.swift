@@ -12,7 +12,6 @@ struct IslandHomeworkView: View {
     @State var draft = ""
     @State var showDone = false
     @State private var showTonight = false
-    @State var hovered: String?
     /// The one row showing its Canvas brief, if any.
     @State var expandedBrief: String?
     @FocusState var composing: Bool

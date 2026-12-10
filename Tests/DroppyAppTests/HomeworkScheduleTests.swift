@@ -161,4 +161,68 @@ final class HomeworkScheduleTests: XCTestCase {
         XCTAssertEqual(islandTimeLeft(65 * 60), "1h 5m")
         XCTAssertEqual(islandTimeLeft(120 * 60), "2h")
     }
+
+    func testScheduleAndHomeworkQueryThroughput() throws {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        var month: [CalendarEntry] = []
+        for dayOffset in -10..<20 {
+            let day = calendar.date(byAdding: .day, value: dayOffset, to: today)!
+            for lesson in 0..<8 {
+                let start = calendar.date(bySettingHour: 8 + lesson, minute: 0, second: 0, of: day)!
+                let end = calendar.date(bySettingHour: 8 + lesson, minute: 50, second: 0, of: day)!
+                month.append(CalendarEntry(
+                    id: "e-\(dayOffset)-\(lesson)",
+                    title: "Lesson \(lesson) [Mathematics]",
+                    start: start,
+                    end: end,
+                    isAllDay: false,
+                    calendarName: "School",
+                    colorHex: "#3B82F6",
+                    location: "Room \(lesson)",
+                    category: lesson == 3 ? "sch-break" : "sch-maths"
+                ))
+            }
+            month.append(CalendarEntry(
+                id: "hw-\(dayOffset)",
+                title: "Practice sheet \(dayOffset) [Physics]",
+                start: calendar.date(bySettingHour: 17, minute: 0, second: 0, of: day)!,
+                end: calendar.date(bySettingHour: 17, minute: 0, second: 0, of: day)!,
+                isAllDay: false,
+                calendarName: "School",
+                colorHex: nil,
+                location: nil,
+                category: "canvas-homework"
+            ))
+        }
+        let service = CalendarService()
+        service.seedForPreview(month)
+        let store = DroppyStore(defaults: TestDefaults.make().defaults)
+        for idx in 0..<10 {
+            _ = store.addLocalTask(from: "Task \(idx) tomorrow #Maths", now: today)
+        }
+        let canvasHW = month.filter { $0.category == "canvas-homework" }
+        let noon = calendar.date(bySettingHour: 12, minute: 15, second: 0, of: today)!
+
+        var totalRows = 0
+        let scheduleMs = HostScaleCalibration.measureMinMs {
+            totalRows = 0
+            for _ in 0..<200 {
+                let groups = service.scheduleGroups(on: today)
+                let slots = service.nowAndNext(on: today, now: noon)
+                totalRows += groups.reduce(0) { $0 + $1.entries.count } + (slots.current != nil ? 1 : 0)
+            }
+        }
+        var hwCount = 0
+        let homeworkMs = HostScaleCalibration.measureMinMs {
+            hwCount = 0
+            for _ in 0..<200 {
+                hwCount += store.allHomework(canvasHW).count
+            }
+        }
+        print(String(format: "SCHEDULE_HOMEWORK_BENCH schedule200_ms=%.2f homework200_ms=%.2f rows=%d hw=%d",
+                     scheduleMs, homeworkMs, totalRows, hwCount))
+        XCTAssertGreaterThan(totalRows, 0)
+        XCTAssertGreaterThan(hwCount, 0)
+    }
 }

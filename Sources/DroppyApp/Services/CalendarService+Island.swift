@@ -15,10 +15,15 @@ extension CalendarService {
     /// Everything on `day`, homework deadlines included, sorted into categories.
     /// Categories with nothing in them are left out. Tutor Time stays hidden.
     func scheduleGroups(on day: Date) -> [(category: ScheduleCategory, entries: [CalendarEntry])] {
-        let entries = events(on: day).filter { $0.category != "sch-tutor-time" }
-        return ScheduleCategory.allCases.compactMap { category in
-            let matching = entries.filter { $0.scheduleCategory == category }
-            return matching.isEmpty ? nil : (category, matching)
+        cachedScheduleGroups(on: day) { dayEvents in
+            var grouped: [ScheduleCategory: [CalendarEntry]] = [:]
+            for entry in dayEvents where entry.category != "sch-tutor-time" {
+                grouped[entry.scheduleCategory, default: []].append(entry)
+            }
+            return ScheduleCategory.allCases.compactMap { category in
+                guard let matching = grouped[category], !matching.isEmpty else { return nil }
+                return (category, matching)
+            }
         }
     }
 

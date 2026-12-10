@@ -27,3 +27,14 @@ Branch `relay5/droppy-dec10`. Local commits only, nothing pushed. Continues from
       - Before: `sixty_filter_ms=167.50` (6 full scans + `[URL]` + `Calendar.isDate` per body).
       - After: static `sixty_filter_ms=46.89` (-72%), `ClipboardService.todaysFiles` cached `sixty_cached_ms=0.12` (1,396× faster than before).
   - **Verification:** `IslandFilesViewTests|ClipboardScaleBenchmarkTests|PageSwitchProbeTests` — 17/17 passed; `DropRecipeFileTrayWorkflowTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 15 passed, 1 skipped (snapshot env var unset), 0 failures.
+
+- **R5-3: Schedule/Calendar day query caching, Homework merge caching, and row-local hover isolation.**
+  - **What changed:**
+    - Added per-day caching (`dayEventsCache`, `dayScheduleGroupsCache`, invalidated on `load` publish and `seedForPreview`) and single-interval `occurs(startOfDay:nextDay:)` to `CalendarService` (`Sources/DroppyApp/Services/CalendarService.swift`), and replaced the 5-pass category filter in `CalendarService.scheduleGroups(on:)` (`Sources/DroppyApp/Services/CalendarService+Island.swift`) with a single-pass group builder plus allocation-free `isAssessment` keyword checks.
+    - Cached `DroppyStore.allHomework(_:)` (`Sources/DroppyApp/Models/DroppyStore.swift`) keyed by `(canvas, localTasksRevision)` so `NotchHUDView`, `IslandTodayView`, and `IslandHomeworkView` reuse the merged/sorted list across body evaluations.
+    - Moved hover tracking from `IslandHomeworkView` (`@State var hovered`) into row-local `HomeworkRowChrome` (`Sources/DroppyApp/Views/IslandHomeworkView+Rows.swift`, `Sources/DroppyApp/Views/IslandHomeworkView.swift`) so pointer hover redraws only the hovered row rather than rebuilding the whole Homework page.
+  - **Before / After measurements:**
+    - `HomeworkScheduleTests.testScheduleAndHomeworkQueryThroughput` (30-day schedule, 200 `scheduleGroups` + `nowAndNext` pairs, 200 `allHomework` merges):
+      - Before: `schedule200_ms=249.97`, `homework200_ms=10.48`.
+      - After: `schedule200_ms=2.59` (96.5× faster), `homework200_ms=0.02` (524× faster).
+  - **Verification:** `HomeworkScheduleTests|IslandTodaySurfaceTests|HomeworkDetailUITests|HomeworkTonightTests|Pass22HomeworkFreshnessTests|Calendar` — 46/46 passed in 1.088s; `LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 4/4 passed.

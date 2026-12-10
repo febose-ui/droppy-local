@@ -201,115 +201,137 @@ extension IslandHomeworkView {
         let hasBrief = item.notes != nil || item.link != nil
         let showsBrief = hasBrief && expandedBrief == item.id
 
-        return VStack(alignment: .leading, spacing: 0) {
-        HStack(spacing: 9) {
-            RoundedRectangle(cornerRadius: 1.5)
-                .fill(color.opacity(isDone ? 0.35 : 1))
-                .frame(width: 3, height: 26)
-                .shadow(color: color.opacity(isDone ? 0 : 0.4), radius: 4)
+        return HomeworkRowChrome(
+            isOverdue: isOverdue,
+            color: color,
+            isLocal: isLocal,
+            reduceMotion: reduceMotion
+        ) { isHovered in
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 9) {
+                    RoundedRectangle(cornerRadius: 1.5)
+                        .fill(color.opacity(isDone ? 0.35 : 1))
+                        .frame(width: 3, height: 26)
+                        .shadow(color: color.opacity(isDone ? 0 : 0.4), radius: 4)
 
-            Button {
-                withAnimation(ListMotion.animation(.spring(response: 0.26, dampingFraction: 0.82), reduceMotion: reduceMotion)) { store.toggleHomeworkDone(item) }
-                island.lastInteraction = Date()
-            } label: {
-                Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                    .font(DroppyUI.titleFont())
-                    .foregroundStyle(isDone ? DroppyUI.mint : DroppyUI.whiteForeground(0.4))
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(width: 28, height: 28)
+                    Button {
+                        withAnimation(ListMotion.animation(.spring(response: 0.26, dampingFraction: 0.82), reduceMotion: reduceMotion)) { store.toggleHomeworkDone(item) }
+                        island.lastInteraction = Date()
+                    } label: {
+                        Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
+                            .font(DroppyUI.titleFont())
+                            .foregroundStyle(isDone ? DroppyUI.mint : DroppyUI.whiteForeground(0.4))
+                            .contentTransition(.symbolEffect(.replace))
+                            .frame(width: 28, height: 28)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .accessibilityLabel(IslandAccessibility.doneToggle(isDone: isDone, subject: item.homeworkDisplayTitle))
+                    .accessibilityValue(isDone ? L10n.s("Done") : L10n.s("To do"))
+                    .help(isDone ? L10n.s("Mark as not done") : L10n.s("Mark done"))
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.homeworkDisplayTitle)
+                            .font(DroppyUI.emphasisFont(.medium))
+                            .strikethrough(isDone)
+                            .foregroundStyle(isDone ? DroppyUI.whiteForeground(0.4) : .white)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 5) {
+                            if item.isAssessment {
+                                Text(L10n.s("TEST"))
+                                    .font(DroppyUI.captionFont(.bold))
+                                    .tracking(0.5)
+                                    .foregroundStyle(DroppyUI.danger)
+                            }
+                            Text(detail(for: item, subject: subject))
+                                .font(DroppyUI.bodyFont())
+                                .foregroundStyle(DroppyUI.textSecondary)
+                                .lineLimit(1)
+                            if hasBrief {
+                                Image(systemName: showsBrief ? "chevron.up" : "text.alignleft")
+                                    .font(DroppyUI.captionFont(.semibold))
+                                    .foregroundStyle(DroppyUI.textTertiary)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
-            }
-            .buttonStyle(DroppyPressStyle())
-            .accessibilityLabel(IslandAccessibility.doneToggle(isDone: isDone, subject: item.homeworkDisplayTitle))
-            .accessibilityValue(isDone ? L10n.s("Done") : L10n.s("To do"))
-            .help(isDone ? L10n.s("Mark as not done") : L10n.s("Mark done"))
+                    .onTapGesture { if hasBrief { toggleBrief(item) } }
+                    .accessibilityAddTraits(hasBrief ? .isButton : [])
+                    .accessibilityHint(hasBrief ? (showsBrief ? L10n.s("Hide the assignment brief") : L10n.s("Show the assignment brief")) : "")
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.homeworkDisplayTitle)
-                    .font(DroppyUI.emphasisFont(.medium))
-                    .strikethrough(isDone)
-                    .foregroundStyle(isDone ? DroppyUI.whiteForeground(0.4) : .white)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 5) {
-                    if item.isAssessment {
-                        Text(L10n.s("TEST"))
-                            .font(DroppyUI.captionFont(.bold))
-                            .tracking(0.5)
-                            .foregroundStyle(DroppyUI.danger)
+                    if isLocal && isHovered {
+                        Button {
+                            withAnimation(ListMotion.animation(.easeOut(duration: 0.16), reduceMotion: reduceMotion)) { store.removeLocalTask(item) }
+                        } label: {
+                            Image(systemName: "trash")
+                                .font(DroppyUI.bodyFont())
+                                .foregroundStyle(DroppyUI.textTertiary)
+                                .frame(width: 28, height: 28)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(DroppyPressStyle())
+                        .accessibilityLabel(L10n.f("Delete task: %@", item.homeworkDisplayTitle))
+                        .help(L10n.s("Delete task"))
                     }
-                    Text(detail(for: item, subject: subject))
-                        .font(DroppyUI.bodyFont())
-                        .foregroundStyle(DroppyUI.textSecondary)
+
+                    Text(islandDueLabel(item.start, now: now))
+                        .font(DroppyUI.bodyFont((isOverdue || dueSoon) ? .semibold : .regular))
+                        .monospacedDigit()
+                        .foregroundStyle(isOverdue ? DroppyUI.danger : (dueSoon ? DroppyUI.amber : DroppyUI.textSecondary))
                         .lineLimit(1)
-                    if hasBrief {
-                        Image(systemName: showsBrief ? "chevron.up" : "text.alignleft")
-                            .font(DroppyUI.captionFont(.semibold))
-                            .foregroundStyle(DroppyUI.textTertiary)
-                            .accessibilityHidden(true)
-                    }
+                        .fixedSize()
+                        .layoutPriority(1)
+                }
+                if showsBrief {
+                    brief(item, tint: color)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .onTapGesture { if hasBrief { toggleBrief(item) } }
-            .accessibilityAddTraits(hasBrief ? .isButton : [])
-            .accessibilityHint(hasBrief ? (showsBrief ? L10n.s("Hide the assignment brief") : L10n.s("Show the assignment brief")) : "")
-
-            if isLocal && hovered == item.id {
-                Button {
-                    withAnimation(ListMotion.animation(.easeOut(duration: 0.16), reduceMotion: reduceMotion)) { store.removeLocalTask(item) }
-                } label: {
-                    Image(systemName: "trash")
-                        .font(DroppyUI.bodyFont())
-                        .foregroundStyle(DroppyUI.textTertiary)
-                        .frame(width: 28, height: 28)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(DroppyPressStyle())
-                .accessibilityLabel(L10n.f("Delete task: %@", item.homeworkDisplayTitle))
-                .help(L10n.s("Delete task"))
-            }
-
-            Text(islandDueLabel(item.start, now: now))
-                .font(DroppyUI.bodyFont((isOverdue || dueSoon) ? .semibold : .regular))
-                .monospacedDigit()
-                .foregroundStyle(isOverdue ? DroppyUI.danger : (dueSoon ? DroppyUI.amber : DroppyUI.textSecondary))
-                .lineLimit(1)
-                .fixedSize()
-                .layoutPriority(1)
         }
-            if showsBrief {
-                brief(item, tint: color)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-        }
-        .padding(.vertical, DroppyUI.Space.xxs)
-        .padding(.horizontal, DroppyUI.Space.sm)
-        .background {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            (isOverdue ? DroppyUI.danger : color).opacity(isOverdue ? 0.15 : (hovered == item.id ? 0.12 : 0.06)),
-                            Color.white.opacity(hovered == item.id ? 0.03 : 0.012),
-                        ],
-                        startPoint: .leading, endPoint: .trailing
-                    )
-                )
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder((isOverdue ? DroppyUI.danger : color).opacity(isOverdue ? 0.24 : 0.1), lineWidth: 1)
-        }
-        .animation(ListMotion.animation(ListMotion.quick, reduceMotion: reduceMotion), value: hovered == item.id)
-        .contentShape(Rectangle())
-        .onHover { hovered = $0 ? item.id : (hovered == item.id ? nil : hovered) }
         .contextMenu {
             Button(isDone ? L10n.s("Mark as not done") : L10n.s("Mark done")) { store.toggleHomeworkDone(item) }
             if let link = item.link { Button(L10n.s("Open in Canvas")) { NSWorkspace.shared.open(link) } }
             if isLocal { Button(L10n.s("Delete task"), role: .destructive) { store.removeLocalTask(item) } }
         }
+    }
+}
+
+/// Isolates hover state to one homework row so moving the pointer never
+/// re-evaluates `IslandHomeworkView` or rebuilds sibling rows.
+private struct HomeworkRowChrome<Content: View>: View {
+    let isOverdue: Bool
+    let color: Color
+    let isLocal: Bool
+    let reduceMotion: Bool
+    @ViewBuilder let content: (Bool) -> Content
+    @State private var isHovered = false
+
+    var body: some View {
+        content(isHovered)
+            .padding(.vertical, DroppyUI.Space.xxs)
+            .padding(.horizontal, DroppyUI.Space.sm)
+            .background {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                (isOverdue ? DroppyUI.danger : color).opacity(isOverdue ? 0.15 : (isHovered ? 0.12 : 0.06)),
+                                Color.white.opacity(isHovered ? 0.03 : 0.012),
+                            ],
+                            startPoint: .leading, endPoint: .trailing
+                        )
+                    )
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder((isOverdue ? DroppyUI.danger : color).opacity(isOverdue ? 0.24 : 0.1), lineWidth: 1)
+            }
+            .animation(ListMotion.animation(ListMotion.quick, reduceMotion: reduceMotion), value: isHovered)
+            .contentShape(Rectangle())
+            .onHover { isHovered = $0 }
     }
 }
