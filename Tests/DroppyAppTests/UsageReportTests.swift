@@ -205,4 +205,68 @@ extension UsageReportTests {
         XCTAssertEqual(report.presentation.projectPreview, report.byProject)
         XCTAssertEqual(report.presentation.compactTotalTokens, "225")
     }
+
+    @MainActor
+    func testUsageAccountsAndAgentsEmptyStateRenderCleanlyAtXLargeType() {
+        defer { DroppyUI.updateTypeScale(.large) }
+        DroppyUI.updateTypeScale(.accessibility3)
+
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let usage = IslandUsageView(
+            cliProxy: .preview(snapshot: CLIProxySnapshot(
+                fetchedAt: now,
+                baseURL: "http://127.0.0.1:8317",
+                accounts: [
+                    CLIProxyAccountLimit(
+                        id: "claude",
+                        authIndex: "1",
+                        rawName: "",
+                        displayName: "ops@anthropic.local",
+                        provider: "Claude",
+                        plan: nil,
+                        status: .active,
+                        windows: [
+                            CLIProxyLimitWindow(id: "5h", label: "5h session", remainingFraction: 1.0, resetAt: now.addingTimeInterval(3 * 3600 + 1260), remainingSeconds: 12060),
+                            CLIProxyLimitWindow(id: "7d", label: "7d weekly", remainingFraction: 0.52, resetAt: now.addingTimeInterval(163052), remainingSeconds: 163052),
+                        ],
+                        quotaError: nil
+                    )
+                ],
+                proxyRequests: 12,
+                proxyTokens: 400_000
+            )),
+            previewReport: UsageReport(
+                window: .today,
+                generatedAt: now,
+                summary: AgentStatsSummary(agentMinutes: 48, handsOnMinutes: 6, stepIns: 4, commits: 3, sessions: 12),
+                tokens: TokenCounts(input: 45_000, cachedRead: 1_100_000, cacheWrite: 12_000, output: 83_000),
+                byAgent: [],
+                byModel: [],
+                byProject: [],
+                workspace: .empty,
+                hiddenFolderCount: 0,
+                presentation: .make(tokens: TokenCounts(input: 45_000, cachedRead: 1_100_000, cacheWrite: 12_000, output: 83_000), models: [], projects: [])
+            )
+        )
+        .environment(\.dynamicTypeSize, .accessibility3)
+
+        let usageHost = NSHostingView(rootView: usage)
+        let width = ShelfMetrics.schoolWidth
+        let height = ShelfMetrics.pageHeight(topInset: 32)
+        usageHost.frame = NSRect(x: 0, y: 0, width: width, height: height)
+        usageHost.layoutSubtreeIfNeeded()
+        XCTAssertLessThanOrEqual(usageHost.fittingSize.width, width + 1)
+
+        let savedSessions = AgentMonitor.shared.sessions
+        defer { AgentMonitor.shared.seedForPreview(savedSessions) }
+        AgentMonitor.shared.seedForPreview([])
+
+        let agentsEmpty = IslandAgentsView()
+            .frame(width: width, height: height)
+            .environment(\.dynamicTypeSize, .accessibility3)
+        let agentsHost = NSHostingView(rootView: agentsEmpty)
+        agentsHost.frame = NSRect(x: 0, y: 0, width: width, height: height)
+        agentsHost.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThanOrEqual(agentsHost.fittingSize.height, height - 1)
+    }
 }

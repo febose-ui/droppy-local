@@ -198,6 +198,7 @@ struct IslandUsageView: View {
                 .padding(DroppyUI.Space.m)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .notchSurface()
+                .accessibilityElement(children: .combine)
             }
         }
     }
@@ -261,7 +262,7 @@ struct IslandUsageView: View {
             Text(shortWindowTitle(win.label))
                 .font(DroppyUI.bodyFont(.medium))
                 .foregroundStyle(DroppyUI.textSecondary)
-                .frame(width: 58, alignment: .leading)
+                .frame(width: 58 * DroppyUI.typeScale, alignment: .leading)
                 .lineLimit(1)
 
             GeometryReader { geo in
@@ -285,16 +286,18 @@ struct IslandUsageView: View {
                 .font(DroppyUI.number(11, .semibold))
                 .monospacedDigit()
                 .foregroundStyle(barColor)
-                .frame(width: 34, alignment: .trailing)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(minWidth: 34 * DroppyUI.typeScale, alignment: .trailing)
 
             Text(countdown ?? "—")
                 .font(DroppyUI.number(9.5))
                 .monospacedDigit()
                 .foregroundStyle(DroppyUI.textTertiary)
-                .frame(width: 44, alignment: .trailing)
                 .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(minWidth: 44 * DroppyUI.typeScale, alignment: .trailing)
         }
-        .frame(height: 15)
+        .frame(minHeight: 15 * DroppyUI.typeScale)
     }
 
     /// Quiet, one-line summary footer with inline range switcher.
@@ -329,7 +332,7 @@ struct IslandUsageView: View {
                             .font(DroppyUI.captionFont(window == option ? .semibold : .regular))
                             .foregroundStyle(window == option ? DroppyUI.text : DroppyUI.textTertiary)
                             .padding(.horizontal, 6)
-                            .frame(height: 18)
+                            .frame(minHeight: 18 * DroppyUI.typeScale)
                             .background(
                                 window == option ? Color.white.opacity(0.12) : Color.clear,
                                 in: Capsule()
@@ -340,7 +343,7 @@ struct IslandUsageView: View {
             }
         }
         .padding(.horizontal, DroppyUI.Space.m)
-        .frame(height: 28)
+        .frame(minHeight: 28 * DroppyUI.typeScale)
         .notchSurface(corner: DroppyUI.rSmall)
     }
 

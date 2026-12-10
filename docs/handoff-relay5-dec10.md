@@ -48,3 +48,16 @@ Branch `relay5/droppy-dec10`. Local commits only, nothing pushed. Continues from
       - Before: `elapsed_ms=104.62`.
       - After: `elapsed_ms=34.00` (3.08× faster, -67.5%).
   - **Verification:** `FloatingTrayTests|BasketAuditTests|BasketFeatureTests|TrayRelinkHarnessTests|TrayMoveRecoveryTests` — 59 passed, 4 skipped (env-gated manual picker/share/shot tests), 0 failures in 13.317s.
+
+## Area B — UI polish (offscreen renders: default & xlarge type, light & dark)
+
+- **R5-5: Scale Usage quota gauge columns and unclip Agents empty/loading states at xlarge Dynamic Type.**
+  - **What changed:**
+    - Scaled `IslandUsageView.gaugeRow` fixed label/percentage/countdown widths and row `minHeight` by `DroppyUI.typeScale` (`Sources/DroppyApp/Views/IslandUsageView.swift`) and added `.fixedSize(horizontal: true, vertical: false)` on the percentage and reset countdown columns so `100%`, `52%`, `3h 21m`, `1d 21h` never truncate to `1…` / `3h 2…` under `accessibility3`.
+    - Scaled `IslandUsageView.summaryBar` pill and container `minHeight` by `DroppyUI.typeScale`, and combined the CLIProxy loading row's accessibility children (`accessibilityElement(children: .combine)`).
+    - Changed `IslandAgentsView` `AgentsEmptyState` and `QuietLoadingState` from fixed `.frame(height: 280)` to `.frame(minHeight: 280)` (`Sources/DroppyApp/Views/IslandAgentsView.swift`) so tall accessibility-type empty states no longer clip `"No agents running"` off the top.
+    - Added `DROPPY_SNAPSHOT_AGENTS_ONLY=1` filter in `Sources/DroppyApp/Design/SnapshotRenderer.swift` (setting `scene.island.isExpanded = true`) and regression test `UsageReportTests.testUsageAccountsAndAgentsEmptyStateRenderCleanlyAtXLargeType` (`Tests/DroppyAppTests/UsageReportTests.swift`).
+  - **Before / After visual renders (offscreen snapshots under `DROPPY_SNAPSHOT_XLARGE_TYPE=1`):**
+    - `notch-usage-accounts.png` (before: `build/relay5-areaB/xlarge/notch-usage-accounts.png`; after: `build/relay5-areaB/after-r5-5-xlarge/notch-usage-accounts.png`): percentages and reset timers changed from `1…`, `5…`, `8…`, `3h 2…`, `1d 2…` to full `100%`, `52%`, `84%`, `3h 21m`, `1d 21h`; default size render (`build/relay5-areaB/after-r5-5-default/notch-usage-accounts.png`) unchanged.
+    - `notch-agents-empty.png` (before: `build/relay5-areaB/xlarge/notch-agents-empty.png`; after: `build/relay5-areaB/after-r5-5-xlarge/notch-agents-empty.png`): status dot and `"No agents running"` heading fit cleanly inside the island without top clipping.
+  - **Verification:** `UsageReportTests|AgentsFirstTests|AgentBoardTests|CLIProxyServiceTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 27/27 passed in 0.918s.
