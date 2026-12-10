@@ -9,6 +9,7 @@ final class CLIProxyStore: ObservableObject {
     @Published var baseURL: String {
         didSet {
             UserDefaults.droppy.set(baseURL, forKey: CLIProxySettings.baseURLKey)
+            lastConfiguredCheckAt = nil
         }
     }
     @Published private(set) var hasKey: Bool
@@ -20,6 +21,8 @@ final class CLIProxyStore: ObservableObject {
     private let keychainLoad: () -> String?
     private let keychainSave: (String) -> Bool
     private let keychainClear: () -> Void
+    private var lastConfiguredCheckAt: Date?
+    private var cachedKey: String?
 
     init(
         client: CLIProxyClient = .shared,
@@ -62,6 +65,8 @@ final class CLIProxyStore: ObservableObject {
 
     func refreshIfConfigured() async {
         let key = await loadKeyOffThread()
+        cachedKey = key
+        lastConfiguredCheckAt = Date()
         hasKey = key != nil
         guard let key, !key.isEmpty else {
             snapshot = nil
@@ -69,6 +74,21 @@ final class CLIProxyStore: ObservableObject {
             return
         }
         await performFetch(url: baseURL, key: key, saveOnSuccess: false)
+    }
+
+    /// Skips repeated Keychain reads and network fetches on rapid tab switches
+    /// while a recent check or snapshot is still fresh.
+    func refreshIfNeeded(maxAge: TimeInterval = 15, now: Date = Date()) async {
+        if let lastCheck = lastConfiguredCheckAt, now.timeIntervalSince(lastCheck) < maxAge {
+            guard let key = cachedKey, !key.isEmpty else { return }
+            if let fetchedAt = snapshot?.fetchedAt, now.timeIntervalSince(fetchedAt) < maxAge {
+                return
+            }
+            hasKey = true
+            await performFetch(url: baseURL, key: key, saveOnSuccess: false)
+            return
+        }
+        await refreshIfConfigured()
     }
 
     @discardableResult
@@ -84,6 +104,8 @@ final class CLIProxyStore: ObservableObject {
 
     func disconnect() {
         keychainClear()
+        cachedKey = nil
+        lastConfiguredCheckAt = nil
         hasKey = false
         snapshot = nil
         errorMessage = nil
@@ -99,6 +121,8 @@ final class CLIProxyStore: ObservableObject {
             let result = try await client.fetch(baseURL: url, managementKey: key)
             if saveOnSuccess {
                 _ = keychainSave(key)
+                cachedKey = key
+                lastConfiguredCheckAt = Date()
                 hasKey = true
             }
             snapshot = result

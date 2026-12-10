@@ -24,13 +24,28 @@ actor UsageReader {
         let events: [TokenEvent]
     }
 
+    private struct DiscoveredLogFile {
+        let url: URL
+        let modificationDate: Date?
+        let fileSize: Int64?
+    }
+
+    private struct CachedReport {
+        let generatedAt: Date
+        let hidden: [String]
+        let workspace: DroppyWorkspaceUsage
+        let report: UsageReport
+    }
+
     private let claudeRoots: @Sendable () -> [URL]
     private let codexRoot: URL
     private let hiddenFolders: @Sendable () -> [String]
     private let lapsLoader: @Sendable (Date, Date, [String]) async -> LapSources
 
     private var fileCache: [URL: CachedFile] = [:]
+    private var reportCache: [UsageWindow: CachedReport] = [:]
     private(set) var parseCountForTesting = 0
+    private(set) var reportBuildCountForTesting = 0
 
     init(home: URL = AppRuntime.home) {
         let isRealHome = home == FileManager.default.homeDirectoryForCurrentUser
@@ -66,9 +81,23 @@ actor UsageReader {
     func report(
         window: UsageWindow,
         workspace: DroppyWorkspaceUsage = .empty,
-        now: Date = Date()
+        now: Date = Date(),
+        forceRefresh: Bool = false
     ) async -> UsageReport {
         let hidden = hiddenFolders()
+        // Only serve short-lived cached reports for live wall-clock requests
+        // so deterministic tests using synthetic dates always recompute.
+        if !forceRefresh,
+           abs(now.timeIntervalSinceNow) < 3600,
+           let cached = reportCache[window],
+           cached.hidden == hidden,
+           cached.workspace == workspace,
+           now.timeIntervalSince(cached.generatedAt) >= 0,
+           now.timeIntervalSince(cached.generatedAt) < 10 {
+            return cached.report
+        }
+
+        reportBuildCountForTesting += 1
         let cutoff = window.cutoff(relativeTo: now)
         let since = window.lapSince(relativeTo: now)
 
@@ -86,7 +115,7 @@ actor UsageReader {
             !LapPrivacy.isHidden($0.repoPath, hidden: hidden) && $0.endedAt >= since
         }, log: lapSources.log.filter { $0.endedAt >= since }, hosted: lapSources.hosted.filter { $0.endedAt >= since })
 
-        return Self.aggregate(
+        let built = Self.aggregate(
             window: window,
             now: now,
             events: events,
@@ -95,6 +124,10 @@ actor UsageReader {
             workspace: workspace,
             hiddenFolderCount: hidden.count
         )
+        if abs(now.timeIntervalSinceNow) < 3600 {
+            reportCache[window] = CachedReport(generatedAt: now, hidden: hidden, workspace: workspace, report: built)
+        }
+        return built
     }
 
     // MARK: - Log discovery & caching
@@ -108,7 +141,7 @@ actor UsageReader {
         for root in claudeRoots() {
             let projectsDir = root.appendingPathComponent("projects", isDirectory: true)
             for file in Self.jsonlFiles(under: projectsDir) {
-                guard let events = cachedEvents(for: file, modCutoff: modCutoff, parser: { Self.parseClaudeJSONL(at: file) }) else {
+                guard let events = cachedEvents(for: file, modCutoff: modCutoff, parser: { Self.parseClaudeJSONL(at: file.url) }) else {
                     continue
                 }
                 appendFiltered(events, cutoff: cutoff, hidden: hidden, into: &collected)
@@ -116,7 +149,7 @@ actor UsageReader {
         }
 
         for file in Self.jsonlFiles(under: codexRoot) {
-            guard let events = cachedEvents(for: file, modCutoff: modCutoff, parser: { Self.parseCodexJSONL(at: file) }) else {
+            guard let events = cachedEvents(for: file, modCutoff: modCutoff, parser: { Self.parseCodexJSONL(at: file.url) }) else {
                 continue
             }
             appendFiltered(events, cutoff: cutoff, hidden: hidden, into: &collected)
@@ -141,41 +174,45 @@ actor UsageReader {
     }
 
     private func cachedEvents(
-        for url: URL,
+        for file: DiscoveredLogFile,
         modCutoff: Date?,
         parser: () -> [TokenEvent]
     ) -> [TokenEvent]? {
-        let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
-        let modDate = values?.contentModificationDate
+        let modDate = file.modificationDate
         if let modCutoff, let modDate, modDate < modCutoff {
             return nil
         }
-        let fileSize = values?.fileSize.map(Int64.init)
-        if let cached = fileCache[url], cached.modificationDate == modDate, cached.fileSize == fileSize {
+        let fileSize = file.fileSize
+        if let cached = fileCache[file.url], cached.modificationDate == modDate, cached.fileSize == fileSize {
             return cached.events
         }
         parseCountForTesting += 1
         let parsed = parser()
-        fileCache[url] = CachedFile(modificationDate: modDate, fileSize: fileSize, events: parsed)
+        fileCache[file.url] = CachedFile(modificationDate: modDate, fileSize: fileSize, events: parsed)
         return parsed
     }
 
-    private static func jsonlFiles(under directory: URL) -> [URL] {
+    private static func jsonlFiles(under directory: URL) -> [DiscoveredLogFile] {
         let fm = FileManager.default
         guard fm.fileExists(atPath: directory.path),
               let enumerator = fm.enumerator(
                   at: directory,
-                  includingPropertiesForKeys: [.isRegularFileKey],
+                  includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey, .fileSizeKey],
                   options: [.skipsHiddenFiles, .skipsPackageDescendants]
               )
         else { return [] }
 
-        var urls: [URL] = []
+        var files: [DiscoveredLogFile] = []
         while let item = enumerator.nextObject() as? URL {
             if item.pathExtension == "jsonl" {
-                urls.append(item)
+                let values = try? item.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+                files.append(DiscoveredLogFile(
+                    url: item,
+                    modificationDate: values?.contentModificationDate,
+                    fileSize: values?.fileSize.map(Int64.init)
+                ))
             }
         }
-        return urls
+        return files
     }
 }

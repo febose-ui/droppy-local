@@ -301,4 +301,38 @@ final class CLIProxyServiceTests: XCTestCase {
         XCTAssertFalse(store.hasKey)
         XCTAssertNil(store.snapshot)
     }
+
+    @MainActor
+    func testRefreshIfNeededSkipsRepeatedKeychainAndNetworkWorkWithinTTL() async {
+        var keychainReads = 0
+        let client = CLIProxyClient { request in
+            let url = request.url!
+            let resp = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            if url.path.hasSuffix("/v0/management/auth-files") {
+                return (Data(#"{"files":[]}"#.utf8), resp)
+            }
+            return (Data(#"{"total_requests":1,"total_tokens":10}"#.utf8), resp)
+        }
+        let store = CLIProxyStore(
+            client: client,
+            keychainLoad: {
+                keychainReads += 1
+                return nil
+            },
+            keychainSave: { _ in true },
+            keychainClear: {}
+        )
+
+        let t0 = Date()
+        await store.refreshIfNeeded(maxAge: 15, now: t0)
+        XCTAssertEqual(keychainReads, 1)
+
+        // Second switch into Usage within 15s must not re-read Keychain
+        await store.refreshIfNeeded(maxAge: 15, now: t0.addingTimeInterval(2))
+        XCTAssertEqual(keychainReads, 1)
+
+        // Explicit refresh always reads Keychain again
+        await store.refreshIfConfigured()
+        XCTAssertEqual(keychainReads, 2)
+    }
 }

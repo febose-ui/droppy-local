@@ -10,6 +10,8 @@ struct IslandUsageView: View {
     @State private var isLoadingReport: Bool
     private let previewMode: Bool
 
+    @MainActor private static var warmReports: [UsageWindow: (at: Date, report: UsageReport)] = [:]
+
     @MainActor
     init(
         island: IslandState? = nil,
@@ -20,8 +22,16 @@ struct IslandUsageView: View {
         self.cliProxy = cliProxy ?? .shared
         let hasPreview = previewReport != nil
         self.previewMode = hasPreview
-        _report = State(initialValue: previewReport ?? .empty(window: .today))
-        _isLoadingReport = State(initialValue: !hasPreview)
+        if let previewReport {
+            _report = State(initialValue: previewReport)
+            _isLoadingReport = State(initialValue: false)
+        } else if let warm = Self.warmReports[.today], Date().timeIntervalSince(warm.at) < 10 {
+            _report = State(initialValue: warm.report)
+            _isLoadingReport = State(initialValue: false)
+        } else {
+            _report = State(initialValue: .empty(window: .today))
+            _isLoadingReport = State(initialValue: true)
+        }
     }
 
     var body: some View {
@@ -39,8 +49,8 @@ struct IslandUsageView: View {
         .environment(\.colorScheme, .dark)
         .task(id: window) {
             guard !previewMode else { return }
-            async let refreshProxy: Void = cliProxy.refreshIfConfigured()
-            async let refreshLocal: Void = reloadReport(window: window)
+            async let refreshProxy: Void = cliProxy.refreshIfNeeded()
+            async let refreshLocal: Void = reloadReport(window: window, force: false)
             _ = await (refreshProxy, refreshLocal)
         }
     }
@@ -93,7 +103,7 @@ struct IslandUsageView: View {
                 island?.lastInteraction = Date()
                 Task {
                     async let refreshProxy: Void = cliProxy.refreshIfConfigured()
-                    async let refreshLocal: Void = reloadReport(window: window)
+                    async let refreshLocal: Void = reloadReport(window: window, force: true)
                     _ = await (refreshProxy, refreshLocal)
                 }
             } label: {
@@ -430,10 +440,16 @@ struct IslandUsageView: View {
     }
 
     @MainActor
-    private func reloadReport(window target: UsageWindow) async {
+    private func reloadReport(window target: UsageWindow, force: Bool = false) async {
+        if !force, let warm = Self.warmReports[target], Date().timeIntervalSince(warm.at) < 10 {
+            report = warm.report
+            isLoadingReport = false
+            return
+        }
         isLoadingReport = true
-        let fresh = await UsageReader.shared.report(window: target)
+        let fresh = await UsageReader.shared.report(window: target, forceRefresh: force)
         guard !Task.isCancelled, target == window else { return }
+        Self.warmReports[target] = (Date(), fresh)
         report = fresh
         isLoadingReport = false
     }

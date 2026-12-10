@@ -269,4 +269,26 @@ extension UsageReportTests {
         agentsHost.layoutSubtreeIfNeeded()
         XCTAssertGreaterThanOrEqual(agentsHost.fittingSize.height, height - 1)
     }
+
+    func testUsageReaderReportWarmCacheSkipsRedundantBuildsUntilForced() async {
+        let reader = UsageReader(
+            claudeRoots: { [] },
+            codexRoot: tempRoot.appendingPathComponent(".codex/sessions"),
+            hiddenFolders: { [] },
+            lapsLoader: { _, _, _ in UsageReader.LapSources(hook: [], log: [], hosted: []) }
+        )
+
+        let t0 = Date()
+        _ = await reader.report(window: .today, now: t0)
+        let afterFirst = await reader.reportBuildCountForTesting
+        XCTAssertEqual(afterFirst, 1)
+
+        _ = await reader.report(window: .today, now: t0.addingTimeInterval(2))
+        let afterWarm = await reader.reportBuildCountForTesting
+        XCTAssertEqual(afterWarm, 1, "warm live report within TTL should be reused without re-scanning")
+
+        _ = await reader.report(window: .today, now: t0.addingTimeInterval(2), forceRefresh: true)
+        let afterForced = await reader.reportBuildCountForTesting
+        XCTAssertEqual(afterForced, 2)
+    }
 }
