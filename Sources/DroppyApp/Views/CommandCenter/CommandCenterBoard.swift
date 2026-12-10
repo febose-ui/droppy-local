@@ -48,7 +48,7 @@ struct CommandCenterBoard: View {
     }
 
     private var boardHeight: CGFloat {
-        CommandCenterMetrics.boardHeight(tileCount: visibleTiles.count, layout: model.configuration.layout, scale: typeScale)
+        CommandCenterMetrics.boardHeight(tileCount: visibleTiles.count, layout: model.configuration.layout, scale: typeScale, page: selectedPage)
     }
 
     var body: some View {

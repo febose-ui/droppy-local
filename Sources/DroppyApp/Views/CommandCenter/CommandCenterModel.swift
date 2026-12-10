@@ -18,14 +18,22 @@ enum CommandCenterMetrics {
     /// The board's own layout/page morph. Menu resizing waits for this only
     /// when shrinking; growing can reserve the final transparent window at once.
     static let layoutAnimationDuration: TimeInterval = 0.16
-    static var maximumTileAreaHeight: CGFloat { 196 * DroppyUI.typeScale }
+    static var maximumTileAreaHeight: CGFloat { maximumTileAreaHeight(scale: DroppyUI.typeScale, page: .playback) }
+
+    /// System and Tools tiles carry a two-line status, a detail and a control;
+    /// their pages need more tile height than Playback's single-value cards.
+    static func maximumTileAreaHeight(scale: CGFloat = DroppyUI.typeScale,
+                                      page: CommandCenterPage = .playback) -> CGFloat {
+        (page == .playback ? 196 : 220) * scale
+    }
     static var rowPitch: CGFloat { rowPitch(scale: DroppyUI.typeScale) }
 
     /// The tile width stays fixed while the text scales, so a large-type tile
     /// wraps onto more lines than a linear scale accounts for. Rows grow by an
     /// extra factor from 1.2× on; below that the reference pitch is exact.
-    static func rowPitch(scale: CGFloat) -> CGFloat {
-        72 * scale * (scale >= 1.2 ? 1.35 : 1)
+    static func rowPitch(scale: CGFloat, page: CommandCenterPage = .playback) -> CGFloat {
+        let base: CGFloat = page == .playback ? 72 : 100
+        return base * scale * (scale >= 1.2 ? 1.35 : 1)
     }
     static var emptyHeight: CGFloat { 132 * DroppyUI.typeScale }
     static let pinnedChromeTopPadding: CGFloat = 2
@@ -45,7 +53,9 @@ enum CommandCenterMetrics {
         pinnedChromeTopPadding + pinnedChromeBottomPadding + (pinnedChromeRowHeight(scale: scale) * 2) + pinnedChromeRowSpacing
     }
 
-    static func tileAreaHeight(tileCount: Int, layout: CommandCenterLayout, scale: CGFloat = DroppyUI.typeScale) -> CGFloat {
+    static func tileAreaHeight(tileCount: Int, layout: CommandCenterLayout,
+                               scale: CGFloat = DroppyUI.typeScale,
+                               page: CommandCenterPage = .playback) -> CGFloat {
         guard tileCount > 0 else { return 132 * scale }
         let rows: Int
         switch layout {
@@ -53,14 +63,17 @@ enum CommandCenterMetrics {
         case .grid: rows = (tileCount + layout.columns - 1) / layout.columns
         case .focus: rows = 1
         }
-        return min(196 * scale, CGFloat(rows) * rowPitch(scale: scale) + 2)
+        return min(maximumTileAreaHeight(scale: scale, page: page),
+                   CGFloat(rows) * rowPitch(scale: scale, page: page) + 2)
     }
 
     /// Total scroll viewport height. Subtracting the pinned inset leaves the
     /// same visible tile height as before the glass overlay, preserving the
     /// short-page fit from round 2 while letting content pass underneath it.
-    static func boardHeight(tileCount: Int, layout: CommandCenterLayout, scale: CGFloat = DroppyUI.typeScale) -> CGFloat {
-        tileAreaHeight(tileCount: tileCount, layout: layout, scale: scale) + pinnedChromeInset(scale: scale)
+    static func boardHeight(tileCount: Int, layout: CommandCenterLayout,
+                            scale: CGFloat = DroppyUI.typeScale,
+                            page: CommandCenterPage = .playback) -> CGFloat {
+        tileAreaHeight(tileCount: tileCount, layout: layout, scale: scale, page: page) + pinnedChromeInset(scale: scale)
     }
 }
 

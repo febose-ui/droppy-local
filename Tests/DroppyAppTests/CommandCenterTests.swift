@@ -237,6 +237,9 @@ final class CommandCenterTests: XCTestCase {
         XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 2, layout: .list), 146)
         XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .list), 196)
         XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 8, layout: .focus), 74)
+        // System/Tools pages are taller: two 100pt rows fit inside the 220 cap.
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid, page: .system), 202)
+        XCTAssertEqual(CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid, page: .tools), 202)
     }
 
     func testPinnedChromeInsetPreservesTheVisibleTileArea() {
@@ -606,6 +609,8 @@ extension CommandCenterTests {
         XCTAssertEqual(CommandCenterMetrics.rowPitch(scale: 1.0), 72)
         XCTAssertEqual(CommandCenterMetrics.rowPitch(scale: 1.47), 72 * 1.47 * 1.35, accuracy: 0.001)
         XCTAssertEqual(CommandCenterMetrics.rowPitch(scale: 1.07), 72 * 1.07, accuracy: 0.001)
+        XCTAssertEqual(CommandCenterMetrics.rowPitch(scale: 1.0, page: .system), 100)
+        XCTAssertEqual(CommandCenterMetrics.rowPitch(scale: 1.0, page: .tools), 100)
         let large = CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid, scale: 1.47)
         let small = CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid, scale: 1.0)
         XCTAssertGreaterThan(large, small * 1.47)
