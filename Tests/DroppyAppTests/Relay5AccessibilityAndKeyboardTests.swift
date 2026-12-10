@@ -153,6 +153,15 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
         let lockView = NowPlayingLockView(close: { lockClosed = true })
         _ = sendEscapeKey(to: lockView, size: NSSize(width: 900, height: 640))
         XCTAssertTrue(lockClosed, "Pressing Escape in NowPlayingLockView should close")
+
+        // 6. The open island itself: Escape collapses it through the same
+        // onExpand(false) route the audio-control row and outside click use.
+        var islandClosed = false
+        let notchView = NotchHUDView(store: env.store, island: env.island, screenModel: env.screenModel,
+                                     onExpand: { expanded in if !expanded { islandClosed = true } },
+                                     initialTab: .today, filesClipboard: env.clipboard)
+        _ = sendEscapeKey(to: notchView, size: NSSize(width: 460, height: 540))
+        XCTAssertTrue(islandClosed, "Pressing Escape on an open island page should collapse the island")
     }
 
     // MARK: - AX & Key-Loop Runners

@@ -130,6 +130,9 @@ struct NowPlayingLockView: View {
             .toggleStyle(.switch)
             .controlSize(.small)
             .frame(maxWidth: 260)
+            // The switch's title is drawn by SwiftUI but the AX checkbox
+            // element otherwise exposes no label of its own.
+            .accessibilityLabel(L10n.s("Stay awake with lid closed"))
         }
         .frame(maxWidth: 360)
     }

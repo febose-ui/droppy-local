@@ -316,6 +316,20 @@ struct NotchHUDView: View {
             },
             onInteraction: { island.lastInteraction = Date() }
         )
+        // Escape collapses the open island when no closer handler (the Notes
+        // editor, a sheet, a search field's own cancel) took the key first.
+        // The zero-size button is the window key-equivalent path (works
+        // without a focused control); onExitCommand covers the responder chain.
+        .background {
+            Button("") { onExpand(false) }
+                .buttonStyle(.plain)
+                .frame(width: 0, height: 0)
+                .opacity(0.001)
+                .keyboardShortcut(.cancelAction)
+                .accessibilityHidden(true)
+                .focusable(false)
+        }
+        .onExitCommand { onExpand(false) }
     }
 
     /// The page a fresh open lands on.
