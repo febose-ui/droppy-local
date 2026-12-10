@@ -190,6 +190,7 @@ struct IslandClipboardView: View {
             availability.reconcile(with: newItems)
         }
         .onAppear {
+            availability.reconcile(with: clipboard.items)
             sourceIcons.startObserving()
             guard autoFocus else { return }
             island.makeKey()

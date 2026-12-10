@@ -130,4 +130,84 @@ final class IslandFilesViewTests: XCTestCase {
         XCTAssertFalse(source.contains("NSWorkspace.shared.icon(forFile:"), "rendering must not inspect the file at a user path for its icon")
         XCTAssertFalse(source.contains(".focusable"), "rows must not gain duplicated keyboard stops")
     }
+
+    func testTodaysFilesFilteringAndHostedPagePerformanceAtFiveThousandClips() throws {
+        let defaults = TestDefaults.make().defaults
+        defaults.set(true, forKey: SettingsKey.noEntryLimit)
+        let service = ClipboardService(startMonitoring: false, defaults: defaults, pasteboard: TestDefaults.pasteboard())
+        let now = Date()
+        let startOfToday = Calendar.current.startOfDay(for: now)
+        service.items = (0..<5_000).map { index in
+            if index < 200 {
+                return ClipboardItem(
+                    type: .files,
+                    text: "/tmp/DroppyFilesBench/file-\(index).pdf",
+                    detail: "Added file",
+                    date: startOfToday.addingTimeInterval(Double(index * 60))
+                )
+            } else if index < 600 {
+                return ClipboardItem(
+                    type: .files,
+                    text: "/tmp/DroppyFilesBench/old-\(index).pdf",
+                    detail: "Added file",
+                    date: startOfToday.addingTimeInterval(-Double((index - 199) * 60))
+                )
+            } else {
+                return ClipboardItem(
+                    type: .all,
+                    text: "Clipboard text entry \(index)",
+                    detail: "Copied text",
+                    date: now.addingTimeInterval(-Double(index))
+                )
+            }
+        }
+
+        var count = 0
+        let filterMs = HostScaleCalibration.measureMinMs {
+            count = 0
+            for _ in 0..<60 {
+                count += IslandFilesView.todaysFiles(from: service.items, now: now).count
+            }
+        }
+        var cachedCount = 0
+        let cachedFilterMs = HostScaleCalibration.measureMinMs {
+            cachedCount = 0
+            for _ in 0..<60 {
+                cachedCount += service.todaysFiles(now: now).count
+            }
+        }
+        XCTAssertEqual(cachedCount, 200 * 60)
+
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: startOfToday)!
+        XCTAssertEqual(service.todaysFiles(now: tomorrow).count, 0, "day rollover invalidates today's-files cache")
+        service.addItem(ClipboardItem(type: .files, text: "/tmp/DroppyFilesBench/tomorrow.pdf", detail: "Added file", date: tomorrow))
+        XCTAssertEqual(service.todaysFiles(now: tomorrow).count, 1, "item insert invalidates today's-files cache")
+
+        let island = IslandState()
+        let view = IslandFilesView(clipboard: service, island: island, initialSelectionOrder: Array(service.items.prefix(10).map(\.id)))
+            .frame(width: 424, height: IslandPageMetrics.totalHeight)
+            .environment(\.colorScheme, .dark)
+        let hosting = NSHostingView(rootView: view)
+        hosting.frame = NSRect(origin: .zero, size: CGSize(width: 424, height: IslandPageMetrics.totalHeight))
+        let window = NSWindow(contentRect: NSRect(x: -30000, y: -30000, width: 424, height: IslandPageMetrics.totalHeight),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.alphaValue = 0
+        window.contentView = hosting
+        window.orderFrontRegardless()
+        defer { window.close() }
+
+        hosting.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        let renderMs = HostScaleCalibration.measureMinMs {
+            for idx in 0..<10 {
+                island.lastInteraction = Date().addingTimeInterval(Double(idx))
+                hosting.needsLayout = true
+                hosting.layoutSubtreeIfNeeded()
+                window.displayIfNeeded()
+            }
+        }
+        print(String(format: "FILES_5000_BENCH sixty_filter_ms=%.2f sixty_cached_ms=%.2f ten_layouts_ms=%.2f count=%d", filterMs, cachedFilterMs, renderMs, count))
+        XCTAssertEqual(count, 200 * 60)
+    }
 }

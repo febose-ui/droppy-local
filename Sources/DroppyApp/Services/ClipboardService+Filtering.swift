@@ -127,4 +127,26 @@ extension ClipboardService {
         }
         return countCache[type] ?? 0
     }
+
+    /// Today's file-backed clips in history order, cached across body evaluations
+    /// while `itemsRevision` and the calendar day are unchanged.
+    func todaysFiles(now: Date = Date(), calendar: Calendar = .current) -> [ClipboardItem] {
+        let startOfDay = calendar.startOfDay(for: now)
+        let key = TodaysFilesCacheKey(
+            revision: itemsRevision,
+            startOfDay: startOfDay,
+            calendarIdentifier: calendar.identifier,
+            timeZoneIdentifier: calendar.timeZone.identifier
+        )
+        if todaysFilesCacheKey == key {
+            return todaysFilesCacheItems
+        }
+        let nextDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) ?? startOfDay.addingTimeInterval(86_400)
+        let filtered = items.filter {
+            $0.date >= startOfDay && $0.date < nextDay && DropRecipeSession.isFileTrayBacked($0)
+        }
+        todaysFilesCacheKey = key
+        todaysFilesCacheItems = filtered
+        return filtered
+    }
 }

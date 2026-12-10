@@ -75,6 +75,14 @@ public final class ClipboardService: ObservableObject {
     var narrowingTypeFilter: ClipboardItemType = .all
     var narrowingResult: [ClipboardItem] = []
     var filteredCacheIDs: [UUID] = []
+    struct TodaysFilesCacheKey: Equatable {
+        let revision: UInt64
+        let startOfDay: Date
+        let calendarIdentifier: Calendar.Identifier
+        let timeZoneIdentifier: String
+    }
+    var todaysFilesCacheKey: TodaysFilesCacheKey?
+    var todaysFilesCacheItems: [ClipboardItem] = []
     var countCacheRevision: UInt64?
     var countCache: [ClipboardItemType: Int] = [:]
     var searchDocumentCache: [ClipboardSearchDocumentKey: String] = [:]

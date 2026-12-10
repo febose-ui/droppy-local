@@ -58,7 +58,9 @@ struct IslandFilesView: View {
     }
 
     static func todaysFiles(from items: [ClipboardItem], now: Date = Date(), calendar: Calendar = .current) -> [ClipboardItem] {
-        items.filter { DropRecipeSession.isFileTrayBacked($0) && calendar.isDate($0.date, inSameDayAs: now) }
+        let startOfDay = calendar.startOfDay(for: now)
+        let nextDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) ?? startOfDay.addingTimeInterval(86_400)
+        return items.filter { $0.date >= startOfDay && $0.date < nextDay && DropRecipeSession.isFileTrayBacked($0) }
     }
 
     static func displayName(for item: ClipboardItem) -> String {
@@ -85,20 +87,24 @@ struct IslandFilesView: View {
         L10n.f("File %@, %@", displayName(for: item), item.timeFormatted)
     }
 
-    private var files: [ClipboardItem] { Self.todaysFiles(from: clipboard.items) }
-    private var selectedFiles: [ClipboardItem] {
+    private var files: [ClipboardItem] { clipboard.todaysFiles() }
+    private func selectedFiles(in files: [ClipboardItem]) -> [ClipboardItem] {
+        guard !selectionOrder.isEmpty else { return [] }
         let byID = Dictionary(uniqueKeysWithValues: files.map { ($0.id, $0) })
         return selectionOrder.compactMap { byID[$0] }
     }
 
     var body: some View {
-        IslandPageTemplate(
+        let currentFiles = files
+        let selectedSet = Set(selectionOrder)
+        let chosenSelection = selectedFiles(in: currentFiles)
+        return IslandPageTemplate(
             icon: "folder.fill",
             iconTint: Self.tint,
             title: L10n.s("Files"),
-            subtitle: Self.headerSubtitle(forCount: files.count),
-            trailingHeader: { trailingHeader },
-            card: { content }
+            subtitle: Self.headerSubtitle(forCount: currentFiles.count),
+            trailingHeader: { trailingHeader(hasFiles: !currentFiles.isEmpty) },
+            card: { content(files: currentFiles, selectedSet: selectedSet, chosenSelection: chosenSelection) }
         )
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted, perform: clipboard.acceptDrop)
         .overlay {
@@ -121,7 +127,7 @@ struct IslandFilesView: View {
                 .allowsHitTesting(false)
             }
         }
-        .onChange(of: files.map(\.id)) { _, ids in
+        .onChange(of: currentFiles.map(\.id)) { _, ids in
             if let selectedID, !ids.contains(selectedID) { self.selectedID = nil }
             let idSet = Set(ids)
             selectionOrder.removeAll { !idSet.contains($0) }
@@ -155,9 +161,9 @@ struct IslandFilesView: View {
         .help(L10n.s("Open floating tray"))
     }
 
-    @ViewBuilder private var trailingHeader: some View {
+    @ViewBuilder private func trailingHeader(hasFiles: Bool) -> some View {
         HStack(spacing: 6) {
-            if !files.isEmpty { recipeMenu }
+            if hasFiles { recipeMenu }
             trayButton
         }
     }
@@ -211,7 +217,7 @@ struct IslandFilesView: View {
         }
     }
 
-    private var content: some View {
+    private func content(files: [ClipboardItem], selectedSet: Set<UUID>, chosenSelection: [ClipboardItem]) -> some View {
         VStack(spacing: 6) {
             scopeStrip
             Group {
@@ -225,10 +231,10 @@ struct IslandFilesView: View {
                     )
                 } else {
                     VStack(spacing: 5) {
-                        if !selectedFiles.isEmpty { selectionStrip }
+                        if !chosenSelection.isEmpty { selectionStrip(chosenSelection: chosenSelection) }
                         ScrollView(.vertical, showsIndicators: false) {
                             LazyVStack(spacing: 4) {
-                                ForEach(files) { fileRow($0) }
+                                ForEach(files) { fileRow($0, batchSelected: selectedSet.contains($0.id), chosenSelection: chosenSelection) }
                             }
                             .padding(DroppyUI.Space.xxs)
                         }
@@ -266,10 +272,10 @@ struct IslandFilesView: View {
         .foregroundStyle(DroppyUI.textTertiary)
     }
 
-    private var selectionStrip: some View {
+    private func selectionStrip(chosenSelection: [ClipboardItem]) -> some View {
         VStack(spacing: 3) {
             HStack(spacing: 6) {
-                Text(L10n.f("%lld selected", selectedFiles.count))
+                Text(L10n.f("%lld selected", chosenSelection.count))
                     .font(DroppyUI.captionFont(.semibold))
                     .foregroundStyle(DroppyUI.textSecondary)
                 Spacer(minLength: 3)
@@ -287,7 +293,7 @@ struct IslandFilesView: View {
                     .fixedSize()
                 }
                 Button {
-                    startReview(selectedFiles)
+                    startReview(chosenSelection)
                 } label: {
                     Text(L10n.s("Review in Drop Recipes"))
                         .font(DroppyUI.captionFont(.semibold))
@@ -364,10 +370,9 @@ struct IslandFilesView: View {
         reviewFeedback = nil
     }
 
-    private func fileRow(_ item: ClipboardItem) -> some View {
+    private func fileRow(_ item: ClipboardItem, batchSelected: Bool, chosenSelection: [ClipboardItem]) -> some View {
         let urls = item.fileURLs
         let url = urls.first ?? URL(fileURLWithPath: item.text)
-        let batchSelected = selectionOrder.contains(item.id)
         let selected = batchSelected || selectedID == item.id || Self.previewSelectedID == item.id
         return HStack(spacing: 8) {
             Button { toggleSelection(item) } label: {
@@ -432,7 +437,7 @@ struct IslandFilesView: View {
                 FilePreviewWindow.shared.show(url)
             }
             Button(L10n.s("Review in Drop Recipes")) {
-                startReview(batchSelected ? selectedFiles : [item])
+                startReview(batchSelected ? chosenSelection : [item])
             }
             Button(L10n.s("Share with Droppy…")) { SharePanelController.shared.show(urls: [url]) }
             Button(L10n.s("Open floating tray")) { BasketController.active?.presentFromNotch() }

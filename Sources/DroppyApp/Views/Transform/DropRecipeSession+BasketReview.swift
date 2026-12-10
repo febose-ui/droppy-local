@@ -112,7 +112,7 @@ extension DropRecipeSession {
     static func isFileTrayBacked(_ item: ClipboardItem) -> Bool {
         (item.type == .files || item.type == .images)
             && item.detail != ClipboardService.copiedImageDetail
-            && !item.fileURLs.isEmpty
+            && item.hasFileReference
     }
 
     /// Exact staged inputs for file-tray entries. Recorded identities are never

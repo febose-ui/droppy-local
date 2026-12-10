@@ -105,6 +105,14 @@ struct NotchHUDView: View {
     @ObservedObject private var screenshotMonitor = ScreenshotMonitorService.shared
     @State private var lastCalendarRefresh = Date.distantPast
     @State private var prewarmingExpanded = false
+    /// Preserved across island tab switches so returning to Clips keeps warm
+    /// file-availability statuses, app-icon badges, and AirDrop capability.
+    @StateObject private var clipAvailability = ClipAvailabilityStore(
+        probe: ClipboardService.shared.fileProbe,
+        currentItems: { ClipboardService.shared.items }
+    )
+    @StateObject private var clipSourceIcons = ClipSourceIconCache()
+    @State private var clipNearbyCapability = ClipNearbyCapability()
 
     init(store: DroppyStore, island: IslandState, screenModel: IslandScreenModel, onExpand: @escaping (Bool) -> Void, initialTab: Tab = .today, initialClipboard: Bool = false, filesClipboard: ClipboardService? = nil, onContentHeight: ((CGFloat) -> Void)? = nil, onPreferredWidth: ((CGFloat) -> Void)? = nil) {
         self.store = store
@@ -380,11 +388,18 @@ struct NotchHUDView: View {
         case .files:
             IslandFilesView(clipboard: filesClipboard ?? .shared, island: island, recipeStore: .shared)
         case .clipboard:
-            IslandClipboardView(clipboard: .shared, island: island, saveToNotes: { clip in
-                guard let draft = NoteCapture.draft(clip: clip) else { return }
-                store.addNote(draft)
-                LiveActivityCenter.shared.announce("Saved to Notes", symbol: "note.text", tint: DroppyUI.cautionHex)
-            })
+            IslandClipboardView(
+                clipboard: .shared,
+                island: island,
+                saveToNotes: { clip in
+                    guard let draft = NoteCapture.draft(clip: clip) else { return }
+                    store.addNote(draft)
+                    LiveActivityCenter.shared.announce("Saved to Notes", symbol: "note.text", tint: DroppyUI.cautionHex)
+                },
+                availability: clipAvailability,
+                sourceIcons: clipSourceIcons,
+                nearbyCapability: clipNearbyCapability
+            )
         case .shelf:
             // Drawn by `expandedPanel`; only reached with the shelf switched off.
             EmptyView()

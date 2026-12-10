@@ -15,3 +15,15 @@ Branch `relay5/droppy-dec10`. Local commits only, nothing pushed. Continues from
       - Before: `insert20_ms=163.72`, `clipkind_5x5k_ms=18.38`, existing cards rebuilt on every insert (no `ClipRowRender` guard).
       - After: `insert20_ms=100.24` (-38.8%), `clipkind_5x5k_ms=8.61` (-53.2%), `rebuilt_existing=0` (every inserted card builds once, 0 existing cards rebuilt).
   - **Verification:** `swift test --filter "ClipboardRowReuseTests|ClipboardImageMemoryTests|ClipsAuditTests|ClipAvailabilityTests"` — 21/21 passed in 3.954s; `LocalisationAndLoggingEnforcementTests` (3/3) and `ReduceMotionEnforcementTests` (1/1) passed.
+
+- **R5-2: Today's Files list caching & allocation-free filtering, plus Clips cache preservation across island tab switches.**
+  - **What changed:**
+    - Added `ClipboardItem.hasFileReference` (`Sources/DroppyApp/Services/ClipboardModels.swift`) and switched `DropRecipeSession.isFileTrayBacked` (`Sources/DroppyApp/Views/Transform/DropRecipeSession+BasketReview.swift`) to use it instead of allocating `[URL]` per item.
+    - Added `ClipboardService.todaysFiles(now:calendar:)` (`Sources/DroppyApp/Services/ClipboardService.swift`, `Sources/DroppyApp/Services/ClipboardService+Filtering.swift`) keyed by `(itemsRevision, startOfDay, calendarIdentifier, timeZoneIdentifier)` using a precomputed `[startOfDay, nextDay)` interval, and updated `IslandFilesView.todaysFiles(from:now:calendar:)` (`Sources/DroppyApp/Views/IslandFilesView.swift`) to use the same interval comparison.
+    - Updated `IslandFilesView` to fetch `clipboard.todaysFiles()` once per body evaluation and look up selections via `Set<UUID>`.
+    - Moved `ClipAvailabilityStore`, `ClipSourceIconCache`, and `ClipNearbyCapability` ownership to `NotchHUDView` (`Sources/DroppyApp/Views/NotchHUDView.swift`) and reconciled on `IslandClipboardView.onAppear` (`Sources/DroppyApp/Views/IslandClipboardView.swift`) so switching between tabs (such as `files` ↔ `clipboard`) no longer discards warm availability results, source app icons, or AirDrop capability.
+  - **Before / After measurements:**
+    - `IslandFilesViewTests.testTodaysFilesFilteringAndHostedPagePerformanceAtFiveThousandClips` (5,000 clips, 200 today's files, 60 filter evaluations):
+      - Before: `sixty_filter_ms=167.50` (6 full scans + `[URL]` + `Calendar.isDate` per body).
+      - After: static `sixty_filter_ms=46.89` (-72%), `ClipboardService.todaysFiles` cached `sixty_cached_ms=0.12` (1,396× faster than before).
+  - **Verification:** `IslandFilesViewTests|ClipboardScaleBenchmarkTests|PageSwitchProbeTests` — 17/17 passed; `DropRecipeFileTrayWorkflowTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 15 passed, 1 skipped (snapshot env var unset), 0 failures.

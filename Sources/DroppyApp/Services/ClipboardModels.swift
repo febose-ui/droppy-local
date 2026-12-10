@@ -64,6 +64,11 @@ public struct ClipboardItem: Identifiable, Codable, Equatable, Sendable {
         guard type == .files || type == .images else { return [] }
         return (filePaths ?? [text]).map { URL(fileURLWithPath: $0) }
     }
+    /// Allocation-free equivalent of `!fileURLs.isEmpty` for list filters.
+    public var hasFileReference: Bool {
+        guard type == .files || type == .images else { return false }
+        return filePaths?.isEmpty == false || !text.isEmpty
+    }
     /// Which file each `fileURLs` entry was when it was copied or added
     /// (`FileIdentity`), in the same order. Set only when every one could be
     /// read. Absent on older entries, copied-image data, screenshots and
