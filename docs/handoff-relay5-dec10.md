@@ -270,3 +270,12 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
     - `notch-agents-new.png` (before: `build/relay6-review/r6-8-xlarge/notch-agents-new.png`; after: `build/relay6-review/r6-10-agents-xlarge/notch-agents-new.png`): "Claude C…" → "Claude Code".
     - `notch-agents-handoff.png` (after: `build/relay6-review/r6-10-agents-xlarge/notch-agents-handoff.png`): both chips ("Claude Code", "OpenCode") render in full.
   - **Verification:** `Agent*Tests|NotesTests|NoteHandoffTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 142/142 passed in 10.85s.
+
+- **R5-26: The "Done for today" strip grows with Dynamic Type, and a lesson-free day scrolls instead of overflowing into the day navigation.**
+  - **What changed:**
+    - `doneStrip` (`Sources/DroppyApp/Views/IslandDayList+Strips.swift`) drew its three lines (DONE FOR TODAY / subject / "Tomorrow · 8:30") in a fixed 44pt box. At accessibility type the content was ~55pt, so it overflowed upward and covered the bottom of the day-navigation chevrons. The height now comes from `IslandDayList.doneStripHeight(scale:)` (44 × scale, `minHeight`).
+    - The lesson-free branch of `IslandDayList.body` (`Sources/DroppyApp/Views/IslandDayList.swift`) — notes due, "No school on …", and the next school day's preview — was a plain `VStack` with no scroll, so at large type it could overflow the card the same way. It is now a `ScrollView` with the same bottom fade as the timetable, and the inner frame no longer claims infinite height.
+  - **Before / After visual renders (xlarge):**
+    - `today-done-for-today.png` (before: `build/relay6-review/r6-8-xlarge/today-done-for-today.png`; after: `build/relay6-review/r6-12-full-xlarge/today-done-for-today.png`): the strip sits below the chevrons with its full three lines, and the lessons below scroll.
+    - `today-after-school.png` (after: `build/relay6-review/r6-12-full-xlarge/today-after-school.png`): notes, "No school on Thursday" and the three-line next-day preview fit below the navigation and scroll if they grow.
+  - **Verification:** `IslandTodaySurfaceTests|HomeworkScheduleTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 23/23 passed, including new `testDoneForTodayStripHeightScalesWithType`.

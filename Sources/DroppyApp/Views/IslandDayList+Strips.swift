@@ -112,7 +112,7 @@ extension IslandDayList {
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(DroppyPressStyle())
-        .frame(height: 44)
+        .frame(minHeight: IslandDayList.doneStripHeight())
         .accessibilityLabel(L10n.f("Go to %@", name))
     }
 

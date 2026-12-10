@@ -128,3 +128,14 @@ extension IslandTodaySurfaceTests {
         XCTAssertGreaterThan(IslandDayList.lessonTimeColumnWidth(scale: 1.47), 55)
     }
 }
+
+extension IslandTodaySurfaceTests {
+    /// "Done for today" is three scaled lines in a box that used to be a fixed
+    /// 44pt tall; at accessibility type it overflowed upward into the day
+    /// navigation bar. It now grows with the type scale.
+    func testDoneForTodayStripHeightScalesWithType() {
+        XCTAssertEqual(IslandDayList.doneStripHeight(scale: 1.0), 44)
+        XCTAssertEqual(IslandDayList.doneStripHeight(scale: 1.47), 44 * 1.47, accuracy: 0.001)
+        XCTAssertGreaterThan(IslandDayList.doneStripHeight(scale: 1.47), 60)
+    }
+}

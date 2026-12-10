@@ -38,15 +38,19 @@ struct IslandDayList: View {
         let active = groups.contains { $0.category == filter } ? filter : nil
 
         let notes = Self.notesDue(store.notes, on: day, now: now)
-        if groups.isEmpty, !notes.isEmpty {
-            // Notes due on a day with no lessons used to leave the rest of
-            // the page blank; say why under them.
-            VStack(alignment: .leading, spacing: 8) {
-                notesStrip(notes)
-                noSchedule
+        if groups.isEmpty {
+            // A day with no lessons can still hold the "done for today" strip,
+            // the notes due and the next school day's preview. At accessibility
+            // type that is taller than the card, so it scrolls like the
+            // timetable instead of overflowing into the day-navigation bar.
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if !notes.isEmpty { notesStrip(notes) }
+                    noSchedule
+                }
+                .frame(maxWidth: .infinity, alignment: .top)
             }
-        } else if groups.isEmpty {
-            noSchedule
+            .bottomScrollFade(18)
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 nowNextStrip
@@ -73,9 +77,8 @@ struct IslandDayList: View {
                 }
                 .padding(.leading, DroppyUI.Space.xxs)
                 nextDayPreview(next)
-                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .frame(maxWidth: .infinity, alignment: .top)
         } else {
             EmptyState(
                 icon: "calendar",
@@ -93,6 +96,12 @@ struct IslandDayList: View {
     /// it has to grow with Dynamic Type or the digits wrap onto two lines.
     static func lessonTimeColumnWidth(scale: CGFloat = DroppyUI.typeScale) -> CGFloat {
         38 * scale
+    }
+
+    /// "Done for today" is three lines of text; a fixed 44pt box clipped it
+    /// into the day-navigation bar once the text scaled.
+    static func doneStripHeight(scale: CGFloat = DroppyUI.typeScale) -> CGFloat {
+        44 * scale
     }
 
     /// The next school day at a glance: its lessons and the homework due on it.
