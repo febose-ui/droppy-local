@@ -175,7 +175,7 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
     - Added `ClipArtworkMemo` (`Sources/DroppyApp/Views/ClipThumbnails.swift`): a bounded (16 entry, main-actor) mirror of the latest returned thumbnails, holding the same `NSImage` instances the store caches. `ClipCardArt` (`Sources/DroppyApp/Views/IslandClipboardView.swift`) seeds its `@State` from it in `init`, so returning to Clips (or scrolling back) paints the previous image immediately instead of flashing the placeholder; the `.task` still revalidates through the store and only reassigns when the `NSImage` identity differs. New `ClipCardArt.seededArt(path:)` is the pure read.
   - **Before / After measurement** (`ClipboardImageMemoryTests.testCachedThumbnailLoadsStayCheapAcrossAFullGridScroll`, 8 decodes then 400 cached loads):
     - Before: `elapsed_ms=85.97`, `per_load_us=214.9`, 8 decodes.
-    - After (three runs of the same test): `42.77 / 45.84 / 62.51 ms` → `106.9 / 114.6 / 156.3 µs` per cached load, still 8 decodes (≈ -42% at the median, and no re-decode in any run).
+    - After (three runs of the same test): `42.77 / 45.84 / 62.51 ms` → `106.9 / 114.6 / 156.3 µs` per cached load, still 8 decodes (≈ -47% at the median, and no re-decode in any run).
   - **Verification:** `ClipboardImageMemoryTests` — 4/4 passed (incl. new `testCachedThumbnailLoadsStayCheapAcrossAFullGridScroll` and `testRecreatedClipCardSeedsRememberedArtOnItsFirstFrame`); `ClipboardRowReuseTests|ClipAvailabilityTests|ClipsAuditTests|ClipsFeatureTests|ClipboardCaptureTests|ClipboardScaleBenchmarkTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 43/43 passed in 11.853s.
 
 - **R5-16: Clips card header pill keeps its kind readable at large Dynamic Type instead of truncating "Text · 2…".**
@@ -307,3 +307,4 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
 - **Command:** `swift test` (2026-12-10 04:31:38 – 04:34:00 UTC, 141.8s)
 - **Result:** `Executed 1382 tests, with 11 tests skipped and 2 failures (0 unexpected)` — the same two screen-lock AX-tree walks; every other suite, including all 14 relay-6 tests, passed.
 - **Renders:** the final default and xlarge scene sets are `build/relay6-review/final-default/` and `build/relay6-review/r6-15-xlarge/` (77 scenes each; the launcher and files-selection scenes bring the count from 75).
+- **Bundle gate:** `scripts/bundle.sh` succeeded after R5-29 — release build 124.5s, `build/Droppy Local.app` re-signed and bundled (`built build/Droppy Local.app (release)`). Not installed or launched; the installed copy and the owner's real hook settings were not touched.
