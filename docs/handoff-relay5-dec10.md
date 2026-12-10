@@ -301,3 +301,9 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
   - **What changed:** `files-selection-actions.png` (`SnapshotRenderer+ClipsFiles.swift`) renders `IslandFilesView` with `initialSelectionOrder` (a real selection, not just the preview highlight) and a fixture recipe store, so the action strip — previously never in the matrix — is reviewed at both scales. At accessibility type its "Review in Drop Recipes" label wrapped to two lines inside the one-line strip; the label is now `.lineLimit(1)` with `minimumScaleFactor(0.8)`.
   - **Before / After visual renders:** before: `build/relay6-review/r6-14-xlarge/files-selection-actions.png` (the label on two lines); after: `build/relay6-review/r6-15-xlarge/files-selection-actions.png` ("1 selected · Choose recipe · Review in Drop Recipes · Clear" on one line). The default render is unchanged.
   - **Verification:** `IslandFilesViewTests|DropRecipeFileTray*|LocalizationTests|DesignTokensTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 49 run, 1 skipped (environment-gated), 0 failures in 12.918s.
+
+## Final full debug suite (after R5-29)
+
+- **Command:** `swift test` (2026-12-10 04:31:38 – 04:34:00 UTC, 141.8s)
+- **Result:** `Executed 1382 tests, with 11 tests skipped and 2 failures (0 unexpected)` — the same two screen-lock AX-tree walks; every other suite, including all 14 relay-6 tests, passed.
+- **Renders:** the final default and xlarge scene sets are `build/relay6-review/final-default/` and `build/relay6-review/r6-15-xlarge/` (77 scenes each; the launcher and files-selection scenes bring the count from 75).
