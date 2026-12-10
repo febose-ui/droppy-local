@@ -7,7 +7,7 @@ extension ClipboardService {
     func filteredSnapshot() -> (items: [ClipboardItem], ids: [UUID]) {
         pruneExpiredForDisplay()
         let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pinnedFirst = defaults.string(forKey: "settings.clipboard.pinnedOrder") != "After favorites"
+        let pinnedFirst = defaults.string(forKey: SettingsKey.clipboardPinnedOrder) != "After favorites"
         let key = FilteredCacheKey(revision: itemsRevision, query: q, filter: selectedFilter, pinnedFirst: pinnedFirst)
         if filteredCacheKey == key {
             return (filteredCacheItems, filteredCacheIDs)

@@ -70,7 +70,7 @@ extension LiveActivityCenter {
     func isShown(on screen: NSScreen) -> Bool {
         guard current != nil else { return false }
         if previewShowsEverywhere { return true }
-        switch defaults.string(forKey: "settings.live.hudDisplay") ?? "Under pointer" {
+        switch defaults.string(forKey: SettingsKey.liveHudDisplay) ?? "Under pointer" {
         case "Main display": return screen == NSScreen.screens.first
         case "All displays": return true
         default:
@@ -81,7 +81,7 @@ extension LiveActivityCenter {
 
     /// A normal-layer window covering the whole display is a fullscreen app.
     var hiddenByFullscreen: Bool {
-        guard (defaults.string(forKey: "settings.live.fullscreen") ?? "Hide all") == "Hide all",
+        guard (defaults.string(forKey: SettingsKey.liveFullscreen) ?? "Hide all") == "Hide all",
               let screen = NSScreen.main else { return false }
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         return windows.contains { window in

@@ -51,7 +51,7 @@ struct AboutPane: View {
                         }
                     }
                     SButtonRow(title: L10n.s("Reset panel size"), help: L10n.s("Return the island to its default size."), button: L10n.s("Reset")) {
-                        UserDefaults.droppy.removeObject(forKey: "settings.shelf.size")
+                        UserDefaults.droppy.removeObject(forKey: SettingsKey.shelfSize)
                         model.show(L10n.s("Panel size reset"))
                     }
                     SButtonRow(title: L10n.s("Hard reset"), help: L10n.s("Put the preferences in this window back to their defaults. Accent, surface and menu icon are kept."), button: L10n.s("Reset…")) { confirmReset = true }

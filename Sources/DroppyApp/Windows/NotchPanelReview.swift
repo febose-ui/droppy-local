@@ -21,7 +21,7 @@ enum IslandReview {
         }
         func previewSize(_ value: String?) {
             var arguments = oldArguments
-            if let value { arguments["settings.shelf.size"] = value }
+            if let value { arguments[SettingsKey.shelfSize] = value }
             UserDefaults.droppy.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
             NotificationCenter.default.post(name: UserDefaults.didChangeNotification, object: UserDefaults.droppy)
         }

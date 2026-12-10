@@ -120,7 +120,7 @@ enum FileActions {
             return
         }
         let text = pieces.joined(separator: "\n\n")
-        if SettingsKey.bool("settings.general.autoOCR", default: false) {
+        if SettingsKey.bool(SettingsKey.autoOCR, default: false) {
             AppRuntime.clipboard.clearContents()
             AppRuntime.clipboard.setString(text, forType: .string)
             LiveActivityCenter.shared.announce(L10n.s("Text copied"), symbol: "text.viewfinder", tint: "#34D399")

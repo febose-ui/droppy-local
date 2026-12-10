@@ -252,6 +252,18 @@ enum SettingsKey {
     static let clipboardAutoFocus = "settings.clipboard.autoFocus"
     static let shelfNavigation = "settings.shelf.navigation"
     static let shelfSize = "settings.shelf.size"
+    static let clipboardSkipPasswords = "settings.clipboard.skipPasswords"
+    static let clipboardCopyFavorite = "settings.clipboard.copyFavorite"
+    static let clipboardPinnedOrder = "settings.clipboard.pinnedOrder"
+    static let clipboardAnimationSpeed = "settings.clipboard.animationSpeed"
+    static let liveHudDisplay = "settings.live.hudDisplay"
+    static let liveFullscreen = "settings.live.fullscreen"
+    static let liveDriveDuration = "settings.live.driveDuration"
+    static let liveExternal = "settings.live.external"
+    static let liveCapsLock = "settings.live.capsLock"
+    static let agentsTaskInMenuBar = "settings.agents.taskInMenuBar"
+    static let agentsCheckpoints = "settings.agents.checkpoints"
+    static let autoOCR = "settings.general.autoOCR"
 
     /// The `settings.*` key a row stores under. Rows take either the full key or
     /// the short name, so a key is never prefixed twice.

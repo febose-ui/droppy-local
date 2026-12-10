@@ -174,7 +174,7 @@ extension NotchPanel {
                   ((screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value).map { CGDisplayIsBuiltin($0) != 0 } ?? false
               })
         else { return false }
-        switch UserDefaults.droppy.string(forKey: "settings.live.external") ?? "When active" {
+        switch UserDefaults.droppy.string(forKey: SettingsKey.liveExternal) ?? "When active" {
         case "Never": return true
         case "Always": return false
         default:

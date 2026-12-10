@@ -31,7 +31,7 @@ final class TrackedFolders {
     }
 
     func applySettings() {
-        let wanted = defaults.bool(forKey: "settings.general.trackedFolders")
+        let wanted = defaults.bool(forKey: SettingsKey.trackedFolders)
             ? Set(SettingsKey.bundleIDs(SettingsKey.trackedFolderList, defaults: defaults)) : []
         for path in Array(generations.keys) where !wanted.contains(path) { cancel(path) }
         for path in wanted where generations[path] == nil { watch(path) }

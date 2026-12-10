@@ -288,6 +288,27 @@ final class SettingsWiringTests: XCTestCase {
         }
         XCTAssertTrue(rawUsages.isEmpty, "Use SettingsKey constants instead of raw @AppStorage literals: \(rawUsages)")
 
+        let sourcesDir = root.appendingPathComponent("Sources/DroppyApp")
+        let allSourcesEnum = FileManager.default.enumerator(at: sourcesDir, includingPropertiesForKeys: nil)
+        let allowedFiles: Set<String> = ["SettingsModel.swift"]
+        var rawRuntimeUsages: [String] = []
+        while let file = allSourcesEnum?.nextObject() as? URL {
+            guard file.pathExtension == "swift",
+                  !allowedFiles.contains(file.lastPathComponent),
+                  let source = try? String(contentsOf: file, encoding: .utf8) else { continue }
+            for (idx, line) in source.components(separatedBy: .newlines).enumerated()
+            where line.contains("forKey: \"settings.")
+                || line.contains("SettingsKey.bool(\"settings.")
+                || line.contains("SettingsKey.string(\"settings.")
+                || line.contains("SettingsKey.springResponse(forKey: \"settings.") {
+                rawRuntimeUsages.append("\(file.lastPathComponent):\(idx + 1)")
+            }
+        }
+        XCTAssertTrue(
+            rawRuntimeUsages.isEmpty,
+            "Use SettingsKey constants instead of raw settings.* defaults reads: \(rawRuntimeUsages)"
+        )
+
         XCTAssertEqual(CLIProxyQuotaTier.forFraction(0.50), .healthy)
         XCTAssertEqual(CLIProxyQuotaTier.forFraction(0.49), .warning)
         XCTAssertEqual(CLIProxyQuotaTier.forFraction(0.20), .warning)

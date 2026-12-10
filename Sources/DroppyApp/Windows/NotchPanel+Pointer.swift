@@ -126,7 +126,7 @@ extension NotchPanel {
         // Same condition the pill uses to put agents on the left wing
         // (`IslandCompactPill.agentsLead`): music and charging move aside for
         // working agents, so they must not switch the dead zone off.
-        if SettingsKey.bool("settings.live.agents", default: true), AgentMonitor.shared.summary != nil,
+        if SettingsKey.bool(SettingsKey.liveAgents, default: true), AgentMonitor.shared.summary != nil,
            AgentHub.shared.pending.isEmpty,
            !LiveActivityCenter.shared.isShown(on: display) {
             let geometry = NotchDetector.geometry(for: display)

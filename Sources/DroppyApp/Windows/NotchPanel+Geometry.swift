@@ -37,7 +37,7 @@ extension NotchPanel {
 
         // The compact pill always reaches past the notch so its content can sit on
         // either side of the camera housing, rather than underneath it.
-        let extra = store.compactExtraWidth(hasPhysicalNotch: geometry.hasPhysicalNotch, isPlaying: NowPlayingService.shared.isPlaying, isLive: LiveActivityCenter.shared.isShown(on: display), agentsWorking: AgentMonitor.shared.summary != nil && SettingsKey.bool("settings.live.agents", default: true), approvalPending: !AgentHub.shared.pending.isEmpty)
+        let extra = store.compactExtraWidth(hasPhysicalNotch: geometry.hasPhysicalNotch, isPlaying: NowPlayingService.shared.isPlaying, isLive: LiveActivityCenter.shared.isShown(on: display), agentsWorking: AgentMonitor.shared.summary != nil && SettingsKey.bool(SettingsKey.liveAgents, default: true), approvalPending: !AgentHub.shared.pending.isEmpty)
         geometryPhase("service-extra")
         // Once the pill has measured its wings it hugs them; the fixed
         // allowance only covers the first frame.
@@ -74,7 +74,7 @@ extension NotchPanel {
                 "launchFloorWing": String(describing: compactWingLaunchFloor),
                 "measuredWing": island.compactWing.map { String(describing: $0) } ?? "none",
                 "wing": String(describing: wing),
-                "agentsWorking": (AgentMonitor.shared.summary != nil && SettingsKey.bool("settings.live.agents", default: true)) ? "1" : "0",
+                "agentsWorking": (AgentMonitor.shared.summary != nil && SettingsKey.bool(SettingsKey.liveAgents, default: true)) ? "1" : "0",
             ])
         }
         geometryPhase("target-frame")

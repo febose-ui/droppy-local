@@ -29,7 +29,7 @@ final class AgentMenuBarItem: NSObject {
             preferencesObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
                 onMain {
                     guard let self else { return }
-                    guard self.appliedEnabled != SettingsKey.bool(Self.enabledKey, default: Self.enabledByDefault) || self.appliedShowsTask != SettingsKey.bool("settings.agents.taskInMenuBar", default: false) else { return }
+                    guard self.appliedEnabled != SettingsKey.bool(Self.enabledKey, default: Self.enabledByDefault) || self.appliedShowsTask != SettingsKey.bool(SettingsKey.agentsTaskInMenuBar, default: false) else { return }
                     self.update(self.shown)
                 }
             }
@@ -61,7 +61,7 @@ final class AgentMenuBarItem: NSObject {
         if item !== hostItem { item.button?.image = image }
         item.button?.imagePosition = .imageLeading
         let task = sessions.first(where: \.isWorking)?.task ?? ""
-        appliedShowsTask = SettingsKey.bool("settings.agents.taskInMenuBar", default: false)
+        appliedShowsTask = SettingsKey.bool(SettingsKey.agentsTaskInMenuBar, default: false)
         item.button?.title = working > 0 ? " \(working)" + (appliedShowsTask ? " · \(task.prefix(24))" : "") : ""
         item.button?.toolTip = Self.headline(sessions) + (task.isEmpty ? "" : " — " + String(task.prefix(160)))
         item.menu = menu(for: sessions)

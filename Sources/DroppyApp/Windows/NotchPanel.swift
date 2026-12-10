@@ -89,7 +89,7 @@ final class NotchPanel: NSPanel {
             hasPhysicalNotch: initialGeometry.hasPhysicalNotch,
             isPlaying: NowPlayingService.shared.isPlaying,
             isLive: LiveActivityCenter.shared.isShown(on: screen),
-            agentsWorking: AgentMonitor.shared.summary != nil && SettingsKey.bool("settings.live.agents", default: true),
+            agentsWorking: AgentMonitor.shared.summary != nil && SettingsKey.bool(SettingsKey.liveAgents, default: true),
             approvalPending: !AgentHub.shared.pending.isEmpty
         )
         let initialFrame = Self.compactFrame(

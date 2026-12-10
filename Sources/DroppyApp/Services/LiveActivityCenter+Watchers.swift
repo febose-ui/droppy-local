@@ -192,7 +192,7 @@ extension LiveActivityCenter {
     }
 
     func updateCapsTicker() {
-        let wanted = SettingsKey.bool("settings.live.capsLock", default: true)
+        let wanted = SettingsKey.bool(SettingsKey.liveCapsLock, default: true)
         if wanted, capsTicker == nil {
             capsLock = Self.capsLockIsOn()
             // Seen from the background; the last value lives with the closure so
@@ -229,7 +229,7 @@ extension LiveActivityCenter {
     func driveMounted(_ url: URL) {
         let values = try? url.resourceValues(forKeys: [.volumeIsEjectableKey, .volumeIsRemovableKey, .volumeLocalizedNameKey, .volumeIsInternalKey])
         guard values?.volumeIsEjectable == true || values?.volumeIsRemovable == true || values?.volumeIsInternal == false else { return }
-        let duration = Double((UserDefaults.droppy.string(forKey: "settings.live.driveDuration") ?? "6s").dropLast()) ?? 6
+        let duration = Double((UserDefaults.droppy.string(forKey: SettingsKey.liveDriveDuration) ?? "6s").dropLast()) ?? 6
         post("drives", symbol: "externaldrive.fill", tint: "#FFB020", title: values?.volumeLocalizedName ?? url.lastPathComponent,
              ejectVolume: url, action: .eject(url), duration: duration)
     }

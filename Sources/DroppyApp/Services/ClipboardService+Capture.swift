@@ -18,7 +18,7 @@ extension ClipboardService {
         guard !isExcluded(source) else { return }
         pruneExpired()
         var skip = Set(Self.transientTypes.map(\.rawValue))
-        if defaults.object(forKey: "settings.clipboard.skipPasswords") as? Bool ?? true {
+        if defaults.object(forKey: SettingsKey.clipboardSkipPasswords) as? Bool ?? true {
             skip.formUnion(Self.passwordTypes.map(\.rawValue))
         }
         let reader = captureReader
@@ -65,7 +65,7 @@ extension ClipboardService {
             }
             let previous = items.remove(at: existingIdx)
             var again = Self.with(newItem.fileIDs, touched(previous, date: max(previous.date, newItem.date)))
-            if defaults.bool(forKey: "settings.clipboard.copyFavorite") { again.isStarred = true }
+            if defaults.bool(forKey: SettingsKey.clipboardCopyFavorite) { again.isStarred = true }
             items.insert(again, at: 0)
             protectedID = again.id
         } else {
