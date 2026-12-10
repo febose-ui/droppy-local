@@ -462,3 +462,7 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
 - **Command:** `swift test` (2026-12-10 09:28 – 09:31 UTC, 142.2s)
 - **Result:** `Executed 1395 tests, with 11 tests skipped and 0 failures (0 unexpected)` — fully green with the measured Command Center board, the list/focus renders, and the expanded AX audits.
 - **Final bundle gate (after R5-49):** `scripts/bundle.sh` succeeded — release build 96.9s, `build/Droppy Local.app` re-signed and bundled. Not installed or launched; the installed copy and the owner's real hook settings were not touched.
+
+- **R5-50: Settings pane-switch latency measured; the banner art is cached and the release budget is guarded.**
+  - **Measurement:** new `SettingsRedrawTests.testSettingsPaneSwitchLatency` hosts the real 1050×700 Settings window and switches every route, timing the committed frame. Release (`swift test -c release`): first visits — Clipboard **93.6 ms**, Live Activities **200.2 ms**, Converter 73.2, Droplets 66.3, Usage/Store/Shelf/Account 41–54, everything else ≤39; second visits — Clipboard **66.7 ms**, Live Activities **129.9 ms** (the `CloudBanner` art is cached after the first render; the rest is the pane's rows). Debug builds are several times slower and load-sensitive (630–1171 ms Clipboard, 834–1560 ms Live Activities), so the 250 ms assertion runs only in release; debug prints the numbers.
+  - **Verification:** `SettingsRedrawTests` — 2/2 passed in release (2.3s, Clipboard redraw median 1.30 ms) and in debug (prints only).
