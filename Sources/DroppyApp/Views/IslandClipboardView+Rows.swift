@@ -62,6 +62,7 @@ extension IslandClipboardView {
 
     func clipRow(_ item: ClipboardItem) -> some View {
         let status = availability.status(for: item)
+        let needsNearby = (item.type == .files || item.type == .images) && status != .missing && !item.fileURLs.isEmpty
         let fingerprint = ClipRowFingerprint(
             item: item,
             status: status,
@@ -70,7 +71,7 @@ extension IslandClipboardView {
             showSource: showSourceOverride ?? showSource,
             sourceRevision: sourceIcons.revision,
             canLocate: clipboard.canLocateOriginal(item),
-            nearbyAvailable: nearbyCapability.isAvailable,
+            nearbyAvailable: needsNearby ? nearbyCapability.isAvailable : false,
             savesToNotes: saveToNotes != nil,
             reduceMotion: reduceMotion
         )

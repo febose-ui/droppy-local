@@ -13,7 +13,9 @@ enum ClipKind: Equatable {
         case .files: return .file
         case .code: return .code
         case .all:
-            let text = item.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let needsTrim = item.text.first?.isWhitespace == true || item.text.last?.isWhitespace == true
+                || item.text.first?.isNewline == true || item.text.last?.isNewline == true
+            let text = needsTrim ? item.text.trimmingCharacters(in: .whitespacesAndNewlines) : item.text
             if let hex = normalizedHex(text) { return .color(hex: hex) }
             if isLink(text) { return .link }
             return .text
@@ -42,6 +44,10 @@ enum ClipKind: Equatable {
 
     /// One web address and nothing else.
     static func isLink(_ text: String) -> Bool {
+        // Fast-path: valid http/https links must start with ASCII 'h' or 'H'.
+        guard let first = text.utf8.first, first == UInt8(ascii: "h") || first == UInt8(ascii: "H") else { return false }
+        guard text.range(of: "http://", options: [.caseInsensitive, .anchored]) != nil
+                || text.range(of: "https://", options: [.caseInsensitive, .anchored]) != nil else { return false }
         guard !text.contains(where: \.isWhitespace), let url = URL(string: text),
               let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }
         return url.host?.isEmpty == false

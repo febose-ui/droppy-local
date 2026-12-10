@@ -9,6 +9,26 @@ extension IslandClipboardView {
     /// ago along the top, the clip itself in the middle, one fact at the foot.
     func clipCard(_ item: ClipboardItem) -> some View {
         let status = availability.status(for: item)
+        let needsNearby = (item.type == .files || item.type == .images) && status != .missing && !item.fileURLs.isEmpty
+        let fingerprint = ClipRowFingerprint(
+            item: item,
+            status: status,
+            copied: copiedID == item.id,
+            showTitles: showTitles,
+            showTags: showTags,
+            showSource: showSourceOverride ?? showSource,
+            sourceRevision: sourceIcons.revision,
+            canLocate: clipboard.canLocateOriginal(item),
+            nearbyAvailable: needsNearby ? nearbyCapability.isAvailable : false,
+            savesToNotes: saveToNotes != nil,
+            reduceMotion: reduceMotion
+        )
+        return ClipRowRender(fingerprint: fingerprint) {
+            clipCardContent(item, status: status)
+        }
+    }
+
+    func clipCardContent(_ item: ClipboardItem, status: ClipFileAvailability) -> some View {
         let missing = status == .missing
         let copied = copiedID == item.id
         let kind = ClipKind.of(item)

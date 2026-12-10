@@ -44,7 +44,7 @@ actor ClipThumbnailStore {
         }
         if let task = inFlight[key] { return await task.value }
 
-        let task = Task.detached(priority: .utility) { await ClipArtwork.load(path: path) }
+        let task = Task.detached(priority: .utility) { ClipArtwork.loadSync(path: path) }
         inFlight[key] = task
         let art = await task.value
         inFlight.removeValue(forKey: key)

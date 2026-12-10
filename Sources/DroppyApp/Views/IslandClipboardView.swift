@@ -221,11 +221,16 @@ enum ClipArtwork {
         let pixelSize: (width: Int, height: Int)?
     }
 
+    static func loadSync(path: String) -> Art {
+        guard !path.isEmpty else { return Art(image: nil, pixelSize: nil) }
+        let loaded = ImageDownsampler.imageAndPixelSize(atPath: path, maxPixels: cardPixels)
+        return Art(image: loaded.image, pixelSize: loaded.pixelSize)
+    }
+
     static func load(path: String) async -> Art {
         guard !path.isEmpty else { return Art(image: nil, pixelSize: nil) }
         return await Task.detached(priority: .utility) {
-            Art(image: ImageDownsampler.image(atPath: path, maxPixels: cardPixels),
-                pixelSize: pixelSize(atPath: path))
+            loadSync(path: path)
         }.value
     }
 

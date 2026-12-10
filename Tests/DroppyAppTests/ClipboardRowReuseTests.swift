@@ -62,4 +62,72 @@ final class ClipboardRowReuseTests: XCTestCase {
         XCTAssertEqual(probe.count(for: inserted.id), 1, "the inserted row builds once")
         XCTAssertEqual(rebuiltExisting, [], "existing row identities and inputs are unchanged, so their bodies are not rebuilt")
     }
+
+    func testClipCardGridInsertAndClipKindThroughput() async throws {
+        let service = ClipboardService(startMonitoring: false, defaults: TestDefaults.make().defaults,
+                                       pasteboard: TestDefaults.pasteboard())
+        let base = Date()
+        service.items = (0..<500).map { index in
+            ClipboardItem(type: .all, text: "existing card clip \(index) with enough text to test preview and link detection",
+                          date: base.addingTimeInterval(Double(500 - index)))
+        }
+        let probe = ClipRowBuildProbe()
+        let size = CGSize(width: 460, height: IslandPageMetrics.totalHeight + 36)
+        let root = AnyView(
+            IslandClipboardView(clipboard: service, island: IslandState(), layoutOverride: "New clipboard")
+                .padding(18)
+                .environment(\.colorScheme, .dark)
+                .environment(\.clipRowBuildProbe, probe)
+        )
+        let hosting = NSHostingView(rootView: root)
+        hosting.frame = NSRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: NSRect(x: -30000, y: -30000, width: size.width, height: size.height),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.contentView = hosting
+        window.orderFrontRegardless()
+        windows.append(window)
+
+        hosting.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        try await Task.sleep(for: .milliseconds(30))
+        hosting.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        let initiallyBuilt = probe.counts.keys.sorted { probe.count(for: $0) < probe.count(for: $1) }
+        XCTAssertFalse(initiallyBuilt.isEmpty, "the hosted card grid must build visible cards")
+        probe.reset()
+
+        let insertStart = CFAbsoluteTimeGetCurrent()
+        var insertedIDs: [UUID] = []
+        for idx in 0..<20 {
+            let item = ClipboardItem(type: .all, text: "inserted clip \(idx)", date: base.addingTimeInterval(Double(600 + idx)))
+            insertedIDs.append(item.id)
+            service.recordCapture(item)
+            hosting.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+        }
+        let insertMs = (CFAbsoluteTimeGetCurrent() - insertStart) * 1_000
+        let rebuiltExisting = initiallyBuilt.filter { probe.count(for: $0) > 0 }
+        XCTAssertEqual(rebuiltExisting, [], "existing card identities and inputs are unchanged, so their bodies are not rebuilt")
+        for id in insertedIDs {
+            XCTAssertEqual(probe.count(for: id), 1, "each inserted card builds once")
+        }
+
+        let items5k = (0..<5_000).map { ClipboardItem(type: .all, text: "Sample text item number \($0) without any URL prefix", date: base) }
+        var linkCount = 0
+        let kindStart = CFAbsoluteTimeGetCurrent()
+        for _ in 0..<5 {
+            for item in items5k {
+                if case .link = ClipKind.of(item) { linkCount += 1 }
+            }
+        }
+        let kindMs = (CFAbsoluteTimeGetCurrent() - kindStart) * 1_000
+        XCTAssertEqual(ClipKind.of(ClipboardItem(type: .all, text: "  HTTP://example.com/path  ")), .link)
+        XCTAssertEqual(ClipKind.of(ClipboardItem(type: .all, text: "https://getdroppy.app")), .link)
+        XCTAssertEqual(ClipKind.of(ClipboardItem(type: .all, text: "not a url")), .text)
+        print(String(format: "CLIP_CARD_BENCH insert20_ms=%.2f clipkind_5x5k_ms=%.2f rebuilt_existing=%d linkCount=%d",
+                     insertMs, kindMs, rebuiltExisting.count, linkCount))
+    }
 }

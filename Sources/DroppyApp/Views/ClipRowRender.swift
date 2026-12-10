@@ -27,6 +27,7 @@ struct ClipRowFingerprint: Equatable {
     let item: ClipboardItem
     let status: ClipFileAvailability
     let copied: Bool
+    var showTitles: Bool = true
     let showTags: Bool
     let showSource: Bool
     let sourceRevision: UInt64
