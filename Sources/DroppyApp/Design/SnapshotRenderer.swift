@@ -57,6 +57,7 @@ enum SnapshotRenderer {
         renderUtilityScenes(scene: scene)
         renderLauncherScene(scene: scene)
         renderBasketScene(scene: scene)
+        renderSheetScenes(scene: scene)
         renderCalendarScenes(scene: scene)
         renderNotesScenes(scene: scene)
         renderHomeworkRevisionScene(scene: scene)

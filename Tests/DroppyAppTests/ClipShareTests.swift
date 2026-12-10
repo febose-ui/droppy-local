@@ -387,3 +387,21 @@ private final class ClipPickerProbe: NSObject, NSSharingServicePickerDelegate {
         chosen.append(service?.title ?? "none")
     }
 }
+
+extension ClipShareTests {
+    /// The share sheet and its floating panel scale with Dynamic Type: the
+    /// fixed 360×430 truncated the subtitle and showed barely one file row at
+    /// accessibility type. Both are capped at 1.5×.
+    func testShareSheetAndPanelScaleWithType() {
+        XCTAssertEqual(ShareSheet.sheetWidth(scale: 1.0), 360)
+        XCTAssertEqual(SharePanelController.contentSize(scale: 1.0).width, 396)
+        XCTAssertEqual(SharePanelController.contentSize(scale: 1.0).height, 430)
+
+        XCTAssertEqual(ShareSheet.sheetWidth(scale: 1.47), 360 * 1.47, accuracy: 0.001)
+        XCTAssertEqual(SharePanelController.contentSize(scale: 1.47).width, 360 * 1.47 + 36, accuracy: 0.001)
+        XCTAssertEqual(SharePanelController.contentSize(scale: 1.47).height, 430 * 1.47, accuracy: 0.001)
+
+        XCTAssertEqual(ShareSheet.sheetWidth(scale: 2.0), 360 * 1.5, accuracy: 0.001)
+        XCTAssertEqual(SharePanelController.contentSize(scale: 2.0).width, 360 * 1.5 + 36, accuracy: 0.001)
+    }
+}

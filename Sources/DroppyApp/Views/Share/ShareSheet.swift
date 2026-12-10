@@ -88,6 +88,13 @@ struct ShareSheet: View {
         }
     }
 
+    /// The sheet and its floating panel follow Dynamic Type: at the fixed
+    /// 360×430 the subtitle truncated and the file list showed barely one row.
+    /// Capped so the sheet never takes over the screen.
+    static func sheetWidth(scale: CGFloat = DroppyUI.typeScale) -> CGFloat {
+        360 * min(max(scale, 1), 1.5)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             header
@@ -110,7 +117,7 @@ struct ShareSheet: View {
             }
         }
         .padding(18)
-        .frame(width: 360, alignment: .leading)
+        .frame(width: Self.sheetWidth(), alignment: .leading)
         .notchSurface(corner: DroppyUI.rPanel)
         .onExitCommand { close() }
     }
