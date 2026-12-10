@@ -39,6 +39,14 @@ extension SnapshotRenderer {
             size: clipsPageSize,
             to: url.appendingPathComponent("clips-list.png")
         )
+        // The type-filter row, which wraps at accessibility type.
+        render(
+            IslandClipboardView(clipboard: clips, island: IslandState(), showFiltersOverride: true)
+                .padding(18)
+                .background(IslandBackground(finish: store.finish, cornerRadius: 24)),
+            size: clipsPageSize,
+            to: url.appendingPathComponent("clips-filters.png")
+        )
 
         // Today's Files in the real island shell, still at the compact panel
         // width. Its history is a separate fixture service: empty and populated

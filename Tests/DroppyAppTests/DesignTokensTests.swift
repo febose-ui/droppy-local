@@ -1,3 +1,5 @@
+import AppKit
+import SwiftUI
 import XCTest
 @testable import DroppyApp
 
@@ -194,5 +196,22 @@ extension DesignTokensTests {
         XCTAssertEqual(DroppyUI.windowScale(1.0), 1)
         XCTAssertEqual(DroppyUI.windowScale(1.47), 1.47, accuracy: 0.001)
         XCTAssertEqual(DroppyUI.windowScale(2.0), 1.5)
+    }
+}
+
+extension DesignTokensTests {
+    /// `FlowChips` is shared by the note editor and the Clips type filters: six
+    /// 80pt chips in a 300pt row wrap onto two rows instead of clipping.
+    func testFlowChipsWrapsPastTheAvailableWidth() {
+        let view = FlowChips(spacing: 6) {
+            ForEach(0..<6, id: \.self) { _ in
+                Color.clear.frame(width: 80, height: 24)
+            }
+        }
+        .frame(width: 300)
+        let hosting = NSHostingView(rootView: view)
+        hosting.layoutSubtreeIfNeeded()
+        XCTAssertEqual(hosting.fittingSize.height, 54, accuracy: 0.5,
+                       "two 24pt rows plus one 6pt gap")
     }
 }

@@ -112,6 +112,9 @@ struct IslandClipboardView: View {
     /// Test-only override for the Source app icon setting so tests never touch
     /// `UserDefaults.droppy`.
     var showSourceOverride: Bool?
+    /// Test/snapshot override for the type-filter row so a render can show it
+    /// without writing the owner's `settings.clipboard.showFilters`.
+    var showFiltersOverride: Bool?
     /// Injectable announcement sink (defaults to `LiveActivityCenter.shared.announce`).
     var announceFeedback: (@MainActor (String, String, String) -> Void)?
     /// Injectable single-file picker for Locate Original (defaults to `NSOpenPanel`).
@@ -155,7 +158,9 @@ struct IslandClipboardView: View {
         query.isEmpty ? .resignFocus : .clearQuery
     }
 
-    init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil, saveToNotes: ((ClipboardItem) -> Void)? = nil, availability: ClipAvailabilityStore? = nil, sourceIcons: ClipSourceIconCache? = nil, nearbyCapability: ClipNearbyCapability? = nil, layoutOverride: String? = nil, showSourceOverride: Bool? = nil, announceFeedback: (@MainActor (String, String, String) -> Void)? = nil, pickOriginal: (@MainActor (ClipboardItem) -> URL?)? = nil) {
+    var showFiltersEnabled: Bool { showFiltersOverride ?? showFilters }
+
+    init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil, saveToNotes: ((ClipboardItem) -> Void)? = nil, availability: ClipAvailabilityStore? = nil, sourceIcons: ClipSourceIconCache? = nil, nearbyCapability: ClipNearbyCapability? = nil, layoutOverride: String? = nil, showSourceOverride: Bool? = nil, showFiltersOverride: Bool? = nil, announceFeedback: (@MainActor (String, String, String) -> Void)? = nil, pickOriginal: (@MainActor (ClipboardItem) -> URL?)? = nil) {
         _clipboard = ObservedObject(wrappedValue: clipboard)
         _availability = StateObject(wrappedValue: availability ?? ClipAvailabilityStore(
             probe: clipboard.fileProbe,
@@ -168,6 +173,7 @@ struct IslandClipboardView: View {
         self.saveToNotes = saveToNotes
         self.layoutOverride = layoutOverride
         self.showSourceOverride = showSourceOverride
+        self.showFiltersOverride = showFiltersOverride
         self.announceFeedback = announceFeedback
         self.pickOriginal = pickOriginal
     }

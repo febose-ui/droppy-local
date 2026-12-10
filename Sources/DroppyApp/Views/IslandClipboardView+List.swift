@@ -9,7 +9,7 @@ extension IslandClipboardView {
         let filtered = clipboard.filteredItems
         return VStack(spacing: 8) {
             searchField
-            if showFilters { filterPills }
+            if showFiltersEnabled { filterPills }
             if clipboard.historyUnavailable {
                 ClipboardHistoryRecoveryState(retry: clipboard.reloadHistory)
             } else if clipboard.items.isEmpty {
@@ -71,7 +71,9 @@ extension IslandClipboardView {
     }
 
     var filterPills: some View {
-        HStack(spacing: 6) {
+        // A wrapping layout, so a future filter type cannot clip the row at
+        // accessibility type. The four current types fit on one line.
+        FlowChips(spacing: 6) {
             ForEach(ClipboardItemType.allCases, id: \.self) { type in
                 let isSelected = clipboard.selectedFilter == type
                 Button {
@@ -98,8 +100,8 @@ extension IslandClipboardView {
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
-            Spacer()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     var emptyState: some View {
