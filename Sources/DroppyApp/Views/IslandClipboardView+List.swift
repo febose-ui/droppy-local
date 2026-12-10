@@ -47,6 +47,18 @@ extension IslandClipboardView {
                 .font(DroppyUI.captionFont())
                 .foregroundStyle(Color.primary)
                 .focused($searchFocused)
+                // Escape clears the search before it leaves the field; a
+                // second Escape, with the field no longer focused, reaches the
+                // island root and collapses it.
+                .onKeyPress(.escape) {
+                    switch Self.escapeAction(query: clipboard.searchQuery) {
+                    case .clearQuery:
+                        clipboard.searchQuery = ""
+                    case .resignFocus:
+                        searchFocused = false
+                    }
+                    return .handled
+                }
         }
         .padding(.horizontal, DroppyUI.Space.sm)
         .padding(.vertical, DroppyUI.Space.xs)

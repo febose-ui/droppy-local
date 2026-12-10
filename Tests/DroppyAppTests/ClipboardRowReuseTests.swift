@@ -159,3 +159,106 @@ final class ClipboardRowReuseTests: XCTestCase {
                      insertMs, kindMs, rebuiltExisting.count, linkCount))
     }
 }
+
+extension ClipboardRowReuseTests {
+    /// Escape in the Clips search should clear a live query before it leaves
+    /// the field; the next Escape then reaches the island root and closes it.
+    func testEscapeInTheClipSearchClearsTheQueryFirst() async throws {
+        XCTAssertEqual(IslandClipboardView.escapeAction(query: "alpha"), .clearQuery)
+        XCTAssertEqual(IslandClipboardView.escapeAction(query: ""), .resignFocus)
+
+        let service = ClipboardService(startMonitoring: false, defaults: TestDefaults.make().defaults,
+                                       pasteboard: TestDefaults.pasteboard())
+        service.items = [ClipboardItem(type: .all, text: "alpha clip")]
+        service.searchQuery = "alpha"
+
+        let size = CGSize(width: 460, height: IslandPageMetrics.totalHeight + 36)
+        let hosting = NSHostingView(rootView: IslandClipboardView(clipboard: service, island: IslandState())
+            .padding(18)
+            .environment(\.colorScheme, .dark))
+        hosting.frame = NSRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: NSRect(x: -30000, y: -30000, width: size.width, height: size.height),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        window.orderFrontRegardless()
+        windows.append(window)
+        hosting.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(120))
+
+        guard let field = Self.firstTextField(in: hosting) else {
+            return XCTFail("the Clips search must be a real NSTextField")
+        }
+        window.makeFirstResponder(field)
+        try await Task.sleep(for: .milliseconds(60))
+        Self.sendEscape(to: window)
+        try await Task.sleep(for: .milliseconds(120))
+
+        XCTAssertEqual(service.searchQuery, "", "Escape clears the live search instead of closing the island")
+        window.orderOut(nil)
+    }
+
+    private static func firstTextField(in view: NSView) -> NSTextField? {
+        if let field = view as? NSTextField { return field }
+        for subview in view.subviews {
+            if let field = firstTextField(in: subview) { return field }
+        }
+        return nil
+    }
+
+    private static func sendEscape(to window: NSWindow) {
+        guard let event = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil,
+            characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}",
+            isARepeat: false, keyCode: 53
+        ) else { return }
+        window.sendEvent(event)
+    }
+}
+
+extension ClipboardRowReuseTests {
+    /// ⌘F on the Clips page focuses the search field, so keyboard-only use
+    /// doesn't have to click it.
+    func testCommandFFocusesTheClipSearchField() async throws {
+        let service = ClipboardService(startMonitoring: false, defaults: TestDefaults.make().defaults,
+                                       pasteboard: TestDefaults.pasteboard())
+        service.items = [ClipboardItem(type: .all, text: "alpha clip")]
+        let size = CGSize(width: 460, height: IslandPageMetrics.totalHeight + 36)
+        let hosting = NSHostingView(rootView: IslandClipboardView(clipboard: service, island: IslandState())
+            .padding(18)
+            .environment(\.colorScheme, .dark))
+        hosting.frame = NSRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: NSRect(x: -30000, y: -30000, width: size.width, height: size.height),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        window.orderFrontRegardless()
+        windows.append(window)
+        hosting.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(120))
+
+        guard let field = Self.firstTextField(in: hosting) else {
+            return XCTFail("the Clips search must be a real NSTextField")
+        }
+        window.makeFirstResponder(hosting)
+        try await Task.sleep(for: .milliseconds(40))
+
+        guard let event = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [.command],
+            timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil,
+            characters: "f", charactersIgnoringModifiers: "f",
+            isARepeat: false, keyCode: 3
+        ) else { return XCTFail("could not build ⌘F") }
+        XCTAssertTrue(window.performKeyEquivalent(with: event), "the Clips page answers ⌘F")
+        try await Task.sleep(for: .milliseconds(120))
+
+        XCTAssertTrue(window.firstResponder is NSTextView,
+                      "⌘F makes the search field's editor the first responder")
+        XCTAssertTrue((window.firstResponder as? NSTextView)?.delegate === field,
+                      "the focused editor belongs to the Clips search field")
+        window.orderOut(nil)
+    }
+}

@@ -143,6 +143,18 @@ struct IslandClipboardView: View {
     static let tint = DroppyUI.Palette.clipCyan
     static let inverseInk = Color(nsColor: .windowBackgroundColor)
 
+    /// What Escape in the Clips search field should do: clear a live search
+    /// first, then (on the next press) give up focus so the island root can
+    /// treat the following Escape as "close".
+    enum ClipSearchEscape: Equatable {
+        case clearQuery
+        case resignFocus
+    }
+
+    static func escapeAction(query: String) -> ClipSearchEscape {
+        query.isEmpty ? .resignFocus : .clearQuery
+    }
+
     init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil, saveToNotes: ((ClipboardItem) -> Void)? = nil, availability: ClipAvailabilityStore? = nil, sourceIcons: ClipSourceIconCache? = nil, nearbyCapability: ClipNearbyCapability? = nil, layoutOverride: String? = nil, showSourceOverride: Bool? = nil, announceFeedback: (@MainActor (String, String, String) -> Void)? = nil, pickOriginal: (@MainActor (ClipboardItem) -> URL?)? = nil) {
         _clipboard = ObservedObject(wrappedValue: clipboard)
         _availability = StateObject(wrappedValue: availability ?? ClipAvailabilityStore(
@@ -161,8 +173,7 @@ struct IslandClipboardView: View {
     }
 
     var body: some View {
-        IslandPageTemplate(
-            icon: "doc.on.clipboard.fill",
+        IslandPageTemplate(            icon: "doc.on.clipboard.fill",
             iconTint: Self.tint,
             title: L10n.s("Clips"),
             subtitle: clipboard.isPaused
@@ -179,6 +190,20 @@ struct IslandClipboardView: View {
             }
         )
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted, perform: acceptDrop)
+        .background {
+            // ⌘F focuses the search field while Clips shows, like the Notes
+            // page's ⌘F. The key equivalent reaches an island that is already
+            // key (search autofocus, a click, or the hotkey).
+            Button("") {
+                island.makeKey()
+                searchFocused = true
+            }
+            .keyboardShortcut("f", modifiers: .command)
+            .frame(width: 0, height: 0)
+            .opacity(0.001)
+            .accessibilityHidden(true)
+            .focusable(false)
+        }
         .overlay {
             if isDropTargeted { dropHint }
         }
