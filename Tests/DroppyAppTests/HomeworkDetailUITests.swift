@@ -295,3 +295,53 @@ final class HomeworkDetailUITests: XCTestCase {
         return litSamples > 100
     }
 }
+
+extension HomeworkDetailUITests {
+    /// A term's worth of assignments must not make the Homework page's first
+    /// layout expensive; the list is the one island list built from a plain
+    /// VStack inside its ScrollView.
+    func testHomeworkPageBuildsThreeHundredAssignmentsInsideAFrameBudget() async throws {
+        let now = evidenceNow
+        var items: [CalendarEntry] = []
+        for index in 0..<300 {
+            items.append(homework("bulk-\(index)", title: "Assignment \(index) for the geography fieldwork",
+                                  due: due(now, days: index % 9 + 1, hour: 17), subject: "Geography"))
+        }
+        let (_, defaults) = TestDefaults.make("HomeworkBulk-\(UUID().uuidString)")
+        let store = DroppyStore(defaults: defaults)
+        let calendar = CalendarService()
+        calendar.seedForPreview(items)
+        let revision = RevisionService(source: RevisionSource(storagePaths: []))
+        revision.seedForPreview([])
+        let view = IslandHomeworkView(store: store, calendar: calendar, island: IslandState(),
+                                      revision: revision, fixedNow: now)
+            .padding(14)
+        let size = CGSize(width: 460, height: IslandPageMetrics.totalHeight + 28)
+        let start = Date()
+        let (window, hosting) = hostOffscreen(view, size: size)
+        hosting.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        let elapsed = Date().timeIntervalSince(start) * 1000
+        print(String(format: "HOMEWORK_BULK_LAYOUT_MS count=%d elapsed_ms=%.2f", items.count, elapsed))
+        XCTAssertLessThan(elapsed, 400, "300 assignments must lay out inside a few frames")
+
+        // The same page with no assignments isolates the page's own cost from
+        // the per-row cost.
+        calendar.seedForPreview([])
+        let emptyStart = Date()
+        let (emptyWindow, emptyHosting) = hostOffscreen(view, size: size)
+        emptyHosting.layoutSubtreeIfNeeded()
+        emptyWindow.displayIfNeeded()
+        let emptyElapsed = Date().timeIntervalSince(emptyStart) * 1000
+        print(String(format: "HOMEWORK_EMPTY_LAYOUT_MS elapsed_ms=%.2f", emptyElapsed))
+
+        // A realistic term's worth, for the per-row marginal cost.
+        calendar.seedForPreview(Array(items.prefix(50)))
+        let fiftyStart = Date()
+        let (fiftyWindow, fiftyHosting) = hostOffscreen(view, size: size)
+        fiftyHosting.layoutSubtreeIfNeeded()
+        fiftyWindow.displayIfNeeded()
+        let fiftyElapsed = Date().timeIntervalSince(fiftyStart) * 1000
+        print(String(format: "HOMEWORK_FIFTY_LAYOUT_MS elapsed_ms=%.2f", fiftyElapsed))
+    }
+}

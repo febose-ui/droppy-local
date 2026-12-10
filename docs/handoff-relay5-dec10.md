@@ -339,3 +339,10 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
     - `share-sheet.png` (before: `build/relay6-review/r6-34-xlarge/share-sheet.png`, 360×420 with the truncated subtitle and a sliced second row; after: `build/relay6-review/r6-35-xlarge/share-sheet.png`, 565×632 with the full subtitle and all three rows). Default (`build/relay6-review/r6-35-default/share-sheet.png`) is unchanged.
     - `transform-sheet.png` at xlarge (`build/relay6-review/r6-35-xlarge/transform-sheet.png`): header, grid sections and the two-line footer note render cleanly; the grid scrolls.
   - **Verification:** `ClipShareTests|Relay5AccessibilityAndKeyboardTests.testModalsAndSheetsSupportEscapeCancelDismissal|LocalizationTests|DesignTokensTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 38 run, 1 skipped (live-picker gate), 0 failures in 17.8s, including new `testShareSheetAndPanelScaleWithType`.
+
+- **R5-34: The Homework list is lazy; a term's worth of assignments no longer builds every row on first layout.**
+  - **What changed:** `IslandHomeworkView+Rows.swift` drew its sections and rows in a plain `VStack` inside the `ScrollView`, so the first layout built all 300 rows. It is now a `LazyVStack`; the section headers, task rows and the Done rows are direct lazy children, and the existing `.listMotion` transitions are unchanged.
+  - **Before / After measurement** (new `HomeworkDetailUITests.testHomeworkPageBuildsThreeHundredAssignmentsInsideAFrameBudget`, hosted offscreen at 460×page height):
+    - 300 assignments: **906.11 ms → 268.93 ms** first layout (3.4× faster; 280/269 across runs).
+    - Baseline in the same test: empty page 12.4 ms; 50 assignments 30.8 ms — a realistic term now builds in one or two frames.
+  - **Verification:** `Homework*|IslandTodaySurfaceTests|Pass22HomeworkFreshnessTests|LocalizationTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests|DesignTokensTests` — 78/78 passed in 16.6s.
