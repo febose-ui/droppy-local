@@ -456,3 +456,9 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
   - **Before / After visual renders:**
     - `menu-system-list.png` at default (before: `build/relay6-review/r6-50-default/menu-system-list.png`, Brightness sliced after "100%"; after: `build/relay6-review/r6-52-default/menu-system-list.png`, the full Brightness card and its note). xlarge list (`build/relay6-review/r6-52-xlarge/menu-system-list.png`) shows all three rows; the grid pages (`menu-system.png`, `menu-tools.png`) keep their full tiles at both scales. `menu.png` Playback is unchanged.
   - **Verification:** `CommandCenterTests` — 32/32 passed, with the corrected spacing-aware viewport values (single row 74, two grid rows 154, three list rows 240, System grid 210).
+
+## Final full debug suite (after R5-49)
+
+- **Command:** `swift test` (2026-12-10 09:28 – 09:31 UTC, 142.2s)
+- **Result:** `Executed 1395 tests, with 11 tests skipped and 0 failures (0 unexpected)` — fully green with the measured Command Center board, the list/focus renders, and the expanded AX audits.
+- **Final bundle gate (after R5-49):** `scripts/bundle.sh` succeeded — release build 96.9s, `build/Droppy Local.app` re-signed and bundled. Not installed or launched; the installed copy and the owner's real hook settings were not touched.
