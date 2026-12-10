@@ -112,6 +112,7 @@ struct ShareSheet: View {
         .padding(18)
         .frame(width: 360, alignment: .leading)
         .notchSurface(corner: DroppyUI.rPanel)
+        .onExitCommand { close() }
     }
 
     private var header: some View {
@@ -131,6 +132,7 @@ struct ShareSheet: View {
                     .foregroundStyle(DroppyUI.textSecondary)
             }
             .buttonStyle(DroppyPressStyle())
+            .keyboardShortcut(.cancelAction)
             .accessibilityLabel(L10n.s("Close"))
         }
     }

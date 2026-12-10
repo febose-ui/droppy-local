@@ -24,6 +24,7 @@ struct DropletDetailSheet: View {
                         .background(SettingsMetrics.chip, in: Circle())
                 }
                 .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
                 .accessibilityLabel(L10n.s("Close"))
             }
 

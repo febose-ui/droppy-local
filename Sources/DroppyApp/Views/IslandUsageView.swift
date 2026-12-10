@@ -339,6 +339,8 @@ struct IslandUsageView: View {
                             )
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(option.localizedTitle)
+                    .accessibilityAddTraits(window == option ? .isSelected : [])
                 }
             }
         }

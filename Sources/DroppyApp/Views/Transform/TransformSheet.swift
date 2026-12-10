@@ -41,6 +41,15 @@ struct TransformSheet: View {
         .padding(16)
         .frame(width: 480, height: 560)
         .background(DroppyUI.window)
+        .onExitCommand {
+            if !run.phase.isIdle {
+                run.reset()
+            } else if selection != nil {
+                selection = nil
+            } else {
+                onClose?()
+            }
+        }
     }
 
     private var header: some View {
@@ -58,7 +67,9 @@ struct TransformSheet: View {
             if !run.phase.isIdle {
                 Button(L10n.s("Back")) { run.reset() }.buttonStyle(DroppyPressStyle())
             }
-            Button(L10n.s("Close")) { onClose?() }.buttonStyle(DroppyPressStyle())
+            Button(L10n.s("Close")) { onClose?() }
+                .buttonStyle(DroppyPressStyle())
+                .keyboardShortcut(.cancelAction)
         }
     }
 

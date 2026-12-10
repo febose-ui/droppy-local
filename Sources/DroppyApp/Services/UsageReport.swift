@@ -9,6 +9,15 @@ enum UsageWindow: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
+    var localizedTitle: String {
+        switch self {
+        case .today: L10n.s("Today")
+        case .sevenDays: L10n.s("7 days")
+        case .thirtyDays: L10n.s("30 days")
+        case .all: L10n.s("All time")
+        }
+    }
+
     func cutoff(relativeTo now: Date, calendar: Calendar = .current) -> Date? {
         switch self {
         case .today: calendar.startOfDay(for: now)

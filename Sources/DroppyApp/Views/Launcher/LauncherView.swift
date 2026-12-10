@@ -5,8 +5,14 @@ import SwiftUI
 /// reachable without the pointer; every row has a real activation behind it.
 struct LauncherView: View {
     @ObservedObject var center: LauncherCenter
+    var onClose: (() -> Void)? = nil
     @ObservedObject private var l10n = L10n.shared
     @FocusState private var isSearching: Bool
+
+    private func dismiss() {
+        onClose?()
+        center.close()
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -42,7 +48,7 @@ struct LauncherView: View {
                 .strokeBorder(DroppyUI.stroke, lineWidth: 1)
         }
         .onAppear { isSearching = true }
-        .onExitCommand { center.close() }
+        .onExitCommand { dismiss() }
     }
 
     private var header: some View {
@@ -50,25 +56,32 @@ struct LauncherView: View {
             Image(systemName: "magnifyingglass")
                 .font(DroppyUI.font(16, .medium))
                 .foregroundStyle(DroppyUI.textSecondary)
-            TextField(L10n.s("Search Pulse — apps, files, settings, clips…"), text: Binding(
+            let placeholder = L10n.s("Search Pulse — apps, files, settings, clips…")
+            TextField(placeholder, text: Binding(
                 get: { center.query },
                 set: { center.setQuery($0) }
             ))
             .textFieldStyle(.plain)
             .font(DroppyUI.titleFont())
             .foregroundStyle(DroppyUI.text)
+            .accessibilityLabel(placeholder)
             .focused($isSearching)
             .onSubmit { submit() }
             .onKeyPress(.upArrow) { center.moveSelection(-1); return .handled }
             .onKeyPress(.downArrow) { center.moveSelection(1); return .handled }
             .onKeyPress(.return) { submit(); return .handled }
-            .onKeyPress(.escape) { center.close(); return .handled }
-            Text(L10n.s("esc"))
-                .font(DroppyUI.captionFont(.semibold))
-                .foregroundStyle(DroppyUI.textTertiary)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 3)
-                .background(DroppyUI.card, in: Capsule(style: .continuous))
+            .onKeyPress(.escape) { dismiss(); return .handled }
+            Button { dismiss() } label: {
+                Text(L10n.s("esc"))
+                    .font(DroppyUI.captionFont(.semibold))
+                    .foregroundStyle(DroppyUI.textTertiary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(DroppyUI.card, in: Capsule(style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.cancelAction)
+            .accessibilityLabel(L10n.s("Close"))
         }
         .padding(.horizontal, 18)
         .frame(height: 58)

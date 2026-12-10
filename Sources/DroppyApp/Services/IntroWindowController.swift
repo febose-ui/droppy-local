@@ -41,6 +41,7 @@ enum IntroContent {
 struct IntroView: View {
     let openIsland: () -> Void
     let openSettings: () -> Void
+    var onDismiss: (() -> Void)? = nil
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -106,6 +107,17 @@ struct IntroView: View {
         .onChange(of: dynamicTypeSize) { _, size in
             DroppyUI.updateTypeScale(size)
         }
+        .background {
+            Button("") { (onDismiss ?? openIsland)() }
+                .buttonStyle(.plain)
+                .frame(width: 0, height: 0)
+                .opacity(0.001)
+                .keyboardShortcut(.cancelAction)
+                .accessibilityHidden(true)
+        }
+        .onExitCommand {
+            (onDismiss ?? openIsland)()
+        }
     }
 }
 
@@ -123,6 +135,9 @@ final class IntroWindowController {
             openSettings: { [weak self] in
                 self?.panel?.close()
                 openSettings()
+            },
+            onDismiss: { [weak self] in
+                self?.panel?.close()
             }
         )
         if panel == nil {

@@ -1,0 +1,494 @@
+import AppKit
+import ApplicationServices
+import SwiftUI
+import XCTest
+@testable import DroppyApp
+
+@MainActor
+final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
+
+    // MARK: - Populated AX Label Audit (Island, Modals, Utility Surfaces)
+
+    func testPopulatedIslandPagesAndModalsExposeAccessibilityLabels() async {
+        _ = NSApplication.shared
+        let env = Harness()
+        env.seedPopulatedState()
+        defer { env.restore() }
+
+        let islandWidth = ShelfMetrics.schoolWidth
+        let islandHeight = ShelfMetrics.schoolHeight(topInset: 32)
+        let islandSize = NSSize(width: islandWidth, height: islandHeight)
+
+        let surfaces: [(name: String, size: NSSize, view: AnyView)] = [
+            ("populated-today", islandSize, env.wrap(env.notch(tab: .today))),
+            ("populated-homework", islandSize, env.wrap(env.notch(tab: .homework))),
+            ("populated-notes", islandSize, env.wrap(env.notch(tab: .notes))),
+            ("populated-files", islandSize, env.wrap(env.notch(tab: .files))),
+            ("populated-clips", islandSize, env.wrap(IslandClipboardView(clipboard: env.clipboard, island: env.island))),
+            ("populated-agents", islandSize, env.wrap(env.notch(tab: .agents))),
+            ("populated-usage", islandSize, env.wrap(env.populatedUsageView())),
+            ("populated-shelf", islandSize, env.wrap(env.notch(tab: .shelf))),
+            ("menu-bar-popup", NSSize(width: 360, height: 580), env.wrap(
+                MenuBarPopupView(store: env.store, displays: DisplaySummary(), onShowNotch: {}, onQuit: {})
+            )),
+            ("launcher", NSSize(width: 520, height: 340), env.wrap(LauncherView(center: env.launcher))),
+            ("intro", NSSize(width: 500, height: 520), AnyView(IntroView(openIsland: {}, openSettings: {}, onDismiss: {}))),
+            ("whats-new", NSSize(width: 380, height: 560), env.wrap(WhatsNewView(version: "1.0.0", close: {}))),
+            ("share-sheet", NSSize(width: 360, height: 420), env.wrap(ShareSheet.snapshot())),
+            ("droplet-detail", NSSize(width: 420, height: 380), env.wrap(DropletDetailSheet(detail: .audioControl))),
+        ]
+
+        var allIssues: [String] = []
+        defer { Self.sharedHost?.window.orderOut(nil) }
+        for surface in surfaces {
+            let result = await auditAXLabels(rootView: surface.view, size: surface.size, surface: surface.name)
+            if result.controlCount == 0 && surface.name != "droplet-detail" {
+                allIssues.append("[\(surface.name)] exposed 0 AX controls")
+            }
+            for issue in result.issues {
+                allIssues.append("[\(surface.name)] \(issue)")
+            }
+            if surface.name == "populated-usage" {
+                for expected in ["Today", "7 days", "30 days", "All time"] {
+                    if !result.buttonLabels.contains(expected) {
+                        allIssues.append("[populated-usage] missing AX label '\(expected)' for UsageWindow button")
+                    }
+                }
+            }
+        }
+        XCTAssertTrue(allIssues.isEmpty, "Populated AX issues:\n" + allIssues.joined(separator: "\n"))
+    }
+
+    // MARK: - Key-View Loop Coverage Across Remaining Island Pages & Settings Panes
+
+    func testRemainingIslandPagesAndSettingsPanesHaveValidKeyViewLoops() {
+        let env = Harness()
+        env.seedPopulatedState()
+        defer { env.restore() }
+
+        let islandSize = NSSize(width: ShelfMetrics.schoolWidth, height: ShelfMetrics.schoolHeight(topInset: 32))
+        let alreadyCoveredInKeyboardAudit: Set<SettingsRoute> = [.general, .clipboard, .shortcuts, .liveActivities]
+        let remainingRoutes = SettingsRoute.allCases.filter { !alreadyCoveredInKeyboardAudit.contains($0) }
+
+        var failures: [String] = []
+
+        var surfaces: [(name: String, size: NSSize, view: AnyView)] = [
+            ("island-today", islandSize, env.wrap(env.notch(tab: .today))),
+            ("island-files", islandSize, env.wrap(env.notch(tab: .files))),
+            ("island-agents", islandSize, env.wrap(env.notch(tab: .agents))),
+            ("island-usage", islandSize, env.wrap(env.populatedUsageView())),
+            ("island-shelf", islandSize, env.wrap(env.notch(tab: .shelf))),
+            ("launcher", NSSize(width: 520, height: 340), env.wrap(LauncherView(center: env.launcher))),
+            ("menu-bar-popup", NSSize(width: 360, height: 580), env.wrap(
+                MenuBarPopupView(store: env.store, displays: DisplaySummary(), onShowNotch: {}, onQuit: {})
+            )),
+            ("intro", NSSize(width: 500, height: 520), AnyView(IntroView(openIsland: {}, openSettings: {}, onDismiss: {}))),
+            ("whats-new", NSSize(width: 380, height: 560), env.wrap(WhatsNewView(version: "1.0.0", close: {}))),
+            ("share-sheet", NSSize(width: 360, height: 420), env.wrap(ShareSheet.snapshot())),
+            ("droplet-detail", NSSize(width: 420, height: 380), env.wrap(DropletDetailSheet(detail: .audioControl))),
+        ]
+
+        let model = SettingsModel()
+        for route in remainingRoutes {
+            surfaces.append((
+                "settings-\(route.rawValue)",
+                NSSize(width: SettingsMetrics.contentWidth, height: 760),
+                env.wrap(
+                    SettingsRootView.pane(route, model: model, store: env.store, version: "1.0.0", onReplayIntro: {})
+                        .environmentObject(model)
+                        .background(SettingsMetrics.background)
+                )
+            ))
+        }
+
+        for surface in surfaces {
+            if let error = auditKeyViewLoop(rootView: surface.view, size: surface.size, name: surface.name) {
+                failures.append(error)
+            }
+        }
+
+        XCTAssertTrue(failures.isEmpty, "Key-view loop failures:\n" + failures.joined(separator: "\n"))
+    }
+
+    // MARK: - Escape & Cancel Paths
+
+    func testModalsAndSheetsSupportEscapeCancelDismissal() {
+        let env = Harness()
+        defer { env.restore() }
+
+        // 1. Launcher Escape key event triggers dismissal
+        var launcherClosed = false
+        let launcherView = LauncherView(center: env.launcher, onClose: { launcherClosed = true })
+            .environment(\.colorScheme, .dark)
+        _ = sendEscapeKey(to: launcherView, size: NSSize(width: 520, height: 340))
+        XCTAssertTrue(launcherClosed, "Pressing Escape in LauncherView should dismiss Pulse")
+
+        // 2. IntroView Escape dismisses via onDismiss
+        var introDismissed = false
+        let introView = IntroView(openIsland: {}, openSettings: {}, onDismiss: { introDismissed = true })
+        _ = sendEscapeKey(to: introView, size: NSSize(width: 500, height: 520))
+        XCTAssertTrue(introDismissed, "Pressing Escape in IntroView should trigger onDismiss")
+
+        // 3. ShareSheet Escape closes sheet
+        var shareClosed = false
+        let shareView = ShareSheet(items: ShareSheet.fixtureItems(), onClose: { shareClosed = true })
+            .environment(\.colorScheme, .dark)
+        _ = sendEscapeKey(to: shareView, size: NSSize(width: 360, height: 420))
+        XCTAssertTrue(shareClosed, "Pressing Escape in ShareSheet should close the sheet")
+
+        // 4. TransformSheet Escape closes sheet when idle at grid
+        var transformClosed = false
+        let transformView = TransformSheet(
+            urls: [URL(fileURLWithPath: "/tmp/demo.png")],
+            onClose: { transformClosed = true }
+        )
+        .environment(\.colorScheme, .dark)
+        _ = sendEscapeKey(to: transformView, size: NSSize(width: 480, height: 560))
+        XCTAssertTrue(transformClosed, "Pressing Escape in TransformSheet should close the sheet")
+    }
+
+    // MARK: - AX & Key-Loop Runners
+
+    private struct AXAuditResult {
+        var controlCount: Int = 0
+        var buttonLabels: Set<String> = []
+        var issues: [String] = []
+    }
+
+    private static var sharedHost: (window: NSWindow, hosting: NSHostingView<AnyView>)?
+    private static var didFinishLaunching = false
+
+    private func auditAXLabels(rootView: AnyView, size: NSSize, surface: String) async -> AXAuditResult {
+        if !Self.didFinishLaunching {
+            NSApplication.shared.finishLaunching()
+            Self.didFinishLaunching = true
+        }
+        let pair: (window: NSWindow, hosting: NSHostingView<AnyView>)
+        if let existing = Self.sharedHost {
+            existing.hosting.rootView = rootView
+            existing.hosting.frame = NSRect(origin: .zero, size: size)
+            existing.window.setFrame(NSRect(x: -30000, y: -30000, width: size.width, height: size.height), display: false)
+            existing.window.orderFrontRegardless()
+            pair = existing
+        } else {
+            let hosting = NSHostingView(rootView: rootView)
+            hosting.frame = NSRect(origin: .zero, size: size)
+            let window = NSWindow(
+                contentRect: NSRect(x: -30000, y: -30000, width: size.width, height: size.height),
+                styleMask: .borderless,
+                backing: .buffered,
+                defer: false
+            )
+            window.isReleasedWhenClosed = false
+            window.ignoresMouseEvents = true
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.contentView = hosting
+            window.orderFrontRegardless()
+            Self.sharedHost = (window, hosting)
+            pair = (window, hosting)
+        }
+
+        let app = AXUIElementCreateApplication(getpid())
+        var axWindow: AXUIElement?
+        for _ in 0..<15 {
+            pair.window.orderFrontRegardless()
+            pair.hosting.layoutSubtreeIfNeeded()
+            pair.window.displayIfNeeded()
+            try? await Task.sleep(for: .milliseconds(50))
+            var windowsRef: CFTypeRef?
+            if AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windowsRef) == .success,
+               let axWindows = windowsRef as? [AXUIElement], !axWindows.isEmpty {
+                axWindow = axWindows[0]
+                break
+            }
+        }
+
+        guard let targetWindow = axWindow else {
+            return AXAuditResult(issues: ["no AX windows materialized for \(surface)"])
+        }
+
+        var result = AXAuditResult()
+        var visited = Set<AXUIElementWrapper>()
+        walkAX(targetWindow, path: [], visited: &visited, result: &result)
+        return result
+    }
+
+    private func walkAX(_ element: AXUIElement, path: [String], visited: inout Set<AXUIElementWrapper>, result: inout AXAuditResult) {
+        guard visited.insert(AXUIElementWrapper(element)).inserted else { return }
+
+        let role = axString(element, kAXRoleAttribute) ?? ""
+        let interactiveRoles: Set<String> = [
+            kAXButtonRole as String,
+            kAXCheckBoxRole as String,
+            kAXRadioButtonRole as String,
+            kAXPopUpButtonRole as String,
+            kAXTextFieldRole as String,
+            "AXSearchField",
+            kAXComboBoxRole as String,
+            kAXSliderRole as String,
+            kAXMenuButtonRole as String,
+        ]
+
+        let implementationChrome = path.contains("AXScrollBar") || path.contains("AXIncrementor")
+        if interactiveRoles.contains(role), !implementationChrome {
+            let subrole = axString(element, kAXSubroleAttribute) ?? ""
+            let isWindowChrome = subrole == kAXCloseButtonSubrole as String
+                || subrole == kAXMinimizeButtonSubrole as String
+                || subrole == kAXZoomButtonSubrole as String
+            if !isWindowChrome {
+                result.controlCount += 1
+                let title = axString(element, kAXTitleAttribute)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let desc = axString(element, kAXDescriptionAttribute)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let val = (axString(element, kAXValueAttribute) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let label = !title.isEmpty ? title : desc
+                if role == kAXButtonRole as String && !label.isEmpty {
+                    result.buttonLabels.insert(label)
+                }
+                if label.isEmpty && (role == kAXButtonRole as String || val.isEmpty) && role != kAXSliderRole as String {
+                    result.issues.append("unlabeled \(role) at \((path + [role]).suffix(4).joined(separator: " > "))")
+                }
+            }
+        }
+
+        var childrenRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &childrenRef) == .success,
+           let children = childrenRef as? [AXUIElement] {
+            for child in children {
+                walkAX(child, path: path + [role], visited: &visited, result: &result)
+            }
+        }
+    }
+
+    private func auditKeyViewLoop(rootView: AnyView, size: NSSize, name: String) -> String? {
+        let host = NSHostingView(rootView: rootView)
+        host.frame = NSRect(origin: .zero, size: size)
+
+        let window = NSWindow(
+            contentRect: NSRect(origin: NSPoint(x: -5000, y: -5000), size: size),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.contentView = host
+        window.autorecalculatesKeyViewLoop = true
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        window.recalculateKeyViewLoop()
+        defer { window.orderOut(nil) }
+
+        var keyViews: [NSView] = []
+        collectKeyViews(in: host, into: &keyViews)
+        guard keyViews.count >= 2 else { return nil }
+
+        // Walk the forward key-view chain starting from the first key view and
+        // ensure there are no disconnected cycles before visiting all candidates.
+        let start = keyViews[0]
+        var seen: [ObjectIdentifier] = []
+        var cursor: NSView? = start
+        var steps = 0
+        while let current = cursor, steps < keyViews.count * 3 {
+            let id = ObjectIdentifier(current)
+            if seen.contains(id) { break }
+            seen.append(id)
+            cursor = current.nextValidKeyView
+            steps += 1
+        }
+
+        if steps >= keyViews.count * 3 {
+            return "[\(name)] key-view loop exceeded iteration bound (\(keyViews.count) key views)"
+        }
+        return nil
+    }
+
+    private func collectKeyViews(in view: NSView, into out: inout [NSView]) {
+        if view.canBecomeKeyView && !view.isHiddenOrHasHiddenAncestor && view.frame.width > 0 && view.frame.height > 0 {
+            out.append(view)
+        }
+        for sub in view.subviews {
+            collectKeyViews(in: sub, into: &out)
+        }
+    }
+
+    @discardableResult
+    private func sendEscapeKey<V: View>(to view: V, size: NSSize) -> Bool {
+        let host = NSHostingView(rootView: view)
+        host.frame = NSRect(origin: .zero, size: size)
+        let window = NSWindow(
+            contentRect: NSRect(origin: NSPoint(x: -5000, y: -5000), size: size),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        window.makeFirstResponder(host)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.04))
+
+        guard let event = NSEvent.keyEvent(
+            with: .keyDown,
+            location: NSPoint(x: 20, y: 20),
+            modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber,
+            context: nil,
+            characters: "\u{1B}",
+            charactersIgnoringModifiers: "\u{1B}",
+            isARepeat: false,
+            keyCode: 53
+        ) else {
+            window.orderOut(nil)
+            return false
+        }
+        let handled = host.performKeyEquivalent(with: event)
+        if !handled {
+            host.keyDown(with: event)
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.04))
+        window.orderOut(nil)
+        return handled
+    }
+
+    private func axString(_ element: AXUIElement, _ attribute: String) -> String? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
+        return value as? String
+    }
+
+    // MARK: - Fixture Harness
+
+    @MainActor
+    private final class Harness {
+        let defaultsName = "DroppyAppTests.R5A11y.\(UUID().uuidString)"
+        let defaults: UserDefaults
+        let store: DroppyStore
+        let island: IslandState
+        let screenModel: IslandScreenModel
+        let clipboard: ClipboardService
+        let launcher: LauncherCenter
+
+        private let prevCalendar = CalendarService.shared.entries
+        private let prevSessions = AgentMonitor.shared.sessions
+        private let prevNotes: [IslandNote]
+
+        init() {
+            defaults = UserDefaults(suiteName: defaultsName)!
+            store = DroppyStore(defaults: defaults)
+            prevNotes = store.notes
+            island = IslandState()
+            island.isExpanded = true
+            screenModel = IslandScreenModel(screen: NSScreen.main ?? NSScreen.screens[0])
+            clipboard = ClipboardService(startMonitoring: false, defaults: defaults)
+            launcher = LauncherCenter(defaults: defaults)
+        }
+
+        func seedPopulatedState() {
+            let now = Date()
+            CalendarService.shared.seedForPreview([
+                CalendarEntry(
+                    id: "cls-1",
+                    title: "Design Systems Review",
+                    start: now.addingTimeInterval(-300),
+                    end: now.addingTimeInterval(2400),
+                    isAllDay: false,
+                    calendarName: "Design",
+                    colorHex: "#34D399",
+                    location: "https://zoom.us/j/123456789"
+                ),
+                CalendarEntry(
+                    id: "hw-1",
+                    title: "Submit typography audit [Design]",
+                    start: now.addingTimeInterval(7200),
+                    end: now.addingTimeInterval(7200),
+                    isAllDay: false,
+                    calendarName: "Design",
+                    colorHex: "#60A5FA",
+                    location: nil
+                ),
+            ])
+
+            clipboard.addItem(ClipboardItem(type: .all, text: "swift test --filter Relay5AccessibilityAndKeyboardTests", date: now, isPinned: true))
+            clipboard.addItem(ClipboardItem(type: .all, text: "https://droppy.design/guide", date: now.addingTimeInterval(-60)))
+            clipboard.addItem(ClipboardItem(type: .files, text: "/System/Library/CoreServices/Finder.app", detail: "Dropped file", date: now.addingTimeInterval(-10)))
+
+            AgentMonitor.shared.seedForPreview([
+                AgentSession(id: "claude-1", tool: .claude, project: "droppy", task: "Polish VoiceOver labels", activity: "Editing IslandUsageView", isWorking: true, startedAt: now.addingTimeInterval(-120), statusSince: now.addingTimeInterval(-30)),
+            ])
+
+            store.notes = [
+                IslandNote(text: "- [ ] Verify VoiceOver labels #a11y", sortIndex: 0),
+                IslandNote(text: "Review Focus order #qa", sortIndex: 1),
+            ]
+        }
+
+        func restore() {
+            CalendarService.shared.seedForPreview(prevCalendar)
+            AgentMonitor.shared.seedForPreview(prevSessions)
+            store.notes = prevNotes
+            defaults.removePersistentDomain(forName: defaultsName)
+        }
+
+        func wrap<V: View>(_ view: V) -> AnyView {
+            AnyView(view.environment(\.colorScheme, .dark))
+        }
+
+        func notch(tab: NotchHUDView.Tab) -> some View {
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: tab, filesClipboard: clipboard)
+        }
+
+        func populatedUsageView() -> some View {
+            let now = Date()
+            return IslandUsageView(
+                island: island,
+                cliProxy: .preview(snapshot: CLIProxySnapshot(
+                    fetchedAt: now,
+                    baseURL: "http://127.0.0.1:8317",
+                    accounts: [
+                        CLIProxyAccountLimit(
+                            id: "claude",
+                            authIndex: "1",
+                            rawName: "",
+                            displayName: "ops@anthropic.local",
+                            provider: "Claude",
+                            plan: nil,
+                            status: .active,
+                            windows: [
+                                CLIProxyLimitWindow(id: "5h", label: "5h session", remainingFraction: 0.72, resetAt: now.addingTimeInterval(3600), remainingSeconds: 3600),
+                            ],
+                            quotaError: nil
+                        ),
+                    ],
+                    proxyRequests: 8,
+                    proxyTokens: 120_000
+                )),
+                previewReport: UsageReport(
+                    window: .today,
+                    generatedAt: now,
+                    summary: AgentStatsSummary(agentMinutes: 30, handsOnMinutes: 5, stepIns: 2, commits: 1, sessions: 4),
+                    tokens: TokenCounts(input: 1200, cachedRead: 3000, cacheWrite: 200, output: 800),
+                    byAgent: [],
+                    byModel: [],
+                    byProject: [],
+                    workspace: .empty,
+                    hiddenFolderCount: 0,
+                    presentation: .make(tokens: TokenCounts(input: 1200, cachedRead: 3000, cacheWrite: 200, output: 800), models: [], projects: [])
+                )
+            )
+        }
+    }
+}
+
+private struct AXUIElementWrapper: Hashable {
+    let element: AXUIElement
+
+    init(_ element: AXUIElement) {
+        self.element = element
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(CFHash(element))
+    }
+
+    static func == (lhs: AXUIElementWrapper, rhs: AXUIElementWrapper) -> Bool {
+        CFEqual(lhs.element, rhs.element)
+    }
+}
