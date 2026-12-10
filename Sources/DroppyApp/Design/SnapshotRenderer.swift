@@ -40,6 +40,10 @@ enum SnapshotRenderer {
             renderOpeningScenes(scene: scene)
             return true
         }
+        if ProcessInfo.processInfo.environment["DROPPY_SNAPSHOT_PLAYERS_ONLY"] == "1" {
+            renderPlayerScenes(scene: scene)
+            return true
+        }
         renderOpeningScenes(scene: scene)
 
         // Agents and laps are fixtures from the first render on, so no PNG

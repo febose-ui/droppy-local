@@ -41,4 +41,26 @@ final class LockNowPlayingTests: XCTestCase {
 
         XCTAssertGreaterThan(xlargeTag.fittingSize.height, defaultTag.fittingSize.height)
     }
+
+    @MainActor
+    func testFloatingPlayerMetricsAndLayoutFitAtDefaultAndXLargeType() {
+        defer { DroppyUI.updateTypeScale(.large) }
+
+        let defaultScale = DroppyUI.typeScale(for: .large)
+        let xlargeScale = DroppyUI.typeScale(for: .accessibility3)
+        XCTAssertEqual(FloatingPlayerLayoutMetrics.playerArtworkHeight(typeScale: defaultScale), 320)
+        XCTAssertLessThan(FloatingPlayerLayoutMetrics.playerArtworkHeight(typeScale: xlargeScale), 320)
+        XCTAssertGreaterThanOrEqual(FloatingPlayerLayoutMetrics.playerArtworkHeight(typeScale: xlargeScale), 250)
+
+        let model = FloatingPlayerModel()
+        model.size = .player
+        DroppyUI.updateTypeScale(.accessibility3)
+        let host = NSHostingView(
+            rootView: FloatingPlayerView(model: model)
+                .environment(\.dynamicTypeSize, .accessibility3)
+        )
+        host.frame = NSRect(origin: .zero, size: PlayerSize.player.contentSize)
+        host.layoutSubtreeIfNeeded()
+        XCTAssertLessThanOrEqual(host.fittingSize.height, PlayerSize.player.contentSize.height + 1)
+    }
 }

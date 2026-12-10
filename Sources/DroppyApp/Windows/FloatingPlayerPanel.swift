@@ -113,11 +113,33 @@ final class FloatingPlayerPanel: LazyContentPanel {
     }
 }
 
+enum FloatingPlayerLayoutMetrics {
+    static func playerArtworkHeight(typeScale: CGFloat) -> CGFloat {
+        guard typeScale > 1.0 else { return 320 }
+        return max(250, 320 - (typeScale - 1) * 115)
+    }
+
+    static func playerControlSpacing(typeScale: CGFloat) -> CGFloat {
+        typeScale > 1.1 ? 8 : 12
+    }
+
+    static func playerTopPadding(typeScale: CGFloat) -> CGFloat {
+        typeScale > 1.1 ? 12 : 16
+    }
+
+    static func playerBottomSpacerMin(typeScale: CGFloat) -> CGFloat {
+        typeScale > 1.1 ? 2 : 8
+    }
+}
+
 struct FloatingPlayerView: View {
     @ObservedObject var model: FloatingPlayerModel
     @ObservedObject private var player = NowPlayingService.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var hovering = false
+
+    private var currentTypeScale: CGFloat { DroppyUI.typeScale(for: dynamicTypeSize) }
 
     var body: some View {
         ZStack {
@@ -146,6 +168,8 @@ struct FloatingPlayerView: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: model.size.cornerRadius, style: .continuous))
             .animation(IslandMotion.playerAnimation(reduceMotion: reduceMotion), value: model.size)
+            .onAppear { DroppyUI.updateTypeScale(dynamicTypeSize) }
+            .onChange(of: dynamicTypeSize) { _, size in DroppyUI.updateTypeScale(size) }
             .contextMenu {
                 ForEach(PlayerSize.allCases) { size in
                     Button(L10n.s(size.title)) { model.size = size }
@@ -193,6 +217,7 @@ struct FloatingPlayerView: View {
             }
             .buttonStyle(DroppyPressStyle())
             .modifier(HoverSheen(radius: 99, amount: 0.09))
+            .accessibilityLabel(player.isPlaying ? L10n.s("Pause") : L10n.s("Play"))
             .padding(.leading, 4)
             .padding(.trailing, 4)
         }
@@ -202,9 +227,10 @@ struct FloatingPlayerView: View {
     // MARK: Player
 
     private var playerLayout: some View {
-        VStack(spacing: 0) {
+        let scale = currentTypeScale
+        return VStack(spacing: 0) {
             ArtworkTile(cornerRadius: 0)
-                .frame(height: 320)
+                .frame(height: FloatingPlayerLayoutMetrics.playerArtworkHeight(typeScale: scale))
                 .overlay(alignment: .bottomLeading) {
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
                         .fill(.black.opacity(0.5))
@@ -218,7 +244,7 @@ struct FloatingPlayerView: View {
                 }
                 .clipped()
 
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: FloatingPlayerLayoutMetrics.playerControlSpacing(typeScale: scale)) {
                 HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(player.trackName)
@@ -273,9 +299,9 @@ struct FloatingPlayerView: View {
                 }
             }
             .padding(.horizontal, 18)
-            .padding(.top, 16)
+            .padding(.top, FloatingPlayerLayoutMetrics.playerTopPadding(typeScale: scale))
 
-            Spacer(minLength: 8)
+            Spacer(minLength: FloatingPlayerLayoutMetrics.playerBottomSpacerMin(typeScale: scale))
 
             HStack(spacing: 8) {
                 HStack(spacing: 5) {
