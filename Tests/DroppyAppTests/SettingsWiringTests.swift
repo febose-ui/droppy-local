@@ -270,4 +270,28 @@ final class SettingsWiringTests: XCTestCase {
         XCTAssertTrue(row.contains("macOS may ask permission"))
     }
 
+    func testViewsUseSettingsKeyRegistryInsteadOfRawAppStorageStrings() throws {
+        var root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while !FileManager.default.fileExists(atPath: root.appendingPathComponent("Package.swift").path), root.path != "/" {
+            root.deleteLastPathComponent()
+        }
+        let viewsDir = root.appendingPathComponent("Sources/DroppyApp/Views")
+        let enumerator = FileManager.default.enumerator(at: viewsDir, includingPropertiesForKeys: nil)
+        var rawUsages: [String] = []
+        while let file = enumerator?.nextObject() as? URL {
+            guard file.pathExtension == "swift",
+                  let source = try? String(contentsOf: file, encoding: .utf8) else { continue }
+            for (idx, line) in source.components(separatedBy: .newlines).enumerated()
+            where line.contains("@AppStorage(\"settings.") {
+                rawUsages.append("\(file.lastPathComponent):\(idx + 1)")
+            }
+        }
+        XCTAssertTrue(rawUsages.isEmpty, "Use SettingsKey constants instead of raw @AppStorage literals: \(rawUsages)")
+
+        XCTAssertEqual(CLIProxyQuotaTier.forFraction(0.50), .healthy)
+        XCTAssertEqual(CLIProxyQuotaTier.forFraction(0.49), .warning)
+        XCTAssertEqual(CLIProxyQuotaTier.forFraction(0.20), .warning)
+        XCTAssertEqual(CLIProxyQuotaTier.forFraction(0.19), .critical)
+    }
+
 }

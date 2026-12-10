@@ -59,6 +59,7 @@ final class NowPlayingArtworkMemoryTests: XCTestCase {
     /// The service's peak artwork memory, as arithmetic the test keeps honest:
     /// one main image plus a full queue cache. If someone raises a pixel cap
     /// or the cache limit, this test's numbers must be updated deliberately.
+    @MainActor
     func testPeakArtworkCacheMemoryIsBoundedByDesign() {
         let mainWorst = 640 * 640 * 4
         let queueWorst = NowPlayingService.queueArtworkLimit * 96 * 96 * 4

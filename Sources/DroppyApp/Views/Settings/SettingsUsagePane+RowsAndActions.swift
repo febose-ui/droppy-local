@@ -114,9 +114,11 @@ extension SettingsUsagePane {
     }
 
     func quotaBarColor(remainingFraction: Double) -> Color {
-        if remainingFraction >= 0.50 { return DroppyUI.success }
-        if remainingFraction >= 0.20 { return DroppyUI.caution }
-        return DroppyUI.danger
+        switch CLIProxyQuotaTier.forFraction(remainingFraction) {
+        case .healthy: DroppyUI.success
+        case .warning: DroppyUI.caution
+        case .critical: DroppyUI.danger
+        }
     }
 
     func connectCLIProxy() {

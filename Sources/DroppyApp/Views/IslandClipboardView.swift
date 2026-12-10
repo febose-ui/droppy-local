@@ -133,12 +133,12 @@ struct IslandClipboardView: View {
     @State var isDropTargeted = false
     @FocusState var searchFocused: Bool
     @Environment(\.accessibilityReduceMotion) var reduceMotion
-    @AppStorage("settings.clipboard.layout", store: .droppy) var layout = "New clipboard"
-    @AppStorage("settings.clipboard.showFilters", store: .droppy) var showFilters = false
-    @AppStorage("settings.clipboard.showTitles", store: .droppy) var showTitles = true
-    @AppStorage("settings.clipboard.showSource", store: .droppy) var showSource = true
-    @AppStorage("settings.clipboard.tags", store: .droppy) var showTags = true
-    @AppStorage("settings.clipboard.autoFocus", store: .droppy) var autoFocus = false
+    @AppStorage(SettingsKey.clipboardLayout, store: .droppy) var layout = "New clipboard"
+    @AppStorage(SettingsKey.clipboardShowFilters, store: .droppy) var showFilters = false
+    @AppStorage(SettingsKey.clipboardShowTitles, store: .droppy) var showTitles = true
+    @AppStorage(SettingsKey.clipboardShowSource, store: .droppy) var showSource = true
+    @AppStorage(SettingsKey.clipboardTags, store: .droppy) var showTags = true
+    @AppStorage(SettingsKey.clipboardAutoFocus, store: .droppy) var autoFocus = false
 
     static let tint = DroppyUI.Palette.clipCyan
     static let inverseInk = Color(nsColor: .windowBackgroundColor)

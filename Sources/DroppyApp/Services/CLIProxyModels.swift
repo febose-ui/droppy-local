@@ -66,6 +66,22 @@ struct CLIProxyLimitWindow: Identifiable, Equatable, Sendable {
         }
         return "\(mins)m"
     }
+
+    var quotaTier: CLIProxyQuotaTier {
+        CLIProxyQuotaTier.forFraction(remainingFraction)
+    }
+}
+
+enum CLIProxyQuotaTier: Equatable, Sendable {
+    case healthy
+    case warning
+    case critical
+
+    static func forFraction(_ remainingFraction: Double) -> CLIProxyQuotaTier {
+        if remainingFraction >= 0.50 { return .healthy }
+        if remainingFraction >= 0.20 { return .warning }
+        return .critical
+    }
 }
 
 enum CLIProxyAccountStatus: Equatable, Sendable {

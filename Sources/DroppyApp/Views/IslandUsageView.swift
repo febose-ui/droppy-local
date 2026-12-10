@@ -413,9 +413,11 @@ struct IslandUsageView: View {
     }
 
     private func quotaBarColor(remainingFraction: Double) -> Color {
-        if remainingFraction >= 0.50 { return DroppyUI.mint }
-        if remainingFraction >= 0.20 { return DroppyUI.amber }
-        return DroppyUI.danger
+        switch CLIProxyQuotaTier.forFraction(remainingFraction) {
+        case .healthy: DroppyUI.mint
+        case .warning: DroppyUI.amber
+        case .critical: DroppyUI.danger
+        }
     }
 
     private func shortWindowLabel(_ w: UsageWindow) -> String {

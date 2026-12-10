@@ -101,7 +101,7 @@ struct NotchHUDView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.snapshotIncreaseContrast) private var snapshotIncreaseContrast
-    @AppStorage("settings.shelf.enabled", store: .droppy) private var shelfEnabled = true
+    @AppStorage(SettingsKey.shelfEnabled, store: .droppy) private var shelfEnabled = true
     @ObservedObject private var screenshotMonitor = ScreenshotMonitorService.shared
     @State private var lastCalendarRefresh = Date.distantPast
     @State private var prewarmingExpanded = false

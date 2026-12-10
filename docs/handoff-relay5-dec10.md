@@ -97,3 +97,13 @@ Branch `relay5/droppy-dec10`. Local commits only, nothing pushed. Continues from
       - `testRemainingIslandPagesAndSettingsPanesHaveValidKeyViewLoops`: key-view loop verification across the remaining 5 island tabs, 6 utility/modal views, and all 13 remaining `SettingsRoute` panes not covered in `KeyboardFocusAuditTests`.
       - `testModalsAndSheetsSupportEscapeCancelDismissal`: dispatches Escape key events (`keyCode 53`) into hosted `LauncherView`, `IntroView`, `ShareSheet`, and `TransformSheet`.
   - **Verification:** `Relay5AccessibilityAndKeyboardTests|AccessibilityAuditTests|KeyboardFocusAuditTests|DesignTokensTests|LocalizationTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 34/34 passed in 28.188s (`Relay5AccessibilityAndKeyboardTests`: 3/3 passed in 3.792s).
+
+## Area D — Codebase cleanup
+
+- **R5-9: Centralize loose `@AppStorage("settings.*")` keys into `SettingsKey`, deduplicate quota threshold tier logic (`CLIProxyQuotaTier`), and fix Swift 6 test concurrency warning.**
+  - **What changed:**
+    - Added the remaining `SettingsKey` constants (`shortcutsFilter`, `agentsMenuBarItem`, `quickActions`, `trackedFolders`, `liveAgents`, `clipboardLayout`, `clipboardShowFilters`, `clipboardShowTitles`, `clipboardShowSource`, `clipboardTags`, `clipboardAutoFocus`, `shelfNavigation`, `shelfSize` in `Sources/DroppyApp/Views/Settings/SettingsModel.swift`) and replaced all 14 raw `@AppStorage("settings.*")` string literals across `NotchHUDView.swift`, `SettingsRootView.swift`, `DropletDetailSheet.swift`, `QuickActionsBar.swift`, `SettingsPanes.swift`, `IslandCompactPill.swift`, `IslandClipboardView.swift`, and `ShelfPanel.swift`.
+    - Extracted shared `CLIProxyQuotaTier` (`forFraction(_:)`, `.healthy` / `.warning` / `.critical`) in `Sources/DroppyApp/Services/CLIProxyModels.swift` so both `IslandUsageView` (`mint`/`amber`/`danger`) and `SettingsUsagePane+RowsAndActions` (`success`/`caution`/`danger`) derive quota bar thresholds from one place without diverging.
+    - Annotated `NowPlayingArtworkMemoryTests.testPeakArtworkCacheMemoryIsBoundedByDesign` (`Tests/DroppyAppTests/NowPlayingArtworkMemoryTests.swift`) with `@MainActor` to eliminate the Swift 6 actor-isolation warning on `NowPlayingService.queueArtworkLimit`.
+    - Added `SettingsWiringTests.testViewsUseSettingsKeyRegistryInsteadOfRawAppStorageStrings` (`Tests/DroppyAppTests/SettingsWiringTests.swift`) guarding against raw `@AppStorage("settings.")` literals in Views and verifying `CLIProxyQuotaTier` boundary thresholds.
+  - **Verification:** `SettingsWiringTests|CLIProxyServiceTests|UsageReportTests|NowPlayingArtworkMemoryTests|SettingsTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 115/115 passed in 6.025s.

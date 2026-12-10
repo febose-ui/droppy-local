@@ -44,8 +44,8 @@ struct ShelfPanel: View {
     @State private var swipeRemoval: Edge = .leading
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var pagerSelection
-    @AppStorage("settings.shelf.navigation", store: .droppy) private var showNavigation = true
-    @AppStorage("settings.shelf.size", store: .droppy) private var shelfSize = "Regular"
+    @AppStorage(SettingsKey.shelfNavigation, store: .droppy) private var showNavigation = true
+    @AppStorage(SettingsKey.shelfSize, store: .droppy) private var shelfSize = "Regular"
 
     init(
         topInset: CGFloat,

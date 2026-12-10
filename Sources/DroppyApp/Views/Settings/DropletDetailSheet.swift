@@ -304,7 +304,7 @@ struct AudioControlDetail: View {
 
 private struct ThawDetail: View {
     @AppStorage(SettingsKey.menuBarIcon, store: .droppy) private var mainIcon = true
-    @AppStorage("settings.agents.menuBarItem", store: .droppy) private var agentIcon = false
+    @AppStorage(SettingsKey.agentsMenuBarItem, store: .droppy) private var agentIcon = false
     @AppStorage(SettingsKey.clipboardMenuBar, store: .droppy) private var clipboardIcon = false
 
     var body: some View {

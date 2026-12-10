@@ -28,7 +28,7 @@ struct IslandCompactPill: View {
         return agents.sessions.filter(\.isWorking).map { $0.via ?? $0.tool }.filter { seen.insert($0).inserted }
     }
     @ObservedObject private var hub = AgentHub.shared
-    @AppStorage("settings.live.agents", store: .droppy) private var showAgents = true
+    @AppStorage(SettingsKey.liveAgents, store: .droppy) private var showAgents = true
     @State private var pillHovering = false
     /// The approval announced in full ("Claude needs you"); after three
     /// seconds the pill collapses to the agent's icon and an amber dot.

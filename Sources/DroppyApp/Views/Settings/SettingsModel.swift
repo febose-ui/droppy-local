@@ -239,6 +239,19 @@ enum SettingsKey {
     static let language = "settings.language"
     /// Command Center's translucent pinned chrome; true when unset.
     static let commandCenterGlass = "settings.commandCenter.glass"
+    static let shortcutsFilter = "settings.shortcuts.filter"
+    static let agentsMenuBarItem = "settings.agents.menuBarItem"
+    static let quickActions = "settings.general.quickActions"
+    static let trackedFolders = "settings.general.trackedFolders"
+    static let liveAgents = "settings.live.agents"
+    static let clipboardLayout = "settings.clipboard.layout"
+    static let clipboardShowFilters = "settings.clipboard.showFilters"
+    static let clipboardShowTitles = "settings.clipboard.showTitles"
+    static let clipboardShowSource = "settings.clipboard.showSource"
+    static let clipboardTags = "settings.clipboard.tags"
+    static let clipboardAutoFocus = "settings.clipboard.autoFocus"
+    static let shelfNavigation = "settings.shelf.navigation"
+    static let shelfSize = "settings.shelf.size"
 
     /// The `settings.*` key a row stores under. Rows take either the full key or
     /// the short name, so a key is never prefixed twice.

@@ -98,7 +98,7 @@ enum QuickActionTileMetrics {
 /// drop on one to act on the files instead of keeping them.
 struct QuickActionsBar: View {
     @ObservedObject private var drag = FileDragState.shared
-    @AppStorage("settings.general.quickActions", store: .droppy) private var isEnabled = true
+    @AppStorage(SettingsKey.quickActions, store: .droppy) private var isEnabled = true
     @AppStorage(QuickAction.storageKey, store: .droppy) private var stored = QuickAction.serialize(QuickAction.defaultTiles)
 
     var body: some View {
