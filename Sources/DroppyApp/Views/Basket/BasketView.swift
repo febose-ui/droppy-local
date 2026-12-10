@@ -67,6 +67,10 @@ struct BasketContent: View {
                 .background(DroppyUI.blue, in: Circle())
                 .padding(DroppyUI.Space.s)
         }
+        // The tucked pill is the whole Basket while it waits; VoiceOver should
+        // hear one sentence, not a symbol name and a bare number.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.f("Basket, %lld files", store.items.count))
     }
 
     private var full: some View {

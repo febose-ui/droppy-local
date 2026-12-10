@@ -37,14 +37,24 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
             ("share-sheet", NSSize(width: 360, height: 420), env.wrap(ShareSheet.snapshot())),
             ("droplet-detail", NSSize(width: 420, height: 380), env.wrap(DropletDetailSheet(detail: .audioControl))),
             ("lock-now-playing", NSSize(width: 900, height: 640), env.wrap(NowPlayingLockView(close: {}))),
+            ("basket-files", NSSize(width: 264, height: 180), env.wrap(BasketView(model: env.basketModel))),
+            ("basket-tucked", NSSize(width: 56, height: 56), env.wrap(BasketView(model: env.tuckedBasketModel))),
+            ("transform-sheet", NSSize(width: 480, height: 560), env.wrap(TransformSheet(urls: [env.transformFixture], onClose: {}))),
+            ("drop-recipes", NSSize(width: 420, height: 520), env.wrap(
+                DropRecipesQuickView(store: env.recipeStore, session: env.recipeSession,
+                                     historyStore: env.recipeHistory, onOpenSettings: {})
+            )),
         ]
 
         var allIssues: [String] = []
         defer { Self.sharedHost?.window.orderOut(nil) }
         for surface in surfaces {
             let result = await auditAXLabels(rootView: surface.view, size: surface.size, surface: surface.name)
-            if result.controlCount == 0 && surface.name != "droplet-detail" {
+            if result.controlCount == 0 && surface.name != "droplet-detail" && surface.name != "basket-tucked" {
                 allIssues.append("[\(surface.name)] exposed 0 AX controls")
+            }
+            if surface.name == "basket-tucked" && result.labelledElements == 0 {
+                allIssues.append("[basket-tucked] exposes no accessibility label")
             }
             for issue in result.issues {
                 allIssues.append("[\(surface.name)] \(issue)")
@@ -168,6 +178,9 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
 
     private struct AXAuditResult {
         var controlCount: Int = 0
+        /// Elements with any title, description or value — used for passive
+        /// surfaces such as the tucked Basket, which has no controls.
+        var labelledElements: Int = 0
         var buttonLabels: Set<String> = []
         var issues: [String] = []
     }
@@ -261,6 +274,12 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
         ]
 
         let implementationChrome = path.contains("AXScrollBar") || path.contains("AXIncrementor")
+        let anyTitle = axString(element, kAXTitleAttribute) ?? ""
+        let anyDesc = axString(element, kAXDescriptionAttribute) ?? ""
+        let anyValue = axString(element, kAXValueAttribute) ?? ""
+        if !anyTitle.isEmpty || !anyDesc.isEmpty || !anyValue.isEmpty {
+            result.labelledElements += 1
+        }
         if interactiveRoles.contains(role), !implementationChrome {
             let subrole = axString(element, kAXSubroleAttribute) ?? ""
             let isWindowChrome = subrole == kAXCloseButtonSubrole as String
@@ -379,6 +398,14 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
         let screenModel: IslandScreenModel
         let clipboard: ClipboardService
         let launcher: LauncherCenter
+        let basketStore: ShelfTrayStore
+        let basketModel: BasketModel
+        let tuckedBasketModel: BasketModel
+        let transformFixture: URL
+        let recipeStore: DropRecipeStore
+        let recipeHistory: DropRecipeHistoryStore
+        let recipeSession: DropRecipeSession
+        private let tempFolder: URL
 
         private let prevCalendar = CalendarService.shared.entries
         private let prevSessions = AgentMonitor.shared.sessions
@@ -393,6 +420,26 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
             screenModel = IslandScreenModel(screen: NSScreen.main ?? NSScreen.screens[0])
             clipboard = ClipboardService(startMonitoring: false, defaults: defaults)
             launcher = LauncherCenter(defaults: defaults)
+            basketStore = ShelfTrayStore(defaults: defaults, key: "basket.slot0.v1")
+            basketModel = BasketModel(store: basketStore)
+            tuckedBasketModel = BasketModel(store: basketStore)
+            tuckedBasketModel.isTucked = true
+            tempFolder = FileManager.default.temporaryDirectory
+                .appendingPathComponent("DroppyAXRelay5-\(UUID().uuidString)", isDirectory: true)
+            try? FileManager.default.createDirectory(at: tempFolder, withIntermediateDirectories: true)
+            let fixture = tempFolder.appendingPathComponent("transform-fixture.png")
+            if let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 64, pixelsHigh: 64,
+                                          bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                                          isPlanar: false, colorSpaceName: .deviceRGB,
+                                          bytesPerRow: 0, bitsPerPixel: 0),
+               let data = rep.representation(using: .png, properties: [:]) {
+                try? data.write(to: fixture)
+            }
+            transformFixture = fixture
+            recipeStore = DropRecipeStore(defaults: defaults)
+            _ = recipeStore.create(name: "Web Screenshots", destinationPath: tempFolder.path)
+            recipeHistory = DropRecipeHistoryStore(fileURL: tempFolder.appendingPathComponent("history.json"))
+            recipeSession = DropRecipeSession(store: recipeStore, historyStore: recipeHistory, revealOutputs: { _ in })
         }
 
         func seedPopulatedState() {
@@ -423,6 +470,10 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
             clipboard.addItem(ClipboardItem(type: .all, text: "swift test --filter Relay5AccessibilityAndKeyboardTests", date: now, isPinned: true))
             clipboard.addItem(ClipboardItem(type: .all, text: "https://droppy.design/guide", date: now.addingTimeInterval(-60)))
             clipboard.addItem(ClipboardItem(type: .files, text: "/System/Library/CoreServices/Finder.app", detail: "Dropped file", date: now.addingTimeInterval(-10)))
+            basketStore.items = [
+                ShelfTrayStore.Item(path: "/System/Library/CoreServices/SystemVersion.plist", added: now),
+                ShelfTrayStore.Item(path: "/System/Library/CoreServices/Finder.app", added: now.addingTimeInterval(-30)),
+            ]
 
             AgentMonitor.shared.seedForPreview([
                 AgentSession(id: "claude-1", tool: .claude, project: "droppy", task: "Polish VoiceOver labels", activity: "Editing IslandUsageView", isWorking: true, startedAt: now.addingTimeInterval(-120), statusSince: now.addingTimeInterval(-30)),
@@ -439,6 +490,7 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
             AgentMonitor.shared.seedForPreview(prevSessions)
             store.notes = prevNotes
             defaults.removePersistentDomain(forName: defaultsName)
+            try? FileManager.default.removeItem(at: tempFolder)
         }
 
         func wrap<V: View>(_ view: V) -> AnyView {

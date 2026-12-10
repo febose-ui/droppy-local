@@ -5499,6 +5499,23 @@
         }
       }
     },
+    "Basket, %lld files": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basket, %lld files"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basket, %lld ficheiros"
+          }
+        }
+      }
+    },
     "Basket changed. Review it again.": {
       "extractionState": "manual",
       "localizations": {
