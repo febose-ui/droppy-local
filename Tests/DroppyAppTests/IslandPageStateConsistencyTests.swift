@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import DroppyApp
 
@@ -74,5 +75,17 @@ final class IslandPageStateConsistencyTests: XCTestCase {
             XCTAssertTrue(source.contains("QuietLoadingState("),
                           "\(page) (\(file)) never uses the shared QuietLoadingState")
         }
+    }
+
+    /// The page header's fixed 30pt height cannot hold a title plus a stacked
+    /// subtitle once text scales: measured at the shipped type steps, the pair
+    /// is ~31pt at 1.0 and grows from there, so the divider at the header's
+    /// bottom edge cut through the subtitle. Keep the stacked look at 1.0 and
+    /// move the subtitle inline from the first larger step.
+    func testHeaderMovesTheSubtitleInlineBeforeItWouldMeetTheDivider() {
+        typealias Template = IslandPageTemplate<EmptyView, EmptyView, EmptyView>
+        XCTAssertTrue(Template.headerStacksSubtitle(scale: 1.0))
+        XCTAssertFalse(Template.headerStacksSubtitle(scale: DroppyUI.typeScale(for: .xLarge)))
+        XCTAssertFalse(Template.headerStacksSubtitle(scale: DroppyUI.typeScale(for: .accessibility3)))
     }
 }

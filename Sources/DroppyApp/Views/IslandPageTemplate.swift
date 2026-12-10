@@ -25,6 +25,13 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
     }
 
     static var headerHeight: CGFloat { 30 }
+    /// At the default type scale the subtitle tucks under the title inside the
+    /// 30pt header. From the first larger Dynamic Type step on, the stacked
+    /// pair is taller than that frame and the subtitle would be struck through
+    /// by the header's hairline, so it moves beside the title instead.
+    static func headerStacksSubtitle(scale: CGFloat = DroppyUI.typeScale) -> Bool {
+        scale < 1.05
+    }
     static var heroHeight: CGFloat { 136 }
     static var secondaryHeight: CGFloat { 180 }
     static var cardPadding: CGFloat { 0 }
@@ -50,10 +57,21 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
         self.secondary = secondary
     }
 
+    private var headerTitle: some View {
+        Text(title)
+            .font(DroppyUI.display(15.5, .semibold))
+            .foregroundStyle(Color.primary)
+            .tracking(-0.25)
+            .lineLimit(1)
+    }
+
+    private var headerSubtitle: some View {
+        CapsText(subtitle, tint: Color.secondary, size: 9.5)
+    }
+
     /// Sits straight on the island's black shape, as the shelf's pages do:
     /// sections are set apart by space and a hairline, not by cards.
-    var body: some View {
-        VStack(spacing: Self.spacing) {
+    var body: some View {        VStack(spacing: Self.spacing) {
             HStack(spacing: 8) {
                 if let headerOrb {
                     MoodOrb(mood: headerOrb, size: 13).padding(.leading, -4)
@@ -67,14 +85,23 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
                         .shadow(color: iconTint.opacity(0.45), radius: 4, y: 0)
                         .padding(.leading, 2)
                 }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title)
-                        .font(DroppyUI.display(15.5, .semibold))
-                        .foregroundStyle(Color.primary)
-                        .tracking(-0.25)
-                        .lineLimit(1)
-                    if !subtitle.isEmpty {
-                        CapsText(subtitle, tint: Color.secondary, size: 9.5)
+                // The stacked title and subtitle are taller than the fixed
+                // header at accessibility sizes; by then the subtitle moves
+                // beside the title (and, if even that is too wide, drops out
+                // with the title alone) instead of being struck through by the
+                // hairline at the header's bottom edge.
+                if Self.headerStacksSubtitle() {
+                    VStack(alignment: .leading, spacing: 1) {
+                        headerTitle
+                        if !subtitle.isEmpty { headerSubtitle }
+                    }
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            headerTitle
+                            if !subtitle.isEmpty { headerSubtitle }
+                        }
+                        headerTitle
                     }
                 }
 
