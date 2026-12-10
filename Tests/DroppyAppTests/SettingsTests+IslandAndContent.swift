@@ -325,3 +325,15 @@ extension SettingsTests {
         XCTAssertNil(defaults.object(forKey: "focusMinutes"))
     }
 }
+
+extension SettingsTests {
+    /// The clipboard-appearance mock in Settings bleeds past the banner at the
+    /// default scale, as in the reference capture. At larger type the scaled
+    /// labels would be pushed outside the blue banner, so the mock stays inside
+    /// it instead.
+    func testClipboardAppearanceMockStopsBleedingBelowItsBannerAtLargeType() {
+        XCTAssertTrue(ClipCardsMock.bleedsBelowBanner(scale: 1.0))
+        XCTAssertFalse(ClipCardsMock.bleedsBelowBanner(scale: DroppyUI.typeScale(for: .xLarge)))
+        XCTAssertFalse(ClipCardsMock.bleedsBelowBanner(scale: DroppyUI.typeScale(for: .accessibility3)))
+    }
+}

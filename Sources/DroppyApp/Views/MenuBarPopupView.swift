@@ -208,6 +208,7 @@ struct MenuBarPopupView: View {
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
+                        .minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 4)
                 if hasActiveDropRecipesIndicator(status) {

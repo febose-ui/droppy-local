@@ -63,6 +63,7 @@ struct PlaybackCommandTile: View {
                             .font(DroppyUI.bodyFont(.medium))
                             .foregroundStyle(DroppyUI.text)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                         Text(isPlaying ? (source ?? L10n.s("Playing")) : L10n.s("Paused"))
                             .font(DroppyUI.captionFont())
                             .foregroundStyle(DroppyUI.textSecondary)
@@ -272,10 +273,15 @@ struct OutputCommandTile: View {
                         .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                     Spacer(minLength: 2)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(DroppyUI.captionFont(.semibold))
-                        .foregroundStyle(DroppyUI.textTertiary)
+                    // At large type the device name needs the chevron's room;
+                    // the whole tile is the menu, so the hint can go.
+                    if DroppyUI.typeScale < 1.2 {
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(DroppyUI.captionFont(.semibold))
+                            .foregroundStyle(DroppyUI.textTertiary)
+                    }
                 }
             }
         }

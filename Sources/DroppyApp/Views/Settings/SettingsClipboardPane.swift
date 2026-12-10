@@ -239,6 +239,16 @@ struct SyncProblemNotice: View {
 }
 
 struct ClipCardsMock: View {
+    /// The bleed past the banner's bottom edge is a default-type detail. Once
+    /// the labels scale with Dynamic Type, keeping it would push them outside
+    /// the blue banner and leave them floating on the pane, so they stay
+    /// inside instead.
+    static func bleedsBelowBanner(scale: CGFloat = DroppyUI.typeScale) -> Bool {
+        scale < 1.05
+    }
+
+    private var bleedsBelowBanner: Bool { Self.bleedsBelowBanner() }
+
     var body: some View {
         HStack(spacing: 7) {
             card(selected: true, kind: L10n.s("Screenshot"), symbol: "circle.fill", tint: DroppyUI.Palette.screenshotBlue) {
@@ -256,7 +266,7 @@ struct ClipCardsMock: View {
         .background(.black, in: RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
         .padding(.horizontal, DroppyUI.Space.ml)
         .padding(.top, 50)
-        .padding(.bottom, -14)
+        .padding(.bottom, bleedsBelowBanner ? -14 : 8)
     }
 
     private func sample(_ text: String) -> some View {
@@ -275,7 +285,7 @@ struct ClipCardsMock: View {
                 Text(kind).font(DroppyUI.captionFont(.bold)).foregroundStyle(.white)
             }
             .padding(.horizontal, DroppyUI.Space.sm)
-            .frame(height: 18)
+            .frame(minHeight: 18 * DroppyUI.typeScale)
             .background(.white.opacity(selected ? 0.12 : 0), in: Capsule())
             .padding(.bottom, DroppyUI.Space.xs)
         }
