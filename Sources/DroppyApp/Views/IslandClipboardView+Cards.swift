@@ -79,23 +79,19 @@ extension IslandClipboardView {
     func cardHeader(_ item: ClipboardItem, kind: ClipKind, onArt: Bool, availability status: ClipFileAvailability) -> some View {
         let ink: Color = onArt ? .black : Color.primary
         let fill: Color = onArt ? .white.opacity(0.92) : Color.primary.opacity(0.1)
+        let label = showTags ? (item.tag ?? kind.label) : kind.label
+        let scale = DroppyUI.typeScale
         return HStack(spacing: 3) {
             if showTitles || (showTags && item.tag != nil) {
-                HStack(spacing: 3) {
-                    if (showSourceOverride ?? showSource), let icon = sourceIcon(item) {
-                        Image(nsImage: icon).resizable().frame(width: 11, height: 11)
-                    }
-                    Text(showTags ? (item.tag ?? kind.label) : kind.label)
-                        .font(DroppyUI.captionFont(.semibold))
-                        .foregroundStyle(ink)
-                    Text(L10n.f("\u{00B7} %@", ClipKind.ago(item.date)))
-                        .font(DroppyUI.captionFont())
-                        .foregroundStyle(ink.opacity(0.55))
+                // At large type the timestamp no longer fits beside the kind in
+                // a card this narrow. ViewThatFits drops it in favour of a full
+                // kind label rather than squeezing both into "Text · 2…".
+                ViewThatFits(in: .horizontal) {
+                    headerChip(label: label, ago: ClipKind.ago(item.date), item: item,
+                               ink: ink, fill: fill, scale: scale)
+                    headerChip(label: label, ago: nil, item: item,
+                               ink: ink, fill: fill, scale: scale)
                 }
-                .lineLimit(1)
-                .padding(.horizontal, DroppyUI.Space.xs)
-                .frame(height: 17)
-                .background(fill, in: Capsule())
             }
             Spacer(minLength: 0)
             if item.isStarred {
@@ -110,7 +106,7 @@ extension IslandClipboardView {
                 Image(systemName: "ellipsis")
                     .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(ink.opacity(0.8))
-                    .frame(width: 20, height: 17)
+                    .frame(width: 20 * scale, height: 17 * scale)
                     .background(fill, in: Capsule())
             }
             .menuStyle(.borderlessButton)
@@ -119,6 +115,16 @@ extension IslandClipboardView {
             .accessibilityLabel(L10n.s("More options for this clip"))
         }
         .padding(DroppyUI.Space.xs)
+    }
+
+    /// The card's top pill. Its height follows Dynamic Type so a scaled caption
+    /// is not clipped, and `ViewThatFits` can compare the full "kind · when"
+    /// pill against the kind-only one.
+    private func headerChip(label: String, ago: String?, item: ClipboardItem,
+                            ink: Color, fill: Color, scale: CGFloat) -> some View {
+        ClipCardHeaderChip(label: label, ago: ago,
+                           icon: (showSourceOverride ?? showSource) ? sourceIcon(item) : nil,
+                           ink: ink, fill: fill, scale: scale)
     }
 
     @ViewBuilder
@@ -139,7 +145,7 @@ extension IslandClipboardView {
                 }
             }
             .padding(.horizontal, DroppyUI.Space.sm)
-            .padding(.top, 28)
+            .padding(.top, 28 * DroppyUI.typeScale)
         } else {
             switch kind {
             case .image:
@@ -184,7 +190,7 @@ extension IslandClipboardView {
                     .font(kind == .code ? DroppyUI.mono(DroppyUI.TextSize.caption) : DroppyUI.captionFont(.medium))
                     .foregroundStyle(Color.primary)
                     .padding(.horizontal, DroppyUI.Space.sm)
-                    .padding(.top, 28)
+                    .padding(.top, 28 * DroppyUI.typeScale)
                     .padding(.bottom, DroppyUI.Space.xl)
             }
         }
@@ -206,7 +212,7 @@ extension IslandClipboardView {
                         }
                         .foregroundStyle(DroppyUI.amber)
                         .padding(.horizontal, DroppyUI.Space.s)
-                        .frame(height: 15)
+                        .frame(minHeight: 15 * DroppyUI.typeScale)
                         .background(DroppyUI.amber.opacity(0.14), in: Capsule())
                     }
                     .buttonStyle(DroppyPressStyle())
@@ -264,7 +270,7 @@ extension IslandClipboardView {
             .font(DroppyUI.captionFont(.semibold))
             .foregroundStyle(strong ? .white : Color.primary)
             .padding(.horizontal, DroppyUI.Space.s)
-            .frame(height: 15)
+            .frame(minHeight: 15 * DroppyUI.typeScale)
             .background(strong ? AnyShapeStyle(Self.tint) : AnyShapeStyle(Color.primary.opacity(0.12)), in: Capsule())
     }
 
@@ -272,4 +278,46 @@ extension IslandClipboardView {
         sourceIcons.icon(forBundleID: item.sourceBundleID)
     }
 
+}
+
+/// The top pill of a Clips card: what the clip is, and — when it fits beside
+/// the kind — how long ago it arrived. The card is only about 136pt wide, so at
+/// large Dynamic Type the timestamp cannot share the pill with the kind label;
+/// `ViewThatFits` in `cardHeader` picks the kind-only variant instead of
+/// truncating both. The geometry is a pure function so a test can pin the
+/// width at which that switch has to happen.
+struct ClipCardHeaderChip: View {
+    let label: String
+    let ago: String?
+    let icon: NSImage?
+    let ink: Color
+    let fill: Color
+    let scale: CGFloat
+
+    /// The pill's usable width in a card of `contentWidth` points: the ⋯ menu
+    /// and the two 3pt gaps to its left take the rest of the header row.
+    static func availableWidth(contentWidth: CGFloat = 120, scale: CGFloat = DroppyUI.typeScale) -> CGFloat {
+        contentWidth - 20 * scale - 6 * scale
+    }
+
+    var body: some View {
+        HStack(spacing: 3) {
+            if let icon {
+                Image(nsImage: icon).resizable().frame(width: 11 * scale, height: 11 * scale)
+            }
+            Text(label)
+                .font(DroppyUI.captionFont(.semibold))
+                .foregroundStyle(ink)
+            if let ago {
+                Text(L10n.f("\u{00B7} %@", ago))
+                    .font(DroppyUI.captionFont())
+                    .foregroundStyle(ink.opacity(0.55))
+            }
+        }
+        .lineLimit(1)
+        .padding(.horizontal, DroppyUI.Space.xs)
+        .frame(minHeight: 17 * scale)
+        .background(fill, in: Capsule())
+        .fixedSize(horizontal: true, vertical: false)
+    }
 }

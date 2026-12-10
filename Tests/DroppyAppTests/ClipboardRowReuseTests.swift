@@ -63,6 +63,34 @@ final class ClipboardRowReuseTests: XCTestCase {
         XCTAssertEqual(rebuiltExisting, [], "existing row identities and inputs are unchanged, so their bodies are not rebuilt")
     }
 
+    func testCardHeaderChipDropsTheAgeBeforeItTruncatesAtLargeType() {
+        let previous = DroppyUI.typeScale
+        defer { DroppyUI.typeScale = previous }
+
+        func chip(ago: String?, scale: CGFloat) -> ClipCardHeaderChip {
+            ClipCardHeaderChip(label: "Text", ago: ago, icon: nil, ink: .white, fill: .white, scale: scale)
+        }
+        func size(_ view: some View) -> CGSize {
+            NSHostingView(rootView: view.environment(\.colorScheme, .dark)).fittingSize
+        }
+
+        DroppyUI.typeScale = 1.0
+        let defaultFull = size(chip(ago: "2 min. ago", scale: 1))
+        XCTAssertLessThanOrEqual(defaultFull.width, ClipCardHeaderChip.availableWidth(),
+                                 "at default type the full kind · age pill has to fit, as it does in the shipped cards")
+
+        DroppyUI.typeScale = 1.47
+        let xlargeFull = size(chip(ago: "2 min. ago", scale: 1.47))
+        let xlargeKind = size(chip(ago: nil, scale: 1.47))
+        let available = ClipCardHeaderChip.availableWidth()
+        XCTAssertGreaterThan(xlargeFull.width, available,
+                             "at accessibility type the timestamp cannot share the pill with the kind")
+        XCTAssertLessThanOrEqual(xlargeKind.width, available,
+                                 "the kind-only variant still fits, so ViewThatFits can fall back to it")
+        XCTAssertGreaterThan(xlargeKind.height, defaultFull.height - 0.5,
+                             "the pill grows with Dynamic Type instead of clipping its scaled caption")
+    }
+
     func testClipCardGridInsertAndClipKindThroughput() async throws {
         let service = ClipboardService(startMonitoring: false, defaults: TestDefaults.make().defaults,
                                        pasteboard: TestDefaults.pasteboard())
