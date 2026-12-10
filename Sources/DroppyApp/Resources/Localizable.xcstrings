@@ -29844,6 +29844,23 @@
         }
       }
     },
+    "Stay awake duration": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stay awake duration"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duração de manter ativo"
+          }
+        }
+      }
+    },
     "Stay awake with lid closed": {
       "extractionState": "manual",
       "localizations": {

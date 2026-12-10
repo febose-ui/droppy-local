@@ -22,6 +22,7 @@ struct CommandTileFrame<Content: View>: View {
                     .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(DroppyUI.text)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 Spacer(minLength: 2)
                 if let badge {
                     Text(badge)
@@ -109,8 +110,12 @@ struct StayAwakeCommandTile: View {
                     Text(awakePrimaryText)
                         .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(DroppyUI.text)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.85)
                     Text(awakeIsActive ? L10n.s("Power assertion active") : L10n.s("No assertion"))
                         .font(DroppyUI.captionFont())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 2)
                 VStack(alignment: .trailing, spacing: 3) {
@@ -124,10 +129,17 @@ struct StayAwakeCommandTile: View {
                             Button(duration.title) { store.stayAwakeDurationMinutes = duration.minutes }
                         }
                     } label: {
-                        Text(StayAwakeDuration(minutes: store.stayAwakeDurationMinutes).title)
-                            .font(DroppyUI.captionFont(.medium))
+                        if DroppyUI.isLargeType() {
+                            Image(systemName: "timer")
+                                .font(DroppyUI.captionFont(.semibold))
+                        } else {
+                            Text(StayAwakeDuration(minutes: store.stayAwakeDurationMinutes).title)
+                                .font(DroppyUI.captionFont(.medium))
+                        }
                     }
                     .menuStyle(.borderlessButton)
+                    .accessibilityLabel(L10n.s("Stay awake duration"))
+                    .accessibilityValue(StayAwakeDuration(minutes: store.stayAwakeDurationMinutes).title)
                 }
             }
         }
@@ -173,6 +185,8 @@ struct ConnectivityCommandTile: View {
                     Text(L10n.s("Bluetooth needs a private API"))
                         .font(DroppyUI.captionFont())
                         .foregroundStyle(DroppyUI.textTertiary)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
                     Spacer(minLength: 2)
                     Button {
                         CallPanelController.shared.show()

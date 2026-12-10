@@ -598,3 +598,16 @@ final class CommandCenterTests: XCTestCase {
         )
     }
 }
+
+extension CommandCenterTests {
+    /// The tile width stays fixed while the text scales, so large-type tiles
+    /// wrap onto more lines; rows grow faster than a linear scale from 1.2×.
+    func testLargeTypeTileRowsGrowFasterThanTheText() {
+        XCTAssertEqual(CommandCenterMetrics.rowPitch(scale: 1.0), 72)
+        XCTAssertEqual(CommandCenterMetrics.rowPitch(scale: 1.47), 72 * 1.47 * 1.35, accuracy: 0.001)
+        XCTAssertEqual(CommandCenterMetrics.rowPitch(scale: 1.07), 72 * 1.07, accuracy: 0.001)
+        let large = CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid, scale: 1.47)
+        let small = CommandCenterMetrics.tileAreaHeight(tileCount: 3, layout: .grid, scale: 1.0)
+        XCTAssertGreaterThan(large, small * 1.47)
+    }
+}

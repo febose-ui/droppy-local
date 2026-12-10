@@ -32,11 +32,16 @@ extension SnapshotRenderer {
 
         let xlargeType = ProcessInfo.processInfo.environment["DROPPY_SNAPSHOT_XLARGE_TYPE"] == "1"
         DroppyUI.updateTypeScale(xlargeType ? .accessibility3 : .large)
-        render(
-            MenuBarPopupView(store: store, displays: DisplaySummary(), onShowNotch: {}, onQuit: {}),
-            size: CGSize(width: 360, height: xlargeType ? 740 : 600),
-            to: url.appendingPathComponent("menu.png")
-        )
+        for (page, name) in [(CommandCenterPage.playback, "menu"),
+                             (.system, "menu-system"),
+                             (.tools, "menu-tools")] {
+            render(
+                MenuBarPopupView(store: store, displays: DisplaySummary(),
+                                 commandCenterPage: page, onShowNotch: {}, onQuit: {}),
+                size: CGSize(width: 360, height: xlargeType ? 740 : 600),
+                to: url.appendingPathComponent("\(name).png")
+            )
+        }
 
         render(
             IslandBackground(finish: .dynamic, cornerRadius: 24, tint: .blue, artwork: DropletArtwork.appIcon)

@@ -23,12 +23,14 @@ struct CommandCenterBoard: View {
     @ObservedObject var store: DroppyStore
     var onBoardHeightChange: ((CGFloat) -> Void)? = nil
     @StateObject private var model: CommandCenterModel
-    @State private var selectedPage: CommandCenterPage = .playback
+    @State private var selectedPage: CommandCenterPage
 
-    init(store: DroppyStore, onBoardHeightChange: ((CGFloat) -> Void)? = nil, model: CommandCenterModel? = nil) {
+    init(store: DroppyStore, onBoardHeightChange: ((CGFloat) -> Void)? = nil,
+         model: CommandCenterModel? = nil, initialPage: CommandCenterPage = .playback) {
         _store = ObservedObject(wrappedValue: store)
         self.onBoardHeightChange = onBoardHeightChange
         _model = StateObject(wrappedValue: model ?? CommandCenterModel())
+        _selectedPage = State(initialValue: initialPage)
     }
     @AppStorage(SettingsKey.commandCenterGlass, store: .droppy) private var glassEnabled = true
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency

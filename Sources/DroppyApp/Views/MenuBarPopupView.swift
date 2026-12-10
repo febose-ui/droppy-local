@@ -27,6 +27,7 @@ struct MenuBarPopupView: View {
     var onBoardHeightChange: ((CGFloat) -> Void)? = nil
     var onOpenDropRecipes: () -> Void = {}
     private let commandCenterModel: CommandCenterModel?
+    var commandCenterPage: CommandCenterPage = .playback
 
     @MainActor init(store: DroppyStore,
          displays: DisplaySummary,
@@ -35,6 +36,7 @@ struct MenuBarPopupView: View {
          shortcuts: ShortcutCenter? = nil,
          stats: SystemStatsService? = nil,
          commandCenterModel: CommandCenterModel? = nil,
+         commandCenterPage: CommandCenterPage = .playback,
          presentation: CommandCenterPresentation = CommandCenterPresentation(),
          onShowNotch: @escaping () -> Void,
          onQuit: @escaping () -> Void,
@@ -54,13 +56,14 @@ struct MenuBarPopupView: View {
         self.onBoardHeightChange = onBoardHeightChange
         self.onOpenDropRecipes = onOpenDropRecipes
         self.commandCenterModel = commandCenterModel
+        self.commandCenterPage = commandCenterPage
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
             preview
-            CommandCenterBoard(store: store, onBoardHeightChange: onBoardHeightChange, model: commandCenterModel)
+            CommandCenterBoard(store: store, onBoardHeightChange: onBoardHeightChange, model: commandCenterModel, initialPage: commandCenterPage)
             dropRecipesRow
             statsStrip
             footer

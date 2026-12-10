@@ -414,3 +414,18 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
     - Added `notes-expanded` and `note-handoff` surfaces to the populated audit (the Notes page's in-place editor through the same `previewExpanded` seam the snapshots use, and the `HandoffChooser` sheet). Both pass without changes.
     - Added `testEscapeInTheClipSearchClearsTheQueryWithoutClosingTheIsland`, which hosts the real `NotchHUDView` on Clips, focuses the search `NSTextField`, and sends Escape through the window: the query clears and the island stays open. This proves R5-19's root cancel key equivalent does not preempt a focused field's own Escape.
   - **Verification:** both AX audits pass with the stricter slider rule and the two new surfaces; `Relay5AccessibilityAndKeyboardTests|AccessibilityAuditTests|SettingsTests|NotesTests|DropRecipe*|LocalizationTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 263 run, 2 skipped, 0 failures in 126.1s.
+
+## Final full debug suite (after R5-44)
+
+- **Command:** `swift test` (2026-12-10 06:53 – 06:56 UTC, 144.4s)
+- **Result:** `Executed 1394 tests, with 11 tests skipped and 0 failures (0 unexpected)` — fully green with the stricter slider rule, the Notes-editor/handoff audit surfaces and the integrated Clips-search Escape test.
+
+- **R5-45: The Command Center's System and Tools pages join the snapshot matrix; large-type tiles no longer clip their own content.**
+  - **What changed:**
+    - `CommandCenterBoard`/`MenuBarPopupView` accept an `initialPage`/`commandCenterPage`; `menu.png` now renders Playback, `menu-system.png` and `menu-tools.png` render the other two boards. Those pages had never been rendered, and at accessibility3 they were badly clipped: "Mac may sleep" and the Bluetooth note overflowed their cards, the duration menu showed "Indef…", the Brightness/Timers tiles were cut at the viewport edge and "Pulse" truncating to "Pul…" beside its badge.
+    - `CommandCenterMetrics.rowPitch(scale:)` adds a 1.35× wrapping factor from 1.2× (the tile width stays fixed while text scales, so lines multiply); below 1.2 the reference pitch is exact. `tileAreaHeight` uses it.
+    - `StayAwakeCommandTile` limits its status to two scaled lines and its detail to one; the duration menu becomes a timer glyph at large type (new "Stay awake duration" AX label/value, en + pt-PT catalog key). `ConnectivityCommandTile`'s Bluetooth note takes two scaled lines beside the camera button. `CommandTileFrame`'s title gets `minimumScaleFactor(0.8)` so "Pulse" fits beside its badge.
+  - **Before / After visual renders (xlarge):**
+    - `menu-system.png` (before: `build/relay6-review/r6-45-xlarge/menu-system.png`, overflowing text and clipped tiles; after: `build/relay6-review/r6-47-xlarge/menu-system.png`, "Mac may sleep" two lines, timer glyph, "No assertion" one line, Wi-Fi + two-line Bluetooth note + camera button, Brightness 80% + bar + note all inside their cards).
+    - `menu-tools.png` (before: `build/relay6-review/r6-45-xlarge/menu-tools.png`; after: `build/relay6-review/r6-47-xlarge/menu-tools.png`, "Pulse" full beside the badge, Screenshots and Timers complete). `menu.png` Playback stays unclipped with the taller row pitch.
+  - **Verification:** `CommandCenterTests|LocalizationTests|DesignTokensTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 61/61 passed, including new `testLargeTypeTileRowsGrowFasterThanTheText`.

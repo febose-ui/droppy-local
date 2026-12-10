@@ -19,7 +19,14 @@ enum CommandCenterMetrics {
     /// when shrinking; growing can reserve the final transparent window at once.
     static let layoutAnimationDuration: TimeInterval = 0.16
     static var maximumTileAreaHeight: CGFloat { 196 * DroppyUI.typeScale }
-    static var rowPitch: CGFloat { 72 * DroppyUI.typeScale }
+    static var rowPitch: CGFloat { rowPitch(scale: DroppyUI.typeScale) }
+
+    /// The tile width stays fixed while the text scales, so a large-type tile
+    /// wraps onto more lines than a linear scale accounts for. Rows grow by an
+    /// extra factor from 1.2× on; below that the reference pitch is exact.
+    static func rowPitch(scale: CGFloat) -> CGFloat {
+        72 * scale * (scale >= 1.2 ? 1.35 : 1)
+    }
     static var emptyHeight: CGFloat { 132 * DroppyUI.typeScale }
     static let pinnedChromeTopPadding: CGFloat = 2
     static let pinnedChromeBottomPadding: CGFloat = 4
@@ -46,7 +53,7 @@ enum CommandCenterMetrics {
         case .grid: rows = (tileCount + layout.columns - 1) / layout.columns
         case .focus: rows = 1
         }
-        return min(196 * scale, CGFloat(rows) * (72 * scale) + 2)
+        return min(196 * scale, CGFloat(rows) * rowPitch(scale: scale) + 2)
     }
 
     /// Total scroll viewport height. Subtracting the pinned inset leaves the
