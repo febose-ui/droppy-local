@@ -47,6 +47,10 @@ struct SSliderRow: View {
                 .labelsHidden()
                 .controlSize(.small)
                 .frame(width: trackWidth)
+                // The row's title is drawn beside the slider; a labels-hidden
+                // slider has no AX name of its own.
+                .accessibilityLabel(title)
+                .accessibilityValue(value(current))
 
                 if chip {
                     Text(value(current))

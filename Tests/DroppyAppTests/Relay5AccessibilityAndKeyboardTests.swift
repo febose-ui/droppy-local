@@ -19,10 +19,20 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
         let islandHeight = ShelfMetrics.schoolHeight(topInset: 32)
         let islandSize = NSSize(width: islandWidth, height: islandHeight)
 
+        // The Notes page's expanded editor is rendered through the same static
+        // seam the snapshot matrix uses.
+        IslandNotesView.previewExpanded = env.store.notes.first?.id
+        defer { IslandNotesView.previewExpanded = nil }
+
         let surfaces: [(name: String, size: NSSize, view: AnyView)] = [
             ("populated-today", islandSize, env.wrap(env.notch(tab: .today))),
             ("populated-homework", islandSize, env.wrap(env.notch(tab: .homework))),
             ("populated-notes", islandSize, env.wrap(env.notch(tab: .notes))),
+            ("notes-expanded", islandSize, env.wrap(env.notch(tab: .notes))),
+            ("note-handoff", NSSize(width: 430, height: 360), env.wrap(
+                HandoffChooser(note: env.store.notes[0], recentFolders: ["/System/Library/CoreServices"],
+                               onCancel: {}, onStart: { _, _ in }, island: env.island)
+            )),
             ("populated-files", islandSize, env.wrap(env.notch(tab: .files))),
             ("populated-clips", islandSize, env.wrap(IslandClipboardView(clipboard: env.clipboard, island: env.island))),
             ("populated-agents", islandSize, env.wrap(env.notch(tab: .agents))),
@@ -121,6 +131,60 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
             }
         }
         XCTAssertTrue(issues.isEmpty, "Settings AX issues:\n" + issues.joined(separator: "\n"))
+    }
+
+    /// The island root's Escape key equivalent must not preempt a focused
+    /// text field's own Escape. With a live Clips search, one Escape clears
+    /// the query and leaves the island open; a second one (field no longer
+    /// focused) closes it.
+    func testEscapeInTheClipSearchClearsTheQueryWithoutClosingTheIsland() async throws {
+        _ = NSApplication.shared
+        let env = Harness()
+        defer { env.restore() }
+        defer { Self.releaseSharedHost() }
+        let previousQuery = ClipboardService.shared.searchQuery
+        defer { ClipboardService.shared.searchQuery = previousQuery }
+        ClipboardService.shared.searchQuery = "clip"
+
+        var closed = false
+        let islandSize = NSSize(width: ShelfMetrics.schoolWidth, height: ShelfMetrics.schoolHeight(topInset: 32))
+        let view = NotchHUDView(store: env.store, island: env.island, screenModel: env.screenModel,
+                                onExpand: { expanded in if !expanded { closed = true } },
+                                initialTab: .clipboard, filesClipboard: env.clipboard)
+        let pair = obtainHost(view: AnyView(view.environment(\.colorScheme, .dark)), size: islandSize)
+        pair.hosting.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(200))
+
+        guard let field = Self.firstTextField(in: pair.hosting) else {
+            return XCTFail("the Clips search must be a real NSTextField")
+        }
+        pair.window.makeFirstResponder(field)
+        try await Task.sleep(for: .milliseconds(60))
+        Self.sendEscape(to: pair.window)
+        try await Task.sleep(for: .milliseconds(150))
+
+        XCTAssertEqual(ClipboardService.shared.searchQuery, "",
+                       "Escape in the search clears it instead of closing the island")
+        XCTAssertFalse(closed, "the island stays open while the search field handles Escape")
+    }
+
+    private static func firstTextField(in view: NSView) -> NSTextField? {
+        if let field = view as? NSTextField { return field }
+        for subview in view.subviews {
+            if let field = firstTextField(in: subview) { return field }
+        }
+        return nil
+    }
+
+    private static func sendEscape(to window: NSWindow) {
+        guard let event = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil,
+            characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}",
+            isARepeat: false, keyCode: 53
+        ) else { return }
+        window.sendEvent(event)
     }
 
     // MARK: - Key-View Loop Coverage Across Remaining Island Pages & Settings Panes
@@ -361,7 +425,9 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
                 if role == kAXButtonRole as String && !label.isEmpty {
                     result.buttonLabels.insert(label)
                 }
-                if label.isEmpty && (role == kAXButtonRole as String || val.isEmpty) && role != kAXSliderRole as String {
+                // A slider's value is not its name: VoiceOver says "40%" but
+                // not what is being set.
+                if label.isEmpty && (role == kAXButtonRole as String || role == kAXSliderRole as String || val.isEmpty) {
                     result.issues.append("unlabeled \(role) at \((path + [role]).suffix(4).joined(separator: " > "))")
                 }
             }

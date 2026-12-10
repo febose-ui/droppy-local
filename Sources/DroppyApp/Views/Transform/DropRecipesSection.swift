@@ -252,6 +252,8 @@ struct DropRecipesSection: View {
                 set: { q in session.updateSelected { $0.quality = (q * 20).rounded() / 20 } }
             ), in: DropRecipe.qualityRange)
             .frame(width: 150)
+            .accessibilityLabel(L10n.s("Quality"))
+            .accessibilityValue("\(Int((recipe.quality * 100).rounded()))%")
             Text("\(Int((recipe.quality * 100).rounded()))%")
                 .font(DroppyUI.emphasisFont())
                 .monospacedDigit()
