@@ -32,16 +32,14 @@ struct TrayFileTile: View {
         _notice = State(initialValue: notice)
     }
 
-    private var missing: Bool { item.isMissing() }
-    /// Parked through the reviewed flow and since altered: unusable until
-    /// re-reviewed, exactly like a missing file, but with its own label.
     private var stale: Bool { tray.staleEvidence.contains(item.id) }
-    private var unavailable: Bool { missing || stale }
     private var canRelink: Bool { tray.canRelink(item) }
 
     var body: some View {
+        let missing = item.isMissing()
+        let unavailable = missing || stale
         VStack(spacing: 4) {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: item.path))
+            Image(nsImage: ClipFileIcon.icon(forPath: item.path))
                 .resizable()
                 .frame(width: 44, height: 44)
                 .opacity(unavailable ? 0.45 : 1)

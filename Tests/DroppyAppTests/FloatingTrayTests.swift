@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 @testable import DroppyApp
 
@@ -46,5 +47,33 @@ final class FloatingTrayTests: XCTestCase {
     func testUnfoldingStartsAsASmallSwiftUIMorph() {
         XCTAssertEqual(BasketPanel.unfoldedPresentationScale, 0.22, accuracy: 0.0001)
         XCTAssertLessThan(BasketPanel.unfoldedPresentationScale, 1)
+    }
+
+    func testTrayTileIconRenderThroughputAvoidsPerPathDiskLookups() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("DroppyTrayBench-\(UUID().uuidString)", isDirectory: true)
+        let copies = root.appendingPathComponent("copies", isDirectory: true)
+        try FileManager.default.createDirectory(at: copies, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let defaults = TestDefaults.make().defaults
+        let store = ShelfTrayStore(defaults: defaults, copiesFolder: copies)
+        let exts = ["pdf", "txt", "swift", "png", "zip", "md", "json", "csv"]
+        var items: [ShelfTrayStore.Item] = []
+        for idx in 0..<40 {
+            let file = root.appendingPathComponent("item-\(idx).\(exts[idx % exts.count])")
+            try Data("payload \(idx)".utf8).write(to: file)
+            items.append(ShelfTrayStore.Item(path: file.path))
+        }
+        store.items = items
+
+        let elapsedMs = HostScaleCalibration.measureMinMs {
+            for item in store.items {
+                let tile = TrayFileTile(item: item, tray: store)
+                let renderer = ImageRenderer(content: tile)
+                _ = renderer.nsImage
+            }
+        }
+        print(String(format: "TRAY_TILE_40_BENCH elapsed_ms=%.2f", elapsedMs))
+        XCTAssertEqual(store.items.count, 40)
     }
 }

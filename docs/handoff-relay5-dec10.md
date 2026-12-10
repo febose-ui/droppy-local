@@ -38,3 +38,13 @@ Branch `relay5/droppy-dec10`. Local commits only, nothing pushed. Continues from
       - Before: `schedule200_ms=249.97`, `homework200_ms=10.48`.
       - After: `schedule200_ms=2.59` (96.5× faster), `homework200_ms=0.02` (524× faster).
   - **Verification:** `HomeworkScheduleTests|IslandTodaySurfaceTests|HomeworkDetailUITests|HomeworkTonightTests|Pass22HomeworkFreshnessTests|Calendar` — 46/46 passed in 1.088s; `LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 4/4 passed.
+
+- **R5-4: Basket `TrayFileTile` cached UTType icon lookup and single missing check per body.**
+  - **What changed:**
+    - Replaced `NSWorkspace.shared.icon(forFile: item.path)` in `TrayFileTile` (`Sources/DroppyApp/Views/Shelf/TrayFileTile.swift`) with `ClipFileIcon.icon(forPath: item.path)` so Basket tile rendering and hover never perform per-path disk/LaunchServices icon lookups on the main actor.
+    - Evaluated `item.isMissing()` once per `TrayFileTile.body` instead of repeatedly across `unavailable`, status badges, and help text.
+  - **Before / After measurements:**
+    - `FloatingTrayTests.testTrayTileIconRenderThroughputAvoidsPerPathDiskLookups` (40 file tiles rendered):
+      - Before: `elapsed_ms=104.62`.
+      - After: `elapsed_ms=34.00` (3.08× faster, -67.5%).
+  - **Verification:** `FloatingTrayTests|BasketAuditTests|BasketFeatureTests|TrayRelinkHarnessTests|TrayMoveRecoveryTests` — 59 passed, 4 skipped (env-gated manual picker/share/shot tests), 0 failures in 13.317s.
