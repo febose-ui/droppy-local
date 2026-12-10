@@ -41,6 +41,14 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
             ("menu-bar-popup", NSSize(width: 360, height: 580), env.wrap(
                 MenuBarPopupView(store: env.store, displays: DisplaySummary(), onShowNotch: {}, onQuit: {})
             )),
+            ("menu-system", NSSize(width: 360, height: 600), env.wrap(
+                MenuBarPopupView(store: env.store, displays: DisplaySummary(),
+                                 commandCenterPage: .system, onShowNotch: {}, onQuit: {})
+            )),
+            ("menu-tools", NSSize(width: 360, height: 600), env.wrap(
+                MenuBarPopupView(store: env.store, displays: DisplaySummary(),
+                                 commandCenterPage: .tools, onShowNotch: {}, onQuit: {})
+            )),
             ("launcher", NSSize(width: 520, height: 340), env.wrap(LauncherView(center: env.launcher))),
             ("intro", NSSize(width: 500, height: 520), AnyView(IntroView(openIsland: {}, openSettings: {}, onDismiss: {}))),
             ("whats-new", NSSize(width: 380, height: 560), env.wrap(WhatsNewView(version: "1.0.0", close: {}))),
@@ -350,6 +358,10 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
     }
 
     private func auditAXLabels(rootView: AnyView, size: NSSize, surface: String) async -> AXAuditResult {
+        // The menu popup brings up the shared player and stats services; after
+        // the playback popup, a reused host renders a later page blank. Give
+        // each menu surface its own host.
+        if surface.hasPrefix("menu-") { Self.releaseSharedHost() }
         let pair = obtainHost(view: rootView, size: size)
 
         let app = AXUIElementCreateApplication(getpid())

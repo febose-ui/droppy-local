@@ -446,3 +446,7 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
 - **Command:** `swift test` (2026-12-10 08:48 – 08:52 UTC, 188.9s)
 - **Result:** `Executed 1395 tests, with 11 tests skipped and 0 failures (0 unexpected)` — fully green: the stricter slider rule, the Notes-editor/handoff/agent-sheet/Files-strip AX surfaces, the all-Settings-panes audit, the load-tolerant AX window budget, and the page-aware Command Center tile grids.
 - **Final bundle gate (after R5-47):** `scripts/bundle.sh` succeeded — release build 145.0s, `build/Droppy Local.app` re-signed and bundled. Not installed or launched; the installed copy and the owner's real hook settings were not touched.
+
+- **R5-48: The menu popup's System and Tools pages join the populated AX audit.**
+  - **What changed:** `menu-system` and `menu-tools` surfaces now run the same label audit as the island pages. A reused audit host that had first rendered the Playback popup rendered these pages blank (0 controls, 0 labelled elements, 0 lit pixels), so each menu surface now gets its own host (`releaseSharedHost` before hosting). With that, both pages expose their controls (stay-awake switch, duration menu, Meetings, screenshot folder actions, timer transport) with labels and no issues. No app change was needed.
+  - **Verification:** the populated audit passes with the two pages; `Relay5AccessibilityAndKeyboardTests|AccessibilityAuditTests|CommandCenterTests|LocalizationTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 58/58 passed in 44.7s.
