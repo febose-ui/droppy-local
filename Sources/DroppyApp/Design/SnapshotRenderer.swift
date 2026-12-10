@@ -26,6 +26,10 @@ enum SnapshotRenderer {
 
         seedNoteFixtures(in: store)
         let scene = Scene(url: url, store: store)
+        if ProcessInfo.processInfo.environment["DROPPY_SNAPSHOT_CLIPS_ONLY"] == "1" {
+            renderClipAndFileScenes(scene: scene)
+            return true
+        }
         renderOpeningScenes(scene: scene)
 
         // Agents and laps are fixtures from the first render on, so no PNG
