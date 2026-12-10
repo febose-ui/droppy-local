@@ -245,3 +245,16 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
   - **Before / After visual render (`today-after-school.png` at xlarge):**
     - Before: `build/relay6-review/r6-5-full-xlarge/today-after-school.png`; after: `build/relay6-review/r6-6-full-xlarge/today-after-school.png`. "11:30" and "14:00" sit on one line in their column; the default render keeps the 38pt gutter.
   - **Verification:** `IslandTodaySurfaceTests|HomeworkScheduleTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 29/29 passed, including new `testNextDayPreviewTimeGutterScalesWithType`.
+
+- **R5-23: The Pulse launcher and the Clips classic list join the snapshot matrix, and the launcher's fixture rows survive a field write-back.**
+  - **What changed:**
+    - Added `SnapshotRenderer+Launcher.swift`: `launcher.png` renders `LauncherView` from fixed `LauncherCandidate` rows (apps, a settings pane, a file, a clip) in its own preferences domain — no Spotlight query, no real clipboard, no desktop — at 640×460 in both the default and xlarge passes. This surface had no render before.
+    - `LauncherCenter.seedForPreview(sections:query:)` now also disables live searching. A focused `TextField` can write its binding back (the same query), which used to start a real search — settings-only rows first, then Spotlight — and replace the fixture mid-render.
+    - `clips-list.png` renders `IslandClipboardView(layoutOverride: "Classic")` from the same Clips fixtures as `clips-page.png`, so the second layout is reviewed at both scales too.
+  - **Renders:** `build/relay6-review/r6-8-default/{launcher,clips-list}.png` and `r6-8-xlarge/{launcher,clips-list}.png` — header, grouped rows, footer hints and the classic list rows all fit at accessibility type (the launcher's last group is simply below the scroll, as in the app).
+  - **Verification:** `LauncherTests` — 41/41 passed, including new `testLauncherPreviewFixtureSurvivesAFieldWriteBack`.
+
+## Measurements after relay 6 (release, isolated routes)
+
+- **Island open** (`scripts/probe-open-latency.py`, 40 opens, `DROPPY_OPEN_PROBE_ISOLATED=1`): `island-opened` p50 0.68 ms / p95 1.05 ms; `island-open-committed` p50 **3.74 ms** / p95 **5.69 ms** / max 7.03 ms. Previous isolated run (`open-latency-relay3-isolated.json`): committed p50 6.06 / p95 7.89 / max 120.1. Artifact: `docs/measurements/open-latency-relay6.json`. No open-path work was needed; this is the "no problem found" line for that part of Area A.
+- **Island page switches** (`scripts/probe-page-switch-run.sh release 3`, n=333, 56 pairs, 0 mismatched commits): mean **7.60 ms**, p50 **6.69 ms**, p95 **13.59 ms**, max 33.68 ms — versus relay 5's `mean 12.42 / p50 10.94 / p95 22.75 / max 47.79` on the same isolated route. Slowest pairs are still the three school pages → Music (agents→shelf p95 28.7 ms), all well inside the 100 ms target. Artifact: `docs/measurements/page-switch-relay6.json`.

@@ -608,3 +608,38 @@ private extension LauncherEvaluation {
         return nil
     }
 }
+
+@MainActor
+extension LauncherTests {
+    /// The snapshot renderer seeds Pulse with fixed rows. A focused TextField
+    /// can write its binding back (the same query string), which used to start
+    /// a real search — settings-only rows, then Spotlight — and replace the
+    /// fixture mid-render.
+    func testLauncherPreviewFixtureSurvivesAFieldWriteBack() {
+        let defaults = TestDefaults.make().defaults
+        let center = LauncherCenter(defaults: defaults, appRecordsLoader: { [] })
+        center.clipItems = { [] }
+        center.windowEntries = { [] }
+        let candidates = [
+            LauncherCandidate(id: "droppy", title: "Droppy Local", subtitle: "Application",
+                              symbol: "app.fill", group: .apps, kind: .app,
+                              payload: .app(path: "/Applications/Droppy Local.app")),
+            LauncherCandidate(id: "dropbox", title: "Dropbox", subtitle: "Application",
+                              symbol: "app.fill", group: .apps, kind: .app,
+                              payload: .app(path: "/Applications/Dropbox.app")),
+        ]
+        center.seedForPreview(
+            sections: LauncherSources.grouped(LauncherRanking.ranked(candidates, query: "dro")),
+            query: "dro"
+        )
+        let before = center.sections.flatMap(\.items).map(\.title)
+        XCTAssertEqual(before, ["Dropbox", "Droppy Local"])
+
+        center.setQuery("dro")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+
+        XCTAssertEqual(center.sections.flatMap(\.items).map(\.title), before,
+                       "a field write-back must not replace the fixture rows")
+        TestDefaults.removeAll()
+    }
+}

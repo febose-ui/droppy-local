@@ -30,6 +30,15 @@ extension SnapshotRenderer {
             size: clipsPageSize,
             to: url.appendingPathComponent("clips-page.png")
         )
+        // The classic list layout, from the same fixtures, so both Clips
+        // layouts are in the review matrix.
+        render(
+            IslandClipboardView(clipboard: clips, island: IslandState(), layoutOverride: "Classic")
+                .padding(18)
+                .background(IslandBackground(finish: store.finish, cornerRadius: 24)),
+            size: clipsPageSize,
+            to: url.appendingPathComponent("clips-list.png")
+        )
 
         // Today's Files in the real island shell, still at the compact panel
         // width. Its history is a separate fixture service: empty and populated

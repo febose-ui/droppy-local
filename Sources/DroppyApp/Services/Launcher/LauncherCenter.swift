@@ -66,6 +66,7 @@ final class LauncherCenter: ObservableObject {
     private var appCache: [LauncherAppRecord] = []
     private var appRefreshGeneration = 0
     private var isRecordingHotkey = false
+    private var previewSearchDisabled = false
     private lazy var panel = LauncherPanel(center: self)
 
     init(defaults: UserDefaults = .droppy,
@@ -204,6 +205,7 @@ final class LauncherCenter: ObservableObject {
 
     func setQuery(_ text: String) {
         query = text
+        guard !previewSearchDisabled else { return }
         searchGeneration += 1
         let generation = searchGeneration
         searchTask?.cancel()
@@ -280,6 +282,18 @@ final class LauncherCenter: ObservableObject {
     }
 
     var flatItems: [LauncherItem] { sections.flatMap(\.items) }
+
+    /// Snapshot fixtures: publish a fixed result set without a search, so the
+    /// render never asks Spotlight or the real clipboard for anything. A
+    /// `TextField` can write its binding back on focus, which would otherwise
+    /// start a real search and replace these rows.
+    func seedForPreview(sections: [LauncherSection], query: String = "dro") {
+        self.query = query
+        self.sections = sections
+        self.selectedID = sections.first?.items.first?.id
+        previewSearchDisabled = true
+        resultsVersion += 1
+    }
 
     // MARK: Keyboard navigation and activation
 
