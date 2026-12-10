@@ -85,6 +85,18 @@ actor ClipThumbnailStore {
         return cg.bytesPerRow * cg.height
     }
 
+    /// Drops the cached bitmaps (and their synchronous mirror) for paths that
+    /// are no longer in the history — a removed clip or a cleared history.
+    /// Pinned clips that stay visible keep theirs.
+    func forget(paths: Set<String>) {
+        guard !paths.isEmpty else { return }
+        for path in paths {
+            if let entry = entries.removeValue(forKey: path) { bytes -= entry.bytes }
+            inFlight.removeValue(forKey: path)
+        }
+        Task { @MainActor in ClipArtworkMemo.forget(paths: paths) }
+    }
+
     func statistics() -> (entries: Int, bytes: Int, completedLoads: Int, statCount: Int) {
         (entries.count, bytes, completedLoads, statCount)
     }
@@ -129,6 +141,12 @@ enum ClipArtworkMemo {
     static func reset() {
         order.removeAll()
         arts.removeAll()
+    }
+
+    static func forget(paths: Set<String>) {
+        guard !paths.isEmpty else { return }
+        for path in paths { arts.removeValue(forKey: path) }
+        order.removeAll { paths.contains($0) }
     }
 
     static var count: Int { arts.count }

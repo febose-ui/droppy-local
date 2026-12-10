@@ -202,6 +202,8 @@ extension ClipboardService {
         if pendingCaptures > 0 { pendingRemovals.append(PendingRemoval(text: item.text, type: item.type, filePaths: item.filePaths, date: Date())) }
         items.removeAll { $0.id == item.id }
         deleteOwnImage(item)
+        let paths = Set(item.fileURLs.map(\.path))
+        if !paths.isEmpty { Task { await ClipThumbnailStore.shared.forget(paths: paths) } }
         saveItems()
     }
 
@@ -214,7 +216,9 @@ extension ClipboardService {
         clearUndoTimer?.invalidate()
         clearUndoSnapshot = items
         canUndoClear = items.contains { !$0.isPinned }
+        let removedPaths = Set(items.filter { !$0.isPinned }.flatMap { $0.fileURLs.map(\.path) })
         items.removeAll { !$0.isPinned }
+        if !removedPaths.isEmpty { Task { await ClipThumbnailStore.shared.forget(paths: removedPaths) } }
         saveItems()
         guard canUndoClear else { return }
         let timer = Timer(timeInterval: 20, repeats: false) { [weak self] _ in

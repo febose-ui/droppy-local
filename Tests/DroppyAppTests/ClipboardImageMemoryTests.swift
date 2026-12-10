@@ -147,3 +147,38 @@ final class ClipboardImageMemoryTests: XCTestCase {
         XCTAssertEqual(stats.completedLoads, 2, "a changed file stamp gets a fresh thumbnail instead of stale art")
     }
 }
+
+extension ClipboardImageMemoryTests {
+    /// Clearing history is a privacy action: the decoded bitmaps for the clips
+    /// that leave the list should go with them. Pinned clips stay, so theirs do.
+    func testClearAllForgetsUnpinnedThumbnailsButKeepsPinnedOnes() async throws {
+        let folder = try makeLargeImages(count: 2)
+        let pinnedPath = folder.appendingPathComponent("large-000.png").path
+        let unpinnedPath = folder.appendingPathComponent("large-001.png").path
+        await ClipThumbnailStore.shared.resetForTesting()
+
+        let service = ClipboardService(startMonitoring: false, defaults: TestDefaults.make().defaults,
+                                       pasteboard: TestDefaults.pasteboard())
+        service.items = [
+            ClipboardItem(type: .images, text: pinnedPath, detail: ClipboardService.copiedImageDetail,
+                          date: Date(), isPinned: true),
+            ClipboardItem(type: .images, text: unpinnedPath, detail: ClipboardService.copiedImageDetail,
+                          date: Date().addingTimeInterval(1)),
+        ]
+        let pinnedArt = await ClipThumbnailStore.shared.load(path: pinnedPath)
+        let unpinnedArt = await ClipThumbnailStore.shared.load(path: unpinnedPath)
+        ClipArtworkMemo.remember(pinnedArt, for: pinnedPath)
+        ClipArtworkMemo.remember(unpinnedArt, for: unpinnedPath)
+        var stats = await ClipThumbnailStore.shared.statistics()
+        XCTAssertEqual(stats.entries, 2)
+
+        service.clearAll()
+        try await Task.sleep(for: .milliseconds(40))
+
+        stats = await ClipThumbnailStore.shared.statistics()
+        XCTAssertEqual(stats.entries, 1, "only the pinned clip keeps its decoded bitmap")
+        XCTAssertNotNil(ClipArtworkMemo.art(for: pinnedPath))
+        XCTAssertNil(ClipArtworkMemo.art(for: unpinnedPath))
+        XCTAssertEqual(service.items.map(\.text), [pinnedPath], "pinned clips survive a clear")
+    }
+}

@@ -304,6 +304,7 @@ final class LocalizationTests: XCTestCase {
         for case let file as URL in enumerator where file.pathExtension == "swift" {
             // L10n is the resolver itself; snapshot fixtures are never seen by users.
             if file.lastPathComponent == "L10n.swift" { continue }
+            if file.lastPathComponent.hasPrefix("SnapshotRenderer") { continue }
             let text = try String(contentsOf: file, encoding: .utf8)
             for regex in regexes {
                 for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
