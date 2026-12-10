@@ -1,7 +1,6 @@
 import SwiftUI
 
-struct DropletStorePane: View {
-    enum Filter: String, CaseIterable, Identifiable {
+struct DropletStorePane: View {    enum Filter: String, CaseIterable, Identifiable {
         case all = "All droplets"
         case droppy = "By Droppy"
         case community = "Community"
@@ -116,6 +115,19 @@ private struct StoreScrollKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
+/// Store-row geometry that follows Dynamic Type. At the default scale a blurb
+/// is one line and the "New" chip is 15pt; at accessibility type the blurb
+/// takes a second line and the chip grows so its caption cannot clip.
+enum DropletStoreLayout {
+    static func blurbLineLimit(scale: CGFloat = DroppyUI.typeScale) -> Int {
+        scale < 1.2 ? 1 : 2
+    }
+
+    static func newChipHeight(scale: CGFloat = DroppyUI.typeScale) -> CGFloat {
+        15 * scale
+    }
+}
+
 private struct DropletRow: View {
     let item: DropletItem
     var onDetail: (DropletDetail) -> Void
@@ -196,14 +208,18 @@ private struct DropletRow: View {
                                 .font(DroppyUI.captionFont(.semibold))
                                 .foregroundStyle(SettingsMetrics.secondary)
                                 .padding(.horizontal, DroppyUI.Space.s)
-                                .frame(height: 15)
+                                .frame(minHeight: DropletStoreLayout.newChipHeight())
                                 .background(SettingsMetrics.chip, in: Capsule())
                         }
                     }
                     Text(item.blurb)
                         .font(DroppyUI.bodyFont())
                         .foregroundStyle(SettingsMetrics.secondary)
-                        .lineLimit(1)
+                        // A store blurb is one line at the default scale; at
+                        // accessibility type it takes a second line rather than
+                        // cutting "Mute and share without leaving y…".
+                        .lineLimit(DropletStoreLayout.blurbLineLimit())
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 12)
                 authorBadge

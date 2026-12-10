@@ -337,3 +337,16 @@ extension SettingsTests {
         XCTAssertFalse(ClipCardsMock.bleedsBelowBanner(scale: DroppyUI.typeScale(for: .accessibility3)))
     }
 }
+
+extension SettingsTests {
+    /// Store blurbs and the "New" chip follow Dynamic Type: one line and a
+    /// 15pt chip at the default scale, two lines and a taller chip at
+    /// accessibility type.
+    func testDropletStoreRowLayoutFollowsTypeScale() {
+        XCTAssertEqual(DropletStoreLayout.blurbLineLimit(scale: 1.0), 1)
+        XCTAssertEqual(DropletStoreLayout.blurbLineLimit(scale: DroppyUI.typeScale(for: .xLarge)), 1)
+        XCTAssertEqual(DropletStoreLayout.blurbLineLimit(scale: DroppyUI.typeScale(for: .accessibility3)), 2)
+        XCTAssertEqual(DropletStoreLayout.newChipHeight(scale: 1.0), 15)
+        XCTAssertEqual(DropletStoreLayout.newChipHeight(scale: 1.47), 15 * 1.47, accuracy: 0.001)
+    }
+}
