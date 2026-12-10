@@ -350,3 +350,10 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
 - **R5-35: Notes search measured over 500 notes; inside budget, guard added (no code change needed).**
   - **Measurement:** `NoteText.matches` over 500 notes (title, body, checklist, tags) with a two-word query: **7.23 ms per keystroke** (20 passes, 144.7 ms), well inside a frame. The empty-query path returns before folding, so an idle Notes page pays nothing. No optimisation was warranted; `NotesTests.testNotesSearchOverFiveHundredNotesStaysInsideAFrameBudget` now guards the 25 ms/keystroke budget.
   - **Verification:** `NotesTests|NoteDateTests|NoteHandoffTests|LocalizationTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 61/61 passed in 12.72s.
+
+- **R5-36: The Settings window no longer rebuilds on every clipboard capture.**
+  - **What changed:** `SettingsRootView` observed `ClipboardService.shared` only for the Clipboard pane's toolbar pause toggle, so every copy while Settings was open invalidated the whole window (sidebar + the visible pane). The toggle is now a small `ClipboardPausedToggle` (`Sources/DroppyApp/Views/Settings/SettingsRootView.swift`) that observes the service itself; the root no longer observes it, and on any other pane a capture is a no-op for the window. This is the same redraw isolation the island already uses for player-driven pieces.
+  - **Before / After measurement** (new `SettingsRedrawTests.testClipboardPublishesDoNotRebuildTheSettingsWindowOnAnotherPane`: a hosted 1050×700 Settings window on the General pane, 12 clipboard publishes via `objectWillChange`, one run-loop turn and layout each):
+    - Before: median **7.67 ms**, max 18.23 ms.
+    - After: median **1.55 ms**, max 3.75 ms (−80% median). The 6 ms budget guards the isolation.
+  - **Verification:** `SettingsTests|SettingsWiringTests|Clipboard*|LocalizationTests|DesignTokensTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests|KeyboardFocusAuditTests` — 212/212 passed in 41.3s.
