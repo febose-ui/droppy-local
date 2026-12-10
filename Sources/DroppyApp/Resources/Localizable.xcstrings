@@ -37936,6 +37936,108 @@
         }
       }
     },
+    "Cooling down · try again in %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cooling down · try again in %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em espera · tenta novamente dentro de %@"
+          }
+        }
+      }
+    },
+    "CLIProxyAPI may not expose limits for this provider.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CLIProxyAPI may not expose limits for this provider."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O CLIProxyAPI pode não expor limites para este fornecedor."
+          }
+        }
+      }
+    },
+    "Tokens, sessions and minutes from logs on this Mac. The time range applies here only.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tokens, sessions and minutes from logs on this Mac. The time range applies here only."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tokens, sessões e minutos dos registos deste Mac. O intervalo de tempo aplica-se apenas aqui."
+          }
+        }
+      }
+    },
+    "Applies to the local report only.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies to the local report only."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aplica-se apenas ao relatório local."
+          }
+        }
+      }
+    },
+    "No tokens": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tokens"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem tokens"
+          }
+        }
+      }
+    },
+    "Opens the Hidden folders setting.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the Hidden folders setting."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre a definição de pastas ocultas."
+          }
+        }
+      }
+    },
     "Refresh usage": {
       "extractionState": "manual",
       "localizations": {

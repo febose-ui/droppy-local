@@ -19,11 +19,12 @@ private enum IslandUsageReportCache {
     }
 }
 
-/// Calm, high-contrast CLIProxyAPI account quota view and local usage summary.
-/// CLIProxyAPI requests run strictly when the user clicks Refresh: opening the
-/// page only re-reads the Keychain flag and the cached snapshot, and the local
-/// report is rebuilt from disk. Cached limits stay on screen even when a fetch
-/// fails, with a freshness line saying how old they are.
+/// Usage & Limits in the notch: CLIProxyAPI account quotas first, the local
+/// report from this Mac quieter below. Quotas are fetched strictly when the
+/// owner presses Refresh (or Connect in Settings): opening the page only
+/// re-checks the Keychain flag and shows the cached snapshot. Cached limits
+/// stay on screen when a fetch fails, with a freshness line saying how old
+/// they are.
 struct IslandUsageView: View {
     @ObservedObject private var cliProxy: CLIProxyStore
     var island: IslandState?
@@ -65,17 +66,17 @@ struct IslandUsageView: View {
 
     private var page: some View {
         let snapshot = cliProxy.snapshot
-        let lowest = Self.lowestRemainingPercent(snapshot?.accounts ?? [])
-        let lowCount = Self.lowQuotaCount(snapshot?.accounts ?? [])
-        let cooling = isQuotaCooldown
+        let accounts = snapshot?.accounts ?? []
+        let lowest = Self.lowestRemainingPercent(accounts)
+        let lowCount = Self.lowQuotaCount(accounts)
 
         return IslandPageTemplate(
             icon: NotchHUDView.Tab.usage.icon,
             iconTint: NotchHUDView.Tab.usage.tint,
             title: L10n.s("Usage"),
-            subtitle: "",
+            subtitle: headerSubtitle(snapshot: snapshot, lowCount: lowCount),
             trailingHeader: { headerControls },
-            card: { contentBody(snapshot: snapshot, cooling: cooling) }
+            card: { contentBody(snapshot: snapshot, cooling: isQuotaCooldown) }
         )
         .orb(overallMood(snapshot: snapshot, lowest: lowest))
         .tag(
@@ -84,35 +85,22 @@ struct IslandUsageView: View {
         )
     }
 
-    /// Wraps one refresh control in a display-only one-second timeline only
-    /// while a 429 cooldown is active. It flips `cooling` to false when
-    /// `retryAfter` passes, re-enabling the control, and never starts a fetch.
-    /// Keeping this around the control (not the page) leaves the quota and
-    /// freshness countdown timelines untouched.
-    private struct CooldownGate<Content: View>: View {
-        let retryAfter: Date?
-        let content: (Bool) -> Content
-
-        init(retryAfter: Date?, @ViewBuilder content: @escaping (Bool) -> Content) {
-            self.retryAfter = retryAfter
-            self.content = content
-        }
-
-        var body: some View {
-            if let retryAfter, retryAfter > Date() {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    content(context.date < retryAfter)
-                }
-            } else {
-                content(false)
-            }
-        }
-    }
-
     // MARK: - Header
 
     /// A local 429 cooldown disables every quota-refresh control on the page.
     private var isQuotaCooldown: Bool { cliProxy.isQuotaRefreshCoolingDown }
+
+    /// The subtitle carries the state that matters: connection, account
+    /// count, or how many accounts are low. Freshness has its own line below.
+    private func headerSubtitle(snapshot: CLIProxySnapshot?, lowCount: Int) -> String {
+        guard cliProxy.hasKey else { return L10n.s("Not connected") }
+        guard let snapshot else {
+            return cliProxy.isLoading ? L10n.s("Syncing") : L10n.s("Ready to refresh")
+        }
+        let accounts = L10n.f("%lld accounts", snapshot.accounts.count)
+        guard lowCount > 0 else { return accounts }
+        return L10n.f("%@ · %@", accounts, L10n.f("%lld low", lowCount))
+    }
 
     private func overallMood(snapshot: CLIProxySnapshot?, lowest: Int?) -> OrbMood {
         if cliProxy.isLoading { return .working }
@@ -129,8 +117,7 @@ struct IslandUsageView: View {
     private var headerControls: some View {
         HStack(spacing: 6) {
             Button {
-                island?.lastInteraction = Date()
-                NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.usage)
+                openUsageSettings()
             } label: {
                 Image(systemName: "arrow.up.forward.app")
                     .font(.system(size: 10, weight: .medium))
@@ -143,26 +130,11 @@ struct IslandUsageView: View {
             .accessibilityLabel(L10n.s("Open Usage in Settings"))
 
             // The one manual trigger. Nothing on this page fetches quotas on its own.
-            CooldownGate(retryAfter: cliProxy.retryAfter) { cooling in
+            CooldownClock(retryAfter: cliProxy.retryAfter) { cooling, _ in
                 Button {
                     triggerManualRefresh()
                 } label: {
-                    HStack(spacing: 4.5) {
-                        if cliProxy.isLoading {
-                            ProgressView().controlSize(.mini)
-                        } else {
-                            Image(systemName: "arrow.clockwise")
-                                .font(.system(size: 9.5, weight: .semibold))
-                        }
-                        Text(refreshButtonTitle)
-                            .font(DroppyUI.font(10.5, .medium))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(.white.opacity(cliProxy.isLoading ? 0.72 : 0.92))
-                    .padding(.horizontal, 9)
-                    .frame(height: 22)
-                    .background(Color.white.opacity(0.09), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75))
+                    refreshLabel(cooling: cooling)
                 }
                 .buttonStyle(DroppyPressStyle())
                 .disabled(cliProxy.isLoading || previewMode || cooling)
@@ -172,6 +144,29 @@ struct IslandUsageView: View {
                 .accessibilityValue(Text(refreshAccessibilityValue(cooling: cooling)))
             }
         }
+    }
+
+    @ViewBuilder
+    private func refreshLabel(cooling: Bool) -> some View {
+        HStack(spacing: 4.5) {
+            if cliProxy.isLoading {
+                ProgressView().controlSize(.mini)
+            } else if cooling {
+                Image(systemName: "clock.fill")
+                    .font(.system(size: 9.5, weight: .semibold))
+            } else {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 9.5, weight: .semibold))
+            }
+            Text(cooling ? L10n.s("Cooldown") : refreshButtonTitle)
+                .font(DroppyUI.font(10.5, .medium))
+                .lineLimit(1)
+        }
+        .foregroundStyle(.white.opacity(cliProxy.isLoading ? 0.72 : 0.92))
+        .padding(.horizontal, 9)
+        .frame(height: 22)
+        .background(Color.white.opacity(0.09), in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75))
     }
 
     private var refreshButtonTitle: String {
@@ -186,6 +181,9 @@ struct IslandUsageView: View {
 
     private func refreshAccessibilityValue(cooling: Bool) -> String {
         if cooling {
+            // Deliberately no live seconds here: the button's value must not
+            // change every tick while VoiceOver is on it. The cooldown banner
+            // carries the countdown.
             return cliProxy.errorMessage ?? L10n.s("Cooling down")
         }
         if cliProxy.isLoading {
@@ -214,210 +212,147 @@ struct IslandUsageView: View {
         }
     }
 
-    // MARK: - Body
+    private func openUsageSettings() {
+        island?.lastInteraction = Date()
+        NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.usage)
+    }
+
+    /// Wraps one refresh control in a display-only one-second timeline only
+    /// while a 429 cooldown is active. It flips `cooling` to false when
+    /// `retryAfter` passes, re-enabling the control, and never starts a fetch.
+    /// Keeping this around the control (not the page) leaves the quota and
+    /// freshness countdowns untouched.
+    private struct CooldownClock<Content: View>: View {
+        let retryAfter: Date?
+        let content: (Bool, TimeInterval) -> Content
+
+        init(retryAfter: Date?, @ViewBuilder content: @escaping (Bool, TimeInterval) -> Content) {
+            self.retryAfter = retryAfter
+            self.content = content
+        }
+
+        var body: some View {
+            if let retryAfter, retryAfter > Date() {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    content(
+                        context.date < retryAfter,
+                        max(0, retryAfter.timeIntervalSince(context.date))
+                    )
+                }
+            } else {
+                content(false, 0)
+            }
+        }
+    }
+
+    // MARK: - Page body
 
     private func contentBody(snapshot: CLIProxySnapshot?, cooling: Bool) -> some View {
         let providers = snapshot.map { Self.providerSummaries($0.accounts) } ?? []
-        // Keep the user's pick even if a refresh briefly hides that provider;
-        // only the visible tab falls back to All while it is absent.
+        // Keep the owner's pick even if a refresh briefly hides that provider;
+        // only the visible filter falls back to All while it is absent.
         let activeProvider = providers.contains(where: { $0.name == selectedProvider }) ? selectedProvider : nil
-        let showsFreshness = cliProxy.hasKey
-            && (snapshot != nil || cliProxy.isLoading || cliProxy.errorMessage == nil)
 
         return VStack(alignment: .leading, spacing: 8) {
-            summaryStrip(snapshot: snapshot)
-
-            if showsFreshness {
-                freshnessRow(snapshot: snapshot, cooling: cooling)
-            }
+            metaRow(snapshot: snapshot, providers: providers, activeProvider: activeProvider)
 
             if cliProxy.isLoading && cliProxy.totalFetchCount > 0 {
                 liveProgressStrip
             }
 
-            if providers.count > 1, let snapshot {
-                providerFilterBar(providers, activeProvider: activeProvider, totalCount: snapshot.accounts.count)
-            }
-
             ScrollView(.vertical, showsIndicators: false) {
-                LazyVStack(alignment: .leading, spacing: 8) {
-                    limitsSection(snapshot: snapshot, activeProvider: activeProvider, cooling: cooling)
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    quotaContent(snapshot: snapshot, activeProvider: activeProvider, cooling: cooling)
+                    thisMacCard(snapshot: snapshot)
                 }
                 .padding(.bottom, 10)
             }
-            .bottomScrollFade(22)
+            .bottomScrollFade(20)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    // MARK: - Quiet Summary Strip
+    // MARK: - Status & meta row
 
-    private func summaryStrip(snapshot: CLIProxySnapshot?) -> some View {
-        HStack(spacing: 6) {
-            HStack(spacing: 6) {
-                Text(report.tokens.isEmpty ? "0" : UsageFormatting.compact(report.tokens.total))
-                    .font(DroppyUI.number(11.5, .semibold))
-                    .foregroundStyle(.white.opacity(0.95))
-                + Text(" \(L10n.s("tok"))")
-                    .font(DroppyUI.font(10))
-                    .foregroundStyle(DroppyUI.textTertiary)
+    private func metaRow(
+        snapshot: CLIProxySnapshot?,
+        providers: [ProviderSummary],
+        activeProvider: String?
+    ) -> some View {
+        HStack(spacing: 8) {
+            freshnessLine(snapshot: snapshot)
+                .layoutPriority(1)
 
-                Text("·")
-                    .foregroundStyle(DroppyUI.textTertiary.opacity(0.6))
-
-                Text("\(report.summary.sessions)")
-                    .font(DroppyUI.number(11, .medium))
-                    .foregroundStyle(.white.opacity(0.84))
-                + Text(" \(L10n.s("sess"))")
-                    .font(DroppyUI.font(10))
-                    .foregroundStyle(DroppyUI.textTertiary)
-
-                Text("·")
-                    .foregroundStyle(DroppyUI.textTertiary.opacity(0.6))
-
-                Text(L10n.f("%lldm", Int(report.summary.agentMinutes.rounded())))
-                    .font(DroppyUI.number(11, .medium))
-                    .foregroundStyle(DroppyUI.textSecondary)
-
-                if let reqs = snapshot?.proxyRequests, reqs > 0 {
-                    Text("·")
-                        .foregroundStyle(DroppyUI.textTertiary.opacity(0.6))
-                    Text("\(reqs) \(L10n.s("req"))")
-                        .font(DroppyUI.number(10.5, .medium))
-                        .foregroundStyle(DroppyUI.textTertiary)
-                }
-            }
-            .lineLimit(1)
-
-            Spacer(minLength: 4)
-
-            HStack(spacing: 1) {
-                ForEach(UsageWindow.allCases) { option in
-                    let isSelected = window == option
-                    Button {
-                        island?.lastInteraction = Date()
-                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) {
-                            window = option
-                        }
-                    } label: {
-                        Text(shortWindowLabel(option))
-                            .font(DroppyUI.font(9.5, isSelected ? .semibold : .regular))
-                            .foregroundStyle(isSelected ? Color.white : DroppyUI.textTertiary)
-                            .padding(.horizontal, 6)
-                            .frame(height: 18)
-                            .background(
-                                isSelected ? Color.white.opacity(0.12) : Color.clear,
-                                in: Capsule()
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                }
+            if providers.count > 1, let snapshot {
+                providerFilter(providers, activeProvider: activeProvider, totalCount: snapshot.accounts.count)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            } else {
+                Spacer(minLength: 0)
             }
         }
-        .padding(.horizontal, 10)
-        .frame(height: 30)
-        .notchSurface(corner: DroppyUI.rSmall)
+        .frame(height: 20)
     }
 
-    // MARK: - Freshness
-
-    private struct Freshness {
-        let label: String
-        let stale: Bool
-    }
-
-    /// "Synced 2m ago", "Stale · 2h ago" past ten minutes. Pure display math —
-    /// nothing here asks CLIProxyAPI for anything.
-    private static func freshness(forAge age: TimeInterval) -> Freshness {
-        let stale = age >= 10 * 60
-        let relative: String
-        if age < 60 {
-            relative = L10n.s("just now")
-        } else if age < 3_600 {
-            relative = L10n.f("%@ ago", L10n.f("%lldm", max(1, Int(age / 60))))
-        } else if age < 86_400 {
-            relative = L10n.f("%@ ago", L10n.f("%lldh", max(1, Int(age / 3_600))))
-        } else {
-            relative = L10n.f("%@ ago", L10n.f("%lldd", max(1, Int(age / 86_400))))
-        }
-        return Freshness(
-            label: stale ? L10n.f("Stale · %@", relative) : L10n.f("Synced %@", relative),
-            stale: stale
-        )
-    }
-
-    /// One thin line under the summary: how old the cached limits are, turning
-    /// amber after ten minutes with a plain "Refresh to update" hint. The tick is
-    /// display-only; stale data is never fetched automatically.
+    /// How old the cached limits are, amber after ten minutes. The minute tick
+    /// is display-only, and the ticking text stays out of the accessibility
+    /// tree so VoiceOver never re-announces it.
     @ViewBuilder
-    private func freshnessRow(snapshot: CLIProxySnapshot?, cooling: Bool) -> some View {
+    private func freshnessLine(snapshot: CLIProxySnapshot?) -> some View {
         HStack(spacing: 5) {
             if let snapshot {
-                // The label is read from the snapshot once; the visible text
-                // ticks without touching the accessibility tree each minute.
                 let fresh = Self.freshness(forAge: max(0, Date().timeIntervalSince(snapshot.fetchedAt)))
                 TimelineView(.periodic(from: .now, by: 60)) { context in
-                    let age = max(0, context.date.timeIntervalSince(snapshot.fetchedAt))
-                    let current = Self.freshness(forAge: age)
+                    let current = Self.freshness(forAge: max(0, context.date.timeIntervalSince(snapshot.fetchedAt)))
                     HStack(spacing: 5) {
                         Circle()
                             .fill(current.stale ? DroppyUI.amber : DroppyUI.mint.opacity(0.75))
                             .frame(width: 4.5, height: 4.5)
                         Text(current.label)
                             .foregroundStyle(current.stale ? DroppyUI.amber.opacity(0.95) : DroppyUI.textTertiary)
-                        if current.stale, !cooling {
-                            Text("·")
-                                .foregroundStyle(DroppyUI.textTertiary.opacity(0.55))
-                            Text(L10n.s("Refresh to update"))
-                                .foregroundStyle(DroppyUI.textTertiary)
-                        }
+                            .lineLimit(1)
                     }
                     .accessibilityHidden(true)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(
-                    fresh.stale && !cooling
-                        ? L10n.f("%@ · %@", fresh.label, L10n.s("Refresh to update"))
-                        : fresh.label
-                ))
+                .accessibilityLabel(Text(fresh.label))
+                .help(fresh.label)
             } else if cliProxy.isLoading {
                 ProgressView().controlSize(.mini)
                 Text(L10n.s("Updating live account quotas…"))
                     .foregroundStyle(DroppyUI.textSecondary)
-            } else if cliProxy.hasKey {
+                    .lineLimit(1)
+            } else {
                 Circle()
                     .fill(Color.white.opacity(0.22))
                     .frame(width: 4.5, height: 4.5)
-                Text(L10n.s("Ready to refresh"))
+                Text(cliProxy.hasKey ? L10n.s("Ready to refresh") : L10n.s("Not connected"))
                     .foregroundStyle(DroppyUI.textTertiary)
+                    .lineLimit(1)
             }
-            Spacer(minLength: 0)
         }
         .font(DroppyUI.font(9.5, .medium))
-        .frame(height: 14)
     }
 
     private var liveProgressStrip: some View {
         let total = max(1, cliProxy.totalFetchCount)
         let done = min(total, cliProxy.completedFetchCount)
-        let frac = Double(done) / Double(total)
+        let fraction = Double(done) / Double(total)
 
         return HStack(spacing: 10) {
             Text(L10n.f("Fetching quotas · %lld of %lld", done, total))
                 .font(DroppyUI.font(10, .medium))
                 .foregroundStyle(DroppyUI.textSecondary)
                 .lineLimit(1)
-            CleanProgressBar(fraction: frac, tint: Color(hex: "#38BDF8"), height: 3.5)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: frac)
+            CleanProgressBar(fraction: fraction, tint: Color(hex: "#38BDF8"), height: 3.5)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: fraction)
         }
         .padding(.horizontal, 10)
-        .frame(height: 22)
+        .frame(height: 20)
         .notchSurface(corner: 8)
     }
 
-    // MARK: - Provider Filter Bar
+    // MARK: - Provider filter
 
     private struct ProviderSummary: Identifiable {
         let name: String
@@ -431,11 +366,11 @@ struct IslandUsageView: View {
         for account in accounts {
             var entry = grouped[account.provider] ?? (0, nil)
             entry.count += 1
-            for win in account.windows {
-                if let cur = entry.lowest {
-                    if win.remainingFraction < cur { entry.lowest = win.remainingFraction }
+            for window in account.windows {
+                if let current = entry.lowest {
+                    if window.remainingFraction < current { entry.lowest = window.remainingFraction }
                 } else {
-                    entry.lowest = win.remainingFraction
+                    entry.lowest = window.remainingFraction
                 }
             }
             grouped[account.provider] = entry
@@ -448,44 +383,47 @@ struct IslandUsageView: View {
             }
     }
 
-    private func providerFilterBar(
+    private func providerFilter(
         _ providers: [ProviderSummary],
         activeProvider: String?,
         totalCount: Int
     ) -> some View {
-        UsageFilterFlow(spacing: 4) {
-            filterTab(
-                title: L10n.s("All"),
-                count: totalCount,
-                alertColor: nil,
-                isSelected: activeProvider == nil,
-                accessibilityValue: "\(totalCount)"
-            ) {
-                island?.lastInteraction = Date()
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) { selectedProvider = nil }
-            }
-
-            ForEach(providers) { provider in
-                // Only show a status dot when a provider actually needs attention.
-                let alertColor: Color? = {
-                    guard let low = provider.lowestFraction, low <= Self.lowQuotaThreshold else { return nil }
-                    return quotaBarColor(remainingFraction: low)
-                }()
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 4) {
                 filterTab(
-                    title: provider.name,
-                    count: provider.count > 1 ? provider.count : nil,
-                    alertColor: alertColor,
-                    isSelected: activeProvider == provider.name,
-                    accessibilityValue: "\(provider.count)"
+                    title: L10n.s("All"),
+                    count: totalCount,
+                    alertColor: nil,
+                    isSelected: activeProvider == nil,
+                    accessibilityValue: "\(totalCount)"
                 ) {
                     island?.lastInteraction = Date()
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) {
-                        selectedProvider = activeProvider == provider.name ? nil : provider.name
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) { selectedProvider = nil }
+                }
+
+                ForEach(providers) { provider in
+                    // Only show a status dot when a provider actually needs attention.
+                    let alertColor: Color? = {
+                        guard let low = provider.lowestFraction, low <= Self.lowQuotaThreshold else { return nil }
+                        return quotaBarColor(remainingFraction: low)
+                    }()
+                    filterTab(
+                        title: provider.name,
+                        count: provider.count > 1 ? provider.count : nil,
+                        alertColor: alertColor,
+                        isSelected: activeProvider == provider.name,
+                        accessibilityValue: "\(provider.count)"
+                    ) {
+                        island?.lastInteraction = Date()
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) {
+                            selectedProvider = activeProvider == provider.name ? nil : provider.name
+                        }
                     }
                 }
             }
+            .padding(.vertical, 1)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: 20)
     }
 
     private func filterTab(
@@ -503,16 +441,17 @@ struct IslandUsageView: View {
                         .accessibilityHidden(true)
                 }
                 Text(title)
-                    .font(DroppyUI.font(10.5, isSelected ? .semibold : .medium))
+                    .font(DroppyUI.font(10, isSelected ? .semibold : .medium))
                     .foregroundStyle(isSelected ? .white : DroppyUI.textSecondary)
+                    .lineLimit(1)
                 if let count {
                     Text("\(count)")
                         .font(DroppyUI.number(9.5, .medium))
                         .foregroundStyle(isSelected ? .white.opacity(0.72) : DroppyUI.textTertiary)
                 }
             }
-            .padding(.horizontal, 8.5)
-            .frame(height: 21)
+            .padding(.horizontal, 7.5)
+            .frame(height: 18)
             .background(isSelected ? Color.white.opacity(0.13) : Color.clear, in: Capsule())
             .contentShape(Capsule())
         }
@@ -522,81 +461,34 @@ struct IslandUsageView: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    /// Provider chips wrap onto another row instead of disappearing behind a
-    /// horizontal scroll, so every provider stays visible and tappable.
-    private struct UsageFilterFlow: Layout {
-        var spacing: CGFloat = 4
-
-        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-            let width = proposal.width ?? .infinity
-            var x: CGFloat = 0
-            var y: CGFloat = 0
-            var rowHeight: CGFloat = 0
-            var widest: CGFloat = 0
-            for view in subviews {
-                let size = view.sizeThatFits(.unspecified)
-                if x > 0, x + size.width > width {
-                    x = 0
-                    y += rowHeight + spacing
-                    rowHeight = 0
-                }
-                x += size.width + spacing
-                widest = max(widest, x - spacing)
-                rowHeight = max(rowHeight, size.height)
-            }
-            return CGSize(width: min(widest, width), height: y + rowHeight)
-        }
-
-        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-            var x = bounds.minX
-            var y = bounds.minY
-            var rowHeight: CGFloat = 0
-            for view in subviews {
-                let size = view.sizeThatFits(.unspecified)
-                if x > bounds.minX, x + size.width > bounds.maxX {
-                    x = bounds.minX
-                    y += rowHeight + spacing
-                    rowHeight = 0
-                }
-                view.place(
-                    at: CGPoint(x: x, y: y),
-                    anchor: .topLeading,
-                    proposal: ProposedViewSize(size)
-                )
-                x += size.width + spacing
-                rowHeight = max(rowHeight, size.height)
-            }
-        }
-    }
-
-    // MARK: - Accounts
+    // MARK: - Quota content
 
     @ViewBuilder
-    private func limitsSection(snapshot: CLIProxySnapshot?, activeProvider: String?, cooling: Bool) -> some View {
+    private func quotaContent(
+        snapshot: CLIProxySnapshot?,
+        activeProvider: String?,
+        cooling: Bool
+    ) -> some View {
         if !cliProxy.hasKey {
             connectCard
         } else {
-            if let error = cliProxy.errorMessage {
-                errorBanner(error, cooling: cooling)
+            if cooling {
+                cooldownBanner
+            } else if let error = cliProxy.errorMessage {
+                errorBanner(error)
             }
 
             if let snap = snapshot {
-                let allOrdered = Self.sortedAccounts(snap.accounts)
-                let visible: [CLIProxyAccountLimit] = {
-                    guard let activeProvider else { return allOrdered }
-                    return allOrdered.filter { $0.provider == activeProvider }
-                }()
-
-                if visible.isEmpty {
-                    emptyAccountsCard(L10n.s("Connected to CLIProxyAPI, but no accounts are configured there yet."))
+                let groups = Self.groupedAccounts(snap.accounts, filter: activeProvider)
+                if groups.isEmpty {
+                    if snap.accounts.isEmpty {
+                        emptyAccountsCard
+                    } else {
+                        emptyFilterCard(activeProvider: activeProvider)
+                    }
                 } else {
-                    ForEach(visible) { account in
-                        accountCard(
-                            account,
-                            referenceDate: snap.fetchedAt,
-                            isUpdating: cliProxy.loadingAccountIDs.contains(account.id),
-                            cooling: cooling
-                        )
+                    ForEach(groups) { group in
+                        quotaGroup(group, referenceDate: snap.fetchedAt, cooling: cooling)
                     }
                 }
             } else if cliProxy.isLoading {
@@ -607,34 +499,181 @@ struct IslandUsageView: View {
         }
     }
 
-    private func errorBanner(_ error: String, cooling: Bool) -> some View {
+    // MARK: - Connect / ready / cooldown / error
+
+    private var providerTiles: some View {
+        HStack(spacing: -6) {
+            AgentToolTile(tool: "claude", size: 22)
+            AgentToolTile(tool: "codex", size: 22)
+            AgentToolTile(tool: "antigravity", size: 22)
+        }
+    }
+
+    private var connectCard: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 9) {
+                providerTiles
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.s("Connect CLIProxyAPI"))
+                        .font(DroppyUI.font(12, .semibold))
+                        .foregroundStyle(DroppyUI.text)
+                    Text(L10n.s("Connect CLIProxyAPI to see remaining quotas for all your accounts."))
+                        .font(DroppyUI.font(10.5))
+                        .foregroundStyle(DroppyUI.textSecondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+
+            HStack(spacing: 8) {
+                Text(cliProxy.baseURL)
+                    .font(NotchType.mono(10, .regular))
+                    .foregroundStyle(DroppyUI.textTertiary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 4)
+                Button {
+                    openUsageSettings()
+                } label: {
+                    capsuleLabel(L10n.s("Connect…"), icon: "link")
+                }
+                .buttonStyle(DroppyPressStyle())
+                .help(L10n.s("Open Usage in Settings"))
+            }
+        }
+        .padding(11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .notchSurface(corner: 12)
+    }
+
+    private var readyToRefreshCard: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 9) {
+                providerTiles
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.s("Quotas haven’t been fetched yet. Use Refresh quotas when you want them."))
+                        .font(DroppyUI.font(11, .medium))
+                        .foregroundStyle(DroppyUI.text)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(L10n.s("Live quotas from your local CLIProxyAPI accounts."))
+                        .font(DroppyUI.font(10))
+                        .foregroundStyle(DroppyUI.textTertiary)
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 0)
+            }
+
+            HStack(spacing: 8) {
+                Text(cliProxy.baseURL)
+                    .font(NotchType.mono(10, .regular))
+                    .foregroundStyle(DroppyUI.textTertiary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 4)
+                CooldownClock(retryAfter: cliProxy.retryAfter) { cooling, _ in
+                    Button {
+                        triggerManualRefresh()
+                    } label: {
+                        capsuleLabel(L10n.s("Refresh quotas"), icon: "arrow.clockwise")
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .disabled(previewMode || cooling)
+                    .opacity(cooling ? 0.5 : 1)
+                    .accessibilityHint(Text(L10n.s("Fetches account quotas from CLIProxyAPI now.")))
+                }
+            }
+        }
+        .padding(11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .notchSurface(corner: 12)
+    }
+
+    private var cooldownBanner: some View {
+        let retryAfter = cliProxy.retryAfter
+        let staticLabel: String = {
+            guard let retryAfter else { return L10n.s("Cooling down") }
+            return L10n.f(
+                "%@ · %@",
+                L10n.s("Cooling down"),
+                CLIProxyError.retryAfterLabel(max(0, retryAfter.timeIntervalSinceNow))
+            )
+        }()
+
+        return CooldownClock(retryAfter: retryAfter) { cooling, remaining in
+            HStack(spacing: 8) {
+                Image(systemName: "clock.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(DroppyUI.amber)
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(cooling ? L10n.s("Cooling down") : L10n.s("Ready to refresh"))
+                        .font(DroppyUI.font(10.5, .semibold))
+                        .foregroundStyle(cooling ? DroppyUI.amber : DroppyUI.textSecondary)
+                    if cooling {
+                        Text(L10n.f(
+                            "%@ · %@",
+                            L10n.s("Retry"),
+                            CLIProxyError.retryAfterLabel(remaining)
+                        ))
+                        .font(DroppyUI.font(9.5))
+                        .foregroundStyle(DroppyUI.textTertiary)
+                        .lineLimit(1)
+                    } else if let error = cliProxy.errorMessage {
+                        Text(error)
+                            .font(DroppyUI.font(9.5))
+                            .foregroundStyle(DroppyUI.textTertiary)
+                            .lineLimit(2)
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(cooling ? staticLabel : L10n.s("Ready to refresh")))
+
+                Spacer(minLength: 4)
+
+                if !cooling {
+                    Button(L10n.s("Retry")) {
+                        triggerManualRefresh()
+                    }
+                    .buttonStyle(DroppyPressStyle())
+                    .font(DroppyUI.font(10, .semibold))
+                    .foregroundStyle(DroppyUI.amber)
+                    .disabled(previewMode)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .notchSurface(tint: DroppyUI.amber, highlighted: true, corner: DroppyUI.rSmall)
+        }
+    }
+
+    private func errorBanner(_ error: String) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 11))
                 .foregroundStyle(DroppyUI.amber)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(error)
                     .font(DroppyUI.font(10.5))
                     .foregroundStyle(.white.opacity(0.86))
-                    .lineLimit(2)
+                    .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
-                if !cooling {
-                    Text(L10n.s("Refresh to update"))
-                        .font(DroppyUI.font(9.5))
-                        .foregroundStyle(DroppyUI.amber.opacity(0.78))
-                }
+                Text(L10n.s("Refresh to update"))
+                    .font(DroppyUI.font(9.5))
+                    .foregroundStyle(DroppyUI.amber.opacity(0.78))
             }
             Spacer(minLength: 4)
-            CooldownGate(retryAfter: cliProxy.retryAfter) { dynamicCooling in
-                Button(L10n.s("Retry")) {
-                    triggerManualRefresh()
-                }
-                .buttonStyle(DroppyPressStyle())
-                .font(DroppyUI.font(10, .semibold))
-                .foregroundStyle(DroppyUI.amber)
-                .disabled(previewMode || dynamicCooling)
-                .opacity(dynamicCooling ? 0.5 : 1)
+            Button(L10n.s("Retry")) {
+                triggerManualRefresh()
             }
+            .buttonStyle(DroppyPressStyle())
+            .font(DroppyUI.font(10, .semibold))
+            .foregroundStyle(DroppyUI.amber)
+            .disabled(previewMode)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -643,111 +682,71 @@ struct IslandUsageView: View {
         .help(error)
     }
 
-    private func emptyAccountsCard(_ message: String) -> some View {
-        Text(message)
-            .font(DroppyUI.font(11))
-            .foregroundStyle(DroppyUI.textSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .notchSurface()
-    }
-
-    private var readyToRefreshCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                HStack(spacing: -6) {
-                    AgentToolTile(tool: "claude", size: 22)
-                    AgentToolTile(tool: "codex", size: 22)
-                    AgentToolTile(tool: "antigravity", size: 22)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.s("CLIProxyAPI ready"))
-                        .font(DroppyUI.font(12, .semibold))
-                        .foregroundStyle(.white.opacity(0.95))
-                    Text(L10n.s("Press Refresh when you want to fetch live account quotas."))
-                        .font(DroppyUI.font(10.5))
-                        .foregroundStyle(DroppyUI.textSecondary)
-                        .lineLimit(2)
-                }
-                Spacer(minLength: 0)
-            }
-
-            HStack {
-                Text(cliProxy.baseURL)
-                    .font(NotchType.mono(10, .regular))
+    private var emptyAccountsCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L10n.s("Connected to CLIProxyAPI, but no accounts are configured there yet."))
+                .font(DroppyUI.font(11))
+                .foregroundStyle(DroppyUI.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Text(L10n.s("Add an account in CLIProxyAPI, then refresh quotas."))
+                    .font(DroppyUI.font(10))
                     .foregroundStyle(DroppyUI.textTertiary)
-                    .lineLimit(1)
-                Spacer()
-                CooldownGate(retryAfter: cliProxy.retryAfter) { dynamicCooling in
+                    .lineLimit(2)
+                Spacer(minLength: 4)
+                CooldownClock(retryAfter: cliProxy.retryAfter) { cooling, _ in
                     Button {
                         triggerManualRefresh()
                     } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "arrow.clockwise")
-                                .font(.system(size: 10, weight: .semibold))
-                            Text(L10n.s("Refresh now"))
-                        }
-                        .font(DroppyUI.font(10.5, .semibold))
-                        .foregroundStyle(.white.opacity(0.95))
-                        .padding(.horizontal, 11)
-                        .frame(height: 24)
-                        .background(Color.white.opacity(0.14), in: Capsule())
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.75))
+                        capsuleLabel(L10n.s("Refresh quotas"), icon: "arrow.clockwise")
                     }
                     .buttonStyle(DroppyPressStyle())
-                    .disabled(previewMode || dynamicCooling)
-                    .opacity(dynamicCooling ? 0.5 : 1)
+                    .disabled(previewMode || cooling)
+                    .opacity(cooling ? 0.5 : 1)
                 }
             }
         }
-        .padding(12)
+        .padding(11)
         .frame(maxWidth: .infinity, alignment: .leading)
         .notchSurface(corner: 12)
     }
 
-    private var connectCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                HStack(spacing: -6) {
-                    AgentToolTile(tool: "claude", size: 22)
-                    AgentToolTile(tool: "codex", size: 22)
-                    AgentToolTile(tool: "antigravity", size: 22)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.s("Connect CLIProxyAPI"))
-                        .font(DroppyUI.font(12, .semibold))
-                        .foregroundStyle(DroppyUI.text)
-                    Text(L10n.s("See remaining quotas for all your accounts here."))
-                        .font(DroppyUI.font(10.5))
-                        .foregroundStyle(DroppyUI.textSecondary)
-                        .lineLimit(2)
-                }
-                Spacer(minLength: 0)
+    private func emptyFilterCard(activeProvider: String?) -> some View {
+        HStack(spacing: 8) {
+            Text(activeProvider ?? "")
+                .font(DroppyUI.font(11, .medium))
+                .foregroundStyle(DroppyUI.textSecondary)
+                .lineLimit(1)
+            Text(L10n.s("Empty"))
+                .font(DroppyUI.font(10.5))
+                .foregroundStyle(DroppyUI.textTertiary)
+            Spacer(minLength: 4)
+            Button(L10n.s("Show all")) {
+                island?.lastInteraction = Date()
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) { selectedProvider = nil }
             }
-
-            HStack {
-                Text(cliProxy.baseURL)
-                    .font(NotchType.mono(10, .regular))
-                    .foregroundStyle(DroppyUI.textTertiary)
-                    .lineLimit(1)
-                Spacer()
-                Button(L10n.s("Connect…")) {
-                    island?.lastInteraction = Date()
-                    NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.usage)
-                }
-                .buttonStyle(DroppyPressStyle())
-                .font(DroppyUI.font(10.5, .semibold))
-                .foregroundStyle(.white.opacity(0.95))
-                .padding(.horizontal, 11)
-                .frame(height: 24)
-                .background(Color.white.opacity(0.14), in: Capsule())
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.75))
-            }
+            .buttonStyle(DroppyPressStyle())
+            .font(DroppyUI.font(10, .semibold))
+            .foregroundStyle(DroppyUI.accent)
         }
-        .padding(12)
+        .padding(11)
         .frame(maxWidth: .infinity, alignment: .leading)
         .notchSurface(corner: 12)
+    }
+
+    private func capsuleLabel(_ title: String, icon: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon)
+                .font(.system(size: 9.5, weight: .semibold))
+            Text(title)
+                .lineLimit(1)
+        }
+        .font(DroppyUI.font(10.5, .semibold))
+        .foregroundStyle(.white.opacity(0.95))
+        .padding(.horizontal, 11)
+        .frame(height: 24)
+        .background(Color.white.opacity(0.14), in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.75))
     }
 
     private var loadingPlaceholders: some View {
@@ -771,10 +770,10 @@ struct IslandUsageView: View {
                     HStack(spacing: 6) {
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .fill(Color.white.opacity(0.04))
-                            .frame(height: 36)
+                            .frame(height: 30)
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .fill(Color.white.opacity(0.04))
-                            .frame(height: 36)
+                            .frame(height: 30)
                     }
                 }
                 .padding(10)
@@ -782,6 +781,103 @@ struct IslandUsageView: View {
                 .notchSurface(corner: 12)
             }
         }
+    }
+
+    // MARK: - Grouped accounts
+
+    private struct QuotaGroup: Identifiable {
+        let provider: String
+        let accounts: [CLIProxyAccountLimit]
+        let worstFraction: Double?
+        var id: String { provider }
+    }
+
+    private static func worstFraction(in account: CLIProxyAccountLimit) -> Double? {
+        account.windows.map(\.remainingFraction).min()
+    }
+
+    /// Provider groups, the neediest first. Disabled accounts don't drag a
+    /// group's headline down while a live account still has something to say.
+    private static func groupWorst(_ accounts: [CLIProxyAccountLimit]) -> Double? {
+        let live = accounts.filter { $0.status != .disabled }
+        let pool = live.isEmpty ? accounts : live
+        return pool.compactMap { worstFraction(in: $0) }.min()
+    }
+
+    private static func groupedAccounts(
+        _ accounts: [CLIProxyAccountLimit],
+        filter: String?
+    ) -> [QuotaGroup] {
+        let filtered = filter.map { name in accounts.filter { $0.provider == name } } ?? accounts
+        let grouped = Dictionary(grouping: filtered, by: \.provider)
+        return grouped.map { provider, list in
+            QuotaGroup(
+                provider: provider,
+                accounts: list.sorted(by: accountOrder),
+                worstFraction: groupWorst(list)
+            )
+        }
+        .sorted { lhs, rhs in
+            let left = lhs.worstFraction ?? .infinity
+            let right = rhs.worstFraction ?? .infinity
+            if left != right { return left < right }
+            return lhs.provider.localizedCaseInsensitiveCompare(rhs.provider) == .orderedAscending
+        }
+    }
+
+    /// Lowest remaining first, disabled accounts last, then by name.
+    private static func accountOrder(_ lhs: CLIProxyAccountLimit, _ rhs: CLIProxyAccountLimit) -> Bool {
+        let leftDisabled = lhs.status == .disabled
+        let rightDisabled = rhs.status == .disabled
+        if leftDisabled != rightDisabled { return !leftDisabled }
+        let left = worstFraction(in: lhs) ?? .infinity
+        let right = worstFraction(in: rhs) ?? .infinity
+        if left != right { return left < right }
+        return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
+    }
+
+    private func quotaGroup(_ group: QuotaGroup, referenceDate: Date, cooling: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            groupHeader(group)
+            ForEach(group.accounts) { account in
+                accountCard(
+                    account,
+                    referenceDate: referenceDate,
+                    isUpdating: cliProxy.loadingAccountIDs.contains(account.id),
+                    cooling: cooling
+                )
+            }
+        }
+    }
+
+    private func groupHeader(_ group: QuotaGroup) -> some View {
+        let worst = group.worstFraction.map { Int((max(0, min(1, $0)) * 100).rounded()) }
+        return HStack(spacing: 6) {
+            Circle()
+                .fill(Self.providerAccent(group.provider))
+                .frame(width: 5, height: 5)
+                .accessibilityHidden(true)
+            Text(group.provider)
+                .font(DroppyUI.font(10.5, .semibold))
+                .foregroundStyle(.white.opacity(0.82))
+                .lineLimit(1)
+            Text("\(group.accounts.count)")
+                .font(DroppyUI.number(9.5, .medium))
+                .foregroundStyle(DroppyUI.textTertiary)
+                .padding(.horizontal, 4.5)
+                .frame(height: 14)
+                .background(Color.white.opacity(0.06), in: Capsule())
+            Spacer(minLength: 4)
+            if let worst {
+                Text(L10n.f("%lld%%", worst))
+                    .font(DroppyUI.number(9.5, .semibold))
+                    .foregroundStyle(quotaBarColor(remainingFraction: group.worstFraction ?? 0))
+            }
+        }
+        .frame(height: 16)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(group.provider))
+        .accessibilityValue(Text(worst.map { "\(group.accounts.count) · \($0)%" } ?? "\(group.accounts.count)"))
     }
 
     // MARK: - Account card
@@ -793,198 +889,119 @@ struct IslandUsageView: View {
         cooling: Bool
     ) -> some View {
         let handle = Self.splitHandle(account.displayName)
-        // Low quota is encoded on the tiles and the header tag; tying a whole
-        // card to it would wash the calm surface red twice over.
+        // Low quota is encoded on the percentage and the bar; only a status
+        // problem tints the whole card.
         let cardTint = cardTint(for: account)
 
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                AgentToolTile(tool: account.provider, size: 22)
-
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 0) {
-                        Text(handle.primary)
-                            .font(DroppyUI.font(12, .semibold))
-                            .foregroundStyle(.white.opacity(0.95))
-                        if let domain = handle.domain {
-                            Text(domain)
-                                .font(DroppyUI.font(10.5))
-                                .foregroundStyle(DroppyUI.textTertiary)
-                        }
-                    }
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-
-                    Text(metaSubtitle(for: account))
-                        .font(DroppyUI.font(10))
-                        .foregroundStyle(subtitleColor(for: account))
-                        .lineLimit(1)
-                        .help(metaSubtitle(for: account))
-                }
-
-                Spacer(minLength: 6)
-
-                trailingAccountStatus(account: account, isUpdating: isUpdating)
-            }
+        return VStack(alignment: .leading, spacing: 7) {
+            identityRow(account, handle: handle, isUpdating: isUpdating)
 
             if !account.windows.isEmpty {
-                quotaTilesGrid(
-                    account.windows,
-                    provider: account.provider,
-                    accountName: account.displayName,
-                    referenceDate: referenceDate
-                )
-
-                if let note = statusNote(for: account) {
+                windowsBlock(account, referenceDate: referenceDate)
+                let note = statusNote(for: account)
+                if let note {
                     statusNoteRow(note.text, tint: note.tint)
                 }
-            } else if isUpdating {
-                HStack(spacing: 6) {
-                    ProgressView().controlSize(.mini)
-                    Text(L10n.s("Loading quota…"))
-                        .font(DroppyUI.font(10))
-                        .foregroundStyle(DroppyUI.textTertiary)
+                if let error = trimmed(account.quotaError), error != note?.text {
+                    quotaErrorRow(error, cooling: cooling)
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.white.opacity(0.03), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            } else if let err = account.quotaError, !err.isEmpty {
-                quotaErrorRow(err, cooling: cooling)
+            } else if isUpdating {
+                loadingQuotaRow
+            } else if let error = trimmed(account.quotaError) {
+                quotaErrorRow(error, cooling: cooling)
             } else if account.status == .active || isCoolingDown(account.status) {
                 emptyWindowsRow(for: account, cooling: cooling)
+            } else if let note = statusNote(for: account) {
+                statusNoteRow(note.text, tint: note.tint)
             }
         }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
         .notchSurface(tint: cardTint, highlighted: cardTint != nil, corner: 12)
     }
 
-    private func quotaTilesGrid(
-        _ windows: [CLIProxyLimitWindow],
-        provider: String,
-        accountName: String,
-        referenceDate: Date
+    private func identityRow(
+        _ account: CLIProxyAccountLimit,
+        handle: (primary: String, domain: String?),
+        isUpdating: Bool
     ) -> some View {
-        Group {
-            if windows.count <= 3 {
-                HStack(spacing: 6) {
-                    ForEach(windows) { win in
-                        quotaTile(
-                            win,
-                            provider: provider,
-                            accountName: accountName,
-                            referenceDate: referenceDate,
-                            compact: windows.count == 3
-                        )
+        HStack(spacing: 8) {
+            AgentToolTile(tool: account.provider, size: 22)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 0) {
+                    Text(handle.primary)
+                        .font(DroppyUI.font(12, .semibold))
+                        .foregroundStyle(.white.opacity(0.95))
+                    if let domain = handle.domain {
+                        Text(domain)
+                            .font(DroppyUI.font(10.5))
+                            .foregroundStyle(DroppyUI.textTertiary)
                     }
                 }
-            } else {
-                LazyVGrid(
-                    columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)],
-                    spacing: 6
-                ) {
-                    ForEach(windows) { win in
-                        quotaTile(
-                            win,
-                            provider: provider,
-                            accountName: accountName,
-                            referenceDate: referenceDate,
-                            compact: false
-                        )
-                    }
+                .lineLimit(1)
+                .truncationMode(.tail)
+
+                if let plan = account.plan, !plan.isEmpty {
+                    planChip(plan, accent: Self.providerAccent(account.provider))
                 }
             }
-        }
-    }
 
-    private func quotaTile(
-        _ win: CLIProxyLimitWindow,
-        provider: String,
-        accountName: String,
-        referenceDate: Date,
-        compact: Bool
-    ) -> some View {
-        let level = Self.quotaLevel(win.remainingFraction)
-        let barColor = quotaBarColor(remainingFraction: win.remainingFraction)
-        let numberColor = quotaNumberColor(remainingFraction: win.remainingFraction)
-        let title = shortWindowTitle(win.label)
+            Spacer(minLength: 5)
 
-        return VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 4) {
-                Text(title)
-                    .font(DroppyUI.font(compact ? 9.5 : 10, .medium))
-                    .foregroundStyle(level == .normal ? DroppyUI.textSecondary : numberColor.opacity(0.9))
-                    .lineLimit(1)
-
-                Spacer(minLength: 2)
-
-                resetCountdown(win, referenceDate: referenceDate, compact: compact)
-            }
-
-            Text("\(win.remainingPercent)%")
-                .font(DroppyUI.display(compact ? 14 : 15.5, .semibold).monospacedDigit())
-                .foregroundStyle(numberColor)
-
-            CleanProgressBar(fraction: win.remainingFraction, tint: barColor, height: 4)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: win.remainingFraction)
-        }
-        .padding(.horizontal, compact ? 7.5 : 9)
-        .padding(.vertical, 7)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tileFill(level), in: RoundedRectangle(cornerRadius: 8.5, style: .continuous))
-        .overlay {
-            if level != .normal {
-                RoundedRectangle(cornerRadius: 8.5, style: .continuous)
-                    .strokeBorder(tileStroke(level), lineWidth: 0.75)
-            }
+            trailingAccountStatus(account: account, isUpdating: isUpdating)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(
-            Self.quotaAccessibilityLabel(
-                provider: provider,
-                account: accountName,
-                window: title,
-                percent: win.remainingPercent,
-                level: level,
-                reset: Self.resetPhrase(for: win, now: Date(), referenceDate: referenceDate)
-            )
-        ))
+        .accessibilityLabel(Text(Self.identityAccessibilityLabel(account, isUpdating: isUpdating)))
+        .help(account.displayName)
     }
 
-    /// The countdown alone ticks, once a minute, from the local clock. The
-    /// percentage and bars stay put until the next manual refresh.
-    @ViewBuilder
-    private func resetCountdown(
-        _ win: CLIProxyLimitWindow,
-        referenceDate: Date,
-        compact: Bool
-    ) -> some View {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
-            switch Self.resetState(for: win, now: context.date, referenceDate: referenceDate) {
-            case .none:
-                EmptyView()
-            case .resetting:
-                Text(L10n.s("Resetting"))
-                    .font(DroppyUI.number(compact ? 9.5 : 10, .medium))
-                    .foregroundStyle(DroppyUI.amber)
-                    .lineLimit(1)
-                    .fixedSize()
-            case .counting(let seconds):
-                Text(Self.compactDuration(seconds))
-                    .font(DroppyUI.number(compact ? 9.5 : 10, .regular))
-                    .foregroundStyle(DroppyUI.textTertiary)
-                    .lineLimit(1)
-                    .fixedSize()
+    /// One spoken identity per card: the tile is decorative, so the provider
+    /// is named here, followed by the handle, plan and state.
+    private static func identityAccessibilityLabel(
+        _ account: CLIProxyAccountLimit,
+        isUpdating: Bool
+    ) -> String {
+        var parts = [account.provider, account.displayName]
+        if let plan = account.plan, !plan.isEmpty {
+            parts.append(planLabel(plan))
+        }
+        if isUpdating {
+            parts.append(L10n.s("Syncing"))
+        } else {
+            switch account.status {
+            case .active:
+                if account.windows.isEmpty { parts.append(L10n.s("Connected")) }
+            case .coolingDown:
+                parts.append(L10n.s("Cooling down"))
+            case .disabled:
+                parts.append(L10n.s("Disabled"))
+            case .unavailable:
+                parts.append(L10n.s("Unavailable"))
             }
         }
+        return parts.joined(separator: " · ")
+    }
+
+    private func planChip(_ plan: String, accent: Color) -> some View {
+        Text(Self.planLabel(plan).uppercased())
+            .font(NotchType.caps(9.5))
+            .tracking(0.5)
+            .foregroundStyle(accent)
+            .lineLimit(1)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1.5)
+            .background(accent.opacity(0.14), in: Capsule())
+            .overlay(Capsule().strokeBorder(accent.opacity(0.2), lineWidth: 0.5))
     }
 
     @ViewBuilder
     private func trailingAccountStatus(account: CLIProxyAccountLimit, isUpdating: Bool) -> some View {
         if isUpdating {
-            ProgressView().controlSize(.mini)
+            ProgressView()
+                .controlSize(.mini)
+                .accessibilityLabel(Text(L10n.s("Syncing")))
         } else {
             switch account.status {
             case .active:
@@ -1005,7 +1022,7 @@ struct IslandUsageView: View {
 
     private func statusBadge(_ text: String, tint: Color) -> some View {
         Text(text)
-            .font(DroppyUI.font(10, .semibold))
+            .font(DroppyUI.font(9.5, .semibold))
             .foregroundStyle(tint)
             .lineLimit(1)
             .padding(.horizontal, 7)
@@ -1014,39 +1031,224 @@ struct IslandUsageView: View {
             .overlay(Capsule().strokeBorder(tint.opacity(0.22), lineWidth: 0.5))
     }
 
-    private func statusNote(for account: CLIProxyAccountLimit) -> (text: String, tint: Color)? {
-        switch account.status {
-        case .coolingDown(let detail):
-            guard let detail, !detail.isEmpty else { return nil }
-            return (detail, DroppyUI.amber)
-        case .unavailable(let detail):
-            guard let detail, !detail.isEmpty else { return nil }
-            return (detail, DroppyUI.test)
-        case .active, .disabled:
-            return nil
+    // MARK: - Windows
+
+    private enum CountdownStyle {
+        case prominent, compact
+    }
+
+    /// Worst window first; equal fractions keep the provider's own order.
+    private static func orderedWindows(_ windows: [CLIProxyLimitWindow]) -> [CLIProxyLimitWindow] {
+        windows.enumerated()
+            .sorted { lhs, rhs in
+                if lhs.element.remainingFraction != rhs.element.remainingFraction {
+                    return lhs.element.remainingFraction < rhs.element.remainingFraction
+                }
+                return lhs.offset < rhs.offset
+            }
+            .map(\.element)
+    }
+
+    @ViewBuilder
+    private func windowsBlock(_ account: CLIProxyAccountLimit, referenceDate: Date) -> some View {
+        let ordered = Self.orderedWindows(account.windows)
+        let worst = ordered.first
+        let rest = Array(ordered.dropFirst())
+        let labelNow = Date()
+        let needsClock = account.windows.contains { $0.resetAt != nil || $0.remainingSeconds != nil }
+
+        if needsClock {
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                windowStack(
+                    worst: worst,
+                    rest: rest,
+                    account: account,
+                    referenceDate: referenceDate,
+                    now: context.date,
+                    labelNow: labelNow
+                )
+            }
+        } else {
+            windowStack(
+                worst: worst,
+                rest: rest,
+                account: account,
+                referenceDate: referenceDate,
+                now: labelNow,
+                labelNow: labelNow
+            )
         }
     }
 
-    private func statusNoteRow(_ text: String, tint: Color) -> some View {
-        HStack(alignment: .top, spacing: 5) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 9.5))
-                .foregroundStyle(tint)
-            Text(text)
+    private func windowStack(
+        worst: CLIProxyLimitWindow?,
+        rest: [CLIProxyLimitWindow],
+        account: CLIProxyAccountLimit,
+        referenceDate: Date,
+        now: Date,
+        labelNow: Date
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if let worst {
+                worstWindowRow(
+                    worst,
+                    account: account,
+                    referenceDate: referenceDate,
+                    now: now,
+                    labelNow: labelNow
+                )
+            }
+            if !rest.isEmpty {
+                if worst != nil {
+                    NotchHairline()
+                        .padding(.vertical, 1)
+                }
+                VStack(spacing: 4) {
+                    ForEach(rest) { win in
+                        compactWindowRow(
+                            win,
+                            account: account,
+                            referenceDate: referenceDate,
+                            now: now,
+                            labelNow: labelNow
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private func worstWindowRow(
+        _ win: CLIProxyLimitWindow,
+        account: CLIProxyAccountLimit,
+        referenceDate: Date,
+        now: Date,
+        labelNow: Date
+    ) -> some View {
+        let level = Self.quotaLevel(win.remainingFraction)
+        let barColor = quotaBarColor(remainingFraction: win.remainingFraction)
+        let numberColor = quotaNumberColor(remainingFraction: win.remainingFraction)
+        let title = shortWindowTitle(win.label)
+
+        return HStack(alignment: .center, spacing: 9) {
+            Text("\(win.remainingPercent)%")
+                .font(DroppyUI.number(20, .semibold))
+                .foregroundStyle(numberColor)
+                .frame(minWidth: 46, alignment: .leading)
+                .lineLimit(1)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(title)
+                        .font(DroppyUI.font(10, .medium))
+                        .foregroundStyle(level == .normal ? DroppyUI.textSecondary : numberColor.opacity(0.9))
+                        .lineLimit(1)
+                    Spacer(minLength: 2)
+                    resetCountdown(win, referenceDate: referenceDate, now: now, style: .prominent)
+                }
+                CleanProgressBar(fraction: win.remainingFraction, tint: barColor, height: 5)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: win.remainingFraction)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(Self.quotaAccessibilityLabel(
+            provider: account.provider,
+            account: account.displayName,
+            window: title,
+            percent: win.remainingPercent,
+            level: level,
+            reset: Self.resetPhrase(for: win, now: labelNow, referenceDate: referenceDate)
+        )))
+    }
+
+    private func compactWindowRow(
+        _ win: CLIProxyLimitWindow,
+        account: CLIProxyAccountLimit,
+        referenceDate: Date,
+        now: Date,
+        labelNow: Date
+    ) -> some View {
+        let level = Self.quotaLevel(win.remainingFraction)
+        let barColor = quotaBarColor(remainingFraction: win.remainingFraction)
+        let numberColor = quotaNumberColor(remainingFraction: win.remainingFraction)
+        let title = shortWindowTitle(win.label)
+
+        return HStack(spacing: 7) {
+            Text(title)
+                .font(DroppyUI.font(10, .medium))
+                .foregroundStyle(level == .normal ? DroppyUI.textSecondary : numberColor.opacity(0.9))
+                .lineLimit(1)
+                .frame(minWidth: 52, alignment: .leading)
+
+            CleanProgressBar(fraction: win.remainingFraction, tint: barColor, height: 3.5)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: win.remainingFraction)
+
+            Text("\(win.remainingPercent)%")
+                .font(DroppyUI.number(10.5, .medium))
+                .foregroundStyle(numberColor)
+                .frame(width: 30, alignment: .trailing)
+                .lineLimit(1)
+
+            resetCountdown(win, referenceDate: referenceDate, now: now, style: .compact)
+                .frame(minWidth: 38, alignment: .trailing)
+        }
+        .frame(height: 14)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(Self.quotaAccessibilityLabel(
+            provider: account.provider,
+            account: account.displayName,
+            window: title,
+            percent: win.remainingPercent,
+            level: level,
+            reset: Self.resetPhrase(for: win, now: labelNow, referenceDate: referenceDate)
+        )))
+    }
+
+    /// The countdown alone ticks, once a minute, from the local clock. The
+    /// percentage and bars stay put until the next manual refresh, and the
+    /// ticking text is hidden from accessibility so it is never announced.
+    @ViewBuilder
+    private func resetCountdown(
+        _ win: CLIProxyLimitWindow,
+        referenceDate: Date,
+        now: Date,
+        style: CountdownStyle
+    ) -> some View {
+        switch Self.resetState(for: win, now: now, referenceDate: referenceDate) {
+        case .none:
+            EmptyView()
+        case .resetting:
+            Text(L10n.s("Resetting"))
+                .font(DroppyUI.number(style == .prominent ? 10 : 9.5, .medium))
+                .foregroundStyle(DroppyUI.amber)
+                .lineLimit(1)
+                .fixedSize()
+                .accessibilityHidden(true)
+        case .counting(let seconds):
+            Text(style == .prominent
+                 ? L10n.f("Resets in %@", Self.compactDuration(seconds))
+                 : Self.compactDuration(seconds))
+                .font(DroppyUI.number(style == .prominent ? 10 : 9.5, .regular))
+                .foregroundStyle(DroppyUI.textTertiary)
+                .lineLimit(1)
+                .fixedSize()
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var loadingQuotaRow: some View {
+        HStack(spacing: 6) {
+            ProgressView().controlSize(.mini)
+            Text(L10n.s("Loading quota…"))
                 .font(DroppyUI.font(10))
-                .foregroundStyle(tint.opacity(0.9))
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(DroppyUI.textTertiary)
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 5)
+        .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tint.opacity(0.07), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .help(text)
+        .background(Color.white.opacity(0.03), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
-    /// Active or cooling-down accounts with no windows yet: say what is
-    /// missing and make the one manual action obvious.
     private func emptyWindowsRow(for account: CLIProxyAccountLimit, cooling: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(L10n.s("No quota windows reported for this account."))
@@ -1076,10 +1278,11 @@ struct IslandUsageView: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 9.5))
                     .foregroundStyle(DroppyUI.test)
+                    .accessibilityHidden(true)
                 Text(message)
                     .font(DroppyUI.font(10, .medium))
                     .foregroundStyle(DroppyUI.test.opacity(0.92))
-                    .lineLimit(2)
+                    .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !cooling {
@@ -1096,7 +1299,124 @@ struct IslandUsageView: View {
         .help(message)
     }
 
-    // MARK: - Helpers
+    private func statusNote(for account: CLIProxyAccountLimit) -> (text: String, tint: Color)? {
+        switch account.status {
+        case .coolingDown(let detail):
+            return (
+                trimmed(detail) ?? L10n.s("This account is cooling down before its quota resets."),
+                DroppyUI.amber
+            )
+        case .unavailable(let detail):
+            return (
+                trimmed(detail) ?? L10n.s("CLIProxyAPI can’t use this account right now."),
+                DroppyUI.test
+            )
+        case .disabled:
+            return (L10n.s("This account is disabled in CLIProxyAPI."), DroppyUI.textSecondary)
+        case .active:
+            return nil
+        }
+    }
+
+    private func statusNoteRow(_ text: String, tint: Color) -> some View {
+        HStack(alignment: .top, spacing: 5) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 9.5))
+                .foregroundStyle(tint)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(DroppyUI.font(10))
+                .foregroundStyle(tint.opacity(0.9))
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(tint.opacity(0.07), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .help(text)
+    }
+
+    // MARK: - This Mac (local report)
+
+    private func thisMacCard(snapshot: CLIProxySnapshot?) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 6) {
+                Image(systemName: "laptopcomputer")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(DroppyUI.textTertiary)
+                    .accessibilityHidden(true)
+                Text(L10n.s("This Mac"))
+                    .font(DroppyUI.font(11, .semibold))
+                    .foregroundStyle(.white.opacity(0.9))
+                Spacer(minLength: 4)
+                windowPills
+            }
+
+            HStack(alignment: .top, spacing: 8) {
+                metric(
+                    value: report.tokens.isEmpty ? "0" : UsageFormatting.compact(report.tokens.total),
+                    caption: L10n.s("Tokens")
+                )
+                metric(value: "\(report.summary.sessions)", caption: L10n.s("Sessions"))
+                metric(
+                    value: UsageFormatting.minutes(report.summary.agentMinutes),
+                    caption: L10n.s("Agent time")
+                )
+                if let requests = snapshot?.proxyRequests, requests > 0 {
+                    metric(value: "\(requests)", caption: L10n.s("req"))
+                }
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .notchSurface(corner: 12)
+    }
+
+    private func metric(value: String, caption: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(value)
+                .font(DroppyUI.number(13, .semibold))
+                .foregroundStyle(.white.opacity(0.9))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            CapsText(caption, tint: DroppyUI.textTertiary, size: 9.5)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The local report's range. It only reloads local usage; quotas are never
+    /// touched by this control.
+    private var windowPills: some View {
+        HStack(spacing: 1) {
+            ForEach(UsageWindow.allCases) { option in
+                let isSelected = window == option
+                Button {
+                    island?.lastInteraction = Date()
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) {
+                        window = option
+                    }
+                } label: {
+                    Text(shortWindowLabel(option))
+                        .font(DroppyUI.font(9.5, isSelected ? .semibold : .regular))
+                        .foregroundStyle(isSelected ? Color.white : DroppyUI.textTertiary)
+                        .padding(.horizontal, 5.5)
+                        .frame(height: 17)
+                        .background(isSelected ? Color.white.opacity(0.12) : Color.clear, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(L10n.s(option.rawValue)))
+                .accessibilityHint(Text(L10n.s("Reloads local usage from this Mac. Quotas stay as they are.")))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .help(L10n.s("Reloads local usage from this Mac. Quotas stay as they are."))
+            }
+        }
+    }
+
+    // MARK: - Shared helpers
 
     static func splitHandle(_ raw: String) -> (primary: String, domain: String?) {
         guard let at = raw.firstIndex(of: "@"), at > raw.startIndex else {
@@ -1105,22 +1425,11 @@ struct IslandUsageView: View {
         return (String(raw[..<at]), String(raw[at...]))
     }
 
-    private func metaSubtitle(for account: CLIProxyAccountLimit) -> String {
-        // Plan first: the status itself is a badge, and a long cooldown reason
-        // reads better in the note under the cached windows.
-        if let plan = account.plan, !plan.isEmpty {
-            return "\(account.provider) · \(Self.planLabel(plan))"
+    private func trimmed(_ message: String?) -> String? {
+        guard let value = message?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else {
+            return nil
         }
-        if case .coolingDown(let detail) = account.status, let detail, !detail.isEmpty {
-            return "\(account.provider) · \(detail)"
-        }
-        return account.provider
-    }
-
-    private func subtitleColor(for account: CLIProxyAccountLimit) -> Color {
-        if case .unavailable = account.status { return DroppyUI.test.opacity(0.85) }
-        if case .coolingDown = account.status { return DroppyUI.amber.opacity(0.85) }
-        return DroppyUI.textTertiary
+        return value
     }
 
     private func cardTint(for account: CLIProxyAccountLimit) -> Color? {
@@ -1182,6 +1491,33 @@ struct IslandUsageView: View {
         }
     }
 
+    // MARK: - Freshness
+
+    private struct Freshness {
+        let label: String
+        let stale: Bool
+    }
+
+    /// "Synced 2m ago", "Stale · 2h ago" past ten minutes. Pure display math —
+    /// nothing here asks CLIProxyAPI for anything.
+    private static func freshness(forAge age: TimeInterval) -> Freshness {
+        let stale = age >= 10 * 60
+        let relative: String
+        if age < 60 {
+            relative = L10n.s("just now")
+        } else if age < 3_600 {
+            relative = L10n.f("%@ ago", L10n.f("%lldm", max(1, Int(age / 60))))
+        } else if age < 86_400 {
+            relative = L10n.f("%@ ago", L10n.f("%lldh", max(1, Int(age / 3_600))))
+        } else {
+            relative = L10n.f("%@ ago", L10n.f("%lldd", max(1, Int(age / 86_400))))
+        }
+        return Freshness(
+            label: stale ? L10n.f("Stale · %@", relative) : L10n.f("Synced %@", relative),
+            stale: stale
+        )
+    }
+
     // MARK: - Quota maths and colours
 
     private static let lowQuotaThreshold: Double = 0.25
@@ -1202,9 +1538,9 @@ struct IslandUsageView: View {
     private static func lowestRemainingPercent(_ accounts: [CLIProxyAccountLimit]) -> Int? {
         var lowest: Int?
         for account in accounts where account.status != .disabled {
-            for win in account.windows {
-                let pct = win.remainingPercent
-                lowest = min(lowest ?? pct, pct)
+            for window in account.windows {
+                let percent = window.remainingPercent
+                lowest = min(lowest ?? percent, percent)
             }
         }
         return lowest
@@ -1230,22 +1566,6 @@ struct IslandUsageView: View {
         if remainingFraction <= Self.criticalQuotaThreshold { return DroppyUI.test }
         if remainingFraction <= Self.lowQuotaThreshold { return DroppyUI.amber }
         return .white.opacity(0.95)
-    }
-
-    private func tileFill(_ level: QuotaLevel) -> Color {
-        switch level {
-        case .normal: Color.white.opacity(0.035)
-        case .low: DroppyUI.amber.opacity(0.075)
-        case .critical: DroppyUI.test.opacity(0.09)
-        }
-    }
-
-    private func tileStroke(_ level: QuotaLevel) -> Color {
-        switch level {
-        case .normal: Color.clear
-        case .low: DroppyUI.amber.opacity(0.28)
-        case .critical: DroppyUI.test.opacity(0.35)
-        }
     }
 
     // MARK: - Reset countdowns
