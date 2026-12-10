@@ -47,7 +47,7 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
         ]
 
         var allIssues: [String] = []
-        defer { Self.sharedHost?.window.orderOut(nil) }
+        defer { Self.releaseSharedHost() }
         for surface in surfaces {
             let result = await auditAXLabels(rootView: surface.view, size: surface.size, surface: surface.name)
             if result.controlCount == 0 && surface.name != "droplet-detail" && surface.name != "basket-tucked" {
@@ -77,6 +77,7 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
         _ = NSApplication.shared
         let env = Harness()
         defer { env.restore() }
+        defer { Self.releaseSharedHost() }
         let model = SettingsModel()
         var issues: [String] = []
         for route in SettingsRoute.allCases {
@@ -107,6 +108,7 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
         let env = Harness()
         env.seedPopulatedState()
         defer { env.restore() }
+        defer { Self.releaseSharedHost() }
 
         let islandSize = NSSize(width: ShelfMetrics.schoolWidth, height: ShelfMetrics.schoolHeight(topInset: 32))
         let alreadyCoveredInKeyboardAudit: Set<SettingsRoute> = [.general, .clipboard, .shortcuts, .liveActivities]
@@ -158,6 +160,7 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
     func testModalsAndSheetsSupportEscapeCancelDismissal() {
         let env = Harness()
         defer { env.restore() }
+        defer { Self.releaseSharedHost() }
 
         // 1. Launcher Escape key event triggers dismissal
         var launcherClosed = false
@@ -218,6 +221,18 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
 
     private static var sharedHost: (window: NSWindow, hosting: NSHostingView<AnyView>)?
     private static var didFinishLaunching = false
+
+    /// Drops the shared host after a test. Leaving the last surface mounted
+    /// keeps its views observing shared services (the Converter pane watches
+    /// `DropRecipeSession.shared`, for example), which then compete with later
+    /// tests — that is how the Basket planning-responsiveness test flaked.
+    private static func releaseSharedHost() {
+        guard let host = sharedHost else { return }
+        host.hosting.rootView = AnyView(EmptyView())
+        host.window.orderOut(nil)
+        host.window.contentView = nil
+        sharedHost = nil
+    }
 
     private func obtainHost(view: AnyView, size: NSSize) -> (window: NSWindow, hosting: NSHostingView<AnyView>) {
         if !Self.didFinishLaunching {
