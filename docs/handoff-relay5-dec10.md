@@ -279,3 +279,9 @@ Relay 5 stopped on the Antigravity quota after `c597aa573` (R5-14); relay 6 cont
     - `today-done-for-today.png` (before: `build/relay6-review/r6-8-xlarge/today-done-for-today.png`; after: `build/relay6-review/r6-12-full-xlarge/today-done-for-today.png`): the strip sits below the chevrons with its full three lines, and the lessons below scroll.
     - `today-after-school.png` (after: `build/relay6-review/r6-12-full-xlarge/today-after-school.png`): notes, "No school on Thursday" and the three-line next-day preview fit below the navigation and scroll if they grow.
   - **Verification:** `IslandTodaySurfaceTests|HomeworkScheduleTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 23/23 passed, including new `testDoneForTodayStripHeightScalesWithType`.
+
+- **R5-27: Antigravity task titles wrap to two lines and the task column widens at large type.**
+  - **What changed:** the Antigravity panel's 135pt task column (`Sources/DroppyApp/Views/AntigravityTasksView.swift`) truncated every title to "Review the c…", "Polish the w…" at accessibility type. The column is now `135 × min(typeScale, 1.3)` and a task title takes a second line there (`lineLimit` 1 at the default scale, 2 from 1.2×, with `fixedSize` vertical so it wraps instead of clipping); the row's `minHeight` follows the same capped scale. The default layout is unchanged.
+  - **Before / After visual renders (`notch-antigravity-progress.png` / `-usage.png` at xlarge):**
+    - Before: `build/relay6-review/r6-12-full-xlarge/notch-antigravity-progress.png`; after: `build/relay6-review/r6-13-xlarge/notch-antigravity-progress.png`. "Review the c…" → "Review the checkout changes", and the other two tasks read in full; the detail pane keeps enough width for the step text.
+  - **Verification:** `Antigravity*Tests|DesignTokensTests|LocalisationAndLoggingEnforcementTests|ReduceMotionEnforcementTests` — 17/17 passed.

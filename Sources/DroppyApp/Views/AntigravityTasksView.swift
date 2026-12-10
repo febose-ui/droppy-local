@@ -73,7 +73,7 @@ struct AntigravityTasksView: View {
                     .buttonStyle(DroppyPressStyle())
                     .help(L10n.s("Start a task in Antigravity"))
                 }
-                .frame(width: 135)
+                .frame(width: 135 * min(DroppyUI.typeScale, 1.3))
 
                 Rectangle().fill(DroppyUI.stroke).frame(width: 1)
 
@@ -132,14 +132,18 @@ struct AntigravityTasksView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(SecretRedactor.redact(task.session.task))
                     .font(DroppyUI.bodyFont(.semibold))
-                    .lineLimit(1)
+                    // A 135pt column fits about a dozen characters at large
+                    // type; letting the title take a second line there keeps
+                    // "Review the checkout changes" recognisable.
+                    .lineLimit(DroppyUI.typeScale < 1.2 ? 1 : 2)
+                    .fixedSize(horizontal: false, vertical: true)
                 Label(status(task.session), systemImage: "circle.fill")
                     .font(DroppyUI.captionFont(.medium))
                     .foregroundStyle(tint(task.session))
                     .lineLimit(1)
             }
             .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 42 * min(DroppyUI.typeScale, 1.3), alignment: .leading)
             .background(active ? DroppyUI.cardRaised : .clear, in: RoundedRectangle(cornerRadius: 9))
             .contentShape(Rectangle())
         }
