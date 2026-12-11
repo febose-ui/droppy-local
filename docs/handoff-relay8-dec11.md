@@ -69,3 +69,5 @@ Items are numbered R8-1, R8-2, … with evidence (before/after numbers, test nam
 
 - **Post-R8-21 full debug suite:** on a quiet host (load about 3–4) `swift test` completed **1415 tests, 11 skipped, 0 failures in 199.7 s**. This quiet run supersedes the earlier load-contended wall-clock/AX failures and validates R8-1 through R8-21 together. Log: `/tmp/swift-test-r8b-after-r821.log`.
 
+- **R8-23: Shelf Music is split along playback-control and queue seams.** `ShelfMusicPage.swift` fell from **465 → 211 lines** and now owns page state, player/artwork/lyrics composition and queue-open layout. Scrubber, transport buttons, queue toggle, output picker menu and pure `MusicScrub` arithmetic moved to `ShelfMusicPage+Transport.swift` (**153 lines**); the waveform and Playing Next list moved to `ShelfMusicPage+Queue.swift` (**108 lines**). Focused verification: `NowPlaying*|Shelf*` filter **43 tests, 0 failures**, plus `Pass23MusicPageTests` **5 tests, 0 failures** including scrub clamping. Commit `a235c617e`.
+
