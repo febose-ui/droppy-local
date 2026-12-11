@@ -1002,7 +1002,7 @@ struct NoteRow: View {
             ForEach(note.attachments.prefix(attachments)) { AttachmentChip(attachment: $0) }
             if attachments > 0, note.attachments.count > attachments {
                 Text("+\(note.attachments.count - attachments)")
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(.white.opacity(0.45))
                     .fixedSize()
             }
@@ -1044,7 +1044,7 @@ struct NoteRow: View {
                         .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, 7)
-                        .frame(height: 17)
+                        .frame(minHeight: 17 * DroppyUI.typeScale)
                         .background(Color(hex: "#5FD49A"), in: Capsule())
                 }
                 .buttonStyle(DroppyPressStyle())
@@ -1277,7 +1277,7 @@ struct HandoffChooser: View {
 
 /// A `#tag` from a note; a click shows only notes with it (again shows all).
 struct TagChip: View {
-    static let tint = Color(hex: "#C4A7FF")
+    static let tint = DroppyUI.Palette.tagLavender
     let tag: String
     var active = false
     let action: () -> Void
@@ -1285,10 +1285,10 @@ struct TagChip: View {
     var body: some View {
         Button(action: action) {
             Text("#" + tag)
-                .font(.system(size: 10.5, weight: .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(Self.tint.opacity(active ? 1 : 0.85))
                 .padding(.horizontal, 6)
-                .frame(height: 17)
+                .frame(minHeight: 17 * DroppyUI.typeScale)
                 .background(Self.tint.opacity(active ? 0.28 : 0.12), in: Capsule())
                 .fixedSize()
         }

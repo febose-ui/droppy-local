@@ -128,7 +128,13 @@ final class BasketModel: ObservableObject {
 
 @MainActor
 final class BasketPanel: LazyContentPanel {
-    static let fullSize = NSSize(width: 264, height: 180)
+    /// The Basket's window follows Dynamic Type like the other floating
+    /// surfaces; cap the window scale so accessibility type cannot take over
+    /// the screen.
+    static var fullSize: NSSize {
+        let scale = DroppyUI.windowScale()
+        return NSSize(width: 264 * scale, height: 180 * scale)
+    }
     static let tuckedSize = NSSize(width: 56, height: 56)
     private static let idleDelay: TimeInterval = 4
 
