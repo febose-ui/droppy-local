@@ -2,20 +2,35 @@ import AppKit
 import SwiftUI
 
 extension SnapshotRenderer {
+    /// Every Settings destination rendered by the display-variant matrix.
+    /// Keeping the table beside the renderer lets tests fail when a new pane
+    /// is added without visual coverage.
+    static let settingsMatrixScenes: [(route: SettingsRoute, name: String)] = [
+        (.general, "settings-general"),
+        (.account, "settings-local-account"),
+        (.usage, "settings-usage"),
+        (.store, "settings-droplet-store"),
+        (.shelf, "settings-shelf"),
+        (.basket, "settings-basket"),
+        (.clipboard, "settings-clipboard"),
+        (.lockScreen, "settings-lock-screen"),
+        (.shortcuts, "settings-shortcuts"),
+        (.liveActivities, "settings-live-activities"),
+        (.about, "settings-about"),
+        (.audioControl, "settings-audio-control"),
+        (.converter, "settings-converter"),
+        (.dropletsParity, "settings-droplets-parity"),
+        (.integrations, "settings-integrations"),
+        (.appearance, "settings-appearance"),
+        (.permissions, "settings-permissions"),
+    ]
+
     static func renderOpeningScenes(scene: Scene) {
         let url = scene.url
 
         let accountModel = SettingsModel()
         let xlargeType = ProcessInfo.processInfo.environment["DROPPY_SNAPSHOT_XLARGE_TYPE"] == "1"
         DroppyUI.updateTypeScale(xlargeType ? .accessibility3 : .large)
-        render(
-            LocalAccountPane()
-                .environmentObject(accountModel)
-                .background(SettingsMetrics.background)
-                .preferredColorScheme(.dark),
-            size: CGSize(width: 704, height: 900),
-            to: url.appendingPathComponent("settings-local-account.png")
-        )
         render(IntroView(openIsland: {}, openSettings: {}), size: CGSize(width: 500, height: xlargeType ? 660 : 460), to: url.appendingPathComponent("intro-welcome.png"))
         render(WhatsNewView(version: "1.0.0", close: {}).preferredColorScheme(.dark), size: CGSize(width: 380, height: 560), to: url.appendingPathComponent("whats-new.png"))
 
@@ -23,21 +38,7 @@ extension SnapshotRenderer {
         // offscreen; these scenes give the matrix the same coverage of the
         // high-traffic panes the island pages already had.
         let paneSize = CGSize(width: 704, height: 900)
-        for (route, name) in [
-            (SettingsRoute.general, "settings-general"),
-            (SettingsRoute.store, "settings-droplet-store"),
-            (SettingsRoute.clipboard, "settings-clipboard"),
-            (SettingsRoute.shortcuts, "settings-shortcuts"),
-            (SettingsRoute.shelf, "settings-shelf"),
-            (SettingsRoute.basket, "settings-basket"),
-            (SettingsRoute.usage, "settings-usage"),
-            (SettingsRoute.lockScreen, "settings-lock-screen"),
-            (SettingsRoute.liveActivities, "settings-live-activities"),
-            (SettingsRoute.about, "settings-about"),
-            (SettingsRoute.integrations, "settings-integrations"),
-            (SettingsRoute.appearance, "settings-appearance"),
-            (SettingsRoute.permissions, "settings-permissions"),
-        ] {
+        for (route, name) in settingsMatrixScenes {
             render(
                 SettingsRootView.pane(route, model: accountModel, store: scene.store, version: "1.0.0", onReplayIntro: {})
                     .environmentObject(accountModel)

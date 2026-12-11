@@ -315,4 +315,12 @@ final class SettingsWiringTests: XCTestCase {
         XCTAssertEqual(CLIProxyQuotaTier.forFraction(0.19), .critical)
     }
 
+    func testSnapshotMatrixCoversEverySettingsRouteExactlyOnce() {
+        let routes = SnapshotRenderer.settingsMatrixScenes.map(\.route)
+        let names = SnapshotRenderer.settingsMatrixScenes.map(\.name)
+        XCTAssertEqual(Set(routes), Set(SettingsRoute.allCases))
+        XCTAssertEqual(routes.count, Set(routes).count)
+        XCTAssertEqual(names.count, Set(names).count)
+    }
+
 }
