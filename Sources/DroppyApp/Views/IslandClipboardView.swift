@@ -123,6 +123,18 @@ struct IslandClipboardView: View {
 
     private static let tint = Color(hex: 0x06B6D4)
     private static let inverseInk = Color(nsColor: .windowBackgroundColor)
+
+    /// What Escape in the Clips search field should do: clear a live search
+    /// first, then (on the next press) give up focus so the island root can
+    /// treat the following Escape as "close".
+    enum ClipSearchEscape: Equatable {
+        case clearQuery
+        case resignFocus
+    }
+
+    static func escapeAction(query: String) -> ClipSearchEscape {
+        query.isEmpty ? .resignFocus : .clearQuery
+    }
     private static let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
 
     init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil, saveToNotes: ((ClipboardItem) -> Void)? = nil, availability: ClipAvailabilityStore? = nil, sourceIcons: ClipSourceIconCache? = nil, nearbyCapability: ClipNearbyCapability? = nil, layoutOverride: String? = nil, showSourceOverride: Bool? = nil, showFiltersOverride: Bool? = nil, announceFeedback: (@MainActor (String, String, String) -> Void)? = nil, pickOriginal: (@MainActor (ClipboardItem) -> URL?)? = nil) {
@@ -290,6 +302,18 @@ struct IslandClipboardView: View {
                 .font(DroppyUI.font(9.5))
                 .foregroundStyle(Color.primary)
                 .focused($searchFocused)
+                // Escape clears the search before it leaves the field; a
+                // second Escape, with the field no longer focused, reaches the
+                // island root and collapses it.
+                .onKeyPress(.escape) {
+                    switch Self.escapeAction(query: clipboard.searchQuery) {
+                    case .clearQuery:
+                        clipboard.searchQuery = ""
+                    case .resignFocus:
+                        searchFocused = false
+                    }
+                    return .handled
+                }
                 .accessibilityLabel(L10n.s("Search clips"))
         }
         .padding(.horizontal, 9)

@@ -76,6 +76,7 @@ struct TransformSheet: View {
             }
             Button(L10n.s("Close")) { onClose?() }
                 .buttonStyle(DroppyPressStyle())
+                .keyboardShortcut(.cancelAction)
                 .help(L10n.s("Close"))
         }
         .padding(.horizontal, 16)
