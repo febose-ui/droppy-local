@@ -186,14 +186,32 @@ final class ClipAvailabilityStore: ObservableObject {
     /// longer present in `items` (including older `fileIDs` of a clip freshly
     /// recaptured at the same path).
     func reconcile(with items: [ClipboardItem]) {
-        let activeKeys = Set(items.lazy.filter { !$0.fileURLs.isEmpty }.map(ClipAvailabilityKey.init))
+        // First presentation has nothing to prune. Building a full key set
+        // here used to allocate file URLs and hash long paths for every clip
+        // in a multi-thousand history even though the result could not change.
+        guard !inFlight.isEmpty || !entries.isEmpty else { return }
+
+        // Entries are bounded (visible cards/rows), while the history may be
+        // thousands of clips. Scan once for just the watched UUIDs, then build
+        // the full snapshot key only for those few clips. `hasFileReference`
+        // is deliberately allocation-free; `fileURLs` is not.
+        let watchedIDs = Set(entries.keys.map(\.id) + inFlight.keys.map(\.id))
+        var activeKeys: [UUID: ClipAvailabilityKey] = [:]
+        activeKeys.reserveCapacity(watchedIDs.count)
+        for item in items where watchedIDs.contains(item.id) && item.hasFileReference {
+            activeKeys[item.id] = ClipAvailabilityKey(item)
+        }
+        func isActive(_ key: ClipAvailabilityKey) -> Bool {
+            activeKeys[key.id] == key
+        }
+
         var changed = false
-        for (key, running) in inFlight where !activeKeys.contains(key) {
+        for (key, running) in inFlight where !isActive(key) {
             running.operation.cancel()
             inFlight.removeValue(forKey: key)
             running.resumeAll()
         }
-        for key in Array(entries.keys) where !activeKeys.contains(key) {
+        for key in Array(entries.keys) where !isActive(key) {
             entries.removeValue(forKey: key)
             changed = true
         }

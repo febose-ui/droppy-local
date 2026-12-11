@@ -1,0 +1,61 @@
+import XCTest
+@testable import DroppyApp
+
+@MainActor
+final class ClipAvailabilityScaleTests: XCTestCase {
+    /// Reconciliation runs on the main actor whenever Clips appears and whenever
+    /// the history array changes. With a multi-thousand file library it must not
+    /// allocate one `URL` and hash one full availability key per clip merely to
+    /// discover that there is nothing stale to remove.
+    func testReconcileOverFiveThousandFileClipsStaysCheap() async throws {
+        let startOfDay = Calendar.current.startOfDay(for: Date())
+        let items = (0..<5_000).map { index in
+            ClipboardItem(
+                type: .files,
+                text: "/tmp/DroppyClipAvailabilityScale/folder-\(index % 37)/report-\(index).pdf",
+                detail: "Added file",
+                date: startOfDay.addingTimeInterval(Double(index)),
+                filePaths: nil,
+                fileIDs: ["identity-\(index)"]
+            )
+        }
+        XCTAssertEqual(items.count, 5_000)
+
+        // Initial Clips presentation has no cached or in-flight checks yet, so
+        // reconciliation is definitionally a no-op. Measure it separately from
+        // the populated-cache case: this is the first-open path the user feels.
+        let emptyStore = ClipAvailabilityStore(probe: Self.instantProbe)
+        let emptyMs = HostScaleCalibration.measureMinMs {
+            for _ in 0..<20 { emptyStore.reconcile(with: items) }
+        }
+
+        // A warm page can hold a bounded set of visible results. Reconciliation
+        // still only has to compare those entries with matching clip IDs; it
+        // must not inspect the whole history through expensive file URLs and
+        // full content keys.
+        let warmStore = ClipAvailabilityStore(probe: Self.instantProbe)
+        for item in items.prefix(64) {
+            XCTAssertTrue(warmStore.scheduleCheckIfNeeded(for: item))
+        }
+        for _ in 0..<400 where warmStore.cachedCount < 64 {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertEqual(warmStore.cachedCount, 64)
+        let warmMs = HostScaleCalibration.measureMinMs {
+            for _ in 0..<20 { warmStore.reconcile(with: items) }
+        }
+        XCTAssertEqual(warmStore.cachedCount, 64, "a reconcile with unchanged history must not evict live entries")
+
+        print(String(format: "CLIP_RECONCILE_5000_BENCH empty20_ms=%.3f warm20_ms=%.3f", emptyMs, warmMs))
+        XCTAssertLessThan(emptyMs, HostScaleCalibration.budget(2),
+                         "empty reconciliation must not scan and hash thousands of clips")
+        XCTAssertLessThan(warmMs, HostScaleCalibration.budget(40),
+                         "warm reconciliation must scan cheaply without per-item URL/key construction")
+    }
+
+    private static let instantProbe = ClipFileProbe(
+        matchesIdentity: { _, _ in true },
+        fileExists: { _ in true },
+        isDirectory: { _ in false }
+    )
+}
