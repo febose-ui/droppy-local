@@ -21,7 +21,10 @@ struct TransformSheet: View {
         _run = StateObject(wrappedValue: TransformRun(urls: urls))
     }
 
+    private var displayPreferences = DroppyDisplayPreferences()
+
     var body: some View {
+        let _ = displayPreferences.apply()
         VStack(spacing: 0) {
             header
             Rectangle()

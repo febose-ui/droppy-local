@@ -30,6 +30,16 @@ final class KeyboardFocusAuditTests: XCTestCase {
         }
     }
 
+    func testPopulatedQuotaGroupsAndFileTransformKeyboardPaths() async throws {
+        let fixture = Fixture()
+        for (name, view, size) in try RedesignedAuditSurfaces.make(in: self) {
+            let (window, hosting) = host(fixture.wrap(view), size: size)
+            defer { window.close() }
+            try await settle(hosting, in: window)
+            try assertKeyLoopAndRings(in: hosting, surface: name)
+        }
+    }
+
     func testSettingsHeavyPanesHaveOneVisualKeyLoopAndFocusRings() async throws {
         let fixture = Fixture()
         let model = SettingsModel()

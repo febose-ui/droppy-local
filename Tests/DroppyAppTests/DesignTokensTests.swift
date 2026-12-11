@@ -4,6 +4,27 @@ import XCTest
 @testable import DroppyApp
 
 final class DesignTokensTests: XCTestCase {
+    @MainActor
+    func testTransformAppliesLargeTypeAndContrastOnFirstLayout() {
+        let originalScale = DroppyUI.typeScale
+        let originalContrast = DroppyUI.increasedContrast
+        defer {
+            DroppyUI.typeScale = originalScale
+            DroppyUI.increasedContrast = originalContrast
+        }
+        DroppyUI.typeScale = 1
+        DroppyUI.increasedContrast = false
+        let normal = NSColor(SettingsMetrics.secondary).alphaComponent
+        let host = NSHostingView(rootView: TransformSheet(urls: [])
+            .environment(\.dynamicTypeSize, .accessibility3)
+            .environment(\.snapshotIncreaseContrast, true))
+        host.frame = NSRect(x: 0, y: 0, width: 480, height: 560)
+        host.layoutSubtreeIfNeeded()
+        XCTAssertEqual(DroppyUI.typeScale, DroppyUI.typeScale(for: .accessibility3))
+        XCTAssertTrue(DroppyUI.increasedContrast)
+        XCTAssertGreaterThan(NSColor(SettingsMetrics.secondary).alphaComponent, normal)
+    }
+
     func testSpacingScaleIsOneOrderedEvenRhythm() {
         let scale = [
             DroppyUI.Space.xxs,

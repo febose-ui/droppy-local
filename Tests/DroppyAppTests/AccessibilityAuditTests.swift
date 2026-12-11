@@ -24,6 +24,7 @@ final class AccessibilityAuditTests: XCTestCase {
     /// SwiftUI tree is itself unstable. One continuous audit keeps the harness
     /// from turning that implementation detail into a flaky test.
     func testEverySurfaceExposesLabelsForEveryControl() async throws {
+        defer { Self.releaseHost() }
         let fixture = Fixture()
         var failures: [String] = []
 
@@ -79,6 +80,10 @@ final class AccessibilityAuditTests: XCTestCase {
                                              historyStore: fixture.recipeHistory, onOpenSettings: {})
         failures += await audit(fixture.wrap(transform), named: "transform", size: CGSize(width: 760, height: 650))
 
+        for (name, view, size) in try RedesignedAuditSurfaces.make(in: self) {
+            failures += await audit(fixture.wrap(view), named: name, size: size)
+        }
+
         let model = SettingsModel()
         for route in SettingsRoute.allCases {
             let pane = SettingsRootView.pane(route, model: model, store: fixture.store,
@@ -91,52 +96,42 @@ final class AccessibilityAuditTests: XCTestCase {
 
     private func audit(_ view: AnyView, named name: String,
                        size: CGSize = CGSize(width: 460, height: 360)) async -> [String] {
-        let (window, hosting) = host(view, size: size)
-        window.title = "AXAudit-\(name)"
-        for _ in 0..<8 {
-            try? await Task.sleep(for: .milliseconds(30))
-            hosting.layoutSubtreeIfNeeded()
-            window.displayIfNeeded()
+        // Launch before ordering the first window. Otherwise the very
+        // first AX query can race application registration for several pages.
+        if !Self.didFinishLaunching {
+            NSApplication.shared.finishLaunching()
+            Self.didFinishLaunching = true
         }
-        // AX materialization is asynchronous through the window server and
-        // lags badly under host load; a fixed settle is what made the audit
-        // flaky. Poll until the window exists in the tree or the budget runs
-        // out — a genuinely broken surface still fails, a slow one doesn't.
-        func pollForAXWindow(budget: Int) async {
-            for _ in 0..<budget {
-                let app = AXUIElementCreateApplication(getpid())
-                if !axChildren(app, attribute: kAXWindowsAttribute).isEmpty { return }
-                try? await Task.sleep(for: .milliseconds(50))
+        // A window can lag behind its new SwiftUI contents. Keep the same
+        // offscreen host registered between fixtures, and rebuild it once if
+        // AX stops returning it. Never inspect a different test's window.
+        var issues: [String] = []
+        for attempt in 0..<2 {
+            if attempt > 0 { Self.releaseHost() }
+            let (window, hosting) = host(view, size: size)
+            window.title = "AXAudit-\(name)"
+            window.setAccessibilityIdentifier(window.title)
+            for poll in 0..<60 {
+                if poll.isMultiple(of: 10) { window.orderBack(nil) }
                 hosting.layoutSubtreeIfNeeded()
                 window.displayIfNeeded()
+                try? await Task.sleep(for: .milliseconds(100))
+                guard poll > 0 else { continue }
+                issues = controlIssues(in: hosting, surface: name)
+                if !issues.contains(where: { $0.contains("materialized") }) {
+                    return issues
+                }
             }
         }
-        await pollForAXWindow(budget: 60)
-        var issues = controlIssues(in: hosting, surface: name)
-        if issues.contains(where: { $0.contains("no AX windows materialized") }) {
-            // A busy host can still miss the first budget; retry once before
-            // calling the surface genuinely inaccessible. The AX server lagged
-            // several seconds behind under a loaded host, so the retry is long
-            // enough to ride that out; it only runs when windows are missing.
-            await pollForAXWindow(budget: 120)
-            issues = controlIssues(in: hosting, surface: name)
-        }
-        // A window can answer before its contents are in the tree. An empty walk
-        // is ambiguous under load, so give it a few more seconds before the
-        // audit calls it vacuous; a genuinely empty surface still fails.
-        for _ in 0..<30 where issues.contains(where: { $0.contains("materialized") }) {
-            try? await Task.sleep(for: .milliseconds(100))
-            hosting.layoutSubtreeIfNeeded()
-            window.displayIfNeeded()
-            issues = controlIssues(in: hosting, surface: name)
-        }
-        // Reuse one window and order it out before replacing the fixture. The
-        // crash this avoids is not window teardown itself: the Notes page used
-        // to nest a collapse gesture into even its idle render, which made
-        // SwiftUI's gesture type deep enough to overflow the hosted layout.
-        window.orderOut(nil)
-        try? await Task.sleep(for: .milliseconds(15))
         return issues
+    }
+
+    private static func releaseHost() {
+        guard let sharedHost else { return }
+        sharedHost.hosting.rootView = AnyView(EmptyView())
+        sharedHost.window.orderOut(nil)
+        sharedHost.window.contentView = nil
+        Self.sharedHost = nil
     }
 
     private func host(_ view: AnyView, size: CGSize) -> (NSWindow, NSHostingView<AnyView>) {
@@ -144,7 +139,6 @@ final class AccessibilityAuditTests: XCTestCase {
             shared.hosting.rootView = view
             shared.hosting.frame = NSRect(origin: .zero, size: size)
             shared.window.setFrame(NSRect(x: -30000, y: -30000, width: size.width, height: size.height), display: false)
-            shared.window.orderFrontRegardless()
             return shared
         }
         let hosting = NSHostingView(rootView: view)
@@ -157,7 +151,6 @@ final class AccessibilityAuditTests: XCTestCase {
         window.ignoresMouseEvents = true
         window.appearance = NSAppearance(named: .darkAqua)
         window.contentView = hosting
-        window.orderFrontRegardless()
         Self.sharedHost = (window, hosting)
         return (window, hosting)
     }
@@ -167,10 +160,6 @@ final class AccessibilityAuditTests: XCTestCase {
         // an in-process `accessibilityChildren()` walk. Querying the test
         // process through its own pid is the same HIServices path VoiceOver and
         // XCUITest use; self-inspection does not require the owner's TCC grant.
-        if !Self.didFinishLaunching {
-            NSApplication.shared.finishLaunching()
-            Self.didFinishLaunching = true
-        }
         guard AXIsProcessTrusted() else {
             return ["\(surface): self-pid accessibility query is unavailable"]
         }
@@ -179,11 +168,9 @@ final class AccessibilityAuditTests: XCTestCase {
         }
         let app = AXUIElementCreateApplication(getpid())
         let windows = axChildren(app, attribute: kAXWindowsAttribute)
-        guard !windows.isEmpty else {
-            return ["\(surface): no AX windows materialized"]
+        guard let axWindow = windows.first(where: { axString($0, kAXTitleAttribute) == window.title }) else {
+            return ["\(surface): no AX windows materialized for the requested fixture"]
         }
-        let wantedTitle = window.title
-        let axWindow = windows.first(where: { axString($0, kAXTitleAttribute) == wantedTitle }) ?? windows[0]
         var controlCount = 0
         var staticTextCount = 0
         var issues: [String] = []

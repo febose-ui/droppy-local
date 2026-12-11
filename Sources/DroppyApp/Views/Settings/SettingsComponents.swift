@@ -13,8 +13,8 @@ enum SettingsMetrics {
     static let chip = DroppyUI.Palette.settingsChip
     static let secondaryOpacity: Double = 0.55
     static let tertiaryOpacity: Double = 0.5
-    static let secondary = Color.white.opacity(secondaryOpacity)
-    static let tertiary = Color.white.opacity(tertiaryOpacity)
+    static var secondary: Color { DroppyUI.whiteForeground(secondaryOpacity) }
+    static var tertiary: Color { DroppyUI.whiteForeground(tertiaryOpacity) }
 }
 
 // MARK: - Page shells

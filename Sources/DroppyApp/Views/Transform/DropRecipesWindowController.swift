@@ -196,7 +196,10 @@ struct DropRecipesQuickView: View {
             && !session.hasUnresolvedTransfer && session.draftState != .unreadable
     }
 
+    private var displayPreferences = DroppyDisplayPreferences()
+
     var body: some View {
+        let _ = displayPreferences.apply()
         VStack(alignment: .leading, spacing: 0) {
             header
             tabBar

@@ -121,7 +121,10 @@ struct NotchHUDView: View {
         geometry.hasPhysicalNotch ? max(30, geometry.compactFrame.height) : 12
     }
 
+    private var displayPreferences = DroppyDisplayPreferences()
+
     var body: some View {
+        let _ = displayPreferences.apply()
         ZStack(alignment: .top) {
             if !island.isExpanded {
                 closedIsland

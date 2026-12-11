@@ -22,7 +22,10 @@ struct SettingsRootView: View {
         )
     }
 
+    var displayPreferences = DroppyDisplayPreferences()
+
     var body: some View {
+        let _ = displayPreferences.apply()
         NavigationSplitView {
             sidebar
                 .navigationSplitViewColumnWidth(min: 200, ideal: 209, max: 300)
