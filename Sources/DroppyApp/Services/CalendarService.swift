@@ -264,7 +264,8 @@ final class CalendarService: ObservableObject {
     }
 
     /// Fills the service with sample events for offscreen design snapshots.
-    func seedForPreview(_ items: [CalendarEntry]) {
+    func seedForPreview(_ items: [CalendarEntry], accessDenied denied: Bool = false,
+                        isLoading loading: Bool = false, hasLoadedRange: Bool = true) {
         previewMode = true
         monthEntries = items.sorted { $0.start < $1.start }
         entries = items
@@ -272,11 +273,11 @@ final class CalendarService: ObservableObject {
         // Homework lives in its own published list (fed by the timetable source
         // at refresh time), so previews must seed it too or they show live data.
         homework = items.filter { $0.category == "canvas-homework" }
-        loadedRange = DateInterval(start: .distantPast, end: .distantFuture)
+        loadedRange = hasLoadedRange ? DateInterval(start: .distantPast, end: .distantFuture) : nil
         invalidateDayCaches()
-        accessGranted = true
-        accessDenied = false
-        isLoading = false
+        accessGranted = !denied
+        accessDenied = denied
+        isLoading = loading
     }
 
     private func ensureAccess() async -> Bool {

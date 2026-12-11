@@ -209,12 +209,18 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
 
         var failures: [String] = []
 
+        let deniedCalendar = CalendarService()
+        deniedCalendar.seedForPreview([], accessDenied: true)
+
         var surfaces: [(name: String, size: NSSize, view: AnyView)] = [
             ("island-today", islandSize, env.wrap(env.notch(tab: .today))),
             ("island-files", islandSize, env.wrap(env.notch(tab: .files))),
             ("island-files-selection", islandSize, env.wrap(
                 IslandFilesView(clipboard: env.clipboard, island: env.island, recipeStore: env.recipeStore,
                                 initialSelectionOrder: IslandFilesView.todaysFiles(from: env.clipboard.items).prefix(1).map(\.id))
+            )),
+            ("island-homework-permission", islandSize, env.wrap(
+                IslandHomeworkView(store: env.store, calendar: deniedCalendar, island: env.island)
             )),
             ("island-agents", islandSize, env.wrap(env.notch(tab: .agents))),
             ("island-usage", islandSize, env.wrap(env.populatedUsageView())),

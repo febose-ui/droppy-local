@@ -27,10 +27,17 @@ final class AccessibilityAuditTests: XCTestCase {
         let fixture = Fixture()
         var failures: [String] = []
 
+        let loadingCalendar = CalendarService()
+        loadingCalendar.seedForPreview([], isLoading: true, hasLoadedRange: false)
+        let deniedCalendar = CalendarService()
+        deniedCalendar.seedForPreview([], accessDenied: true)
+
         let islandPages: [(String, AnyView)] = [
             ("usage", fixture.wrap(IslandUsageView(island: fixture.island, previewReport: .empty(window: .today)))),
             ("today", fixture.wrap(IslandTodayView(store: fixture.store, calendar: fixture.calendar, open: { _ in }))),
             ("homework", fixture.wrap(IslandHomeworkView(store: fixture.store, calendar: fixture.calendar, island: fixture.island))),
+            ("homework-loading", fixture.wrap(IslandHomeworkView(store: fixture.store, calendar: loadingCalendar, island: fixture.island))),
+            ("homework-permission", fixture.wrap(IslandHomeworkView(store: fixture.store, calendar: deniedCalendar, island: fixture.island))),
             ("notes", fixture.wrap(IslandNotesView(store: fixture.store, island: fixture.island))),
             ("files", fixture.wrap(IslandFilesView(clipboard: fixture.clipboard, island: fixture.island, recipeStore: fixture.recipeStore))),
             ("clips", fixture.wrap(IslandClipboardView(clipboard: fixture.clipboard, island: fixture.island, saveToNotes: { _ in }))),
