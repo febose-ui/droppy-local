@@ -25,8 +25,16 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
         IslandNotesView.previewExpanded = env.store.notes.first?.id
         defer { IslandNotesView.previewExpanded = nil }
 
+        // The Schedule page's recovery card: its Open Permissions and Retry
+        // actions must stay labelled for VoiceOver, like Homework's.
+        let deniedCalendar = CalendarService()
+        deniedCalendar.seedForPreview([], accessDenied: true)
+
         let surfaces: [(name: String, size: NSSize, view: AnyView)] = [
             ("populated-today", islandSize, env.wrap(env.notch(tab: .today))),
+            ("today-permission", islandSize, env.wrap(
+                IslandTodayView(store: env.store, calendar: deniedCalendar, open: { _ in })
+            )),
             ("populated-homework", islandSize, env.wrap(env.notch(tab: .homework))),
             ("populated-notes", islandSize, env.wrap(env.notch(tab: .notes))),
             ("notes-expanded", islandSize, env.wrap(env.notch(tab: .notes))),
@@ -221,6 +229,8 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
 
         let deniedCalendar = CalendarService()
         deniedCalendar.seedForPreview([], accessDenied: true)
+        let loadingCalendar = CalendarService()
+        loadingCalendar.seedForPreview([], isLoading: true)
 
         var surfaces: [(name: String, size: NSSize, view: AnyView)] = [
             ("island-today", islandSize, env.wrap(env.notch(tab: .today))),
@@ -231,6 +241,12 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
             )),
             ("island-homework-permission", islandSize, env.wrap(
                 IslandHomeworkView(store: env.store, calendar: deniedCalendar, island: env.island)
+            )),
+            ("island-today-permission", islandSize, env.wrap(
+                IslandTodayView(store: env.store, calendar: deniedCalendar, open: { _ in })
+            )),
+            ("island-today-loading", islandSize, env.wrap(
+                IslandTodayView(store: env.store, calendar: loadingCalendar, open: { _ in })
             )),
             ("clips-history-recovery", NSSize(width: 420, height: 280), env.wrap(
                 ClipboardHistoryRecoveryState(retry: {})
@@ -463,14 +479,17 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
         // the window can answer before its new children materialize. Poll the
         // window and its tree together until controls appear (every audited
         // surface except droplet-detail has at least one) so a slow swap does
-        // not read as a surface with no accessibility at all.
+        // not read as a surface with no accessibility at all. The budget is
+        // generous because the AX server itself can lag seconds behind under a
+        // loaded host; it exits as soon as controls appear, so a quiet run is
+        // not slowed.
         var result = AXAuditResult()
         var foundWindow = false
-        for _ in 0..<40 {
+        for _ in 0..<100 {
             pair.window.orderFrontRegardless()
             pair.hosting.layoutSubtreeIfNeeded()
             pair.window.displayIfNeeded()
-            try? await Task.sleep(for: .milliseconds(50))
+            try? await Task.sleep(for: .milliseconds(100))
             var windowsRef: CFTypeRef?
             guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windowsRef) == .success,
                   let axWindows = windowsRef as? [AXUIElement], !axWindows.isEmpty else { continue }
