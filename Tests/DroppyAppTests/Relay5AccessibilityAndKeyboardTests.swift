@@ -238,9 +238,27 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
             ("island-agents", islandSize, env.wrap(env.notch(tab: .agents))),
             ("island-usage", islandSize, env.wrap(env.populatedUsageView())),
             ("island-shelf", islandSize, env.wrap(env.notch(tab: .shelf))),
+            ("island-notes", islandSize, env.wrap(env.notch(tab: .notes))),
+            ("island-clips", islandSize, env.wrap(IslandClipboardView(clipboard: env.clipboard, island: env.island))),
             ("launcher", NSSize(width: 520, height: 340), env.wrap(LauncherView(center: env.launcher))),
             ("menu-bar-popup", NSSize(width: 360, height: 580), env.wrap(
                 MenuBarPopupView(store: env.store, displays: DisplaySummary(), onShowNotch: {}, onQuit: {})
+            )),
+            ("menu-system", NSSize(width: 360, height: 600), env.wrap(
+                MenuBarPopupView(store: env.store, displays: DisplaySummary(),
+                                 commandCenterPage: .system, onShowNotch: {}, onQuit: {})
+            )),
+            ("menu-tools", NSSize(width: 360, height: 600), env.wrap(
+                MenuBarPopupView(store: env.store, displays: DisplaySummary(),
+                                 commandCenterPage: .tools, onShowNotch: {}, onQuit: {})
+            )),
+            ("basket-files", NSSize(width: 264, height: 180), env.wrap(BasketView(model: env.basketModel))),
+            ("transform-sheet", NSSize(width: 480, height: 560), env.wrap(
+                TransformSheet(urls: [env.transformFixture], onClose: {})
+            )),
+            ("drop-recipes", NSSize(width: 420, height: 520), env.wrap(
+                DropRecipesQuickView(store: env.recipeStore, session: env.recipeSession,
+                                     historyStore: env.recipeHistory, onOpenSettings: {})
             )),
             ("intro", NSSize(width: 500, height: 520), AnyView(IntroView(openIsland: {}, openSettings: {}, onDismiss: {}))),
             ("whats-new", NSSize(width: 380, height: 560), env.wrap(WhatsNewView(version: "1.0.0", close: {}))),
