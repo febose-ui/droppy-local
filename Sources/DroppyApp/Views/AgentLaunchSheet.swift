@@ -167,6 +167,7 @@ struct AgentLaunchSheet: View {
         .toggleStyle(.switch)
         .controlSize(.mini)
         .disabled(!isRepo)
+        .accessibilityLabel(L10n.s("Run in its own worktree"))
     }
 
     private var footer: some View {

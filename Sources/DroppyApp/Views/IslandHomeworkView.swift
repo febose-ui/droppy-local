@@ -169,6 +169,7 @@ struct IslandHomeworkView: View {
                 .foregroundStyle(DroppyUI.textTertiary)
                 .accessibilityHidden(true)
             TextField(L10n.s("Add a task \u{2014} \u{201C}Essay plan fri #Geography\u{201D}"), text: $draft)
+                .accessibilityLabel(L10n.s("Add a task"))
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
                 .focused($composing)

@@ -600,19 +600,23 @@ struct SSliderRow: View {
             HStack(spacing: 10) {
                 Group {
                     if let step {
-                        Slider(value: $current, in: range, step: step)
+                        Slider(value: $current, in: range, step: step) {
+                            Text(title)
+                        }
+                        .accessibilityValue(value(current))
                     } else {
                         Slider(value: Binding(
                             get: { current },
                             set: { current = snapped($0) }
-                        ), in: range)
+                        ), in: range) {
+                            Text(title)
+                        }
+                        .accessibilityValue(value(current))
                     }
                 }
                 .labelsHidden()
                 .controlSize(.small)
                 .frame(width: trackWidth)
-                .accessibilityLabel(title)
-                .accessibilityValue(value(current))
 
                 if chip {
                     Text(value(current))

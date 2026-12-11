@@ -459,6 +459,7 @@ struct IslandNotesView: View {
                 .foregroundStyle(editing == .draft ? Color(hex: 0xFBBF24) : .white.opacity(0.3))
 
             TextField("", text: $draft, prompt: Text(L10n.s("Add a note or to-do\u{2026}")).foregroundStyle(.white.opacity(0.35)))
+                .accessibilityLabel(L10n.s("Add a note or to-do"))
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .foregroundStyle(.white)
@@ -545,6 +546,7 @@ struct IslandNotesView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.white.opacity(editing == .search ? 0.7 : 0.35))
             TextField("", text: $query, prompt: Text(L10n.s("Search notes")).foregroundStyle(.white.opacity(0.3)))
+                .accessibilityLabel(L10n.s("Search notes"))
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
                 .foregroundStyle(.white)

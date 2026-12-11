@@ -71,6 +71,7 @@ struct LauncherView: View {
                 set: { center.setQuery($0) }
             ))
             .textFieldStyle(.plain)
+            .accessibilityLabel(L10n.s("Search Pulse"))
             .font(DroppyUI.font(15))
             .foregroundStyle(DroppyUI.text)
             .focused($isSearching)

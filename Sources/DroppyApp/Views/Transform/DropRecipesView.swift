@@ -4772,7 +4772,11 @@ struct DropRecipesSection: View {
                     Slider(value: Binding(
                         get: { recipe.quality },
                         set: { q in session.updateSelected { $0.quality = (q * 20).rounded() / 20 } }
-                    ), in: DropRecipe.qualityRange)
+                    ), in: DropRecipe.qualityRange) {
+                        Text(L10n.s("Quality"))
+                    }
+                    .labelsHidden()
+                    .accessibilityValue(L10n.f("%lld percent", Int((recipe.quality * 100).rounded())))
                     .frame(maxWidth: 180)
                     Text("\(Int((recipe.quality * 100).rounded()))%")
                         .font(.system(size: 11))
