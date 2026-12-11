@@ -315,6 +315,12 @@ final class SettingsWiringTests: XCTestCase {
         XCTAssertEqual(CLIProxyQuotaTier.forFraction(0.19), .critical)
     }
 
+    func testSnapshotColorSchemeDefaultsDarkAndHonoursLightOverride() {
+        XCTAssertEqual(SnapshotRenderer.snapshotColorScheme(environment: [:]), .dark)
+        XCTAssertEqual(SnapshotRenderer.snapshotColorScheme(environment: ["DROPPY_SNAPSHOT_COLOR_SCHEME": "light"]), .light)
+        XCTAssertEqual(SnapshotRenderer.snapshotColorScheme(environment: ["DROPPY_SNAPSHOT_COLOR_SCHEME": "dark"]), .dark)
+    }
+
     func testSnapshotMatrixCoversEverySettingsRouteExactlyOnce() {
         let routes = SnapshotRenderer.settingsMatrixScenes.map(\.route)
         let names = SnapshotRenderer.settingsMatrixScenes.map(\.name)

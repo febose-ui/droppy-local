@@ -7,7 +7,7 @@ extension SnapshotRenderer {
     static func renderSheetScenes(scene: Scene) {
         render(
             ShareSheet(items: ShareSheet.fixtureItems(), onClose: {})
-                .preferredColorScheme(.dark),
+                .preferredColorScheme(snapshotColorScheme()),
             size: SharePanelController.contentSize(),
             to: scene.url.appendingPathComponent("share-sheet.png")
         )
@@ -23,7 +23,7 @@ extension SnapshotRenderer {
         }
         render(
             TransformSheet(urls: [fixture], onClose: {})
-                .preferredColorScheme(.dark),
+                .preferredColorScheme(snapshotColorScheme()),
             size: CGSize(width: 480, height: 560),
             to: scene.url.appendingPathComponent("transform-sheet.png")
         )

@@ -124,6 +124,10 @@ extension SnapshotRenderer {
         return NSImage(cgImage: result, size: image.size)
     }
 
+    nonisolated static func snapshotColorScheme(environment: [String: String] = ProcessInfo.processInfo.environment) -> ColorScheme {
+        environment["DROPPY_SNAPSHOT_COLOR_SCHEME"] == "light" ? .light : .dark
+    }
+
     /// Render the same island page or settings pane in both system schemes.
     /// Screen families use this for focused before/after evidence without
     /// duplicating their fixture setup.
@@ -132,7 +136,7 @@ extension SnapshotRenderer {
         render(view, size: size, colorScheme: .light, to: directory.appendingPathComponent("\(baseName)-light.png"))
     }
 
-    static func render<V: View>(_ view: V, size: CGSize, colorScheme: ColorScheme = .dark, to url: URL) {
+    static func render<V: View>(_ view: V, size: CGSize, colorScheme: ColorScheme = snapshotColorScheme(), to url: URL) {
         let app = NSApplication.shared
         let previousAppearance = app.appearance
         app.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)

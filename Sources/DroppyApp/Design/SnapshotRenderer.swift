@@ -12,7 +12,7 @@ enum SnapshotRenderer {
 
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        app.appearance = NSAppearance(named: .darkAqua)
+        app.appearance = NSAppearance(named: snapshotColorScheme() == .dark ? .darkAqua : .aqua)
 
         let previewDomain = AppRuntime.review?.root.appendingPathComponent("DroppyApp.SnapshotPreview").path ?? "DroppyApp.SnapshotPreview"
         let previewDefaults = UserDefaults(suiteName: previewDomain)!
