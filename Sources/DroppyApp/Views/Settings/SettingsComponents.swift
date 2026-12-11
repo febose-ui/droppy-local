@@ -212,14 +212,14 @@ struct SRow<Trailing: View>: View {
                     HStack(spacing: 7) {
                         if let symbol {
                             Image(systemName: symbol)
-                                .font(.system(size: 12))
+                                .font(DroppyUI.emphasisFont())
                                 .foregroundStyle(SettingsMetrics.secondary)
                                 .frame(width: 15)
                                 .accessibilityHidden(true)
                         }
                         if let tile { tile }
                         Text(title)
-                            .font(.system(size: 13))
+                            .font(DroppyUI.emphasisFont())
                             // Rows keep a fixed rhythm, so a title that cannot
                             // fit truncates instead of wrapping under the clip.
                             .lineLimit(1)
@@ -229,7 +229,7 @@ struct SRow<Trailing: View>: View {
                     }
                     if let subtitle {
                         Text(subtitle)
-                            .font(.system(size: 11))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(SettingsMetrics.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -240,9 +240,11 @@ struct SRow<Trailing: View>: View {
                     .layoutPriority(1)
             }
             .padding(.horizontal, 10)
+            .padding(.vertical, DroppyUI.typeScale > 1 && subtitle != nil ? 6 : 0)
             // Explicit heights are minimums so a wrapped subtitle grows the
-            // row instead of being clipped by it.
-            .frame(minHeight: height ?? (subtitle == nil ? 36 : 52))
+            // row instead of being clipped by it; Dynamic Type scales the
+            // minimum too rather than squeezing scaled text into 52 pt.
+            .frame(minHeight: (height ?? (subtitle == nil ? 36 : 52)) * DroppyUI.typeScale)
         }
     }
 }

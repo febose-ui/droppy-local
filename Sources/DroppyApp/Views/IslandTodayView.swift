@@ -354,6 +354,7 @@ struct IslandTodayView: View {
                 .contentShape(Circle())
         }
         .buttonStyle(DroppyPressStyle())
+        .keyboardShortcut(days < 0 ? .leftArrow : .rightArrow, modifiers: [])
         .accessibilityLabel(days < 0 ? L10n.s("Previous day") : L10n.s("Next day"))
         .help(days < 0 ? L10n.s("Previous day") : L10n.s("Next day"))
     }

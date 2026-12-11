@@ -361,7 +361,7 @@ struct ShelfMusicPage: View {
         .accessibilityLabel(output.map { L10n.f("Sound output: %@", $0.name) } ?? L10n.s("Sound output"))
         .help(output.map { L10n.f("Playing on %@", $0.name) } ?? L10n.s("Sound output"))
         .task {
-            let (list, current) = await AudioOutput.snapshotOffMain()
+            let (list, current) = await AudioOutput.cachedSnapshotOffMain()
             outputs = list
             output = current
         }
