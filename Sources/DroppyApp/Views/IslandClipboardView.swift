@@ -1001,8 +1001,11 @@ struct IslandClipboardView: View {
 /// decodes the full bitmap, and the source's true pixel size is read without
 /// decoding at all so the footer still describes the original.
 enum ClipArtwork {
-    /// Two card widths at 2x; the largest the card can show.
-    static let cardPixels = 1280
+    /// A grid card is about 140pt wide; this covers 3x with headroom.
+    /// Decoding larger thumbnails defeats the bounded cache: a handful of
+    /// 1280px cards already exceeds the memory budget, so ordinary scrolling
+    /// evicts and decodes the same files again.
+    static let cardPixels = 448
 
     struct Art {
         let image: NSImage?
