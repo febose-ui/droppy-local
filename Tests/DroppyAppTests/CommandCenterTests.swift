@@ -282,16 +282,13 @@ final class CommandCenterTests: XCTestCase {
     }
 
     func testScrollingTilesUseNarrowServiceSubscriptions() throws {
+        let tilesSource = try commandCenterTileSource()
         var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        var tilesSource = ""
         var boardSource = ""
         for _ in 0..<6 {
-            let tilesCandidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterTiles.swift")
-            let boardCandidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterBoard.swift")
-            if FileManager.default.fileExists(atPath: tilesCandidate.path),
-               FileManager.default.fileExists(atPath: boardCandidate.path) {
-                tilesSource = try String(contentsOf: tilesCandidate, encoding: .utf8)
-                boardSource = try String(contentsOf: boardCandidate, encoding: .utf8)
+            let candidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterBoard.swift")
+            if FileManager.default.fileExists(atPath: candidate.path) {
+                boardSource = try String(contentsOf: candidate, encoding: .utf8)
                 break
             }
             directory = directory.deletingLastPathComponent()
@@ -468,20 +465,29 @@ final class CommandCenterTests: XCTestCase {
                       "the real menu popup must use the canopy-scroll-aware panel")
     }
 
-    func testOutputTileMenuKeepsCardChrome() throws {
+    /// Every CommandCenter tile source, joined. The tile views are split by
+    /// responsibility (shell/factory, media, system, droplets), so a structural
+    /// check must follow a tile into whichever file now owns it.
+    func commandCenterTileSource() throws -> String {
         var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        var source = ""
         for _ in 0..<6 {
-            let candidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterTiles.swift")
-            if FileManager.default.fileExists(atPath: candidate.path) {
-                source = try String(contentsOf: candidate, encoding: .utf8)
-                break
+            let folder = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter")
+            if FileManager.default.fileExists(atPath: folder.path) {
+                let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+                    .filter { $0.lastPathComponent.hasPrefix("CommandCenter") && $0.lastPathComponent.hasSuffix("Tiles.swift") }
+                    .sorted { $0.lastPathComponent < $1.lastPathComponent }
+                return try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
             }
             directory = directory.deletingLastPathComponent()
         }
+        return ""
+    }
+
+    func testOutputTileMenuKeepsCardChrome() throws {
+        let source = try commandCenterTileSource()
         XCTAssertFalse(source.isEmpty, "command tile source not found above \(#filePath)")
         guard let start = source.range(of: "struct OutputCommandTile"),
-              let end = source.range(of: "struct ScreenshotCommandTile") else {
+              let end = source.range(of: "\nstruct ", range: start.upperBound..<source.endIndex) else {
             XCTFail("output tile source not found")
             return
         }
@@ -548,16 +554,7 @@ final class CommandCenterTests: XCTestCase {
     }
 
     func testCommandCenterIconButtonsHaveRealHitTargets() throws {
-        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        var source = ""
-        for _ in 0..<6 {
-            let candidate = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter/CommandCenterTiles.swift")
-            if FileManager.default.fileExists(atPath: candidate.path) {
-                source = try String(contentsOf: candidate, encoding: .utf8)
-                break
-            }
-            directory = directory.deletingLastPathComponent()
-        }
+        let source = try commandCenterTileSource()
         XCTAssertFalse(source.isEmpty)
         guard let meetings = source.range(of: "Image(systemName: \"video\")"),
               let timer = source.range(of: "TimerDropletService.shared.toggle()") else {
