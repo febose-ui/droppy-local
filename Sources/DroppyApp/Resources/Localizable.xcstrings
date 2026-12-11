@@ -2664,6 +2664,23 @@
         }
       }
     },
+    "1 account": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 account"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 conta"
+          }
+        }
+      }
+    },
     "1 day": {
       "extractionState": "manual",
       "localizations": {
@@ -7026,6 +7043,23 @@
         }
       }
     },
+    "Check that CLIProxyAPI is running, then retry.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check that CLIProxyAPI is running, then retry."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifique se o CLIProxyAPI está em execução e tente novamente."
+          }
+        }
+      }
+    },
     "Check the expression.": {
       "extractionState": "manual",
       "localizations": {
@@ -9094,23 +9128,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ligado ao CLIProxyAPI, mas ainda não há contas configuradas lá."
-          }
-        }
-      }
-    },
-    "Connected · %lld account(s)": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connected · %lld account(s)"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ligado · %lld conta(s)"
           }
         }
       }
@@ -17111,6 +17128,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chave de gestão"
+          }
+        }
+      }
+    },
+    "Management key saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Management key saved"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chave de gestão guardada"
           }
         }
       }

@@ -179,6 +179,10 @@ struct CLIProxySnapshot: Equatable, Sendable, Codable {
     let proxyRequests: Int?
     let proxyTokens: Int?
 
+    var accountCountLabel: String {
+        accounts.count == 1 ? L10n.s("1 account") : L10n.f("%lld accounts", accounts.count)
+    }
+
     /// Single-pass lowest remaining percentage across all account windows (zero allocations).
     var lowestRemainingPercent: Int? {
         var lowest: Int?
@@ -1379,7 +1383,8 @@ final class CLIProxyStore: ObservableObject {
         }
     }
 
-    static func preview(snapshot: CLIProxySnapshot) -> CLIProxyStore {
+    static func preview(snapshot: CLIProxySnapshot?, hasKey: Bool = true,
+                        loading: Bool = false, error: CLIProxyError? = nil) -> CLIProxyStore {
         let store = CLIProxyStore(
             client: CLIProxyClient { _ in throw CLIProxyError.unexpectedResponse },
             keychainLoad: { "preview" },
@@ -1388,7 +1393,9 @@ final class CLIProxyStore: ObservableObject {
             cacheDefaults: nil
         )
         store.snapshot = snapshot
-        store.hasKey = true
+        store.hasKey = hasKey
+        store.isLoading = loading
+        store.errorMessage = error?.localizedDescription
         return store
     }
 

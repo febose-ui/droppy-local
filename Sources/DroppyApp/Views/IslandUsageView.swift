@@ -95,9 +95,10 @@ struct IslandUsageView: View {
     private func headerSubtitle(snapshot: CLIProxySnapshot?, lowCount: Int) -> String {
         guard cliProxy.hasKey else { return L10n.s("Not connected") }
         guard let snapshot else {
-            return cliProxy.isLoading ? L10n.s("Syncing") : L10n.s("Ready to refresh")
+            if cliProxy.isLoading { return L10n.s("Syncing") }
+            return cliProxy.errorMessage == nil ? L10n.s("Ready to refresh") : L10n.s("Failed")
         }
-        let accounts = L10n.f("%lld accounts", snapshot.accounts.count)
+        let accounts = snapshot.accountCountLabel
         guard lowCount > 0 else { return accounts }
         return L10n.f("%@ · %@", accounts, L10n.f("%lld low", lowCount))
     }
@@ -199,7 +200,7 @@ struct IslandUsageView: View {
         if let snapshot = cliProxy.snapshot {
             return Self.freshness(forAge: max(0, Date().timeIntervalSince(snapshot.fetchedAt))).label
         }
-        return L10n.s("Ready to refresh")
+        return cliProxy.errorMessage ?? L10n.s("Ready to refresh")
     }
 
     private func triggerManualRefresh() {
@@ -291,7 +292,7 @@ struct IslandUsageView: View {
                 Spacer(minLength: 0)
             }
         }
-        .frame(height: 20 * DroppyUI.typeScale)
+        .frame(minHeight: 20 * DroppyUI.typeScale)
     }
 
     /// How old the cached limits are, amber after ten minutes. The minute tick
@@ -322,6 +323,10 @@ struct IslandUsageView: View {
                 Text(L10n.s("Updating live account quotas…"))
                     .foregroundStyle(DroppyUI.textSecondary)
                     .lineLimit(1)
+            } else if cliProxy.errorMessage != nil {
+                Text(L10n.s("Check that CLIProxyAPI is running, then retry."))
+                    .foregroundStyle(DroppyUI.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 Circle()
                     .fill(Color.white.opacity(0.22))
@@ -525,7 +530,7 @@ struct IslandUsageView: View {
                 }
             } else if cliProxy.isLoading {
                 loadingPlaceholders
-            } else {
+            } else if cliProxy.errorMessage == nil && !cooling {
                 readyToRefreshCard
             }
         }
@@ -694,9 +699,11 @@ struct IslandUsageView: View {
                     .foregroundStyle(.white.opacity(0.86))
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(L10n.s("Refresh to update"))
-                    .font(DroppyUI.captionFont())
-                    .foregroundStyle(DroppyUI.amber.opacity(0.78))
+                if cliProxy.snapshot != nil {
+                    Text(L10n.s("Refresh to update"))
+                        .font(DroppyUI.captionFont())
+                        .foregroundStyle(DroppyUI.amber.opacity(0.78))
+                }
             }
             Spacer(minLength: 4)
             Button(L10n.s("Retry")) {
@@ -720,11 +727,11 @@ struct IslandUsageView: View {
                 .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
-                Text(L10n.s("Add an account in CLIProxyAPI, then refresh quotas."))
-                    .font(DroppyUI.bodyFont())
-                    .foregroundStyle(DroppyUI.textTertiary)
-                    .lineLimit(2)
+            Text(L10n.s("Add an account in CLIProxyAPI, then refresh quotas."))
+                .font(DroppyUI.bodyFont())
+                .foregroundStyle(DroppyUI.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
                 Spacer(minLength: 4)
                 CooldownClock(retryAfter: cliProxy.retryAfter) { cooling, _ in
                     Button {

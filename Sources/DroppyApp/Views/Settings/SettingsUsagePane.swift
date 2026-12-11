@@ -336,8 +336,10 @@ struct SettingsUsagePane: View {
 
     private func connectedFooter(_ snapshot: CLIProxySnapshot?) -> some View {
         let label: String
-        if let snapshot, !snapshot.accounts.isEmpty {
-            label = L10n.f("Connected · %lld account(s)", snapshot.accounts.count)
+        if cliProxy.errorMessage != nil || snapshot == nil {
+            label = L10n.s("Management key saved")
+        } else if let snapshot, !snapshot.accounts.isEmpty {
+            label = L10n.f("%@ · %@", L10n.s("Connected"), snapshot.accountCountLabel)
         } else {
             label = L10n.s("Connected")
         }
@@ -561,6 +563,7 @@ struct SettingsUsagePane: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(maxWidth: 150, alignment: .leading)
+                        .fixedSize(horizontal: true, vertical: false)
                         .help(plan)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)

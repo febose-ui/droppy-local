@@ -24,6 +24,10 @@ enum SnapshotRenderer {
             return true
         }
 
+        if ProcessInfo.processInfo.environment["DROPPY_SNAPSHOT_USAGE_ONLY"] == "1" {
+            renderUsageStates(to: url)
+            return true
+        }
         seedNoteFixtures(in: store)
         let scene = Scene(url: url, store: store)
         if ProcessInfo.processInfo.environment["DROPPY_SNAPSHOT_CLIPS_ONLY"] == "1" {
@@ -64,6 +68,7 @@ enum SnapshotRenderer {
         renderHomeworkRevisionScene(scene: scene)
         renderPlayerScenes(scene: scene)
         renderTransformScenes(scene: scene)
+        renderUsageStates(to: url)
         return true
     }
 
