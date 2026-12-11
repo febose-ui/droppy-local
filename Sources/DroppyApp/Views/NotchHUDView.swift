@@ -95,7 +95,7 @@ struct NotchHUDView: View {
     var onPreferredWidth: ((CGFloat) -> Void)?
     @State private var tab: Tab = .today
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage("settings.shelf.enabled", store: .droppy) private var shelfEnabled = true
+    @AppStorage(SettingsKey.shelfEnabled, store: .droppy) private var shelfEnabled = true
     @ObservedObject private var screenshotMonitor = ScreenshotMonitorService.shared
     @ObservedObject private var musicOutputPicker = MusicOutputPickerState.shared
     @State private var lastCalendarRefresh = Date.distantPast

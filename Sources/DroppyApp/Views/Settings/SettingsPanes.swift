@@ -44,7 +44,7 @@ struct GeneralPane: View {
     @EnvironmentObject private var model: SettingsModel
     @AppStorage(SettingsKey.smartExport, store: .droppy) private var smartExport = false
     @AppStorage(SettingsKey.smartExportFolder, store: .droppy) private var exportFolder = ""
-    @AppStorage("settings.general.trackedFolders", store: .droppy) private var trackedFolders = false
+    @AppStorage(SettingsKey.trackedFolders, store: .droppy) private var trackedFolders = false
 
     var body: some View {
         SPage {

@@ -113,12 +113,12 @@ struct IslandClipboardView: View {
     @State private var nearbyCapability: ClipNearbyCapability
     @State private var isDropTargeted = false
     @FocusState private var searchFocused: Bool
-    @AppStorage("settings.clipboard.layout", store: .droppy) private var layout = "New clipboard"
-    @AppStorage("settings.clipboard.showFilters", store: .droppy) private var showFilters = false
-    @AppStorage("settings.clipboard.showTitles", store: .droppy) private var showTitles = true
-    @AppStorage("settings.clipboard.showSource", store: .droppy) private var showSource = true
-    @AppStorage("settings.clipboard.tags", store: .droppy) private var showTags = true
-    @AppStorage("settings.clipboard.autoFocus", store: .droppy) private var autoFocus = false
+    @AppStorage(SettingsKey.clipboardLayout, store: .droppy) private var layout = "New clipboard"
+    @AppStorage(SettingsKey.clipboardShowFilters, store: .droppy) private var showFilters = false
+    @AppStorage(SettingsKey.clipboardShowTitles, store: .droppy) private var showTitles = true
+    @AppStorage(SettingsKey.clipboardShowSource, store: .droppy) private var showSource = true
+    @AppStorage(SettingsKey.clipboardTags, store: .droppy) private var showTags = true
+    @AppStorage(SettingsKey.clipboardAutoFocus, store: .droppy) private var autoFocus = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let tint = Color(hex: 0x06B6D4)
@@ -191,7 +191,7 @@ struct IslandClipboardView: View {
             availability.cancelAll()
             sourceIcons.stopObserving()
         }
-        .animation(ListMotion.animation(.spring(response: SettingsKey.springResponse(forKey: "settings.clipboard.animationSpeed"), dampingFraction: 0.85), reduceMotion: reduceMotion), value: filtered.map(\.id))
+        .animation(ListMotion.animation(.spring(response: SettingsKey.springResponse(forKey: SettingsKey.clipboardAnimationSpeed), dampingFraction: 0.85), reduceMotion: reduceMotion), value: filtered.map(\.id))
     }
 
     // MARK: Header
