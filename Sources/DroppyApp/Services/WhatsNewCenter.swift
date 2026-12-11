@@ -94,8 +94,17 @@ struct WhatsNewView: View {
             Spacer()
             HStack {
                 Spacer()
-                Button(L10n.s("Continue"), action: close)
-                    .keyboardShortcut(.defaultAction)
+                Button(action: close) {
+                    Text(L10n.s("Continue"))
+                        .font(DroppyUI.bodyFont(.semibold))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 8)
+                        .background(.white, in: Capsule())
+                }
+                .keyboardShortcut(.defaultAction)
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.s("Continue"))
             }
         }
         .padding(20)
