@@ -21,7 +21,7 @@ struct IslandFilesView: View {
     @StateObject private var availability: ClipAvailabilityStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let tint = Color(hex: "#64D2FF")
+    private static let tint = DroppyUI.activity
     static let actionTargetSize: CGFloat = 28
     static let trayTargetWidth: CGFloat = 58
     /// Snapshot-only selected row; unset in the running app.
@@ -185,7 +185,7 @@ struct IslandFilesView: View {
     }
 
     private var recipeMenu: some View {
-        let accent = Color(hex: "#BF5AF2")
+        let accent = DroppyUI.Palette.filesPurple
         let hasRecipe = chosenRecipe != nil
         return Menu {
             recipeMenuItems
@@ -310,7 +310,7 @@ struct IslandFilesView: View {
                     } label: {
                         Label(L10n.s("Choose recipe"), systemImage: "wand.and.sparkles")
                             .font(DroppyUI.captionFont(.semibold))
-                            .foregroundStyle(Color(hex: "#BF5AF2"))
+                            .foregroundStyle(DroppyUI.Palette.filesPurple)
                             .lineLimit(1)
                     }
                     .menuStyle(.button)
@@ -354,7 +354,7 @@ struct IslandFilesView: View {
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 6)
-        .background(Color(hex: "#0B0C10").opacity(0.96), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .background(DroppyUI.Palette.floatingChipSurface.opacity(0.96), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.09), lineWidth: 0.75)

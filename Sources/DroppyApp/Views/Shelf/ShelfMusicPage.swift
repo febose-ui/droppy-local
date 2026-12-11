@@ -191,7 +191,7 @@ struct ShelfMusicPage: View {
                 VStack(spacing: 3) {
                     Text(line)
                         .font(DroppyUI.titleFont(.medium))
-                        .foregroundStyle(Color(hex: 0xEC4899).opacity(0.9))
+                        .foregroundStyle(DroppyUI.Palette.musicPink.opacity(0.9))
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
                         .id(line)

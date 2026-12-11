@@ -188,7 +188,7 @@ struct IslandHomeworkView: View {
             Button(action: add) {
                 Text(L10n.s("Add"))
                     .font(DroppyUI.captionFont(.semibold))
-                    .foregroundStyle(canAdd ? Color(hex: "#0D0D10") : DroppyUI.textTertiary)
+                    .foregroundStyle(canAdd ? DroppyUI.Palette.usageInk : DroppyUI.textTertiary)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
                     .background(canAdd ? DroppyUI.amber : Color.white.opacity(0.07), in: Capsule())

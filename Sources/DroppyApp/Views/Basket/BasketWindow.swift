@@ -682,7 +682,7 @@ private struct BasketContent: View {
                 .font(DroppyUI.bodyFont(.bold))
                 .foregroundStyle(.white)
                 .frame(minWidth: 16, minHeight: 16)
-                .background(Color(hex: "#1219ED"), in: Circle())
+                .background(DroppyUI.blue, in: Circle())
                 .padding(6)
                 .accessibilityHidden(true)
         }
@@ -841,7 +841,7 @@ private struct BasketContent: View {
     private var undoClearButton: some View {
         Button {
             store.undoClear()
-            LiveActivityCenter.shared.announce(L10n.s("Tray clear undone"), symbol: "arrow.uturn.backward", tint: "#34D399")
+            LiveActivityCenter.shared.announce(L10n.s("Tray clear undone"), symbol: "arrow.uturn.backward", tint: DroppyUI.successHex)
         } label: {
             Image(systemName: "arrow.uturn.backward")
                 .font(.system(size: 10, weight: .bold))
@@ -1228,11 +1228,11 @@ private struct BasketContent: View {
             if drifted == 0 {
                 LiveActivityCenter.shared.announce(
                     L10n.f("All %lld checked files match their review", rows.count),
-                    symbol: "checkmark.circle.fill", tint: "#34D399")
+                    symbol: "checkmark.circle.fill", tint: DroppyUI.successHex)
             } else {
                 LiveActivityCenter.shared.announce(
                     L10n.f("%lld of %lld files changed since review", drifted, rows.count),
-                    symbol: "exclamationmark.triangle.fill", tint: "#FF9F0A")
+                    symbol: "exclamationmark.triangle.fill", tint: DroppyUI.amberHex)
             }
         }
     }
@@ -1282,13 +1282,13 @@ private struct BasketContent: View {
             if !urls.isEmpty, excluded > 0 {
                 LiveActivityCenter.shared.announce(
                     L10n.f("%lld of %lld files used · %lld changed since review", urls.count, selected.count, excluded),
-                    symbol: "exclamationmark.triangle.fill", tint: "#FF9F0A")
+                    symbol: "exclamationmark.triangle.fill", tint: DroppyUI.amberHex)
             }
             guard !urls.isEmpty else {
                 if excluded > 0 {
                     LiveActivityCenter.shared.announce(
                         L10n.s("Changed files were not used. Review them again first."),
-                        symbol: "exclamationmark.triangle.fill", tint: "#FF9F0A")
+                        symbol: "exclamationmark.triangle.fill", tint: DroppyUI.amberHex)
                 }
                 return
             }
@@ -1318,9 +1318,9 @@ private struct BasketContent: View {
                 // Excluded rows keep their selection: they still need the
                 // user's decision. A clean run clears as it always did.
                 selectedIDs = excludedIDs
-                LiveActivityCenter.shared.announce(message, symbol: "checkmark.circle.fill", tint: "#34D399")
+                LiveActivityCenter.shared.announce(message, symbol: "checkmark.circle.fill", tint: DroppyUI.successHex)
             } catch {
-                LiveActivityCenter.shared.announce(error.localizedDescription, symbol: "exclamationmark.triangle.fill", tint: "#FF9F0A")
+                LiveActivityCenter.shared.announce(error.localizedDescription, symbol: "exclamationmark.triangle.fill", tint: DroppyUI.amberHex)
             }
         }
     }

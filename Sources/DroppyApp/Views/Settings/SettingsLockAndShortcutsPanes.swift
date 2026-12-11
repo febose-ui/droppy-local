@@ -9,7 +9,7 @@ struct LockScreenPane: View {
 
     var body: some View {
         SPinnedPage(caption: L10n.s("Now Playing")) {
-            Color(hex: "#1414E8")
+            DroppyUI.Palette.lockScreenBlue
                 // Follow a narrower detail column instead of clipping the
                 // banner at a hard 704pt.
                 .frame(maxWidth: SettingsMetrics.contentWidth)
@@ -187,14 +187,14 @@ struct ShortcutSettingsPalette {
     static let lightTertiaryOpacity: Double = 0.56
     let scheme: ColorScheme
 
-    var page: Color { scheme == .dark ? SettingsMetrics.background : Color(hex: "#F2F2F5") }
+    var page: Color { scheme == .dark ? SettingsMetrics.background : DroppyUI.Palette.settingsLightPage }
     var card: Color { scheme == .dark ? SettingsMetrics.card : Color.white }
     var cardStroke: Color { scheme == .dark ? .white.opacity(0.035) : .black.opacity(0.08) }
     var separator: Color { scheme == .dark ? SettingsMetrics.separator : .black.opacity(0.08) }
     var secondary: Color { scheme == .dark ? SettingsMetrics.secondary : .black.opacity(Self.lightSecondaryOpacity) }
     var tertiary: Color { scheme == .dark ? SettingsMetrics.tertiary : .black.opacity(Self.lightTertiaryOpacity) }
-    var success: Color { scheme == .dark ? DroppyUI.mint : Color(hex: "#1F8A3A") }
-    var warning: Color { scheme == .dark ? DroppyUI.amber : Color(hex: "#9A4E00") }
+    var success: Color { scheme == .dark ? DroppyUI.mint : DroppyUI.Palette.lightSuccessGreen }
+    var warning: Color { scheme == .dark ? DroppyUI.amber : DroppyUI.Palette.lightWarningOrange }
     var iconTile: Color { scheme == .dark ? .white.opacity(0.1) : .black.opacity(0.06) }
 }
 

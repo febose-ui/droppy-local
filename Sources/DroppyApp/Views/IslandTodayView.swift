@@ -248,7 +248,7 @@ struct IslandTodayView: View {
         if isToday {
             Text(L10n.s("Today"))
                 .font(DroppyUI.bodyFont(.medium))
-                .foregroundStyle(Color(hex: "#78A6FF").opacity(0.7))
+                .foregroundStyle(DroppyUI.Palette.scheduleToday.opacity(0.7))
                 .lineLimit(1)
                 .frame(width: ScheduleDayNavigationLayout.returnTargetWidth,
                        height: ScheduleDayNavigationLayout.returnTargetHeight)
@@ -259,12 +259,12 @@ struct IslandTodayView: View {
             } label: {
                 Text(L10n.s("Today"))
                     .font(DroppyUI.bodyFont(.medium))
-                    .foregroundStyle(Color(hex: "#78A6FF"))
+                    .foregroundStyle(DroppyUI.Palette.scheduleToday)
                     .lineLimit(1)
                     .fixedSize()
                     .padding(.horizontal, 9)
                     .frame(height: ScheduleDayNavigationLayout.returnTargetHeight)
-                    .background(Color(hex: "#5B8DEF").opacity(0.14), in: Capsule())
+                    .background(DroppyUI.Palette.scheduleBlue.opacity(0.14), in: Capsule())
                     .contentShape(Capsule())
             }
             .buttonStyle(DroppyPressStyle())
@@ -299,20 +299,20 @@ struct IslandTodayView: View {
                                 .tracking(0.3)
                                 .foregroundStyle(
                                     isSelected ? Color.white.opacity(0.82)
-                                        : isToday ? Color(hex: "#78A6FF")
+                                        : isToday ? DroppyUI.Palette.scheduleToday
                                         : DroppyUI.textTertiary
                                 )
                             Text("\(dayNumber)")
                                 .font(DroppyUI.display(12, isSelected || isToday ? .semibold : .medium).monospacedDigit())
                                 .foregroundStyle(
                                     isSelected ? Color.white
-                                        : isToday ? Color(hex: "#8BB4FF")
+                                        : isToday ? DroppyUI.Palette.scheduleTodayText
                                         : hasEvents ? Color.white.opacity(0.86) : DroppyUI.textTertiary
                                 )
                             Circle()
                                 .fill(
                                     hasEvents
-                                        ? (isSelected ? Color.white.opacity(0.8) : (isToday ? Color(hex: "#5B8DEF") : Color.white.opacity(0.28)))
+                                        ? (isSelected ? Color.white.opacity(0.8) : (isToday ? DroppyUI.Palette.scheduleBlue : Color.white.opacity(0.28)))
                                         : Color.clear
                                 )
                                 .frame(width: 3, height: 3)
@@ -323,10 +323,10 @@ struct IslandTodayView: View {
                         .background {
                             if isSelected {
                                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .fill(Color(hex: "#4C82F7"))
+                                    .fill(DroppyUI.Palette.scheduleSelection)
                             } else if isToday {
                                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .fill(Color(hex: "#5B8DEF").opacity(0.12))
+                                    .fill(DroppyUI.Palette.scheduleBlue.opacity(0.12))
                             }
                         }
                         .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))

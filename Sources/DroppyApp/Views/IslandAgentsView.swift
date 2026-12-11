@@ -448,7 +448,7 @@ struct IslandAgentsView: View {
         let name = AgentNames.short(row.viaName ?? row.toolName)
         LiveActivityCenter.shared.announce(stopped ? L10n.f("Stopped %@", name) : L10n.f("Couldn't stop %@", name),
                                            symbol: stopped ? "stop.fill" : "exclamationmark.triangle.fill",
-                                           tint: stopped ? "#FF6B6B" : "#FBBF24")
+                                           tint: stopped ? DroppyUI.dangerHex : DroppyUI.cautionHex)
         if stopped { withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { detailRowID = nil } }
     }
 
@@ -493,7 +493,7 @@ struct IslandAgentsView: View {
                 hub.noteHandoff(from: hookID, text: L10n.f("Handed to %@ \u{00B7} %@", request.tool.rawValue, AgentHandoffs.firstLine(request.task)))
             }
             withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { handOffRowID = nil }
-            LiveActivityCenter.shared.announce(L10n.f("Handed to %@", request.tool.rawValue), symbol: "arrowshape.turn.up.right.fill", tint: "#FBBF24")
+            LiveActivityCenter.shared.announce(L10n.f("Handed to %@", request.tool.rawValue), symbol: "arrowshape.turn.up.right.fill", tint: DroppyUI.cautionHex)
         case .failure(let error):
             report(error, tool: request.tool)
         }
@@ -530,7 +530,7 @@ struct IslandAgentsView: View {
         case .couldNotWrite: L10n.s("Couldn't open Terminal")
         case .worktreeFailed: L10n.s("Couldn't make the worktree")
         }
-        LiveActivityCenter.shared.announce(text, symbol: "exclamationmark.triangle.fill", tint: "#FBBF24")
+        LiveActivityCenter.shared.announce(text, symbol: "exclamationmark.triangle.fill", tint: DroppyUI.cautionHex)
     }
 }
 
@@ -948,7 +948,7 @@ private struct ApprovalSurface: ViewModifier {
         content.background {
             ZStack {
                 RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                    .fill(Color(hex: "#0F1116"))
+                    .fill(DroppyUI.Palette.deepCardSurface)
                 RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
                     .fill(LinearGradient(colors: [DroppyUI.amber.opacity(0.09), .clear],
                                          startPoint: .top, endPoint: .bottom))

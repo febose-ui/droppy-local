@@ -62,12 +62,12 @@ struct NotchHUDView: View {
         var tint: Color {
             switch self {
             case .agents: DroppyUI.mint
-            case .usage: Color(hex: "#38BDF8")
-            case .today: Color(hex: "#5B8DEF")
+            case .usage: DroppyUI.Palette.usageSky
+            case .today: DroppyUI.Palette.scheduleBlue
             case .homework: DroppyUI.amber
-            case .notes: Color(hex: "#FBBF24")
-            case .files: Color(hex: "#64D2FF")
-            case .clipboard: Color(hex: "#6E8BF2")
+            case .notes: DroppyUI.caution
+            case .files: DroppyUI.activity
+            case .clipboard: DroppyUI.Palette.clipboardPeriwinkle
             case .shelf: .white.opacity(0.7)
             }
         }
@@ -394,7 +394,7 @@ struct NotchHUDView: View {
             IslandClipboardView(clipboard: .shared, island: island, saveToNotes: { clip in
                 guard let draft = NoteCapture.draft(clip: clip) else { return }
                 store.addNote(draft)
-                LiveActivityCenter.shared.announce("Saved to Notes", symbol: "note.text", tint: "#FBBF24")
+                LiveActivityCenter.shared.announce("Saved to Notes", symbol: "note.text", tint: DroppyUI.cautionHex)
             })
         case .shelf:
             // Drawn by `expandedPanel`; only reached with the shelf switched off.

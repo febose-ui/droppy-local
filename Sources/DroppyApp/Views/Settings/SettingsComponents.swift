@@ -8,9 +8,9 @@ enum SettingsMetrics {
     // Sampled from the recording.
     static let backgroundRGB: UInt32 = 0x181818
     static let background = Color(hex: backgroundRGB)
-    static let card = Color(hex: "#1C1C1C")
+    static let card = DroppyUI.Palette.settingsCard
     static let separator = Color.white.opacity(0.06)
-    static let chip = Color(hex: "#2A2A2A")
+    static let chip = DroppyUI.Palette.settingsChip
     static let secondaryOpacity: Double = 0.55
     static let tertiaryOpacity: Double = 0.5
     static let secondary = Color.white.opacity(secondaryOpacity)
@@ -152,7 +152,7 @@ struct SComingLaterNotice: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "clock.arrow.circlepath")
                 .font(.system(size: 15))
-                .foregroundStyle(Color(hex: "#F0B249"))
+                .foregroundStyle(DroppyUI.caution)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 3) {
                 Text(L10n.s(notice.title))
@@ -373,7 +373,7 @@ struct SFlatButtonStyle: ButtonStyle {
             .padding(.horizontal, prominent ? 14 : 12)
             .frame(height: prominent ? 26 : 25)
             .background(
-                prominent ? Color(hex: "#1070FD") : SettingsMetrics.chip,
+                prominent ? DroppyUI.Palette.prominentBlue : SettingsMetrics.chip,
                 in: RoundedRectangle(cornerRadius: 6, style: .continuous)
             )
             .opacity(configuration.isPressed ? 0.7 : 1)
@@ -661,7 +661,7 @@ struct SSpeedRow: View {
                             .font(.system(size: 12))
                             .frame(width: 30, height: 22)
                             .foregroundStyle(.white)
-                            .background(speed == index ? Color(hex: "#0A6CE8") : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                            .background(speed == index ? DroppyUI.Palette.speedBlue : .clear, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -773,7 +773,7 @@ struct SThumbRow: View {
                                     .padding(2)
                                     .overlay {
                                         RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                            .strokeBorder(selection == choice.id ? Color(hex: "#0A84FF") : .clear, lineWidth: 2.5)
+                                            .strokeBorder(selection == choice.id ? DroppyUI.Palette.selectionBlue : .clear, lineWidth: 2.5)
                                     }
                                 Text(L10n.s(choice.id))
                                     .font(DroppyUI.bodyFont(selection == choice.id ? .semibold : .regular))
@@ -836,7 +836,7 @@ struct SToast: View {
             // Reduce Transparency: a solid chip instead of the frosted material.
             .background {
                 if reduceTransparency {
-                    Capsule().fill(Color(hex: "#1C1C1E"))
+                    Capsule().fill(DroppyUI.Palette.darkControl)
                 } else {
                     Capsule().fill(.ultraThinMaterial)
                 }

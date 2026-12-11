@@ -114,13 +114,13 @@ struct IslandNotesView: View {
     var body: some View {
         IslandPageTemplate(
             icon: "note.text",
-            iconTint: Color(hex: 0xFBBF24),
+            iconTint: DroppyUI.caution,
             title: L10n.s("Notes"),
             subtitle: "",
             card: { notesCard }
         )
         .tag(NoteDue.headerTag(store.notes),
-             tint: pendingCount == 0 ? Color(hex: "#5FD49A") : DroppyUI.amber)
+             tint: pendingCount == 0 ? DroppyUI.success : DroppyUI.amber)
         .onChange(of: editing) { _, new in
             island.isEditingText = Self.keepsIslandOpen(field: new, noteExpanded: expandedID != nil)
             island.lastInteraction = Date()
@@ -220,7 +220,7 @@ struct IslandNotesView: View {
         .fixedSize()
         .padding(.horizontal, 14)
         .frame(height: 30)
-        .background(Color(hex: 0x1C1C1F), in: Capsule())
+        .background(DroppyUI.Palette.noteChrome, in: Capsule())
         .overlay(Capsule().strokeBorder(.white.opacity(0.09), lineWidth: 1))
         .clipShape(Capsule())
         .shadow(color: .black.opacity(0.5), radius: 10, y: 3)
@@ -345,7 +345,7 @@ struct IslandNotesView: View {
 
     static func tint(for group: NoteDue.Group) -> Color {
         switch group {
-        case .overdue: Color(hex: "#FF6B6B")
+        case .overdue: DroppyUI.danger
         case .today: DroppyUI.amber
         case .upcoming, .anytime: .white.opacity(0.45)
         }
@@ -456,7 +456,7 @@ struct IslandNotesView: View {
         HStack(spacing: 8) {
             Image(systemName: "plus.circle.fill")
                 .font(.system(size: 15))
-                .foregroundStyle(editing == .draft ? Color(hex: 0xFBBF24) : .white.opacity(0.3))
+                .foregroundStyle(editing == .draft ? DroppyUI.caution : .white.opacity(0.3))
 
             TextField("", text: $draft, prompt: Text(L10n.s("Add a note or to-do\u{2026}")).foregroundStyle(.white.opacity(0.35)))
                 .accessibilityLabel(L10n.s("Add a note or to-do"))
@@ -524,7 +524,7 @@ struct IslandNotesView: View {
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(AgentInk.onBright)
                         .frame(width: 22, height: 22)
-                        .background(Color(hex: 0xFBBF24), in: Circle())
+                        .background(DroppyUI.caution, in: Circle())
                 }
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityLabel(L10n.s("Add note"))
@@ -534,7 +534,7 @@ struct IslandNotesView: View {
         }
         .padding(.horizontal, 10)
         .frame(height: 36)
-        .notchSurface(tint: editing == .draft ? Color(hex: 0xFBBF24) : nil, highlighted: editing == .draft, corner: 11)
+        .notchSurface(tint: editing == .draft ? DroppyUI.caution : nil, highlighted: editing == .draft, corner: 11)
         .animation(ListMotion.animation(.easeOut(duration: 0.15), reduceMotion: reduceMotion), value: editing == .draft)
         .animation(ListMotion.animation(.snappy(duration: 0.18), reduceMotion: reduceMotion), value: trimmedDraft.isEmpty)
         .animation(ListMotion.animation(.snappy(duration: 0.18), reduceMotion: reduceMotion), value: draftMatch?.phrase)
@@ -588,7 +588,7 @@ struct IslandNotesView: View {
         }
         .padding(.horizontal, 10)
         .frame(height: 30)
-        .notchSurface(tint: editing == .search ? Color(hex: 0xFBBF24) : nil, highlighted: editing == .search, corner: 10)
+        .notchSurface(tint: editing == .search ? DroppyUI.caution : nil, highlighted: editing == .search, corner: 10)
     }
 
     private var emptyState: some View {
@@ -598,7 +598,7 @@ struct IslandNotesView: View {
             subtitle: L10n.s("Type above and press Return. Add a time in plain words, like \u{201C}call mum tomorrow 5pm\u{201D}, \u{201C}fri\u{201D} or \u{201C}in 2h\u{201D}, and it becomes the due date.")
                 + "\n\n"
                 + L10n.s("Drop text, a link or a file here to keep it in a note. Star one to keep it on the closed notch."),
-            iconTint: Color(hex: 0xFBBF24).opacity(0.8),
+            iconTint: DroppyUI.caution.opacity(0.8),
             subtitleWidth: 320
         )
     }
@@ -685,14 +685,14 @@ struct IslandNotesView: View {
         switch NoteHandoffs.start(note, tool: tool, folder: folder) {
         case .success(let handoff):
             store.updateNote(id: note.id) { $0.handoff = handoff }
-            LiveActivityCenter.shared.announce(L10n.f("Handed to %@", tool.rawValue), symbol: "paperplane.fill", tint: "#FBBF24")
+            LiveActivityCenter.shared.announce(L10n.f("Handed to %@", tool.rawValue), symbol: "paperplane.fill", tint: DroppyUI.cautionHex)
         case .failure(let error):
             let message = switch error {
             case .notInstalled: L10n.f("%@ isn't installed", tool.rawValue)
             case .folderMissing: L10n.s("That folder is gone")
             case .couldNotWrite, .terminalFailed: L10n.s("Couldn't open Terminal")
             }
-            LiveActivityCenter.shared.announce(message, symbol: "exclamationmark.triangle.fill", tint: "#FF6B6B")
+            LiveActivityCenter.shared.announce(message, symbol: "exclamationmark.triangle.fill", tint: DroppyUI.dangerHex)
         }
         withAnimation(ListMotion.animation(.snappy(duration: 0.18), reduceMotion: reduceMotion)) { handoffNoteID = nil }
         island.isEditingText = false
@@ -874,7 +874,7 @@ struct NoteRow: View {
             Button { act(.toggleDone) } label: {
                 Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 16))
-                    .foregroundStyle(note.isCompleted ? Color(hex: "#5FD49A") : .white.opacity(hovering ? 0.5 : 0.3))
+                    .foregroundStyle(note.isCompleted ? DroppyUI.success : .white.opacity(hovering ? 0.5 : 0.3))
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
@@ -925,12 +925,12 @@ struct NoteRow: View {
         }
         .padding(.vertical, 9)
         .padding(.horizontal, 10)
-        .notchSurface(tint: isShown ? Color(hex: 0xFBBF24) : nil,
+        .notchSurface(tint: isShown ? DroppyUI.caution : nil,
                       highlighted: hovering || isSelected, corner: 12)
         .overlay {
             if isSelected || isShown {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(isSelected ? Color.white.opacity(0.34) : Color(hex: 0xFBBF24).opacity(0.4),
+                    .strokeBorder(isSelected ? Color.white.opacity(0.34) : DroppyUI.caution.opacity(0.4),
                                   lineWidth: 1)
             }
         }
@@ -974,7 +974,7 @@ struct NoteRow: View {
             if let doneAgo {
                 Label(doneAgo, systemImage: "checkmark")
                     .font(DroppyUI.bodyFont(.medium).monospacedDigit())
-                    .foregroundStyle(Color(hex: "#5FD49A").opacity(0.75))
+                    .foregroundStyle(DroppyUI.success.opacity(0.75))
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
             }
@@ -984,7 +984,7 @@ struct NoteRow: View {
                 let complete = note.checklistDone == note.checklist.count
                 Label("\(note.checklistDone)/\(note.checklist.count)", systemImage: complete ? "checklist.checked" : "checklist")
                     .font(DroppyUI.bodyFont(.semibold).monospacedDigit())
-                    .foregroundStyle(complete ? Color(hex: "#5FD49A") : .white.opacity(0.5))
+                    .foregroundStyle(complete ? DroppyUI.success : .white.opacity(0.5))
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
             }
@@ -1001,7 +1001,7 @@ struct NoteRow: View {
             if isShown, showsNotchLabel {
                 Label(L10n.s("On the closed notch"), systemImage: "pin.fill")
                     .font(DroppyUI.bodyFont(.medium))
-                    .foregroundStyle(Color(hex: 0xFBBF24).opacity(0.85))
+                    .foregroundStyle(DroppyUI.caution.opacity(0.85))
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
             }
@@ -1012,9 +1012,9 @@ struct NoteRow: View {
     /// and once it has finished, Mark done ticks the note.
     private func handoffChip(_ status: NoteHandoffs.Status, tool: String) -> some View {
         let tint: Color = switch status {
-        case .running: Color(hex: "#5FD49A")
+        case .running: DroppyUI.success
         case .waiting: DroppyUI.amber
-        case .finished: Color(hex: "#7CC4FA")
+        case .finished: DroppyUI.Palette.attachmentBlue
         case .starting, .unknown: .white.opacity(0.5)
         }
         return HStack(spacing: 6) {
@@ -1037,7 +1037,7 @@ struct NoteRow: View {
                         .foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, 7)
                         .frame(minHeight: 17 * DroppyUI.typeScale)
-                        .background(Color(hex: "#5FD49A"), in: Capsule())
+                        .background(DroppyUI.success, in: Capsule())
                 }
                 .buttonStyle(DroppyPressStyle())
                 .fixedSize()
@@ -1100,7 +1100,7 @@ struct DueChip: View {
 
     var body: some View {
         let tint: Color = switch urgency {
-        case .overdue: Color(hex: "#FF6B6B")
+        case .overdue: DroppyUI.danger
         case .today: DroppyUI.amber
         default: .white.opacity(0.48)
         }
@@ -1240,7 +1240,7 @@ struct HandoffChooser: View {
             }
         }
         .padding(14)
-        .background(Color(hex: 0x141416), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(DroppyUI.Palette.handoffSurface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 1) }
         .shadow(color: .black.opacity(0.6), radius: 16, y: 6)
         .frame(maxHeight: .infinity, alignment: .center)

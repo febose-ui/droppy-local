@@ -76,12 +76,12 @@ enum ClipShare {
     static func feedback(for reason: Blocked) -> (title: String, symbol: String, tint: String) {
         switch reason {
         case .missing, .removed:
-            return (L10n.s("A file is missing. Check its location in Finder."), "doc.badge.ellipsis", "#FF9F0A")
+            return (L10n.s("A file is missing. Check its location in Finder."), "doc.badge.ellipsis", DroppyUI.amberHex)
         case .anchorUnavailable:
-            return (L10n.s("Couldn't open Share here. Try again."), "square.and.arrow.up", "#FF9F0A")
+            return (L10n.s("Couldn't open Share here. Try again."), "square.and.arrow.up", DroppyUI.amberHex)
         case .nearbyUnavailable:
             return (L10n.s("AirDrop isn't available right now. Check Wi-Fi and Bluetooth, then try again."),
-                    "wifi.exclamationmark", "#FF9F0A")
+                    "wifi.exclamationmark", DroppyUI.amberHex)
         }
     }
 

@@ -212,7 +212,7 @@ struct IslandDayList: View {
                 HStack(spacing: 6) {
                     Text(name)
                         .font(DroppyUI.bodyFont(.semibold))
-                        .foregroundStyle(Color(hex: "#78A6FF"))
+                        .foregroundStyle(DroppyUI.Palette.scheduleToday)
                     Text(L10n.f("from %@", islandShortTime(first.start)))
                         .font(DroppyUI.number(10.5, .regular))
                         .foregroundStyle(DroppyUI.textTertiary)
@@ -232,7 +232,7 @@ struct IslandDayList: View {
                                 .minimumScaleFactor(0.85)
                                 .frame(width: Self.timeColumnWidth, alignment: .leading)
                             RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                                .fill(Color(hex: lesson.colorHex ?? "#6E7BF2"))
+                                .fill(Color(hex: lesson.colorHex ?? DroppyUI.accentHex))
                                 .frame(width: 2.5, height: 14)
                             Text(lesson.title)
                                 .font(DroppyUI.bodyFont(.medium))
@@ -467,7 +467,7 @@ struct IslandDayList: View {
     }
 
     private func liveHeroCard(current: CalendarEntry, next: CalendarEntry?) -> some View {
-        let tint = Color(hex: current.colorHex ?? "#5B8DEF")
+        let tint = Color(hex: current.colorHex ?? DroppyUI.Palette.scheduleBlueHex)
         let pct = progress(current)
         let room = Self.splitLocation(current.location).room
 
@@ -550,7 +550,7 @@ struct IslandDayList: View {
     }
 
     private func upcomingHeroCard(next: CalendarEntry) -> some View {
-        let tint = Color(hex: next.colorHex ?? "#5B8DEF")
+        let tint = Color(hex: next.colorHex ?? DroppyUI.Palette.scheduleBlueHex)
         return HStack(spacing: 8) {
             RoundedRectangle(cornerRadius: 1.5, style: .continuous)
                 .fill(tint)
@@ -628,7 +628,7 @@ struct IslandDayList: View {
     private func chips(_ groups: [(category: ScheduleCategory, entries: [CalendarEntry])], active: ScheduleCategory?) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 4) {
-                chip(L10n.s("All"), count: groups.reduce(0) { $0 + $1.entries.count }, tint: Color(hex: "#5B8DEF"), value: nil, active: active)
+                chip(L10n.s("All"), count: groups.reduce(0) { $0 + $1.entries.count }, tint: DroppyUI.Palette.scheduleBlue, value: nil, active: active)
                 ForEach(groups, id: \.category) { group in
                     chip(L10n.s(group.category.title), count: group.entries.count, tint: tint(group.category), value: group.category, active: active)
                 }
@@ -752,7 +752,7 @@ struct IslandDayList: View {
         switch category {
         case .test: DroppyUI.test
         case .homework: DroppyUI.amber
-        case .lesson: Color(hex: "#5B8DEF")
+        case .lesson: DroppyUI.Palette.scheduleBlue
         case .breaks, .event: .white.opacity(0.55)
         }
     }
@@ -803,7 +803,7 @@ struct IslandDayList: View {
         let isOver = isDeadline ? isDone : !event.isAllDay && event.end <= now
         let isLate = isDeadline && !isDone && !event.isAllDay && event.start < now
         let isNow = isNext && event.start <= now
-        let subjectTint = isDeadline ? DroppyUI.amber : Color(hex: event.colorHex ?? "#5B8DEF")
+        let subjectTint = isDeadline ? DroppyUI.amber : Color(hex: event.colorHex ?? DroppyUI.Palette.scheduleBlueHex)
         let detail = isDeadline ? event.homeworkParts.subject : event.location
         let title = isDeadline ? event.homeworkDisplayTitle : event.title
 
@@ -901,7 +901,7 @@ struct IslandDayList: View {
             if isNext {
                 Text(isNow ? L10n.s("Now") : L10n.s("Next"))
                     .font(DroppyUI.bodyFont(.semibold))
-                    .foregroundStyle(isNow ? subjectTint : Color(hex: "#78A6FF"))
+                    .foregroundStyle(isNow ? subjectTint : DroppyUI.Palette.scheduleToday)
                     .fixedSize()
             } else if isLate {
                 Text(L10n.s("Overdue"))

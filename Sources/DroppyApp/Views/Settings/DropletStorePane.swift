@@ -272,7 +272,7 @@ private struct DropletRow: View {
             HStack(spacing: 4) {
                 Image(systemName: isInstalled ? "checkmark.circle.fill" : isDetail ? "info.circle" : "arrow.down.circle.fill")
                     .font(.system(size: 11))
-                    .foregroundStyle(isInstalled ? Color(hex: "#34C759") : Color(hex: "#F08A24"))
+                    .foregroundStyle(isInstalled ? DroppyUI.Palette.positiveGreen : DroppyUI.Palette.updateOrange)
                     .accessibilityHidden(true)
                 Text(actionLabel)
                     .font(DroppyUI.bodyFont(.medium))

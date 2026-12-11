@@ -271,7 +271,7 @@ struct SyncProblemNotice: View {
 /// when there is nothing behind it.
 struct ClipboardStatusNotice: View {
     var symbol = "exclamationmark.triangle.fill"
-    var tint = Color(hex: "#F0B249")
+    var tint = DroppyUI.caution
     let title: String
     let detail: String
 

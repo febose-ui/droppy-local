@@ -58,7 +58,7 @@ struct NoteEditorCard: View {
                 Button(action: toggleDone) {
                     Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 16))
-                        .foregroundStyle(note.isCompleted ? Color(hex: "#5FD49A") : .white.opacity(0.4))
+                        .foregroundStyle(note.isCompleted ? DroppyUI.success : .white.opacity(0.4))
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
@@ -209,7 +209,7 @@ struct NoteEditorCard: View {
             } label: {
                 Image(systemName: item.done ? "checkmark.square.fill" : "square")
                     .font(.system(size: 12))
-                    .foregroundStyle(item.done ? Color(hex: "#5FD49A") : .white.opacity(0.4))
+                    .foregroundStyle(item.done ? DroppyUI.success : .white.opacity(0.4))
                     .frame(width: 22, height: 24)
                     .contentShape(Rectangle())
             }
@@ -252,7 +252,7 @@ struct NoteEditorCard: View {
 
     private var deleteBar: some View {
         HStack(spacing: 10) {
-            Image(systemName: "trash").font(.system(size: 11)).foregroundStyle(Color(hex: "#FF6B6B"))
+            Image(systemName: "trash").font(.system(size: 11)).foregroundStyle(DroppyUI.danger)
             Text(L10n.s("Delete this note?"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.9))
@@ -269,14 +269,14 @@ struct NoteEditorCard: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
                     .frame(height: 26)
-                    .background(Color(hex: "#E5484D"), in: Capsule())
+                    .background(DroppyUI.Palette.editorRed, in: Capsule())
                     .contentShape(Capsule())
             }
             .buttonStyle(DroppyPressStyle())
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(Color(hex: "#E5484D").opacity(0.1), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .background(DroppyUI.Palette.editorRed.opacity(0.1), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 
     /// Esc closes and saves the note, except while it is asking to be deleted:
@@ -374,7 +374,7 @@ struct AttachmentChip: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
-                .foregroundStyle(Color(hex: "#7CC4FA").opacity(missing ? 0.45 : 0.95))
+                .foregroundStyle(DroppyUI.Palette.attachmentBlue.opacity(missing ? 0.45 : 0.95))
                 .contentShape(Rectangle())
             }
             .buttonStyle(DroppyPressStyle())
@@ -400,7 +400,7 @@ struct AttachmentChip: View {
         .padding(.horizontal, 6)
         .frame(height: 20)
         .frame(maxWidth: 160, alignment: .leading)
-        .background(Color(hex: "#7CC4FA").opacity(0.1), in: Capsule())
+        .background(DroppyUI.Palette.attachmentBlue.opacity(0.1), in: Capsule())
         .fixedSize(horizontal: true, vertical: false)
         .onHover { hovering = $0 }
     }

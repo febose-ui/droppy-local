@@ -121,7 +121,7 @@ struct IslandClipboardView: View {
     @AppStorage(SettingsKey.clipboardAutoFocus, store: .droppy) private var autoFocus = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let tint = Color(hex: 0x06B6D4)
+    private static let tint = DroppyUI.Palette.clipCyan
     private static let inverseInk = Color(nsColor: .windowBackgroundColor)
 
     /// What Escape in the Clips search field should do: clear a live search
@@ -212,13 +212,13 @@ struct IslandClipboardView: View {
             if clipboard.canUndoClear {
                 headerButton("arrow.uturn.backward", tint: DroppyUI.mint, help: L10n.s("Undo clear")) {
                     clipboard.undoClear()
-                    LiveActivityCenter.shared.announce(L10n.s("Clipboard clear undone"), symbol: "arrow.uturn.backward", tint: "#34D399")
+                    LiveActivityCenter.shared.announce(L10n.s("Clipboard clear undone"), symbol: "arrow.uturn.backward", tint: DroppyUI.successHex)
                 }
             }
             headerButton("trash", tint: Color.secondary, help: L10n.s("Clear history (pinned clips stay)")) {
                 clipboard.clearAll()
                 if clipboard.canUndoClear {
-                    LiveActivityCenter.shared.announce(L10n.s("Clipboard cleared · undo available"), symbol: "arrow.uturn.backward", tint: "#FF9F0A")
+                    LiveActivityCenter.shared.announce(L10n.s("Clipboard cleared · undo available"), symbol: "arrow.uturn.backward", tint: DroppyUI.amberHex)
                 }
             }
         }
@@ -412,7 +412,7 @@ struct IslandClipboardView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             .frame(height: 108)
-            .background(swatch.map { Color(nsColor: $0) } ?? Color(hex: "#0F1116"), in: shape)
+            .background(swatch.map { Color(nsColor: $0) } ?? DroppyUI.Palette.deepCardSurface, in: shape)
             .overlay(alignment: .bottom) {
                 cardFooter(item, kind: kind, missing: missing, copied: copied, pixelSize: art.pixelSize, swatch: swatch)
             }
@@ -896,7 +896,7 @@ struct IslandClipboardView: View {
         let live = clipboard.items.first(where: { $0.id == item.id }) ?? item
         guard !clipboard.isMissing(live), clipboard.copyToClipboard(live) else {
             availability.markMissingIfCurrent(live)
-            LiveActivityCenter.shared.announce(L10n.s("A file is missing. Check its location in Finder."), symbol: "doc.badge.ellipsis", tint: "#FF9F0A")
+            LiveActivityCenter.shared.announce(L10n.s("A file is missing. Check its location in Finder."), symbol: "doc.badge.ellipsis", tint: DroppyUI.amberHex)
             return
         }
         withAnimation(ListMotion.animation(.easeOut(duration: 0.12), reduceMotion: reduceMotion)) { copiedID = item.id }

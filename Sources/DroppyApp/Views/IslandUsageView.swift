@@ -344,7 +344,7 @@ struct IslandUsageView: View {
                 .font(DroppyUI.bodyFont(.medium))
                 .foregroundStyle(DroppyUI.textSecondary)
                 .lineLimit(1)
-            CleanProgressBar(fraction: fraction, tint: Color(hex: "#38BDF8"), height: 3.5)
+            CleanProgressBar(fraction: fraction, tint: DroppyUI.Palette.usageSky, height: 3.5)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: fraction)
         }
         .padding(.horizontal, 10)
@@ -1467,12 +1467,12 @@ struct IslandUsageView: View {
 
     static func providerAccent(_ provider: String) -> Color {
         switch provider.lowercased() {
-        case let p where p.contains("claude"): Color(hex: "#E88D67")
-        case let p where p.contains("codex") || p.contains("openai"): Color(hex: "#7C8CFF")
-        case let p where p.contains("antigravity"): Color(hex: "#38BDF8")
-        case let p where p.contains("gemini"): Color(hex: "#60A5FA")
-        case let p where p.contains("devin"): Color(hex: "#2DD4BF")
-        default: Color(hex: "#A78BFA")
+        case let p where p.contains("claude"): DroppyUI.Palette.providerClaude
+        case let p where p.contains("codex") || p.contains("openai"): DroppyUI.Palette.providerCodex
+        case let p where p.contains("antigravity"): DroppyUI.Palette.usageSky
+        case let p where p.contains("gemini"): DroppyUI.Palette.screenshotBlue
+        case let p where p.contains("devin"): DroppyUI.Palette.providerDevin
+        default: DroppyUI.Palette.integrationLavender
         }
     }
 

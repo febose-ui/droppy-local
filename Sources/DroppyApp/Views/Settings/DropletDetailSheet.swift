@@ -133,7 +133,7 @@ private struct AIStatsDetail: View {
                 }
                 .buttonStyle(.plain)
                 .font(DroppyUI.emphasisFont(.medium))
-                .foregroundStyle(Color(hex: "#5B8DF6"))
+                .foregroundStyle(DroppyUI.info)
             } else {
                 // The zeros are not a reading: keep the sheet blank until the
                 // recorded activity has actually loaded.
@@ -263,7 +263,7 @@ struct AudioControlDetail: View {
                             .help(device.name)
                         Spacer()
                         if device.id == snapshot.current {
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(hex: "#34C759"))
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(DroppyUI.Palette.positiveGreen)
                                 .accessibilityLabel(L10n.s("In use"))
                         } else {
                             Button(L10n.s("Use")) {
@@ -271,7 +271,7 @@ struct AudioControlDetail: View {
                                 Task { await useOutput(id) }
                             }
                             .buttonStyle(.plain)
-                            .foregroundStyle(Color(hex: "#5B8DF6"))
+                            .foregroundStyle(DroppyUI.info)
                             .accessibilityLabel(L10n.s("Use"))
                             .accessibilityValue(device.name)
                         }

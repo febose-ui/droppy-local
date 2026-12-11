@@ -189,7 +189,7 @@ struct ShelfPanel: View {
             )
             if finish.isGlass {
                 // Clean matte readability floor so glass stays legible over bright windows.
-                Color(hex: "#08090C").opacity(0.38)
+                DroppyUI.Palette.shelfGlassFloor.opacity(0.38)
                     .allowsHitTesting(false)
             }
             ZStack {
@@ -322,7 +322,7 @@ struct ShelfPanel: View {
         }
         .frame(maxWidth: ShelfMetrics.schoolWidth)
         .frame(height: ShelfMetrics.pagerHeight)
-        .background(Color(hex: "#0A0B0E").opacity(finish.isGlass ? 0.72 : 0.86), in: pagerShape)
+        .background(DroppyUI.Palette.shelfPagerSurface.opacity(finish.isGlass ? 0.72 : 0.86), in: pagerShape)
         .background {
             if finish.isGlass {
                 GlassBackdrop(cornerRadius: PagerStyle.shapeCorner).clipShape(pagerShape)

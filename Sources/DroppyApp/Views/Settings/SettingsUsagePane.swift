@@ -118,7 +118,7 @@ struct SettingsUsagePane: View {
                 }
             }
             if let error = cliProxy.errorMessage {
-                inlineMessage(error, symbol: "exclamationmark.triangle.fill", tint: Color(hex: "#FBBF24"))
+                inlineMessage(error, symbol: "exclamationmark.triangle.fill", tint: DroppyUI.caution)
                     .overlay(alignment: .top) { SRowSeparator() }
             }
         }
@@ -142,7 +142,7 @@ struct SettingsUsagePane: View {
                 if cliProxy.isLoading, cliProxy.totalFetchCount > 0 {
                     CleanProgressBar(
                         fraction: fetchProgress,
-                        tint: Color(hex: "#38BDF8"),
+                        tint: DroppyUI.Palette.usageSky,
                         height: 4,
                         trackOpacity: 0.10
                     )
@@ -185,10 +185,10 @@ struct SettingsUsagePane: View {
     }
 
     private func quotaStatusTint(now: Date) -> Color {
-        if cliProxy.isLoading { return Color(hex: "#38BDF8") }
-        if cliProxy.isQuotaRefreshCoolingDown { return Color(hex: "#FBBF24") }
-        if cliProxy.errorMessage != nil { return Color(hex: "#FF6B6B") }
-        if let snap = cliProxy.snapshot, isStale(snap, now: now) { return Color(hex: "#FBBF24") }
+        if cliProxy.isLoading { return DroppyUI.Palette.usageSky }
+        if cliProxy.isQuotaRefreshCoolingDown { return DroppyUI.caution }
+        if cliProxy.errorMessage != nil { return DroppyUI.danger }
+        if let snap = cliProxy.snapshot, isStale(snap, now: now) { return DroppyUI.caution }
         return SettingsMetrics.secondary
     }
 
@@ -203,7 +203,7 @@ struct SettingsUsagePane: View {
         } else if cliProxy.isQuotaRefreshCoolingDown {
             Text(cooldownText(now: now))
                 .font(DroppyUI.emphasisFont(.medium))
-                .foregroundStyle(Color(hex: "#FBBF24"))
+                .foregroundStyle(DroppyUI.caution)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
         } else if let snap = cliProxy.snapshot {
@@ -211,7 +211,7 @@ struct SettingsUsagePane: View {
         } else if cliProxy.errorMessage != nil {
             Text(L10n.s("Failed"))
                 .font(DroppyUI.emphasisFont(.medium))
-                .foregroundStyle(Color(hex: "#FF6B6B"))
+                .foregroundStyle(DroppyUI.danger)
         } else {
             Text(L10n.s("Quotas haven’t been fetched yet. Use Refresh quotas when you want them."))
                 .font(DroppyUI.emphasisFont())
@@ -226,7 +226,7 @@ struct SettingsUsagePane: View {
         if !cliProxy.isLoading, let error = cliProxy.errorMessage {
             Text(error)
                 .font(DroppyUI.bodyFont())
-                .foregroundStyle(Color(hex: "#FF8A8A"))
+                .foregroundStyle(DroppyUI.Palette.errorText)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
         }
@@ -239,7 +239,7 @@ struct SettingsUsagePane: View {
                     ? L10n.f("Stale · fetched %@ ago · quotas update only when you ask", age)
                     : L10n.f("Fetched %@ ago · quotas update only when you ask", age))
             .font(DroppyUI.emphasisFont(stale ? .medium : .regular))
-            .foregroundStyle(stale ? Color(hex: "#FBBF24") : SettingsMetrics.secondary)
+            .foregroundStyle(stale ? DroppyUI.caution : SettingsMetrics.secondary)
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -317,7 +317,7 @@ struct SettingsUsagePane: View {
                             Button(L10n.s("Refresh quotas")) { refreshQuotas() }
                                 .buttonStyle(.plain)
                                 .font(DroppyUI.bodyFont(.medium))
-                                .foregroundStyle(Color(hex: "#5B8DF6"))
+                                .foregroundStyle(DroppyUI.info)
                                 .padding(.horizontal, 14)
                                 .padding(.bottom, 12)
                                 .accessibilityHint(L10n.s("Fetches account quotas from CLIProxyAPI now."))
@@ -437,12 +437,12 @@ struct SettingsUsagePane: View {
 
     private func providerAccent(_ provider: String) -> Color {
         switch provider.lowercased() {
-        case let p where p.contains("claude"): Color(hex: "#E88D67")
-        case let p where p.contains("codex") || p.contains("openai"): Color(hex: "#7C8CFF")
-        case let p where p.contains("antigravity"): Color(hex: "#38BDF8")
-        case let p where p.contains("gemini"): Color(hex: "#60A5FA")
-        case let p where p.contains("devin"): Color(hex: "#2DD4BF")
-        default: Color(hex: "#A78BFA")
+        case let p where p.contains("claude"): DroppyUI.Palette.providerClaude
+        case let p where p.contains("codex") || p.contains("openai"): DroppyUI.Palette.providerCodex
+        case let p where p.contains("antigravity"): DroppyUI.Palette.usageSky
+        case let p where p.contains("gemini"): DroppyUI.Palette.screenshotBlue
+        case let p where p.contains("devin"): DroppyUI.Palette.providerDevin
+        default: DroppyUI.Palette.integrationLavender
         }
     }
 
@@ -523,7 +523,7 @@ struct SettingsUsagePane: View {
                     }
                 }
                 if let error = account.quotaError {
-                    accountStatusLine(text: error, symbol: "exclamationmark.triangle.fill", tint: Color(hex: "#FBBF24"))
+                    accountStatusLine(text: error, symbol: "exclamationmark.triangle.fill", tint: DroppyUI.caution)
                 }
             }
         }
@@ -582,7 +582,7 @@ struct SettingsUsagePane: View {
             ProgressView().controlSize(.mini)
             Text(L10n.s("Syncing"))
                 .font(DroppyUI.bodyFont(.medium))
-                .foregroundStyle(Color(hex: "#64D2FF"))
+                .foregroundStyle(DroppyUI.activity)
         }
         .fixedSize()
     }
@@ -607,7 +607,7 @@ struct SettingsUsagePane: View {
                     .foregroundStyle(SettingsMetrics.tertiary)
             }
         } else if let error = account.quotaError {
-            accountStatusLine(text: error, symbol: "exclamationmark.triangle.fill", tint: Color(hex: "#FBBF24"))
+            accountStatusLine(text: error, symbol: "exclamationmark.triangle.fill", tint: DroppyUI.caution)
         } else if !hasStatusDetail {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.s("No quota windows reported for this account."))
@@ -629,19 +629,19 @@ struct SettingsUsagePane: View {
             return (
                 trimmed(message) ?? L10n.s("This account is cooling down before its quota resets."),
                 "clock.fill",
-                Color(hex: "#FBBF24")
+                DroppyUI.caution
             )
         case .disabled:
             return (
                 L10n.s("This account is disabled in CLIProxyAPI."),
                 "pause.circle.fill",
-                Color(hex: "#8E8E93")
+                DroppyUI.Palette.disabledGray
             )
         case .unavailable(let message):
             return (
                 trimmed(message) ?? L10n.s("CLIProxyAPI can’t use this account right now."),
                 "exclamationmark.triangle.fill",
-                Color(hex: "#FF6B6B")
+                DroppyUI.danger
             )
         }
     }
@@ -887,7 +887,7 @@ struct SettingsUsagePane: View {
                                  UsageFormatting.compact(report.tokens.cachedRead + report.tokens.cacheWrite),
                                  UsageFormatting.compact(report.tokens.output)),
                     symbol: "waveform.path.ecg",
-                    accent: Color(hex: "#38BDF8")
+                    accent: DroppyUI.Palette.usageSky
                 )
 
                 metricCard(
@@ -895,7 +895,7 @@ struct SettingsUsagePane: View {
                     value: UsageFormatting.minutes(report.summary.agentMinutes),
                     detail: L10n.f("%lld sessions", report.summary.sessions),
                     symbol: "sparkles",
-                    accent: Color(hex: "#34D399")
+                    accent: DroppyUI.success
                 )
 
                 metricCard(
@@ -904,7 +904,7 @@ struct SettingsUsagePane: View {
                     detail: report.summary.leverage.map { L10n.f("Leverage %.1f×", $0) }
                         ?? L10n.s("Measured only on hooked sessions"),
                     symbol: "hand.raised.fill",
-                    accent: Color(hex: "#FBBF24")
+                    accent: DroppyUI.caution
                 )
 
                 metricCard(
@@ -912,7 +912,7 @@ struct SettingsUsagePane: View {
                     value: L10n.f("%lld commits", report.summary.commits),
                     detail: L10n.f("%lld step-ins", report.summary.stepIns),
                     symbol: "arrow.triangle.branch",
-                    accent: Color(hex: "#A78BFA")
+                    accent: DroppyUI.Palette.integrationLavender
                 )
             }
         }
@@ -986,7 +986,7 @@ struct SettingsUsagePane: View {
                     Button(L10n.s("Manage")) { model.go(.liveActivities) }
                         .buttonStyle(.plain)
                         .font(DroppyUI.bodyFont(.medium))
-                        .foregroundStyle(Color(hex: "#5B8DF6"))
+                        .foregroundStyle(DroppyUI.info)
                         .accessibilityHint(L10n.s("Opens the Hidden folders setting."))
                 }
                 .padding(.leading, 10)
@@ -1010,7 +1010,7 @@ struct SettingsUsagePane: View {
                     Button(L10n.s("Open")) { model.go(.clipboard) }
                         .buttonStyle(.plain)
                         .font(DroppyUI.emphasisFont(.medium))
-                        .foregroundStyle(Color(hex: "#5B8DF6"))
+                        .foregroundStyle(DroppyUI.info)
                 }
 
                 SRow(
@@ -1022,7 +1022,7 @@ struct SettingsUsagePane: View {
                     Button(L10n.s("Show")) { model.openIsland(.notes) }
                         .buttonStyle(.plain)
                         .font(DroppyUI.emphasisFont(.medium))
-                        .foregroundStyle(Color(hex: "#5B8DF6"))
+                        .foregroundStyle(DroppyUI.info)
                 }
 
                 SRow(
@@ -1034,7 +1034,7 @@ struct SettingsUsagePane: View {
                     Button(L10n.s("Open")) { model.go(.converter) }
                         .buttonStyle(.plain)
                         .font(DroppyUI.emphasisFont(.medium))
-                        .foregroundStyle(Color(hex: "#5B8DF6"))
+                        .foregroundStyle(DroppyUI.info)
                 }
             }
         }
@@ -1184,7 +1184,7 @@ struct SettingsUsagePane: View {
             HStack {
                 Text(showingAll ? L10n.s("Show fewer") : L10n.f("Show all (%lld)", total))
                     .font(DroppyUI.emphasisFont(.medium))
-                    .foregroundStyle(Color(hex: "#5B8DF6"))
+                    .foregroundStyle(DroppyUI.info)
                 Spacer()
                 Image(systemName: showingAll ? "chevron.up" : "chevron.down")
                     .font(.system(size: 10, weight: .semibold))
@@ -1210,10 +1210,10 @@ struct SettingsUsagePane: View {
 
     private func statusColor(for status: CLIProxyAccountStatus) -> Color {
         switch status {
-        case .active: Color(hex: "#34D399")
-        case .coolingDown: Color(hex: "#FBBF24")
-        case .disabled: Color(hex: "#8E8E93")
-        case .unavailable: Color(hex: "#FF6B6B")
+        case .active: DroppyUI.success
+        case .coolingDown: DroppyUI.caution
+        case .disabled: DroppyUI.Palette.disabledGray
+        case .unavailable: DroppyUI.danger
         }
     }
 
@@ -1227,9 +1227,9 @@ struct SettingsUsagePane: View {
     }
 
     private func quotaBarColor(remainingFraction: Double) -> Color {
-        if remainingFraction >= 0.50 { return Color(hex: "#34D399") }
-        if remainingFraction >= 0.20 { return Color(hex: "#FBBF24") }
-        return Color(hex: "#FF6B6B")
+        if remainingFraction >= 0.50 { return DroppyUI.success }
+        if remainingFraction >= 0.20 { return DroppyUI.caution }
+        return DroppyUI.danger
     }
 
     /// Quotas older than this show an amber stale line. Nothing refetches on

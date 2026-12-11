@@ -100,6 +100,19 @@ extension DroppyUI {
         static let dockDoorSand = Color(hex: "#F5D9A8")
         static let dropletTile = Color(hex: "#2B2B2E")
         static let dropletDeepTile = Color(hex: "#111113")
+        static let deepCardSurface = Color(hex: "#0F1116")
+        static let floatingChipSurface = Color(hex: "#0B0C10")
+        static let shelfGlassFloor = Color(hex: "#08090C")
+        static let shelfPagerSurface = Color(hex: "#0A0B0E")
+        static let scheduleBlueHex = "#5B8DEF"
+        static let scheduleBlue = Color(hex: scheduleBlueHex)
+        static let scheduleToday = Color(hex: "#78A6FF")
+        static let scheduleTodayText = Color(hex: "#8BB4FF")
+        static let scheduleSelection = Color(hex: "#4C82F7")
+        static let providerClaude = Color(hex: "#E88D67")
+        static let providerCodex = Color(hex: "#7C8CFF")
+        static let providerDevin = Color(hex: "#2DD4BF")
+        static let errorText = Color(hex: "#FF8A8A")
     }
 
     enum Motion {

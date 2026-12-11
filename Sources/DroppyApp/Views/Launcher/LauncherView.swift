@@ -40,7 +40,7 @@ struct LauncherView: View {
         }
         .id(l10n.revision)
         .frame(width: Self.contentSize.width, height: Self.contentSize.height)
-        .background(Color(hex: "#0B0B0E"))
+        .background(DroppyUI.Palette.launcherBackground)
         .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: DroppyUI.rWindow, style: .continuous)

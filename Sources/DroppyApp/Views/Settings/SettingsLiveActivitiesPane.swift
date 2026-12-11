@@ -212,8 +212,8 @@ struct LiveMock: View {
         HStack(spacing: 10) {
             Circle().fill(.black).frame(width: 50, height: 50)
                 .overlay {
-                    Circle().stroke(Color(hex: "#FF9F0A"), lineWidth: 3).frame(width: 34, height: 34)
-                    Image(systemName: "timer").font(DroppyUI.titleFont()).foregroundStyle(Color(hex: "#FF9F0A"))
+                    Circle().stroke(DroppyUI.amber, lineWidth: 3).frame(width: 34, height: 34)
+                    Image(systemName: "timer").font(DroppyUI.titleFont()).foregroundStyle(DroppyUI.amber)
                 }
             HStack(spacing: 8) {
                 Image(systemName: "phone.fill").font(DroppyUI.font(16))
@@ -225,7 +225,7 @@ struct LiveMock: View {
                     }
                 }
             }
-            .foregroundStyle(Color(hex: "#30D158"))
+            .foregroundStyle(DroppyUI.Palette.liveGreen)
             .padding(.horizontal, 20)
             .frame(minWidth: 210 * DroppyUI.typeScale, minHeight: 44 * DroppyUI.typeScale)
             .background(.black, in: Capsule())
@@ -270,7 +270,7 @@ struct AgentPrivacySettings: View {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: statusFailed ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                         .font(.system(size: 12))
-                        .foregroundStyle(statusFailed ? Color(hex: "#F0B249") : Color(hex: "#30D158"))
+                        .foregroundStyle(statusFailed ? DroppyUI.caution : DroppyUI.Palette.liveGreen)
                         .frame(width: 16)
                         .accessibilityHidden(true)
                     Text(status)

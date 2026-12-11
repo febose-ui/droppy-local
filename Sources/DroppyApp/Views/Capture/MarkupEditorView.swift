@@ -59,7 +59,7 @@ public struct MarkupEditorView: View {
             canvas(geo: geo)
         }
         .aspectRatio(canvasAspect, contentMode: .fit)
-        .background(Color(hex: 0x050506))
+        .background(DroppyUI.Palette.canvasBlack)
         .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
