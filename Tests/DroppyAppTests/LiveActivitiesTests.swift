@@ -253,7 +253,11 @@ final class LiveActivitiesTests: XCTestCase {
                     .filter { $0 == "LiveActivityCenter.swift" || ($0.hasPrefix("LiveActivityCenter+") && $0.hasSuffix(".swift")) }
                     .sorted()
                 centerSource = try centerParts.map { try String(contentsOf: serviceDirectory.appendingPathComponent($0), encoding: .utf8) }.joined(separator: "\n")
-                musicSource = try String(contentsOf: music, encoding: .utf8)
+                let shelfDirectory = music.deletingLastPathComponent()
+                let musicParts = try FileManager.default.contentsOfDirectory(atPath: shelfDirectory.path)
+                    .filter { $0 == "ShelfMusicPage.swift" || ($0.hasPrefix("ShelfMusicPage+") && $0.hasSuffix(".swift")) }
+                    .sorted()
+                musicSource = try musicParts.map { try String(contentsOf: shelfDirectory.appendingPathComponent($0), encoding: .utf8) }.joined(separator: "\n")
                 pickerSource = try String(contentsOf: picker, encoding: .utf8)
                 break
             }

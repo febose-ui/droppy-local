@@ -35,7 +35,10 @@ final class HitTargetTests: XCTestCase {
     func testMusicSecondaryControlsDoNotRequirePixelHunting() throws {
         // The Music page (pass 23) replaced the old panel's 28 pt circles with
         // 38 x 32 transport buttons and 34 x 32 queue / output buttons.
-        let music = try source("Sources/DroppyApp/Views/Shelf/ShelfMusicPage.swift")
+        let music = try ["Sources/DroppyApp/Views/Shelf/ShelfMusicPage.swift",
+                         "Sources/DroppyApp/Views/Shelf/ShelfMusicPage+Transport.swift",
+                         "Sources/DroppyApp/Views/Shelf/ShelfMusicPage+Queue.swift"]
+            .map { try source($0) }.joined(separator: "\n")
         XCTAssertTrue(music.contains(".frame(width: 38, height: 32)"), "previous/play/next must be at least 28 pt")
         XCTAssertTrue(music.contains(".frame(width: 34, height: 32)"), "queue and output buttons must be at least 28 pt")
         XCTAssertFalse(music.contains(".frame(width: 22, height: 22)"), "a 22 pt control frame must not return")

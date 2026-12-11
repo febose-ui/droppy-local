@@ -456,7 +456,8 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
             var windowsRef: CFTypeRef?
             guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windowsRef) == .success,
                   let axWindows = windowsRef as? [AXUIElement], !axWindows.isEmpty else { continue }
-            let targetWindow = axWindows.first { window in
+            let hostWindow = axWindows.first { axString($0, "AXIdentifier") == "Relay5AXHost" }
+            let targetWindow = hostWindow ?? axWindows.first { window in
                 var childrenRef: CFTypeRef?
                 guard AXUIElementCopyAttributeValue(window, kAXChildrenAttribute as CFString, &childrenRef) == .success,
                       let children = childrenRef as? [AXUIElement] else { return false }
