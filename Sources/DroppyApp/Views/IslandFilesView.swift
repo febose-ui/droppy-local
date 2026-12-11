@@ -280,43 +280,79 @@ struct IslandFilesView: View {
         .foregroundStyle(DroppyUI.textTertiary)
     }
 
+    private func selectionCountText(_ count: Int) -> some View {
+        Text(L10n.f("%lld selected", count))
+            .font(DroppyUI.captionFont(.semibold))
+            .foregroundStyle(DroppyUI.textSecondary)
+    }
+
+    private var chooseRecipeMenu: some View {
+        Menu {
+            recipeMenuItems
+        } label: {
+            Label(L10n.s("Choose recipe"), systemImage: "wand.and.sparkles")
+                .font(DroppyUI.captionFont(.semibold))
+                .foregroundStyle(DroppyUI.Palette.filesPurple)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+    }
+
+    private func reviewSelectionButton(_ chosenSelection: [ClipboardItem]) -> some View {
+        Button {
+            startReview(chosenSelection)
+        } label: {
+            Text(L10n.s("Review in Drop Recipes"))
+                .font(DroppyUI.captionFont(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .buttonStyle(DroppyPressStyle())
+        .disabled(reviewInProgress)
+        .accessibilityHint(L10n.s("Opens a preview before anything runs"))
+    }
+
+    private var clearSelectionButton: some View {
+        Button(L10n.s("Clear")) {
+            selectionOrder.removeAll()
+            reviewFeedback = nil
+        }
+        .buttonStyle(DroppyPressStyle())
+        .font(DroppyUI.captionFont())
+    }
+
     private func selectionStrip(chosenSelection: [ClipboardItem]) -> some View {
         VStack(spacing: 3) {
-            HStack(spacing: 6) {
-                Text(L10n.f("%lld selected", chosenSelection.count))
-                    .font(DroppyUI.captionFont(.semibold))
-                    .foregroundStyle(DroppyUI.textSecondary)
-                Spacer(minLength: 3)
-                if chosenRecipe == nil, !recipeStore.recipes.isEmpty {
-                    Menu {
-                        recipeMenuItems
-                    } label: {
-                        Label(L10n.s("Choose recipe"), systemImage: "wand.and.sparkles")
-                            .font(DroppyUI.captionFont(.semibold))
-                            .foregroundStyle(DroppyUI.Palette.filesPurple)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    selectionCountText(chosenSelection.count)
+                    Spacer(minLength: 3)
+                    if chosenRecipe == nil, !recipeStore.recipes.isEmpty {
+                        chooseRecipeMenu
                     }
-                    .menuStyle(.button)
-                    .buttonStyle(.plain)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
+                    reviewSelectionButton(chosenSelection)
+                    clearSelectionButton
                 }
-                Button {
-                    startReview(chosenSelection)
-                } label: {
-                    Text(L10n.s("Review in Drop Recipes"))
-                        .font(DroppyUI.captionFont(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                // Large type can make the four-action row wider than the
+                // island. Keep the count and its escape hatch together, then
+                // give the recipe actions their own row instead of clipping
+                // Clear at the trailing edge.
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        selectionCountText(chosenSelection.count)
+                        Spacer(minLength: 3)
+                        clearSelectionButton
+                    }
+                    HStack(spacing: 8) {
+                        if chosenRecipe == nil, !recipeStore.recipes.isEmpty {
+                            chooseRecipeMenu
+                        }
+                        Spacer(minLength: 4)
+                        reviewSelectionButton(chosenSelection)
+                    }
                 }
-                .buttonStyle(DroppyPressStyle())
-                .disabled(reviewInProgress)
-                .accessibilityHint(L10n.s("Opens a preview before anything runs"))
-                Button(L10n.s("Clear")) {
-                    selectionOrder.removeAll()
-                    reviewFeedback = nil
-                }
-                .buttonStyle(DroppyPressStyle())
-                .font(DroppyUI.captionFont())
             }
             if let recipe = chosenRecipe {
                 Text(L10n.f("Recipe: %@ · %@", recipe.name, recipe.destinationURL?.path ?? L10n.s("No destination folder")))
