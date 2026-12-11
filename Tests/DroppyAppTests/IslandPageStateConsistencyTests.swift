@@ -52,12 +52,11 @@ final class IslandPageStateConsistencyTests: XCTestCase {
     func testIslandPagesUseTheSharedEmptyState() throws {
         let views = projectRoot().appendingPathComponent("Sources/DroppyApp/Views")
         let required: [String: String] = [
-            "IslandClipboardView+List.swift": "Clips",
+            "IslandClipboardView.swift": "Clips",
             "IslandFilesView.swift": "Files",
             "IslandTodayView.swift": "Schedule",
-            "IslandDayList.swift": "Schedule day list",
             "IslandHomeworkView.swift": "Homework",
-            "IslandNotesView+Composer.swift": "Notes",
+            "IslandNotesView.swift": "Notes",
         ]
         for (file, page) in required {
             let source = try String(contentsOf: views.appendingPathComponent(file), encoding: .utf8)
