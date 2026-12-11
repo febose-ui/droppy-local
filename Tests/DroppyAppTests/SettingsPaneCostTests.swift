@@ -3,11 +3,11 @@ import SwiftUI
 import XCTest
 @testable import DroppyApp
 
-/// Breaks the two heaviest Settings panes (Live Activities, Clipboard) into
-/// the work their first committed frame actually pays for: generated banner
-/// art, synchronous permission probes, row construction and repeat visits.
-/// The numbers are printed rather than gated in debug; the release gate lives
-/// in `SettingsRedrawTests.testSettingsPaneSwitchLatency`.
+/// Breaks the heaviest Settings panes (Live Activities, Clipboard, Converter)
+/// into the work their first committed frame actually pays for: generated
+/// banner art, synchronous permission probes, row construction and repeat
+/// visits. The numbers are printed rather than gated in debug; the release
+/// gate lives in `SettingsRedrawTests.testSettingsPaneSwitchLatency`.
 @MainActor
 final class SettingsPaneCostTests: XCTestCase {
     private var windows: [NSWindow] = []
@@ -156,6 +156,31 @@ final class SettingsPaneCostTests: XCTestCase {
         parts.append(("privacy", medianMs { AgentPrivacySettings() }))
         parts.append(("applist", medianMs { SAppList(key: "cost.apps") }))
         print("SETTINGS_SECTION_COST_MS browsers=\(browsers.count) " + parts.map { String(format: "%@=%.1f", $0.0, $0.1) }.joined(separator: " "))
+    }
+
+    /// The Converter pane became the slowest first visit once the Live
+    /// Activities and Clipboard seams were cut. Break it into its three
+    /// sections so a fix targets the real cost instead of the pane as a whole.
+    func testConverterPaneSectionCost() {
+        _ = firstFrameMs(SCard { SToggleRow("Warm", key: "warm.toggle") })
+        let defaults = TestDefaults.make().defaults
+        let recipeStore = DropRecipeStore(defaults: defaults)
+        _ = recipeStore.create(name: "Web Screenshots", destinationPath: FileManager.default.temporaryDirectory.path)
+        let historyStore = DropRecipeHistoryStore(fileURL: FileManager.default.temporaryDirectory
+            .appendingPathComponent("converter-cost-\(UUID().uuidString).json"))
+        let session = DropRecipeSession(store: recipeStore, historyStore: historyStore, revealOutputs: { _ in })
+
+        let parts: [(String, Double)] = [
+            ("converter.pane", firstFrameMs(ConverterPane(recipeStore: recipeStore, recipeSession: session))),
+            ("converter.recent_closed", firstFrameMs(
+                DropRecipeRecentSearchView(session: session, compact: false, onStaged: {})
+            )),
+            ("converter.recent_open", firstFrameMs(
+                DropRecipeRecentSearchView(session: session, compact: false, initiallyOpen: true, onStaged: {})
+            )),
+            ("converter.recipes", firstFrameMs(DropRecipesSection(store: recipeStore, session: session))),
+        ]
+        print("CONVERTER_SECTION_COST_MS " + parts.map { String(format: "%@=%.1f", $0.0, $0.1) }.joined(separator: " "))
         let fingerprints = [(704, 190, 14), (684, 188, 12), (73, 50, 11), (104, 50, 13)]
             .map { width, height, seed in "\(width)x\(height)-\(seed)=\(fingerprint(CloudArt.image(width: width, height: height, seed: seed)))" }
             .joined(separator: " ")

@@ -111,7 +111,7 @@ extension SettingsRedrawTests {
             window.displayIfNeeded()
             return Date().timeIntervalSince(start) * 1000
         }
-        let second = [SettingsRoute.clipboard, .liveActivities].map { route in
+        let second = [SettingsRoute.clipboard, .liveActivities, .converter].map { route in
             (route.rawValue, (0..<5).map { _ in measureSteadySwitch(to: route) }.min() ?? 0)
         }
         print("SETTINGS_PANE_SWITCH_SECOND_MS " + second.map { String(format: "%@=%.1f", $0.0, $0.1) }.joined(separator: " "))
@@ -132,6 +132,10 @@ extension SettingsRedrawTests {
                           budget(90), "repeat visits to Live Activities must stay cheap")
         XCTAssertLessThan(second.first { $0.0 == SettingsRoute.clipboard.rawValue }?.1 ?? 0,
                           budget(90), "repeat visits to Clipboard must stay cheap")
+        // Converter is printed but not gated yet: its steady number was measured
+        // only on a contended host, where the two guards above failed too while
+        // the CPU calibration still read 1.00. A budget needs one quiet-host
+        // release run first, or it would encode contention as the contract.
         #endif
     }
 }
