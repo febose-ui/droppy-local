@@ -545,12 +545,12 @@ struct SettingsUsagePane: View {
             }
 
             HStack(spacing: 6) {
-                Text(account.displayName)
+                Text(account.displayNameForDisplay)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color.white)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .help(account.displayName)
+                    .help(account.displayNameForDisplay)
                 if let plan = account.plan, !plan.isEmpty {
                     Text(plan.uppercased())
                         .font(.system(size: 9, weight: .bold))

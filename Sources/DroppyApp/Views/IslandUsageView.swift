@@ -888,7 +888,7 @@ struct IslandUsageView: View {
         isUpdating: Bool,
         cooling: Bool
     ) -> some View {
-        let handle = Self.splitHandle(account.displayName)
+        let handle = Self.splitHandle(account.displayNameForDisplay)
         // Low quota is encoded on the percentage and the bar; only a status
         // problem tints the whole card.
         let cardTint = cardTint(for: account)
@@ -954,7 +954,7 @@ struct IslandUsageView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(Self.identityAccessibilityLabel(account, isUpdating: isUpdating)))
-        .help(account.displayName)
+        .help(account.displayNameForDisplay)
     }
 
     /// One spoken identity per card: the tile is decorative, so the provider
@@ -963,7 +963,7 @@ struct IslandUsageView: View {
         _ account: CLIProxyAccountLimit,
         isUpdating: Bool
     ) -> String {
-        var parts = [account.provider, account.displayName]
+        var parts = [account.provider, account.displayNameForDisplay]
         if let plan = account.plan, !plan.isEmpty {
             parts.append(planLabel(plan))
         }
@@ -1153,7 +1153,7 @@ struct IslandUsageView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(Self.quotaAccessibilityLabel(
             provider: account.provider,
-            account: account.displayName,
+            account: account.displayNameForDisplay,
             window: title,
             percent: win.remainingPercent,
             level: level,
@@ -1196,7 +1196,7 @@ struct IslandUsageView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(Self.quotaAccessibilityLabel(
             provider: account.provider,
-            account: account.displayName,
+            account: account.displayNameForDisplay,
             window: title,
             percent: win.remainingPercent,
             level: level,

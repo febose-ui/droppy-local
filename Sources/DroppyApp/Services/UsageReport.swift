@@ -257,7 +257,7 @@ enum UsageFormatting {
             lines.append("## Account Limits")
             for account in accountLimits.accounts {
                 if account.windows.isEmpty {
-                    lines.append("- \(account.provider) (\(account.displayName)): no quota windows")
+                    lines.append("- \(account.provider) (\(account.displayNameForDisplay)): no quota windows")
                 } else {
                     let parts = account.windows.map { win in
                         let base = "\(win.label) \(win.remainingPercent)% left"
@@ -266,7 +266,7 @@ enum UsageFormatting {
                         }
                         return base
                     }.joined(separator: ", ")
-                    lines.append("- \(account.provider) (\(account.displayName)): \(parts)")
+                    lines.append("- \(account.provider) (\(account.displayNameForDisplay)): \(parts)")
                 }
             }
         }

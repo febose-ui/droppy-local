@@ -154,12 +154,22 @@ struct CLIProxyAccountLimit: Identifiable, Equatable, Sendable, Codable {
     let id: String
     let authIndex: String?
     let rawName: String
+    /// Canonical account identity. User-facing surfaces must render
+    /// `displayNameForDisplay`; this raw value stays stable for ordering,
+    /// replacement and cache equality.
     let displayName: String
     let provider: String
     let plan: String?
     let status: CLIProxyAccountStatus
     let windows: [CLIProxyLimitWindow]
     let quotaError: String?
+
+    /// Email addresses and credential-like labels are masked only at the
+    /// render boundary, so snapshots remain canonically comparable while the
+    /// UI never exposes account secrets.
+    var displayNameForDisplay: String {
+        CLIProxyPrivacy.maskedAccountDisplay(displayName)
+    }
 }
 
 struct CLIProxySnapshot: Equatable, Sendable, Codable {
@@ -802,7 +812,7 @@ actor CLIProxyClient {
             let disabled = boolValue(row["disabled"]) ?? false
             let unavailable = boolValue(row["unavailable"]) ?? false
             let statusStr = stringValue(row["status"])?.lowercased() ?? ""
-            let statusMsg = stringValue(row["status_message"]) ?? stringValue(row["message"])
+            let statusMsg = CLIProxyPrivacy.redactedText(stringValue(row["status_message"]) ?? stringValue(row["message"]))
 
             let status: CLIProxyAccountStatus
             if disabled {
@@ -869,8 +879,10 @@ actor CLIProxyClient {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return ParsedQuotaDetails(windows: [], plan: nil, errorMessage: nil)
         }
-        let dict = (root["quota"] as? [String: Any]) ?? root
-        return extractQuotaWindows(from: dict, now: now)
+        // Pass the root, not only its nested `quota`: the plan is commonly a
+        // sibling of the quota object, while extraction already recurses into
+        // the nested windows and deduplicates them by id.
+        return extractQuotaWindows(from: root, now: now)
     }
 
     private static func extractQuotaWindows(from dict: [String: Any], now: Date) -> ParsedQuotaDetails {
@@ -1315,12 +1327,16 @@ final class CLIProxyStore: ObservableObject {
         self.clock = clock
         self.baseURL = baseURLDefaults.string(forKey: CLIProxySettings.baseURLKey)
             ?? CLIProxySettings.defaultBaseURL
-        let hasSavedKey = keychainLoad() != nil
-        self.hasKey = hasSavedKey
-        if hasSavedKey,
-           let data = cacheDefaults?.data(forKey: CLIProxySettings.cachedSnapshotKey),
+        // Never touch securityd from init: the shared store is first reached
+        // while the island renders. A restored snapshot is itself evidence
+        // that a key was present when it was written; the next explicit sync
+        // or refresh reconciles the live Keychain state lazily.
+        if let data = cacheDefaults?.data(forKey: CLIProxySettings.cachedSnapshotKey),
            let cached = try? JSONDecoder().decode(CLIProxySnapshot.self, from: data) {
             self.snapshot = cached
+            self.hasKey = true
+        } else {
+            self.hasKey = false
         }
     }
 
@@ -1359,7 +1375,7 @@ final class CLIProxyStore: ObservableObject {
     /// one. Automatic quota refreshes are deliberately disabled: the owner
     /// asked for fetches only when Refresh or Connect is pressed.
     func refreshIfNeeded(maxAge: TimeInterval = CLIProxyStore.defaultFreshnessInterval, now: Date = Date()) async {
-        let key = keychainLoad()
+        let key = await loadKeyOffMain()
         hasKey = key != nil
         guard let key, !key.isEmpty else {
             invalidateFetch()
@@ -1391,7 +1407,7 @@ final class CLIProxyStore: ObservableObject {
         // changes, and no automatic sweep when the date passes.
         if isQuotaRefreshCoolingDown { return }
         retryAfter = nil
-        let key = keychainLoad()
+        let key = await loadKeyOffMain()
         hasKey = key != nil
         guard let key, !key.isEmpty else {
             invalidateFetch()
@@ -1442,6 +1458,13 @@ final class CLIProxyStore: ObservableObject {
         fetchGeneration &+= 1
         activeFetchTask?.cancel()
         activeFetchTask = nil
+    }
+
+    /// Keychain lookups can block on securityd; explicit refreshes are async,
+    /// so they must pay that cost off the island's main actor.
+    private func loadKeyOffMain() async -> String? {
+        let load = keychainLoad
+        return await Task.detached(priority: .userInitiated) { load() }.value
     }
 
     @discardableResult

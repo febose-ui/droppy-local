@@ -107,8 +107,12 @@ final class CLIProxyParserFixtureTests: XCTestCase {
         let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-08T10:00:00Z"))
         let parsed = CLIProxyClient.parseAuthFiles(from: Data(Recorded.authFiles.utf8), now: now)
         let claude = try XCTUnwrap(parsed.first { $0.account.id == "idx-claude" })
-        XCTAssertEqual(claude.account.displayName, "c•••@e•••.test")
-        XCTAssertFalse(claude.account.displayName.contains("claude-user@example.test"))
+        // Main's service lifecycle owns the canonical snapshot model and expects
+        // the raw identity for replacement/order equality. Privacy is therefore
+        // applied at the render boundary, not by rewriting the stored model.
+        XCTAssertEqual(claude.account.displayName, "claude-user@example.test")
+        XCTAssertEqual(claude.account.displayNameForDisplay, "c•••@e•••.test")
+        XCTAssertFalse(claude.account.displayNameForDisplay.contains("claude-user@example.test"))
 
         XCTAssertEqual(CLIProxyPrivacy.maskedAccountDisplay("codex-team-example"), "codex-team-example")
         XCTAssertFalse(CLIProxyPrivacy.maskedAccountDisplay("Claude claude-user@example.test work").contains("claude-user@example.test"))
