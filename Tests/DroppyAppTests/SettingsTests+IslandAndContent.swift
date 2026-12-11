@@ -105,6 +105,35 @@ extension SettingsTests {
         XCTAssertNil(sessions[1].activity)
     }
 
+    /// The transcript digest cache exists to skip re-parsing unchanged files,
+    /// not to remember every session the app has ever seen. A finished Claude
+    /// session disappears from the scan set, so its parsed digest must leave
+    /// the cache too; otherwise a long-running app keeps one entry per session
+    /// forever. Disk stays the source of truth, so a re-appearing session is
+    /// simply parsed again.
+    func testAgentTranscriptCacheForgetsSessionsNoLongerScanned() async throws {
+        let home = try agentHome()
+        let now = Date()
+        try writeClaudeSession(home: home, pid: 1, id: "busy", status: "busy",
+                               startedAt: now.addingTimeInterval(-3600), since: now.addingTimeInterval(-90))
+        try writeLines([["type": "last-prompt", "lastPrompt": "hello"]],
+                       to: home.appendingPathComponent(".claude/projects/-Users-x-my-app/busy.jsonl"))
+
+        let reader = AgentActivityReader(home: home, isAlive: { _ in true })
+        _ = await reader.sessions(now: now, tools: [.claude])
+        let live = await reader.cachedTranscriptCount
+        print("AGENT_TRANSCRIPT_CACHE live_sessions=1 cached_files=\(live)")
+        XCTAssertEqual(live, 1, "a live session's parsed transcript is cached")
+
+        // The session ends: its record file is gone, so the next scan no longer
+        // reads the transcript.
+        try FileManager.default.removeItem(at: home.appendingPathComponent(".claude/sessions/1.json"))
+        _ = await reader.sessions(now: now, tools: [.claude])
+        let after = await reader.cachedTranscriptCount
+        print("AGENT_TRANSCRIPT_CACHE live_sessions=0 cached_files=\(after)")
+        XCTAssertEqual(after, 0, "a finished session's parsed transcript must not stay cached forever")
+    }
+
     func testAgentsReadsRecentCodexSessionsOnly() async throws {
         let home = try agentHome()
         let now = Date()

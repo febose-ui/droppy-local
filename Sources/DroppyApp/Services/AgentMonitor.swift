@@ -181,7 +181,15 @@ actor AgentActivityReader {
     var processScanner = ProcessAgentScanner()
     let home: URL
     let isAlive: @Sendable (Int32) -> Bool
-    var cache: [URL: (modified: Date, digest: Digest)] = [:]
+    /// Parsed transcript digests, keyed by file. Every entry carries the scan
+    /// pass that last read it: a session that ended is no longer scanned, so
+    /// its digest is dropped at the end of that pass instead of being kept for
+    /// the life of the app. Disk remains the source of truth, so a session
+    /// that reappears is simply parsed again.
+    var cache: [URL: (modified: Date, digest: Digest, generation: UInt64)] = [:]
+    var cacheGeneration: UInt64 = 0
+    /// Test/diagnostic read of how many transcripts the digest cache retains.
+    var cachedTranscriptCount: Int { cache.count }
     /// Provider reads run in parallel; their caches still need one owner.
     /// Boxed in a class so `nonisolated` readers can share it under its lock.
     final class StoreCaches: @unchecked Sendable {
@@ -201,6 +209,11 @@ actor AgentActivityReader {
 
     /// Working first, then whichever changed most recently.
     func sessions(now: Date, pageVisible: Bool = false, tools: Set<AgentSession.Tool> = Set(AgentSession.Tool.allCases)) -> [AgentSession] {
+        // One pass, one generation: whatever this scan reads is kept, and
+        // transcripts of sessions that ended (or aged out) are released when it
+        // returns. A synchronous actor method, so passes never interleave.
+        cacheGeneration &+= 1
+        defer { pruneTranscriptCache() }
         var grok: [AgentSession] = []
         if !AppRuntime.isIsolated, tools.contains(.grok), home == AppRuntime.home {
             let interval: TimeInterval = grokCache.contains(where: \.isWorking) ? 10 : 60

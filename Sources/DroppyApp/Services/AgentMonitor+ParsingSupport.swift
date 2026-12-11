@@ -39,10 +39,22 @@ extension AgentActivityReader {
         guard let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else {
             return Digest()
         }
-        if let cached = cache[file], cached.modified == modified { return cached.digest }
+        if let cached = cache[file], cached.modified == modified {
+            // A hit still counts as read by this pass, or an unchanged but live
+            // session would be pruned as if it had gone away.
+            cache[file] = (modified, cached.digest, cacheGeneration)
+            return cached.digest
+        }
         let result = parse(Self.tailLines(of: file))
-        cache[file] = (modified, result)
+        cache[file] = (modified, result, cacheGeneration)
         return result
+    }
+
+    /// Drops digests this scan pass did not read. Called at the end of every
+    /// `sessions()` pass; entries are only ever a cache over files on disk.
+    func pruneTranscriptCache() {
+        guard !cache.isEmpty else { return }
+        cache = cache.filter { $0.value.generation == cacheGeneration }
     }
 
     static func tailLines(of file: URL) -> [Data] {
