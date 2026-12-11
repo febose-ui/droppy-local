@@ -250,7 +250,8 @@ struct CalculatorDropletView: View {
             .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(DroppyPressStyle())
-        .accessibilityLabel(Self.accessibilityName(for: key))
+        .help(Self.accessibilityName(for: key))
+        .accessibilityLabel(Text(Self.accessibilityName(for: key)))
     }
 
     private func keyFont(for key: CalculatorKey) -> Font {

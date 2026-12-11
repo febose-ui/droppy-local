@@ -5,8 +5,11 @@ struct ActionRingView: View {
     private var holdChord: String { ActionRingTrigger.holdChord.display }
 
     var body: some View {
-        DropletHostView(title: L10n.s("Ring"), symbol: "circle.circle.fill",
-                        subtitle: L10n.f("Your actions — hold %@ to open", holdChord)) {
+        DropletHostView(
+            title: L10n.s("Ring"),
+            symbol: "circle.circle.fill",
+            subtitle: L10n.f("Your actions — hold %@ to open", holdChord)
+        ) {
             GeometryReader { proxy in
                 let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
                 let radius = max(40, min(proxy.size.width, proxy.size.height) / 2 - 34)
@@ -18,10 +21,12 @@ struct ActionRingView: View {
                     Circle()
                         .stroke(DroppyUI.stroke, lineWidth: 1)
                         .frame(width: radius * 2, height: radius * 2)
+                        .accessibilityHidden(true)
 
                     Text(L10n.s("Ring"))
                         .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(DroppyUI.textTertiary)
+                        .accessibilityHidden(true)
 
                     ForEach(service.actions.indices, id: \.self) { index in
                         let action = service.actions[index]
@@ -31,22 +36,31 @@ struct ActionRingView: View {
                                     Image(systemName: action.symbol)
                                         .font(DroppyUI.titleFont(.semibold))
                                     Text(L10n.s(action.title))
-                                        .font(DroppyUI.captionFont())
+                                        .font(DroppyUI.font(9))
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.8)
                                 }
                                 .frame(width: 52, height: 46)
                                 .foregroundStyle(DroppyUI.text)
-                                .background(Color.white.opacity(0.08),
-                                            in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+                                .background(
+                                    .white.opacity(0.08),
+                                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                )
+                                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             }
                             .buttonStyle(DroppyPressStyle())
                             .position(point)
-                            .accessibilityLabel(L10n.s(action.title))
+                            .help(L10n.s(action.title))
+                            .accessibilityLabel(Text(L10n.s(action.title)))
+                            .accessibilityHint(Text(L10n.s(DropletRingAction.isCopyAction(action) ? "Copy" : "Open")))
                         }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Text(L10n.s("Ring")))
             }
-            .frame(height: 190)
+            .frame(height: 220)
         }
     }
 }

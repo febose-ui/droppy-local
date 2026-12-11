@@ -25,7 +25,8 @@ struct ParityDropletsPane: View {
         for c in DropletRegistry.capabilities {
             result.append(Row(id: c.id, storeName: c.storeName, title: c.title, summary: c.summary,
                               symbol: c.symbol, key: c.settingsKey, permission: c.permissionRequirement,
-                              available: c.isAvailableOnThisMac, open: { AnyView(dropletView(for: c.id)) }))
+                              available: c.isAvailableOnThisMac,
+                              open: { AnyView(dropletView(for: c.id, title: c.title, symbol: c.symbol)) }))
         }
         for c in DropletsParityB.registryContribution {
             result.append(Row(id: c.id, storeName: c.storeName, title: c.title, summary: c.summary,
@@ -48,13 +49,10 @@ struct ParityDropletsPane: View {
             }
         }
         .sheet(item: $opened) { item in
-            VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
-                CapsText(item.title.uppercased(), tint: DroppyUI.textTertiary, size: 9.5)
-                item.body
-                HStack { Spacer(); Button(L10n.s("Close")) { opened = nil }.buttonStyle(DroppyPressStyle()) }
-            }
-            .padding(DroppyUI.Space.l)
-            .frame(width: 460)
+            item.body
+                .padding(DroppyUI.Space.l)
+                .frame(width: 460)
+                .environment(\.dropletDismiss, { opened = nil })
         }
         .alert(item: $pending) { row in
             Alert(
@@ -75,9 +73,13 @@ struct ParityDropletsPane: View {
                     .font(DroppyUI.titleFont(.semibold))
                     .foregroundStyle(row.available ? DroppyUI.accent : DroppyUI.textTertiary)
                     .frame(width: 28)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(row.title).font(DroppyUI.emphasisFont(.semibold)).foregroundStyle(DroppyUI.text)
-                    Text(row.summary).font(DroppyUI.bodyFont()).foregroundStyle(DroppyUI.textSecondary)
+                    Text(row.title).font(DroppyUI.font(12, .semibold)).foregroundStyle(DroppyUI.text)
+                    Text(row.summary)
+                        .font(DroppyUI.font(10))
+                        .foregroundStyle(DroppyUI.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     if !row.available {
                         Text(L10n.s("Coming later — not available on this Mac"))
                             .font(DroppyUI.captionFont()).foregroundStyle(DroppyUI.amber)
@@ -93,11 +95,14 @@ struct ParityDropletsPane: View {
                         }
                     ))
                     .labelsHidden()
-                    .toggleStyle(DroppySwitchStyle(width: 28, height: 16, accessibilityLabel: row.title))
-                    .accessibilityLabel(row.title)
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .accessibilityLabel(Text(row.title))
+                    .accessibilityValue(Text(enabled ? L10n.s("On") : L10n.s("Off")))
                     if row.key == nil || enabled {
-                        Button(L10n.s("Open")) { opened = OpenDroplet(id: row.id, title: row.title, body: row.open()) }
+                        Button(L10n.s("Open")) { opened = OpenDroplet(id: row.id, body: row.open()) }
                             .buttonStyle(DroppyPressStyle())
+                            .accessibilityLabel(Text(L10n.f("Open %@", row.title)))
                     }
                 }
             }
@@ -125,19 +130,34 @@ struct ParityDropletsPane: View {
     }
 
     @ViewBuilder
-    private func dropletView(for id: String) -> some View {
+    private func dropletView(for id: String, title: String, symbol: String) -> some View {
         switch id {
         case "timer": TimerDropletView(service: .shared)
         case "weather": WeatherDropletView(service: .shared)
         case "calculator": CalculatorDropletView(service: .shared)
-        case "windowSnap": Text(L10n.s("Window Snap is a background droplet. Enable it, then drag a window edge or use its shortcuts.")).font(DroppyUI.bodyFont())
-        case "voiceTranscribe": Text(L10n.s("Voice Transcribe turns on with your permission, then listens only while you use it.")).font(DroppyUI.bodyFont())
+        case "windowSnap":
+            DropletNoticeView(
+                title: title,
+                symbol: symbol,
+                text: L10n.s("Window Snap is a background droplet. Enable it, then drag a window edge or use its shortcuts.")
+            )
+        case "voiceTranscribe":
+            DropletNoticeView(
+                title: title,
+                symbol: symbol,
+                text: L10n.s("Voice Transcribe turns on with your permission, then listens only while you use it.")
+            )
         case "actionRing": ActionRingView(service: .shared)
         case "emojiPicker": EmojiPickerView(service: .shared)
         case "translate": TranslateDropletView(service: .shared)
         case "cameraMirror": CameraMirrorView(service: .shared)
         case "breather": BreatherView(service: .shared)
-        default: Text(L10n.s("No view for this droplet.")).font(DroppyUI.bodyFont())
+        default:
+            DropletNoticeView(
+                title: title.isEmpty ? L10n.s("Droplets") : title,
+                symbol: symbol.isEmpty ? "drop" : symbol,
+                text: L10n.s("No view for this droplet.")
+            )
         }
     }
 
@@ -153,8 +173,21 @@ struct ParityDropletsPane: View {
     }
 }
 
+/// The same chrome for droplets that only need to explain themselves in this
+/// build (Window Snap, Voice Transcribe, an unknown row).
+private struct DropletNoticeView: View {
+    let title: String
+    let symbol: String
+    let text: String
+
+    var body: some View {
+        DropletHostView(title: title, symbol: symbol) {
+            DropletMessage(symbol: symbol, title: text)
+        }
+    }
+}
+
 private struct OpenDroplet: Identifiable {
     let id: String
-    let title: String
     let body: AnyView
 }

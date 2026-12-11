@@ -13,6 +13,8 @@ struct AboutPane: View {
 
     var body: some View {
         SPage {
+            SHero(route: .about, subtitle: L10n.s("A personal build of Droppy."))
+
             SSection {
                 SCard {
                     VStack(spacing: 0) {
@@ -24,13 +26,23 @@ struct AboutPane: View {
                                 SettingsTile(route: .store, size: 32)
                             }
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(AppIdentity.displayName).font(DroppyUI.emphasisFont(.semibold))
-                                Text(L10n.f("Version %@", version)).font(DroppyUI.bodyFont()).foregroundStyle(SettingsMetrics.secondary)
+                                Text(AppIdentity.displayName)
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                                    .help(AppIdentity.displayName)
+                                Text(L10n.f("Version %@", version))
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(SettingsMetrics.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                    .help(L10n.f("Version %@", version))
                             }
                             Spacer()
                         }
                         .padding(.horizontal, DroppyUI.Space.m)
                         .frame(height: 50)
+                        .accessibilityElement(children: .combine)
                     }
                     value("App updates", "Manual", help: L10n.s("Install a new local build to update this app."))
                 }
@@ -60,11 +72,7 @@ struct AboutPane: View {
             SCard {
                 SButtonRow(title: L10n.s("Introduction"), help: L10n.s("Play the opening of the island again."), button: L10n.s("Replay"), action: onReplayIntro)
             }
-            .padding(.bottom, DroppyUI.Space.ml)
-            Text(L10n.s("A personal build of Droppy."))
-                .font(DroppyUI.bodyFont())
-                .foregroundStyle(SettingsMetrics.secondary)
-                .padding(.leading, DroppyUI.Space.m)
+            .padding(.bottom, 12)
         }
         .confirmationDialog(L10n.s("Reset the preferences in this window?"), isPresented: $confirmReset) {
             Button(L10n.s("Reset"), role: .destructive) {
@@ -77,8 +85,12 @@ struct AboutPane: View {
     }
 
     private func value(_ title: String, _ detail: String, help: String) -> some View {
-        SRow(title: L10n.s(title), help: L10n.s(help)) {
-            Text(L10n.s(detail)).font(DroppyUI.emphasisFont()).foregroundStyle(SettingsMetrics.secondary)
+        SRow(title: L10n.s(title), help: help) {
+            Text(L10n.s(detail))
+                .font(.system(size: 13))
+                .foregroundStyle(SettingsMetrics.secondary)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

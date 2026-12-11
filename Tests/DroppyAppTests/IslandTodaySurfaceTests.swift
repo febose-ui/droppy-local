@@ -116,6 +116,87 @@ final class IslandTodaySurfaceTests: XCTestCase {
         XCTAssertEqual(service.nowAndNext(on: now, now: now).current?.id, "current")
         XCTAssertEqual(service.nowAndNext(on: now, now: now).next?.id, "next")
     }
+
+    func testLocationSplitsRoomBadgeAndTeacherCleanly() {
+        let full = IslandDayList.splitLocation("Z2.09 · Miss Gjorgjev")
+        XCTAssertEqual(full.room, "Z2.09")
+        XCTAssertEqual(full.detail, "Miss Gjorgjev")
+
+        let roomOnly = IslandDayList.splitLocation("Lab 3")
+        XCTAssertEqual(roomOnly.room, "Lab 3")
+        XCTAssertNil(roomOnly.detail)
+
+        let longDetail = IslandDayList.splitLocation("Main Sports Complex Auditorium")
+        XCTAssertNil(longDetail.room)
+        XCTAssertEqual(longDetail.detail, "Main Sports Complex Auditorium")
+    }
+
+    func testHexColorFastParserMatchesRGBAndRGBA() {
+        let sixDigit = NSColor(Color(hex: "#FF8040")).usingColorSpace(.sRGB)!
+        XCTAssertEqual(sixDigit.redComponent, 1.0, accuracy: 0.005)
+        XCTAssertEqual(sixDigit.greenComponent, 128.0 / 255.0, accuracy: 0.005)
+        XCTAssertEqual(sixDigit.blueComponent, 64.0 / 255.0, accuracy: 0.005)
+        XCTAssertEqual(sixDigit.alphaComponent, 1.0, accuracy: 0.005)
+
+        let eightDigit = NSColor(Color(hex: " 11223380 ")).usingColorSpace(.sRGB)!
+        XCTAssertEqual(eightDigit.redComponent, 0x11 / 255.0, accuracy: 0.005)
+        XCTAssertEqual(eightDigit.greenComponent, 0x22 / 255.0, accuracy: 0.005)
+        XCTAssertEqual(eightDigit.blueComponent, 0x33 / 255.0, accuracy: 0.005)
+        XCTAssertEqual(eightDigit.alphaComponent, 0x80 / 255.0, accuracy: 0.005)
+    }
+
+    func testCalendarDayIndexMatchesOccursAcrossSingleMultiDayAndMidnightBounds() throws {
+        let calendar = Calendar.current
+        let day1 = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 0, minute: 0)))
+        let day2 = calendar.date(byAdding: .day, value: 1, to: day1)!
+        let day3 = calendar.date(byAdding: .day, value: 2, to: day1)!
+        let day4 = calendar.date(byAdding: .day, value: 3, to: day1)!
+
+        let midnightEnding = CalendarEntry(
+            id: "midnight", title: "All Day Mon",
+            start: day1, end: day2, isAllDay: true,
+            calendarName: "School", colorHex: nil, location: nil
+        )
+        let multiDay = CalendarEntry(
+            id: "multi", title: "Field Trip",
+            start: calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day1)!,
+            end: calendar.date(bySettingHour: 15, minute: 0, second: 0, of: day3)!,
+            isAllDay: false, calendarName: "School", colorHex: nil, location: nil
+        )
+        let timed = CalendarEntry(
+            id: "timed", title: "Physics",
+            start: calendar.date(bySettingHour: 10, minute: 0, second: 0, of: day2)!,
+            end: calendar.date(bySettingHour: 11, minute: 0, second: 0, of: day2)!,
+            isAllDay: false, calendarName: "School", colorHex: nil, location: nil
+        )
+
+        let service = CalendarService()
+        service.seedForPreview([timed, multiDay, midnightEnding])
+
+        XCTAssertEqual(service.events(on: day1).map(\.id), ["midnight", "multi"])
+        XCTAssertEqual(service.events(on: day2).map(\.id), ["multi", "timed"])
+        XCTAssertEqual(service.events(on: day3).map(\.id), ["multi"])
+        XCTAssertTrue(service.events(on: day4).isEmpty)
+        XCTAssertTrue(service.hasEvents(on: day2))
+        XCTAssertFalse(service.hasEvents(on: day4))
+    }
+
+    func testZeroAllocAssessmentDetectionMatchesExactWordsOnly() {
+        let now = Date()
+        func entry(_ title: String, category: String? = "canvas-homework") -> CalendarEntry {
+            CalendarEntry(id: title, title: title, start: now, end: now.addingTimeInterval(3600),
+                          isAllDay: false, calendarName: "School", colorHex: nil, location: nil, category: category)
+        }
+        XCTAssertTrue(entry("Maths Cycle Test [Grade 11 Maths]").isAssessment)
+        XCTAssertTrue(entry("Unit 4 Quiz").isAssessment)
+        XCTAssertTrue(entry("Mock Paper 1").isAssessment)
+        XCTAssertTrue(entry("Summer EXAMS").isAssessment)
+        XCTAssertTrue(entry("Physics", category: "exams").isAssessment)
+
+        XCTAssertFalse(entry("Testing hypothesis worksheet").isAssessment)
+        XCTAssertFalse(entry("Essay Contest Entry").isAssessment)
+        XCTAssertFalse(entry("Revision sheet [Exam Prep]").isAssessment)
+    }
 }
 
 extension IslandTodaySurfaceTests {

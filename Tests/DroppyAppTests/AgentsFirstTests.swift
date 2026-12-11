@@ -5,17 +5,42 @@ import XCTest
 final class AgentsFirstTests: XCTestCase {
     override func tearDown() { TestDefaults.removeAll(); super.tearDown() }
 
-    func testAgentsLeadThePagerAndOpenFirstWhileAnySourceIsOn() {
+    func testOpeningTabDefaultsToScheduleInsteadOfAgents() {
         XCTAssertEqual(NotchHUDView.Tab.allCases.first, .agents)
         let defaults = TestDefaults.make().defaults
-        XCTAssertEqual(NotchHUDView.openingTab(shelfEnabled: true, defaults: defaults), .agents)
-        XCTAssertEqual(NotchHUDView.openingTab(shelfEnabled: false, defaults: defaults), .agents)
+        XCTAssertEqual(NotchHUDView.openingTab(shelfEnabled: true, defaults: defaults), .today)
+        XCTAssertEqual(NotchHUDView.openingTab(shelfEnabled: false, defaults: defaults), .today)
     }
 
-    func testWithEveryAgentSourceOffTheNotchOpensWhereItUsedTo() {
+    func testOpeningTabHonoursUserPreferenceAndFallsBackWhenShelfIsOff() {
         let defaults = TestDefaults.make().defaults
-        for tool in AgentSession.Tool.allCases { defaults.set(false, forKey: AgentVisibility.key(tool)) }
+        defaults.set("Music", forKey: SettingsKey.openingTab)
         XCTAssertEqual(NotchHUDView.openingTab(shelfEnabled: true, defaults: defaults), .shelf)
         XCTAssertEqual(NotchHUDView.openingTab(shelfEnabled: false, defaults: defaults), .today)
+
+        defaults.set("Usage", forKey: SettingsKey.openingTab)
+        XCTAssertEqual(NotchHUDView.openingTab(shelfEnabled: true, defaults: defaults), .usage)
+
+        defaults.set("Agents", forKey: SettingsKey.openingTab)
+        XCTAssertEqual(NotchHUDView.openingTab(shelfEnabled: true, defaults: defaults), .agents)
+    }
+
+    func testTaskBarIsOrganisedIntoDailyMediaFilesAndAIGroups() {
+        XCTAssertEqual(
+            NotchHUDView.taskBarGroups(shelfEnabled: true),
+            [
+                [.today, .homework, .notes],
+                [.shelf, .files, .clipboard],
+                [.agents, .usage],
+            ]
+        )
+        XCTAssertEqual(
+            NotchHUDView.taskBarGroups(shelfEnabled: false),
+            [
+                [.today, .homework, .notes],
+                [.files, .clipboard],
+                [.agents, .usage],
+            ]
+        )
     }
 }

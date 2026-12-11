@@ -66,6 +66,17 @@ final class CalendarService: ObservableObject {
         dayScheduleGroupsCache.removeAll(keepingCapacity: true)
     }
 
+    /// Pre-indexed day buckets for O(1) `events(on:)` / `hasEvents(on:)` lookups
+    /// instead of scanning and re-sorting `monthEntries` on every SwiftUI render.
+    private struct DayIndex {
+        var buckets: [Date: [CalendarEntry]] = [:]
+        var longSpan: [CalendarEntry] = []
+    }
+    private var monthIndex = DayIndex()
+    private var todayIndex = DayIndex()
+    private var indexedCalendarID: Calendar.Identifier = Calendar.current.identifier
+    private var indexedTimeZone: TimeZone = Calendar.current.timeZone
+
     /// Test seam: awaited after a refresh has fetched its data but before it
     /// publishes. Production never sets it; a test holds a refresh here to
     /// prove a newer range request invalidates the older one.
@@ -113,52 +124,74 @@ final class CalendarService: ObservableObject {
 
     func events(on day: Date) -> [CalendarEntry] {
         let calendar = Calendar.current
-        let startOfDay = calendar.startOfDay(for: day)
-        let now = Date()
-        let usesFullToday = Self.usesFullToday(for: day, loadedRange: loadedRange, now: now, calendar: calendar)
-        let key = DayEventsCacheKey(
-            startOfDay: startOfDay,
-            usesFullToday: usesFullToday,
-            calendarIdentifier: calendar.identifier,
-            timeZoneIdentifier: calendar.timeZone.identifier
-        )
-        if let cached = dayEventsCache[key] { return cached }
-        guard let nextDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) else { return [] }
-        let entriesSource = usesFullToday ? fullTodayEntries : monthEntries
-        let sorted = entriesSource
-            .filter { $0.occurs(startOfDay: startOfDay, nextDay: nextDay) }
-            .sorted { lhs, rhs in
-                if lhs.isAllDay != rhs.isAllDay { return lhs.isAllDay }
-                return lhs.start < rhs.start
-            }
-        dayEventsCache[key] = sorted
-        return sorted
-    }
-
-    /// Cached single-pass schedule grouping used by `CalendarService+Island`.
-    func cachedScheduleGroups(on day: Date, build: ([CalendarEntry]) -> [(category: ScheduleCategory, entries: [CalendarEntry])]) -> [(category: ScheduleCategory, entries: [CalendarEntry])] {
-        let calendar = Calendar.current
-        let startOfDay = calendar.startOfDay(for: day)
-        let usesFullToday = Self.usesFullToday(for: day, loadedRange: loadedRange, now: Date(), calendar: calendar)
-        let key = DayEventsCacheKey(
-            startOfDay: startOfDay,
-            usesFullToday: usesFullToday,
-            calendarIdentifier: calendar.identifier,
-            timeZoneIdentifier: calendar.timeZone.identifier
-        )
-        if let cached = dayScheduleGroupsCache[key] { return cached }
-        let built = build(events(on: day))
-        dayScheduleGroupsCache[key] = built
-        return built
+        rebuildIndexesIfCalendarChanged(calendar)
+        let useTodaySnapshot = Self.usesTodaySnapshot(for: day, loadedRange: loadedRange, now: Date(), calendar: calendar)
+        let index = useTodaySnapshot ? todayIndex : monthIndex
+        let dayStart = calendar.startOfDay(for: day)
+        let bucket = index.buckets[dayStart] ?? []
+        guard !index.longSpan.isEmpty,
+              let nextDay = calendar.date(byAdding: .day, value: 1, to: dayStart)
+        else {
+            return bucket
+        }
+        let extra = index.longSpan.filter { $0.occurs(in: dayStart..<nextDay) }
+        guard !extra.isEmpty else { return bucket }
+        return (bucket + extra).sorted(by: Self.eventOrder)
     }
 
     /// Home asks for today even while the Schedule is showing a different week.
     /// In that case the browsed range (`monthEntries`) cannot answer: fall back
     /// to today's own snapshot, which every load refreshes regardless of range.
-    private static func usesFullToday(for day: Date, loadedRange: DateInterval?, now: Date, calendar: Calendar) -> Bool {
+    private static func usesTodaySnapshot(for day: Date, loadedRange: DateInterval?, now: Date, calendar: Calendar) -> Bool {
         guard calendar.isDate(day, inSameDayAs: now),
               let range = loadedRange, now < range.start || now >= range.end else { return false }
         return true
+    }
+
+    private static func eventOrder(_ lhs: CalendarEntry, _ rhs: CalendarEntry) -> Bool {
+        if lhs.isAllDay != rhs.isAllDay { return lhs.isAllDay }
+        return lhs.start < rhs.start
+    }
+
+    private static func buildDayIndex(_ entries: [CalendarEntry], calendar: Calendar) -> DayIndex {
+        guard !entries.isEmpty else { return DayIndex() }
+        var buckets: [Date: [CalendarEntry]] = [:]
+        var longSpan: [CalendarEntry] = []
+        let maxIndexedDays = 90
+        for entry in entries {
+            let startDay = calendar.startOfDay(for: entry.start)
+            let endDay = calendar.startOfDay(for: entry.end)
+            if entry.end <= entry.start || endDay <= startDay {
+                buckets[startDay, default: []].append(entry)
+                continue
+            }
+            let dayDelta = calendar.dateComponents([.day], from: startDay, to: endDay).day ?? 0
+            if dayDelta > maxIndexedDays {
+                longSpan.append(entry)
+                continue
+            }
+            // An event ending exactly on midnight (end == endDay) does not occur on endDay
+            // because `occurs(on:)` requires `end > startOfDay` when `start < startOfDay`.
+            let lastOffset = entry.end > endDay ? dayDelta : max(0, dayDelta - 1)
+            for offset in 0...lastOffset {
+                if let bucketDay = offset == 0 ? startDay : calendar.date(byAdding: .day, value: offset, to: startDay) {
+                    buckets[bucketDay, default: []].append(entry)
+                }
+            }
+        }
+        for key in buckets.keys {
+            buckets[key]?.sort(by: eventOrder)
+        }
+        return DayIndex(buckets: buckets, longSpan: longSpan)
+    }
+
+    private func rebuildIndexesIfCalendarChanged(_ calendar: Calendar) {
+        if calendar.identifier != indexedCalendarID || calendar.timeZone != indexedTimeZone {
+            indexedCalendarID = calendar.identifier
+            indexedTimeZone = calendar.timeZone
+            monthIndex = Self.buildDayIndex(monthEntries, calendar: calendar)
+            todayIndex = Self.buildDayIndex(fullTodayEntries, calendar: calendar)
+        }
     }
 
     /// The day's timetable without homework deadlines.
@@ -197,9 +230,15 @@ final class CalendarService: ObservableObject {
 
     func hasEvents(on day: Date) -> Bool {
         let calendar = Calendar.current
-        let startOfDay = calendar.startOfDay(for: day)
-        guard let nextDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) else { return false }
-        return monthEntries.contains { $0.occurs(startOfDay: startOfDay, nextDay: nextDay) }
+        rebuildIndexesIfCalendarChanged(calendar)
+        let dayStart = calendar.startOfDay(for: day)
+        if let bucket = monthIndex.buckets[dayStart], !bucket.isEmpty {
+            return true
+        }
+        guard !monthIndex.longSpan.isEmpty,
+              let nextDay = calendar.date(byAdding: .day, value: 1, to: dayStart)
+        else { return false }
+        return monthIndex.longSpan.contains { $0.occurs(in: dayStart..<nextDay) }
     }
 
     private func calendarStartOfToday() -> Date { Calendar.current.startOfDay(for: Date()) }
@@ -230,29 +269,55 @@ final class CalendarService: ObservableObject {
         }
         guard await ensureAccess(), ticket == requestID, !Task.isCancelled else { return }
         let today = calendarStartOfToday()
-        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: today)!
+        let calendar = Calendar.current
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today)!
+        let todayContained = start <= today && end >= tomorrow
         let rangeEvents: [CalendarEntry]
         let todayEvents: [CalendarEntry]
         let assignments: [CalendarEntry]
         let ahead: [CalendarEntry]
         if await timetable.available {
-            rangeEvents = await timetable.events(from: start, to: end)
-            todayEvents = await timetable.events(from: today, to: tomorrow)
-            assignments = await timetable.upcomingHomework()
-            let weekAhead = Calendar.current.date(byAdding: .day, value: 8, to: today) ?? tomorrow
-            ahead = await timetable.events(from: tomorrow, to: weekAhead)
+            let weekAhead = calendar.date(byAdding: .day, value: 8, to: today) ?? tomorrow
+            async let fetchedRange = timetable.events(from: start, to: end)
+            async let fetchedAssignments = timetable.upcomingHomework()
+            async let fetchedAhead = timetable.events(from: tomorrow, to: weekAhead)
+            if todayContained {
+                rangeEvents = await fetchedRange
+                todayEvents = rangeEvents.filter { $0.occurs(in: today..<tomorrow) }
+            } else {
+                async let fetchedToday = timetable.events(from: today, to: tomorrow)
+                rangeEvents = await fetchedRange
+                todayEvents = await fetchedToday
+            }
+            assignments = await fetchedAssignments
+            ahead = await fetchedAhead
         } else {
-            rangeEvents = await eventReader.events(from: start, to: end)
-            todayEvents = await eventReader.events(from: today, to: tomorrow)
+            if todayContained {
+                rangeEvents = await eventReader.events(from: start, to: end)
+                todayEvents = rangeEvents.filter { $0.occurs(in: today..<tomorrow) }
+            } else {
+                async let fetchedRange = eventReader.events(from: start, to: end)
+                async let fetchedToday = eventReader.events(from: today, to: tomorrow)
+                rangeEvents = await fetchedRange
+                todayEvents = await fetchedToday
+            }
             assignments = []
             ahead = []
         }
         if let beforePublish { await beforePublish() }
         guard ticket == requestID, !previewMode, !Task.isCancelled else { return }
-        if monthEntries != rangeEvents { monthEntries = rangeEvents }
+        indexedCalendarID = calendar.identifier
+        indexedTimeZone = calendar.timeZone
+        if monthEntries != rangeEvents {
+            monthEntries = rangeEvents
+            monthIndex = Self.buildDayIndex(rangeEvents, calendar: calendar)
+        }
         // Today's full set is refreshed on every load, whatever range was
         // requested, so Home stays correct after the Schedule browses elsewhere.
-        if fullTodayEntries != todayEvents { fullTodayEntries = todayEvents }
+        if fullTodayEntries != todayEvents {
+            fullTodayEntries = todayEvents
+            todayIndex = Self.buildDayIndex(todayEvents, calendar: calendar)
+        }
         if homework != assignments { homework = assignments }
         if lookahead != ahead { lookahead = ahead }
         let compact = todayEvents.filter { !$0.isAllDay && $0.category != "canvas-homework" }
@@ -267,9 +332,15 @@ final class CalendarService: ObservableObject {
     func seedForPreview(_ items: [CalendarEntry], accessDenied denied: Bool = false,
                         isLoading loading: Bool = false, hasLoadedRange: Bool = true) {
         previewMode = true
-        monthEntries = items.sorted { $0.start < $1.start }
+        let calendar = Calendar.current
+        let sorted = items.sorted { $0.start < $1.start }
+        monthEntries = sorted
         entries = items
         fullTodayEntries = items
+        indexedCalendarID = calendar.identifier
+        indexedTimeZone = calendar.timeZone
+        monthIndex = Self.buildDayIndex(sorted, calendar: calendar)
+        todayIndex = Self.buildDayIndex(items, calendar: calendar)
         // Homework lives in its own published list (fed by the timetable source
         // at refresh time), so previews must seed it too or they show live data.
         homework = items.filter { $0.category == "canvas-homework" }
@@ -322,14 +393,14 @@ enum NSColorHex {
 
 
 extension CalendarEntry {
+    func occurs(in dayInterval: Range<Date>) -> Bool {
+        start < dayInterval.upperBound && (end > dayInterval.lowerBound || start >= dayInterval.lowerBound)
+    }
+
     func occurs(on day: Date, calendar: Calendar = .current) -> Bool {
         let startOfDay = calendar.startOfDay(for: day)
         guard let nextDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) else { return false }
-        return occurs(startOfDay: startOfDay, nextDay: nextDay)
-    }
-
-    func occurs(startOfDay: Date, nextDay: Date) -> Bool {
-        start < nextDay && (end > startOfDay || start >= startOfDay)
+        return occurs(in: startOfDay..<nextDay)
     }
 
     /// "Home Learning Maths T1W8 [Grade 11 A Level Mathematics (Year 1)]"
@@ -352,10 +423,63 @@ extension CalendarEntry {
     /// names one ("Maths Cycle Test"). Practice for an assessment is not one.
     var isAssessment: Bool {
         if category == "exams" { return true }
-        let words = homeworkParts.title.split { !$0.isLetter }
-        return words.contains { word in
-            Self.assessmentKeywords.contains { word.caseInsensitiveCompare($0) == .orderedSame }
+        // Zero-allocation ASCII word scan over the title portion before " [...]".
+        let titleSlice: Substring
+        if title.hasSuffix("]"), let bracket = title.range(of: " [", options: .backwards) {
+            titleSlice = title[..<bracket.lowerBound]
+        } else {
+            titleSlice = title[...]
         }
+        let utf8 = titleSlice.utf8
+        var idx = utf8.startIndex
+        let end = utf8.endIndex
+        @inline(__always)
+        func isASCIILetter(_ b: UInt8) -> Bool {
+            (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
+        }
+        while idx < end {
+            while idx < end, !isASCIILetter(utf8[idx]) { utf8.formIndex(after: &idx) }
+            let wordStart = idx
+            while idx < end, isASCIILetter(utf8[idx]) { utf8.formIndex(after: &idx) }
+            let len = utf8.distance(from: wordStart, to: idx)
+            if len == 4 || len == 5 {
+                if Self.matchesAssessmentWord(utf8, from: wordStart, length: len) {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    private static func matchesAssessmentWord(
+        _ utf8: Substring.UTF8View,
+        from start: String.Index,
+        length: Int
+    ) -> Bool {
+        @inline(__always)
+        func lower(_ b: UInt8) -> UInt8 { (b >= 65 && b <= 90) ? (b &+ 32) : b }
+        let i0 = start
+        let i1 = utf8.index(after: i0)
+        let i2 = utf8.index(after: i1)
+        let i3 = utf8.index(after: i2)
+        let c0 = lower(utf8[i0])
+        let c1 = lower(utf8[i1])
+        let c2 = lower(utf8[i2])
+        let c3 = lower(utf8[i3])
+        if length == 4 {
+            // "test", "exam", "quiz", "mock"
+            return (c0 == 116 && c1 == 101 && c2 == 115 && c3 == 116)
+                || (c0 == 101 && c1 == 120 && c2 == 97 && c3 == 109)
+                || (c0 == 113 && c1 == 117 && c2 == 105 && c3 == 122)
+                || (c0 == 109 && c1 == 111 && c2 == 99 && c3 == 107)
+        }
+        let i4 = utf8.index(after: i3)
+        let c4 = lower(utf8[i4])
+        guard c4 == 115 else { return false } // trailing 's'
+        // "tests", "exams", "mocks"
+        return (c0 == 116 && c1 == 101 && c2 == 115 && c3 == 116)
+            || (c0 == 101 && c1 == 120 && c2 == 97 && c3 == 109)
+            || (c0 == 109 && c1 == 111 && c2 == 99 && c3 == 107)
     }
 
     /// A Canvas deadline, as opposed to something happening at a time. Canvas

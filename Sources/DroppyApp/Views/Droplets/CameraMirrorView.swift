@@ -10,26 +10,47 @@ enum CameraMirrorLayout {
 struct CameraMirrorView: View {
     @ObservedObject var service: CameraMirrorService
 
+    private var authorization: AVAuthorizationStatus {
+        AVCaptureDevice.authorizationStatus(for: .video)
+    }
+
+    private var headerStatus: DropletStatus {
+        if service.isRunning { return DropletStatus(L10n.s("Live"), tone: .active) }
+        // "Turn Camera on…" is the benign not-yet-enabled instruction, not a
+        // failure. Only an explicit denial/restriction or a real status error
+        // gets the red tag.
+        if authorization == .notDetermined { return DropletStatus(L10n.s("Off")) }
+        return service.statusText.isEmpty
+            ? DropletStatus(L10n.s("Off"))
+            : DropletStatus(L10n.s("Error"), tone: .error)
+    }
+
     var body: some View {
-        DropletHostView(title: L10n.s("Camera"), symbol: "video.fill",
-                        subtitle: service.isRunning ? L10n.s("Live mirror · on this Mac only") : L10n.s("Built-in camera")) {
+        DropletHostView(
+            title: L10n.s("Camera"),
+            symbol: "video.fill",
+            subtitle: service.isRunning
+                ? L10n.s("Live mirror · on this Mac only")
+                : L10n.s("Built-in camera"),
+            status: headerStatus
+        ) {
             if service.isRunning {
                 CameraPreviewLayer(session: service.session)
                     .frame(height: 170)
-                    .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(.white.opacity(0.08), lineWidth: 0.75)
+                    }
+                    .accessibilityHidden(true)
             } else {
-                VStack(spacing: 6) {
-                    Image(systemName: "video.slash")
-                        .font(DroppyUI.font(22))
-                        .foregroundStyle(DroppyUI.textTertiary)
-                    Text(service.statusText.isEmpty
-                         ? L10n.s("Turn Camera on to see a local mirror.")
-                         : service.statusText)
-                        .font(DroppyUI.bodyFont())
-                        .foregroundStyle(DroppyUI.textSecondary)
-                        .multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity, minHeight: 170)
+                DropletMessage(
+                    symbol: "video.slash",
+                    title: service.statusText.isEmpty
+                        ? L10n.s("Turn Camera on to see a local mirror.")
+                        : service.statusText,
+                    tone: service.statusText.isEmpty || authorization == .notDetermined ? .empty : .error
+                )
             }
         }
     }

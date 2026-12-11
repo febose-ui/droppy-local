@@ -24,18 +24,10 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
         return copy
     }
 
-    static var headerHeight: CGFloat { 30 }
-    /// At the default type scale the subtitle tucks under the title inside the
-    /// 30pt header. From the first larger Dynamic Type step on, the stacked
-    /// pair is taller than that frame and the subtitle would be struck through
-    /// by the header's hairline, so it moves beside the title instead.
-    static func headerStacksSubtitle(scale: CGFloat = DroppyUI.typeScale) -> Bool {
-        scale < 1.05
-    }
+    static var headerHeight: CGFloat { NotchMetrics.headerHeight }
     static var heroHeight: CGFloat { 136 }
     static var secondaryHeight: CGFloat { 180 }
-    static var cardPadding: CGFloat { 0 }
-    static var spacing: CGFloat { 12 }
+    static var spacing: CGFloat { NotchMetrics.pageSpacing }
     /// The body's height when it is the only section on the page.
     static var singleCardHeight: CGFloat { heroHeight + spacing + secondaryHeight }
 
@@ -57,68 +49,81 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
         self.secondary = secondary
     }
 
-    private var headerTitle: some View {
-        Text(title)
-            .font(DroppyUI.display(15.5, .semibold))
-            .foregroundStyle(Color.primary)
-            .tracking(-0.25)
-            .lineLimit(1)
+    /// The leading mark always occupies the same column, whether it is a live
+    /// mood orb or the page's colour pip, so titles do not shift between tabs.
+    @ViewBuilder
+    private var headerMark: some View {
+        if let headerOrb {
+            MoodOrb(mood: headerOrb, size: 13)
+        } else {
+            // A small colour signature, so each page has its own accent
+            // even where there is no live mood orb to show.
+            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                .fill(LinearGradient(colors: [iconTint, iconTint.opacity(0.35)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(width: 4, height: 15)
+                .shadow(color: iconTint.opacity(0.45), radius: 4, y: 0)
+        }
     }
 
-    private var headerSubtitle: some View {
-        CapsText(subtitle, tint: Color.secondary, size: 9.5)
+    /// Title and subtitle are one predictable stacked block. It truncates
+    /// before any control does, and is spoken as one header element.
+    private var headerTitle: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(DroppyUI.display(NotchMetrics.headerTitleSize, .semibold))
+                .foregroundStyle(Color.primary)
+                .tracking(-0.25)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .allowsTightening(true)
+                .minimumScaleFactor(0.9)
+            if !subtitle.isEmpty {
+                CapsText(subtitle, tint: Color.secondary, size: NotchMetrics.headerSubtitleSize)
+            } else {
+                // Keep the two-line block's height identical on pages without
+                // a subtitle, so the title does not move between tabs. Width 0
+                // is essential: a flexible clear view would eat the header's
+                // spare width and squeeze the status tag out of the row.
+                Color.clear.frame(width: 0, height: NotchMetrics.headerSubtitleLineHeight)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Title block, then the status tag, then the page's controls. Only the
+    /// title and tag give way when the header is crowded; controls keep their
+    /// width, so a button never clips at the page's edge.
+    private var header: some View {
+        HStack(spacing: NotchMetrics.headerSpacing) {
+            headerMark
+                .frame(width: NotchMetrics.headerMarkSlot, height: Self.headerHeight)
+
+            headerTitle
+                .layoutPriority(2)
+
+            Spacer(minLength: NotchMetrics.headerSpacing)
+
+            if let headerTag {
+                CapsText(headerTag.text, tint: headerTag.tint, size: NotchMetrics.headerTagSize)
+                    .layoutPriority(1)
+                    .help(headerTag.text)
+            }
+
+            trailingHeader()
+                .layoutPriority(3)
+        }
+        .frame(height: Self.headerHeight)
+        .overlay(alignment: .bottom) {
+            NotchHairline(faded: true).padding(.horizontal, 2)
+        }
     }
 
     /// Sits straight on the island's black shape, as the shelf's pages do:
     /// sections are set apart by space and a hairline, not by cards.
-    var body: some View {        VStack(spacing: Self.spacing) {
-            HStack(spacing: 8) {
-                if let headerOrb {
-                    MoodOrb(mood: headerOrb, size: 13).padding(.leading, -4)
-                } else {
-                    // A small colour signature, so each page has its own accent
-                    // even where there is no live mood orb to show.
-                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                        .fill(LinearGradient(colors: [iconTint, iconTint.opacity(0.35)],
-                                             startPoint: .top, endPoint: .bottom))
-                        .frame(width: 4, height: 15)
-                        .shadow(color: iconTint.opacity(0.45), radius: 4, y: 0)
-                        .padding(.leading, 2)
-                }
-                // The stacked title and subtitle are taller than the fixed
-                // header at accessibility sizes; by then the subtitle moves
-                // beside the title (and, if even that is too wide, drops out
-                // with the title alone) instead of being struck through by the
-                // hairline at the header's bottom edge.
-                if Self.headerStacksSubtitle() {
-                    VStack(alignment: .leading, spacing: 1) {
-                        headerTitle
-                        if !subtitle.isEmpty { headerSubtitle }
-                    }
-                } else {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            headerTitle
-                            if !subtitle.isEmpty { headerSubtitle }
-                        }
-                        headerTitle
-                    }
-                }
-
-                Spacer(minLength: 0)
-
-                // The status chips keep their width; the subtitle beside the
-                // title is what gives way when the header is crowded.
-                trailingHeader().layoutPriority(1)
-                if let headerTag { CapsText(headerTag.text, tint: headerTag.tint, size: 10.5).fixedSize() }
-            }
-            .frame(height: Self.headerHeight)
-            .overlay(alignment: .bottom) {
-                LinearGradient(colors: [.clear, Color.primary.opacity(0.12), .clear],
-                               startPoint: .leading, endPoint: .trailing)
-                    .frame(height: 0.5)
-                    .padding(.horizontal, 2)
-            }
+    var body: some View {
+        VStack(spacing: Self.spacing) {
+            header
 
             VStack(spacing: 0) {
                 hero()
@@ -133,7 +138,7 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
                 .frame(maxWidth: .infinity)
                 .frame(height: Self.secondaryHeight)
                 .overlay(alignment: .top) {
-                    Rectangle().fill(Color.primary.opacity(0.1)).frame(height: 0.5).offset(y: -Self.spacing / 2)
+                    NotchHairline().offset(y: -Self.spacing / 2)
                 }
             }
         }
@@ -161,12 +166,11 @@ extension IslandPageTemplate where SecondaryContent == EmptyView {
 }
 
 /// Height of every templated page: header, hero card and secondary card with
-/// their padding and spacing. The island reserves exactly this much so the
-/// secondary card never runs under the tab bar.
+/// their spacing. The island reserves exactly this much so the secondary card
+/// never runs under the pager.
 enum IslandPageMetrics {
     static let totalHeight: CGFloat = {
         typealias T = IslandPageTemplate<EmptyView, EmptyView, EmptyView>
-        return T.headerHeight + T.spacing * 2
-            + T.heroHeight + T.secondaryHeight + T.cardPadding * 4
+        return T.headerHeight + T.spacing * 2 + T.heroHeight + T.secondaryHeight
     }()
 }

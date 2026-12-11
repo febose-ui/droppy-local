@@ -1,8 +1,17 @@
 import AppKit
 import SwiftUI
 
+/// The compact card under the notch for a new screenshot: one preview, one
+/// line of status, the actions and a close button. The parent gives it a fixed
+/// 480 × 86 slot and keeps `ScreenshotHUDView` itself to 48 pt of content, so
+/// nothing here may grow the card taller when a name is long or a translation
+/// is wider.
 public struct ScreenshotHUDView: View {
     @ObservedObject var monitor = ScreenshotMonitorService.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// `ScreenshotMonitorService.isHovered` is a plain property that reschedules
+    /// the auto-dismiss; the card mirrors it in state so the hold is visible.
+    @State private var holding = false
 
     public init() {}
 
@@ -12,90 +21,140 @@ public struct ScreenshotHUDView: View {
 
     public var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            // Thumbnail
-            ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(DroppyUI.Palette.hudSurface)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
-                    )
-
-                if let img = monitor.latestScreenshot?.image {
-                    Image(nsImage: img)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 70, height: 46)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                } else {
-                    Image(systemName: "photo")
-                        .font(DroppyUI.font(20))
-                        .foregroundStyle(.white.opacity(0.6))
-                }
-            }
-            .frame(width: 72, height: 48)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 4) {
-                // Text Info
-                HStack(spacing: 6) {
-                    Text(L10n.s("Screenshot"))
-                        .font(DroppyUI.emphasisFont(.bold))
-                        .foregroundStyle(.white)
-                        .fixedSize()
-
-                    Text(monitor.annotationNotice ?? monitor.latestScreenshot?.extractedText ?? monitor.latestScreenshot?.filename ?? "")
-                        .font(DroppyUI.captionFont())
-                        .foregroundStyle(monitor.annotationNotice == nil ? DroppyUI.whiteForeground(0.5) : DroppyUI.mint)
-                        .lineLimit(1)
-
-                    Spacer(minLength: 0)
-                }
-
-                // Action Buttons: Text, Annotate, Pin, New capture, Copy
-                ViewThatFits(in: .horizontal) {
-                    actionRow(.labelled)
-                    actionRow(.compact)
-                    actionRow(.iconOnly)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            // Close button
-            Button {
-                monitor.dismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(DroppyUI.captionFont(.bold))
-                    .foregroundStyle(DroppyUI.whiteForeground(0.68))
-                    .frame(width: 28, height: 28)
-                    .background(Color.white.opacity(0.08), in: Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(DroppyPressStyle())
-            .help(L10n.s("Close"))
-            .accessibilityLabel(L10n.s("Close screenshot preview"))
+            preview
+            info
+            closeButton
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(DroppyUI.Palette.hudDeepSurface.opacity(0.96))
+                .fill(DroppyUI.window.opacity(0.97))
                 .overlay(
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
                         .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
                 )
                 .shadow(color: .black.opacity(0.6), radius: 16, y: 6)
         )
-        .onHover { monitor.isHovered = $0 }
+        .onHover { inside in
+            monitor.isHovered = inside
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) { holding = inside }
+        }
+        .onDisappear {
+            // Leaving the screen while the pointer still rests on the card
+            // would otherwise leave the service thinking it is hovered, and
+            // every later auto-dismiss would reschedule itself forever.
+            monitor.isHovered = false
+            holding = false
+        }
     }
+
+    // MARK: Preview
+
+    private var preview: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color(hex: 0x1E1E22))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
+                )
+
+            if let img = monitor.latestScreenshot?.image {
+                Image(nsImage: img)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 70, height: 46)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            } else {
+                // A capture whose file could not be decoded is not the same as
+                // no capture at all: the warning glyph says so without words.
+                Image(systemName: monitor.latestScreenshot == nil ? "photo" : "exclamationmark.triangle")
+                    .font(.system(size: 20))
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+        }
+        .frame(width: 72, height: 48)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityHidden(true)
+    }
+
+    // MARK: Info
+
+    private var info: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Text(L10n.s("Screenshot"))
+                    .font(DroppyUI.font(13, .bold))
+                    .foregroundStyle(.white)
+                    .fixedSize()
+                    .layoutPriority(2)
+
+                // A long file name, or copied text, gives way to the title
+                // instead of pushing the actions or the close button aside.
+                Text(detail)
+                    .font(DroppyUI.font(9))
+                    .foregroundStyle(detailTint)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .layoutPriority(1)
+                    .help(monitor.latestScreenshot?.filename ?? L10n.s("Screenshot"))
+                    .accessibilityLabel(detailLabel)
+
+                Spacer(minLength: 0)
+
+                if holding {
+                    Image(systemName: "pause.fill")
+                        .font(.system(size: 7.5, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.5))
+                        .help(L10n.s("Paused"))
+                        .accessibilityLabel(L10n.s("Paused"))
+                        .transition(.opacity)
+                }
+            }
+
+            ViewThatFits(in: .horizontal) {
+                actionRow(.labelled)
+                actionRow(.compact)
+                actionRow(.iconOnly)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: holding)
+    }
+
+    private var detail: String {
+        if monitor.isExtractingText { return L10n.s("Reading…") }
+        return monitor.annotationNotice
+            ?? monitor.latestScreenshot?.extractedText
+            ?? monitor.latestScreenshot?.filename
+            ?? ""
+    }
+
+    private var detailTint: Color {
+        if monitor.annotationNotice != nil { return DroppyUI.mint }
+        if monitor.isExtractingText { return .white.opacity(0.62) }
+        return .white.opacity(0.5)
+    }
+
+    /// Recognised text can be a whole paragraph; the card reads a short
+    /// confirmation rather than the entire capture.
+    private var detailLabel: String {
+        let value = detail
+        return value.count > 120 ? String(value.prefix(119)) + "\u{2026}" : value
+    }
+
+    // MARK: Actions
 
     private enum ActionRowStyle {
         case labelled
         case compact
         case iconOnly
 
-        var spacing: CGFloat { self == .iconOnly ? 4 : 6 }
+        /// The icon-only row has to fit a 320 pt window, where the three
+        /// actions, the capture menu and Copy share 152 pt; 2 pt gaps leave
+        /// a little slack for a wider translation.
+        var spacing: CGFloat { self == .iconOnly ? 2 : 6 }
         var showsCopyTitle: Bool { self != .iconOnly }
     }
 
@@ -157,11 +216,12 @@ public struct ScreenshotHUDView: View {
                 .font(DroppyUI.bodyFont(.bold))
                 .foregroundStyle(DroppyUI.whiteForeground(0.85))
                 .frame(width: 28, height: 28)
-                .background(Color.white.opacity(0.1), in: Circle())
                 .contentShape(Circle())
         }
         .menuIndicator(.hidden)
         .menuStyle(.borderlessButton)
+        .frame(width: 28, height: 28)
+        .background(Color.white.opacity(0.1), in: Circle())
         .fixedSize()
         .help(L10n.s("New capture"))
         .accessibilityLabel(L10n.s("New capture"))
@@ -177,8 +237,9 @@ public struct ScreenshotHUDView: View {
                     .font(DroppyUI.bodyFont(.bold))
                     .foregroundStyle(.black)
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
+                    .frame(height: 28)
                     .background(Color.white, in: Capsule())
+                    .contentShape(Capsule())
             } else {
                 Image(systemName: "doc.on.doc")
                     .font(DroppyUI.bodyFont(.bold))
@@ -190,6 +251,22 @@ public struct ScreenshotHUDView: View {
         }
         .buttonStyle(DroppyPressStyle())
         .accessibilityLabel(L10n.s("Copy screenshot"))
+    }
+
+    private var closeButton: some View {
+        Button {
+            monitor.dismiss()
+        } label: {
+            Image(systemName: "xmark")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.white.opacity(0.68))
+                .frame(width: 28, height: 28)
+                .background(Color.white.opacity(0.08), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(DroppyPressStyle())
+        .help(L10n.s("Close"))
+        .accessibilityLabel(L10n.s("Close screenshot preview"))
     }
 
     private func iconActionButton(_ systemName: String, label: String, action: @escaping () -> Void) -> some View {
@@ -231,8 +308,9 @@ public struct ScreenshotHUDView: View {
                 .foregroundStyle(DroppyUI.whiteForeground(0.85))
                 .lineLimit(1)
                 .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+                .frame(height: 28)
                 .background(Color.white.opacity(0.1), in: Capsule())
+                .contentShape(Capsule())
         }
         .buttonStyle(DroppyPressStyle())
         .accessibilityLabel(accessibilityLabel)

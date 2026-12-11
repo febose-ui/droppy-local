@@ -5,10 +5,9 @@ import SwiftUI
 @MainActor
 final class NotchPanel: NSPanel {
     let display: NSScreen
-
-    var displayID: CGDirectDisplayID {
-        (display.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
-    }
+    let displayID: CGDirectDisplayID
+    let isBuiltinDisplay: Bool
+    let napGateKey: String
     let island = IslandState()
 
     let store: DroppyStore
@@ -100,6 +99,10 @@ final class NotchPanel: NSPanel {
         self.compactWingLaunchFloor = initialExtra / 2
         self.store = store
         self.display = screen
+        let resolvedDisplayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+        self.displayID = resolvedDisplayID
+        self.isBuiltinDisplay = CGDisplayIsBuiltin(resolvedDisplayID) != 0
+        self.napGateKey = "notch-\(resolvedDisplayID)"
         self.geometry = initialGeometry
         self.screenModel = IslandScreenModel(screen: screen)
         self.measuredHeight = Self.restingHeight(shelfEnabled: true, current: 480)

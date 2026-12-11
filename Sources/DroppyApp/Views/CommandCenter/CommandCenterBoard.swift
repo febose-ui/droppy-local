@@ -15,9 +15,23 @@ extension EnvironmentValues {
     }
 }
 
-struct CommandCenterContentHeightKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+/// The board's own keyboard-focus ring, applied inside a control's label so
+/// `isFocused` describes that control. The system focus effect is deliberately
+/// left enabled underneath: if a macOS build does not publish the environment
+/// value into a custom label, full-keyboard-access users still get a ring.
+struct CommandCenterFocusRing: ViewModifier {
+    var tint: Color
+    var radius: CGFloat = 8
+
+    @Environment(\.isFocused) private var isFocused
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(tint.opacity(isFocused ? 0.9 : 0), lineWidth: 1.5)
+                .allowsHitTesting(false)
+        }
+    }
 }
 
 /// The menu-bar tile board: a layout switcher, a page pager and the tiles for
@@ -69,15 +83,25 @@ struct CommandCenterBoard: View {
 
     var body: some View {
         tileArea
-            .onAppear { onBoardHeightChange?(boardHeight) }
+            .onAppear {
+                normalizeSelection()
+                onBoardHeightChange?(boardHeight)
+            }
             .onChange(of: boardHeight) { _, height in
                 onBoardHeightChange?(height)
             }
-            .onChange(of: model.configuration.pageOrder) { _, order in
-                if !order.contains(selectedPage), let first = order.first {
-                    selectedPage = first
-                }
+            .onChange(of: model.configuration.pageOrder) { _, _ in
+                normalizeSelection()
             }
+    }
+
+    /// A saved board can reorder pages, so the page this view starts on (or was
+    /// left on) may no longer exist. Land on the first saved page instead of
+    /// showing an empty board until the owner notices the pager.
+    private func normalizeSelection() {
+        guard !model.configuration.pageOrder.contains(selectedPage),
+              let first = model.configuration.pageOrder.first else { return }
+        selectedPage = first
     }
 
     private var layoutAnimation: Animation? {
@@ -101,6 +125,8 @@ struct CommandCenterBoard: View {
                 .font(DroppyUI.captionFont(.semibold))
                 .tracking(1.1)
                 .foregroundStyle(DroppyUI.textSecondary)
+                .lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 4)
             HStack(spacing: 2) {
                 ForEach(CommandCenterLayout.allCases) { layout in
@@ -111,17 +137,20 @@ struct CommandCenterBoard: View {
                         Image(systemName: layout.symbol)
                             .font(DroppyUI.bodyFont(.semibold))
                             .foregroundStyle(selected ? DroppyUI.text : DroppyUI.textSecondary)
-                            .frame(width: 26, height: 22)
+                            .frame(width: 30, height: 24)
                             .background(selected ? store.accentColor.opacity(0.22) : Color.clear,
                                         in: RoundedRectangle(cornerRadius: 7))
+                            .modifier(CommandCenterFocusRing(tint: store.accentColor, radius: 7))
+                            .modifier(HoverSheen(radius: 7, amount: 0.06))
                     }
                     .buttonStyle(DroppyPressStyle())
                     .help(layout.name)
                     .accessibilityLabel(layout.name)
                     .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityHint(L10n.s("How entries are arranged."))
                 }
             }
-            .padding(2)
+            .padding(1)
             .background(usesTranslucentChrome ? Color.white.opacity(0.055) : DroppyUI.cardSunken, in: RoundedRectangle(cornerRadius: 9))
 
             arrangeMenu
@@ -133,23 +162,32 @@ struct CommandCenterBoard: View {
         Menu {
             Section(L10n.s("Pages")) {
                 ForEach(model.configuration.pageOrder, id: \.self) { page in
+                    let index = model.configuration.pageOrder.firstIndex(of: page) ?? 0
                     Menu(page.name) {
                         Button(L10n.s("Move left")) { model.movePage(page, by: -1) }
+                            .disabled(index == 0)
                         Button(L10n.s("Move right")) { model.movePage(page, by: 1) }
+                            .disabled(index == model.configuration.pageOrder.count - 1)
                     }
                 }
             }
             Section(L10n.s("Tiles")) {
                 ForEach(CommandTileID.allCases) { tile in
+                    let placed = model.configuration.page(for: tile)
                     Menu(tile.name) {
                         ForEach(model.configuration.pageOrder, id: \.self) { page in
-                            if model.configuration.page(for: tile) == nil {
-                                Button(L10n.f("Add to %@", page.name)) { model.add(tile, to: page) }
-                            } else {
+                            if let placed {
+                                // Moving a tile to the page it already lives on
+                                // would be a silent no-op; keep it visible but
+                                // disabled, so the current home is the one
+                                // destination that cannot be chosen.
                                 Button(L10n.f("Move to %@", page.name)) { model.move(tile, to: page) }
+                                    .disabled(placed == page)
+                            } else {
+                                Button(L10n.f("Add to %@", page.name)) { model.add(tile, to: page) }
                             }
                         }
-                        if model.configuration.page(for: tile) != nil {
+                        if placed != nil {
                             Button(L10n.s("Remove"), role: .destructive) { model.remove(tile) }
                         }
                     }
@@ -166,14 +204,19 @@ struct CommandCenterBoard: View {
             }
         } label: {
             Image(systemName: "ellipsis.circle")
-                .font(DroppyUI.titleFont(.semibold))
+                .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(DroppyUI.textSecondary)
-                .frame(width: 26, height: 22)
-                .modifier(HoverRowStyle(radius: 7))
+                .frame(width: 30, height: 24)
+                .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .modifier(CommandCenterFocusRing(tint: store.accentColor, radius: 7))
+                .modifier(HoverSheen(radius: 7, amount: 0.06))
         }
         .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
         .help(L10n.s("Arrange pages and tiles"))
         .accessibilityLabel(L10n.s("Arrange command centre"))
+        .accessibilityValue(L10n.f("%lld pages", model.configuration.pageOrder.count))
+        .accessibilityHint(L10n.s("Arrange pages and tiles"))
     }
 
     // MARK: Pager
@@ -189,7 +232,9 @@ struct CommandCenterBoard: View {
                         Image(systemName: page.symbol)
                             .font(DroppyUI.captionFont(.semibold))
                         Text(page.name)
-                            .font(DroppyUI.bodyFont(selected ? .semibold : .regular))
+                            .font(DroppyUI.font(10, selected ? .semibold : .regular))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                     }
                     .foregroundStyle(selected ? DroppyUI.text : DroppyUI.textSecondary)
                     .frame(maxWidth: .infinity)
@@ -201,8 +246,11 @@ struct CommandCenterBoard: View {
                             .strokeBorder(selected ? store.accentColor.opacity(0.5) : DroppyUI.stroke,
                                           lineWidth: 1)
                     }
+                    .modifier(CommandCenterFocusRing(tint: store.accentColor))
+                    .modifier(HoverSheen(radius: 8, amount: 0.05))
                 }
                 .buttonStyle(DroppyPressStyle())
+                .help(page.name)
                 .accessibilityLabel(page.name)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
@@ -219,6 +267,8 @@ struct CommandCenterBoard: View {
         }
         .frame(height: boardHeight)
         .clipped()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L10n.s("Tiles"))
     }
 
     /// Tiles parked under the canopy are dissolved to near-invisibility but
@@ -313,6 +363,7 @@ struct CommandCenterBoard: View {
                 }
             }
         }
+        .scrollBounceBehavior(.basedOnSize)
         .modifier(CommandCenterScrollFadeMask(surface: chromeSurface))
         .onPreferenceChange(CommandCenterContentHeightKey.self) { height in
             guard height > 0, abs(height - measuredContentHeight) > 0.5 else { return }
@@ -330,12 +381,24 @@ struct CommandCenterBoard: View {
                 .foregroundStyle(DroppyUI.textSecondary)
             Menu(L10n.s("Add a tile")) {
                 ForEach(CommandTileID.allCases) { tile in
-                    Button(tile.name) { model.add(tile, to: selectedPage) }
+                    let placed = model.configuration.page(for: tile)
+                    if let placed {
+                        // Tiles parked on another page move here; `add` would be
+                        // a silent no-op because the board already holds them.
+                        if placed != selectedPage {
+                            Button(L10n.f("Move %@ here", tile.name)) { model.move(tile, to: selectedPage) }
+                        }
+                    } else {
+                        Button(tile.name) { model.add(tile, to: selectedPage) }
+                    }
                 }
             }
             .menuStyle(.borderlessButton)
-            .font(DroppyUI.bodyFont())
+            .menuIndicator(.hidden)
+            .font(DroppyUI.font(10))
             .foregroundStyle(store.accentColor)
+            .help(L10n.s("Add a tile"))
+            .accessibilityLabel(L10n.s("Add a tile"))
         }
         .frame(maxWidth: .infinity, minHeight: 120)
     }

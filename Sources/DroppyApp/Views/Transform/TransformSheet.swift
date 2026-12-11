@@ -22,23 +22,18 @@ struct TransformSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(spacing: 0) {
             header
-            Divider()
-            switch run.phase {
-            case .idle:
-                if let selection { detail(selection) } else { grid }
-            case .running:
-                running
-            case .done(let result):
-                resultView(result)
-            case .failed(let message):
-                failure(message)
-            }
-            Spacer(minLength: 0)
+            Rectangle()
+                .fill(DroppyUI.stroke)
+                .frame(height: 1)
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Rectangle()
+                .fill(DroppyUI.stroke)
+                .frame(height: 1)
             keepOriginals
         }
-        .padding(16)
         .frame(width: 480, height: 560)
         .background(DroppyUI.window)
         .onExitCommand {
@@ -52,109 +47,236 @@ struct TransformSheet: View {
         }
     }
 
+    // MARK: - Header
+
     private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(alignment: .center, spacing: 10) {
+            Image(systemName: "wand.and.stars")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(DroppyUI.mint)
+                .frame(width: 34, height: 34)
+                .background(DroppyUI.mint.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.s("Transform"))
                     .font(DroppyUI.display(16, .semibold))
                     .foregroundStyle(DroppyUI.text)
-                Text(urls.count == 1 ? urls[0].lastPathComponent : L10n.f("%lld files selected", urls.count))
-                    .font(DroppyUI.bodyFont())
+                Text(subtitle)
+                    .font(DroppyUI.font(10.5))
                     .foregroundStyle(DroppyUI.textSecondary)
                     .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(subtitle)
             }
-            Spacer()
+            Spacer(minLength: 8)
             if !run.phase.isIdle {
-                Button(L10n.s("Back")) { run.reset() }.buttonStyle(DroppyPressStyle())
+                Button(L10n.s("Back")) { run.reset() }
+                    .buttonStyle(DroppyPressStyle())
+                    .help(L10n.s("Back"))
             }
             Button(L10n.s("Close")) { onClose?() }
                 .buttonStyle(DroppyPressStyle())
-                .keyboardShortcut(.cancelAction)
+                .help(L10n.s("Close"))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+
+    private var subtitle: String {
+        if urls.count == 1 { return urls[0].lastPathComponent }
+        return L10n.f("%lld files selected", urls.count)
+    }
+
+    // MARK: - Idle content
+
+    @ViewBuilder
+    private var content: some View {
+        switch run.phase {
+        case .idle:
+            if let selection {
+                detail(selection)
+            } else {
+                grid
+            }
+        case .running:
+            running
+        case .done(let result):
+            resultView(result)
+        case .failed(let message):
+            failure(message)
         }
     }
 
     private var grid: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 16) {
                 ForEach(Self.sections, id: \.self) { section in
                     let kinds = TransformKind.allCases.filter { $0.section == section }
                     if !kinds.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(L10n.s(section).uppercased())
-                                .font(DroppyUI.captionFont(.semibold))
-                                .foregroundStyle(DroppyUI.textTertiary)
-                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 8) {
+                                Text(L10n.s(section).uppercased())
+                                    .font(DroppyUI.font(9.5, .semibold))
+                                    .foregroundStyle(DroppyUI.textTertiary)
+                                    .accessibilityAddTraits(.isHeader)
+                                Rectangle()
+                                    .fill(DroppyUI.stroke)
+                                    .frame(height: 1)
+                            }
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                                 ForEach(kinds) { tile($0) }
                             }
                         }
                     }
                 }
             }
+            .padding(16)
         }
     }
 
     private func tile(_ kind: TransformKind) -> some View {
-        let applicable = TransformRunner.isApplicable(kind, to: urls)
-        let reason = kind.unavailableReason ?? (applicable ? nil : L10n.s("Not available for these files"))
+        let reason = kind.unavailableReason
+            ?? (TransformRunner.isApplicable(kind, to: urls) ? nil : L10n.s("Not available for these files"))
         return Button {
             if reason == nil { selection = kind }
         } label: {
-            VStack(spacing: 5) {
+            HStack(alignment: .top, spacing: 8) {
                 Image(systemName: kind.symbol)
-                    .font(DroppyUI.font(17, .semibold))
-                    .foregroundStyle(DroppyUI.text)
-                Text(kind.title)
-                    .font(DroppyUI.bodyFont(.semibold))
-                    .foregroundStyle(DroppyUI.text)
-                    .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.8)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(reason == nil ? DroppyUI.text : DroppyUI.textTertiary)
+                    .frame(width: 22, height: 22)
+                    .background(
+                        (reason == nil ? DroppyUI.mint : Color.white).opacity(0.1),
+                        in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(kind.title)
+                        .font(DroppyUI.font(10.5, .semibold))
+                        .foregroundStyle(reason == nil ? DroppyUI.text : DroppyUI.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Text(reason ?? kind.detail)
+                        .font(DroppyUI.font(9.5))
+                        .foregroundStyle(reason == nil ? DroppyUI.textTertiary : DroppyUI.textSecondary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                if reason != nil {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 8.5, weight: .semibold))
+                        .foregroundStyle(DroppyUI.textTertiary)
+                        .padding(.top, 2)
+                }
             }
-            .frame(maxWidth: .infinity, minHeight: 58)
+            .padding(9)
+            .frame(maxWidth: .infinity, minHeight: 62, alignment: .topLeading)
             .notchSurface()
+            .opacity(reason == nil ? 1 : 0.72)
         }
         .buttonStyle(DroppyPressStyle())
         .disabled(reason != nil)
-        .opacity(reason == nil ? 1 : 0.38)
         .help(reason ?? kind.detail)
+        .accessibilityLabel(kind.title)
+        .accessibilityHint(reason ?? kind.detail)
     }
 
+    // MARK: - Detail
+
     private func detail(_ kind: TransformKind) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    Image(systemName: kind.symbol)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(DroppyUI.mint)
+                        .frame(width: 32, height: 32)
+                        .background(DroppyUI.mint.opacity(0.13), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(kind.title)
+                            .font(DroppyUI.display(14, .semibold))
+                            .foregroundStyle(DroppyUI.text)
+                        Text(kind.detail)
+                            .font(DroppyUI.font(10.5))
+                            .foregroundStyle(DroppyUI.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .notchSurface()
+
+                if hasOptions(for: kind) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(L10n.s("Details").uppercased())
+                            .font(DroppyUI.font(9.5, .semibold))
+                            .foregroundStyle(DroppyUI.textTertiary)
+                            .accessibilityAddTraits(.isHeader)
+                        controls(for: kind)
+                            .font(DroppyUI.font(11))
+                            .foregroundStyle(DroppyUI.text)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .notchSurface()
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Toggle(L10n.s("Choose a destination folder"), isOn: $usesCustomFolder)
+                        .font(DroppyUI.font(11))
+                        .toggleStyle(DroppySwitchStyle())
+                    if usesCustomFolder {
+                        HStack(spacing: 8) {
+                            Label(destination?.lastPathComponent ?? L10n.s("Same folder as the original"), systemImage: "folder")
+                                .font(DroppyUI.font(10.5))
+                                .foregroundStyle(DroppyUI.textSecondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .help(destination?.path ?? L10n.s("Same folder as the original"))
+                            Spacer(minLength: 4)
+                            Button(L10n.s("Choose…")) { chooseFolder() }
+                                .buttonStyle(DroppyPressStyle())
+                        }
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .notchSurface()
+            }
+            .padding(16)
+        }
+        .safeAreaInset(edge: .bottom) {
             HStack(spacing: 8) {
-                Image(systemName: kind.symbol).font(DroppyUI.font(18))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(kind.title).font(DroppyUI.display(14, .semibold))
-                    Text(kind.detail).font(DroppyUI.bodyFont()).foregroundStyle(DroppyUI.textSecondary)
+                Button(L10n.s("Back")) { selection = nil }
+                    .buttonStyle(DroppyPressStyle())
+                Spacer(minLength: 4)
+                Button(L10n.f("Run %@", kind.title)) {
+                    run.start(kind, folder: usesCustomFolder ? destination : nil)
                 }
+                .buttonStyle(DroppyButtonStyle(kind: .primary, compact: true))
+                .keyboardShortcut(.defaultAction)
+                .accessibilityHint(kind.detail)
             }
-            .foregroundStyle(DroppyUI.text)
-
-            controls(for: kind)
-                .font(DroppyUI.bodyFont())
-                .foregroundStyle(DroppyUI.text)
-
-            Toggle(L10n.s("Choose a destination folder"), isOn: $usesCustomFolder)
-                .font(DroppyUI.bodyFont())
-                .toggleStyle(DroppySwitchStyle(showsLabel: true, accessibilityLabel: L10n.s("Choose a destination folder")))
-            if usesCustomFolder {
-                HStack {
-                    Text(destination?.lastPathComponent ?? L10n.s("Same folder as the original"))
-                        .font(DroppyUI.bodyFont())
-                        .foregroundStyle(DroppyUI.textSecondary)
-                        .lineLimit(1)
-                    Spacer()
-                    Button(L10n.s("Choose…")) { chooseFolder() }.buttonStyle(DroppyPressStyle())
-                }
-            }
-
-            HStack {
-                Button(L10n.s("Back")) { selection = nil }.buttonStyle(DroppyPressStyle())
-                Spacer()
-                Button(L10n.f("Run %@", kind.title)) { run.start(kind, folder: usesCustomFolder ? destination : nil) }
-                    .buttonStyle(DroppyButtonStyle(kind: .primary, compact: true))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(DroppyUI.window.opacity(0.98))
+            .overlay(alignment: .top) {
+                Rectangle().fill(DroppyUI.stroke).frame(height: 1)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func hasOptions(for kind: TransformKind) -> Bool {
+        switch kind {
+        case .compressImage, .compressVideo, .resizeImage, .rotateImage,
+             .trimVideo, .makeGIF, .splitPDF:
+            return true
+        case .zip, .unzip, .tarArchive, .untar, .extract7zRAR,
+             .combinePDF, .compressPDF, .stripMetadata, .removeBackground:
+            return false
+        }
     }
 
     @ViewBuilder
@@ -200,85 +322,180 @@ struct TransformSheet: View {
         case .splitPDF:
             TextField(L10n.s("Pages, e.g. 1-3, 5"), text: $run.options.pageRanges)
                 .textFieldStyle(.roundedBorder)
+                .accessibilityLabel(L10n.s("Pages, e.g. 1-3, 5"))
         default:
             EmptyView()
         }
     }
 
+    // MARK: - Running
+
     private var running: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 14) {
+            Image(systemName: "wand.and.stars")
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(DroppyUI.mint)
+                .frame(width: 52, height: 52)
+                .background(DroppyUI.mint.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .accessibilityHidden(true)
+            Text(L10n.s("Working on your files…"))
+                .font(DroppyUI.display(14, .semibold))
+                .foregroundStyle(DroppyUI.text)
             if let fraction = run.progress?.fraction {
-                ProgressView(value: fraction)
-                    .progressViewStyle(.linear)
-                    .frame(width: 220)
+                VStack(spacing: 6) {
+                    ProgressView(value: fraction)
+                        .progressViewStyle(.linear)
+                        .frame(width: 240)
+                        .accessibilityLabel(L10n.s("Working on your files…"))
+                        .accessibilityValue("\(Int((fraction * 100).rounded()))%")
+                    Text("\(Int((fraction * 100).rounded()))%")
+                        .font(DroppyUI.number(10.5))
+                        .foregroundStyle(DroppyUI.textSecondary)
+                        .monospacedDigit()
+                }
             } else {
                 ProgressView()
                     .progressViewStyle(.circular)
                     .controlSize(.large)
+                    .accessibilityLabel(L10n.s("Working on your files…"))
             }
-            Text(L10n.s("Working on your files…"))
-                .font(DroppyUI.bodyFont())
-                .foregroundStyle(DroppyUI.textSecondary)
+            Text(urls.count == 1 ? urls[0].lastPathComponent : L10n.f("%lld files selected", urls.count))
+                .font(DroppyUI.font(10.5))
+                .foregroundStyle(DroppyUI.textTertiary)
+                .lineLimit(1)
+                .truncationMode(.middle)
         }
-        .frame(maxWidth: .infinity, minHeight: 260)
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+
+    // MARK: - Result
 
     private func resultView(_ result: TransformResult) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 7) {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(DroppyUI.mint)
-                Text(L10n.s("Done")).font(DroppyUI.display(15, .semibold))
-            }
-            .foregroundStyle(DroppyUI.text)
-            if let note = result.note {
-                Text(note).font(DroppyUI.bodyFont()).foregroundStyle(DroppyUI.textSecondary)
-            }
-            ForEach(result.outputs, id: \.self) { output in
-                Button {
-                    NSWorkspace.shared.activateFileViewerSelecting([output])
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "folder.fill")
-                        Text(output.lastPathComponent).lineLimit(1)
-                        Spacer()
-                        Image(systemName: "arrow.right")
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(DroppyUI.mint)
+                    .frame(width: 32, height: 32)
+                    .background(DroppyUI.mint.opacity(0.13), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.s("Done"))
+                        .font(DroppyUI.display(15, .semibold))
+                        .foregroundStyle(DroppyUI.text)
+                    if let note = result.note {
+                        Text(note)
+                            .font(DroppyUI.font(10.5))
+                            .foregroundStyle(DroppyUI.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text(L10n.s("Keep originals — every result gets a new name. Your input files are never changed."))
+                            .font(DroppyUI.font(10))
+                            .foregroundStyle(DroppyUI.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .font(DroppyUI.bodyFont())
-                    .foregroundStyle(DroppyUI.text)
-                    .padding(DroppyUI.Space.m)
-                    .notchSurface()
                 }
-                .buttonStyle(DroppyPressStyle())
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            .padding(12)
+            .notchSurface()
+
+            if result.outputs.isEmpty {
+                Text(L10n.s("No current result"))
+                    .font(DroppyUI.font(10.5))
+                    .foregroundStyle(DroppyUI.textSecondary)
+                    .padding(.top, 12)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(result.outputs, id: \.self) { output in
+                            Button {
+                                NSWorkspace.shared.activateFileViewerSelecting([output])
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "folder.fill")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(DroppyUI.mint)
+                                    Text(output.lastPathComponent)
+                                        .font(DroppyUI.font(11))
+                                        .foregroundStyle(DroppyUI.text)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                        .help(output.path)
+                                    Spacer(minLength: 6)
+                                    Text(L10n.s("Reveal in Finder"))
+                                        .font(DroppyUI.font(9.5))
+                                        .foregroundStyle(DroppyUI.textTertiary)
+                                    Image(systemName: "arrow.right")
+                                        .font(.system(size: 9, weight: .semibold))
+                                        .foregroundStyle(DroppyUI.textTertiary)
+                                }
+                                .padding(10)
+                                .notchSurface()
+                            }
+                            .buttonStyle(DroppyPressStyle())
+                            .accessibilityLabel(L10n.f("%@. %@", L10n.s("Reveal in Finder"), output.lastPathComponent))
+                        }
+                    }
+                }
+                .frame(maxHeight: 230)
+                .padding(.top, 12)
+            }
+
+            Spacer(minLength: 12)
+
             Button(L10n.s("Done")) { onClose?() }
                 .buttonStyle(DroppyButtonStyle(kind: .primary, compact: true))
-                .frame(maxWidth: .infinity)
+                .keyboardShortcut(.defaultAction)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
+    // MARK: - Failure
+
     private func failure(_ message: String) -> some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(DroppyUI.font(26))
                 .foregroundStyle(DroppyUI.amber)
+                .frame(width: 56, height: 56)
+                .background(DroppyUI.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                .accessibilityHidden(true)
             Text(message)
                 .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textSecondary)
                 .multilineTextAlignment(.center)
-            Button(L10n.s("Try again")) { run.reset() }.buttonStyle(DroppyPressStyle())
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 320)
+            HStack(spacing: 8) {
+                Button(L10n.s("Back")) { selection = nil }
+                    .buttonStyle(DroppyPressStyle())
+                Button(L10n.s("Try again")) { run.reset() }
+                    .buttonStyle(DroppyButtonStyle(kind: .primary, compact: true))
+            }
         }
-        .frame(maxWidth: .infinity, minHeight: 240)
+        .padding(20)
+        .frame(maxWidth: .infinity, minHeight: 260)
     }
 
+    // MARK: - Footer
+
     private var keepOriginals: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "lock.shield").foregroundStyle(DroppyUI.mint)
+        HStack(alignment: .top, spacing: 7) {
+            Image(systemName: "lock.shield")
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(DroppyUI.mint)
+                .accessibilityHidden(true)
             Text(L10n.s("Keep originals — every result gets a new name. Your input files are never changed."))
                 .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
     }
 
     private func chooseFolder() {
@@ -287,6 +504,7 @@ struct TransformSheet: View {
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
         panel.prompt = L10n.s("Choose")
+        panel.title = L10n.s("Choose a destination folder")
         if panel.runModal() == .OK { destination = panel.url }
     }
 }

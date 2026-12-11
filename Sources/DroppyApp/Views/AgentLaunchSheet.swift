@@ -31,7 +31,10 @@ struct AgentLaunchSheet: View {
     @FocusState private var typing: Bool
 
     private var choices: [AgentSession.Tool] { AgentTerminalLauncher.tools.filter { $0 != excluding } }
-    private var installed: [AgentSession.Tool] { choices.filter { AgentTerminalLauncher.cliPath(for: $0) != nil } }
+    /// Resolved once on appear so typing doesn't stat PATH on every keystroke.
+    /// Falls back to `choices` before appear (e.g. offscreen snapshot renders).
+    @State private var resolvedInstalled: [AgentSession.Tool]?
+    private var installed: [AgentSession.Tool] { resolvedInstalled ?? choices }
     /// Worked out when the folder changes, not on every redraw (it runs git).
     @State private var isRepo = false
     private var canStart: Bool {
@@ -40,9 +43,15 @@ struct AgentLaunchSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
-            HStack {
-                Text(title).font(DroppyUI.display(15)).foregroundStyle(DroppyUI.text)
-                Spacer()
+            HStack(spacing: DroppyUI.Space.s) {
+                Text(title)
+                    .font(DroppyUI.display(15))
+                    .foregroundStyle(DroppyUI.text)
+                    .lineLimit(1)
+                    .allowsTightening(true)
+                    .minimumScaleFactor(0.9)
+                    .help(title)
+                Spacer(minLength: DroppyUI.Space.s)
                 Button(action: onCancel) {
                     Image(systemName: "xmark")
                         .font(DroppyUI.captionFont(.bold))
@@ -56,74 +65,27 @@ struct AgentLaunchSheet: View {
                 .help(L10n.s("Close"))
             }
             if let context {
-                Text(context).font(DroppyUI.bodyFont()).foregroundStyle(DroppyUI.whiteForeground(0.55)).lineLimit(2)
+                Text(context)
+                    .font(DroppyUI.font(11.5))
+                    .foregroundStyle(DroppyUI.textSecondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .help(context)
             }
-            HStack(spacing: DroppyUI.Space.s) {
-                ForEach(choices, id: \.self) { candidate in
-                    let available = installed.contains(candidate)
-                    Button { tool = candidate } label: {
-                        HStack(spacing: 6) {
-                            AgentToolTile(tool: candidate.rawValue, size: 16)
-                            Text(candidate.rawValue)
-                                .font(DroppyUI.bodyFont(.semibold))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.85)
-                        }
-                        .foregroundStyle(DroppyUI.whiteForeground(available ? 0.95 : 0.35))
-                        .padding(.horizontal, 9)
-                        .frame(height: 30)
-                        .background(.white.opacity(tool == candidate ? 0.12 : 0.04), in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
-                                .strokeBorder(tool == candidate ? DroppyUI.amber.opacity(0.6) : .clear, lineWidth: 1)
-                        }
-                    }
-                    .buttonStyle(DroppyPressStyle())
-                    .disabled(!available)
-                    .help(available ? candidate.rawValue : L10n.f("%@ isn't installed", candidate.rawValue))
+            // The form scrolls inside the sheet's fixed height, so a long task
+            // never pushes Cancel and Start out of reach.
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
+                    toolChoices
+                    folderMenu
+                    taskField
+                    worktreeToggle
                 }
+                .padding(.bottom, DroppyUI.Space.l)
             }
-            folderMenu
-            TextField("", text: $task, prompt: Text(L10n.s("What should it do?")).foregroundStyle(DroppyUI.whitePlaceholder(0.35)), axis: .vertical)
-                .textFieldStyle(.plain)
-                .accessibilityLabel(L10n.s("What should it do?"))
-                .font(DroppyUI.emphasisFont())
-                .foregroundStyle(.white)
-                .lineLimit(2...7)
-                .focused($typing)
-                .padding(9)
-                .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
-                .onTapGesture { island?.makeKey(); typing = true }
-            Toggle(isOn: $ownWorktree) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(L10n.s("Run in its own worktree")).font(DroppyUI.emphasisFont(.medium)).foregroundStyle(DroppyUI.whiteForeground(isRepo ? 0.9 : 0.4))
-                    Text(isRepo ? L10n.s("A separate checkout on a new droppy/ branch, so agents don't edit the same files")
-                                : L10n.s("Only for a folder in a git repository"))
-                        .font(DroppyUI.bodyFont()).foregroundStyle(DroppyUI.whiteForeground(0.4))
-                }
-            }
-            .toggleStyle(.switch)
-            .controlSize(.mini)
-            .accessibilityLabel(L10n.s("Run in its own worktree"))
-            .disabled(!isRepo)
-            HStack {
-                Spacer()
-                Button(L10n.s("Cancel"), action: onCancel)
-                    .buttonStyle(DroppyPressStyle())
-                    .font(DroppyUI.emphasisFont(.medium))
-                    .foregroundStyle(DroppyUI.whiteForeground(0.6))
-                Button {
-                    guard canStart, let folder else { return }
-                    onStart(AgentLaunchRequest(tool: tool, folder: URL(fileURLWithPath: folder), task: task, ownWorktree: ownWorktree && isRepo))
-                } label: {
-                    Text(L10n.s("Start in Terminal")).font(DroppyUI.emphasisFont(.semibold)).foregroundStyle(AgentInk.onBright)
-                        .padding(.horizontal, DroppyUI.Space.l).frame(height: 28)
-                        .background(DroppyUI.amber.opacity(canStart ? 1 : 0.35), in: Capsule())
-                }
-                .buttonStyle(DroppyPressStyle())
-                .disabled(!canStart)
-                .keyboardShortcut(.defaultAction)
-            }
+            .bottomScrollFade(16)
+            .frame(maxHeight: .infinity)
+            footer
         }
         .agentSheetChrome()
         .onChange(of: typing) { _, focused in island?.isEditingText = focused }
@@ -132,9 +94,110 @@ struct AgentLaunchSheet: View {
             if !isRepo { ownWorktree = false }
         }
         .onAppear {
+            let found = choices.filter { AgentTerminalLauncher.cliPath(for: $0) != nil }
+            resolvedInstalled = found
             task = initialTask
             folder = initialFolder ?? recentFolders.first
-            if !installed.contains(tool), let first = installed.first { tool = first }
+            if !found.contains(tool), let first = found.first { tool = first }
+        }
+    }
+
+    /// One equal-width chip per tool; the installed one is fully lit.
+    private var toolChoices: some View {
+        HStack(spacing: DroppyUI.Space.s) {
+            ForEach(choices, id: \.self) { candidate in
+                let available = installed.contains(candidate)
+                let selected = tool == candidate
+                Button { tool = candidate } label: {
+                    HStack(spacing: 6) {
+                        AgentToolTile(tool: candidate.rawValue, size: 16)
+                        Text(candidate.rawValue)
+                            .font(DroppyUI.font(11.5, .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .allowsTightening(true)
+                    }
+                    .foregroundStyle(DroppyUI.text.opacity(available ? 0.95 : 0.35))
+                    .padding(.horizontal, 9)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 30)
+                    .background(selected ? DroppyUI.cardRaised : DroppyUI.card,
+                                in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous)
+                            .strokeBorder(selected ? DroppyUI.amber.opacity(0.6) : .clear, lineWidth: 1)
+                    }
+                    .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+                }
+                .buttonStyle(DroppyPressStyle())
+                .disabled(!available)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityValue(available ? Text(verbatim: "") : Text(L10n.s("Unavailable")))
+                .help(available ? candidate.rawValue : L10n.f("%@ isn't installed", candidate.rawValue))
+            }
+        }
+    }
+
+    private var taskField: some View {
+        TextField("", text: $task, prompt: Text(L10n.s("What should it do?")).foregroundStyle(.white.opacity(0.35)), axis: .vertical)
+            .textFieldStyle(.plain)
+            .font(DroppyUI.font(12.5))
+            .foregroundStyle(.white)
+            .lineLimit(2...7)
+            .focused($typing)
+            .padding(9)
+            .accessibilityLabel(L10n.s("What should it do?"))
+            .notchSurface(tint: typing ? DroppyUI.amber : nil, highlighted: typing, corner: DroppyUI.rSmall)
+            .onTapGesture { island?.makeKey(); typing = true }
+    }
+
+    private var worktreeToggle: some View {
+        Toggle(isOn: $ownWorktree) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(L10n.s("Run in its own worktree"))
+                    .font(DroppyUI.font(12, .medium))
+                    .foregroundStyle(DroppyUI.text.opacity(isRepo ? 0.9 : 0.4))
+                Text(isRepo ? L10n.s("A separate checkout on a new droppy/ branch, so agents don't edit the same files")
+                            : L10n.s("Only for a folder in a git repository"))
+                    .font(DroppyUI.font(10.5))
+                    .foregroundStyle(DroppyUI.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .toggleStyle(.switch)
+        .controlSize(.mini)
+        .disabled(!isRepo)
+    }
+
+    private var footer: some View {
+        HStack(spacing: DroppyUI.Space.s) {
+            Spacer(minLength: 0)
+            Button(L10n.s("Cancel"), action: onCancel)
+                .buttonStyle(DroppyPressStyle())
+                .font(DroppyUI.font(12, .medium))
+                .foregroundStyle(DroppyUI.textSecondary)
+                .padding(.horizontal, DroppyUI.Space.m)
+                .frame(height: 28)
+            Button {
+                guard canStart, let folder else { return }
+                onStart(AgentLaunchRequest(tool: tool, folder: URL(fileURLWithPath: folder), task: task, ownWorktree: ownWorktree && isRepo))
+            } label: {
+                Text(L10n.s("Start in Terminal"))
+                    .font(DroppyUI.font(12, .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.9)
+                    .foregroundStyle(canStart ? AgentInk.onBright : DroppyUI.textTertiary)
+                    .padding(.horizontal, 14)
+                    .frame(height: 28)
+                    .background(canStart ? DroppyUI.amber : DroppyUI.card, in: Capsule())
+                    .overlay {
+                        Capsule().strokeBorder(Color.white.opacity(canStart ? 0 : 0.09), lineWidth: 0.75)
+                    }
+                    .fixedSize()
+            }
+            .buttonStyle(DroppyPressStyle())
+            .disabled(!canStart)
+            .keyboardShortcut(.defaultAction)
         }
     }
 
@@ -147,19 +210,31 @@ struct AgentLaunchSheet: View {
             Button(L10n.s("Choose\u{2026}"), action: chooseFolder)
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: "folder").font(DroppyUI.bodyFont())
+                Image(systemName: "folder")
+                    .font(.system(size: 11))
+                    .accessibilityHidden(true)
                 Text(folder.map { $0.replacingOccurrences(of: AppRuntime.home.path, with: "~") } ?? L10n.s("Choose a project folder"))
-                    .font(DroppyUI.emphasisFont()).lineLimit(1).truncationMode(.head)
+                    .font(DroppyUI.font(12))
+                    .lineLimit(1)
+                    .truncationMode(.head)
+                    .help(folder ?? L10n.s("Choose a project folder"))
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.up.chevron.down").font(DroppyUI.captionFont())
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 9))
+                    .fixedSize()
+                    .accessibilityHidden(true)
             }
-            .foregroundStyle(DroppyUI.whiteForeground(folder == nil ? 0.5 : 0.9))
-            .padding(.horizontal, DroppyUI.Space.m)
+            .foregroundStyle(DroppyUI.text.opacity(folder == nil ? 0.5 : 0.9))
+            .padding(.horizontal, 10)
             .frame(height: 30)
             .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
+        .accessibilityLabel(L10n.s("Folder"))
+        .accessibilityValue(folder.map { $0.replacingOccurrences(of: AppRuntime.home.path, with: "~") } ?? L10n.s("Choose a project folder"))
+        .help(folder ?? L10n.s("Choose a project folder"))
     }
 
     private func chooseFolder() {

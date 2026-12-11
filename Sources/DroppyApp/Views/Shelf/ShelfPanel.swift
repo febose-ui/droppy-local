@@ -22,8 +22,10 @@ struct ShelfPanel: View {
     var island: IslandState?
     let accent: Color
     var navItems: [IslandNavItem] = []
-    /// Drawn ahead of the shelf's pages: Agents comes first in the pager.
+    /// Drawn ahead of the shelf's pages when `navSections` is empty.
     var leadingNavItems: [IslandNavItem] = []
+    /// Organised task bar groups separated by clean hairline dividers.
+    var navSections: [[IslandNavItem]] = []
     var activeNav: String?
     /// Set while a school page is showing; nil shows the shelf's own pages.
     var schoolPage: AnyView?
@@ -42,6 +44,7 @@ struct ShelfPanel: View {
     @State private var isDropTargeted = false
     @State private var swipeInsertion: Edge = .trailing
     @State private var swipeRemoval: Edge = .leading
+    @State private var usesSwipeTransition = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var pagerSelection
     @AppStorage(SettingsKey.shelfNavigation, store: .droppy) private var showNavigation = true
@@ -55,6 +58,7 @@ struct ShelfPanel: View {
         accent: Color,
         navItems: [IslandNavItem] = [],
         leadingNavItems: [IslandNavItem] = [],
+        navSections: [[IslandNavItem]] = [],
         activeNav: String? = nil,
         schoolPage: AnyView? = nil,
         showsShelfPages: Bool = true,
@@ -75,6 +79,7 @@ struct ShelfPanel: View {
         self.accent = accent
         self.navItems = navItems
         self.leadingNavItems = leadingNavItems
+        self.navSections = navSections
         self.activeNav = activeNav
         self.schoolPage = schoolPage
         self.showsShelfPages = showsShelfPages
@@ -140,11 +145,7 @@ struct ShelfPanel: View {
         .frame(height: windowHeight, alignment: .top)
         .onDrop(of: activeNav == NotchHUDView.Tab.notes.rawValue ? NoteCapture.dropTypes : [.fileURL],
                 isTargeted: $isDropTargeted, perform: acceptDrop)
-        .background {
-            GeometryReader { _ in
-                Color.clear.preference(key: NotchContentHeightKey.self, value: windowHeight)
-            }
-        }
+        .background(Color.clear.preference(key: NotchContentHeightKey.self, value: windowHeight))
         .onAppear {
             guard !opened else { return }
             withAnimation(IslandMotion.panelAnimation(baseResponse: SettingsKey.islandSpringResponse, opening: true, reduceMotion: reduceMotion)) {
@@ -186,34 +187,31 @@ struct ShelfPanel: View {
                 startPoint: .top,
                 endPoint: .bottom
             )
-            if effectiveGlass {
-                // The lip catches a little light, so the glass reads as a surface.
-                LinearGradient(
-                    stops: IslandFinish.easedStops(from: 0.45, to: 1, lip: 0).map {
-                        .init(color: .white.opacity(0.05 * (1 - $0.opacity)), location: $0.location)
-                    },
-                    startPoint: .top, endPoint: .bottom
-                )
-                .allowsHitTesting(false)
+            if finish.isGlass {
+                // Clean matte readability floor so glass stays legible over bright windows.
+                Color(hex: "#08090C").opacity(0.38)
+                    .allowsHitTesting(false)
             }
             ZStack {
-                if reduceMotion {
+                if reduceMotion || !usesSwipeTransition {
                     currentPage
                         .id(activeNav ?? activePage.rawValue)
-                        .transition(.opacity)
+                        .transition(.opacity.animation(.easeOut(duration: reduceMotion ? 0.01 : 0.12)))
                 } else {
                     currentPage
                         .id(activeNav ?? activePage.rawValue)
                         // Under Reduce Motion the page crossfades in place;
                         // a full-width slide is exactly the motion the setting exists for.
                         .transition(.asymmetric(
-                            insertion: reduceMotion ? .opacity : .move(edge: swipeInsertion).combined(with: .opacity),
-                            removal: reduceMotion ? .opacity : .move(edge: swipeRemoval).combined(with: .opacity)
-                        ).animation(.easeOut(duration: 0.2)))
+                            insertion: .move(edge: swipeInsertion).combined(with: .opacity),
+                            removal: .move(edge: swipeRemoval).combined(with: .opacity)
+                        ).animation(.easeOut(duration: 0.16)))
                 }
             }
             .frame(width: shapeSize.width, height: shapeSize.height)
             .opacity(opened ? 1 : 0)
+            .allowsHitTesting(opened)
+            .accessibilityHidden(!opened)
         }
         .frame(width: width, height: height)
         .clipShape(outline)
@@ -241,6 +239,7 @@ struct ShelfPanel: View {
                           let swipe = IslandSwipeOrder.target(from: tab, horizontalTranslation: value.translation.width) else { return }
                     swipeInsertion = IslandSwipeOrder.insertionEdge(swipe.direction)
                     swipeRemoval = IslandSwipeOrder.removalEdge(swipe.direction)
+                    usesSwipeTransition = true
                     onInteraction()
                     onOpenTab?(swipe.tab)
                 }
@@ -271,27 +270,49 @@ struct ShelfPanel: View {
     }
 
     private func go(to destination: ShelfPage) {
+        usesSwipeTransition = false
         onInteraction()
         onShowShelf()
         withAnimation(spring) { page = destination }
     }
 
-    @ViewBuilder
-    private var bottomControls: some View {
-        if showNavigation { pager }
+    /// The pager's own numbers: one row of equal buttons, one selection cap,
+    /// one hairline divider. Kept together so the bar stays one system.
+    private enum PagerStyle {
+        static let rowInset: CGFloat = 3
+        static let itemSpacing: CGFloat = 1
+        static let iconSize: CGFloat = 11.5
+        static let iconHeight: CGFloat = 14
+        static let captionSize: CGFloat = 8.5
+        static let minButtonWidth: CGFloat = 32
+        static let selectionCorner: CGFloat = 11
+        static let hoverCorner: CGFloat = 12
+        static let dividerHeight: CGFloat = 14
+        static let dividerInset: CGFloat = 2
+        static let shapeCorner: CGFloat = 15
     }
 
-    /// The island's only navigation: Agents, the shelf's pages, then the school pages.
+    @ViewBuilder
+    private var bottomControls: some View {
+        if showNavigation {
+            pager
+                .allowsHitTesting(opened)
+                .accessibilityHidden(!opened)
+        }
+    }
+
+    /// The island's only navigation: the task-bar groups, separated by
+    /// hairline dividers, sharing the bar's width when they all fit.
     private var pager: some View {
         // When every page fits, the buttons share the bar's width evenly, so
         // it never leaves a gap on one side; otherwise the row scrolls.
         ViewThatFits(in: .horizontal) {
             pagerRow(spread: true)
-                .padding(.horizontal, 3)
+                .padding(.horizontal, PagerStyle.rowInset)
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     pagerRow(spread: false)
-                        .padding(.horizontal, 3)
+                        .padding(.horizontal, PagerStyle.rowInset)
                 }
                 .onChange(of: activeNav) { _, id in
                     if let id { withAnimation { proxy.scrollTo(id, anchor: .center) } }
@@ -301,97 +322,99 @@ struct ShelfPanel: View {
         }
         .frame(maxWidth: ShelfMetrics.schoolWidth)
         .frame(height: ShelfMetrics.pagerHeight)
-        .background(Color.black.opacity(effectiveGlass ? 0.18 : 0.32), in: pagerShape)
+        .background(Color(hex: "#0A0B0E").opacity(finish.isGlass ? 0.72 : 0.86), in: pagerShape)
         .background {
-            if effectiveGlass {
-                GlassBackdrop(cornerRadius: 15).clipShape(pagerShape)
-            } else if reduceTransparency || snapshotReduceTransparency {
-                pagerShape.fill(DroppyUI.panel)
+            if finish.isGlass {
+                GlassBackdrop(cornerRadius: PagerStyle.shapeCorner).clipShape(pagerShape)
             } else {
                 pagerShape.fill(.ultraThinMaterial)
             }
         }
-        .overlay { pagerShape.strokeBorder(effectiveGlass ? AnyShapeStyle(GlassRim.gradient) : AnyShapeStyle(Color.white.opacity(0.14)), lineWidth: 1) }
-        .overlay(alignment: .top) {
-            pagerShape.fill(LinearGradient(colors: [.white.opacity(0.1), .clear], startPoint: .top, endPoint: .bottom))
-                .frame(height: 1)
-                .clipShape(pagerShape)
-        }
+        // The selected cap sits closer to the bar's edge than the bar's corner
+        // is deep, so clip the row to the bar: a first or last selection can
+        // never poke past the rounded ends.
+        .clipShape(pagerShape)
+        .overlay { pagerShape.strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75) }
         .environment(\.colorScheme, .dark)
     }
 
     private func pagerRow(spread: Bool) -> some View {
-        HStack(spacing: 2) {
-            ForEach(leadingNavItems) { navButton($0, spread: spread) }
-            if !leadingNavItems.isEmpty, !pages.isEmpty || !navItems.isEmpty { pagerDivider }
-            ForEach(pages) { item in
-                pagerButton(
-                    id: item.rawValue, symbol: item.symbol, title: item.title, caption: item.caption,
-                    isActive: !isSchool && activePage == item,
-                    spread: spread
-                ) { go(to: item) }.id(item.rawValue)
+        HStack(spacing: PagerStyle.itemSpacing) {
+            if !navSections.isEmpty {
+                let nonEmpty = navSections.filter { !$0.isEmpty }
+                ForEach(Array(nonEmpty.enumerated()), id: \.offset) { index, section in
+                    if index > 0 { pagerDivider }
+                    ForEach(section) { navButton($0, spread: spread) }
+                }
+            } else {
+                ForEach(leadingNavItems) { navButton($0, spread: spread) }
+                if !leadingNavItems.isEmpty, !pages.isEmpty || !navItems.isEmpty { pagerDivider }
+                ForEach(pages) { item in
+                    pagerButton(
+                        id: item.rawValue, symbol: item.symbol, title: item.title, caption: item.caption,
+                        isActive: !isSchool && activePage == item,
+                        spread: spread
+                    ) { go(to: item) }.id(item.rawValue)
+                }
+                if !pages.isEmpty, !navItems.isEmpty { pagerDivider }
+                ForEach(navItems) { navButton($0, spread: spread) }
             }
-            if !pages.isEmpty, !navItems.isEmpty { pagerDivider }
-            ForEach(navItems) { navButton($0, spread: spread) }
         }
     }
 
     private var pagerDivider: some View {
-        Rectangle().fill(.white.opacity(DroppyUI.increasedContrast ? 0.5 : 0.16)).frame(width: 1, height: 14).padding(.horizontal, 3)
+        Rectangle()
+            .fill(.white.opacity(0.12))
+            .frame(width: 1, height: PagerStyle.dividerHeight)
+            .padding(.horizontal, PagerStyle.dividerInset)
+            .accessibilityHidden(true)
     }
 
     private func navButton(_ item: IslandNavItem, spread: Bool = false) -> some View {
         pagerButton(id: item.id, symbol: item.symbol, title: item.title, caption: item.caption, isActive: activeNav == item.id, badge: item.badge, tint: item.tint, spread: spread) {
+            usesSwipeTransition = false
             onInteraction()
             item.action()
         }.id(item.id)
     }
 
     private var pagerShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: 15, style: .continuous)
+        RoundedRectangle(cornerRadius: PagerStyle.shapeCorner, style: .continuous)
     }
 
     private func pagerButton(id: String, symbol: String, title: String, caption: String, isActive: Bool, badge: Bool = false, tint: Color = DroppyUI.accent, spread: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 2) {
                 Image(systemName: symbol)
-                    .font(DroppyUI.emphasisFont(.semibold))
-                    .frame(height: 14)
+                    .font(.system(size: PagerStyle.iconSize, weight: .semibold))
+                    .frame(height: PagerStyle.iconHeight)
                     .overlay(alignment: .topTrailing) {
-                        if badge {
-                            Circle().fill(DroppyUI.amber).frame(width: 5, height: 5).offset(x: 4, y: -1)
-                        }
+                        PagerBadgeDot(id: id, staticBadge: badge)
                     }
-                    .foregroundStyle(isActive ? tint : .white.opacity(DroppyUI.increasedContrast ? 0.9 : 0.62))
-                // Captions drop out at large Dynamic Type sizes: eight
-                // scaled captions cannot fit the fixed-width pager, the
-                // icons carry the meaning and the accessibility label keeps
-                // the caption regardless. The window cannot grow, so this is
-                // the adaptation the layout allows.
-                if DroppyUI.typeScale(for: dynamicTypeSize) < 1.2 {
-                    Text(caption)
-                        .font(DroppyUI.captionFont(.medium))
-                        .lineLimit(1)
-                        .fixedSize()
-                        .foregroundStyle(isActive ? .white : .white.opacity(DroppyUI.increasedContrast ? 0.9 : 0.6))
-                }
+                    .foregroundStyle(isActive ? tint : .white.opacity(0.62))
+                Text(caption)
+                    .font(.system(size: PagerStyle.captionSize, weight: isActive ? .semibold : .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
+                    .truncationMode(.tail)
+                    .allowsTightening(true)
+                    .foregroundStyle(isActive ? .white : .white.opacity(0.62))
             }
-            .padding(.horizontal, DroppyUI.Space.xs)
-            .frame(minWidth: 34, maxWidth: spread ? .infinity : nil)
+            .padding(.horizontal, 2)
+            .frame(minWidth: PagerStyle.minButtonWidth, maxWidth: spread ? .infinity : nil)
             .frame(height: ShelfMetrics.pagerHeight - 6)
             .background {
                 if isActive {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(LinearGradient(colors: [tint.opacity(0.32), tint.opacity(0.12)],
-                                             startPoint: .top, endPoint: .bottom))
+                    RoundedRectangle(cornerRadius: PagerStyle.selectionCorner, style: .continuous)
+                        .fill(Color.white.opacity(0.13))
                         .overlay {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .strokeBorder(tint.opacity(DroppyUI.increasedContrast ? 0.75 : 0.3), lineWidth: DroppyUI.increasedContrast ? 1.4 : 0.8)
+                            RoundedRectangle(cornerRadius: PagerStyle.selectionCorner, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75)
                         }
-                        .shadow(color: tint.opacity(0.25), radius: 6, y: 1)
                         .matchedGeometryEffect(id: "pagerSelection", in: pagerSelection)
                 }
             }
+            .modifier(HoverSheen(radius: PagerStyle.hoverCorner, amount: isActive ? 0 : 0.05))
             .contentShape(Rectangle())
         }
         .buttonStyle(DroppyPressStyle())
@@ -416,6 +439,56 @@ struct ShelfPanel: View {
         onInteraction()
         onClipboard()
         return true
+    }
+}
+
+/// Isolated dock badge observers so background AgentMonitor / AgentHub / CLIProxyStore
+/// updates only redraw a 5pt dot instead of the entire NotchHUDView hierarchy.
+private struct PagerBadgeDot: View {
+    let id: String
+    let staticBadge: Bool
+
+    var body: some View {
+        switch id {
+        case NotchHUDView.Tab.agents.rawValue:
+            AgentsPagerBadgeDot()
+        case NotchHUDView.Tab.usage.rawValue:
+            UsagePagerBadgeDot()
+        default:
+            if staticBadge { PagerBadgeMark() }
+        }
+    }
+}
+
+/// One amber dot, in one size and position, beside a pager icon.
+private struct PagerBadgeMark: View {
+    var body: some View {
+        Circle()
+            .fill(DroppyUI.amber)
+            .frame(width: 5, height: 5)
+            .offset(x: 4, y: -1)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct AgentsPagerBadgeDot: View {
+    @ObservedObject private var hub = AgentHub.shared
+    @ObservedObject private var monitor = AgentMonitor.shared
+
+    var body: some View {
+        if !hub.pending.isEmpty || monitor.sessions.contains(where: { $0.waitingFor != nil }) {
+            PagerBadgeMark()
+        }
+    }
+}
+
+private struct UsagePagerBadgeDot: View {
+    @ObservedObject private var cliProxy = CLIProxyStore.shared
+
+    var body: some View {
+        if cliProxy.snapshot?.hasLowQuota ?? false {
+            PagerBadgeMark()
+        }
     }
 }
 

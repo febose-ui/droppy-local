@@ -227,6 +227,7 @@ enum SettingsKey {
     static let basketAutoHide = "settings.basket.autoHide"
     static let basketMulti = "settings.basket.multi"
     static let shelfEnabled = "settings.shelf.enabled"
+    static let openingTab = "settings.island.openingTab"
     static let convertFormat = "settings.converter.format"
     static let convertQuality = "settings.converter.quality"
     static let smartExport = "settings.general.smartExport"

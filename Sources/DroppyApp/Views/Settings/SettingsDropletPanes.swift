@@ -5,14 +5,16 @@ import UniformTypeIdentifiers
 // MARK: - Droplet settings
 
 struct AudioControlPane: View {
-    @EnvironmentObject private var model: SettingsModel
-
     var body: some View {
         SPage {
             SHero(route: .audioControl, subtitle: L10n.s("System output and app volumes"), help: L10n.s("Switch where sound plays. Per-app sliders are not in this build."))
-            SSection(title: L10n.s("System output")) {
+            SSection(title: L10n.s("Audio output")) {
                 SCard {
+                    // The detail view owns the device rows and its own honest
+                    // "Coming later" note; the padding keeps it off the card's
+                    // rounded edge.
                     AudioControlDetail()
+                        .padding(12)
                 }
             }
         }
@@ -23,6 +25,7 @@ struct ConverterPane: View {
     @EnvironmentObject private var model: SettingsModel
     @AppStorage(SettingsKey.convertFormat, store: .droppy) private var format = FileConverter.ImageFormat.png.rawValue
     @State private var isTargeted = false
+    @State private var isConverting = false
     @ObservedObject private var recipeStore: DropRecipeStore
     @ObservedObject private var recipeSession: DropRecipeSession
 
@@ -64,27 +67,48 @@ struct ConverterPane: View {
                 }
             }
             SSection(title: L10n.s("Convert"), trailingSpace: 0) {
-                RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous)
-                    .strokeBorder(.white.opacity(isTargeted ? 0.6 : 0.22), style: StrokeStyle(lineWidth: 1.5, dash: [7, 5]))
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(.white.opacity(isTargeted && !isConverting ? 0.6 : 0.22),
+                                  style: StrokeStyle(lineWidth: 1.5, dash: [7, 5]))
                     .frame(height: 120)
                     .overlay {
-                        VStack(spacing: 6) {
-                            Image(systemName: "arrow.left.arrow.right").font(DroppyUI.font(20))
-                            Text(L10n.s("Drop files here")).font(DroppyUI.emphasisFont(.semibold))
-                            Text(L10n.s("The originals are left alone.")).font(DroppyUI.bodyFont()).foregroundStyle(SettingsMetrics.secondary)
+                        if isConverting {
+                            VStack(spacing: 6) {
+                                ProgressView()
+                                    .controlSize(.small)
+                                Text(L10n.s("Working on your files…"))
+                                    .font(.system(size: 13, weight: .semibold))
+                                Text(L10n.s("The originals are left alone."))
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(SettingsMetrics.secondary)
+                            }
+                        } else {
+                            VStack(spacing: 6) {
+                                Image(systemName: "arrow.left.arrow.right").font(.system(size: 20))
+                                Text(L10n.s("Drop files here")).font(.system(size: 13, weight: .semibold))
+                                Text(L10n.s("The originals are left alone.")).font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                            }
                         }
                     }
+                    .contentShape(Rectangle())
                     .onDrop(of: [.fileURL], isTargeted: $isTargeted) { providers in
                         providers.loadFileURLs(convert)
                     }
-                    .padding(.bottom, DroppyUI.Space.ml)
+                    .opacity(isConverting ? 0.75 : 1)
+                    .accessibilityElement(children: .combine)
+                    .padding(.bottom, 12)
                 SLooseButton(title: L10n.s("Choose files…"), action: choose)
+                    .disabled(isConverting)
+                    .opacity(isConverting ? 0.5 : 1)
             }
         }
     }
 
     private func convert(_ urls: [URL]) {
-        Task {
+        guard !isConverting, !urls.isEmpty else { return }
+        isConverting = true
+        Task { @MainActor in
+            defer { isConverting = false }
             let settings = FileConverter.Settings.current
             var finished = 0
             for url in urls where (try? await FileConverter.convert(url, settings: settings)) != nil { finished += 1 }
@@ -95,6 +119,7 @@ struct ConverterPane: View {
     }
 
     private func choose() {
+        guard !isConverting else { return }
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseFiles = true

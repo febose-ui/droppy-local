@@ -6,6 +6,8 @@ import Foundation
 enum DualLiveActivityLayout {
     static func split(_ activities: [LiveActivityCenter.Activity]) -> (left: LiveActivityCenter.Activity?, right: LiveActivityCenter.Activity?) {
         guard let first = activities.first else { return (nil, nil) }
-        return (first, activities.count > 1 ? activities[1] : nil)
+        // The queue already dedupes by id; skip a duplicate anyway so one card
+        // can never be seated on both sides of the notch.
+        return (first, activities.dropFirst().first { $0.id != first.id })
     }
 }

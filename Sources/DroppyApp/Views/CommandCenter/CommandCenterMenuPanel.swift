@@ -23,6 +23,10 @@ final class CommandCenterMenuPanel: LazyContentPanel {
     var onEscape: (() -> Void)?
     private weak var cachedCanopyShield: CommandCenterCanopyHitShieldView?
 
+    /// The popup is a borderless non-activating panel, so it has to stay able to
+    /// take key focus for Escape and the board's keyboard focus ring to work.
+    override var canBecomeKey: Bool { true }
+
     static func shouldHandleEscape(keyCode: Int, modifierFlags: NSEvent.ModifierFlags) -> Bool {
         keyCode == kVK_Escape && modifierFlags.intersection([.command, .option, .control]).isEmpty
     }
@@ -33,6 +37,17 @@ final class CommandCenterMenuPanel: LazyContentPanel {
         } else {
             super.keyDown(with: event)
         }
+    }
+
+    /// Escape can also arrive as the standard `cancelOperation` action (for
+    /// example from an AppKit control in the responder chain), so the same
+    /// dismissal is offered through that path.
+    override func cancelOperation(_ sender: Any?) {
+        guard let onEscape else {
+            super.cancelOperation(sender)
+            return
+        }
+        onEscape()
     }
 
     override func sendEvent(_ event: NSEvent) {

@@ -14,64 +14,60 @@ struct TextCaptureView: View {
         )
     }
 
+    private var headerStatus: DropletStatus? {
+        service.isWorking ? DropletStatus(L10n.s("Working"), tone: .active) : nil
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.s("Element Capture")).font(DroppyUI.display(15)).foregroundStyle(DroppyUI.text)
-                    Text(L10n.s("Text from an image, PDF or the screen"))
-                        .font(DroppyUI.bodyFont()).foregroundStyle(DroppyUI.textSecondary)
-                }
-                Spacer(minLength: 8)
-                Button { service.openFile() } label: {
-                    Image(systemName: "folder")
-                        .font(DroppyUI.bodyFont(.semibold))
-                        .frame(width: 26, height: 26)
-                        .background(DroppyUI.card, in: Circle())
-                }
-                .buttonStyle(DroppyPressStyle())
-                .accessibilityLabel(L10n.s("Choose an image or PDF"))
+        DropletHostView(
+            title: L10n.s("Element Capture"),
+            symbol: "viewfinder",
+            subtitle: L10n.s("Text from an image, PDF or the screen"),
+            status: headerStatus,
+            headerAction: DropletHeaderAction(
+                symbol: "folder",
+                label: L10n.s("Choose an image or PDF")
+            ) {
+                service.openFile()
             }
-
-            HStack(spacing: DroppyUI.Space.s) {
-                Button { service.explainScreenCapture() } label: {
-                    Label(L10n.s("Capture screen"), systemImage: "viewfinder")
-                        .font(DroppyUI.bodyFont(.semibold))
-                        .frame(maxWidth: .infinity)
+        ) {
+            VStack(alignment: .leading, spacing: 10) {
+                DropletActionBar {
+                    DropletActionButton(
+                        title: L10n.s("Capture screen"),
+                        symbol: "viewfinder",
+                        role: .primary
+                    ) {
+                        service.explainScreenCapture()
+                    }
+                    DropletActionButton(
+                        title: L10n.s("Copy text"),
+                        symbol: "doc.on.doc",
+                        isEnabled: !service.recognizedText.isEmpty
+                    ) {
+                        service.copyToClipboard()
+                    }
                 }
-                .buttonStyle(DroppyPressStyle())
-                .frame(height: 30)
-                .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
 
-                Button { service.copyToClipboard() } label: {
-                    Label(L10n.s("Copy text"), systemImage: "doc.on.doc")
-                        .font(DroppyUI.bodyFont(.semibold))
-                        .frame(maxWidth: .infinity)
+                dropZone
+
+                HStack(spacing: 8) {
+                    DropletStatusLine(
+                        text: service.status,
+                        tone: service.isWorking ? .active : .neutral
+                    )
+                    if service.isWorking {
+                        ProgressView()
+                            .controlSize(.small)
+                            .accessibilityLabel(Text(L10n.s("Working")))
+                    }
                 }
-                .buttonStyle(DroppyPressStyle())
-                .frame(height: 30)
-                .background(DroppyUI.card, in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
-                .disabled(service.recognizedText.isEmpty)
+
+                DropletFootnote(
+                    text: L10n.s("Recognition uses Apple's on-device Vision framework. Dropping a file needs no permission; capturing a region or window asks for Screen Recording permission only when you request it.")
+                )
             }
-            .foregroundStyle(DroppyUI.text)
-
-            dropZone
-
-            HStack {
-                Text(service.status)
-                    .font(DroppyUI.bodyFont())
-                    .foregroundStyle(service.isWorking ? DroppyUI.amber : DroppyUI.textTertiary)
-                Spacer()
-                if service.isWorking { ProgressView().controlSize(.small) }
-            }
-
-            Text(L10n.s("Recognition uses Apple's on-device Vision framework. Dropping a file needs no permission; capturing a region or window asks for Screen Recording permission only when you request it."))
-                .font(DroppyUI.bodyFont())
-                .foregroundStyle(DroppyUI.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(DroppyUI.Space.l)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .alert(L10n.s("Screen Recording"), isPresented: permissionBinding) {
             Button(L10n.s("Allow and capture")) { service.requestScreenAccessAndCapture() }
             Button(L10n.s("Not now"), role: .cancel) {}
@@ -82,16 +78,20 @@ struct TextCaptureView: View {
 
     private var dropZone: some View {
         ZStack {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(isTargeted ? DroppyUI.accent.opacity(0.07) : Color.white.opacity(0.03))
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(
+                    isTargeted ? DroppyUI.accent.opacity(0.75) : Color.white.opacity(0.16),
+                    style: StrokeStyle(lineWidth: 1, dash: [6, 4])
+                )
+
             if service.recognizedText.isEmpty {
-                VStack(spacing: 6) {
-                    Image(systemName: "text.viewfinder")
-                        .font(DroppyUI.font(22, .light))
-                        .foregroundStyle(DroppyUI.textTertiary)
-                    Text(L10n.s("Drop an image or PDF here"))
-                        .font(DroppyUI.bodyFont(.semibold))
-                        .foregroundStyle(DroppyUI.textSecondary)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                DropletMessage(
+                    symbol: "text.viewfinder",
+                    title: L10n.s("Drop an image or PDF here")
+                )
+                .padding(10)
             } else {
                 ScrollView {
                     Text(service.recognizedText)
@@ -104,10 +104,11 @@ struct TextCaptureView: View {
             }
         }
         .frame(height: 176)
-        .notchSurface(tint: isTargeted ? DroppyUI.accent : nil, highlighted: isTargeted)
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .onDrop(of: [.image, .pdf], isTargeted: $isTargeted) { providers in
             service.acceptDrop(providers: providers)
             return true
         }
+        .accessibilityElement(children: .contain)
     }
 }

@@ -76,6 +76,8 @@ struct ShareSheet: View {
         return items.map { $0.url as NSURL }
     }
 
+    private var canShare: Bool { !items.isEmpty && !isBusy }
+
     private var statusText: String? {
         if let status { return status }
         guard let progress else { return nil }
@@ -88,11 +90,36 @@ struct ShareSheet: View {
         }
     }
 
-    /// The sheet and its floating panel follow Dynamic Type: at the fixed
-    /// 360×430 the subtitle truncated and the file list showed barely one row.
-    /// Capped so the sheet never takes over the screen.
-    static func sheetWidth(scale: CGFloat = DroppyUI.typeScale) -> CGFloat {
-        360 * DroppyUI.windowScale(scale)
+    private enum StatusTone {
+        case progress, success, failure, info
+    }
+
+    private var statusTone: StatusTone {
+        if let progress {
+            switch progress {
+            case .validating, .zipping, .copying: return .progress
+            case .finished: return .success
+            case .failed: return .failure
+            }
+        }
+        return .info
+    }
+
+    private var statusTint: Color {
+        switch statusTone {
+        case .success: return DroppyUI.mint
+        case .failure: return DroppyUI.amber
+        case .progress, .info: return DroppyUI.textSecondary
+        }
+    }
+
+    private var statusIcon: String {
+        switch statusTone {
+        case .success: return "checkmark.circle.fill"
+        case .failure: return "exclamationmark.triangle.fill"
+        case .progress: return "clock"
+        case .info: return "info.circle.fill"
+        }
     }
 
     var body: some View {
@@ -102,6 +129,7 @@ struct ShareSheet: View {
             if items.isEmpty {
                 EmptyState(icon: "square.and.arrow.up", title: L10n.s("Nothing selected"),
                            subtitle: L10n.s("Drop a file on the notch to share it."))
+                    .frame(minHeight: 120)
             } else {
                 ScrollView {
                     VStack(spacing: 8) { ForEach(items, content: row) }
@@ -110,10 +138,7 @@ struct ShareSheet: View {
             }
             actions
             if let statusText {
-                Text(statusText)
-                    .font(DroppyUI.bodyFont())
-                    .foregroundStyle(DroppyUI.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                statusLine(statusText)
             }
         }
         .padding(18)
@@ -123,7 +148,7 @@ struct ShareSheet: View {
     }
 
     private var header: some View {
-        HStack {
+        HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.s("Share"))
                     .font(DroppyUI.display(DroppyUI.TextSize.title))
@@ -131,16 +156,21 @@ struct ShareSheet: View {
                 Text(L10n.s("One zip, copied, then send it your way."))
                     .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
+            Spacer(minLength: 10)
             Button { close() } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(DroppyUI.titleFont())
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(DroppyUI.textSecondary)
+                    .frame(width: 26, height: 26)
+                    .background(Color.white.opacity(0.08), in: Circle())
+                    .contentShape(Circle())
             }
             .buttonStyle(DroppyPressStyle())
-            .keyboardShortcut(.cancelAction)
+            .help(L10n.s("Close"))
             .accessibilityLabel(L10n.s("Close"))
+            .keyboardShortcut(.cancelAction)
         }
     }
 
@@ -150,6 +180,7 @@ struct ShareSheet: View {
                 .font(DroppyUI.font(16))
                 .foregroundStyle(DroppyUI.accent)
                 .frame(width: 22)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
                     .font(DroppyUI.emphasisFont(.medium))
@@ -160,13 +191,18 @@ struct ShareSheet: View {
                     .font(DroppyUI.captionFont())
                     .foregroundStyle(DroppyUI.textTertiary)
             }
-            Spacer()
+            Spacer(minLength: 8)
             Text(ShareSize.formatted(item.size))
                 .font(DroppyUI.number(11))
                 .foregroundStyle(DroppyUI.textSecondary)
+                .lineLimit(1)
+                .fixedSize()
         }
         .padding(10)
+        .frame(minHeight: 44)
         .notchSurface()
+        .help(item.url.path)
+        .accessibilityElement(children: .combine)
     }
 
     private var totalRow: some View {
@@ -179,26 +215,62 @@ struct ShareSheet: View {
                 .font(DroppyUI.number(12, .semibold))
                 .foregroundStyle(DroppyUI.text)
         }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func statusLine(_ text: String) -> some View {
+        HStack(alignment: .top, spacing: 7) {
+            if isBusy {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityHidden(true)
+            } else {
+                Image(systemName: statusIcon)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(statusTint)
+                    .frame(width: 14)
+                    .accessibilityHidden(true)
+            }
+            Text(text)
+                .font(DroppyUI.font(11))
+                .foregroundStyle(statusTone == .failure ? DroppyUI.amber : DroppyUI.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var actions: some View {
         VStack(spacing: 8) {
             Button { zipAndCopy() } label: {
                 HStack(spacing: 7) {
-                    Image(systemName: "doc.zipper")
+                    if isBusy {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        Image(systemName: "doc.zipper")
+                    }
                     Text(items.count > 1 ? L10n.f("Zip %lld items and copy", items.count) : L10n.s("Zip and copy"))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
-                .font(DroppyUI.emphasisFont(.semibold))
+                .font(DroppyUI.font(12, .semibold))
+                .foregroundStyle(DroppyUI.text)
                 .frame(maxWidth: .infinity)
-                .frame(height: 30)
+                .frame(height: 32)
+                .contentShape(Rectangle())
             }
             .buttonStyle(DroppyPressStyle())
-            .notchSurface(tint: DroppyUI.accent)
-            .disabled(items.isEmpty || isBusy)
+            .notchSurface(tint: DroppyUI.accent, highlighted: canShare)
+            .disabled(!canShare)
+            .opacity(items.isEmpty ? 0.45 : 1)
+            .keyboardShortcut(.defaultAction)
 
-            NativeShareButton(items: sharePayload, title: L10n.s("Share…"), isEnabled: !items.isEmpty && !isBusy)
-                .frame(height: 30)
+            NativeShareButton(items: sharePayload, title: L10n.s("Share…"), isEnabled: canShare)
+                .frame(height: 32)
                 .notchSurface()
+                .opacity(items.isEmpty ? 0.45 : 1)
 
             // The hosted half: a real hook, but unconfigured here. Tapping it
             // only reports the honest "Coming later" message — never a link.
@@ -208,7 +280,9 @@ struct ShareSheet: View {
                         Text(HostedShare.label)
                             .font(DroppyUI.emphasisFont(.medium))
                             .foregroundStyle(DroppyUI.text)
-                        Spacer()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.9)
+                        Spacer(minLength: 6)
                         Image(systemName: "clock.arrow.circlepath")
                             .font(DroppyUI.emphasisFont())
                             .foregroundStyle(DroppyUI.textTertiary)
@@ -220,9 +294,14 @@ struct ShareSheet: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10)
+                .contentShape(Rectangle())
             }
             .buttonStyle(DroppyPressStyle())
             .notchSurface()
+            .disabled(items.isEmpty || isBusy)
+            .opacity(items.isEmpty ? 0.5 : 1)
+            .accessibilityLabel(HostedShare.label)
+            .accessibilityHint(HostedShare.reason)
         }
     }
 
@@ -230,6 +309,7 @@ struct ShareSheet: View {
     private func zipAndCopy() {
         guard !isBusy, !items.isEmpty else { return }
         isBusy = true
+        status = nil
         Task {
             let result = await ShareLinks.zipAndCopy(urls: items.map(\.url)) { progress = $0 }
             switch result {
@@ -242,7 +322,9 @@ struct ShareSheet: View {
 
     @MainActor
     private func requestHosted() {
-        let candidate = lastArchive ?? items.first?.url ?? URL(fileURLWithPath: "/")
+        guard !items.isEmpty else { return }
+        let candidate = lastArchive ?? items[0].url
+        progress = nil
         Task {
             let result = await ShareLinks.requestHostedLink(archive: candidate, uploader: uploader)
             status = result.message

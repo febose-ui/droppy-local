@@ -8,6 +8,7 @@ struct SettingsRootView: View {
     let version: String
     let onReplayIntro: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var account = LocalAccount.shared
     @State private var storeScrolled = false
     @AppStorage(SettingsKey.shelfEnabled, store: .droppy) private var shelfEnabled = true
@@ -35,7 +36,13 @@ struct SettingsRootView: View {
                     if let toast = model.toast {
                         SToast(text: toast)
                             .padding(.bottom, 22)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                            // The toast floats over the pane; let clicks reach
+                            // the controls underneath it.
+                            .allowsHitTesting(false)
+                            // Reduce Motion keeps the fade, drops the slide.
+                            .transition(reduceMotion
+                                        ? .opacity
+                                        : .move(edge: .bottom).combined(with: .opacity))
                     }
                 }
                 .navigationTitle(title)
@@ -100,19 +107,43 @@ struct SettingsRootView: View {
                             Text(account.profile?.name ?? L10n.s("Droppy Local")).font(DroppyUI.emphasisFont(.semibold))
                             Text(account.profile == nil ? L10n.s("Create local account") : L10n.s("Local account")).font(DroppyUI.bodyFont()).foregroundStyle(SettingsMetrics.secondary)
                         }
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(account.profile?.name ?? L10n.s("Droppy Local"))
+                            .font(.system(size: 13, weight: .semibold))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .help(account.profile?.name ?? L10n.s("Droppy Local"))
+                        Text(account.profile == nil ? L10n.s("Create local account") : L10n.s("Local account"))
+                            .font(.system(size: 11))
+                            .foregroundStyle(SettingsMetrics.secondary)
+                            .lineLimit(1)
                     }
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(.plain)
-                .selectionDisabled()
+                .contentShape(Rectangle())
             }
 
-            ForEach(SettingsRoute.sidebarGroups.indices, id: \.self) { index in
+            if showsNoSearchMatches {
+                Text(L10n.f("No matches for “%@”",
+                            model.search.trimmingCharacters(in: .whitespacesAndNewlines)))
+                    .font(.system(size: 12))
+                    .foregroundStyle(SettingsMetrics.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 2)
+                    .selectionDisabled()
+            }
+
+            // Empty groups disappear while searching, so results never sit
+            // under blank section gaps.
+            ForEach(filteredSidebarGroups, id: \.index) { group in
                 Section {
-                    ForEach(SettingsRoute.sidebarGroups[index].filter(model.matches)) { row($0) }
+                    ForEach(group.routes) { row($0) }
                 }
             }
-            Section(L10n.s("Droplets")) {
-                ForEach(SettingsRoute.dropletRows.filter(model.matches)) { row($0) }
+            if !filteredDropletRows.isEmpty {
+                Section(L10n.s("Droplets")) {
+                    ForEach(filteredDropletRows) { row($0) }
+                }
             }
             if sidebarSearchHasNoResults {
                 Section {
@@ -129,16 +160,30 @@ struct SettingsRootView: View {
         .listStyle(.sidebar)
     }
 
-    private var sidebarSearchHasNoResults: Bool {
-        let query = model.search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return false }
-        let all = SettingsRoute.sidebarGroups.flatMap(\.self) + SettingsRoute.dropletRows + [.account]
-        return !all.contains(where: model.matches)
+    private var filteredSidebarGroups: [(index: Int, routes: [SettingsRoute])] {
+        SettingsRoute.sidebarGroups.enumerated().compactMap { index, routes in
+            let matches = routes.filter(model.matches)
+            return matches.isEmpty ? nil : (index: index, routes: matches)
+        }
+    }
+
+    private var filteredDropletRows: [SettingsRoute] {
+        SettingsRoute.dropletRows.filter(model.matches)
+    }
+
+    private var showsNoSearchMatches: Bool {
+        !model.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && filteredSidebarGroups.isEmpty
+            && filteredDropletRows.isEmpty
     }
 
     private func row(_ route: SettingsRoute) -> some View {
         Label {
-            Text(route.localizedTitle).font(DroppyUI.emphasisFont(.medium))
+            Text(route.localizedTitle)
+                .font(.system(size: 13, weight: .medium))
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .help(route.localizedTitle)
         } icon: {
             SettingsTile(route: route, size: 20)
         }
@@ -193,11 +238,15 @@ struct SettingsRootView: View {
 
     private var storeSearch: some View {
         HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").font(DroppyUI.emphasisFont()).foregroundStyle(SettingsMetrics.secondary)
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 12))
+                .foregroundStyle(SettingsMetrics.secondary)
+                .accessibilityHidden(true)
             TextField(L10n.s("Search droplets"), text: $model.storeQuery)
                             .accessibilityLabel(L10n.s("Search droplets"))
                 .textFieldStyle(.plain)
-                .font(DroppyUI.emphasisFont())
+                .font(.system(size: 13))
+                .accessibilityLabel(L10n.s("Search droplets"))
         }
         .padding(.horizontal, DroppyUI.Space.sm)
         .frame(width: 310)

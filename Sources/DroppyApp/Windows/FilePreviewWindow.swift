@@ -145,14 +145,18 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
                 window.collectionBehavior = Self.windowCollectionBehavior(isolated: AppRuntime.isIsolated)
                 window.minSize = NSSize(width: 420, height: 320)
                 window.isReleasedWhenClosed = false
+                // A preview is a temporary look at a file, never restored at
+                // launch, and it never joins another window as a tab.
+                window.isRestorable = false
+                window.tabbingMode = .disallowed
                 window.delegate = self
                 if AppRuntime.isIsolated {
-                    window.isRestorable = false
                     window.ignoresMouseEvents = true
                     window.setFrameOrigin(OffscreenReviewWindow.origin)
                 } else {
                     window.center()
                     installFullScreenAccessory(on: window)
+                    configureWindowChrome(window)
                 }
                 let preview = QLPreviewView(frame: frame, style: .normal)!
                 preview.autostarts = false
@@ -161,8 +165,9 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
                 self.window = window
                 self.preview = preview
             }
-            window?.title = file.lastPathComponent
-            window?.representedURL = file
+            if let window {
+                updateWindowTitle(for: file, in: window)
+            }
             preview?.previewItem = file as NSURL
             preview?.refreshPreviewItem()
             if AppRuntime.isIsolated {
@@ -180,6 +185,23 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
         window?.toggleFullScreen(sender)
     }
 
+    /// The title bar keeps the full file name and puts its folder beneath it,
+    /// so two files with the same name stay distinguishable without widening
+    /// the window. `representedURL` still carries the exact file identity.
+    private func updateWindowTitle(for file: URL, in window: NSWindow) {
+        window.title = file.lastPathComponent
+        window.representedURL = file
+        let folder = file.deletingLastPathComponent()
+        window.subtitle = folder.lastPathComponent.isEmpty ? folder.path : folder.lastPathComponent
+    }
+
+    /// Standard chrome carries the same keyboard hints as the preview's own
+    /// key handling: Esc closes, ⌃⌘F toggles full screen.
+    private func configureWindowChrome(_ window: NSWindow) {
+        window.standardWindowButton(.closeButton)?.toolTip = L10n.s("Close (Esc)")
+        window.standardWindowButton(.zoomButton)?.toolTip = L10n.s("Enter Full Screen")
+    }
+
     private func installFullScreenAccessory(on window: NSWindow) {
         let enterTitle = L10n.s("Enter Full Screen")
         let button = NSButton(
@@ -189,11 +211,18 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
         )
         button.bezelStyle = .accessoryBarAction
         button.isBordered = false
+        button.imageScaling = .scaleProportionallyDown
+        // The preview surface owns focus on open, but the titlebar button stays
+        // in the Tab loop for Full Keyboard Access and also has ⌃⌘F.
+        button.refusesFirstResponder = false
         button.toolTip = "\(enterTitle) (⌃⌘F)"
-        button.frame = NSRect(x: 0, y: 0, width: 28, height: 22)
+        button.setAccessibilityLabel(enterTitle)
+        // A 30 x 24 button inside a 36 x 24 titlebar slot: the glyph stays the
+        // same size, but the click target fills the titlebar height.
+        button.frame = NSRect(x: 0, y: 0, width: 30, height: 24)
         let accessory = NSTitlebarAccessoryViewController()
-        let container = NSView(frame: NSRect(x: 0, y: 0, width: 34, height: 24))
-        button.frame.origin = NSPoint(x: 2, y: 1)
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 36, height: 24))
+        button.frame.origin = NSPoint(x: 3, y: 0)
         container.addSubview(button)
         accessory.view = container
         accessory.layoutAttribute = .trailing
@@ -206,6 +235,9 @@ final class FilePreviewWindow: NSObject, NSWindowDelegate {
         let title = L10n.s(isFullScreen ? "Exit Full Screen" : "Enter Full Screen")
         fullScreenButton?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
         fullScreenButton?.toolTip = "\(title) (⌃⌘F)"
+        fullScreenButton?.setAccessibilityLabel(title)
+        // The green button is the other way into and out of full screen.
+        window?.standardWindowButton(.zoomButton)?.toolTip = title
     }
 
     /// Accessory apps cannot enter macOS Space full screen while `.accessory`,
