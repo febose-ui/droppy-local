@@ -99,14 +99,14 @@ struct IslandAgentsView: View {
                             AgentLaunchSheet(title: L10n.s("Hand to\u{2026}"), context: L10n.f("From %@ \u{00B7} %@", row.toolName, row.title),
                                              initialTask: handoffTask(for: row), initialFolder: repo(of: row),
                                              excluding: tool(of: row), recentFolders: recentFolders, island: island,
-                                             onCancel: { withAnimation(.snappy(duration: 0.2)) { handOffRowID = nil } },
+                                             onCancel: { withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { handOffRowID = nil } },
                                              onStart: { request in handOff(row, request) })
                                 .frame(maxHeight: .infinity, alignment: .top)
                                 .transition(sheetTransition)
                         }
                         if showsLaunch {
                             AgentLaunchSheet(title: L10n.s("New agent"), recentFolders: recentFolders, island: island,
-                                             onCancel: { withAnimation(.snappy(duration: 0.2)) { showsLaunch = false } },
+                                             onCancel: { withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { showsLaunch = false } },
                                              onStart: { request in launch(request) })
                                 .frame(maxHeight: .infinity, alignment: .top)
                                 .transition(sheetTransition)
@@ -129,7 +129,7 @@ struct IslandAgentsView: View {
     }
 
     private var newButton: some View {
-        Button { withAnimation(.snappy(duration: 0.2)) { showsLaunch = true } } label: {
+        Button { withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { showsLaunch = true } } label: {
             Label(L10n.s("New"), systemImage: "plus")
                 .font(DroppyUI.font(11, .semibold))
                 .foregroundStyle(DroppyUI.text.opacity(0.9))
@@ -266,7 +266,7 @@ struct IslandAgentsView: View {
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 if rows.isEmpty && hub.pending.isEmpty {
-                    AgentsEmptyState { withAnimation(.snappy(duration: 0.2)) { showsLaunch = true } }
+                    AgentsEmptyState { withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { showsLaunch = true } }
                         .frame(maxWidth: .infinity)
                         .frame(height: 280)
                         .transition(.opacity)
@@ -312,7 +312,7 @@ struct IslandAgentsView: View {
             antigravityID = session.nativeSessionID?.lowercased() ?? session.id
             showsAntigravity = true
         } else {
-            withAnimation(.snappy(duration: 0.2)) { detailRowID = row.id }
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { detailRowID = row.id }
         }
     }
 
@@ -377,7 +377,7 @@ struct IslandAgentsView: View {
             canJump: row.monitor != nil || pid(of: row) != nil,
             canStop: canStop(row),
             steerReceipt: row.hookID.flatMap { hub.receipts[$0] },
-            onClose: { withAnimation(.snappy(duration: 0.2)) { detailRowID = nil } },
+            onClose: { withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { detailRowID = nil } },
             onUndo: { checkpoint in if let id = row.hookID { hub.undo(to: checkpoint, agent: id) } },
             onOpenLink: { link in openLink(link, rows: rows) },
             onOpenTerminal: { openTerminal(row) },
@@ -443,14 +443,14 @@ struct IslandAgentsView: View {
         LiveActivityCenter.shared.announce(stopped ? L10n.f("Stopped %@", name) : L10n.f("Couldn't stop %@", name),
                                            symbol: stopped ? "stop.fill" : "exclamationmark.triangle.fill",
                                            tint: stopped ? "#FF6B6B" : "#FBBF24")
-        if stopped { withAnimation(.snappy(duration: 0.2)) { detailRowID = nil } }
+        if stopped { withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { detailRowID = nil } }
     }
 
     private func actions(for row: AgentRowModel) -> [AgentRowAction] {
         var actions = [AgentRowAction(symbol: "terminal", title: L10n.s("Open terminal")) { openTerminal(row) }]
         if [.done, .observing, .stuck, .errored].contains(row.state) {
             actions.append(AgentRowAction(symbol: "arrowshape.turn.up.right", title: L10n.s("Hand to\u{2026}")) {
-                withAnimation(.snappy(duration: 0.2)) { handOffRowID = row.id }
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { handOffRowID = row.id }
             })
         }
         if let session = row.monitor, row.state == .done || row.state == .observing, AgentTerminalLauncher.canResume(session) {
@@ -486,7 +486,7 @@ struct IslandAgentsView: View {
             if let hookID = row.hookID {
                 hub.noteHandoff(from: hookID, text: L10n.f("Handed to %@ \u{00B7} %@", request.tool.rawValue, AgentHandoffs.firstLine(request.task)))
             }
-            withAnimation(.snappy(duration: 0.2)) { handOffRowID = nil }
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { handOffRowID = nil }
             LiveActivityCenter.shared.announce(L10n.f("Handed to %@", request.tool.rawValue), symbol: "arrowshape.turn.up.right.fill", tint: "#FBBF24")
         case .failure(let error):
             report(error, tool: request.tool)
@@ -496,7 +496,7 @@ struct IslandAgentsView: View {
     /// The other end of a hand-off: its sheet.
     private func openLink(_ link: AgentSessionLink, rows: [AgentRowModel]) {
         guard let id = link.rowID, rows.contains(where: { $0.id == id }) else { return }
-        withAnimation(.snappy(duration: 0.2)) { detailRowID = id }
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { detailRowID = id }
     }
 
     private func resume(_ session: AgentSession) {
@@ -509,7 +509,7 @@ struct IslandAgentsView: View {
     private func launch(_ request: AgentLaunchRequest) {
         switch AgentTerminalLauncher.start(tool: request.tool, task: request.task, folder: request.folder, ownWorktree: request.ownWorktree) {
         case .success:
-            withAnimation(.snappy(duration: 0.2)) { showsLaunch = false }
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { showsLaunch = false }
             LiveActivityCenter.shared.announce(L10n.f("Started %@", request.tool.rawValue), symbol: "play.fill", tint: DroppyUI.restHex)
         case .failure(let error):
             report(error, tool: request.tool)
@@ -659,7 +659,7 @@ struct AgentOrb: View {
                 .scaleEffect(live && inhale ? 1.08 : 1)
         }
         .frame(width: size * 2, height: size * 2)
-        .animation(.easeInOut(duration: 0.25), value: state)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: state)
         .onAppear { if live { start() } }
         .onChange(of: live) { _, now in if now { start() } else { inhale = false } }
         .accessibilityLabel(state.label)
@@ -746,6 +746,7 @@ struct AgentRowIcon: View {
 struct AgentRowSummary: View {
     let row: AgentRowModel
     let now: Date
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let quiet = row.state == .done || row.state == .observing
@@ -785,7 +786,7 @@ struct AgentRowSummary: View {
                         .contentTransition(.opacity)
                         .help(status)
                 }
-                .animation(.easeInOut(duration: 0.25), value: status)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: status)
                 Text(last)
                     .font(DroppyUI.font(11))
                     .foregroundStyle(DroppyUI.textTertiary)
@@ -793,7 +794,7 @@ struct AgentRowSummary: View {
                     .truncationMode(.tail)
                     .allowsTightening(true)
                     .contentTransition(.opacity)
-                    .animation(.easeInOut(duration: 0.25), value: last)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: last)
                     .help(last)
             }
         }
@@ -811,6 +812,7 @@ struct AgentListRow: View {
     let now: Date
     var actions: [AgentRowAction] = []
     let open: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
 
     var body: some View {
@@ -838,7 +840,7 @@ struct AgentListRow: View {
         }
         .buttonStyle(DroppyPressStyle())
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.15), value: hovering)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: hovering)
         .contextMenu {
             Button(L10n.s("Open session"), action: open)
             if !actions.isEmpty { Divider() }

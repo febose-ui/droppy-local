@@ -242,7 +242,7 @@ struct IslandCompactPill: View {
                 }
                 .id(leftID)
                 .transition(.opacity)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: leftID)
+                .animation(ListMotion.animation(.easeOut(duration: 0.18), reduceMotion: reduceMotion), value: leftID)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { leftWidth = $0 }
                 .padding(.leading, Self.outerPad)
@@ -343,7 +343,7 @@ struct IslandCompactPill: View {
                                         }
                                     }
                                     .frame(maxWidth: 96, alignment: .trailing)
-                                    .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: schedule.shortText)
+                                    .animation(ListMotion.animation(.easeOut(duration: 0.3), reduceMotion: reduceMotion), value: schedule.shortText)
                                     .help(schedule.longText)
                                     .accessibilityElement(children: .ignore)
                                     .accessibilityLabel(schedule.longText)
@@ -366,7 +366,7 @@ struct IslandCompactPill: View {
                 }
                 .id(rightID)
                 .transition(.opacity)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: rightID)
+                .animation(ListMotion.animation(.easeOut(duration: 0.18), reduceMotion: reduceMotion), value: rightID)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rightWidth = $0 }
                 .padding(.trailing, Self.outerPad)
@@ -534,7 +534,7 @@ struct LessonProgressDot: View {
                     .stroke(color, style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
                     .frame(width: 10, height: 10)
                     .rotationEffect(.degrees(-90))
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.6), value: progress)
+                    .animation(ListMotion.animation(.easeOut(duration: 0.6), reduceMotion: reduceMotion), value: progress)
             }
             Circle()
                 .fill(color)

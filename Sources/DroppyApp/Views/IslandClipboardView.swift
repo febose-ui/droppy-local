@@ -179,7 +179,7 @@ struct IslandClipboardView: View {
             availability.cancelAll()
             sourceIcons.stopObserving()
         }
-        .animation(reduceMotion ? nil : .spring(response: SettingsKey.springResponse(forKey: "settings.clipboard.animationSpeed"), dampingFraction: 0.85), value: filtered.map(\.id))
+        .animation(ListMotion.animation(.spring(response: SettingsKey.springResponse(forKey: "settings.clipboard.animationSpeed"), dampingFraction: 0.85), reduceMotion: reduceMotion), value: filtered.map(\.id))
     }
 
     // MARK: Header
@@ -295,7 +295,7 @@ struct IslandClipboardView: View {
         .padding(.horizontal, 9)
         .padding(.vertical, 5.5)
         .notchSurface(tint: searchFocused ? Self.tint : nil, highlighted: searchFocused, corner: 9)
-        .animation(.easeOut(duration: 0.14), value: searchFocused)
+        .animation(ListMotion.animation(.easeOut(duration: 0.14), reduceMotion: reduceMotion), value: searchFocused)
     }
 
     private var filterPills: some View {
@@ -891,11 +891,11 @@ struct IslandClipboardView: View {
             LiveActivityCenter.shared.announce(L10n.s("A file is missing. Check its location in Finder."), symbol: "doc.badge.ellipsis", tint: "#FF9F0A")
             return
         }
-        withAnimation(.easeOut(duration: 0.12)) { copiedID = item.id }
+        withAnimation(ListMotion.animation(.easeOut(duration: 0.12), reduceMotion: reduceMotion)) { copiedID = item.id }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(1.2))
             guard copiedID == item.id else { return }
-            withAnimation(.easeOut(duration: 0.12)) { copiedID = nil }
+            withAnimation(ListMotion.animation(.easeOut(duration: 0.12), reduceMotion: reduceMotion)) { copiedID = nil }
         }
     }
 

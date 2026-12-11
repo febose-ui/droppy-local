@@ -534,7 +534,7 @@ struct IslandNotesView: View {
         .padding(.horizontal, 10)
         .frame(height: 36)
         .notchSurface(tint: editing == .draft ? Color(hex: 0xFBBF24) : nil, highlighted: editing == .draft, corner: 11)
-        .animation(.easeOut(duration: 0.15), value: editing == .draft)
+        .animation(ListMotion.animation(.easeOut(duration: 0.15), reduceMotion: reduceMotion), value: editing == .draft)
         .animation(ListMotion.animation(.snappy(duration: 0.18), reduceMotion: reduceMotion), value: trimmedDraft.isEmpty)
         .animation(ListMotion.animation(.snappy(duration: 0.18), reduceMotion: reduceMotion), value: draftMatch?.phrase)
     }
@@ -943,7 +943,7 @@ struct NoteRow: View {
             }
         }
         .onHover { hovering = $0 }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: hovering)
+        .animation(ListMotion.animation(.easeOut(duration: 0.15), reduceMotion: reduceMotion), value: hovering)
     }
 
     /// "Done 2h ago" on a finished note.

@@ -129,7 +129,7 @@ struct AgentSessionSheet: View {
                 .font(DroppyUI.bodyFont(.medium))
                 .lineLimit(1)
                 .allowsTightening(true)
-                .animation(.easeInOut(duration: 0.25), value: status)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: status)
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel(L10n.f("%@, %@, %@", row.toolName, row.headline, status))

@@ -522,7 +522,7 @@ struct IslandHomeworkView: View {
         .padding(.horizontal, 10)
         .notchSurface(tint: isOverdue ? DroppyUI.test : nil, highlighted: isOverdue, corner: 10)
         .modifier(HoverSheen(radius: 10, amount: 0.04))
-        .animation(reduceMotion ? nil : ListMotion.quick, value: hovered == item.id)
+        .animation(ListMotion.animation(ListMotion.quick, reduceMotion: reduceMotion), value: hovered == item.id)
         .contentShape(Rectangle())
         .onHover { hovered = $0 ? item.id : (hovered == item.id ? nil : hovered) }
         .contextMenu {

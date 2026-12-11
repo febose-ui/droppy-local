@@ -205,7 +205,7 @@ struct ShelfPanel: View {
                         .transition(.asymmetric(
                             insertion: .move(edge: swipeInsertion).combined(with: .opacity),
                             removal: .move(edge: swipeRemoval).combined(with: .opacity)
-                        ).animation(.easeOut(duration: 0.16)))
+                        ).animation(reduceMotion ? .easeOut(duration: 0.01) : .easeOut(duration: 0.16)))
                 }
             }
             .frame(width: shapeSize.width, height: shapeSize.height)
