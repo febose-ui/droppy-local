@@ -13,7 +13,14 @@ final class SettingsPaneCostTests: XCTestCase {
     private var windows: [NSWindow] = []
 
     override func tearDown() async throws {
-        windows.forEach { $0.orderOut(nil); $0.close() }
+        // `isReleasedWhenClosed = false` keeps these probe windows alive after
+        // close; tearing down their content view is what disconnects SwiftUI's
+        // service subscriptions (notably ClipboardService.shared observers).
+        windows.forEach { window in
+            window.orderOut(nil)
+            window.contentView = nil
+            window.close()
+        }
         windows.removeAll()
         TestDefaults.removeAll()
         try await super.tearDown()
