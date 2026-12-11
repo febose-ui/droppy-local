@@ -97,6 +97,7 @@ struct NotchHUDView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("settings.shelf.enabled", store: .droppy) private var shelfEnabled = true
     @ObservedObject private var screenshotMonitor = ScreenshotMonitorService.shared
+    @ObservedObject private var musicOutputPicker = MusicOutputPickerState.shared
     @State private var lastCalendarRefresh = Date.distantPast
     @State private var prewarmingExpanded = false
 
@@ -133,6 +134,22 @@ struct NotchHUDView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // The zero-size button is the window key-equivalent path (it works
+        // without a focused control); onExitCommand covers the responder chain.
+        // While the Music output picker is open it is the topmost cancel target,
+        // so one Escape must not collapse the island behind it.
+        .background {
+            if !musicOutputPicker.isOpen {
+                Button("") { onExpand(false) }
+                    .buttonStyle(.plain)
+                    .frame(width: 0, height: 0)
+                    .opacity(0.001)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityHidden(true)
+                    .focusable(false)
+            }
+        }
+        .onExitCommand { if !musicOutputPicker.isOpen { onExpand(false) } }
         .id(l10n.revision)
         .onPreferenceChange(NotchContentHeightKey.self) { height in
             guard height > 0, !prewarmingExpanded else { return }

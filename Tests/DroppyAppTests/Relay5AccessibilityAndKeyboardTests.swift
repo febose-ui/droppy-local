@@ -375,32 +375,33 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
         defer { env.restore() }
         defer { Self.releaseSharedHost() }
 
-        MusicOutputPickerState.shared.isOpen = true
+        MusicOutputPickerState.shared.isOpen = false
         defer { MusicOutputPickerState.shared.isOpen = false }
-        var pickerClosed = false
         var islandClosed = false
-        let view = ZStack {
-            OutputPickerContent(
-                devices: outputPickerFixtureDevices(), currentID: 101, loadFailed: false,
-                onClose: { pickerClosed = true }
-            )
-        }
-        .frame(width: 360, height: 280)
-        .background {
-            if !MusicOutputPickerState.shared.isOpen {
-                Button("") { islandClosed = true }
-                    .buttonStyle(.plain)
-                    .frame(width: 0, height: 0)
-                    .opacity(0.001)
-                    .keyboardShortcut(.cancelAction)
-                    .accessibilityHidden(true)
-                    .focusable(false)
-            }
-        }
+        let islandSize = NSSize(width: ShelfMetrics.schoolWidth, height: ShelfMetrics.schoolHeight(topInset: 32))
+        let islandView = NotchHUDView(store: env.store, island: env.island, screenModel: env.screenModel,
+                                      onExpand: { expanded in if !expanded { islandClosed = true } },
+                                      initialTab: .shelf, filesClipboard: env.clipboard)
 
-        _ = sendEscapeKey(to: view, size: NSSize(width: 360, height: 280))
+        MusicOutputPickerState.shared.isOpen = true
+        _ = sendEscapeKey(to: islandView, size: islandSize)
+        XCTAssertFalse(islandClosed,
+                       "while the picker is open the island removes its own Escape-to-collapse shortcut")
+
+        MusicOutputPickerState.shared.isOpen = false
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        _ = sendEscapeKey(to: islandView, size: islandSize)
+        XCTAssertTrue(islandClosed,
+                      "with no picker open Escape still reaches the island's ordinary collapse affordance")
+
+        MusicOutputPickerState.shared.isOpen = true
+        var pickerClosed = false
+        let picker = OutputPickerContent(
+            devices: outputPickerFixtureDevices(), currentID: 101, loadFailed: false,
+            onClose: { pickerClosed = true }
+        )
+        _ = sendEscapeKey(to: picker, size: NSSize(width: 360, height: 280))
         XCTAssertTrue(pickerClosed, "Escape reaches the picker's close control")
-        XCTAssertFalse(islandClosed, "the picker is the topmost cancel target; it consumes Escape instead of collapsing the island")
     }
 
     private func outputPickerFixtureDevices() -> [AudioOutput.Device] {

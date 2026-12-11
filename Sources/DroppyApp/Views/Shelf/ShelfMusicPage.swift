@@ -31,8 +31,9 @@ struct ShelfMusicPage: View {
     @State private var output: AudioOutput.Device?
     @State private var outputs: [AudioOutput.Device] = []
     /// The system output picker is an overlay inside the island, not a sheet
-    /// that would cover the menu bar.
-    @State private var showsOutputPicker = false
+    /// that would cover the menu bar. Its visibility is shared with the island
+    /// so Escape closes the picker before the island itself.
+    @ObservedObject var outputPicker = MusicOutputPickerState.shared
     /// Where the scrubber is being dragged to, so the bar and the times follow
     /// the pointer live; the seek itself happens on release.
     @State private var scrub: Double?
@@ -93,14 +94,15 @@ struct ShelfMusicPage: View {
             .padding(.horizontal, ShelfMetrics.schoolInset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
-            if showsOutputPicker {
+            if outputPicker.isOpen {
                 OutputPickerSheet(onClose: {
-                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { showsOutputPicker = false }
+                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { outputPicker.isOpen = false }
                 })
                 .transition(.opacity.combined(with: .scale(scale: 0.98)))
             }
         }
         .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.86), value: queue.isOpen)
+        .onDisappear { outputPicker.isOpen = false }
         .onChange(of: player.trackName) { _, _ in
             if queue.isOpen { player.refreshQueue() }
         }
@@ -344,7 +346,7 @@ struct ShelfMusicPage: View {
             }
             Divider()
             Button(L10n.s("Choose audio output")) {
-                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { showsOutputPicker = true }
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { outputPicker.isOpen = true }
             }
         } label: {
             Image(systemName: output?.symbol ?? "laptopcomputer")
