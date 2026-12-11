@@ -191,3 +191,19 @@ Additional integration decisions made after the first compile iterations:
 
 Do not delete a failing test file wholesale unless its subject no longer exists
 in either main's product direction or relay's orthogonal work.
+
+## Exact continuation state after commit `2411b047b`
+
+- Worktree clean at commit `2411b047b` (`merge: restore a compiling core after the main redesign`).
+- `swift build` passed with exit 0 in `/tmp/merge-build-next4.log`.
+- `swift test` was then run to compile tests in `/tmp/merge-test-build1.log`; it failed with 103 unique test errors. No test files have been edited or deleted yet.
+- Immediate plan before interruption:
+  1. Restore orthogonal UX/accessibility/performance pieces (`EmptyState` actions, `ClipboardHistoryRecoveryState` integrated into Files/Clips, `ScheduleLoadState`, `FloatingPlayerLayoutMetrics`, `IslandCalendarRefreshPolicy`, UsageReader cache expiry/forceRefresh counters) where they are real relay improvements.
+  2. Retire or rewrite only tests of superseded relay-only internals: clipboard row reuse, agent row animation keys, custom checkbox/switch representables, some Files review internals, DropRecipe probe-only relaunch entry points. Do not delete whole files blindly; preserve tests that still apply.
+  3. Re-run `swift test`, iterate compiler-driven, then full suite and `scripts/bundle.sh` before updating `/Users/ops/droppy`.
+- Important references:
+  - Relay `ClipboardHistoryRecoveryState`: `git show 87025f680:Sources/DroppyApp/Views/IslandClipboardView.swift` lines around 82.
+  - Relay `ScheduleLoadState`: `git show 87025f680:Sources/DroppyApp/Views/IslandTodayView.swift` lines around 55.
+  - Relay `FloatingPlayerLayoutMetrics`: `git show 87025f680:Sources/DroppyApp/Windows/FloatingPlayerPanel.swift` lines around 116.
+  - Relay `IslandCalendarRefreshPolicy`: `git show 87025f680:Sources/DroppyApp/Views/NotchHUDView.swift` lines around 432.
+  - Usage cache tests needing real reader support: `Tests/DroppyAppTests/UsageReportTests.swift` around lines 180 and 350.
