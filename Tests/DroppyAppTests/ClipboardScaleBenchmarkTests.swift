@@ -1,3 +1,5 @@
+import AppKit
+import SwiftUI
 import XCTest
 @testable import DroppyApp
 
@@ -173,6 +175,68 @@ final class ClipboardScaleBenchmarkTests: XCTestCase {
         let loadMs = HostScaleCalibration.measureMinMs { service.loadItems() }
         print("CLIP_PERSIST_5000 bytes=\(payload.count) encode_ms=\(encodeMs) set_ms=\(setMs) save_ms=\(saveMs) load_ms=\(loadMs) loaded=\(service.items.count)")
         XCTAssertEqual(service.items.count, 5_000, "one full rewrite round-trips every clip")
+    }
+
+    /// First committed frame of the real Clips page at the five-thousand-clip
+    /// stress shape. Filtering is measured elsewhere; this is the cost of
+    /// building the page around the result (cards, availability, animation
+    /// identities) before the owner can see anything.
+    func testClipsPageFirstFrameAtFiveThousandItems() throws {
+        let defaults = TestDefaults.make().defaults
+        defaults.set(true, forKey: SettingsKey.noEntryLimit)
+        let service = ClipboardService(startMonitoring: false, defaults: defaults,
+                                       pasteboard: TestDefaults.pasteboard())
+        service.items = (0..<5_000).map { index in
+            ClipboardItem(type: .all,
+                          text: "Meeting note \(index) alpha beta gamma \(index % 97)",
+                          detail: "source-\(index % 13)",
+                          date: Date().addingTimeInterval(Double(index)))
+        }
+        let island = IslandState()
+        island.isExpanded = true
+        let size = CGSize(width: ShelfMetrics.schoolWidth, height: ShelfMetrics.schoolHeight(topInset: 32))
+
+        func firstFrame<V: View>(_ root: V) -> Double {
+            let start = Date()
+            let hosting = NSHostingView(rootView: root)
+            hosting.frame = NSRect(origin: .zero, size: size)
+            let window = NSWindow(contentRect: NSRect(x: -30_000, y: -30_000, width: size.width, height: size.height),
+                                  styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.ignoresMouseEvents = true
+            window.contentView = hosting
+            window.orderFrontRegardless()
+            hosting.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+            let elapsed = Date().timeIntervalSince(start) * 1000
+            window.orderOut(nil)
+            window.contentView = nil
+            window.close()
+            return elapsed
+        }
+        // The process's first hosting pays framework warm-up, not page cost.
+        _ = firstFrame(Text("warm"))
+
+        let page = IslandClipboardView(clipboard: service, island: island)
+            .frame(width: size.width, height: size.height)
+            .environment(\.colorScheme, .dark)
+        let cold = firstFrame(page)
+        let warm = HostScaleCalibration.measureMinMs { _ = firstFrame(page) }
+
+        // The same page at the ordinary cap, so the five-thousand number has
+        // an honest baseline instead of only an absolute budget.
+        let ordinary = ClipboardService(startMonitoring: false, defaults: TestDefaults.make().defaults,
+                                        pasteboard: TestDefaults.pasteboard())
+        ordinary.items = Array(service.items.prefix(ClipboardService.maximumItems))
+        let ordinaryPage = IslandClipboardView(clipboard: ordinary, island: island)
+            .frame(width: size.width, height: size.height)
+            .environment(\.colorScheme, .dark)
+        let ordinaryWarm = HostScaleCalibration.measureMinMs { _ = firstFrame(ordinaryPage) }
+
+        print(String(format: "CLIP_PAGE_FIRST_FRAME_MS cold5000=%.1f warm5000_min=%.1f warm50_min=%.1f items=%d",
+                     cold, warm, ordinaryWarm, service.items.count))
+        XCTAssertLessThan(warm, HostScaleCalibration.budget(400),
+                          "one Clips page frame over 5,000 clips must stay inside interaction latency")
     }
 
     func testFilteredCacheInvalidatesForQueryPinAndOrderingChanges() throws {
