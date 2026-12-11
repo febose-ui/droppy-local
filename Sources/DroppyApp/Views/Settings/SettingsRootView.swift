@@ -10,10 +10,11 @@ struct SettingsRootView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var account = LocalAccount.shared
+    @ObservedObject private var clipboard = ClipboardService.shared
     @State private var storeScrolled = false
-    @AppStorage(SettingsKey.shelfEnabled, store: .droppy) private var shelfEnabled = true
-    @AppStorage(SettingsKey.basketEnabled, store: .droppy) private var basketEnabled = true
-    @AppStorage(SettingsKey.shortcutsFilter, store: .droppy) private var shortcutsFilter = "All"
+    @AppStorage("settings.shelf.enabled", store: .droppy) private var shelfEnabled = true
+    @AppStorage("settings.basket.enabled", store: .droppy) private var basketEnabled = true
+    @AppStorage("settings.shortcuts.filter", store: .droppy) private var shortcutsFilter = "All"
 
     private var sidebarSelection: Binding<SettingsRoute?> {
         Binding(
@@ -22,8 +23,6 @@ struct SettingsRootView: View {
         )
     }
 
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.snapshotIncreaseContrast) private var snapshotIncreaseContrast
     var body: some View {
         NavigationSplitView {
             sidebar
@@ -72,11 +71,6 @@ struct SettingsRootView: View {
         .searchable(text: $model.search, placement: .sidebar, prompt: L10n.s("Search settings"))
         .sheet(item: $model.shortcutSheet) { ShortcutsSheet(group: $0) }
         .environmentObject(model)
-        .onAppear {
-            DroppyUI.updateTypeScale(dynamicTypeSize)
-            DroppyUI.updateIncreasedContrast(snapshotOverride: snapshotIncreaseContrast)
-        }
-        .onChange(of: dynamicTypeSize) { _, size in DroppyUI.updateTypeScale(size) }
         .preferredColorScheme(.dark)
         .id(l10n.revision)
     }
@@ -92,20 +86,15 @@ struct SettingsRootView: View {
     private var sidebar: some View {
         List(selection: sidebarSelection) {
             // The identity is local to this clone.
-            if model.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.matches(.account) {
-                Button { model.go(.account) } label: {
-                    HStack(spacing: 10) {
-                        Circle()
-                            .fill(Color.white.opacity(0.28))
-                            .frame(width: 44, height: 44)
-                            .overlay {
-                                Image(systemName: "drop.fill")
-                                    .font(DroppyUI.font(22))
-                                    .foregroundStyle(DroppyUI.whiteForeground(0.85))
-                            }
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(account.profile?.name ?? L10n.s("Droppy Local")).font(DroppyUI.emphasisFont(.semibold))
-                            Text(account.profile == nil ? L10n.s("Create local account") : L10n.s("Local account")).font(DroppyUI.bodyFont()).foregroundStyle(SettingsMetrics.secondary)
+            Button { model.go(.account) } label: {
+                HStack(spacing: 10) {
+                    Circle()
+                        .fill(Color.white.opacity(0.28))
+                        .frame(width: 44, height: 44)
+                        .overlay {
+                            Image(systemName: "drop.fill")
+                                .font(.system(size: 22))
+                                .foregroundStyle(.white.opacity(0.85))
                         }
                     VStack(alignment: .leading, spacing: 0) {
                         Text(account.profile?.name ?? L10n.s("Droppy Local"))
@@ -122,6 +111,8 @@ struct SettingsRootView: View {
                 }
                 .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .selectionDisabled()
 
             if showsNoSearchMatches {
                 Text(L10n.f("No matches for “%@”",
@@ -143,17 +134,6 @@ struct SettingsRootView: View {
             if !filteredDropletRows.isEmpty {
                 Section(L10n.s("Droplets")) {
                     ForEach(filteredDropletRows) { row($0) }
-                }
-            }
-            if sidebarSearchHasNoResults {
-                Section {
-                    SettingsEmptyResults(
-                        title: L10n.s("No settings found"),
-                        subtitle: L10n.s("Try a different word, or clear the search."),
-                        actionTitle: L10n.s("Clear search"),
-                        action: { model.search = "" }
-                    )
-                    .listRowBackground(Color.clear)
                 }
             }
         }
@@ -243,23 +223,22 @@ struct SettingsRootView: View {
                 .foregroundStyle(SettingsMetrics.secondary)
                 .accessibilityHidden(true)
             TextField(L10n.s("Search droplets"), text: $model.storeQuery)
-                            .accessibilityLabel(L10n.s("Search droplets"))
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .accessibilityLabel(L10n.s("Search droplets"))
         }
-        .padding(.horizontal, DroppyUI.Space.sm)
+        .padding(.horizontal, 8)
         .frame(width: 310)
     }
 
     @ViewBuilder
     private var trailingToolbar: some View {
         switch model.route {
-        case .shelf: Toggle(L10n.s("Shelf"), isOn: $shelfEnabled).labelsHidden().toggleStyle(DroppySwitchStyle(accessibilityLabel: L10n.s("Shelf"))).padding(.horizontal, DroppyUI.Space.s)
-        case .basket: Toggle(L10n.s("Basket"), isOn: $basketEnabled).labelsHidden().toggleStyle(DroppySwitchStyle(accessibilityLabel: L10n.s("Basket"))).padding(.horizontal, DroppyUI.Space.s)
+        case .shelf: Toggle(L10n.s("Shelf"), isOn: $shelfEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
+        case .basket: Toggle(L10n.s("Basket"), isOn: $basketEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
         case .clipboard:
-            ClipboardPausedToggle()
-                .padding(.horizontal, DroppyUI.Space.s)
+            Toggle(L10n.s("Clipboard"), isOn: Binding(get: { !clipboard.isPaused }, set: { clipboard.isPaused = !$0 }))
+                .labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
         case .lockScreen: EmptyView()
         case .shortcuts:
             Menu {
@@ -271,29 +250,12 @@ struct SettingsRootView: View {
             }
         case .about:
             HStack(spacing: 5) {
-                Image(systemName: "checkmark.seal.fill").foregroundStyle(DroppyUI.Palette.liveGreen)
-                Text(version).font(DroppyUI.emphasisFont(.semibold))
+                Image(systemName: "checkmark.seal.fill").foregroundStyle(Color(hex: "#30D158"))
+                Text(version).font(.system(size: 13, weight: .semibold))
             }
-            .padding(.horizontal, DroppyUI.Space.sm)
+            .padding(.horizontal, 8)
         default:
             EmptyView()
         }
-    }
-}
-
-/// The Clipboard pane's toolbar pause toggle. It observes the shared service
-/// itself so a capture does not invalidate the whole Settings window (the root
-/// used to observe `ClipboardService.shared` just for this control, rebuilding
-/// the sidebar and the visible pane on every copy).
-private struct ClipboardPausedToggle: View {
-    @ObservedObject private var clipboard = ClipboardService.shared
-
-    var body: some View {
-        Toggle(L10n.s("Clipboard"), isOn: Binding(
-            get: { !clipboard.isPaused },
-            set: { clipboard.isPaused = !$0 }
-        ))
-        .labelsHidden()
-        .toggleStyle(DroppySwitchStyle(accessibilityLabel: L10n.s("Pause clipboard tracking")))
     }
 }

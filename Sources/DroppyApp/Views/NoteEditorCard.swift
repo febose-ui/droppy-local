@@ -57,17 +57,17 @@ struct NoteEditorCard: View {
             HStack(spacing: 8) {
                 Button(action: toggleDone) {
                     Image(systemName: note.isCompleted ? "checkmark.circle.fill" : "circle")
-                        .font(DroppyUI.font(16))
-                        .foregroundStyle(note.isCompleted ? DroppyUI.success : DroppyUI.whiteForeground(0.4))
+                        .font(.system(size: 16))
+                        .foregroundStyle(note.isCompleted ? Color(hex: "#5FD49A") : .white.opacity(0.4))
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(DroppyPressStyle())
                 .accessibilityLabel(IslandAccessibility.doneToggle(isDone: note.isCompleted, subject: title))
-                TextField(L10n.s("Title"), text: $title, prompt: Text(L10n.s("Title")).foregroundStyle(DroppyUI.whitePlaceholder(0.3)))
+                TextField(L10n.s("Title"), text: $title, prompt: Text(L10n.s("Title")).foregroundStyle(.white.opacity(0.3)))
                     .textFieldStyle(.plain)
-                    .font(DroppyUI.titleFont(.semibold))
+                    .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(.white)
                     .focused(focus, equals: .title(note.id))
                     .onSubmit { focus.wrappedValue = .body(note.id) }
@@ -112,8 +112,8 @@ struct NoteEditorCard: View {
                         .accessibilityHidden(true)
                 }
                 TextEditor(text: $body_)
-                    .font(DroppyUI.emphasisFont())
-                    .foregroundStyle(DroppyUI.whiteForeground(0.88))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.88))
                     .scrollContentBackground(.hidden)
                     .scrollIndicators(.never)
                     .focused(focus, equals: .body(note.id))
@@ -159,8 +159,8 @@ struct NoteEditorCard: View {
                 if !note.isCompleted, let label = NoteDue.label(note) { DueChip(label: label, urgency: NoteDue.urgency(note)) }
                 if !note.checklist.isEmpty {
                     Text(L10n.f("%lld/%lld done", note.checklistDone, note.checklist.count))
-                        .font(DroppyUI.bodyFont(.medium).monospacedDigit())
-                        .foregroundStyle(DroppyUI.whiteForeground(0.4))
+                        .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.4))
                 }
                 Spacer(minLength: 6)
                 Text(L10n.s("Saved \u{00B7} Esc to close"))
@@ -218,11 +218,11 @@ struct NoteEditorCard: View {
             TextField(L10n.s("Item"), text: Binding(
                 get: { note.checklist.first { $0.id == item.id }?.text ?? "" },
                 set: { text in update { note in if let i = note.checklist.firstIndex(where: { $0.id == item.id }) { note.checklist[i].text = text } } }
-            ), prompt: Text(L10n.s("Item")).foregroundStyle(DroppyUI.whitePlaceholder(0.25)))
+            ), prompt: Text(L10n.s("Item")).foregroundStyle(.white.opacity(0.25)))
             .textFieldStyle(.plain)
-            .font(DroppyUI.emphasisFont())
+            .font(.system(size: 12))
             .strikethrough(item.done, color: .white.opacity(0.3))
-            .foregroundStyle(DroppyUI.whiteForeground(item.done ? 0.4 : 0.85))
+            .foregroundStyle(.white.opacity(item.done ? 0.4 : 0.85))
             .focused(focus, equals: .item(item.id))
             .onSubmit { addItem(after: item.id) }
             .onExitCommand(perform: escape)
@@ -252,9 +252,9 @@ struct NoteEditorCard: View {
 
     private var deleteBar: some View {
         HStack(spacing: 10) {
-            Image(systemName: "trash").font(.system(size: 11)).foregroundStyle(DroppyUI.danger)
+            Image(systemName: "trash").font(.system(size: 11)).foregroundStyle(Color(hex: "#FF6B6B"))
             Text(L10n.s("Delete this note?"))
-                .font(DroppyUI.emphasisFont(.semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.9))
             Spacer(minLength: 0)
             Button(L10n.s("Keep"), action: keepNote)
@@ -265,7 +265,7 @@ struct NoteEditorCard: View {
                 .contentShape(Rectangle())
             Button(action: confirmDelete) {
                 Text(L10n.s("Delete"))
-                    .font(DroppyUI.emphasisFont(.semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
                     .frame(height: 26)
@@ -276,7 +276,7 @@ struct NoteEditorCard: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(DroppyUI.Palette.editorRed.opacity(0.1), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .background(Color(hex: "#E5484D").opacity(0.1), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 
     /// Esc closes and saves the note, except while it is asking to be deleted:
@@ -432,6 +432,35 @@ struct AttachmentChip: View {
         case .text:
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(attachment.text ?? "", forType: .string)
+        }
+    }
+}
+
+/// Lays chips out in rows that wrap.
+struct FlowChips: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width { x = 0; y += rowHeight + spacing; rowHeight = 0 }
+            x += size.width + spacing
+            widest = max(widest, x - spacing)
+            rowHeight = max(rowHeight, size.height)
+        }
+        return CGSize(width: min(widest, width), height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += rowHeight + spacing; rowHeight = 0 }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
         }
     }
 }

@@ -9,28 +9,28 @@ struct IslandNotesView: View {
     @ObservedObject var store: DroppyStore
     let island: IslandState
     /// Only for notes handed to an agent: their live status.
-    @ObservedObject var agents = AgentMonitor.shared
+    @ObservedObject private var agents = AgentMonitor.shared
     /// The note whose "Hand to an agent" chooser is open.
-    @State var handoffNoteID: UUID?
+    @State private var handoffNoteID: UUID?
 
-    @State var draft = ""
-    @State var important = false
+    @State private var draft = ""
+    @State private var important = false
     /// The note open in place, its title as typed, and whether clearing it asked to delete.
-    @State var expandedID: UUID?
-    @State var editTitle = ""
-    @State var confirmDeleteID: UUID?
+    @State private var expandedID: UUID?
+    @State private var editTitle = ""
+    @State private var confirmDeleteID: UUID?
     /// The row the arrow keys are on, and the note being dragged to a new place.
-    @State var selectedID: UUID?
-    @State var draggingID: UUID?
-    @State var isDropTargeted = false
-    @State var query = ""
-    @State var tagFilter: String?
-    @State var searchShown = false
+    @State private var selectedID: UUID?
+    @State private var draggingID: UUID?
+    @State private var isDropTargeted = false
+    @State private var query = ""
+    @State private var tagFilter: String?
+    @State private var searchShown = false
     /// The Done list shows its latest few until asked for the rest.
-    @State var doneExpanded = false
-    @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @State private var doneExpanded = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     static let searchThreshold = 8
-    var showsSearch: Bool { store.notes.count >= Self.searchThreshold || searchShown || tagFilter != nil || !query.isEmpty }
+    private var showsSearch: Bool { store.notes.count >= Self.searchThreshold || searchShown || tagFilter != nil || !query.isEmpty }
     static let noteDragType = UTType(exportedAs: "local.febose.droppy.note")
     enum EditingField: Hashable {
         case draft, title(UUID), body(UUID), item(UUID), list, search
@@ -50,9 +50,9 @@ struct IslandNotesView: View {
     static func keepsIslandOpen(field: EditingField?, noteExpanded: Bool) -> Bool {
         (field?.isText ?? false) || noteExpanded
     }
-    @FocusState var editing: EditingField?
+    @FocusState private var editing: EditingField?
     /// The removal the "Deleted · Undo" bar offers; it goes after `undoBarSeconds`.
-    @State var undoBarID: UUID?
+    @State private var undoBarID: UUID?
     static let undoBarSeconds: TimeInterval = 5
     /// Snapshots only: open with the bar for the latest removal showing.
     @MainActor static var previewShowsUndo = false
@@ -76,13 +76,13 @@ struct IslandNotesView: View {
         _editTitle = State(initialValue: store.notes.first { $0.id == Self.previewExpanded }?.text ?? "")
     }
 
-    var pendingCount: Int { store.notes.filter { !$0.isCompleted }.count }
-    var trimmedDraft: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
-    var shownNoteID: UUID? { store.pinnedNote?.id }
+    private var pendingCount: Int { store.notes.filter { !$0.isCompleted }.count }
+    private var trimmedDraft: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var shownNoteID: UUID? { store.pinnedNote?.id }
 
     /// Overdue and dated soonest first, then starred, then hand order; finished newest first.
     /// Narrowed by the search and the tag filter.
-    var ordered: (pending: [IslandNote], done: [IslandNote]) {
+    private var ordered: (pending: [IslandNote], done: [IslandNote]) {
         let shown = store.notes.filter { note in
             (tagFilter.map { note.tags.contains($0) } ?? true) && NoteText.matches(note, query: query)
         }
@@ -90,7 +90,7 @@ struct IslandNotesView: View {
     }
 
     /// The date the add field has found, unless Backspace or a click turned it down.
-    @State var dismissedPhrase: String?
+    @State private var dismissedPhrase: String?
     /// The phrase to turn down when `new` is `old` less its last character and
     /// `old` showed a date chip; nil for any other edit.
     static func dateTurnedDown(old: String, new: String, dismissed: String?, now: Date = Date()) -> String? {
@@ -100,7 +100,7 @@ struct IslandNotesView: View {
         return match.phrase
     }
 
-    var draftMatch: NoteDateParser.Match? {
+    private var draftMatch: NoteDateParser.Match? {
         guard !trimmedDraft.isEmpty, let match = NoteDateParser.parse(trimmedDraft),
               match.phrase != dismissedPhrase, !match.title.isEmpty else { return nil }
         return match
@@ -114,13 +114,13 @@ struct IslandNotesView: View {
     var body: some View {
         IslandPageTemplate(
             icon: "note.text",
-            iconTint: DroppyUI.caution,
+            iconTint: Color(hex: 0xFBBF24),
             title: L10n.s("Notes"),
             subtitle: "",
             card: { notesCard }
         )
         .tag(NoteDue.headerTag(store.notes),
-             tint: pendingCount == 0 ? DroppyUI.success : DroppyUI.amber)
+             tint: pendingCount == 0 ? Color(hex: "#5FD49A") : DroppyUI.amber)
         .onChange(of: editing) { _, new in
             island.isEditingText = Self.keepsIslandOpen(field: new, noteExpanded: expandedID != nil)
             island.lastInteraction = Date()
@@ -180,11 +180,11 @@ struct IslandNotesView: View {
         }
     }
 
-    var dropHint: some View {
+    private var dropHint: some View {
         VStack(spacing: 6) {
-            Image(systemName: "square.and.arrow.down.on.square").font(DroppyUI.font(22, .light))
-            Text(L10n.s("Drop to make a note")).font(DroppyUI.emphasisFont(.semibold))
-            Text(L10n.s("Text, a link or files: they're kept with the note")).font(DroppyUI.bodyFont()).opacity(0.6)
+            Image(systemName: "square.and.arrow.down.on.square").font(.system(size: 22, weight: .light))
+            Text(L10n.s("Drop to make a note")).font(.system(size: 13, weight: .semibold))
+            Text(L10n.s("Text, a link or files: they're kept with the note")).font(.system(size: 11)).opacity(0.6)
         }
         .foregroundStyle(DroppyUI.amber)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -196,20 +196,20 @@ struct IslandNotesView: View {
         .allowsHitTesting(false)
     }
 
-    var undoBar: some View {
+    private var undoBar: some View {
         HStack(spacing: 10) {
             Image(systemName: "trash")
-                .font(DroppyUI.bodyFont(.semibold))
-                .foregroundStyle(DroppyUI.whiteForeground(0.55))
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.55))
                 .accessibilityHidden(true)
             Text(store.noteRemovals.last?.label ?? L10n.s("Deleted"))
-                .font(DroppyUI.emphasisFont(.medium))
-                .foregroundStyle(DroppyUI.whiteForeground(0.85))
-            Text("\u{00B7}").foregroundStyle(DroppyUI.whiteForeground(0.3))
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.85))
+            Text("\u{00B7}").foregroundStyle(.white.opacity(0.3))
             Button(action: undo) {
                 HStack(spacing: 5) {
-                    Text(L10n.s("Undo")).font(DroppyUI.emphasisFont(.semibold))
-                    Text("\u{2318}Z").font(DroppyUI.bodyFont(.medium).monospaced()).opacity(0.6)
+                    Text(L10n.s("Undo")).font(.system(size: 12, weight: .semibold))
+                    Text("\u{2318}Z").font(.system(size: 10.5, weight: .medium).monospaced()).opacity(0.6)
                 }
                 .foregroundStyle(DroppyUI.amber)
             }
@@ -218,46 +218,41 @@ struct IslandNotesView: View {
         }
         .lineLimit(1)
         .fixedSize()
-        .padding(.horizontal, DroppyUI.Space.l)
+        .padding(.horizontal, 14)
         .frame(height: 30)
-        .background(DroppyUI.Palette.noteChrome, in: Capsule())
+        .background(Color(hex: 0x1C1C1F), in: Capsule())
         .overlay(Capsule().strokeBorder(.white.opacity(0.09), lineWidth: 1))
         .clipShape(Capsule())
         .shadow(color: .black.opacity(0.5), radius: 10, y: 3)
-        .padding(.bottom, DroppyUI.Space.xs)
+        .padding(.bottom, 4)
     }
 
-    func undo() {
+    private func undo() {
         mutate { _ = store.undoNoteRemoval() }
         island.lastInteraction = Date()
     }
 
     // MARK: Card
 
-    var notesCard: some View {
-        VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
+    private var notesCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
             composer
             if showsSearch { searchRow }
             if store.notes.isEmpty {
                 emptyState
             } else {
-                // Type-erased on purpose: the scroll/gesture/mask chain is the
-                // deepest opaque-type nesting in the app, and copying it whole
-                // in a fresh hosting view overflowed debug stacks. AnyView caps
-                // the depth here; the type cost of the erasure is negligible
-                // against a layout pass.
-                AnyView(ScrollViewReader { proxy in
+                ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
                         let ordered = ordered
-                        LazyVStack(alignment: .leading, spacing: DroppyUI.Space.m) {
+                        LazyVStack(alignment: .leading, spacing: 12) {
                             if ordered.pending.isEmpty, ordered.done.isEmpty {
                                 Text(tagFilter.map { tag in
                                     query.isEmpty ? L10n.f("No notes tagged #%@", tag) : L10n.f("No notes tagged #%@ match", tag)
                                 } ?? L10n.f("No notes match \u{201C}%@\u{201D}", query))
-                                    .font(DroppyUI.emphasisFont())
-                                    .foregroundStyle(DroppyUI.whiteForeground(0.45))
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.white.opacity(0.45))
                                     .frame(maxWidth: .infinity)
-                                    .padding(.top, DroppyUI.Space.xxl)
+                                    .padding(.top, 24)
                             }
                             pendingSections(ordered.pending)
                             doneSection(ordered.done)
@@ -269,14 +264,7 @@ struct IslandNotesView: View {
                         .listMotion(value: ordered.pending.map(\.id) + shownDone(ordered.done).map(\.id))
                         .background {
                             // A click on the empty part of the page closes the open note.
-                            // The hit area exists only while there is something to close;
-                            // otherwise it needlessly nests another gesture into every
-                            // empty/search render (and deepens SwiftUI's gesture type).
-                            if expandedID != nil {
-                                Color.clear.contentShape(Rectangle()).onTapGesture {
-                                    if let open = expandedID { collapse(open) }
-                                }
-                            }
+                            Color.clear.contentShape(Rectangle()).onTapGesture { if let open = expandedID { collapse(open) } }
                         }
                     }
                     .bottomScrollFade()
@@ -332,8 +320,36 @@ struct IslandNotesView: View {
         }
     }
 
+    /// "To do", or, once the notes are due at different times, Overdue / Today /
+    /// Upcoming / Anytime. A short list of undated notes keeps its plain "To do".
+    @ViewBuilder
+    private func pendingSections(_ pending: [IslandNote]) -> some View {
+        let groups = NoteDue.groups(pending)
+        if groups.count > 1 {
+            ForEach(groups, id: \.group) { entry in
+                section(Self.title(for: entry.group), entry.notes, tint: Self.tint(for: entry.group))
+            }
+        } else {
+            section(L10n.s("To do"), pending)
+        }
+    }
 
+    static func title(for group: NoteDue.Group) -> String {
+        switch group {
+        case .overdue: L10n.s("Overdue")
+        case .today: L10n.s("Today")
+        case .upcoming: L10n.s("Upcoming")
+        case .anytime: L10n.s("Anytime")
+        }
+    }
 
+    static func tint(for group: NoteDue.Group) -> Color {
+        switch group {
+        case .overdue: Color(hex: "#FF6B6B")
+        case .today: DroppyUI.amber
+        case .upcoming, .anytime: .white.opacity(0.45)
+        }
+    }
 
     /// Everything while searching, filtering or short; otherwise the latest few.
     private var showsAllDone: Bool { doneExpanded || !query.isEmpty || tagFilter != nil }

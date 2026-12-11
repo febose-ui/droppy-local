@@ -607,7 +607,7 @@ actor AgentActivityReader {
 
     // MARK: T3 Code
 
-    private struct T3Run: Decodable {
+    struct T3Run: Decodable {
         let id: String
         let status: String?
         let provider: String?
@@ -885,6 +885,13 @@ actor AgentActivityReader {
         }
     }
 
+    /// Drops digests this scan pass did not read. Called at the end of every
+    /// `sessions()` pass; entries are only ever a cache over files on disk.
+    func pruneTranscriptCache() {
+        guard !cache.isEmpty else { return }
+        cache = cache.filter { $0.value.generation == cacheGeneration }
+    }
+
     /// Parsed only when the file has changed, since a transcript can be tens of megabytes.
     private func digest(of file: URL, knownModified: Date? = nil, using parse: (TailBuffer) -> Digest) -> Digest {
         guard let modified = knownModified ?? (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else {
@@ -892,7 +899,7 @@ actor AgentActivityReader {
         }
         if let cached = cache[file], cached.modified == modified { return cached.digest }
         let result = parse(Self.tailBuffer(of: file))
-        cache[file] = (modified, result)
+        cache[file] = (modified, result, cacheGeneration)
         return result
     }
 

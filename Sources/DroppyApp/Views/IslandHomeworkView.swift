@@ -9,14 +9,15 @@ struct IslandHomeworkView: View {
     @ObservedObject var island: IslandState
     @ObservedObject private var revision: RevisionService
 
-    @State var draft = ""
-    @State var showDone = false
+    @State private var draft = ""
+    @State private var showDone = false
     @State private var showTonight = false
+    @State private var hovered: String?
     /// The one row showing its Canvas brief, if any.
-    @State var expandedBrief: String?
-    @FocusState var composing: Bool
-    @Environment(\.accessibilityReduceMotion) var reduceMotion
-    let fixedNow: Date?
+    @State private var expandedBrief: String?
+    @FocusState private var composing: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let fixedNow: Date?
 
     init(store: DroppyStore, calendar: CalendarService, island: IslandState, revision: RevisionService? = nil,
          initialTonightFilter: Bool = false, initialDoneExpanded: Bool = false, fixedNow: Date? = nil) {
@@ -66,48 +67,17 @@ struct IslandHomeworkView: View {
                     }
                 },
                 card: {
-                    let loadState = ScheduleLoadState(accessDenied: calendar.accessDenied,
-                                                      isLoading: calendar.isLoading,
-                                                      hasLoadedRange: calendar.loadedRange != nil)
-                    if loadState == .ready {
-                        VStack(spacing: 8) {
-                            composer
-                            list(
-                                pending: HomeworkBoard.visiblePending(pending, tonightOnly: showTonight, now: now),
-                                done: done, now: now, totalPendingCount: pending.count, tonightOnly: showTonight
-                            )
-                        }
-                    } else {
-                        homeworkStateCard(loadState)
+                    VStack(spacing: 8) {
+                        composer
+                        list(
+                            pending: HomeworkBoard.visiblePending(pending, tonightOnly: showTonight, now: now),
+                            done: done, now: now, totalPendingCount: pending.count, tonightOnly: showTonight
+                        )
                     }
                 }
             )
         }
         .task { await revision.refresh() }
-    }
-
-    @ViewBuilder
-    private func homeworkStateCard(_ state: ScheduleLoadState) -> some View {
-        switch state {
-        case .loading:
-            QuietLoadingState(title: L10n.s("Loading homework…"))
-        case .permissionDenied:
-            EmptyState(
-                icon: "calendar.badge.exclamationmark",
-                title: L10n.s("Calendar access is off"),
-                subtitle: L10n.s("Homework and deadlines can't be read until Calendar access is on."),
-                actionTitle: L10n.s("Open Permissions"),
-                action: {
-                    NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.permissions)
-                },
-                secondaryActionTitle: L10n.s("Retry"),
-                secondaryAction: {
-                    Task { await calendar.refresh() }
-                }
-            )
-        case .ready:
-            EmptyView()
-        }
     }
 
     /// A compact toggle beside the existing counts — no new section, no height
@@ -126,17 +96,17 @@ struct IslandHomeworkView: View {
             HStack(spacing: 4) {
                 if showTonight {
                     Image(systemName: "line.3.horizontal.decrease")
-                        .font(DroppyUI.captionFont(.bold))
+                        .font(.system(size: 7.5, weight: .bold))
                         .accessibilityHidden(true)
                 }
                 Text(L10n.f("Tonight %lld", count))
                     .lineLimit(1)
                     .fixedSize()
             }
-            .font(DroppyUI.captionFont(.semibold))
+            .font(DroppyUI.font(9.5, .semibold))
             .foregroundStyle(showTonight ? Color.black : DroppyUI.amber)
-            .padding(.horizontal, DroppyUI.Space.sm)
-            .padding(.vertical, DroppyUI.Space.xs)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
             .background(DroppyUI.amber.opacity(showTonight ? 0.9 : 0.14), in: Capsule())
             .overlay {
                 Capsule().strokeBorder(DroppyUI.amber.opacity(showTonight ? 0 : 0.2), lineWidth: 1)

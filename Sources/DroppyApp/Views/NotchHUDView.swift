@@ -1,4 +1,3 @@
-import CoreFoundation
 import SwiftUI
 
 /// A notch-first island: a pill that hugs the camera housing and a small panel
@@ -63,12 +62,12 @@ struct NotchHUDView: View {
         var tint: Color {
             switch self {
             case .agents: DroppyUI.mint
-            case .usage: DroppyUI.Palette.usageSky
-            case .today: DroppyUI.info
+            case .usage: Color(hex: "#38BDF8")
+            case .today: Color(hex: "#5B8DEF")
             case .homework: DroppyUI.amber
-            case .notes: DroppyUI.caution
-            case .files: DroppyUI.activity
-            case .clipboard: DroppyUI.Palette.clipboardPeriwinkle
+            case .notes: Color(hex: "#FBBF24")
+            case .files: Color(hex: "#64D2FF")
+            case .clipboard: Color(hex: "#6E8BF2")
             case .shelf: .white.opacity(0.7)
             }
         }
@@ -96,20 +95,10 @@ struct NotchHUDView: View {
     var onPreferredWidth: ((CGFloat) -> Void)?
     @State private var tab: Tab = .today
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.snapshotIncreaseContrast) private var snapshotIncreaseContrast
-    @AppStorage(SettingsKey.shelfEnabled, store: .droppy) private var shelfEnabled = true
+    @AppStorage("settings.shelf.enabled", store: .droppy) private var shelfEnabled = true
     @ObservedObject private var screenshotMonitor = ScreenshotMonitorService.shared
     @State private var lastCalendarRefresh = Date.distantPast
     @State private var prewarmingExpanded = false
-    /// Preserved across island tab switches so returning to Clips keeps warm
-    /// file-availability statuses, app-icon badges, and AirDrop capability.
-    @StateObject private var clipAvailability = ClipAvailabilityStore(
-        probe: ClipboardService.shared.fileProbe,
-        currentItems: { ClipboardService.shared.items }
-    )
-    @StateObject private var clipSourceIcons = ClipSourceIconCache()
-    @State private var clipNearbyCapability = ClipNearbyCapability()
 
     init(store: DroppyStore, island: IslandState, screenModel: IslandScreenModel, onExpand: @escaping (Bool) -> Void, initialTab: Tab = .today, initialClipboard: Bool = false, filesClipboard: ClipboardService? = nil, onContentHeight: ((CGFloat) -> Void)? = nil, onPreferredWidth: ((CGFloat) -> Void)? = nil) {
         self.store = store
@@ -140,15 +129,11 @@ struct NotchHUDView: View {
                 expandedPanel
                     .opacity(prewarmingExpanded && !island.isPanelMounted ? 0 : 1)
                     .allowsHitTesting(!prewarmingExpanded || island.isPanelMounted)
+                    .id(prewarmingExpanded)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .id(l10n.revision)
-        .onAppear {
-            DroppyUI.updateTypeScale(dynamicTypeSize)
-            DroppyUI.updateIncreasedContrast(snapshotOverride: snapshotIncreaseContrast)
-        }
-        .onChange(of: dynamicTypeSize) { _, size in DroppyUI.updateTypeScale(size) }
         .onPreferenceChange(NotchContentHeightKey.self) { height in
             guard height > 0, !prewarmingExpanded else { return }
             onContentHeight?(height)
@@ -157,19 +142,6 @@ struct NotchHUDView: View {
             onPreferredWidth?(460)
         }
         .onChange(of: tab) { _, new in
-            if ValidationRecorder.isEnabled {
-                // Like the open probe's committed stop signal: a main-queue block
-                // can still precede Core Animation's commit, so observe the first
-                // beforeWaiting pass after the transaction instead. This is only
-                // installed for explicitly opted-in validation launches.
-                let switchedTab = new.rawValue
-                let observer = CFRunLoopObserverCreateWithHandler(
-                    kCFAllocatorDefault, CFRunLoopActivity.beforeWaiting.rawValue, false, 2_000_001
-                ) { _, _ in
-                    ValidationRecorder.pageSwitchCommitted(tab: switchedTab)
-                }
-                CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
-            }
             onPreferredWidth?(460)
             island.lastInteraction = Date()
             // The school pages read the timetable, so landing on one checks it
@@ -242,9 +214,7 @@ struct NotchHUDView: View {
     static let closedCalendarPollSeconds: TimeInterval = 60
 
     private func refreshCalendar() {
-        let now = Date()
-        guard IslandCalendarRefreshPolicy.shouldRefresh(lastRefresh: lastCalendarRefresh, now: now) else { return }
-        lastCalendarRefresh = now
+        lastCalendarRefresh = Date()
         Task { await calendar.refreshIfAuthorized() }
     }
 
@@ -317,22 +287,6 @@ struct NotchHUDView: View {
             },
             onInteraction: { island.lastInteraction = Date() }
         )
-        // Escape collapses the open island when no closer handler (the Notes
-        // editor, a sheet, a search field's own cancel) took the key first.
-        // The zero-size button is the window key-equivalent path (works
-        // without a focused control); onExitCommand covers the responder chain.
-        .background {
-            if !musicOutputPicker.isOpen {
-                Button("") { onExpand(false) }
-                    .buttonStyle(.plain)
-                    .frame(width: 0, height: 0)
-                    .opacity(0.001)
-                    .keyboardShortcut(.cancelAction)
-                    .accessibilityHidden(true)
-                    .focusable(false)
-            }
-        }
-        .onExitCommand { if !musicOutputPicker.isOpen { onExpand(false) } }
     }
 
     /// The page a fresh open lands on. Defaults to Schedule (never forcing Agents),
@@ -418,18 +372,11 @@ struct NotchHUDView: View {
         case .files:
             IslandFilesView(clipboard: filesClipboard ?? .shared, island: island, recipeStore: .shared)
         case .clipboard:
-            IslandClipboardView(
-                clipboard: .shared,
-                island: island,
-                saveToNotes: { clip in
-                    guard let draft = NoteCapture.draft(clip: clip) else { return }
-                    store.addNote(draft)
-                    LiveActivityCenter.shared.announce("Saved to Notes", symbol: "note.text", tint: DroppyUI.cautionHex)
-                },
-                availability: clipAvailability,
-                sourceIcons: clipSourceIcons,
-                nearbyCapability: clipNearbyCapability
-            )
+            IslandClipboardView(clipboard: .shared, island: island, saveToNotes: { clip in
+                guard let draft = NoteCapture.draft(clip: clip) else { return }
+                store.addNote(draft)
+                LiveActivityCenter.shared.announce("Saved to Notes", symbol: "note.text", tint: "#FBBF24")
+            })
         case .shelf:
             // Drawn by `expandedPanel`; only reached with the shelf switched off.
             EmptyView()
@@ -441,14 +388,6 @@ struct NotchHUDView: View {
     private var pendingHomework: [CalendarEntry] { store.pendingHomework(store.allHomework(calendar.homework)) }
 }
 
-
-enum IslandCalendarRefreshPolicy {
-    static let duplicateWindow: TimeInterval = 2
-
-    static func shouldRefresh(lastRefresh: Date, now: Date) -> Bool {
-        now.timeIntervalSince(lastRefresh) >= duplicateWindow
-    }
-}
 
 enum IslandPrewarmPolicy {
     static func enabled(environment: [String: String]) -> Bool {

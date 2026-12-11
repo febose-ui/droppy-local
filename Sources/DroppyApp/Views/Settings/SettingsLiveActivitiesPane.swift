@@ -79,9 +79,8 @@ struct LiveActivitiesPane: View {
             }
             SSection(title: L10n.s("Agents"), subtitle: L10n.s("Show this source in Agents, the closed pill and menu bar. Turning it off stops reading it.")) {
                 SCard {
-                    SToggleRow(L10n.s("Show agent menu bar item"), key: AgentMenuBarItem.enabledKey, on: AgentMenuBarItem.enabledByDefault,
-                               help: L10n.s("Adds a compact agent status menu while any agent session is visible."))
-                    SToggleRow(L10n.s("Show task in menu bar title"), key: SettingsKey.agentsTaskInMenuBar, on: false,
+                    SToggleRow(L10n.s("Show agent menu bar item"), key: AgentMenuBarItem.enabledKey, on: AgentMenuBarItem.enabledByDefault)
+                    SToggleRow(L10n.s("Show task in menu bar title"), key: "settings.agents.taskInMenuBar", on: false,
                                help: L10n.s("Uses more menu bar space. The task is always available in the menu and tooltip."))
                     ForEach(AgentSession.Tool.allCases, id: \.self) { tool in
                         SToggleRow(L10n.s(tool.rawValue), key: AgentVisibility.key(tool), on: true)
@@ -213,15 +212,12 @@ struct LiveMock: View {
         HStack(spacing: 10) {
             Circle().fill(.black).frame(width: 50, height: 50)
                 .overlay {
-                    Circle().stroke(DroppyUI.amber, lineWidth: 3).frame(width: 34, height: 34)
-                    Image(systemName: "timer").font(DroppyUI.titleFont()).foregroundStyle(DroppyUI.amber)
+                    Circle().stroke(Color(hex: "#FF9F0A"), lineWidth: 3).frame(width: 34, height: 34)
+                    Image(systemName: "timer").font(.system(size: 15)).foregroundStyle(Color(hex: "#FF9F0A"))
                 }
             HStack(spacing: 8) {
-                Image(systemName: "phone.fill").font(DroppyUI.font(16))
-                Text("05:12")
-                    .font(DroppyUI.font(19, .medium))
-                    .monospacedDigit()
-                    .fixedSize(horizontal: true, vertical: false)
+                Image(systemName: "phone.fill").font(.system(size: 16))
+                Text("05:12").font(.system(size: 19, weight: .medium))
                 Spacer()
                 HStack(spacing: 2) {
                     ForEach([5, 9, 12, 16, 12, 18, 14, 20, 12, 16, 9, 6, 4], id: \.self) { height in
@@ -229,9 +225,9 @@ struct LiveMock: View {
                     }
                 }
             }
-            .foregroundStyle(DroppyUI.Palette.liveGreen)
-            .padding(.horizontal, DroppyUI.Space.xl)
-            .frame(minWidth: 210 * DroppyUI.typeScale, minHeight: 44 * DroppyUI.typeScale)
+            .foregroundStyle(Color(hex: "#30D158"))
+            .padding(.horizontal, 20)
+            .frame(width: 210, height: 44)
             .background(.black, in: Capsule())
             Circle().fill(.black).frame(width: 50, height: 50)
                 .overlay { SampleArtwork(size: 32, radius: 16) }

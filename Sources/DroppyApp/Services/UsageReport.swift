@@ -803,16 +803,20 @@ actor UsageReader {
             }
         }
 
+        let byAgent = finalize(agentMap, includeAgentsInSubtitle: false)
+        let byModel = finalize(modelMap, includeAgentsInSubtitle: true)
+        let byProject = finalize(projectMap, includeAgentsInSubtitle: true)
         return UsageReport(
             window: window,
             generatedAt: now,
             summary: summary,
             tokens: totalTokens,
-            byAgent: finalize(agentMap, includeAgentsInSubtitle: false),
-            byModel: finalize(modelMap, includeAgentsInSubtitle: true),
-            byProject: finalize(projectMap, includeAgentsInSubtitle: true),
+            byAgent: byAgent,
+            byModel: byModel,
+            byProject: byProject,
             workspace: workspace,
-            hiddenFolderCount: hiddenFolderCount
+            hiddenFolderCount: hiddenFolderCount,
+            presentation: .make(tokens: totalTokens, models: byModel, projects: byProject)
         )
     }
 }

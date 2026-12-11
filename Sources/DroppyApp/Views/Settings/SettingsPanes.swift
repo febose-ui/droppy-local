@@ -13,10 +13,12 @@ private struct VisibilityChecks: View {
 
     var body: some View {
         HStack(spacing: 18) {
-            DroppyCheckboxRepresentable(isOn: menuBarBinding, title: L10n.s("Menu bar icon"))
-                .fixedSize()
-            DroppyCheckboxRepresentable(isOn: dockBinding, title: L10n.s("Dock icon"))
-                .fixedSize()
+            Toggle(L10n.s("Menu bar icon"), isOn: menuBarBinding)
+                .toggleStyle(.checkbox)
+                .font(.system(size: 13))
+            Toggle(L10n.s("Dock icon"), isOn: dockBinding)
+                .toggleStyle(.checkbox)
+                .font(.system(size: 13))
         }
     }
 
@@ -42,7 +44,7 @@ struct GeneralPane: View {
     @EnvironmentObject private var model: SettingsModel
     @AppStorage(SettingsKey.smartExport, store: .droppy) private var smartExport = false
     @AppStorage(SettingsKey.smartExportFolder, store: .droppy) private var exportFolder = ""
-    @AppStorage(SettingsKey.trackedFolders, store: .droppy) private var trackedFolders = false
+    @AppStorage("settings.general.trackedFolders", store: .droppy) private var trackedFolders = false
 
     var body: some View {
         SPage {
@@ -128,10 +130,10 @@ struct GeneralPane: View {
                         }
                         .frame(height: 120)
                         HStack(spacing: 6) {
-                            Image(systemName: "hand.tap.fill").font(DroppyUI.bodyFont())
+                            Image(systemName: "hand.tap.fill").font(.system(size: 11))
                             Text(L10n.s("Tap a tile to change or remove it, or + to add one. They appear while you drag files."))
                         }
-                        .font(DroppyUI.bodyFont())
+                        .font(.system(size: 11))
                         .foregroundStyle(SettingsMetrics.secondary)
                     }
                 }
@@ -151,7 +153,7 @@ struct GeneralPane: View {
                     }
                     SToggleRow(L10n.s("Tracked folders"), key: "general.trackedFolders", help: L10n.s("Add new files from chosen folders to Clips."))
                 }
-                if trackedFolders { SFolderList(key: SettingsKey.trackedFolderList).padding(.top, DroppyUI.Space.m) }
+                if trackedFolders { SFolderList(key: SettingsKey.trackedFolderList).padding(.top, 10) }
             }
         }
     }
@@ -175,7 +177,7 @@ struct GeneralPane: View {
             NotchMock(bottomRadius: 7)
                 .fill(.black)
                 .frame(width: 84, height: 23)
-                .overlay { Image(systemName: symbol).font(DroppyUI.captionFont()).foregroundStyle(.white) }
+                .overlay { Image(systemName: symbol).font(.system(size: 8)).foregroundStyle(.white) }
             Spacer()
         }
     }
@@ -208,7 +210,7 @@ struct AppearancePane: View {
                             }
                             Spacer()
                         }
-                        .padding(.horizontal, DroppyUI.Space.m)
+                        .padding(.horizontal, 10)
                         .frame(height: 50)
                     }
                 }

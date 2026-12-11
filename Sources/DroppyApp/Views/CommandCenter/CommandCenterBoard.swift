@@ -15,6 +15,11 @@ extension EnvironmentValues {
     }
 }
 
+struct CommandCenterContentHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
 /// The board's own keyboard-focus ring, applied inside a control's label so
 /// `isFocused` describes that control. The system focus effect is deliberately
 /// left enabled underneath: if a macOS build does not publish the environment

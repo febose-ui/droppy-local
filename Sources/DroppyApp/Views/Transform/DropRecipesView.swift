@@ -531,7 +531,7 @@ final class DropRecipeSession: ObservableObject {
     typealias FileTrayReviewHandoff = BasketReviewHandoff
 
     /// True when a Clips/Files entry is a file reference rather than copied pixels.
-    static func isFileTrayBacked(_ item: ClipboardItem) -> Bool {
+    nonisolated static func isFileTrayBacked(_ item: ClipboardItem) -> Bool {
         (item.type == .files || item.type == .images)
             && item.detail != ClipboardService.copiedImageDetail
             && !item.fileURLs.isEmpty

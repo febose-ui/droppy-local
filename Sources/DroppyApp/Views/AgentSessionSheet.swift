@@ -23,7 +23,6 @@ struct AgentSessionSheet: View {
     var onSteer: ((String) -> Void)?
     var onEditingChanged: (Bool) -> Void
 
-    @Environment(\.accessibilityReduceMotion) var reduceMotion
     @State var confirming: String?
     /// Stop asks once: the first click arms it for a few seconds.
     @State private var stopArmed = false

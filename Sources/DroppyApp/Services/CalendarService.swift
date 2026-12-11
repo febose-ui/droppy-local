@@ -211,9 +211,8 @@ final class CalendarService: ObservableObject {
             !$0.isAllDay && $0.category != "canvas-homework" && seen.insert($0.id).inserted
         }
         for offset in 1...7 {
-            guard let day = calendar.date(byAdding: .day, value: offset, to: start),
-                  let nextDay = calendar.date(byAdding: .day, value: 1, to: day) else { continue }
-            let entries = pool.filter { $0.occurs(startOfDay: day, nextDay: nextDay) }.sorted { $0.start < $1.start }
+            guard let day = calendar.date(byAdding: .day, value: offset, to: start) else { continue }
+            let entries = pool.filter { $0.occurs(on: day, calendar: calendar) }.sorted { $0.start < $1.start }
             if !entries.isEmpty { return (day, entries) }
         }
         return nil

@@ -21,7 +21,7 @@ struct IslandFilesView: View {
     @StateObject private var availability: ClipAvailabilityStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let tint = DroppyUI.activity
+    private static let tint = Color(hex: "#64D2FF")
     static let actionTargetSize: CGFloat = 28
     static let trayTargetWidth: CGFloat = 58
     /// Snapshot-only selected row; unset in the running app.
@@ -67,7 +67,7 @@ struct IslandFilesView: View {
     }
 
     static func todaysFiles(from items: [ClipboardItem], now: Date = Date(), calendar: Calendar = .current) -> [ClipboardItem] {
-        ClipboardService.todaysFileClips(items, now: now, calendar: calendar)
+        items.filter { DropRecipeSession.isFileTrayBacked($0) && calendar.isDate($0.date, inSameDayAs: now) }
     }
 
     static func displayName(for item: ClipboardItem) -> String {
@@ -95,24 +95,20 @@ struct IslandFilesView: View {
         return missing ? base + ", " + L10n.s("Missing") : base
     }
 
-    private var files: [ClipboardItem] { clipboard.todaysFiles() }
-    private func selectedFiles(in files: [ClipboardItem]) -> [ClipboardItem] {
-        guard !selectionOrder.isEmpty else { return [] }
+    private var files: [ClipboardItem] { Self.todaysFiles(from: clipboard.items) }
+    private var selectedFiles: [ClipboardItem] {
         let byID = Dictionary(uniqueKeysWithValues: files.map { ($0.id, $0) })
         return selectionOrder.compactMap { byID[$0] }
     }
 
     var body: some View {
-        let currentFiles = files
-        let selectedSet = Set(selectionOrder)
-        let chosenSelection = selectedFiles(in: currentFiles)
-        return IslandPageTemplate(
+        IslandPageTemplate(
             icon: "folder.fill",
             iconTint: Self.tint,
             title: L10n.s("Files"),
-            subtitle: Self.headerSubtitle(forCount: currentFiles.count),
-            trailingHeader: { trailingHeader(hasFiles: !currentFiles.isEmpty) },
-            card: { content(files: currentFiles, selectedSet: selectedSet, chosenSelection: chosenSelection) }
+            subtitle: Self.headerSubtitle(forCount: files.count),
+            trailingHeader: { trailingHeader },
+            card: { content }
         )
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted, perform: clipboard.acceptDrop)
         .overlay {
@@ -122,20 +118,20 @@ struct IslandFilesView: View {
                         .strokeBorder(Self.tint, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
                     VStack(spacing: 5) {
                         Image(systemName: "doc.on.clipboard")
-                            .font(DroppyUI.titleFont(.semibold))
+                            .font(.system(size: 14, weight: .semibold))
                         Text(L10n.s("Drops go to Clips"))
-                            .font(DroppyUI.bodyFont(.semibold))
+                            .font(DroppyUI.font(11, .semibold))
                     }
                     .foregroundStyle(Self.tint)
-                    .padding(.horizontal, DroppyUI.Space.l)
-                    .padding(.vertical, DroppyUI.Space.sm)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
                     .background(Color.black.opacity(0.72), in: Capsule())
                 }
-                .padding(DroppyUI.Space.xs)
+                .padding(4)
                 .allowsHitTesting(false)
             }
         }
-        .onChange(of: currentFiles.map(\.id)) { _, ids in
+        .onChange(of: files.map(\.id)) { _, ids in
             if let selectedID, !ids.contains(selectedID) { self.selectedID = nil }
             let idSet = Set(ids)
             selectionOrder.removeAll { !idSet.contains($0) }
@@ -154,13 +150,94 @@ struct IslandFilesView: View {
         reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)
     }
 
-    private func content(files: [ClipboardItem], selectedSet: Set<UUID>, chosenSelection: [ClipboardItem]) -> some View {
+    private var trayButton: some View {
+        Button {
+            BasketController.active?.presentFromNotch()
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "tray.and.arrow.down.fill")
+                    .font(.system(size: 9.5, weight: .semibold))
+                Text(L10n.s("Tray"))
+                    .font(DroppyUI.font(9.5, .semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(Self.tint)
+            .padding(.horizontal, 9)
+            .frame(minWidth: Self.trayTargetWidth, minHeight: Self.actionTargetSize)
+            .background(Self.tint.opacity(0.13), in: Capsule())
+            .overlay {
+                Capsule()
+                    .strokeBorder(Self.tint.opacity(0.28), lineWidth: 0.7)
+            }
+            .clipShape(Capsule())
+        }
+        .buttonStyle(DroppyPressStyle())
+        .accessibilityLabel(L10n.s("Open floating tray"))
+        .accessibilityHint(L10n.s("Opens the separate floating tray"))
+        .help(L10n.s("Open floating tray"))
+    }
+
+    @ViewBuilder private var trailingHeader: some View {
+        HStack(spacing: 6) {
+            if !files.isEmpty { recipeMenu }
+            trayButton
+        }
+    }
+
+    private var recipeMenu: some View {
+        let accent = Color(hex: "#BF5AF2")
+        let hasRecipe = chosenRecipe != nil
+        return Menu {
+            recipeMenuItems
+        } label: {
+            Image(systemName: "wand.and.sparkles")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(accent)
+                .frame(width: Self.actionTargetSize, height: Self.actionTargetSize)
+                .background(hasRecipe ? accent.opacity(0.18) : Color.white.opacity(0.065), in: Circle())
+                .overlay {
+                    Circle().strokeBorder(hasRecipe ? accent.opacity(0.45) : Color.white.opacity(0.1), lineWidth: 0.7)
+                }
+                .contentShape(Circle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(L10n.s("Choose recipe"))
+        .accessibilityLabel(L10n.s("Choose recipe"))
+        .accessibilityValue(chosenRecipe?.name ?? "")
+    }
+
+    @ViewBuilder private var recipeMenuItems: some View {
+        if recipeStore.recipes.isEmpty {
+            Button(L10n.s("No saved recipes yet")) {}
+                .disabled(true)
+        } else {
+            ForEach(recipeStore.recipes) { recipe in
+                Button {
+                    chosenRecipe = recipe
+                    reviewFeedback = nil
+                } label: {
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack {
+                            Text(recipe.name)
+                            if chosenRecipe?.id == recipe.id { Image(systemName: "checkmark") }
+                        }
+                        Text(recipe.destinationURL?.path ?? L10n.s("No destination folder"))
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    private var content: some View {
         VStack(spacing: 6) {
             if !files.isEmpty { scopeStrip }
             Group {
-                if clipboard.historyUnavailable {
-                    ClipboardHistoryRecoveryState(retry: clipboard.reloadHistory)
-                } else if files.isEmpty {
+                if files.isEmpty {
                     EmptyState(
                         icon: "tray",
                         title: L10n.s("No files today"),

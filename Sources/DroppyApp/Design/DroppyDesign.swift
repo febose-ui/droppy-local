@@ -2,40 +2,25 @@ import AppKit
 import CoreText
 import SwiftUI
 
-// MARK: - Colour tokens
+// MARK: - Tokens
 //
 // Everything here is pulled from getdroppy.app: the electric blue (#1219ED),
-// the near-black glass surfaces, tight tracking, 18-22pt continuous corners and
+// the near-black glass surfaces, tight tracking, 18–22pt continuous corners and
 // white-on-black type. The app should feel like the marketing site stood up.
-// Type lives in DroppyDesign+Type.swift, spacing/radius/motion in
-// DroppyDesign+Layout.swift; the token tests pin every scale.
 
 enum DroppyUI {
     // Brand
-    static let blueHex = "#1219ED"
-    static let blue = Color(hex: blueHex)
-    static let accentHex = "#6E7BF2"
-    static let accent = Color(hex: accentHex)
+    static let blue = Color(hex: "#1219ED")
+    static let blueDeep = Color(hex: "#0A0C8F")
+    static let accent = Color(hex: "#6E7BF2")
     static let pink = Color(hex: "#FF2D92")
     static let mint = Color(hex: "#32D74B")
-    static let amberHex = "#FF9F0A"
-    static let amber = Color(hex: amberHex)
-    /// Work/sync in progress: one cyan across agents, files and status rows.
-    static let activityHex = "#64D2FF"
-    static let activity = Color(hex: activityHex)
-    /// Informational blue used by schedule and usage status.
-    static let infoHex = "#5B8DF6"
-    static let info = Color(hex: infoHex)
-    /// Successful completion, undo and active availability.
-    static let successHex = "#34D399"
-    static let success = Color(hex: successHex)
-    /// Cautionary but not destructive states: pinned notes, cooling down, warnings.
-    static let cautionHex = "#FBBF24"
-    static let caution = Color(hex: cautionHex)
-    /// Errors, destructive actions, tests and exams: one consistent red.
-    static let dangerHex = "#FF6B6B"
-    static let danger = Color(hex: dangerHex)
-    static let agentStuck = Color(hex: "#FF8A65")
+    static let amber = Color(hex: "#FF9F0A")
+    /// Focus timer's rest phase; kept apart from the (green) default accent.
+    static let restHex = "#64D2FF"
+    static let rest = Color(hex: restHex)
+    /// Tests and exams: one consistent red so they stand out from homework.
+    static let test = Color(hex: "#FF6B6B")
 
     // Surfaces
     static let windowRGB: UInt32 = 0x08080B
@@ -46,51 +31,65 @@ enum DroppyUI {
     static let card = Color.white.opacity(0.065)
     static let cardRaised = Color.white.opacity(0.105)
     static let cardSunken = Color.black.opacity(0.35)
-    /// Increased Contrast mirror — set from the island/Settings roots (system
-    /// value via NSWorkspace) and by the snapshot matrix. Tokens below read
-    /// it at evaluation time, so any body re-evaluation picks the state up.
-    nonisolated(unsafe) static var increasedContrast = false
-
-    /// The effective Increased Contrast state: the real workspace setting,
-    /// or the snapshot-matrix override when rendered offscreen. Production
-    /// never passes the override; the setting rarely changes at runtime, so
-    /// the workspace value is read on appear rather than observed.
-    @MainActor
-    static func updateIncreasedContrast(snapshotOverride: Bool) {
-        increasedContrast = snapshotOverride || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-    }
-
-    /// Borders jump from decorative hairlines to deliberate edges under
-    /// Increased Contrast, mirroring what the system does to its own chrome.
     static var stroke: Color { Color.white.opacity(increasedContrast ? 0.42 : 0.12) }
     static var strokeStrong: Color { Color.white.opacity(increasedContrast ? 0.6 : 0.2) }
 
     // Type
-    static let textOpacity: Double = 0.96
-    static let textSecondaryOpacity: Double = 0.56
-    static let textTertiaryOpacity: Double = 0.5
     static var text: Color { Color.white.opacity(increasedContrast ? 1.0 : textOpacity) }
-    /// Secondary text is the readability failure Increased Contrast exists
-    /// for: 0.56/0.5 opacities on near-black fail even nominal contrast, so
-    /// they climb to 0.85/0.78 when the setting is on.
     static var textSecondary: Color { Color.white.opacity(increasedContrast ? 0.85 : textSecondaryOpacity) }
     static var textTertiary: Color { Color.white.opacity(increasedContrast ? 0.78 : textTertiaryOpacity) }
 
-    /// White foreground for quiet text and affordances on dark chrome, for
-    /// the surfaces that predate the tokens. The default render is exactly
-    /// `base`. Increased Contrast compresses the distance to opaque
-    /// (0.3→0.76, 0.5→0.83, 0.7→0.9, 0.9→0.97) rather than adding a flat
-    /// amount, because the lift must be monotonic: state pairs like
-    /// `available ? 0.95 : 0.35` have to keep their ordering and never
-    /// collapse to the same value or invert.
-    static func whiteForeground(_ base: Double) -> Color {
-        Color.white.opacity(increasedContrast ? 1.0 - (1.0 - base) * 0.35 : base)
+    // Radii
+    static let rWindow: CGFloat = 20
+    static let rPanel: CGFloat = 22
+    static let rCard: CGFloat = 18
+    static let rTile: CGFloat = 14
+    static let rSmall: CGFloat = 10
+
+    /// Spacing: four steps, so gaps inside cards and between them stay in rhythm.
+    enum Space {
+        /// Between an icon and its label, or two lines of one block.
+        static let xs: CGFloat = 4
+        /// Between items in a row or rows in a list.
+        static let s: CGFloat = 6
+        /// Inside a card, and between a card's sections.
+        static let m: CGFloat = 10
+        /// Between cards and page sections.
+        static let l: CGFloat = 14
     }
 
-    /// Gentler lift for placeholder/prompt text, which must stay visibly
-    /// quieter than entered text even under Increased Contrast.
-    static func whitePlaceholder(_ base: Double) -> Color {
-        Color.white.opacity(increasedContrast ? min(1.0, base + 0.35) : base)
+    // Type: the site's own faces. Inter for interface text, Inter Tight for
+    // titles and figures, on a short scale so sizes don't drift. Anything
+    // requested below the scale snaps up; nothing renders under 9.5pt.
+    enum TextSize {
+        static let caption: CGFloat = 9.5
+        static let body: CGFloat = 11
+        static let emphasis: CGFloat = 12.5
+        static let title: CGFloat = 15
+    }
+
+    static func font(_ size: CGFloat, _ weight: Font.Weight = .regular, rounded: Bool = false) -> Font {
+        // Snap to the design scale first (so token sizes never drift), then
+        // apply the Dynamic Type multiplier — snapping after scaling would
+        // quantize small steps away. The family boundary is a design decision,
+        // so it compares the unscaled size.
+        let snapped = snappedTextSize(size) * typeScale
+        guard size < 13.5 else {
+            return DroppyFonts.font(.interTight, size: snapped, weight: weight)
+        }
+        return DroppyFonts.font(.inter, size: snapped, weight: weight)
+    }
+
+    /// Titles: Inter Tight, like `.section-heading` on the site.
+    static func display(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
+        DroppyFonts.font(.interTight, size: scaled(size), weight: weight)
+    }
+
+    /// Clocks, counts and times: Inter Tight with tabular figures so digits
+    /// don't jitter as they change.
+    static func number(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
+        DroppyFonts.font(size >= 13.5 ? .interTight : .inter, size: max(size * typeScale, TextSize.caption), weight: weight)
+            .monospacedDigit()
     }
 }
 

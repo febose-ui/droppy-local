@@ -23,22 +23,21 @@ final class HomeQueueState: ObservableObject {
 /// here: there is no separate Home or second Music page.
 struct ShelfMusicPage: View {
     let accent: Color
-    @ObservedObject var player = NowPlayingService.shared
+    @ObservedObject private var player = NowPlayingService.shared
     @ObservedObject private var lyrics = LyricsService.shared
-    @ObservedObject var queue = HomeQueueState.shared
+    @ObservedObject private var queue = HomeQueueState.shared
     /// Read off the main actor in `.task`: a `@State` default is evaluated on
     /// every re-init of this view, and each Core Audio property read is IPC.
-    @State var output: AudioOutput.Device?
-    @State var outputs: [AudioOutput.Device] = []
+    @State private var output: AudioOutput.Device?
+    @State private var outputs: [AudioOutput.Device] = []
     /// The system output picker is an overlay inside the island, not a sheet
-    /// that would cover the menu bar. Its visibility is shared with the island
-    /// so Escape closes the picker before the island itself.
-    @ObservedObject var outputPicker = MusicOutputPickerState.shared
+    /// that would cover the menu bar.
+    @State private var showsOutputPicker = false
     /// Where the scrubber is being dragged to, so the bar and the times follow
     /// the pointer live; the seek itself happens on release.
-    @State var scrub: Double?
-    @State var hoversScrubber = false
-    @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @State private var scrub: Double?
+    @State private var hoversScrubber = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Artwork steps down while Playing Next is open, to leave it the room.
     private var artworkSize: CGFloat { queue.isOpen ? 64 : 134 }
@@ -73,21 +72,7 @@ struct ShelfMusicPage: View {
                 } else {
                     VStack(spacing: 10) {
                         if player.errorMessage != nil { MediaRecoveryRow(player: player) }
-                        if player.source == nil {
-                            EmptyState(
-                                icon: "music.note",
-                                title: L10n.s("Nothing playing"),
-                                subtitle: L10n.s("Open Music or Spotify and the controls, artwork and lyrics appear here."),
-                                actionTitle: L10n.s("Open Music"),
-                                action: {
-                                    if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Music") {
-                                        NSWorkspace.shared.openApplication(at: url, configuration: .init())
-                                    }
-                                }
-                            )
-                        } else {
-                            notes
-                        }
+                        notes
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .transition(.opacity)
@@ -95,10 +80,10 @@ struct ShelfMusicPage: View {
                 transport
                 if queue.isOpen {
                     if player.errorMessage != nil {
-                        MediaRecoveryRow(player: player).padding(.top, DroppyUI.Space.m)
+                        MediaRecoveryRow(player: player).padding(.top, 10)
                     }
                     PlayingNextList(player: player)
-                        .padding(.top, DroppyUI.Space.ml)
+                        .padding(.top, 12)
                         .frame(maxHeight: .infinity, alignment: .top)
                         .transition(.opacity)
                 }
@@ -108,7 +93,7 @@ struct ShelfMusicPage: View {
             .padding(.horizontal, ShelfMetrics.schoolInset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
-            if outputPicker.isOpen {
+            if showsOutputPicker {
                 OutputPickerSheet(onClose: {
                     withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { showsOutputPicker = false }
                 })
@@ -116,7 +101,6 @@ struct ShelfMusicPage: View {
             }
         }
         .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.86), value: queue.isOpen)
-        .onDisappear { outputPicker.isOpen = false }
         .onChange(of: player.trackName) { _, _ in
             if queue.isOpen { player.refreshQueue() }
         }
@@ -139,9 +123,9 @@ struct ShelfMusicPage: View {
 
     private var playerRow: some View {
         HStack(alignment: .top, spacing: 14) {
-            ArtworkTile(cornerRadius: DroppyUI.rTile)
+            ArtworkTile(cornerRadius: 14)
                 .frame(width: artworkSize, height: artworkSize)
-                .clipShape(RoundedRectangle(cornerRadius: DroppyUI.rTile, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .shadow(color: tint.opacity(0.5), radius: 12, y: 4)
                 // Paused, the artwork settles back a little, as in Music itself.
                 .scaleEffect(player.isPlaying || reduceMotion ? 1 : 0.94)
@@ -151,14 +135,14 @@ struct ShelfMusicPage: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(player.trackName)
-                    .font(DroppyUI.font(queue.isOpen ? 15 : 19, .semibold))
+                    .font(.system(size: queue.isOpen ? 15 : 19, weight: .semibold))
                     .foregroundStyle(.white)
                     // With the queue open the artwork is 64 pt tall; a second
                     // title line would push the artist into the scrubber.
                     .lineLimit(queue.isOpen ? 1 : 2)
                 Text(player.artistName)
-                    .font(DroppyUI.emphasisFont())
-                    .foregroundStyle(DroppyUI.whiteForeground(0.6))
+                    .font(.system(size: 13))
+                    .foregroundStyle(.white.opacity(0.6))
                     .lineLimit(1)
                 // With no source, the artist line already says "Open Music or
                 // Spotify"; a second line naming both apps would only repeat it.
@@ -204,8 +188,8 @@ struct ShelfMusicPage: View {
             if let line = lyrics.line(at: player.elapsed) {
                 VStack(spacing: 3) {
                     Text(line)
-                        .font(DroppyUI.titleFont(.medium))
-                        .foregroundStyle(DroppyUI.Palette.musicPink.opacity(0.9))
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Color(hex: 0xEC4899).opacity(0.9))
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
                         .id(line)
@@ -214,8 +198,8 @@ struct ShelfMusicPage: View {
                         // Plain lyrics have no timestamps; say so rather than
                         // passing an estimate off as synced.
                         Text(LyricsService.unsyncedLabel)
-                            .font(DroppyUI.captionFont())
-                            .foregroundStyle(DroppyUI.whiteForeground(0.4))
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(.white.opacity(0.4))
                     }
                 }
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: line)
@@ -230,7 +214,7 @@ struct ShelfMusicPage: View {
 
     private func caption(_ text: String) -> some View {
         Text(text)
-            .font(DroppyUI.captionFont())
+            .font(DroppyUI.font(9))
             .foregroundStyle(DroppyUI.textTertiary)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)

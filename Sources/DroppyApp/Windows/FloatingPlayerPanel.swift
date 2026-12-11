@@ -122,25 +122,6 @@ final class FloatingPlayerPanel: LazyContentPanel {
     }
 }
 
-enum FloatingPlayerLayoutMetrics {
-    static func playerArtworkHeight(typeScale: CGFloat) -> CGFloat {
-        guard typeScale > 1.0 else { return 320 }
-        return max(250, 320 - (typeScale - 1) * 115)
-    }
-
-    static func playerControlSpacing(typeScale: CGFloat) -> CGFloat {
-        typeScale > 1.1 ? 8 : 12
-    }
-
-    static func playerTopPadding(typeScale: CGFloat) -> CGFloat {
-        typeScale > 1.1 ? 12 : 16
-    }
-
-    static func playerBottomSpacerMin(typeScale: CGFloat) -> CGFloat {
-        typeScale > 1.1 ? 2 : 8
-    }
-}
-
 struct FloatingPlayerView: View {
     @ObservedObject var model: FloatingPlayerModel
     @ObservedObject private var player = NowPlayingService.shared
@@ -153,8 +134,6 @@ struct FloatingPlayerView: View {
     private var controlsEnabled: Bool {
         player.source == "Music" || player.source == "Spotify"
     }
-
-    private var currentTypeScale: CGFloat { DroppyUI.typeScale(for: dynamicTypeSize) }
 
     var body: some View {
         ZStack {
@@ -183,8 +162,6 @@ struct FloatingPlayerView: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: model.size.cornerRadius, style: .continuous))
             .animation(IslandMotion.playerAnimation(reduceMotion: reduceMotion), value: model.size)
-            .onAppear { DroppyUI.updateTypeScale(dynamicTypeSize) }
-            .onChange(of: dynamicTypeSize) { _, size in DroppyUI.updateTypeScale(size) }
             .contextMenu {
                 sizeChoices
             }
@@ -233,7 +210,7 @@ struct FloatingPlayerView: View {
                     .contentTransition(.opacity)
                 Text(player.artistName)
                     .font(DroppyUI.font(10))
-                    .foregroundStyle(DroppyUI.whiteForeground(0.5))
+                    .foregroundStyle(.white.opacity(0.5))
                     .lineLimit(1)
                     .contentTransition(.opacity)
             }
@@ -301,7 +278,7 @@ struct FloatingPlayerView: View {
                         .frame(width: 20, height: 20)
                         .overlay {
                             Image(systemName: "music.note")
-                                .font(DroppyUI.font(9, .bold))
+                                .font(.system(size: 9, weight: .bold))
                                 .foregroundStyle(.white)
                         }
                         .padding(12)
@@ -465,7 +442,6 @@ struct FloatingPlayerView: View {
 
 /// Album artwork for the current track, or a gradient placeholder while none is loaded.
 struct ArtworkTile: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var cornerRadius: CGFloat
     @ObservedObject private var player = NowPlayingService.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

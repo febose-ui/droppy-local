@@ -111,9 +111,6 @@ struct IslandTodayView: View {
             let pending = store.allHomework(calendar.homework).filter { !store.isDone($0) }
             let overdue = HomeworkBoard.overdueCount(pending, now: now)
             let dueSoon = HomeworkBoard.dueSoonCount(pending, now: now)
-            let loadState = ScheduleLoadState(accessDenied: calendar.accessDenied,
-                                              isLoading: calendar.isLoading,
-                                              hasLoadedRange: calendar.loadedRange != nil)
 
             IslandPageTemplate(
                 icon: "calendar",
@@ -144,8 +141,6 @@ struct IslandTodayView: View {
                                 .id(Calendar.current.startOfDay(for: selected))
                                 .transition(ListMotion.slide(forward: forward))
                         }
-                    } else {
-                        scheduleStateCard(loadState)
                     }
                 }
             )
@@ -157,30 +152,6 @@ struct IslandTodayView: View {
         .onChange(of: calendar.accessGranted) { _, granted in
             guard granted else { return }
             Task { await calendar.refresh(weekContaining: selected) }
-        }
-    }
-
-    @ViewBuilder
-    private func scheduleStateCard(_ state: ScheduleLoadState) -> some View {
-        switch state {
-        case .loading:
-            QuietLoadingState(title: L10n.s("Loading schedule…"))
-        case .permissionDenied:
-            EmptyState(
-                icon: "calendar.badge.exclamationmark",
-                title: L10n.s("Calendar access is off"),
-                subtitle: L10n.s("Droppy can't read your timetable or Calendar events. Turn access on, then retry."),
-                actionTitle: L10n.s("Open Permissions"),
-                action: {
-                    NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.permissions)
-                },
-                secondaryActionTitle: L10n.s("Retry"),
-                secondaryAction: {
-                    Task { await calendar.refresh(weekContaining: selected) }
-                }
-            )
-        case .ready:
-            EmptyView()
         }
     }
 
@@ -197,27 +168,27 @@ struct IslandTodayView: View {
 
     private func homeworkUrgencyPill(overdue: Int, dueSoon: Int) -> some View {
         let segments = ScheduleHomeworkUrgency.segments(overdue: overdue, dueSoon: dueSoon)
-        let tint = overdue > 0 ? DroppyUI.danger : DroppyUI.amber
+        let tint = overdue > 0 ? DroppyUI.test : DroppyUI.amber
         return HStack(spacing: 4) {
             ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
                 if index > 0 {
                     Text("·")
-                        .font(DroppyUI.captionFont(.semibold))
+                        .font(DroppyUI.font(9.5, .semibold))
                         .foregroundStyle(DroppyUI.textTertiary)
                 }
                 HStack(spacing: 3) {
                     Image(systemName: segment.icon)
-                        .font(DroppyUI.captionFont(.bold))
+                        .font(.system(size: 8, weight: .bold))
                     Text(segment.text)
-                        .font(DroppyUI.captionFont(.semibold))
+                        .font(DroppyUI.font(9.5, .semibold))
                 }
-                .foregroundStyle(segment.kind == .overdue ? DroppyUI.danger : DroppyUI.amber)
+                .foregroundStyle(segment.kind == .overdue ? DroppyUI.test : DroppyUI.amber)
             }
         }
         .lineLimit(1)
         .fixedSize(horizontal: true, vertical: false)
-        .padding(.horizontal, DroppyUI.Space.sm)
-        .padding(.vertical, DroppyUI.Space.xxs)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
         .background(tint.opacity(0.14), in: Capsule())
     }
 
@@ -353,7 +324,6 @@ struct IslandTodayView: View {
         }
         .buttonStyle(DroppyPressStyle())
         .accessibilityLabel(days < 0 ? L10n.s("Previous day") : L10n.s("Next day"))
-        .keyboardShortcut(days < 0 ? .leftArrow : .rightArrow, modifiers: [])
         .help(days < 0 ? L10n.s("Previous day") : L10n.s("Next day"))
     }
 }

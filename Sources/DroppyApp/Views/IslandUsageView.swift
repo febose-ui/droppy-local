@@ -34,8 +34,6 @@ struct IslandUsageView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let previewMode: Bool
 
-    @MainActor private static var warmReports: [UsageWindow: (at: Date, report: UsageReport)] = [:]
-
     @MainActor
     init(
         island: IslandState? = nil,

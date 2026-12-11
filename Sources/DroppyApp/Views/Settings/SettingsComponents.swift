@@ -6,17 +6,12 @@ enum SettingsMetrics {
     static let contentWidth: CGFloat = 704
     static let innerWidth: CGFloat = 684
     // Sampled from the recording.
-    static let backgroundRGB: UInt32 = 0x181818
-    static let background = Color(hex: backgroundRGB)
-    static let card = DroppyUI.Palette.settingsCard
+    static let background = Color(hex: "#181818")
+    static let card = Color(hex: "#1C1C1C")
     static let separator = Color.white.opacity(0.06)
-    static let chip = DroppyUI.Palette.settingsChip
-    static let secondaryOpacity: Double = 0.55
-    static let tertiaryOpacity: Double = 0.5
-    static let secondary = Color.white.opacity(secondaryOpacity)
-    static let tertiary = Color.white.opacity(tertiaryOpacity)
-    static let cardRadius: CGFloat = 12
-    static let chipRadius: CGFloat = 7
+    static let chip = Color(hex: "#2A2A2A")
+    static let secondary = Color.white.opacity(0.55)
+    static let tertiary = Color.white.opacity(0.32)
 }
 
 // MARK: - Page shells
@@ -47,16 +42,16 @@ struct SPinnedPage<Banner: View, Content: View>: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 Section {
-                    content()
-                        .padding(.bottom, DroppyUI.Space.xxl)
+                    VStack(alignment: .leading, spacing: 0) { content() }
+                        .padding(.bottom, 24)
                 } header: {
                     VStack(spacing: 9) {
                         banner()
                         Text(caption)
-                            .font(DroppyUI.emphasisFont(.medium))
+                            .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(SettingsMetrics.secondary)
                     }
-                    .padding(.bottom, DroppyUI.Space.sm)
+                    .padding(.bottom, 8)
                     .background(SettingsMetrics.background)
                 }
             }
@@ -87,7 +82,7 @@ struct SHero: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let help { SInfo(help: help) }
             }
-            .font(DroppyUI.emphasisFont())
+            .font(.system(size: 13))
             .foregroundStyle(SettingsMetrics.secondary)
             .padding(.top, 5)
         }
@@ -115,7 +110,7 @@ struct SSection<Content: View>: View {
                         .accessibilityAddTraits(.isHeader)
                     if let subtitle {
                         Text(subtitle)
-                            .font(DroppyUI.emphasisFont())
+                            .font(.system(size: 13))
                             .foregroundStyle(SettingsMetrics.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -139,7 +134,7 @@ struct SCard<Content: View>: View {
             .frame(maxWidth: .infinity)
             .padding(.top, -1)
             .background(SettingsMetrics.card)
-            .clipShape(RoundedRectangle(cornerRadius: SettingsMetrics.cardRadius, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .padding(.bottom, bottomGap)
     }
 }
@@ -153,57 +148,22 @@ struct SComingLaterNotice: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "clock.arrow.circlepath")
-                .font(DroppyUI.titleFont())
-                .foregroundStyle(DroppyUI.caution)
+                .font(.system(size: 15))
+                .foregroundStyle(Color(hex: "#F0B249"))
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 3) {
                 Text(L10n.s(notice.title))
-                    .font(DroppyUI.emphasisFont(.semibold))
+                    .font(.system(size: 13, weight: .semibold))
                 Text(L10n.s(notice.detail))
-                    .font(DroppyUI.bodyFont())
+                    .font(.system(size: 11))
                     .foregroundStyle(SettingsMetrics.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(DroppyUI.Space.ml)
+        .padding(12)
         .background(SettingsMetrics.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(L10n.f("%@. %@", notice.title, notice.detail))
-    }
-}
-
-/// A compact empty-results card for searchable Settings pages. Static
-/// preference panes do not need artificial load/error machinery, but a search
-/// that filters everything away still explains itself and offers the way back.
-struct SettingsEmptyResults: View {
-    let title: String
-    let subtitle: String
-    let actionTitle: String
-    let action: () -> Void
-
-    var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(DroppyUI.font(18, .medium))
-                .foregroundStyle(SettingsMetrics.tertiary)
-            Text(title)
-                .font(DroppyUI.emphasisFont(.semibold))
-            Text(subtitle)
-                .font(DroppyUI.bodyFont())
-                .foregroundStyle(SettingsMetrics.secondary)
-                .multilineTextAlignment(.center)
-            Button(actionTitle, action: action)
-                .buttonStyle(.plain)
-                .font(DroppyUI.bodyFont(.semibold))
-                .foregroundStyle(DroppyUI.info)
-                .padding(.horizontal, DroppyUI.Space.ml)
-                .frame(height: 24)
-                .background(DroppyUI.info.opacity(0.14), in: Capsule())
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 28)
-        .padding(.horizontal, DroppyUI.Space.xl)
-        .background(SettingsMetrics.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
@@ -214,7 +174,7 @@ struct SInfo: View {
 
     var body: some View {
         Image(systemName: "info.circle.fill")
-            .font(DroppyUI.bodyFont())
+            .font(.system(size: 11))
             .foregroundStyle(SettingsMetrics.tertiary)
             .help(help)
             .accessibilityLabel(L10n.s("More information"))

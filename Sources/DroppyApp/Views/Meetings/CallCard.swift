@@ -11,7 +11,6 @@ struct CallCard: View {
     /// Pins elapsed time for snapshots so a render is deterministic.
     var previewNow: Date?
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var now = Date()
     @State private var lastResult: CallControlResult?
     private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()

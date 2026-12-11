@@ -5,17 +5,17 @@ import SwiftUI
 /// Agents waiting on you come first, with Deny and Approve right in the row.
 /// Tapping a row opens its session sheet.
 struct IslandAgentsView: View {
-    @ObservedObject var monitor = AgentMonitor.shared
-    @ObservedObject var hub = AgentHub.shared
-    @ObservedObject var hooks = AgentHookCenter.shared
+    @ObservedObject private var monitor = AgentMonitor.shared
+    @ObservedObject private var hub = AgentHub.shared
+    @ObservedObject private var hooks = AgentHookCenter.shared
     var island: IslandState?
     @AppStorage(AgentVisibility.key(.antigravity), store: .droppy) private var antigravityEnabled = true
-    @State var hiddenFolders = LapPrivacy.hiddenFolders()
-    @State var showsAntigravity = false
-    @State var antigravityID: String?
-    @State var showsLaunch = false
+    @State private var hiddenFolders = LapPrivacy.hiddenFolders()
+    @State private var showsAntigravity = false
+    @State private var antigravityID: String?
+    @State private var showsLaunch = false
     /// The row whose session sheet is open.
-    @State var detailRowID: String?
+    @State private var detailRowID: String?
     /// The finished or stuck row being handed to another agent.
     @State private var handOffRowID: String?
     @ObservedObject private var handoffs = AgentHandoffs.shared
@@ -99,14 +99,14 @@ struct IslandAgentsView: View {
                             AgentLaunchSheet(title: L10n.s("Hand to\u{2026}"), context: L10n.f("From %@ \u{00B7} %@", row.toolName, row.title),
                                              initialTask: handoffTask(for: row), initialFolder: repo(of: row),
                                              excluding: tool(of: row), recentFolders: recentFolders, island: island,
-                                             onCancel: { withAnimation(quickMotion) { handOffRowID = nil } },
+                                             onCancel: { withAnimation(.snappy(duration: 0.2)) { handOffRowID = nil } },
                                              onStart: { request in handOff(row, request) })
                                 .frame(maxHeight: .infinity, alignment: .top)
                                 .transition(sheetTransition)
                         }
                         if showsLaunch {
                             AgentLaunchSheet(title: L10n.s("New agent"), recentFolders: recentFolders, island: island,
-                                             onCancel: { withAnimation(quickMotion) { showsLaunch = false } },
+                                             onCancel: { withAnimation(.snappy(duration: 0.2)) { showsLaunch = false } },
                                              onStart: { request in launch(request) })
                                 .frame(maxHeight: .infinity, alignment: .top)
                                 .transition(sheetTransition)
@@ -119,7 +119,7 @@ struct IslandAgentsView: View {
         }
     }
 
-    var antigravityButton: some View {
+    private var antigravityButton: some View {
         Button { showsAntigravity = true } label: {
             AgentToolTile(tool: AgentSession.Tool.antigravity.rawValue, size: 22)
         }
@@ -128,10 +128,10 @@ struct IslandAgentsView: View {
         .help(L10n.s("Antigravity tasks"))
     }
 
-    var newButton: some View {
-        Button { withAnimation(quickMotion) { showsLaunch = true } } label: {
+    private var newButton: some View {
+        Button { withAnimation(.snappy(duration: 0.2)) { showsLaunch = true } } label: {
             Label(L10n.s("New"), systemImage: "plus")
-                .font(DroppyUI.bodyFont(.semibold))
+                .font(DroppyUI.font(11, .semibold))
                 .foregroundStyle(DroppyUI.text.opacity(0.9))
                 .lineLimit(1)
                 .padding(.horizontal, DroppyUI.Space.m)
@@ -173,7 +173,7 @@ struct IslandAgentsView: View {
     /// One entry in the list: a section heading or a row (with its waiting
     /// approval, if any). One ForEach for all of them, so a row that moves
     /// from Working to Earlier slides there instead of popping.
-    enum Item: Identifiable {
+    private enum Item: Identifiable {
         case heading(String, count: Int, tint: Color)
         case row(AgentRowModel, approval: PendingApproval?)
 
@@ -185,18 +185,11 @@ struct IslandAgentsView: View {
         }
 
         /// What the list animates on: order, and which rows hold an approval.
-        /// Row content is deliberately absent — elapsed captions and status text
-        /// update inside the existing row instead of making SwiftUI remove and
-        /// recreate it every TimelineView tick.
         var key: String {
             switch self {
             case .heading(let title, let count, _): "\(title)\(count)"
             case .row(let row, let approval): "\(row.id)|\(approval?.id ?? "")"
             }
-        }
-
-        static func animationKeys(_ items: [Item]) -> [String] {
-            items.map(\.key)
         }
     }
 
@@ -233,7 +226,7 @@ struct IslandAgentsView: View {
     }
 
     /// Each section's rows, in order; empty sections are left out.
-    func items(_ rows: [AgentRowModel]) -> [Item] {
+    private func items(_ rows: [AgentRowModel]) -> [Item] {
         AgentSection.allCases.flatMap { section -> [Item] in
             let members = rows.filter { AgentSection.of($0.state) == section }
             guard !members.isEmpty else { return [] }
@@ -242,7 +235,7 @@ struct IslandAgentsView: View {
     }
 
     /// The approval this row's agent is waiting on, by its hook or session id.
-    func approval(for row: AgentRowModel) -> PendingApproval? {
+    private func approval(for row: AgentRowModel) -> PendingApproval? {
         let keys = Set([row.hookID, row.monitor?.nativeSessionID].compactMap { $0?.lowercased() })
         guard !keys.isEmpty else { return nil }
         return hub.pending.first { keys.contains($0.request.agentId.lowercased()) }
@@ -250,7 +243,7 @@ struct IslandAgentsView: View {
 
     /// `covered` is true while a sheet is open over the list; the rows under it
     /// must not take keys then.
-    func list(_ rows: [AgentRowModel], now: Date, covered: Bool) -> some View {
+    private func list(_ rows: [AgentRowModel], now: Date, covered: Bool) -> some View {
         let items = items(rows)
         let matched = Set(items.compactMap { item -> String? in
             if case .row(_, let approval) = item { return approval?.id }
@@ -273,15 +266,10 @@ struct IslandAgentsView: View {
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 if rows.isEmpty && hub.pending.isEmpty {
-                    if monitor.hasCompletedInitialScan {
-                        AgentsEmptyState { withAnimation(quickMotion) { showsLaunch = true } }
-                            .frame(maxWidth: .infinity, minHeight: 280)
-                            .transition(.opacity)
-                    } else {
-                        QuietLoadingState(title: L10n.s("Looking for agents…"))
-                            .frame(minHeight: 280)
-                            .transition(.opacity)
-                    }
+                    AgentsEmptyState { withAnimation(.snappy(duration: 0.2)) { showsLaunch = true } }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 280)
+                        .transition(.opacity)
                 }
                 ForEach(items) { item in
                     switch item {
@@ -319,19 +307,19 @@ struct IslandAgentsView: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: rows.isEmpty)
     }
 
-    func openSheet(_ row: AgentRowModel) {
+    private func openSheet(_ row: AgentRowModel) {
         if antigravityEnabled, let session = row.monitor, session.tool == .antigravity || session.via == .antigravity {
             antigravityID = session.nativeSessionID?.lowercased() ?? session.id
             showsAntigravity = true
         } else {
-            withAnimation(quickMotion) { detailRowID = row.id }
+            withAnimation(.snappy(duration: 0.2)) { detailRowID = row.id }
         }
     }
 
     /// "Codex isn't connected to the notch · Connect": only for an agent whose
     /// CLI is installed and whose hook is missing or needs repair.
     @ViewBuilder
-    var connectPrompt: some View {
+    private var connectPrompt: some View {
         let needs = AgentHookInstaller.Agent.allCases.filter { agent in
             guard let status = hooks.statuses[agent], AgentHookCenter.cliInstalled(agent) else { return false }
             return !status.isGood && (status.reachable || !status.installed)
@@ -342,12 +330,12 @@ struct IslandAgentsView: View {
                 AgentToolTile(tool: agent.displayName, size: 24)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(status?.installed == true || status?.stale == true ? L10n.f("%@ needs a repair", agent.displayName) : L10n.f("%@ isn't connected", agent.displayName))
-                        .font(DroppyUI.emphasisFont(.medium))
+                        .font(DroppyUI.font(12.5, .medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                         .allowsTightening(true)
                     Text(L10n.s("Approvals show up here once it is"))
-                        .font(DroppyUI.bodyFont())
+                        .font(DroppyUI.font(11))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                 }
@@ -357,7 +345,7 @@ struct IslandAgentsView: View {
                 } else {
                     Button(status?.installed == true || status?.stale == true ? L10n.s("Repair") : L10n.s("Connect")) { hooks.connect(agent) }
                         .buttonStyle(.plain)
-                        .font(DroppyUI.bodyFont(.semibold))
+                        .font(DroppyUI.font(11, .semibold))
                         .foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, DroppyUI.Space.m)
                         .frame(height: 24)
@@ -371,7 +359,7 @@ struct IslandAgentsView: View {
         }
         if let message = hooks.message, hooks.busy == nil, needs.isEmpty == false || message.contains("connected") {
             Text(message)
-                .font(DroppyUI.bodyFont())
+                .font(DroppyUI.font(11))
                 .foregroundStyle(DroppyUI.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -379,7 +367,7 @@ struct IslandAgentsView: View {
 
     // MARK: Session sheet
 
-    func sheet(for row: AgentRowModel, rows: [AgentRowModel], now: Date) -> some View {
+    private func sheet(for row: AgentRowModel, rows: [AgentRowModel], now: Date) -> some View {
         AgentSessionSheet(
             row: row,
             session: row.hookID.flatMap { hub.sessions[$0] },
@@ -389,7 +377,7 @@ struct IslandAgentsView: View {
             canJump: row.monitor != nil || pid(of: row) != nil,
             canStop: canStop(row),
             steerReceipt: row.hookID.flatMap { hub.receipts[$0] },
-            onClose: { withAnimation(quickMotion) { detailRowID = nil } },
+            onClose: { withAnimation(.snappy(duration: 0.2)) { detailRowID = nil } },
             onUndo: { checkpoint in if let id = row.hookID { hub.undo(to: checkpoint, agent: id) } },
             onOpenLink: { link in openLink(link, rows: rows) },
             onOpenTerminal: { openTerminal(row) },

@@ -76,27 +76,6 @@ enum ClipIntakePresentation {
     }
 }
 
-/// Recoverable encrypted-history failure shown wherever file clips are read.
-/// It gives one direct retry and one route to the encryption controls; the
-/// saved ciphertext is left untouched unless recovery succeeds.
-struct ClipboardHistoryRecoveryState: View {
-    let retry: () -> Void
-
-    var body: some View {
-        EmptyState(
-            icon: "lock.trianglebadge.exclamationmark",
-            title: L10n.s("Clips are locked"),
-            subtitle: L10n.s("The saved history can't be decrypted with the Keychain key available now. Nothing was overwritten."),
-            actionTitle: L10n.s("Retry"),
-            action: retry,
-            secondaryActionTitle: L10n.s("Open Clipboard Settings"),
-            secondaryAction: {
-                NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.clipboard)
-            }
-        )
-    }
-}
-
 /// The Clips tab: copy history and files on one card. Drop files anywhere on the
 /// page or pick them with +. Tap a clip to copy it again, and drag a file clip out
 /// to another app. Files are kept by path; one that has since moved shows as Missing.
@@ -112,24 +91,23 @@ struct IslandClipboardView: View {
     /// Test-only override for the Source app icon setting so tests never touch
     /// `UserDefaults.droppy`.
     var showSourceOverride: Bool?
-    /// Test/snapshot override for the type-filter row so a render can show it
-    /// without writing the owner's `settings.clipboard.showFilters`.
+    /// Snapshot-only override for the type-filter row.
     var showFiltersOverride: Bool?
     /// Injectable announcement sink (defaults to `LiveActivityCenter.shared.announce`).
     var announceFeedback: (@MainActor (String, String, String) -> Void)?
     /// Injectable single-file picker for Locate Original (defaults to `NSOpenPanel`).
     var pickOriginal: (@MainActor (ClipboardItem) -> URL?)?
 
-    @State var copiedID: UUID?
-    @State var filterInsertion: Edge = .trailing
-    @State var filterRemoval: Edge = .leading
+    @State private var copiedID: UUID?
+    @State private var filterInsertion: Edge = .trailing
+    @State private var filterRemoval: Edge = .leading
     /// Card views Share… anchors to, found again by clip id when chosen.
-    @State var shareAnchors = ClipShare.Anchors()
+    @State private var shareAnchors = ClipShare.Anchors()
     /// Passive off-main-actor availability cache for card/row/menu rendering.
     /// Never authorizes Copy, drag, Quick Look or Share (those re-verify live).
-    @StateObject var availability: ClipAvailabilityStore
+    @StateObject private var availability: ClipAvailabilityStore
     /// Bounded main-actor cache for source-app badges (`sourceBundleID`).
-    @StateObject var sourceIcons: ClipSourceIconCache
+    @StateObject private var sourceIcons: ClipSourceIconCache
     /// Memoized AirDrop capability for passive menu construction (at most once
     /// per Clips mount; clicking Nearby share still re-verifies files live).
     @State private var nearbyCapability: ClipNearbyCapability
@@ -146,20 +124,6 @@ struct IslandClipboardView: View {
     private static let tint = Color(hex: 0x06B6D4)
     private static let inverseInk = Color(nsColor: .windowBackgroundColor)
     private static let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
-
-    /// What Escape in the Clips search field should do: clear a live search
-    /// first, then (on the next press) give up focus so the island root can
-    /// treat the following Escape as "close".
-    enum ClipSearchEscape: Equatable {
-        case clearQuery
-        case resignFocus
-    }
-
-    static func escapeAction(query: String) -> ClipSearchEscape {
-        query.isEmpty ? .resignFocus : .clearQuery
-    }
-
-    var showFiltersEnabled: Bool { showFiltersOverride ?? showFilters }
 
     init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil, saveToNotes: ((ClipboardItem) -> Void)? = nil, availability: ClipAvailabilityStore? = nil, sourceIcons: ClipSourceIconCache? = nil, nearbyCapability: ClipNearbyCapability? = nil, layoutOverride: String? = nil, showSourceOverride: Bool? = nil, showFiltersOverride: Bool? = nil, announceFeedback: (@MainActor (String, String, String) -> Void)? = nil, pickOriginal: (@MainActor (ClipboardItem) -> URL?)? = nil) {
         _clipboard = ObservedObject(wrappedValue: clipboard)
@@ -194,20 +158,6 @@ struct IslandClipboardView: View {
             }
         )
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted, perform: acceptDrop)
-        .background {
-            // ⌘F focuses the search field while Clips shows, like the Notes
-            // page's ⌘F. The key equivalent reaches an island that is already
-            // key (search autofocus, a click, or the hotkey).
-            Button("") {
-                island.makeKey()
-                searchFocused = true
-            }
-            .keyboardShortcut("f", modifiers: .command)
-            .frame(width: 0, height: 0)
-            .opacity(0.001)
-            .accessibilityHidden(true)
-            .focusable(false)
-        }
         .overlay {
             if isDropTargeted { dropHint }
         }
@@ -219,7 +169,6 @@ struct IslandClipboardView: View {
             availability.reconcile(with: newItems)
         }
         .onAppear {
-            availability.reconcile(with: clipboard.items)
             sourceIcons.startObserving()
             guard autoFocus else { return }
             island.makeKey()
@@ -233,7 +182,35 @@ struct IslandClipboardView: View {
         .animation(reduceMotion ? nil : .spring(response: SettingsKey.springResponse(forKey: "settings.clipboard.animationSpeed"), dampingFraction: 0.85), value: filtered.map(\.id))
     }
 
+    // MARK: Header
 
+    private var headerControls: some View {
+        HStack(spacing: 6) {
+            if let onBack {
+                headerButton("chevron.left", tint: Color.primary.opacity(0.8), help: L10n.s("Back")) { onBack() }
+            }
+            headerButton("plus", tint: Self.tint, help: L10n.s("Add files to Clips"), action: chooseFiles)
+            headerButton(
+                clipboard.isPaused ? "play.fill" : "pause.fill",
+                tint: clipboard.isPaused ? DroppyUI.amber : Color.secondary,
+                help: clipboard.isPaused ? L10n.s("Resume clipboard history") : L10n.s("Pause clipboard tracking")
+            ) {
+                clipboard.isPaused.toggle()
+            }
+            if clipboard.canUndoClear {
+                headerButton("arrow.uturn.backward", tint: DroppyUI.mint, help: L10n.s("Undo clear")) {
+                    clipboard.undoClear()
+                    LiveActivityCenter.shared.announce(L10n.s("Clipboard clear undone"), symbol: "arrow.uturn.backward", tint: "#34D399")
+                }
+            }
+            headerButton("trash", tint: Color.secondary, help: L10n.s("Clear history (pinned clips stay)")) {
+                clipboard.clearAll()
+                if clipboard.canUndoClear {
+                    LiveActivityCenter.shared.announce(L10n.s("Clipboard cleared · undo available"), symbol: "arrow.uturn.backward", tint: "#FF9F0A")
+                }
+            }
+        }
+    }
 
     private func headerButton(
         _ symbol: String, tint: Color, help: String, action: @escaping () -> Void
@@ -255,7 +232,7 @@ struct IslandClipboardView: View {
     private func cardContent(_ filtered: [ClipboardItem]) -> some View {
         VStack(spacing: 8) {
             searchField
-            if showFilters { filterPills }
+            if showFiltersOverride ?? showFilters { filterPills }
             results(filtered)
                 .id(clipboard.selectedFilter)
                 .transition(filterTransition)
@@ -1022,8 +999,8 @@ struct IslandClipboardView: View {
 /// decodes the full bitmap, and the source's true pixel size is read without
 /// decoding at all so the footer still describes the original.
 enum ClipArtwork {
-    /// A grid card is about 140pt wide; this covers 3x with headroom.
-    static let cardPixels = 448
+    /// Two card widths at 2x; the largest the card can show.
+    static let cardPixels = 1280
 
     struct Art {
         let image: NSImage?
@@ -1056,34 +1033,17 @@ enum ClipArtwork {
 /// Owns one card's artwork state so the decode never runs in a SwiftUI body.
 /// A path change (a different clip at the same grid slot) restarts the load;
 /// a cancelled load (the card scrolled away or moved) publishes nothing.
-struct ClipCardArt<Content: View>: View {
+private struct ClipCardArt<Content: View>: View {
     let path: String
-    @State var art: ClipArtwork.Art
+    @State private var art = ClipArtwork.Art(image: nil, pixelSize: nil)
     let content: (ClipArtwork.Art) -> Content
-
-    init(path: String, @ViewBuilder content: @escaping (ClipArtwork.Art) -> Content) {
-        self.path = path
-        self.content = content
-        _art = State(initialValue: Self.seededArt(path: path))
-    }
-
-    /// The art a recreated card can draw before the store answers. Pure memory
-    /// read; the actor load still revalidates the file stamp afterwards.
-    static func seededArt(path: String) -> ClipArtwork.Art {
-        ClipArtworkMemo.art(for: path) ?? ClipArtwork.Art(image: nil, pixelSize: nil)
-    }
 
     var body: some View {
         content(art)
             .task(id: path) {
-                let loaded = await ClipThumbnailStore.shared.load(path: path)
+                let loaded = await ClipArtwork.load(path: path)
                 guard !Task.isCancelled else { return }
-                // Cache hits return the same `NSImage` instance, so identity
-                // comparison keeps an unchanged seed from redrawing the card.
-                if art.image !== loaded.image {
-                    art = loaded
-                }
-                ClipArtworkMemo.remember(loaded, for: path)
+                art = loaded
             }
     }
 }

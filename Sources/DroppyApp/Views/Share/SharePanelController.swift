@@ -38,11 +38,11 @@ final class SharePanelController {
         panel.orderFrontRegardless()
     }
 
-    /// The panel wraps the sheet's scaled width plus its 18pt insets, and
-    /// grows in height with the type scale so the file list keeps a few rows.
+    /// The panel wraps the sheet's scaled width plus its insets, and grows in
+    /// height with the type scale so the file list keeps useful rows visible.
     static func contentSize(scale: CGFloat = DroppyUI.typeScale) -> NSSize {
         let s = DroppyUI.windowScale(scale)
-        return NSSize(width: (ShareSheet.sheetWidth(scale: s) + 36), height: 430 * s)
+        return NSSize(width: ShareSheet.sheetWidth(scale: s) + 36, height: 430 * s)
     }
 
     func dismiss() {

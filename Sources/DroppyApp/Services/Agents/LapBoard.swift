@@ -46,6 +46,26 @@ struct LapCard: Identifiable, Equatable, Sendable {
     }
 }
 
+
+/// Trims, splits and hides, kept on this Mac. Keyed by card id, so they
+/// survive a reload.
+struct LapEdits: Codable, Equatable, Sendable {
+    struct Trim: Codable, Equatable, Sendable { var start: Date; var end: Date }
+    var hidden: Set<String> = []
+    var trims: [String: Trim] = [:]
+    var splits: [String: [Date]] = [:]
+
+    static let key = "laps.edits.v1"
+
+    static func load(_ defaults: UserDefaults = .droppy) -> LapEdits {
+        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(LapEdits.self, from: $0) } ?? LapEdits()
+    }
+
+    func save(_ defaults: UserDefaults = .droppy) {
+        if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.key) }
+    }
+}
+
 enum LapBoard {
     /// Sessions in one repo this close together are one lap.
     static let joinGap: TimeInterval = 15 * 60
