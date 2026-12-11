@@ -308,11 +308,30 @@ final class LauncherTests: XCTestCase {
 
     // MARK: - Real source providers
 
+    /// A regular-activation process is not automatically a user app: the test
+    /// host itself is one with an `.xctest` bundle. Only real named `.app`
+    /// bundles become launcher rows.
+    func testRunningAppRecordsKeepOnlyNamedAppBundles() {
+        let app = LauncherSources.runningAppRecord(name: "Safari", bundlePath: "/Applications/Safari.app", bundleID: "com.apple.Safari")
+        XCTAssertEqual(app?.name, "Safari")
+        XCTAssertEqual(app?.path, "/Applications/Safari.app")
+
+        let unnamed = LauncherSources.runningAppRecord(name: nil, bundlePath: "/Applications/Thing.app", bundleID: nil)
+        XCTAssertEqual(unnamed?.name, "Thing", "a nameless app falls back to its file name")
+        let blank = LauncherSources.runningAppRecord(name: "", bundlePath: "/Applications/Thing.app", bundleID: nil)
+        XCTAssertEqual(blank?.name, "Thing")
+
+        XCTAssertNil(LauncherSources.runningAppRecord(name: "Tests", bundlePath: "/tmp/Build/Tests.xctest", bundleID: nil),
+                     "a test host registered as regular is not a launchable app")
+        XCTAssertNil(LauncherSources.runningAppRecord(name: "Helper", bundlePath: "/tmp/Build/Helper.appex", bundleID: nil))
+    }
+
     func testDiscoverAppsReturnsRealApplications() {
         let apps = LauncherSources.discoverApps()
         XCTAssertFalse(apps.isEmpty, "a Mac with /Applications must discover apps")
         XCTAssertEqual(apps.count, Set(apps.map(\.path)).count, "records dedupe by path")
-        XCTAssertTrue(apps.allSatisfy { !$0.name.isEmpty && $0.path.hasSuffix(".app") })
+        let malformed = apps.filter { $0.name.isEmpty || !$0.path.hasSuffix(".app") }
+        XCTAssertTrue(malformed.isEmpty, "records must be named app bundles: \(malformed.map { "\($0.name)|\($0.path)" })")
         let target = apps[0]
         let hits = LauncherRanking.ranked(LauncherSources.appCandidates(apps), query: target.name)
         XCTAssertTrue(hits.contains { $0.payload == .app(path: target.path) })

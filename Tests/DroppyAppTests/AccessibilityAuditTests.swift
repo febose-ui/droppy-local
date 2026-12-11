@@ -115,8 +115,10 @@ final class AccessibilityAuditTests: XCTestCase {
         var issues = controlIssues(in: hosting, surface: name)
         if issues.contains(where: { $0.contains("no AX windows materialized") }) {
             // A busy host can still miss the first budget; retry once before
-            // calling the surface genuinely inaccessible.
-            await pollForAXWindow(budget: 20)
+            // calling the surface genuinely inaccessible. The AX server lagged
+            // several seconds behind under a loaded host, so the retry is long
+            // enough to ride that out; it only runs when windows are missing.
+            await pollForAXWindow(budget: 120)
             issues = controlIssues(in: hosting, surface: name)
         }
         // Reuse one window and order it out before replacing the fixture. The

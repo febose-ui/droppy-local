@@ -21,15 +21,25 @@ enum LauncherSources {
         }
     }
 
+    /// One launcher row for a running regular app, or nil when there is
+    /// nothing a person could launch. A process can register as a regular app
+    /// with a bundle that is not an `.app` (the test host's `.xctest` is the
+    /// everyday example), and a row for it would open nothing.
+    static func runningAppRecord(name: String?, bundlePath: String, bundleID: String?) -> LauncherAppRecord? {
+        let url = URL(fileURLWithPath: bundlePath)
+        guard url.pathExtension == "app" else { return nil }
+        let resolved = name?.isEmpty == false ? name! : url.deletingPathExtension().lastPathComponent
+        guard !resolved.isEmpty else { return nil }
+        return LauncherAppRecord(name: resolved, path: url.path, bundleID: bundleID)
+    }
+
     static func discoverApps() -> [LauncherAppRecord] {
         var result: [LauncherAppRecord] = []
         for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
-            guard let url = app.bundleURL else { continue }
-            result.append(LauncherAppRecord(
-                name: app.localizedName ?? url.deletingPathExtension().lastPathComponent,
-                path: url.path,
-                bundleID: app.bundleIdentifier
-            ))
+            guard let url = app.bundleURL,
+                  let record = runningAppRecord(name: app.localizedName, bundlePath: url.path,
+                                                bundleID: app.bundleIdentifier) else { continue }
+            result.append(record)
         }
         let fileManager = FileManager.default
         let folders = ["/Applications", NSHomeDirectory() + "/Applications"]
