@@ -121,6 +121,13 @@ final class HomeworkDetailUITests: XCTestCase {
         XCTAssertTrue(view.contains("HomeworkBoard.rowUrgency(isDone: isDone, due: item.start, now: now)"))
     }
 
+    func testComposerStacksOnlyAtAccessibilityTypeSizes() {
+        XCTAssertFalse(IslandHomeworkView.composerStacks(scale: DroppyUI.typeScale(for: .large)))
+        XCTAssertFalse(IslandHomeworkView.composerStacks(scale: DroppyUI.typeScale(for: .xxLarge)))
+        XCTAssertTrue(IslandHomeworkView.composerStacks(scale: DroppyUI.typeScale(for: .accessibility1)))
+        XCTAssertTrue(IslandHomeworkView.composerStacks(scale: DroppyUI.typeScale(for: .accessibility3)))
+    }
+
     func testCompactHomeworkActionsKeepRealHitTargetsAndReuseExistingActions() throws {
         let view = try homeworkViewSource()
         XCTAssertTrue(view.contains("L10n.s(\"Show all homework\")"), "the filter-empty exit should be visible")
@@ -317,13 +324,25 @@ extension HomeworkDetailUITests {
                                       revision: revision, fixedNow: now)
             .padding(14)
         let size = CGSize(width: 460, height: IslandPageMetrics.totalHeight + 28)
+
+        // Warm the one-time SwiftUI/font/hosting machinery with an empty page
+        // before timing the 300-row content. The regression this guards is
+        // per-row layout cost, not whichever test happens to pay process-wide
+        // first-render initialization while the host is busy.
+        calendar.seedForPreview([])
+        let (warmupWindow, warmupHosting) = hostOffscreen(view, size: size)
+        warmupHosting.layoutSubtreeIfNeeded()
+        warmupWindow.displayIfNeeded()
+        warmupWindow.close()
+
+        calendar.seedForPreview(items)
         let start = Date()
         let (window, hosting) = hostOffscreen(view, size: size)
         hosting.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
         let elapsed = Date().timeIntervalSince(start) * 1000
         print(String(format: "HOMEWORK_BULK_LAYOUT_MS count=%d elapsed_ms=%.2f", items.count, elapsed))
-        XCTAssertLessThan(elapsed, 400, "300 assignments must lay out inside a few frames")
+        XCTAssertLessThan(elapsed, HostScaleCalibration.budget(400), "300 assignments must lay out inside a few frames")
 
         // The same page with no assignments isolates the page's own cost from
         // the per-row cost.
