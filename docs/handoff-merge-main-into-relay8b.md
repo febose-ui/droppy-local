@@ -207,3 +207,17 @@ in either main's product direction or relay's orthogonal work.
   - Relay `FloatingPlayerLayoutMetrics`: `git show 87025f680:Sources/DroppyApp/Windows/FloatingPlayerPanel.swift` lines around 116.
   - Relay `IslandCalendarRefreshPolicy`: `git show 87025f680:Sources/DroppyApp/Views/NotchHUDView.swift` lines around 432.
   - Usage cache tests needing real reader support: `Tests/DroppyAppTests/UsageReportTests.swift` around lines 180 and 350.
+
+## Orthogonal state restoration checkpoint
+
+After `f517cbacb`, the first deliberate re-application batch landed in the
+working tree and `swift build` stayed green (`/tmp/merge-build-states.log`):
+
+- `EmptyState` regained optional primary/secondary recovery actions without
+  changing its default layout.
+- `ClipboardHistoryRecoveryState` is back and is shown by both Files and Clips
+  when encrypted history cannot be decrypted.
+- `ScheduleLoadState` is back and Schedule/Homework now show quiet loading or
+  permission-recovery cards instead of blank/misleading content.
+- `FloatingPlayerLayoutMetrics` is back and the player layout consumes its
+  Dynamic Type-sensitive artwork/spacing/padding values.

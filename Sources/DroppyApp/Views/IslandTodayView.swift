@@ -111,6 +111,9 @@ struct IslandTodayView: View {
             let pending = store.allHomework(calendar.homework).filter { !store.isDone($0) }
             let overdue = HomeworkBoard.overdueCount(pending, now: now)
             let dueSoon = HomeworkBoard.dueSoonCount(pending, now: now)
+            let loadState = ScheduleLoadState(accessDenied: calendar.accessDenied,
+                                              isLoading: calendar.isLoading,
+                                              hasLoadedRange: calendar.loadedRange != nil)
 
             IslandPageTemplate(
                 icon: "calendar",
@@ -132,15 +135,19 @@ struct IslandTodayView: View {
                     }
                 },
                 card: {
-                    VStack(spacing: 8) {
-                        dayNavigationBar(now: now, isToday: isToday)
-                        weekStrip(now: now)
-                        ZStack {
-                            IslandDayList(store: store, calendar: calendar, day: selected, now: now,
-                                          filter: $filter, jump: { go(to: $0) })
-                                .id(Calendar.current.startOfDay(for: selected))
-                                .transition(ListMotion.slide(forward: forward))
+                    if loadState == .ready {
+                        VStack(spacing: 8) {
+                            dayNavigationBar(now: now, isToday: isToday)
+                            weekStrip(now: now)
+                            ZStack {
+                                IslandDayList(store: store, calendar: calendar, day: selected, now: now,
+                                              filter: $filter, jump: { go(to: $0) })
+                                    .id(Calendar.current.startOfDay(for: selected))
+                                    .transition(ListMotion.slide(forward: forward))
+                            }
                         }
+                    } else {
+                        scheduleStateCard(loadState)
                     }
                 }
             )
@@ -152,6 +159,30 @@ struct IslandTodayView: View {
         .onChange(of: calendar.accessGranted) { _, granted in
             guard granted else { return }
             Task { await calendar.refresh(weekContaining: selected) }
+        }
+    }
+
+    @ViewBuilder
+    private func scheduleStateCard(_ state: ScheduleLoadState) -> some View {
+        switch state {
+        case .loading:
+            QuietLoadingState(title: L10n.s("Loading schedule…"))
+        case .permissionDenied:
+            EmptyState(
+                icon: "calendar.badge.exclamationmark",
+                title: L10n.s("Calendar access is off"),
+                subtitle: L10n.s("Droppy can't read your timetable or Calendar events. Turn access on, then retry."),
+                actionTitle: L10n.s("Open Permissions"),
+                action: {
+                    NotificationCenter.default.post(name: .droppyOpenSettings, object: SettingsRoute.permissions)
+                },
+                secondaryActionTitle: L10n.s("Retry"),
+                secondaryAction: {
+                    Task { await calendar.refresh(weekContaining: selected) }
+                }
+            )
+        case .ready:
+            EmptyView()
         }
     }
 

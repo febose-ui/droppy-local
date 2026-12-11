@@ -252,7 +252,9 @@ struct IslandClipboardView: View {
 
     @ViewBuilder
     private func results(_ filtered: [ClipboardItem]) -> some View {
-        if clipboard.items.isEmpty {
+        if clipboard.historyUnavailable {
+            ClipboardHistoryRecoveryState(retry: clipboard.reloadHistory)
+        } else if clipboard.items.isEmpty {
             emptyState
         } else if filtered.isEmpty {
             EmptyState(icon: "magnifyingglass", title: L10n.s("No matching clips"), subtitle: L10n.s("Try another search or filter"))

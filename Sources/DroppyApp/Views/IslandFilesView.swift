@@ -237,7 +237,9 @@ struct IslandFilesView: View {
         VStack(spacing: 6) {
             if !files.isEmpty { scopeStrip }
             Group {
-                if files.isEmpty {
+                if clipboard.historyUnavailable {
+                    ClipboardHistoryRecoveryState(retry: clipboard.reloadHistory)
+                } else if files.isEmpty {
                     EmptyState(
                         icon: "tray",
                         title: L10n.s("No files today"),
