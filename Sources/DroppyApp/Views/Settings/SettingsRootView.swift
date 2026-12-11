@@ -10,7 +10,6 @@ struct SettingsRootView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var account = LocalAccount.shared
-    @ObservedObject private var clipboard = ClipboardService.shared
     @State private var storeScrolled = false
     @AppStorage(SettingsKey.shelfEnabled, store: .droppy) private var shelfEnabled = true
     @AppStorage(SettingsKey.basketEnabled, store: .droppy) private var basketEnabled = true
@@ -237,8 +236,8 @@ struct SettingsRootView: View {
         case .shelf: Toggle(L10n.s("Shelf"), isOn: $shelfEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
         case .basket: Toggle(L10n.s("Basket"), isOn: $basketEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
         case .clipboard:
-            Toggle(L10n.s("Clipboard"), isOn: Binding(get: { !clipboard.isPaused }, set: { clipboard.isPaused = !$0 }))
-                .labelsHidden().toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
+            ClipboardPausedToggle()
+                .padding(.horizontal, 6)
         case .lockScreen: EmptyView()
         case .shortcuts:
             Menu {
@@ -257,5 +256,21 @@ struct SettingsRootView: View {
         default:
             EmptyView()
         }
+    }
+}
+
+/// The Clipboard pane's toolbar pause toggle. It observes the shared service
+/// itself so a capture does not invalidate the whole Settings window.
+private struct ClipboardPausedToggle: View {
+    @ObservedObject private var clipboard = ClipboardService.shared
+
+    var body: some View {
+        Toggle(L10n.s("Clipboard"), isOn: Binding(
+            get: { !clipboard.isPaused },
+            set: { clipboard.isPaused = !$0 }
+        ))
+        .labelsHidden()
+        .toggleStyle(.switch)
+        .controlSize(.small)
     }
 }
