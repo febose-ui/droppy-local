@@ -166,6 +166,13 @@ extension SessionLapReader {
             case .codex(let state): state.parsed
             }
         }
+
+        var eventCount: Int {
+            switch self {
+            case .claude(let state): state.events.count + state.pending.count
+            case .codex(let state): state.events.count
+            }
+        }
     }
 
 }

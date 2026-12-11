@@ -44,6 +44,18 @@ actor UsageReader {
 
     private var fileCache: [URL: CachedFile] = [:]
     private var reportCache: [UsageWindow: CachedReport] = [:]
+
+    struct CacheStatistics: Equatable, Sendable {
+        let fileCount: Int
+        let eventCount: Int
+    }
+
+    /// Thirty days is the widest rolling token window. Keep one day of slack,
+    /// then release parsed events instead of accumulating them for as long as
+    /// Droppy stays open. The explicit All-time window does not prune because
+    /// every cached file is potentially live for that scan.
+    private static let fileCacheRetention: TimeInterval = 31 * 86_400
+
     private(set) var parseCountForTesting = 0
     private(set) var reportBuildCountForTesting = 0
 
@@ -76,6 +88,10 @@ actor UsageReader {
         self.codexRoot = codexRoot
         self.hiddenFolders = hiddenFolders
         self.lapsLoader = lapsLoader
+    }
+
+    func cacheStatisticsForTesting() -> CacheStatistics {
+        CacheStatistics(fileCount: fileCache.count, eventCount: fileCache.values.reduce(0) { $0 + $1.events.count })
     }
 
     func report(
@@ -133,6 +149,9 @@ actor UsageReader {
     // MARK: - Log discovery & caching
 
     private func loadTokenEvents(cutoff: Date?, now: Date, hidden: [String]) -> [TokenEvent] {
+        if cutoff != nil {
+            fileCache = fileCache.filter { now.timeIntervalSince($0.value.modificationDate ?? .distantPast) <= Self.fileCacheRetention }
+        }
         var collected: [TokenEvent] = []
         // Skip unchanged old logs during live use, while never skipping synthetic
         // fixture files when tests supply a non-wall-clock `now`.

@@ -157,6 +157,42 @@ final class UsageReportTests: XCTestCase {
         XCTAssertTrue(markdown.contains("droppy"))
     }
 
+    /// Usage windows are cached per file so switching periods does not reparse
+    /// megabytes of logs. Once a file is older than even the widest 30-day
+    /// window, though, retaining its events for the rest of the app session is
+    /// pure memory growth: a future write updates its modification date and
+    /// correctly forces a reparse.
+    func testUsageTokenCacheExpiresFilesOlderThanTheWidestWindow() async throws {
+        let projectsDir = tempRoot.appendingPathComponent(".claude/projects/-Users-dev-shop", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectsDir, withIntermediateDirectories: true)
+        let file = projectsDir.appendingPathComponent("aging.jsonl")
+        let later = Date()
+        let now = later.addingTimeInterval(-32 * 86_400)
+        let timestamp = ISO8601DateFormatter().string(from: now.addingTimeInterval(-3600))
+        try [#"{"type":"assistant","cwd":"/Users/dev/shop","timestamp":"\#(timestamp)","message":{"id":"m1","model":"claude","usage":{"input_tokens":10,"output_tokens":2}}}"#]
+            .joined(separator: "\n")
+            .write(to: file, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.modificationDate: now.addingTimeInterval(-3600)], ofItemAtPath: file.path)
+
+        let reader = UsageReader(
+            claudeRoots: { [self.tempRoot.appendingPathComponent(".claude")] },
+            codexRoot: tempRoot.appendingPathComponent(".codex/sessions"),
+            hiddenFolders: { [] },
+            lapsLoader: { _, _, _ in UsageReader.LapSources(hook: [], log: [], hosted: []) }
+        )
+        _ = await reader.report(window: .thirtyDays, now: now, forceRefresh: true)
+        let recent = await reader.cacheStatisticsForTesting()
+
+        // Simulate the app staying open while the log ages beyond the 30-day
+        // reporting window. It is skipped on disk, so its parsed events are dead weight.
+        _ = await reader.report(window: .thirtyDays, now: later, forceRefresh: true)
+        let aged = await reader.cacheStatisticsForTesting()
+        print("USAGE_TOKEN_CACHE recent_files=\(recent.fileCount) recent_events=\(recent.eventCount) aged_files=\(aged.fileCount) aged_events=\(aged.eventCount)")
+        XCTAssertEqual(recent.fileCount, 1)
+        XCTAssertEqual(aged.fileCount, 0)
+        XCTAssertEqual(aged.eventCount, 0)
+    }
+
     @MainActor
     func testCompactFormattingAndEmptyPaneRender() {
         XCTAssertEqual(UsageFormatting.compact(842), "842")

@@ -9,7 +9,23 @@ actor SessionLapReader {
     private let home: URL
     private var cache: [String: CacheEntry] = [:]
 
+    struct CacheStatistics: Equatable, Sendable {
+        let fileCount: Int
+        let eventCount: Int
+    }
+
+    /// The product's rolling lap views look back seven days. Keep one day of
+    /// slack so a seven-day scan does not thrash boundary files, but do not
+    /// retain parser state for the lifetime of a long-running app. All-time
+    /// report scans deliberately skip this pruning because those entries are
+    /// in active use there; the next rolling scan releases them again.
+    private static let cacheRetention: TimeInterval = 8 * 86_400
+
     init(home: URL = AppRuntime.home) { self.home = home }
+
+    func cacheStatisticsForTesting() -> CacheStatistics {
+        CacheStatistics(fileCount: cache.count, eventCount: cache.values.reduce(0) { $0 + $1.state.eventCount })
+    }
 
     private struct CacheEntry: Sendable {
         let modified: Date
@@ -33,6 +49,9 @@ actor SessionLapReader {
     /// Claude-then-Codex order the serial reader produced.
     func laps(since: Date, now: Date = Date(), hidden: [String] = [], recordsSteps: Bool = true) async -> [Lap] {
         guard !AppRuntime.isIsolated || home != AppRuntime.home else { return [] }
+        if since >= now.addingTimeInterval(-Self.cacheRetention) {
+            cache = cache.filter { now.timeIntervalSince($0.value.modified) <= Self.cacheRetention }
+        }
         let files = claudeFiles(since: since).map { ($0, LogKind.claude) }
             + codexFiles(since: since, now: now).map { ($0, LogKind.codex) }
         var lapsByIndex: [Int: Lap] = [:]

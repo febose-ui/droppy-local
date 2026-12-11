@@ -244,6 +244,39 @@ final class SessionLapTests: XCTestCase {
         XCTAssertEqual(narrowLap.startedAt.timeIntervalSince1970, now.addingTimeInterval(-20).timeIntervalSince1970, accuracy: 0.01)
     }
 
+    /// AI Stats never looks beyond seven days, but the reader used to keep
+    /// every parsed event array forever after it had once been scanned.
+    /// A long-running app must reach a steady state as those logs age out.
+    func testSessionLapCacheExpiresLogsOlderThanTheWidestStatsWindow() async throws {
+        let home = folder.appendingPathComponent("home")
+        let claudeFolder = home.appendingPathComponent(".claude/projects/-Users-me-shop")
+        try FileManager.default.createDirectory(at: claudeFolder, withIntermediateDirectories: true)
+        let now = Date()
+        func user(_ date: Date, _ text: String) -> [String: Any] {
+            ["type": "user", "timestamp": isoDate(date), "cwd": "/Users/me/shop", "sessionId": text,
+             "message": ["role": "user", "content": text]]
+        }
+        func writeSession(_ name: String, at date: Date) throws {
+            let url = claudeFolder.appendingPathComponent(name)
+            try write([user(date, name), user(date.addingTimeInterval(5), name + " followup")], to: url)
+            try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+        }
+        for index in 0..<6 {
+            try writeSession("stale\(index).jsonl", at: now.addingTimeInterval(-10 * 86_400 + Double(index)))
+        }
+        try writeSession("active.jsonl", at: now.addingTimeInterval(-3600))
+
+        let reader = SessionLapReader(home: home)
+        _ = await reader.laps(since: now.addingTimeInterval(-11 * 86_400), now: now, hidden: [])
+        let wide = await reader.cacheStatisticsForTesting()
+        _ = await reader.laps(since: now.addingTimeInterval(-7 * 86_400), now: now, hidden: [])
+        let rolling = await reader.cacheStatisticsForTesting()
+        print("SESSION_LAP_CACHE wide_files=\(wide.fileCount) wide_events=\(wide.eventCount) rolling_files=\(rolling.fileCount) rolling_events=\(rolling.eventCount)")
+        XCTAssertEqual(wide.fileCount, 7)
+        XCTAssertEqual(rolling.fileCount, 1, "only the still-relevant active log should remain cached")
+        XCTAssertEqual(rolling.eventCount, 2)
+    }
+
     func testReaderMergesClaudeAndCodexLogsFromOneHomeInOrder() async throws {
         let home = folder.appendingPathComponent("home")
         let claudeFolder = home.appendingPathComponent(".claude/projects/-Users-me-shop")
