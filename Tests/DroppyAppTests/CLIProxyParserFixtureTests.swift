@@ -150,6 +150,17 @@ final class CLIProxyParserFixtureTests: XCTestCase {
         XCTAssertEqual(antigravity.windows.map(\.remainingPercent), [64, 71, 95])
     }
 
+    /// The generic quota seam accepts either a flat management payload or the
+    /// nested response wrapper. Recursive extraction must preserve the first
+    /// window for an id rather than duplicating it in the menu model.
+    func testNestedQuotaPayloadsAreExtractedOnceInStableOrder() throws {
+        let payload = Data(#"{"plan_type":"team","quota":{"daily_quota_remaining_percent":25,"groups":[{"id":"daily","remaining_fraction":0.5},{"id":"weekly","remaining_percent":75}]}}"#.utf8)
+        let parsed = CLIProxyClient.parseQuotaFetchResponse(data: payload, now: Date(timeIntervalSince1970: 1_800_000_000))
+        XCTAssertEqual(parsed.plan, "team")
+        XCTAssertEqual(parsed.windows.map(\.id), ["daily", "weekly"])
+        XCTAssertEqual(parsed.windows.map(\.remainingFraction), [0.25, 0.75])
+    }
+
     func testMalformedRecordedShapesFailClosed() {
         XCTAssertTrue(CLIProxyClient.parseAuthFiles(from: Data("not-json".utf8)).isEmpty)
         XCTAssertNil(CLIProxyClient.parseAnthropicOAuthUsage(envelopeData: Data(#"{"status_code":200,"body":"{"#.utf8)))
