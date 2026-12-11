@@ -12,7 +12,8 @@ extension SnapshotRenderer {
             to: scene.url.appendingPathComponent("share-sheet.png")
         )
 
-        let fixture = scene.url.appendingPathComponent("transform-sheet-fixture.png")
+        let fixture = scene.url.deletingLastPathComponent().appendingPathComponent("snapshot-support/transform-sheet-fixture.png")
+        try? FileManager.default.createDirectory(at: fixture.deletingLastPathComponent(), withIntermediateDirectories: true)
         if !FileManager.default.fileExists(atPath: fixture.path),
            let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 64, pixelsHigh: 64,
                                       bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,

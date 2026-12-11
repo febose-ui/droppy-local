@@ -5,7 +5,7 @@ extension SnapshotRenderer {
     /// preferences and a temporary history file; no real recipes, outputs or
     /// user folders are read.
     static func renderTransformScenes(scene: Scene) {
-        let domain = scene.url.appendingPathComponent("DropRecipesSnapshotPreview").path
+        let domain = scene.url.deletingLastPathComponent().appendingPathComponent("snapshot-support/DropRecipesSnapshotPreview").path
         let defaults = UserDefaults(suiteName: domain)!
         defaults.removePersistentDomain(forName: domain)
         defer { defaults.removePersistentDomain(forName: domain) }
