@@ -115,7 +115,7 @@ public struct CaptureStudioView: View {
 
     private var stillCaptureSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionLabel("Still capture")
+            sectionLabel(L10n.s("Still capture"))
 
             HStack(spacing: 8) {
                 studioButton(L10n.s("Capture area"), icon: "rectangle.dashed",
@@ -143,7 +143,7 @@ public struct CaptureStudioView: View {
 
     private var recordingSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionLabel("Screen recording")
+            sectionLabel(L10n.s("Screen recording"))
 
             if capture.catalog.displays.isEmpty {
                 Text(L10n.s("Displays appear after the first Start — macOS asks for permission then."))
