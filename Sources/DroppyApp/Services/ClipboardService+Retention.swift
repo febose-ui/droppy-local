@@ -137,10 +137,19 @@ extension ClipboardService {
         return URL(fileURLWithPath: item.text)
     }
 
-    /// Stored bytes for one clip: its text (UTF-8) plus the cached image file
-    /// when it has one. A missing image file counts as 0, like the audit says.
+    /// Stored bytes for one clip: every persisted string payload plus the
+    /// cached image file when it has one. Rich text and preview data are
+    /// base64 in memory and in the saved history JSON, so counting only the
+    /// plain-text fallback let a long session multiply its real footprint
+    /// while appearing to fit the cap. A missing image file counts as 0.
     func storedFootprint(_ item: ClipboardItem) -> Int64 {
         var bytes = Int64(item.text.utf8.count)
+        for payload in [item.detail, item.previewBase64, item.richRTFBase64,
+                        item.sourceBundleID, item.tag] {
+            if let payload { bytes += Int64(payload.utf8.count) }
+        }
+        for payload in item.filePaths ?? [] { bytes += Int64(payload.utf8.count) }
+        for payload in item.fileIDs ?? [] { bytes += Int64(payload.utf8.count) }
         if let url = ownImageURL(item),
            let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
            let size = attributes[.size] as? NSNumber {
