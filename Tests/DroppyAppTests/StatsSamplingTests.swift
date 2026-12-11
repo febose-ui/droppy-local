@@ -109,6 +109,23 @@ final class StatsSamplingTests: XCTestCase {
         )
     }
 
+
+    func testNetworkRatesUseCounterDeltasOverElapsedTime() {
+        let previous = SystemStatsService.NetworkCounters(received: 2048, sent: 1024)
+        let current = SystemStatsService.NetworkCounters(received: 4096, sent: 3072)
+        let rates = SystemStatsService.networkRatesKBps(previous: previous, current: current, elapsed: 2)
+        XCTAssertEqual(rates.download, 1, accuracy: 0.0001)
+        XCTAssertEqual(rates.upload, 1, accuracy: 0.0001)
+    }
+
+    func testNetworkRatesTreatCounterResetAsNoTraffic() {
+        let previous = SystemStatsService.NetworkCounters(received: 10_000, sent: 8_000)
+        let current = SystemStatsService.NetworkCounters(received: 512, sent: 256)
+        let rates = SystemStatsService.networkRatesKBps(previous: previous, current: current, elapsed: 2)
+        XCTAssertEqual(rates.download, 0)
+        XCTAssertEqual(rates.upload, 0)
+    }
+
     func testInitialBatteryMatchesPowerSourceBeforeFirstAsyncSample() {
         let stats = SystemStatsService(startPolling: false)
         XCTAssertEqual(stats.battery, SystemStatsService.readRealBattery())

@@ -295,11 +295,9 @@ final class SystemStatsService: ObservableObject {
         let counters = sample.counters
         if let previous = previousNetwork {
             let elapsed = max(0.001, sample.monotonicTime - previous.at)
-            // Counters reset when an interface goes down; treat that as no traffic.
-            let down = counters.received >= previous.counters.received ? Double(counters.received - previous.counters.received) : 0
-            let up = counters.sent >= previous.counters.sent ? Double(counters.sent - previous.counters.sent) : 0
-            currentDownloadKBps = down / 1024 / elapsed
-            currentUploadKBps = up / 1024 / elapsed
+            let rates = Self.networkRatesKBps(previous: previous.counters, current: counters, elapsed: elapsed)
+            currentDownloadKBps = rates.download
+            currentUploadKBps = rates.upload
             append(currentDownloadKBps, to: &networkDownloadHistory)
             append(currentUploadKBps, to: &networkUploadHistory)
         }
@@ -314,96 +312,6 @@ final class SystemStatsService: ObservableObject {
     private func append(_ value: Double, to history: inout [Double]) {
         history.append(value)
         if history.count > Self.historyLength { history.removeFirst(history.count - Self.historyLength) }
-    }
-
-    struct NetworkCounters: Sendable {
-        var received: UInt64 = 0
-        var sent: UInt64 = 0
-        var connection = "Offline"
-    }
-
-    enum NetworkInterfaceMedium: Sendable, Equatable {
-        case ethernet
-        case wifi
-        case other
-    }
-
-    nonisolated static func networkConnectionLabel(
-        activeNames: [String],
-        typesByBSDName: [String: NetworkInterfaceMedium]
-    ) -> String {
-        guard !activeNames.isEmpty else { return "Offline" }
-        var hasEthernet = false
-        var hasWiFi = false
-        for name in activeNames {
-            switch typesByBSDName[name] {
-            case .ethernet: hasEthernet = true
-            case .wifi: hasWiFi = true
-            case .other, nil: break
-            }
-        }
-        if hasEthernet { return "Ethernet" }
-        if hasWiFi { return "Wi-Fi" }
-        return "Connected"
-    }
-
-    private struct NetworkByteCounters: Sendable {
-        var received: UInt64 = 0
-        var sent: UInt64 = 0
-        var activeNames: [String] = []
-    }
-
-    /// Byte counters summed over the physical interfaces that are up (en*),
-    /// skipping loopback, VPN tunnels and bridges so traffic isn't counted twice.
-    nonisolated private static func readNetworkByteCounters() -> NetworkByteCounters {
-        var result = NetworkByteCounters()
-        var head: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&head) == 0, let first = head else { return result }
-        defer { freeifaddrs(head) }
-        for pointer in sequence(first: first, next: { $0.pointee.ifa_next }) {
-            let entry = pointer.pointee
-            guard let addr = entry.ifa_addr, addr.pointee.sa_family == UInt8(AF_LINK),
-                  let data = entry.ifa_data?.assumingMemoryBound(to: if_data.self) else { continue }
-            let name = String(cString: entry.ifa_name)
-            let flags = Int32(entry.ifa_flags)
-            guard name.hasPrefix("en"), flags & IFF_UP != 0, flags & IFF_RUNNING != 0 else { continue }
-            result.received &+= UInt64(data.pointee.ifi_ibytes)
-            result.sent &+= UInt64(data.pointee.ifi_obytes)
-            if data.pointee.ifi_ibytes > 0 || data.pointee.ifi_obytes > 0 { result.activeNames.append(name) }
-        }
-        return result
-    }
-
-    nonisolated private static func readNetworkInterfaceTypes() -> [String: NetworkInterfaceMedium] {
-        var result: [String: NetworkInterfaceMedium] = [:]
-        let interfaces = SCNetworkInterfaceCopyAll()
-        for index in 0..<CFArrayGetCount(interfaces) {
-            guard let value = CFArrayGetValueAtIndex(interfaces, index) else { continue }
-            let interface = Unmanaged<SCNetworkInterface>.fromOpaque(value).takeUnretainedValue()
-            guard let bsdName = SCNetworkInterfaceGetBSDName(interface) as? String, !bsdName.isEmpty,
-                  let type = SCNetworkInterfaceGetInterfaceType(interface) as? String,
-                  result[bsdName] == nil else { continue }
-            if type == (kSCNetworkInterfaceTypeEthernet as String) {
-                result[bsdName] = .ethernet
-            } else if type == (kSCNetworkInterfaceTypeIEEE80211 as String) {
-                result[bsdName] = .wifi
-            } else {
-                result[bsdName] = .other
-            }
-        }
-        return result
-    }
-
-    private static func readChipName() -> String {
-        var size = 0
-        guard sysctlbyname("machdep.cpu.brand_string", nil, &size, nil, 0) == 0, size > 0 else { return "Mac" }
-        var buffer = [CChar](repeating: 0, count: size)
-        guard sysctlbyname("machdep.cpu.brand_string", &buffer, &size, nil, 0) == 0 else { return "Mac" }
-        let name = String(cString: buffer)
-            .replacingOccurrences(of: "(R)", with: "")
-            .replacingOccurrences(of: "(TM)", with: "")
-            .components(separatedBy: " CPU").first ?? ""
-        return name.isEmpty ? "Mac" : name
     }
 
     private func schedulePowerSourceMonitoring() {
@@ -430,88 +338,6 @@ final class SystemStatsService: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
     }
 
-    nonisolated static func readRealBattery() -> BatterySnapshot {
-        guard let snapshot = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
-              let sources = IOPSCopyPowerSourcesList(snapshot)?.takeRetainedValue() as? [CFTypeRef],
-              let first = sources.first,
-              let desc = IOPSGetPowerSourceDescription(snapshot, first)?.takeUnretainedValue() as? [String: Any] else {
-            return BatterySnapshot(hasBattery: false)
-        }
-
-        let current = desc[kIOPSCurrentCapacityKey as String] as? Int ?? 100
-        let maxCap = desc[kIOPSMaxCapacityKey as String] as? Int ?? 100
-        let isCharging = desc[kIOPSIsChargingKey as String] as? Bool ?? false
-        let powerSourceState = desc[kIOPSPowerSourceStateKey as String] as? String
-        let isPluggedIn = powerSourceState == (kIOPSACPowerValue as String)
-        // While charging, the useful figure is time to full, not time to empty.
-        let timeRemaining = desc[(isCharging ? kIOPSTimeToFullChargeKey : kIOPSTimeToEmptyKey) as String] as? Int
-
-        let pct = maxCap > 0 ? Int((Double(current) / Double(maxCap) * 100).rounded()) : current
-        return BatterySnapshot(
-            hasBattery: true,
-            level: max(0, min(100, pct)),
-            isCharging: isCharging,
-            isPluggedIn: isPluggedIn,
-            timeRemainingMinutes: (timeRemaining ?? -1) > 0 ? timeRemaining : nil
-        )
-    }
-
-    nonisolated private static func readRealMemory() -> MemorySnapshot {
-        var pageSize: vm_size_t = 0
-        let hostPort = mach_host_self()
-        host_page_size(hostPort, &pageSize)
-
-        var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64_data_t>.size / MemoryLayout<integer_t>.size)
-        var vmStats = vm_statistics64()
-
-        let kr = withUnsafeMutablePointer(to: &vmStats) { ptr -> kern_return_t in
-            ptr.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { intPtr in
-                host_statistics64(hostPort, HOST_VM_INFO64, intPtr, &count)
-            }
-        }
-
-        guard kr == KERN_SUCCESS else {
-            return MemorySnapshot(usedBytes: 0, totalBytes: ProcessInfo.processInfo.physicalMemory)
-        }
-
-        let active = UInt64(vmStats.active_count) * UInt64(pageSize)
-        let wired = UInt64(vmStats.wire_count) * UInt64(pageSize)
-        let compressed = UInt64(vmStats.compressor_page_count) * UInt64(pageSize)
-        let used = active + wired + compressed
-        let total = ProcessInfo.processInfo.physicalMemory
-
-        return MemorySnapshot(usedBytes: used, totalBytes: total)
-    }
-
-    nonisolated private static func readRealCPU(previous: inout host_cpu_load_info?) -> Double {
-        var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info_data_t>.size / MemoryLayout<integer_t>.size)
-        var cpuInfo = host_cpu_load_info()
-
-        let kr = withUnsafeMutablePointer(to: &cpuInfo) { ptr -> kern_return_t in
-            ptr.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { intPtr in
-                host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, intPtr, &count)
-            }
-        }
-
-        guard kr == KERN_SUCCESS else { return 0 }
-
-        guard let prev = previous else {
-            previous = cpuInfo
-            return 0
-        }
-
-        // The tick counters are 32-bit and wrap after a few weeks of uptime;
-        // wrapping subtraction keeps the delta right instead of trapping.
-        let userDiff = Double(cpuInfo.cpu_ticks.0 &- prev.cpu_ticks.0)
-        let sysDiff  = Double(cpuInfo.cpu_ticks.1 &- prev.cpu_ticks.1)
-        let idleDiff = Double(cpuInfo.cpu_ticks.2 &- prev.cpu_ticks.2)
-        let niceDiff = Double(cpuInfo.cpu_ticks.3 &- prev.cpu_ticks.3)
-        let total = userDiff + sysDiff + idleDiff + niceDiff
-
-        previous = cpuInfo
-        guard total > 0 else { return 0 }
-        return (userDiff + sysDiff + niceDiff) / total
-    }
 }
 
 /// What the power-source callback holds on to.
