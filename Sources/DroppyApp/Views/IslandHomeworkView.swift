@@ -244,7 +244,9 @@ struct IslandHomeworkView: View {
             .accessibilityElement(children: .combine)
         } else {
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 0) {
+                // Lazy: a term's worth of assignments must not build every row
+                // in a plain VStack on the first layout.
+                LazyVStack(alignment: .leading, spacing: 0) {
                     if pending.isEmpty {
                         if emptyState == .filterEmpty {
                             HStack(spacing: 8) {
