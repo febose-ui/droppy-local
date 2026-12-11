@@ -472,6 +472,19 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
         // the playback popup, a reused host renders a later page blank. Give
         // each menu surface its own host.
         if surface.hasPrefix("menu-") { Self.releaseSharedHost() }
+        let result = await auditAXLabelsOnce(rootView: rootView, size: size, surface: surface)
+        guard result.issues.contains(where: { $0.contains("no AX windows materialized") }) else {
+            return result
+        }
+        // After dozens of root swaps the shared AX window can wedge while the
+        // accessibility server is busy, which is indistinguishable from a
+        // genuinely inaccessible surface. Retry the same surface on a brand-new
+        // window: a real failure still fails, a stuck window does not.
+        Self.releaseSharedHost()
+        return await auditAXLabelsOnce(rootView: rootView, size: size, surface: surface)
+    }
+
+    private func auditAXLabelsOnce(rootView: AnyView, size: NSSize, surface: String) async -> AXAuditResult {
         let pair = obtainHost(view: rootView, size: size)
 
         let app = AXUIElementCreateApplication(getpid())

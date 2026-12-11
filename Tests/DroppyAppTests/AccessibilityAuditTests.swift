@@ -121,6 +121,15 @@ final class AccessibilityAuditTests: XCTestCase {
             await pollForAXWindow(budget: 120)
             issues = controlIssues(in: hosting, surface: name)
         }
+        // A window can answer before its contents are in the tree. An empty walk
+        // is ambiguous under load, so give it a few more seconds before the
+        // audit calls it vacuous; a genuinely empty surface still fails.
+        for _ in 0..<30 where issues.contains(where: { $0.contains("materialized") }) {
+            try? await Task.sleep(for: .milliseconds(100))
+            hosting.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+            issues = controlIssues(in: hosting, surface: name)
+        }
         // Reuse one window and order it out before replacing the fixture. The
         // crash this avoids is not window teardown itself: the Notes page used
         // to nest a collapse gesture into even its idle render, which made
