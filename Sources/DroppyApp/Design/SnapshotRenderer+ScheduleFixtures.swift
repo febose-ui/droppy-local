@@ -67,9 +67,10 @@ extension SnapshotRenderer {
 
         let topInset: CGFloat = 32
         let size = CGSize(width: ShelfMetrics.schoolWidth, height: ShelfMetrics.pageHeight(topInset: topInset))
-        func renderSchedule(_ name: String, entries: [CalendarEntry], day: Date) {
+        func renderSchedule(_ name: String, entries: [CalendarEntry], day: Date,
+                            accessDenied: Bool = false, isLoading: Bool = false) {
             let service = CalendarService()
-            service.seedForPreview(entries)
+            service.seedForPreview(entries, accessDenied: accessDenied, isLoading: isLoading)
             render(
                 IslandTodayView(store: store, calendar: service, open: { _ in }, initialDay: day, previewNow: fixedNow)
                     .padding(.top, topInset + 8)
@@ -85,5 +86,9 @@ extension SnapshotRenderer {
         renderSchedule("schedule-today-mixed.png", entries: longLessons + mixedHomework, day: fixedNow)
         renderSchedule("schedule-today-due-soon.png", entries: dueSoonOnly, day: fixedNow)
         renderSchedule("schedule-empty-day.png", entries: emptyDayLookahead, day: date(1, 12))
+        // The two reachable non-ready states, so their copy and recovery
+        // actions are reviewed like the ready day rather than only in code.
+        renderSchedule("schedule-permission.png", entries: [], day: fixedNow, accessDenied: true)
+        renderSchedule("schedule-loading.png", entries: [], day: fixedNow, isLoading: true)
     }
 }
