@@ -118,7 +118,7 @@ extension ShelfMusicPage {
             }
             Divider()
             Button(L10n.s("Choose audio output")) {
-                withAnimation(DroppyUI.Motion.adaptive(.snappy(duration: 0.2), reduceMotion: reduceMotion)) { showsOutputPicker = true }
+                withAnimation(DroppyUI.Motion.adaptive(.snappy(duration: 0.2), reduceMotion: reduceMotion)) { outputPicker.isOpen = true }
             }
         } label: {
             Image(systemName: output?.symbol ?? "laptopcomputer")

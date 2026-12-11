@@ -91,6 +91,7 @@ struct NotchHUDView: View {
     @ObservedObject private var hub = AgentHub.shared
     @ObservedObject private var agentMonitor = AgentMonitor.shared
     @ObservedObject private var cliProxy = CLIProxyStore.shared
+    @ObservedObject private var musicOutputPicker = MusicOutputPickerState.shared
     let onExpand: (Bool) -> Void
     /// Files page history source. The running app uses the shared store; snapshot
     /// review injects fixtures so a render never reads the owner's copies.
@@ -321,15 +322,17 @@ struct NotchHUDView: View {
         // The zero-size button is the window key-equivalent path (works
         // without a focused control); onExitCommand covers the responder chain.
         .background {
-            Button("") { onExpand(false) }
-                .buttonStyle(.plain)
-                .frame(width: 0, height: 0)
-                .opacity(0.001)
-                .keyboardShortcut(.cancelAction)
-                .accessibilityHidden(true)
-                .focusable(false)
+            if !musicOutputPicker.isOpen {
+                Button("") { onExpand(false) }
+                    .buttonStyle(.plain)
+                    .frame(width: 0, height: 0)
+                    .opacity(0.001)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityHidden(true)
+                    .focusable(false)
+            }
         }
-        .onExitCommand { onExpand(false) }
+        .onExitCommand { if !musicOutputPicker.isOpen { onExpand(false) } }
     }
 
     /// The page a fresh open lands on.

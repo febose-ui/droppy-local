@@ -179,6 +179,19 @@ final class MediaParityTests: XCTestCase {
         XCTAssertEqual(AudioOutput.symbol(name: "HomePod", transport: UInt32(kAudioDeviceTransportTypeAirPlay)), "homepod.fill")
     }
 
+    func testOutputPickerListHeightHugsRowsAndScalesForLargeType() {
+        XCTAssertEqual(OutputDeviceSupport.rowHeight(scale: 1), 28, accuracy: 0.001)
+        XCTAssertEqual(OutputDeviceSupport.rowHeight(scale: 1.47), 36.4, accuracy: 0.001,
+                       "accessibility rows grow, capped at the floating-window scale")
+        XCTAssertEqual(OutputDeviceSupport.listHeight(forCount: 3, scale: 1), 92, accuracy: 0.001,
+                       "three default rows hug their content instead of filling the island")
+        XCTAssertEqual(OutputDeviceSupport.listHeight(forCount: 3, scale: 1.47), 117.2, accuracy: 0.001)
+        XCTAssertEqual(OutputDeviceSupport.listHeight(forCount: 8, scale: 1), 176, accuracy: 0.001,
+                       "long hardware lists still scroll at the default size")
+        XCTAssertEqual(OutputDeviceSupport.listHeight(forCount: 8, scale: 1.47), 228.8, accuracy: 0.001,
+                       "the scroll cap scales with the rows so the same number remain visible")
+    }
+
     // MARK: - Queue notes stay wired to the honest strings
 
     func testSpotifyQueueKeepsShortLabelAndAddsHonestDetail() {

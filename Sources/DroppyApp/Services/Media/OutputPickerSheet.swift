@@ -2,6 +2,16 @@ import AppKit
 import CoreAudio
 import SwiftUI
 
+/// Whether the Music page's output picker is on screen. The island reads this
+/// so its own Escape-to-collapse affordance is suspended while the overlay is
+/// the topmost cancel target; otherwise one Escape both closes the picker and
+/// collapses the island behind it.
+@MainActor
+final class MusicOutputPickerState: ObservableObject {
+    static let shared = MusicOutputPickerState()
+    @Published var isOpen = false
+}
+
 /// A real output picker that lives inside the island. It lists the system's
 /// output devices (AudioOutput.devices), marks the current one and switches the
 /// system default through AudioOutput.setDefault. The AirPlay/Sound-settings
@@ -11,11 +21,44 @@ import SwiftUI
 /// actor through `onMain` so a slow Core Audio call never stalls the island.
 struct OutputPickerSheet: View {
     let onClose: () -> Void
-    static let soundSettingsURL = URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension")!
 
     @State private var devices: [AudioOutput.Device] = []
     @State private var currentID: AudioDeviceID?
     @State private var loadFailed = false
+
+    var body: some View {
+        OutputPickerContent(
+            devices: devices,
+            currentID: currentID,
+            loadFailed: loadFailed,
+            onClose: onClose
+        )
+        .onAppear(perform: load)
+    }
+
+    private func load() {
+        Task {
+            let (all, current) = await AudioOutput.snapshotOffMain()
+            let listed = OutputDeviceSupport.filtered(all, currentID: current?.id)
+            onMain {
+                devices = listed
+                currentID = current?.id
+                loadFailed = listed.isEmpty
+            }
+        }
+    }
+}
+
+/// The output picker's rendered content, separated from the asynchronous Core
+/// Audio read so tests and offscreen renders can pin loading, empty and
+/// populated states with deterministic devices.
+struct OutputPickerContent: View {
+    static let soundSettingsURL = URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension")!
+
+    let devices: [AudioOutput.Device]
+    let currentID: AudioDeviceID?
+    let loadFailed: Bool
+    let onClose: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: DroppyUI.Space.m) {
@@ -35,6 +78,7 @@ struct OutputPickerSheet: View {
                         .background(DroppyUI.card, in: Circle())
                 }
                 .buttonStyle(DroppyPressStyle())
+                .keyboardShortcut(.cancelAction)
                 .accessibilityLabel(L10n.s("Close"))
             }
 
@@ -52,7 +96,7 @@ struct OutputPickerSheet: View {
                         }
                     }
                 }
-                .frame(maxHeight: 176)
+                .frame(height: OutputDeviceSupport.listHeight(forCount: devices.count, scale: DroppyUI.typeScale))
             }
 
             Divider().background(DroppyUI.stroke)
@@ -73,7 +117,6 @@ struct OutputPickerSheet: View {
         .notchSurface()
         // The island is black in either system appearance; draw for dark.
         .environment(\.colorScheme, .dark)
-        .onAppear(perform: load)
     }
 
     private func outputRow(_ device: AudioOutput.Device) -> some View {
@@ -82,9 +125,7 @@ struct OutputPickerSheet: View {
         return Button {
             let id = device.id
             onClose()
-            Task {
-                if await AudioOutput.setDefaultOffMain(id) { currentID = id }
-            }
+            Task { _ = await AudioOutput.setDefaultOffMain(id) }
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: device.symbol)
@@ -103,23 +144,11 @@ struct OutputPickerSheet: View {
             }
             .foregroundStyle(DroppyUI.whiteForeground(isCurrent ? 0.95 : 0.68))
             .padding(.horizontal, 8)
-            .frame(height: 28)
+            .frame(height: OutputDeviceSupport.rowHeight(scale: DroppyUI.typeScale))
             .background(.white.opacity(isCurrent ? 0.10 : 0.04),
                         in: RoundedRectangle(cornerRadius: DroppyUI.rSmall, style: .continuous))
         }
         .buttonStyle(DroppyPressStyle())
         .accessibilityLabel(isCurrent ? L10n.f("%@, current output", name) : name)
-    }
-
-    private func load() {
-        Task {
-            let (all, current) = await AudioOutput.snapshotOffMain()
-            let listed = OutputDeviceSupport.filtered(all, currentID: current?.id)
-            onMain {
-                devices = listed
-                currentID = current?.id
-                loadFailed = listed.isEmpty
-            }
-        }
     }
 }

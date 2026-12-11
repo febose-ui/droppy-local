@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import CoreAudio
 import SwiftUI
 import XCTest
 @testable import DroppyApp
@@ -55,6 +56,15 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
             ("share-sheet", NSSize(width: 360, height: 420), env.wrap(ShareSheet.snapshot())),
             ("droplet-detail", NSSize(width: 420, height: 380), env.wrap(DropletDetailSheet(detail: .audioControl))),
             ("lock-now-playing", NSSize(width: 900, height: 640), env.wrap(NowPlayingLockView(close: {}))),
+            ("output-picker-loading", NSSize(width: 280, height: 170), env.wrap(
+                OutputPickerContent(devices: [], currentID: nil, loadFailed: false, onClose: {})
+            )),
+            ("output-picker-empty", NSSize(width: 280, height: 170), env.wrap(
+                OutputPickerContent(devices: [], currentID: nil, loadFailed: true, onClose: {})
+            )),
+            ("output-picker-populated", NSSize(width: 280, height: 220), env.wrap(
+                OutputPickerContent(devices: outputPickerFixtureDevices(), currentID: 101, loadFailed: false, onClose: {})
+            )),
             ("files-selection", islandSize, env.wrap(
                 IslandFilesView(clipboard: env.clipboard, island: env.island, recipeStore: env.recipeStore,
                                 initialSelectionOrder: IslandFilesView.todaysFiles(from: env.clipboard.items).prefix(1).map(\.id))
@@ -237,6 +247,9 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
             ("share-sheet", NSSize(width: 360, height: 420), env.wrap(ShareSheet.snapshot())),
             ("droplet-detail", NSSize(width: 420, height: 380), env.wrap(DropletDetailSheet(detail: .audioControl))),
             ("lock-now-playing", NSSize(width: 900, height: 640), env.wrap(NowPlayingLockView(close: {}))),
+            ("output-picker", NSSize(width: 280, height: 220), env.wrap(
+                OutputPickerContent(devices: outputPickerFixtureDevices(), currentID: 101, loadFailed: false, onClose: {})
+            )),
         ]
 
         let model = SettingsModel()
@@ -304,7 +317,16 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
         _ = sendEscapeKey(to: lockView, size: NSSize(width: 900, height: 640))
         XCTAssertTrue(lockClosed, "Pressing Escape in NowPlayingLockView should close")
 
-        // 6. The open island itself: Escape collapses it through the same
+        // 6. The island output picker closes through its explicit Close control.
+        var outputClosed = false
+        let outputView = OutputPickerContent(
+            devices: outputPickerFixtureDevices(), currentID: 101, loadFailed: false,
+            onClose: { outputClosed = true }
+        )
+        _ = sendEscapeKey(to: outputView, size: NSSize(width: 280, height: 220))
+        XCTAssertTrue(outputClosed, "Pressing Escape in OutputPickerSheet should close the picker")
+
+        // 7. The open island itself: Escape collapses it through the same
         // onExpand(false) route the audio-control row and outside click use.
         var islandClosed = false
         let notchView = NotchHUDView(store: env.store, island: env.island, screenModel: env.screenModel,
@@ -312,6 +334,47 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
                                      initialTab: .today, filesClipboard: env.clipboard)
         _ = sendEscapeKey(to: notchView, size: NSSize(width: 460, height: 540))
         XCTAssertTrue(islandClosed, "Pressing Escape on an open island page should collapse the island")
+    }
+
+    func testOutputPickerEscapeDoesNotCollapseTheIslandBehindIt() {
+        let env = Harness()
+        defer { env.restore() }
+        defer { Self.releaseSharedHost() }
+
+        MusicOutputPickerState.shared.isOpen = true
+        defer { MusicOutputPickerState.shared.isOpen = false }
+        var pickerClosed = false
+        var islandClosed = false
+        let view = ZStack {
+            OutputPickerContent(
+                devices: outputPickerFixtureDevices(), currentID: 101, loadFailed: false,
+                onClose: { pickerClosed = true }
+            )
+        }
+        .frame(width: 360, height: 280)
+        .background {
+            if !MusicOutputPickerState.shared.isOpen {
+                Button("") { islandClosed = true }
+                    .buttonStyle(.plain)
+                    .frame(width: 0, height: 0)
+                    .opacity(0.001)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityHidden(true)
+                    .focusable(false)
+            }
+        }
+
+        _ = sendEscapeKey(to: view, size: NSSize(width: 360, height: 280))
+        XCTAssertTrue(pickerClosed, "Escape reaches the picker's close control")
+        XCTAssertFalse(islandClosed, "the picker is the topmost cancel target; it consumes Escape instead of collapsing the island")
+    }
+
+    private func outputPickerFixtureDevices() -> [AudioOutput.Device] {
+        [
+            AudioOutput.Device(id: 101, name: "MacBook Pro Speakers", transport: kAudioDeviceTransportTypeBuiltIn),
+            AudioOutput.Device(id: 102, name: "AirPods Pro", transport: kAudioDeviceTransportTypeBluetooth),
+            AudioOutput.Device(id: 103, name: "Studio Display", transport: kAudioDeviceTransportTypeDisplayPort),
+        ]
     }
 
     // MARK: - AX & Key-Loop Runners
