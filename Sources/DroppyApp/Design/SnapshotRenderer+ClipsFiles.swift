@@ -30,6 +30,18 @@ extension SnapshotRenderer {
             size: clipsPageSize,
             to: url.appendingPathComponent("clips-page.png")
         )
+        // Encrypted-history recovery is an error surface, not the ordinary
+        // empty state: retry and Clipboard Settings must remain visible.
+        let lockedClips = ClipboardService(startMonitoring: false, defaults: clipsDefaults)
+        lockedClips.historyUnavailable = true
+        render(
+            IslandClipboardView(clipboard: lockedClips, island: IslandState())
+                .padding(18)
+                .background(IslandBackground(finish: store.finish, cornerRadius: 24)),
+            size: clipsPageSize,
+            to: url.appendingPathComponent("clips-history-error.png")
+        )
+
         // The classic list layout, from the same fixtures, so both Clips
         // layouts are in the review matrix.
         render(
@@ -60,6 +72,13 @@ extension SnapshotRenderer {
             NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .files, filesClipboard: emptyFiles),
             size: notchSize(),
             to: url.appendingPathComponent("notch-files.png")
+        )
+        let lockedFiles = ClipboardService(startMonitoring: false, defaults: filesDefaults)
+        lockedFiles.historyUnavailable = true
+        render(
+            NotchHUDView(store: store, island: island, screenModel: screenModel, onExpand: { _ in }, initialTab: .files, filesClipboard: lockedFiles),
+            size: notchSize(),
+            to: url.appendingPathComponent("notch-files-history-error.png")
         )
         let populatedFiles = ClipboardService(startMonitoring: false, defaults: filesDefaults)
         let filesFixtureFolder = addFilesFixtures(to: populatedFiles)

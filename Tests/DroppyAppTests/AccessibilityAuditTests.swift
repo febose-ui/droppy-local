@@ -38,6 +38,7 @@ final class AccessibilityAuditTests: XCTestCase {
             ("homework", fixture.wrap(IslandHomeworkView(store: fixture.store, calendar: fixture.calendar, island: fixture.island))),
             ("homework-loading", fixture.wrap(IslandHomeworkView(store: fixture.store, calendar: loadingCalendar, island: fixture.island))),
             ("homework-permission", fixture.wrap(IslandHomeworkView(store: fixture.store, calendar: deniedCalendar, island: fixture.island))),
+            ("clips-history-recovery", fixture.wrap(ClipboardHistoryRecoveryState(retry: {}))),
             ("notes", fixture.wrap(IslandNotesView(store: fixture.store, island: fixture.island))),
             ("files", fixture.wrap(IslandFilesView(clipboard: fixture.clipboard, island: fixture.island, recipeStore: fixture.recipeStore))),
             ("clips", fixture.wrap(IslandClipboardView(clipboard: fixture.clipboard, island: fixture.island, saveToNotes: { _ in }))),

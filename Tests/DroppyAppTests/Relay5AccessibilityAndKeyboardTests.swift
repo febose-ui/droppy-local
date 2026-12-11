@@ -222,6 +222,9 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
             ("island-homework-permission", islandSize, env.wrap(
                 IslandHomeworkView(store: env.store, calendar: deniedCalendar, island: env.island)
             )),
+            ("clips-history-recovery", NSSize(width: 420, height: 280), env.wrap(
+                ClipboardHistoryRecoveryState(retry: {})
+            )),
             ("island-agents", islandSize, env.wrap(env.notch(tab: .agents))),
             ("island-usage", islandSize, env.wrap(env.populatedUsageView())),
             ("island-shelf", islandSize, env.wrap(env.notch(tab: .shelf))),
