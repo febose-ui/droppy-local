@@ -19,11 +19,8 @@ final class HitTargetTests: XCTestCase {
     }
 
     func testPrimaryRowTogglesHaveRealHitFrames() throws {
-        let notes = try source("Sources/DroppyApp/Views/NoteRow.swift")
-        let homework = try ["Sources/DroppyApp/Views/IslandHomeworkView.swift",
-                            "Sources/DroppyApp/Views/IslandHomeworkView+Composer.swift",
-                            "Sources/DroppyApp/Views/IslandHomeworkView+Rows.swift"]
-            .map { try source($0) }.joined(separator: "\n")
+        let notes = try source("Sources/DroppyApp/Views/IslandNotesView.swift")
+        let homework = try source("Sources/DroppyApp/Views/IslandHomeworkView.swift")
         XCTAssertTrue(notes.contains(".frame(width: 28, height: 28)"),
                       "note completion/star controls need a 28 pt hit frame")
         XCTAssertTrue(homework.contains(".frame(width: 28, height: 28)"),
@@ -35,10 +32,7 @@ final class HitTargetTests: XCTestCase {
     func testMusicSecondaryControlsDoNotRequirePixelHunting() throws {
         // The Music page (pass 23) replaced the old panel's 28 pt circles with
         // 38 x 32 transport buttons and 34 x 32 queue / output buttons.
-        let music = try ["Sources/DroppyApp/Views/Shelf/ShelfMusicPage.swift",
-                         "Sources/DroppyApp/Views/Shelf/ShelfMusicPage+Transport.swift",
-                         "Sources/DroppyApp/Views/Shelf/ShelfMusicPage+Queue.swift"]
-            .map { try source($0) }.joined(separator: "\n")
+        let music = try source("Sources/DroppyApp/Views/Shelf/ShelfMusicPage.swift")
         XCTAssertTrue(music.contains(".frame(width: 38, height: 32)"), "previous/play/next must be at least 28 pt")
         XCTAssertTrue(music.contains(".frame(width: 34, height: 32)"), "queue and output buttons must be at least 28 pt")
         XCTAssertFalse(music.contains(".frame(width: 22, height: 22)"), "a 22 pt control frame must not return")
@@ -46,7 +40,7 @@ final class HitTargetTests: XCTestCase {
     }
 
     func testInvisibleNoteMenuDoesNotInterceptClicksOrVoiceOver() throws {
-        let notes = try source("Sources/DroppyApp/Views/NoteRow.swift")
+        let notes = try source("Sources/DroppyApp/Views/IslandNotesView.swift")
         guard let range = notes.range(of: "            menu\n") else {
             XCTFail("note row menu placement missing")
             return

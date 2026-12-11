@@ -37,8 +37,6 @@ final class MotionPolishTests: XCTestCase {
         for relative in [
             "Sources/DroppyApp/Views/IslandNotesView.swift",
             "Sources/DroppyApp/Views/IslandHomeworkView.swift",
-            "Sources/DroppyApp/Views/IslandHomeworkView+Composer.swift",
-            "Sources/DroppyApp/Views/IslandHomeworkView+Rows.swift",
             "Sources/DroppyApp/Views/IslandClipboardView.swift",
             "Sources/DroppyApp/Views/IslandCompactPill.swift",
         ] {
@@ -361,7 +359,7 @@ final class MotionPolishTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let source = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Design/DroppyDesign+Type.swift"))
+        let source = try concatenatedSwiftSources(root: root, directory: "Sources/DroppyApp/Design", baseName: "DroppyDesign")
         XCTAssertTrue(source.contains("DispatchQueue.global(qos: .userInitiated).async"),
                       "font metadata warm-up must not join the first launch run-loop turn")
         XCTAssertTrue(source.contains("CTLineDraw"),
@@ -420,7 +418,7 @@ final class MotionPolishTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
         let player = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Windows/FloatingPlayerPanel.swift"))
-        let basket = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Views/Basket/BasketWindowController.swift"))
+        let basket = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Views/Basket/BasketWindow.swift"))
         XCTAssertFalse(player.contains("animator().setFrame"))
         XCTAssertFalse(basket.contains("animator().setFrame"))
         XCTAssertFalse(player.contains("display: true"),

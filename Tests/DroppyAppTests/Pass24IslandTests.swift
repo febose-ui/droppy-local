@@ -128,8 +128,7 @@ final class Pass24IslandTests: XCTestCase {
     // MARK: Source guards for UI wiring that has no headless hook
 
     func testHomeworkComposerHoldsTheIslandOpenWhileTyping() throws {
-        let view = try ["Views/IslandHomeworkView.swift", "Views/IslandHomeworkView+Composer.swift", "Views/IslandHomeworkView+Rows.swift"]
-            .map { try source($0) }.joined(separator: "\n")
+        let view = try source("Views/IslandHomeworkView.swift")
         XCTAssertTrue(view.contains(".onChange(of: composing) { _, focused in island.isEditingText = focused }"))
         XCTAssertTrue(view.contains(".onDisappear { island.isEditingText = false }"))
     }

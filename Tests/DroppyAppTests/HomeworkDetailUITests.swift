@@ -136,14 +136,10 @@ final class HomeworkDetailUITests: XCTestCase {
         XCTAssertTrue(view.contains(".frame(width: 28, height: 28)"), "row completion/delete controls keep 28 pt hit frames")
     }
 
-    /// The homework view is split across main/composer/rows files; the wiring
-    /// invariants above do not care which file a line lives in.
+    /// Main consolidated the homework view; the wiring invariants scan the
+    /// merged file rather than relay's retired split layout.
     private func homeworkViewSource() throws -> String {
-        try ["Sources/DroppyApp/Views/IslandHomeworkView.swift",
-             "Sources/DroppyApp/Views/IslandHomeworkView+Composer.swift",
-             "Sources/DroppyApp/Views/IslandHomeworkView+Rows.swift"]
-            .map { try source($0) }
-            .joined(separator: "\n")
+        try source("Sources/DroppyApp/Views/IslandHomeworkView.swift")
     }
 
     private func source(_ relative: String) throws -> String {
