@@ -150,6 +150,31 @@ final class ClipboardScaleBenchmarkTests: XCTestCase {
                           "narrowed keystrokes (\(laterKeystrokesMs)ms) must cost less than the initial full scan (\(firstKeystrokeMs)ms)")
     }
 
+    /// Saving happens after every capture and every row edit, and it encodes
+    /// the whole history. At the five-thousand-clip stress shape that rewrite
+    /// is the main-thread cost a copy pays, so measure it before making it
+    /// incremental.
+    func testPersistenceRewriteCostAtFiveThousandClips() throws {
+        let defaults = TestDefaults.make().defaults
+        defaults.set(true, forKey: SettingsKey.noEntryLimit)
+        let service = ClipboardService(startMonitoring: false, defaults: defaults,
+                                       pasteboard: TestDefaults.pasteboard())
+        service.items = (0..<5_000).map { index in
+            ClipboardItem(type: .all,
+                          text: "Meeting note \(index) alpha beta gamma \(index % 97) " + String(repeating: "body ", count: 20),
+                          detail: "source-\(index % 13)",
+                          date: Date().addingTimeInterval(Double(index)))
+        }
+        let payload = try JSONEncoder().encode(service.items)
+        let encodeMs = HostScaleCalibration.measureMinMs { _ = try? JSONEncoder().encode(service.items) }
+        let setMs = HostScaleCalibration.measureMinMs { defaults.set(payload, forKey: "cost.payload") }
+        let saveMs = HostScaleCalibration.measureMinMs { service.saveItems() }
+        service.items = []
+        let loadMs = HostScaleCalibration.measureMinMs { service.loadItems() }
+        print("CLIP_PERSIST_5000 bytes=\(payload.count) encode_ms=\(encodeMs) set_ms=\(setMs) save_ms=\(saveMs) load_ms=\(loadMs) loaded=\(service.items.count)")
+        XCTAssertEqual(service.items.count, 5_000, "one full rewrite round-trips every clip")
+    }
+
     func testFilteredCacheInvalidatesForQueryPinAndOrderingChanges() throws {
         let defaults = TestDefaults.make().defaults
         defaults.set(true, forKey: SettingsKey.noEntryLimit)
