@@ -120,6 +120,7 @@ final class ClipboardScaleBenchmarkTests: XCTestCase {
                 service.searchQuery = query
                 finalCount = service.filteredItems.count
                 let elapsed = Double(clock() - start) * 1_000.0 / Double(CLOCKS_PER_SEC)
+                XCTAssertEqual(service.lastSearchCandidateCount, 5_000 >> position)
                 if position == 0 {
                     firstKeystrokeMs += elapsed
                 } else {
@@ -142,14 +143,9 @@ final class ClipboardScaleBenchmarkTests: XCTestCase {
         XCTAssertEqual(finalCount, (0..<5_000).filter { $0 % 16 == 0 }.count,
                        "the geometric fixture should leave exactly the sixteenth-indexed clips")
 
-        // The win: the three narrowing keystrokes together cost far less than
-        // the one full scan that starts the sequence — before narrowing, each
-        // of them was a full scan of its own. The margin is wide because the
-        // survivor sets shrink geometrically (2,500 + 1,250 + 625 scans
-        // against 5,000 for the first, and the documents themselves are
-        // already folded in cache).
-        XCTAssertLessThan(laterKeystrokesMs, firstKeystrokeMs,
-                          "narrowed keystrokes (\(laterKeystrokesMs)ms) must cost less than the initial full scan (\(firstKeystrokeMs)ms)")
+        // Candidate counts above prove that the later three queries scan
+        // 4,375 rows rather than 15,000. Timing stays diagnostic because
+        // matching different substrings has different per-row costs.
     }
 
     /// Saving happens after every capture and every row edit, and it encodes

@@ -15,7 +15,16 @@ public final class ClipboardService: ObservableObject {
     public static let shared = ClipboardService()
 
     @Published public internal(set) var items: [ClipboardItem] = [] {
-        didSet { itemsRevision &+= 1 }
+        didSet {
+            itemsRevision &+= 1
+            filteredCacheItems = []
+            filteredCacheIDs = []
+            narrowingResult = []
+            todaysFilesCacheItems = []
+            // A cleared or locked history must not leave searchable text
+            // alive until the next search.
+            if items.isEmpty { searchDocumentCache = [] }
+        }
     }
     @Published public var searchQuery: String = ""
     @Published public var selectedFilter: ClipboardItemType = .all
@@ -73,7 +82,8 @@ public final class ClipboardService: ObservableObject {
     var narrowingRevision: UInt64 = 0
     var narrowingQuery: String = ""
     var narrowingTypeFilter: ClipboardItemType = .all
-    var narrowingResult: [ClipboardItem] = []
+    var narrowingResult: [Int] = []
+    var lastSearchCandidateCount = 0
     var filteredCacheIDs: [UUID] = []
     struct TodaysFilesCacheKey: Equatable {
         let revision: UInt64
@@ -85,7 +95,8 @@ public final class ClipboardService: ObservableObject {
     var todaysFilesCacheItems: [ClipboardItem] = []
     var countCacheRevision: UInt64?
     var countCache: [ClipboardItemType: Int] = [:]
-    var searchDocumentCache: [ClipboardSearchDocumentKey: String] = [:]
+    var searchDocumentRevision: UInt64?
+    var searchDocumentCache: [(key: ClipboardSearchDocumentKey, text: String)] = []
     struct PendingRemoval {
         let text: String
         let type: ClipboardItemType

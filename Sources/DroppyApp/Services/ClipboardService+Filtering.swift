@@ -13,17 +13,14 @@ extension ClipboardService {
             return (filteredCacheItems, filteredCacheIDs)
         }
 
-        var typeFiltered = items
-        if selectedFilter != .all {
-            typeFiltered = typeFiltered.filter { $0.type == selectedFilter }
-        }
+        let history = items
         var result: [ClipboardItem]
         if q.isEmpty {
-            result = typeFiltered
+            result = selectedFilter == .all ? history : history.filter { $0.type == selectedFilter }
             narrowingRevision = itemsRevision
             narrowingQuery = ""
             narrowingTypeFilter = selectedFilter
-            narrowingResult = typeFiltered
+            narrowingResult = []
         } else {
             let foldedQuery = Self.foldedForSearch(q)
             // Typing forward only narrows: a clip that did not contain the
@@ -34,12 +31,22 @@ extension ClipboardService {
                 && narrowingTypeFilter == selectedFilter
                 && !narrowingQuery.isEmpty
                 && foldedQuery.hasPrefix(narrowingQuery)
-            let candidates = canNarrow ? narrowingResult : typeFiltered
-            result = candidates.filter { searchDocument(for: $0).contains(foldedQuery) }
+            let documents = searchDocuments()
+            let filter = selectedFilter
+            lastSearchCandidateCount = canNarrow ? narrowingResult.count : history.count
+            let matches: [Int]
+            if canNarrow {
+                matches = narrowingResult.filter { documents[$0].text.contains(foldedQuery) }
+            } else {
+                matches = history.indices.filter {
+                    (filter == .all || history[$0].type == filter) && documents[$0].text.contains(foldedQuery)
+                }
+            }
+            result = matches.map { history[$0] }
             narrowingRevision = itemsRevision
             narrowingQuery = foldedQuery
             narrowingTypeFilter = selectedFilter
-            narrowingResult = result
+            narrowingResult = matches
         }
         result = Self.ordered(result, pinnedFirst: pinnedFirst)
         filteredCacheKey = key
@@ -71,23 +78,24 @@ extension ClipboardService {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: posixSearchLocale)
     }
 
-    /// Search the same fields as before, but fold each clip's immutable text
-    /// once instead of paying case/diacritic-insensitive comparison setup for
-    /// every keystroke. Text, detail and filePaths cannot change for one clip
-    /// identity, so the cache key only has to follow the editable tag. Hashing
-    /// two small fields instead of every searchable string is the point: a
-    /// 5,000-clip search must not spend its frame rehashing the history.
-    func searchDocument(for item: ClipboardItem) -> String {
-        let key = ClipboardSearchDocumentKey(id: item.id, tag: item.tag)
-        if let cached = searchDocumentCache[key] { return cached }
-        var parts = [item.text]
-        if let detail = item.detail { parts.append(detail) }
-        if let tag = item.tag { parts.append(tag) }
-        if let filePaths = item.filePaths { parts.append(contentsOf: filePaths) }
-        let folded = Self.foldedForSearch(parts.joined(separator: "\n"))
-        if searchDocumentCache.count > max(1_000, items.count * 2) { searchDocumentCache.removeAll(keepingCapacity: true) }
-        searchDocumentCache[key] = folded
-        return folded
+    /// One index-aligned document per live clip. Reuse the folded strings
+    /// across mutations by identity and tag, without a dictionary lookup
+    /// per candidate on every keystroke. Rebuilding drops retired identities.
+    private func searchDocuments() -> [(key: ClipboardSearchDocumentKey, text: String)] {
+        if searchDocumentRevision == itemsRevision { return searchDocumentCache }
+        let previous = Dictionary(searchDocumentCache.map { ($0.key, $0.text) },
+                                  uniquingKeysWith: { first, _ in first })
+        searchDocumentCache = items.map { item in
+            let key = ClipboardSearchDocumentKey(id: item.id, tag: item.tag)
+            if let cached = previous[key] { return (key, cached) }
+            var parts = [item.text]
+            if let detail = item.detail { parts.append(detail) }
+            if let tag = item.tag { parts.append(tag) }
+            if let filePaths = item.filePaths { parts.append(contentsOf: filePaths) }
+            return (key, Self.foldedForSearch(parts.joined(separator: "\n")))
+        }
+        searchDocumentRevision = itemsRevision
+        return searchDocumentCache
     }
 
     /// Pinned and favorite clips lead, otherwise newest first, as they arrive.

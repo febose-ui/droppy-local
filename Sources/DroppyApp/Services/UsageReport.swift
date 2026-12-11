@@ -428,9 +428,6 @@ actor UsageReader {
     }
 
     private func loadTokenEvents(cutoff: Date?, now: Date, hidden: [String]) async -> [TokenEvent] {
-        if cutoff != nil {
-            fileCache = fileCache.filter { now.timeIntervalSince($0.value.modificationDate ?? .distantPast) <= Self.fileCacheRetention }
-        }
         var collected: [TokenEvent] = []
         // Skip unchanged old logs during live use, while never skipping synthetic
         // fixture files when tests supply a non-wall-clock `now`.
@@ -443,6 +440,15 @@ actor UsageReader {
         }
         discovered.append(contentsOf: Self.jsonlFiles(under: codexRoot, kind: .codex))
 
+        // An all-time report has no age cutoff, but it must still release
+        // deleted logs. Discovery covers every root before date filtering.
+        if !fileCache.isEmpty {
+            let present = Set(discovered.map(\.url))
+            fileCache = fileCache.filter { url, cached in
+                present.contains(url) && (cutoff == nil ||
+                    now.timeIntervalSince(cached.modificationDate ?? .distantPast) <= Self.fileCacheRetention)
+            }
+        }
         var toParse: [DiscoveredFile] = []
         for file in discovered {
             if let modCutoff, let modDate = file.modificationDate, modDate < modCutoff {
