@@ -80,7 +80,7 @@ struct IslandUsageView: View {
         )
         .orb(overallMood(snapshot: snapshot, lowest: lowest))
         .tag(
-            lowCount > 0 ? L10n.f("%lld low", lowCount) : nil,
+            lowCount > 0 && !DroppyUI.isLargeType(scale: DroppyUI.typeScale) ? L10n.f("%lld low", lowCount) : nil,
             tint: (lowest ?? 100) <= 15 ? DroppyUI.test : DroppyUI.amber
         )
     }
@@ -164,7 +164,7 @@ struct IslandUsageView: View {
         }
         .foregroundStyle(.white.opacity(cliProxy.isLoading ? 0.72 : 0.92))
         .padding(.horizontal, 9)
-        .frame(height: 22)
+        .frame(minHeight: 22 * DroppyUI.typeScale)
         .background(Color.white.opacity(0.09), in: Capsule())
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75))
     }
@@ -291,7 +291,7 @@ struct IslandUsageView: View {
                 Spacer(minLength: 0)
             }
         }
-        .frame(height: 20)
+        .frame(height: 20 * DroppyUI.typeScale)
     }
 
     /// How old the cached limits are, amber after ten minutes. The minute tick
@@ -348,7 +348,7 @@ struct IslandUsageView: View {
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: fraction)
         }
         .padding(.horizontal, 10)
-        .frame(height: 20)
+        .frame(height: 20 * DroppyUI.typeScale)
         .notchSurface(corner: 8)
     }
 
@@ -388,7 +388,7 @@ struct IslandUsageView: View {
         activeProvider: String?,
         totalCount: Int
     ) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ViewThatFits(in: .horizontal) {
             HStack(spacing: 4) {
                 filterTab(
                     title: L10n.s("All"),
@@ -421,9 +421,41 @@ struct IslandUsageView: View {
                     }
                 }
             }
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.vertical, 1)
+
+            // Keep every provider reachable when scaled labels outgrow the row.
+            Menu {
+                Picker(L10n.s("Provider"), selection: Binding(
+                    get: { activeProvider },
+                    set: { value in
+                        island?.lastInteraction = Date()
+                        selectedProvider = value
+                    }
+                )) {
+                    Text(L10n.f("%@ · %@", L10n.s("All"), "\(totalCount)")).tag(String?.none)
+                    ForEach(providers) { provider in
+                        Text(L10n.f("%@ · %@", provider.name, "\(provider.count)")).tag(Optional(provider.name))
+                    }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                HStack(spacing: 5) {
+                    Text(activeProvider ?? L10n.s("All")).lineLimit(1)
+                    Image(systemName: "chevron.down")
+                }
+                .font(DroppyUI.bodyFont(.medium))
+                .padding(.horizontal, 9)
+                .frame(minHeight: 18 * DroppyUI.typeScale)
+                .background(Color.white.opacity(0.13), in: Capsule())
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize(horizontal: true, vertical: false)
+            .accessibilityLabel(L10n.s("Provider"))
+            .accessibilityValue(Text(activeProvider ?? L10n.s("All")))
         }
-        .frame(height: 20)
+        .frame(height: 20 * DroppyUI.typeScale)
     }
 
     private func filterTab(
@@ -451,7 +483,7 @@ struct IslandUsageView: View {
                 }
             }
             .padding(.horizontal, 7.5)
-            .frame(height: 18)
+            .frame(height: 18 * DroppyUI.typeScale)
             .background(isSelected ? Color.white.opacity(0.13) : Color.clear, in: Capsule())
             .contentShape(Capsule())
         }
@@ -865,7 +897,7 @@ struct IslandUsageView: View {
                 .font(DroppyUI.number(9.5, .medium))
                 .foregroundStyle(DroppyUI.textTertiary)
                 .padding(.horizontal, 4.5)
-                .frame(height: 14)
+                .frame(minHeight: 14 * DroppyUI.typeScale)
                 .background(Color.white.opacity(0.06), in: Capsule())
             Spacer(minLength: 4)
             if let worst {
@@ -874,7 +906,7 @@ struct IslandUsageView: View {
                     .foregroundStyle(quotaBarColor(remainingFraction: group.worstFraction ?? 0))
             }
         }
-        .frame(height: 16)
+        .frame(minHeight: 16 * DroppyUI.typeScale)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(group.provider))
         .accessibilityValue(Text(worst.map { "\(group.accounts.count) · \($0)%" } ?? "\(group.accounts.count)"))
@@ -1186,13 +1218,14 @@ struct IslandUsageView: View {
             Text("\(win.remainingPercent)%")
                 .font(DroppyUI.number(10.5, .medium))
                 .foregroundStyle(numberColor)
-                .frame(width: 30, alignment: .trailing)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(minWidth: 30 * DroppyUI.typeScale, alignment: .trailing)
                 .lineLimit(1)
 
             resetCountdown(win, referenceDate: referenceDate, now: now, style: .compact)
                 .frame(minWidth: 38, alignment: .trailing)
         }
-        .frame(height: 14)
+        .frame(minHeight: 14 * DroppyUI.typeScale)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(Self.quotaAccessibilityLabel(
             provider: account.provider,
