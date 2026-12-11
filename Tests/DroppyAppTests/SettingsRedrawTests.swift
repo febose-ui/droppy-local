@@ -59,7 +59,7 @@ final class SettingsRedrawTests: XCTestCase {
 extension SettingsRedrawTests {
     /// Switching Settings panes should land inside a frame or two even for the
     /// heavy ones (Droplet Store, Live Activities, Clipboard's generated art).
-    func testSettingsPaneSwitchLatency() async throws {
+    func testSettingsPaneSwitchLatency() throws {
         let model = SettingsModel()
         let store = DroppyStore(defaults: TestDefaults.make().defaults)
         let view = SettingsRootView(model: model, store: store, version: "1.0.0", onReplayIntro: {})
@@ -88,25 +88,43 @@ extension SettingsRedrawTests {
         }
         let line = samples.map { String(format: "%@=%.1f", $0.0, $0.1) }.joined(separator: " ")
         print("SETTINGS_PANE_SWITCH_MS \(line)")
-        // The second visit is the steady state: the banner art is cached after
-        // the first pane render, so Clipboard/Live Activities must be cheap.
-        var second: [(String, Double)] = []
-        for route in [SettingsRoute.clipboard, .liveActivities] {
+        // The steady state matters most: banner art and shared control classes
+        // are cached after the first pane render, so Clipboard/Live Activities
+        // must be cheap on every later visit. Measure the minimum of several
+        // away-and-back switches; a one-shot sample mostly reports host noise.
+        func measureSteadySwitch(to route: SettingsRoute) -> Double {
+            model.go(.general)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.002))
+            hosting.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
             model.go(route)
             let start = Date()
             RunLoop.main.run(until: Date().addingTimeInterval(0.002))
             hosting.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
-            second.append((route.rawValue, Date().timeIntervalSince(start) * 1000))
+            return Date().timeIntervalSince(start) * 1000
+        }
+        let second = [SettingsRoute.clipboard, .liveActivities].map { route in
+            (route.rawValue, (0..<5).map { _ in measureSteadySwitch(to: route) }.min() ?? 0)
         }
         print("SETTINGS_PANE_SWITCH_SECOND_MS " + second.map { String(format: "%@=%.1f", $0.0, $0.1) }.joined(separator: " "))
         let worst = samples.max { $0.1 < $1.1 }
         // Debug builds are several times slower than release and are sensitive
         // to host load, so the gate only runs in release (`swift test -c
-        // release`, measured 121ms Clipboard / 183ms Live Activities there);
-        // debug runs print the numbers for comparison.
+        // release`); debug runs print the numbers for comparison. The first
+        // visit guard remains generous because a pane can pay one-time control
+        // class setup; the steady-state guard is the optimization's contract.
         #if !DEBUG
-        XCTAssertLessThan(worst?.1 ?? 0, 250, "the heaviest Settings pane must not stall the switch")
+        // The base budgets are quiet-host release budgets. Scale only upward
+        // under contention: a fast calibration run must never tighten them.
+        let hostScale = max(1, HostScaleCalibration.factor())
+        func budget(_ base: Double) -> Double { base * hostScale }
+        print("SETTINGS_HOST_SCALE \(String(format: "%.2f", hostScale))")
+        XCTAssertLessThan(worst?.1 ?? 0, budget(220), "the heaviest Settings pane must not stall the switch")
+        XCTAssertLessThan(second.first { $0.0 == SettingsRoute.liveActivities.rawValue }?.1 ?? 0,
+                          budget(90), "repeat visits to Live Activities must stay cheap")
+        XCTAssertLessThan(second.first { $0.0 == SettingsRoute.clipboard.rawValue }?.1 ?? 0,
+                          budget(90), "repeat visits to Clipboard must stay cheap")
         #endif
     }
 }

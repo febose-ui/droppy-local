@@ -135,6 +135,7 @@ enum DroppyFonts {
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var cache: [String: Font] = [:]
+    nonisolated(unsafe) private static var nsCache: [String: NSFont] = [:]
     nonisolated(unsafe) private static var registered = false
 
     static func register() {
@@ -201,6 +202,25 @@ enum DroppyFonts {
         let key = "\(family.rawValue)|\(size)|\(axisValue(weight))"
         lock.lock(); defer { lock.unlock() }
         if let cached = cache[key] { return cached }
+        let font = Font(nsFontLocked(family, size: size, weight: weight))
+        cache[key] = font
+        return font
+    }
+
+    /// AppKit controls that draw their own label (the lightweight Settings
+    /// checkbox) need the same variable Inter instance as SwiftUI text.
+    static func nsFont(_ family: Family, size: CGFloat, weight: Font.Weight) -> NSFont {
+        register()
+        let key = "\(family.rawValue)|\(size)|\(axisValue(weight))"
+        lock.lock(); defer { lock.unlock() }
+        if let cached = nsCache[key] { return cached }
+        let font = nsFontLocked(family, size: size, weight: weight)
+        nsCache[key] = font
+        return font
+    }
+
+    /// The lock is already held here; `register()` must not be re-entered.
+    private static func nsFontLocked(_ family: Family, size: CGFloat, weight: Font.Weight) -> NSFont {
         // Variable fonts: set the weight axis directly; asking for a named
         // style would only ever find the default instance.
         let wght = 0x7767_6874 // 'wght'
@@ -208,14 +228,10 @@ enum DroppyFonts {
             .family: family.rawValue,
             .variation: [NSNumber(value: wght): NSNumber(value: axisValue(weight))],
         ])
-        let font: Font
-        if let nsFont = NSFont(descriptor: descriptor, size: size), nsFont.familyName == family.rawValue {
-            font = Font(nsFont)
-        } else {
-            font = .system(size: size, weight: weight)
+        if let font = NSFont(descriptor: descriptor, size: size), font.familyName == family.rawValue {
+            return font
         }
-        cache[key] = font
-        return font
+        return .systemFont(ofSize: size)
     }
 
     private static func axisValue(_ weight: Font.Weight) -> Double {

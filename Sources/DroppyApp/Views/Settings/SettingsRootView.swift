@@ -206,8 +206,8 @@ struct SettingsRootView: View {
     @ViewBuilder
     private var trailingToolbar: some View {
         switch model.route {
-        case .shelf: Toggle(L10n.s("Shelf"), isOn: $shelfEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small).accessibilityLabel(L10n.s("Shelf")).padding(.horizontal, DroppyUI.Space.s)
-        case .basket: Toggle(L10n.s("Basket"), isOn: $basketEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small).accessibilityLabel(L10n.s("Basket")).padding(.horizontal, DroppyUI.Space.s)
+        case .shelf: Toggle(L10n.s("Shelf"), isOn: $shelfEnabled).labelsHidden().toggleStyle(DroppySwitchStyle(accessibilityLabel: L10n.s("Shelf"))).padding(.horizontal, DroppyUI.Space.s)
+        case .basket: Toggle(L10n.s("Basket"), isOn: $basketEnabled).labelsHidden().toggleStyle(DroppySwitchStyle(accessibilityLabel: L10n.s("Basket"))).padding(.horizontal, DroppyUI.Space.s)
         case .clipboard:
             ClipboardPausedToggle()
                 .padding(.horizontal, DroppyUI.Space.s)
@@ -245,7 +245,6 @@ private struct ClipboardPausedToggle: View {
             set: { clipboard.isPaused = !$0 }
         ))
         .labelsHidden()
-        .toggleStyle(.switch)
-        .controlSize(.small)
+        .toggleStyle(DroppySwitchStyle(accessibilityLabel: L10n.s("Pause clipboard tracking")))
     }
 }

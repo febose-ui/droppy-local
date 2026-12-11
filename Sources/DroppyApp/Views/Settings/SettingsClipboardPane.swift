@@ -108,8 +108,7 @@ struct ClipboardPane: View {
                             }
                         ))
                         .labelsHidden()
-                        .toggleStyle(.switch)
-                        .controlSize(.mini)
+                        .toggleStyle(DroppySwitchStyle(width: 28, height: 16, accessibilityLabel: L10n.s("Encrypt history")))
                         .accessibilityLabel(L10n.s("Encrypt history"))
                     }
                     if clipboard.historyUnavailable {

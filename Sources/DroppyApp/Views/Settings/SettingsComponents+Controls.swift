@@ -11,8 +11,7 @@ struct SSwitch: View {
     var body: some View {
         Toggle("", isOn: $isOn)
             .labelsHidden()
-            .toggleStyle(.switch)
-            .controlSize(.mini)
+            .toggleStyle(DroppySwitchStyle(width: 28, height: 16, accessibilityLabel: label))
             .accessibilityLabel(label)
     }
 }
@@ -49,9 +48,8 @@ struct SCheck: View {
     }
 
     var body: some View {
-        Toggle(title, isOn: $isOn)
-            .toggleStyle(.checkbox)
-            .font(DroppyUI.emphasisFont())
+        DroppyCheckboxRepresentable(isOn: $isOn, title: title)
+            .fixedSize()
     }
 }
 

@@ -135,7 +135,7 @@ struct TransformSheet: View {
 
             Toggle(L10n.s("Choose a destination folder"), isOn: $usesCustomFolder)
                 .font(DroppyUI.bodyFont())
-                .toggleStyle(DroppySwitchStyle())
+                .toggleStyle(DroppySwitchStyle(showsLabel: true, accessibilityLabel: L10n.s("Choose a destination folder")))
             if usesCustomFolder {
                 HStack {
                     Text(destination?.lastPathComponent ?? L10n.s("Same folder as the original"))

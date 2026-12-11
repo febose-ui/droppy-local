@@ -4,6 +4,13 @@ import SwiftUI
 /// Stippled blue cloudscapes for the Settings banners, generated in code. One
 /// point per dot, drawn without smoothing, so they stay crisp on Retina.
 enum CloudArt {
+    /// Rows write disjoint pixels, so sharing the buffer across
+    /// `concurrentPerform` workers is safe; the type erases the compiler's
+    /// conservative pointer non-Sendable diagnostic without changing ownership.
+    private struct PixelBuffer: @unchecked Sendable {
+        let base: UnsafeMutablePointer<UInt8>
+    }
+
     private static var cache: [String: NSImage] = [:]
 
     @MainActor
@@ -19,7 +26,37 @@ enum CloudArt {
         let h = Double(height)
         let w = Double(width)
         let puffs = cumulus(width: w, height: h, seed: seed)
-        for y in 0..<height {
+
+        // Only a handful of the 52 billows can cover a pixel. Bucket them by
+        // conservative bounds (still in their original order) so the per-pixel
+        // inner loop checks exactly the same circles as before, just without
+        // the dozens that are certainly outside this cell. The lookup point is
+        // warped by at most 8pt on each axis, so the buckets include that reach.
+        let cellSize = 32
+        let gridWidth = max(1, (width + cellSize - 1) / cellSize)
+        let gridHeight = max(1, (height + cellSize - 1) / cellSize)
+        var puffCells = Array(repeating: [Int](), count: gridWidth * gridHeight)
+        let warpReach = 8.0
+        for (index, puff) in puffs.enumerated() {
+            let reach = puff.r + warpReach
+            let minX = max(0, Int(((puff.x - reach) / Double(cellSize)).rounded(.down)))
+            let maxX = min(gridWidth - 1, Int(((puff.x + reach) / Double(cellSize)).rounded(.down)))
+            let minY = max(0, Int(((puff.y - reach) / Double(cellSize)).rounded(.down)))
+            let maxY = min(gridHeight - 1, Int(((puff.y + reach) / Double(cellSize)).rounded(.down)))
+            guard minX <= maxX, minY <= maxY else { continue }
+            for cellY in minY...maxY {
+                for cellX in minX...maxX {
+                    puffCells[cellY * gridWidth + cellX].append(index)
+                }
+            }
+        }
+
+        // Rows are independent deterministic pixels. Generating them
+        // concurrently keeps the artwork bit-for-bit identical while taking
+        // the first Settings paint off the single-core critical path.
+        let pixels = PixelBuffer(base: data)
+        DispatchQueue.concurrentPerform(iterations: height) { y in
+            let data = pixels.base
             for x in 0..<width {
                 let u = Double(x) / w
                 let v = Double(y) / h
@@ -29,7 +66,10 @@ enum CloudArt {
 
                 var best = 0.0
                 var brightness = 0.0
-                for puff in puffs {
+                let cellX = min(x / cellSize, gridWidth - 1)
+                let cellY = min(y / cellSize, gridHeight - 1)
+                for puffIndex in puffCells[cellY * gridWidth + cellX] {
+                    let puff = puffs[puffIndex]
                     let dx = (warpX - puff.x) / puff.r
                     let dy = (warpY - puff.y) / puff.r
                     let distance = dx * dx + dy * dy

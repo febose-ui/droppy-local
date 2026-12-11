@@ -349,8 +349,7 @@ struct ShortcutPulseCard: View {
                     set: { launcher.setEnabled($0) }
                 ))
                 .labelsHidden()
-                .toggleStyle(.switch)
-                .controlSize(.mini)
+                .toggleStyle(DroppySwitchStyle(width: 28, height: 16, accessibilityLabel: L10n.s("Enable Pulse")))
                 .accessibilityLabel(L10n.s("Enable Pulse"))
                 .help(L10n.s("Turn Pulse on or off."))
             }

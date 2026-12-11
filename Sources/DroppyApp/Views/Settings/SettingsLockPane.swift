@@ -33,8 +33,7 @@ struct LockScreenPane: View {
                                 get: { AwakeService.shared.isLidClosedActive },
                                 set: { AwakeService.shared.setLidClosedActive($0) }
                             ))
-                            .toggleStyle(.switch)
-                            .controlSize(.small)
+                            .toggleStyle(DroppySwitchStyle(showsLabel: true, accessibilityLabel: L10n.s("Lid-closed awake")))
                             .accessibilityLabel(L10n.s("Lid-closed awake"))
                         }
                         Text(L10n.s("Auto-off below 25% battery when not charging. Thermal behaviour needs physical owner validation."))

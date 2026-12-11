@@ -26,7 +26,7 @@ struct SPage<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) { content() }
+            LazyVStack(alignment: .leading, spacing: 0) { content() }
                 .frame(width: SettingsMetrics.contentWidth)
                 .padding(.top, DroppyUI.Space.xl)
                 .padding(.bottom, DroppyUI.Space.xxl)
@@ -45,7 +45,7 @@ struct SPinnedPage<Banner: View, Content: View>: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 Section {
-                    VStack(alignment: .leading, spacing: 0) { content() }
+                    content()
                         .padding(.bottom, DroppyUI.Space.xxl)
                 } header: {
                     VStack(spacing: 9) {

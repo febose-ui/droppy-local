@@ -140,6 +140,44 @@ final class BrowserNowPlayingTests: XCTestCase {
         XCTAssertTrue(BrowserAutomationCopy.footnote.contains("Firefox"))
     }
 
+    func testStatusCenterProbeDoesNotBlockTheMainActor() async throws {
+        final class ProbeLog: @unchecked Sendable {
+            private let lock = NSLock()
+            private var sawMainThread = false
+            func record() {
+                lock.lock()
+                sawMainThread = sawMainThread || Thread.isMainThread
+                lock.unlock()
+            }
+            var usedMainThread: Bool {
+                lock.lock()
+                defer { lock.unlock() }
+                return sawMainThread
+            }
+        }
+
+        let log = ProbeLog()
+        let center = BrowserPlaybackStatusCenter(probe: { browser in
+            log.record()
+            Thread.sleep(forTimeInterval: 0.1)
+            return browser.kind == .safari ? .authorized : .denied
+        })
+        let targets = [BrowserRegistry.safari, BrowserRegistry.brave]
+        let start = Date()
+        center.refresh(browsers: targets, force: true)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 0.05, "a slow Automation probe must not block the Settings frame")
+        XCTAssertTrue(center.isChecking)
+        XCTAssertNil(center.statuses[BrowserRegistry.safari])
+
+        for _ in 0..<100 where center.statuses.count < targets.count {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(center.statuses[BrowserRegistry.safari], .authorized)
+        XCTAssertEqual(center.statuses[BrowserRegistry.brave], .denied)
+        XCTAssertFalse(center.isChecking)
+        XCTAssertFalse(log.usedMainThread, "the Apple-events probe itself must run off-main")
+    }
+
     func testEnabledKeyIsOffByDefault() {
         XCTAssertEqual(BrowserNowPlaying.enabledKey, "settings.live.browserNowPlaying")
         let (_, defaults) = TestDefaults.make()

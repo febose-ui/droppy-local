@@ -13,12 +13,10 @@ private struct VisibilityChecks: View {
 
     var body: some View {
         HStack(spacing: 18) {
-            Toggle(L10n.s("Menu bar icon"), isOn: menuBarBinding)
-                .toggleStyle(.checkbox)
-                .font(DroppyUI.emphasisFont())
-            Toggle(L10n.s("Dock icon"), isOn: dockBinding)
-                .toggleStyle(.checkbox)
-                .font(DroppyUI.emphasisFont())
+            DroppyCheckboxRepresentable(isOn: menuBarBinding, title: L10n.s("Menu bar icon"))
+                .fixedSize()
+            DroppyCheckboxRepresentable(isOn: dockBinding, title: L10n.s("Dock icon"))
+                .fixedSize()
         }
     }
 
