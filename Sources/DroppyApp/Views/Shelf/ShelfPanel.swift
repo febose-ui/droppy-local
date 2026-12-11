@@ -392,13 +392,18 @@ struct ShelfPanel: View {
                         PagerBadgeDot(id: id, staticBadge: badge)
                     }
                     .foregroundStyle(isActive ? tint : .white.opacity(0.62))
-                Text(caption)
-                    .font(DroppyUI.font(PagerStyle.captionSize, isActive ? .semibold : .medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.82)
-                    .truncationMode(.tail)
-                    .allowsTightening(true)
-                    .foregroundStyle(isActive ? .white : .white.opacity(0.62))
+                // Captions drop out at large Dynamic Type sizes: eight scaled
+                // captions cannot fit the fixed-width pager. The icons carry the
+                // meaning and the accessibility label keeps the caption regardless.
+                if !DroppyUI.isLargeType(scale: DroppyUI.typeScale(for: dynamicTypeSize)) {
+                    Text(caption)
+                        .font(DroppyUI.font(PagerStyle.captionSize, isActive ? .semibold : .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                        .truncationMode(.tail)
+                        .allowsTightening(true)
+                        .foregroundStyle(isActive ? .white : .white.opacity(0.62))
+                }
             }
             .padding(.horizontal, 2)
             .frame(minWidth: PagerStyle.minButtonWidth, maxWidth: spread ? .infinity : nil)
