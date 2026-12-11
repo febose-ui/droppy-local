@@ -212,6 +212,10 @@ final class Relay5AccessibilityAndKeyboardTests: XCTestCase {
         var surfaces: [(name: String, size: NSSize, view: AnyView)] = [
             ("island-today", islandSize, env.wrap(env.notch(tab: .today))),
             ("island-files", islandSize, env.wrap(env.notch(tab: .files))),
+            ("island-files-selection", islandSize, env.wrap(
+                IslandFilesView(clipboard: env.clipboard, island: env.island, recipeStore: env.recipeStore,
+                                initialSelectionOrder: IslandFilesView.todaysFiles(from: env.clipboard.items).prefix(1).map(\.id))
+            )),
             ("island-agents", islandSize, env.wrap(env.notch(tab: .agents))),
             ("island-usage", islandSize, env.wrap(env.populatedUsageView())),
             ("island-shelf", islandSize, env.wrap(env.notch(tab: .shelf))),
