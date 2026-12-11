@@ -53,10 +53,10 @@ struct SettingsUsagePane: View {
             workspaceSection
             footnote
         }
-        .onAppear {
+        .task {
             guard previewReport == nil else { return }
             // Never auto-fetch CLIProxyAPI on open — only check Keychain status.
-            cliProxy.syncKeyStatus()
+            await cliProxy.syncKeyStatusOffMain()
         }
         .task(id: window) {
             guard previewReport == nil else { return }

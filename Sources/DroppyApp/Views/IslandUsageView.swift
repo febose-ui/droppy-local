@@ -53,10 +53,10 @@ struct IslandUsageView: View {
     var body: some View {
         page
             .environment(\.colorScheme, .dark)
-            .onAppear {
+            .task {
                 guard !previewMode else { return }
                 // Check Keychain status only — never auto-fetches CLIProxyAPI on open.
-                cliProxy.syncKeyStatus()
+                await cliProxy.syncKeyStatusOffMain()
             }
             .task(id: window) {
                 guard !previewMode else { return }

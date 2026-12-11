@@ -1297,9 +1297,9 @@ final class CLIProxyStore: ObservableObject {
     nonisolated static let defaultFreshnessInterval: TimeInterval = 30
 
     private let client: CLIProxyClient
-    private let keychainLoad: () -> String?
-    private let keychainSave: (String) -> Bool
-    private let keychainClear: () -> Void
+    private let keychainLoad: @Sendable () -> String?
+    private let keychainSave: @Sendable (String) -> Bool
+    private let keychainClear: @Sendable () -> Void
     private let cacheDefaults: UserDefaults?
     private let baseURLDefaults: UserDefaults
     private let clock: () -> Date
@@ -1311,9 +1311,9 @@ final class CLIProxyStore: ObservableObject {
 
     init(
         client: CLIProxyClient = .shared,
-        keychainLoad: @escaping () -> String? = { CLIProxyKeychain.load() },
-        keychainSave: @escaping (String) -> Bool = { CLIProxyKeychain.save($0) },
-        keychainClear: @escaping () -> Void = { CLIProxyKeychain.clear() },
+        keychainLoad: @escaping @Sendable () -> String? = { CLIProxyKeychain.load() },
+        keychainSave: @escaping @Sendable (String) -> Bool = { CLIProxyKeychain.save($0) },
+        keychainClear: @escaping @Sendable () -> Void = { CLIProxyKeychain.clear() },
         cacheDefaults: UserDefaults? = (AppRuntime.isIsolated || NSClassFromString("XCTestCase") != nil) ? nil : .droppy,
         baseURLDefaults: UserDefaults = .droppy,
         clock: @escaping () -> Date = { Date() }
@@ -1341,9 +1341,23 @@ final class CLIProxyStore: ObservableObject {
     }
 
     /// Re-checks whether a management key exists in Keychain without making
-    /// any network request.
+    /// any network request. Tests use this synchronous form with an in-memory
+    /// closure; interactive surfaces use `syncKeyStatusOffMain` so securityd
+    /// can never stall their first frame.
     func syncKeyStatus() {
-        let keyPresent = keychainLoad() != nil
+        applyKeyPresence(keychainLoad() != nil)
+    }
+
+    /// Interactive keychain reconciliation. The Security framework read is
+    /// performed off the main actor; only the small published-state update
+    /// returns here.
+    func syncKeyStatusOffMain() async {
+        let load = keychainLoad
+        let present = await Task.detached(priority: .userInitiated) { load() != nil }.value
+        applyKeyPresence(present)
+    }
+
+    private func applyKeyPresence(_ keyPresent: Bool) {
         hasKey = keyPresent
         if !keyPresent {
             invalidateFetch()
