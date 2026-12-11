@@ -68,3 +68,17 @@ Items are numbered R8C-1, R8C-2, … with evidence.
 
 - **R8C-26 — D1, visible collisions.** Notes reserves layout space for Undo below the scroll area. Command Center keeps the saved grid but uses one column from xxxLarge, including in its height estimate. Agent hook setup buttons no longer expand to 260pt each. Compared accessibility3 renders in `docs/snapshots/relay8c/{menu-system,notch-notes-undo,settings-agent-hooks}-xlarge/`. “Mac may sleep” and “No assertion” are now complete, the Undo button covers no row, and the repair message and both actions fit. CommandCenterTests 33/33, SettingsWiringTests 21/21, LocalizationTests 16/16.
 - **R8C-27 — D1, rendering.** The matrix now pins its executable, runs with fresh isolated review roots, checks required PNGs, compares inventories and surfaces failures. The first isolated run had 100 scenes, including two Portuguese Files scenes, five newly included Schedule fixtures and no completed Homework because the shared service had no data. Seeding it from the synthetic categorised day restored that scene (101). Settings and standalone Clips now use the same dark content scheme as their actual windows on light desktops. What’s New captures its system window background. Earlier matrix invocation ended after three variants when its running shell script changed. A fresh invocation uses the final script and a separate output directory.
+
+- **R8C-28 — D2, large account lists and Clips.** A synthetic transport exercises an explicit 120-account sweep, with no network or Keychain. Settings and island groups now lay out rows lazily. Only the store opts into at most 24 progressive batches plus initial and final snapshots. Clients requesting every completion retain that behaviour. CLIProxyServiceTests unchanged, 22/22. ClipAvailability stops scanning when every watched UUID is matched. Focused scale probes 12/12 passed. Under concurrent rendering the host load varied from 10 to over 50. Times are observations in ms, not portable gates. The 60-test run supplying the first after sample also found four wall-time failures in hosted Clips despite zero main-thread probes. See D7.
+
+| Probe | Before | After | Repeat under load |
+|---|---:|---:|---:|
+| 120-account snapshot publications | 122 | 26 | 26 |
+| Explicit refresh, stub transport | 12.0 | 11.3 | 55.2 |
+| Island / Settings quota layout | 376.9 / 294.2 | 23.1 / 41.1 | 234.4 / 346.6 |
+| 20 reconciliations, 5000 files, warm | 29.0 | 3.6 | 2.3 |
+| Clips first layout, 5000 cold / warm / 50 warm | 286.5 / 69.1 / 51.0 | 119.3 / 88.2 / 94.5 | 381.6 / 60.0 / 73.7 |
+| 5000 save / load | 24.4 / 52.9 | 30.5 / 58.3 | 27.9 / 37.1 |
+| Settings Live / Clipboard / Converter cold | 159.7 / 160.0 / 229.2 | 314.8 / 268.9 / 278.0 | 490.7 / 602.3 / 386.6 |
+
+Isolated release five-launch median 35.70 ms (27.58–47.74), D0 build. Reducing publication count and pruning the watched prefix are reproducible. These wall samples do not establish a general Settings or startup gain. Logs in ignored build/r8c/{before,post2,samples}.log.

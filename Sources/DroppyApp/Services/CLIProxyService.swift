@@ -287,6 +287,7 @@ actor CLIProxyClient {
         baseURL rawBaseURL: String,
         managementKey rawKey: String,
         now: Date = Date(),
+        progressLimit: Int? = nil,
         onUpdate: (@Sendable (CLIProxySnapshot, Set<String>) async -> Void)? = nil
     ) async throws -> CLIProxySnapshot {
         guard let base = CLIProxySettings.normalizedBaseURL(rawBaseURL) else {
@@ -353,6 +354,10 @@ actor CLIProxyClient {
             // so `onUpdate` still streams results in completion order while
             // the final array keeps the canonical account order.
             let work = enrichableIndices.map { ($0, parsedAuth[$0]) }
+            // Each published array forces a copy on the next completion.
+            // UI sweeps opt into bounded batches. Other callers still get
+            // every completion, and the final batch always drains pending IDs.
+            let step = progressLimit.map { (work.count - 1) / max(1, $0) + 1 } ?? 1
             let enrich: @Sendable (Int, ParsedAuthAccount) async -> (Int, CLIProxyAccountLimit) = { index, item in
                 let updated = await self.enrichAccount(
                     item,
@@ -371,10 +376,12 @@ actor CLIProxyClient {
                     next += 1
                     group.addTask { await enrich(index, item) }
                 }
+                var completed = 0
                 for await (index, updated) in group {
                     enriched[index] = updated
                     pendingIDs.remove(updated.id)
-                    if let onUpdate {
+                    completed += 1
+                    if let onUpdate, completed.isMultiple(of: step) || completed == work.count {
                         let partial = CLIProxySnapshot(
                             fetchedAt: now,
                             baseURL: base.absoluteString,
@@ -1518,6 +1525,7 @@ final class CLIProxyStore: ObservableObject {
                 let result = try await self.client.fetch(
                     baseURL: url,
                     managementKey: key,
+                    progressLimit: 24,
                     onUpdate: { partial, pendingIDs in
                         await self.applyProgressiveUpdate(
                             partial: partial,

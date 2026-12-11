@@ -200,6 +200,9 @@ final class ClipAvailabilityStore: ObservableObject {
         activeKeys.reserveCapacity(watchedIDs.count)
         for item in items where watchedIDs.contains(item.id) && item.hasFileReference {
             activeKeys[item.id] = ClipAvailabilityKey(item)
+            // Visible rows are normally at the front. Once all watched
+            // identities are accounted for the rest cannot affect eviction.
+            if activeKeys.count == watchedIDs.count { break }
         }
         func isActive(_ key: ClipAvailabilityKey) -> Bool {
             activeKeys[key.id] == key

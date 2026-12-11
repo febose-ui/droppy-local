@@ -869,7 +869,7 @@ struct IslandUsageView: View {
     }
 
     private func quotaGroup(_ group: QuotaGroup, referenceDate: Date, cooling: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        LazyVStack(alignment: .leading, spacing: 6) {
             groupHeader(group)
             ForEach(group.accounts) { account in
                 accountCard(

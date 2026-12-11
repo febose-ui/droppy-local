@@ -325,7 +325,7 @@ struct SettingsUsagePane: View {
                     }
                 }
             } else {
-                VStack(alignment: .leading, spacing: 14) {
+                LazyVStack(alignment: .leading, spacing: 14) {
                     ForEach(providerGroups(snap.accounts)) { group in
                         providerGroupCard(group, now: now)
                     }
@@ -450,12 +450,14 @@ struct SettingsUsagePane: View {
         VStack(alignment: .leading, spacing: 8) {
             providerGroupHeader(group)
             SCard {
-                ForEach(group.accounts) { account in
-                    accountCard(
-                        account,
-                        now: now,
-                        isUpdating: cliProxy.loadingAccountIDs.contains(account.id)
-                    )
+                LazyVStack(spacing: 0) {
+                    ForEach(group.accounts) { account in
+                        accountCard(
+                            account,
+                            now: now,
+                            isUpdating: cliProxy.loadingAccountIDs.contains(account.id)
+                        )
+                    }
                 }
             }
         }
