@@ -1035,16 +1035,27 @@ enum ClipArtwork {
 /// Owns one card's artwork state so the decode never runs in a SwiftUI body.
 /// A path change (a different clip at the same grid slot) restarts the load;
 /// a cancelled load (the card scrolled away or moved) publishes nothing.
-private struct ClipCardArt<Content: View>: View {
+struct ClipCardArt<Content: View>: View {
     let path: String
-    @State private var art = ClipArtwork.Art(image: nil, pixelSize: nil)
+    @State var art: ClipArtwork.Art
     let content: (ClipArtwork.Art) -> Content
+
+    init(path: String, content: @escaping (ClipArtwork.Art) -> Content) {
+        self.path = path
+        self.content = content
+        _art = State(initialValue: Self.seededArt(path: path))
+    }
+
+    static func seededArt(path: String) -> ClipArtwork.Art {
+        ClipArtworkMemo.art(for: path) ?? ClipArtwork.Art(image: nil, pixelSize: nil)
+    }
 
     var body: some View {
         content(art)
             .task(id: path) {
-                let loaded = await ClipArtwork.load(path: path)
+                let loaded = await ClipThumbnailStore.shared.load(path: path)
                 guard !Task.isCancelled else { return }
+                ClipArtworkMemo.remember(loaded, for: path)
                 art = loaded
             }
     }

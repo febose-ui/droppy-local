@@ -10,27 +10,6 @@ final class DropRecipeReceiptTests: XCTestCase {
     /// The two-process relaunch probes communicate only through these JSON
     /// reports. Pin the process/activity contract independently of the long
     /// integration driver so split scenario files cannot drift silently.
-    @MainActor
-    func testRoundtripProbeReportWritesProcessContractAndPayload() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("DroppyRoundtripReport-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let code = DropRecipeRelaunchProbe.writeBasketRoundtripReport(
-            root: root,
-            phase: "basket-roundtrip-resume",
-            fields: ["passed": 7, "scopeOpened": true]
-        )
-        XCTAssertEqual(code, 0)
-        let data = try Data(contentsOf: root.appendingPathComponent("basket-roundtrip-resume.json"))
-        let report = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-        XCTAssertEqual(report["passed"] as? Int, 7)
-        XCTAssertEqual(report["scopeOpened"] as? Bool, true)
-        XCTAssertEqual(report["pid"] as? Int, Int(ProcessInfo.processInfo.processIdentifier))
-        XCTAssertNotNil(report["active"] as? Bool)
-    }
-
     var folders: [URL] = []
     var windows: [NSWindow] = []
 

@@ -306,13 +306,34 @@ actor UsageReader {
         let events: [TokenEvent]
     }
 
+    private struct CachedReport {
+        let generatedAt: Date
+        let hidden: [String]
+        let workspace: DroppyWorkspaceUsage
+        let report: UsageReport
+    }
+
+    struct CacheStatistics: Equatable, Sendable {
+        let fileCount: Int
+        let eventCount: Int
+    }
+
     private let claudeRoots: @Sendable () -> [URL]
     private let codexRoot: URL
     private let hiddenFolders: @Sendable () -> [String]
     private let lapsLoader: @Sendable (Date, Date, [String]) async -> LapSources
 
     private var fileCache: [URL: CachedFile] = [:]
+    private var reportCache: [UsageWindow: CachedReport] = [:]
+    /// Thirty days is the widest rolling token window. Keep one day of slack,
+    /// then release parsed events instead of accumulating them indefinitely.
+    private static let fileCacheRetention: TimeInterval = 31 * 86_400
     private(set) var parseCountForTesting = 0
+    private(set) var reportBuildCountForTesting = 0
+
+    func cacheStatisticsForTesting() -> CacheStatistics {
+        CacheStatistics(fileCount: fileCache.count, eventCount: fileCache.values.reduce(0) { $0 + $1.events.count })
+    }
 
     init(home: URL = AppRuntime.home) {
         let isRealHome = home == FileManager.default.homeDirectoryForCurrentUser
@@ -348,9 +369,22 @@ actor UsageReader {
     func report(
         window: UsageWindow,
         workspace: DroppyWorkspaceUsage = .empty,
-        now: Date = Date()
+        now: Date = Date(),
+        forceRefresh: Bool = false
     ) async -> UsageReport {
         let hidden = hiddenFolders()
+        // Live wall-clock reports churn every second otherwise; synthetic
+        // dates used by fixtures always recompute.
+        if !forceRefresh,
+           abs(now.timeIntervalSinceNow) < 3600,
+           let cached = reportCache[window],
+           cached.hidden == hidden,
+           cached.workspace == workspace,
+           now.timeIntervalSince(cached.generatedAt) >= 0,
+           now.timeIntervalSince(cached.generatedAt) < 10 {
+            return cached.report
+        }
+        reportBuildCountForTesting += 1
         let cutoff = window.cutoff(relativeTo: now)
         let since = window.lapSince(relativeTo: now)
 
@@ -368,7 +402,7 @@ actor UsageReader {
             !LapPrivacy.isHidden($0.repoPath, hidden: hidden) && $0.endedAt >= since
         }, log: lapSources.log.filter { $0.endedAt >= since }, hosted: lapSources.hosted.filter { $0.endedAt >= since })
 
-        return Self.aggregate(
+        let built = Self.aggregate(
             window: window,
             now: now,
             events: events,
@@ -377,6 +411,10 @@ actor UsageReader {
             workspace: workspace,
             hiddenFolderCount: hidden.count
         )
+        if abs(now.timeIntervalSinceNow) < 3600 {
+            reportCache[window] = CachedReport(generatedAt: now, hidden: hidden, workspace: workspace, report: built)
+        }
+        return built
     }
 
     // MARK: - Log discovery & caching
@@ -390,6 +428,9 @@ actor UsageReader {
     }
 
     private func loadTokenEvents(cutoff: Date?, now: Date, hidden: [String]) async -> [TokenEvent] {
+        if cutoff != nil {
+            fileCache = fileCache.filter { now.timeIntervalSince($0.value.modificationDate ?? .distantPast) <= Self.fileCacheRetention }
+        }
         var collected: [TokenEvent] = []
         // Skip unchanged old logs during live use, while never skipping synthetic
         // fixture files when tests supply a non-wall-clock `now`.

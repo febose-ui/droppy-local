@@ -84,6 +84,18 @@ enum CLIProxySettings {
     }
 }
 
+enum CLIProxyQuotaTier: Equatable, Sendable {
+    case healthy
+    case warning
+    case critical
+
+    static func forFraction(_ remainingFraction: Double) -> CLIProxyQuotaTier {
+        if remainingFraction >= 0.50 { return .healthy }
+        if remainingFraction >= 0.20 { return .warning }
+        return .critical
+    }
+}
+
 struct CLIProxyLimitWindow: Identifiable, Equatable, Sendable, Codable {
     let id: String
     let label: String
@@ -94,6 +106,10 @@ struct CLIProxyLimitWindow: Identifiable, Equatable, Sendable, Codable {
 
     var remainingPercent: Int {
         Int((max(0, min(1, remainingFraction)) * 100).rounded())
+    }
+
+    var quotaTier: CLIProxyQuotaTier {
+        CLIProxyQuotaTier.forFraction(remainingFraction)
     }
 
     var usedPercent: Int {

@@ -6,12 +6,15 @@ enum SettingsMetrics {
     static let contentWidth: CGFloat = 704
     static let innerWidth: CGFloat = 684
     // Sampled from the recording.
-    static let background = Color(hex: "#181818")
+    static let backgroundRGB: UInt32 = 0x181818
+    static let background = Color(hex: backgroundRGB)
     static let card = Color(hex: "#1C1C1C")
     static let separator = Color.white.opacity(0.06)
     static let chip = Color(hex: "#2A2A2A")
-    static let secondary = Color.white.opacity(0.55)
-    static let tertiary = Color.white.opacity(0.32)
+    static let secondaryOpacity: Double = 0.55
+    static let tertiaryOpacity: Double = 0.5
+    static let secondary = Color.white.opacity(secondaryOpacity)
+    static let tertiary = Color.white.opacity(tertiaryOpacity)
 }
 
 // MARK: - Page shells

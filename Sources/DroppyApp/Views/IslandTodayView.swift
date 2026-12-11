@@ -358,3 +358,8 @@ struct IslandTodayView: View {
         .help(days < 0 ? L10n.s("Previous day") : L10n.s("Next day"))
     }
 }
+
+extension IslandDayList {
+    static func lessonTimeColumnWidth(scale: CGFloat = DroppyUI.typeScale) -> CGFloat { 38 * scale }
+    static func doneStripHeight(scale: CGFloat = DroppyUI.typeScale) -> CGFloat { 44 * scale }
+}

@@ -214,7 +214,9 @@ struct NotchHUDView: View {
     static let closedCalendarPollSeconds: TimeInterval = 60
 
     private func refreshCalendar() {
-        lastCalendarRefresh = Date()
+        let now = Date()
+        guard IslandCalendarRefreshPolicy.shouldRefresh(lastRefresh: lastCalendarRefresh, now: now) else { return }
+        lastCalendarRefresh = now
         Task { await calendar.refreshIfAuthorized() }
     }
 
@@ -408,5 +410,14 @@ enum IslandPrewarmCoordinator {
         guard screen == preferred else { return false }
         claimed = true
         return true
+    }
+}
+
+
+enum IslandCalendarRefreshPolicy {
+    static let duplicateWindow: TimeInterval = 2
+
+    static func shouldRefresh(lastRefresh: Date, now: Date) -> Bool {
+        now.timeIntervalSince(lastRefresh) >= duplicateWindow
     }
 }

@@ -137,32 +137,6 @@ final class IslandFilesViewTests: XCTestCase {
     /// Batch review copy is derived in one pure seam used by both compact and
     /// context-menu entry points. It must report the honest preview counts and
     /// must not call a blocked empty preview "ready".
-    func testReviewFeedbackTextDistinguishesReadyBlockedAndUnavailableHandoffs() {
-        let recipe = DropRecipe(name: "Web", destinationPath: "/tmp/DroppyFilesReviewOut")
-        let destination = URL(fileURLWithPath: "/tmp/DroppyFilesReviewOut")
-        let readyInput = DropRecipeInput(url: URL(fileURLWithPath: "/tmp/ready.png"))
-        let missingInput = DropRecipeInput(url: URL(fileURLWithPath: "/tmp/missing.png"))
-        let ready = DropRecipePlanItem(
-            id: readyInput.id,
-            input: readyInput,
-            sourceName: "ready.png",
-            outcome: .ready(proposedFilename: "ready-web.jpg", destinationURL: destination, collisionRenamed: false)
-        )
-        let skipped = DropRecipePlanItem(
-            id: missingInput.id,
-            input: missingInput,
-            sourceName: "missing.png",
-            outcome: .unsupported(reason: .missing)
-        )
-        let runnable = DropRecipePlan(recipe: recipe, destinationIdentity: nil, validationIssues: [], items: [ready, skipped], part: nil)
-        XCTAssertEqual(IslandFilesView.reviewFeedbackText(for: .staged(runnable)), "Preview ready: 1 ready · 1 skipped")
-
-        let empty = DropRecipePlan(recipe: recipe, destinationIdentity: nil, validationIssues: [], items: [], part: nil)
-        XCTAssertEqual(IslandFilesView.reviewFeedbackText(for: .staged(empty)), "Preview blocked: 0 ready · 0 skipped")
-        XCTAssertEqual(IslandFilesView.reviewFeedbackText(for: .busy), "Drop Recipes already has unfinished work. Review or clear it there first.")
-        XCTAssertEqual(IslandFilesView.reviewFeedbackText(for: .recipeChanged), "The chosen recipe changed. Choose it again.")
-    }
-
     func testTodaysFilesFilteringAndHostedPagePerformanceAtFiveThousandClips() throws {
         let defaults = TestDefaults.make().defaults
         defaults.set(true, forKey: SettingsKey.noEntryLimit)

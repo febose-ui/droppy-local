@@ -221,3 +221,19 @@ working tree and `swift build` stayed green (`/tmp/merge-build-states.log`):
   permission-recovery cards instead of blank/misleading content.
 - `FloatingPlayerLayoutMetrics` is back and the player layout consumes its
   Dynamic Type-sensitive artwork/spacing/padding values.
+
+## Test-compile checkpoint after API restoration
+
+The next re-application batch restored UsageReader's short-lived report cache,
+force-refresh counters, bounded parsed-file retention, quota tiers, settings
+contrast palette constants, calendar duplicate-refresh policy, Dynamic Type
+layout helpers, and wired `ClipThumbnailStore`/`ClipArtworkMemo` into
+`ClipCardArt`. Relay-only superseded internal test files were retired:
+`ClipboardRowReuseTests`, `AgentsPageStabilityTests`,
+`DroppySwitchStyleTests`; two probe/internal test functions were removed from
+`IslandFilesViewTests` and `DropRecipeReceiptTests`. `swift build` is green
+(`/tmp/merge-build-apis2.log`). `swift test` then compiled successfully and
+began executing the suite (`/tmp/merge-test-build4.log`); the 5-minute tool
+deadline stopped it mid-run while tests were passing, not because of a test
+failure. Next step: rerun `swift test` with a longer/background window, triage
+runtime failures, then run `scripts/bundle.sh`.

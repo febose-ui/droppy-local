@@ -25,6 +25,10 @@ struct IslandPageTemplate<HeroContent: View, SecondaryContent: View, TrailingHea
     }
 
     static var headerHeight: CGFloat { NotchMetrics.headerHeight }
+    /// At the default type scale the subtitle fits under the title; larger
+    /// type needs the header's horizontal space instead.
+    static func headerStacksSubtitle(scale: CGFloat = DroppyUI.typeScale) -> Bool { scale < 1.05 }
+
     static var heroHeight: CGFloat { 136 }
     static var secondaryHeight: CGFloat { 180 }
     static var spacing: CGFloat { NotchMetrics.pageSpacing }

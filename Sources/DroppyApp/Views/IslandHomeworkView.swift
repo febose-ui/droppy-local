@@ -4,6 +4,8 @@ import SwiftUI
 /// due date into Overdue / Today / Tomorrow / This week / Later. Each row has
 /// its subject's colour bar and ticks off in place; done work folds away.
 struct IslandHomeworkView: View {
+    static func composerStacks(scale: CGFloat = DroppyUI.typeScale) -> Bool { scale >= 1.25 }
+
     @ObservedObject var store: DroppyStore
     @ObservedObject var calendar: CalendarService
     @ObservedObject var island: IslandState
