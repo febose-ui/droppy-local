@@ -13,12 +13,13 @@ extension SnapshotRenderer {
         let clipsDefaults = UserDefaults(suiteName: clipsDomain)!
         clipsDefaults.removePersistentDomain(forName: clipsDomain)
         defer { clipsDefaults.removePersistentDomain(forName: clipsDomain) }
+        // Standalone cards inherit the dark scheme from ShelfPanel in the app.
         let clipsPageSize = CGSize(width: 460, height: IslandPageMetrics.totalHeight + 36)
         render(
             IslandClipboardView(clipboard: ClipboardService(startMonitoring: false, defaults: clipsDefaults), island: IslandState())
                 .padding(18)
                 .background(IslandBackground(finish: store.finish, cornerRadius: 24)),
-            size: clipsPageSize,
+            size: clipsPageSize, colorScheme: .dark,
             to: url.appendingPathComponent("clips-empty.png")
         )
         let clips = ClipboardService(startMonitoring: false, defaults: clipsDefaults)
@@ -27,7 +28,7 @@ extension SnapshotRenderer {
             IslandClipboardView(clipboard: clips, island: IslandState())
                 .padding(18)
                 .background(IslandBackground(finish: store.finish, cornerRadius: 24)),
-            size: clipsPageSize,
+            size: clipsPageSize, colorScheme: .dark,
             to: url.appendingPathComponent("clips-page.png")
         )
         // Encrypted-history recovery is an error surface, not the ordinary
@@ -38,7 +39,7 @@ extension SnapshotRenderer {
             IslandClipboardView(clipboard: lockedClips, island: IslandState())
                 .padding(18)
                 .background(IslandBackground(finish: store.finish, cornerRadius: 24)),
-            size: clipsPageSize,
+            size: clipsPageSize, colorScheme: .dark,
             to: url.appendingPathComponent("clips-history-error.png")
         )
 
@@ -48,7 +49,7 @@ extension SnapshotRenderer {
             IslandClipboardView(clipboard: clips, island: IslandState(), layoutOverride: "Classic")
                 .padding(18)
                 .background(IslandBackground(finish: store.finish, cornerRadius: 24)),
-            size: clipsPageSize,
+            size: clipsPageSize, colorScheme: .dark,
             to: url.appendingPathComponent("clips-list.png")
         )
         // The type-filter row, which wraps at accessibility type.
@@ -56,7 +57,7 @@ extension SnapshotRenderer {
             IslandClipboardView(clipboard: clips, island: IslandState(), showFiltersOverride: true)
                 .padding(18)
                 .background(IslandBackground(finish: store.finish, cornerRadius: 24)),
-            size: clipsPageSize,
+            size: clipsPageSize, colorScheme: .dark,
             to: url.appendingPathComponent("clips-filters.png")
         )
 
@@ -110,7 +111,7 @@ extension SnapshotRenderer {
                                 recipeStore: selectionRecipes, initialSelectionOrder: [firstID])
                     .padding(18)
                     .background(IslandBackground(finish: store.finish, cornerRadius: 24)),
-                size: clipsPageSize,
+                size: clipsPageSize, colorScheme: .dark,
                 to: url.appendingPathComponent("files-selection-actions.png")
             )
         }

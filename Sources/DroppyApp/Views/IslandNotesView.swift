@@ -286,13 +286,13 @@ struct IslandNotesView: View {
                     .onKeyPress(phases: .down) { press in handleListKey(press) }
                 }
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .overlay(alignment: .bottom) {
             if undoBarID != nil, !store.noteRemovals.isEmpty {
-                undoBar.transition(.move(edge: .bottom).combined(with: .opacity))
+                undoBar
+                    .frame(maxWidth: .infinity)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onDrop(of: NoteCapture.dropTypes, isTargeted: $isDropTargeted) { providers in
             NoteCapture.load(providers) { draft in
                 guard let draft else { return }

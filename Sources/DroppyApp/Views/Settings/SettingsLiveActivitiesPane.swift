@@ -369,6 +369,9 @@ struct AgentHookSettings: View {
                                     .accessibilityLabel("\(L10n.s("Disconnect")) \(agent.displayName)")
                                 }
                             }
+                            // Each setup button can expand to 260pt. Keep the
+                            // pair at label width so the status can wrap.
+                            .fixedSize(horizontal: true, vertical: false)
                             // One hook change at a time: a second click would be
                             // ignored by AgentHookCenter, so block it and dim it.
                             .disabled(center.busy != nil)

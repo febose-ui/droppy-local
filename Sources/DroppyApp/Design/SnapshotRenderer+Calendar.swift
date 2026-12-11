@@ -96,6 +96,7 @@ extension SnapshotRenderer {
 
         // School views: a ticked-off homework item, and Today after school with
         // the next day's timetable (seeded, so it renders at any time of day).
+        CalendarService.shared.seedForPreview(categoriesCalendar.entries)
         if let first = CalendarService.shared.homework.first {
             store.toggleDone(first)
             render(

@@ -12,6 +12,12 @@ enum CommandCenterMetrics {
     static let layoutAnimationDuration: TimeInterval = 0.16
     static var maximumTileAreaHeight: CGFloat { maximumTileAreaHeight(scale: DroppyUI.typeScale, page: .playback) }
 
+    /// The user's grid choice stays selected. At accessibility sizes a
+    /// second column would leave less than a word beside the tile controls.
+    static func gridColumns(scale: CGFloat) -> Int {
+        DroppyUI.isLargeType(scale: scale) ? 1 : CommandCenterLayout.grid.columns
+    }
+
     /// System and Tools tiles carry a two-line status, a detail and a control;
     /// their pages need more tile height than Playback's single-value cards.
     /// The list layout's rows are full-width and shorter, so its cap is a
@@ -63,7 +69,9 @@ enum CommandCenterMetrics {
         let rows: Int
         switch layout {
         case .list: rows = tileCount
-        case .grid: rows = (tileCount + layout.columns - 1) / layout.columns
+        case .grid:
+            let columns = gridColumns(scale: scale)
+            rows = (tileCount + columns - 1) / columns
         case .focus: rows = 1
         }
         // The 8pt gaps between rows are part of the viewport; the old formula

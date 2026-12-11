@@ -337,7 +337,8 @@ struct CommandCenterBoard: View {
                         }
                     case .grid:
                         LazyVGrid(
-                            columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+                            columns: Array(repeating: GridItem(.flexible(), spacing: 8),
+                                           count: CommandCenterMetrics.gridColumns(scale: typeScale)),
                             spacing: 8
                         ) {
                             ForEach(visibleTiles) { tile in

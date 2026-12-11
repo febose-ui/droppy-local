@@ -231,7 +231,7 @@ extension SnapshotRenderer {
         ], message: "Claude Code connected. Backup: ~/.claude/settings.json.bak-droppy-20261111-183850. New sessions use it; running ones need a restart.")
         render(
             AgentHookSettings().padding(24).frame(width: 760).background(Color(nsColor: .windowBackgroundColor)),
-            size: CGSize(width: 760, height: 330),
+            size: CGSize(width: 760, height: 330), colorScheme: .dark,
             to: url.appendingPathComponent("settings-agent-hooks.png")
         )
         island.isExpanded = false

@@ -8,16 +8,37 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="${1:-build/a11y-matrix}"
-BIN=".build/debug/DroppyApp"
-
-swift build 2>/dev/null
+swift build
+# Pin one build for the entire sweep, even if a test rebuilds the executable.
+mkdir -p "$ROOT"
+bin_dir="$(mktemp -d "$ROOT/.renderer.XXXXXXXX")"
+BIN="$bin_dir/DroppyApp"
+cp .build/debug/DroppyApp "$BIN"
+trap 'rm -f "$BIN"; rmdir "$bin_dir"' EXIT
 
 run_variant() {
     local name="$1"; shift
     local dir="$ROOT/$name"
     rm -rf "$dir"; mkdir -p "$dir"
-    env "$@" DROPPY_SNAPSHOT_DIR="$dir" "$BIN" >/dev/null 2>&1 || true
-    echo "$name: $(ls "$dir" | grep -c png || echo 0) scenes"
+    local review_root
+    review_root="$(getconf DARWIN_USER_TEMP_DIR)DroppyReview-$(uuidgen)"
+    mkdir -m 700 "$review_root"
+    env "$@" DROPPY_ISOLATED_REVIEW_ROOT="$review_root" DROPPY_SNAPSHOT_DIR="$dir" "$BIN" >"$ROOT/$name.log" 2>&1 || {
+        echo "$name failed, see $ROOT/$name.log" >&2
+        return 1
+    }
+    (cd "$dir" && find . -type f -name '*.png' -size +0c | LC_ALL=C sort) >"$ROOT/$name.txt"
+    test -s "$ROOT/$name.txt"
+    for required in notch-homework-done schedule-loading schedule-permission notch-usage-accounts settings-usage transform-sheet launcher menu-system player; do
+        if [[ ! -s "$dir/$required.png" ]]; then
+            echo "$name missing $required.png" >&2
+            return 1
+        fi
+    done
+    if [[ "$name" != baseline ]]; then
+        diff -u "$ROOT/baseline.txt" "$ROOT/$name.txt"
+    fi
+    echo "$name: $(wc -l <"$ROOT/$name.txt" | tr -d ' ') scenes"
 }
 
 run_variant baseline

@@ -604,6 +604,14 @@ final class CommandCenterTests: XCTestCase {
 }
 
 extension CommandCenterTests {
+    func testGridAndViewportUseTheSameLargeTypeColumnCount() {
+        XCTAssertEqual(CommandCenterMetrics.gridColumns(scale: DroppyUI.typeScale(for: .xxLarge)), 2)
+        let scale = DroppyUI.typeScale(for: .xxxLarge)
+        XCTAssertEqual(CommandCenterMetrics.gridColumns(scale: scale), 1)
+        XCTAssertGreaterThan(CommandCenterMetrics.tileAreaHeight(tileCount: 2, layout: .grid, scale: scale),
+                             CommandCenterMetrics.tileAreaHeight(tileCount: 1, layout: .grid, scale: scale))
+    }
+
     /// The tile width stays fixed while the text scales, so large-type tiles
     /// wrap onto more lines; rows grow faster than a linear scale from 1.2×.
     func testLargeTypeTileRowsGrowFasterThanTheText() {
