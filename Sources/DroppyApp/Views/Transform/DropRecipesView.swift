@@ -1661,11 +1661,11 @@ struct DropRecipeProgressiveSection<Content: View>: View {
                     .foregroundStyle(tint)
                     .frame(width: 14)
                 Text(title)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(Color.primary)
                 Spacer(minLength: 6)
                 Text(String(count))
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(tint)
                     .monospacedDigit()
                     .padding(.horizontal, 6)
@@ -1852,7 +1852,7 @@ struct DropRecipePreviewCard: View {
 
     private var eligibilityPill: some View {
         Text(L10n.f("%lld ready to save", plan.readyCount))
-            .font(.system(size: 11.5, weight: .semibold))
+            .font(DroppyUI.bodyFont(.semibold))
             .foregroundStyle(plan.canRun ? DropRecipeWorkflowUI.accent : DropRecipeWorkflowUI.warning)
             .monospacedDigit()
             .lineLimit(1)
@@ -1891,17 +1891,17 @@ struct DropRecipePreviewCard: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(Color.secondary)
                 Text(value)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(DroppyUI.bodyFont(.medium))
                     .foregroundStyle(missing ? DropRecipeWorkflowUI.warning : Color.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(value)
                 if let detail {
                     Text(detail)
-                        .font(.system(size: 10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -1927,7 +1927,7 @@ struct DropRecipePreviewCard: View {
                     if plan.items.count > DropRecipeHistoryStore.maxReportsPerBatch, plan.canRun {
                         Text(L10n.f("Recent keeps a report for each ready file (%lld) and summarizes skipped files (%lld) by reason.",
                                     plan.readyCount, plan.unsupportedCount))
-                            .font(.system(size: 10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(Color.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -1971,19 +1971,19 @@ struct DropRecipePreviewCard: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 6) {
                         Text(L10n.s("Files"))
-                            .font(.system(size: 10.5, weight: .semibold))
+                            .font(DroppyUI.bodyFont(.semibold))
                             .foregroundStyle(Color.secondary)
                             .textCase(.uppercase)
                         Spacer(minLength: 4)
                         if plan.collisionCount > 0 || plan.unsupportedCount > 0 {
                             Text(L10n.f("%lld ready · %lld renamed · %lld skipped",
                                         plan.readyCount, plan.collisionCount, plan.unsupportedCount))
-                                .font(.system(size: 9.5, weight: .semibold))
+                                .font(DroppyUI.captionFont(.semibold))
                                 .foregroundStyle(Color.secondary)
                                 .monospacedDigit()
                         } else {
                             Text(L10n.f("%lld ready to save", plan.readyCount))
-                                .font(.system(size: 9.5, weight: .semibold))
+                                .font(DroppyUI.captionFont(.semibold))
                                 .foregroundStyle(DropRecipeWorkflowUI.accent)
                                 .monospacedDigit()
                         }
@@ -2014,7 +2014,7 @@ struct DropRecipePreviewCard: View {
                                 Text(issue == .destinationIdentityUnverified && plan.part != nil
                                      ? L10n.s("The original destination could not be verified. Use Change Destination to choose a folder and review again.")
                                      : issue.message)
-                                    .font(.system(size: 11))
+                                    .font(DroppyUI.bodyFont())
                                     .foregroundStyle(DroppyUI.amber)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -2034,7 +2034,7 @@ struct DropRecipePreviewCard: View {
 
                 if let saveDraftBlocker {
                     Text(DropRecipeSession.stagedDraftSaveBlockerMessage(saveDraftBlocker))
-                        .font(.system(size: 10.5))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(SettingsMetrics.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 12)
@@ -2057,10 +2057,10 @@ struct DropRecipePreviewCard: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(previewTitle)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(DroppyUI.titleFont(.semibold))
                     .foregroundStyle(Color.primary)
                 Text(L10n.s("Review the exact output names before anything is written."))
-                    .font(.system(size: 10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -2069,7 +2069,7 @@ struct DropRecipePreviewCard: View {
                 eligibilityPill
                 if plan.collisionCount > 0 || plan.unsupportedCount > 0 {
                     Text(L10n.f("%lld renamed · %lld skipped", plan.collisionCount, plan.unsupportedCount))
-                        .font(.system(size: 10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                         .monospacedDigit()
                         .lineLimit(1)
@@ -2087,13 +2087,13 @@ struct DropRecipePreviewCard: View {
                     .foregroundStyle(DroppyUI.amber)
                     .accessibilityHidden(true)
                 Text(message)
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.amber)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !names.isEmpty {
                 Text(names.joined(separator: ", "))
-                    .font(.system(size: 10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .lineLimit(2)
                     .truncationMode(.middle)
@@ -2113,7 +2113,7 @@ struct DropRecipePreviewCard: View {
                     Label(L10n.f("%lld selected · %lld remaining · %lld skipped",
                                  plan.readyCount, part.remainingReadyCount, plan.unsupportedCount),
                           systemImage: "square.stack.3d.up")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .monospacedDigit()
                     Spacer(minLength: 4)
                     if part.remainingReadyCount > 0 {
@@ -2123,7 +2123,7 @@ struct DropRecipePreviewCard: View {
             } else {
                 Text(L10n.f("%lld ready files, %lld over the limit of %lld. Review part of the list; the rest stays staged.",
                             plan.readyCount, plan.readyOverflowCount, DropRecipeHistoryStore.maxReportsPerBatch))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.amber)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -2132,11 +2132,11 @@ struct DropRecipePreviewCard: View {
                  : (origin.draft == nil
                     ? L10n.s("Unapproved files stay staged only while Droppy is open unless you save them. Recent only recovers the journaled part.")
                     : L10n.s("Approval saves the reviewed part in a durable handoff before its journal. If Droppy stops there, you can review it again; nothing starts automatically.")))
-                .font(.system(size: 10.5))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Text(L10n.s("Ready files to select, in staging order:"))
-                .font(.system(size: 10.5))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(Color.secondary)
             HStack(spacing: 8) {
                 TextField(L10n.s("Ready files in this part"), text: $partSizeText)
@@ -2163,7 +2163,7 @@ struct DropRecipePreviewCard: View {
                     .controlSize(.small)
             } else if requestedPartSize == nil {
                 Text(L10n.f("Enter a number from 1 to %lld.", DropRecipeHistoryStore.maxReportsPerBatch))
-                    .font(.system(size: 10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.amber)
             }
         }
@@ -2185,7 +2185,7 @@ struct DropRecipePreviewCard: View {
                     .foregroundStyle(DroppyUI.amber)
                     .accessibilityHidden(true)
                 Text(driftMessage(drift))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.amber)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -2272,7 +2272,7 @@ struct DropRecipePreviewCard: View {
                     .foregroundStyle(DropRecipeWorkflowUI.accent)
                     .accessibilityHidden(true)
                 Text(displayName(for: item))
-                    .font(.system(size: 11.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -2282,7 +2282,7 @@ struct DropRecipePreviewCard: View {
                     .foregroundStyle(Color.secondary)
                     .accessibilityHidden(true)
                 Text(proposed)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(DroppyUI.bodyFont(.medium))
                     .foregroundStyle(Color.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -2303,7 +2303,7 @@ struct DropRecipePreviewCard: View {
                 .foregroundStyle(DropRecipeWorkflowUI.warning)
                 .accessibilityHidden(true)
             Text(displayName(for: item))
-                .font(.system(size: 11.5))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(Color.primary)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -2311,7 +2311,7 @@ struct DropRecipePreviewCard: View {
             Spacer(minLength: 4)
             if case .unsupported(let reason) = item.outcome {
                 Text(reason.message)
-                    .font(.system(size: 10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DropRecipeWorkflowUI.warning)
                     .lineLimit(2)
                     .multilineTextAlignment(.trailing)
@@ -2440,14 +2440,14 @@ struct DropRecipeTransferCard: View {
                       overlapsDraft: Bool, canReview: Bool) -> some View {
         DropRecipeWorkflowCard {
             VStack(alignment: .leading, spacing: 7) {
-                Text(title).font(.system(size: 13, weight: .semibold))
+                Text(title).font(DroppyUI.emphasisFont(.semibold))
                 if let transfer, let recipe = transfer.recipe {
                     Text(L10n.f("Pending files: %lld · %@", transfer.sources.count, recipe.name))
-                        .font(.system(size: 11, weight: .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .fixedSize(horizontal: false, vertical: true)
                     if let path = recipe.destinationPath {
                         Label(path, systemImage: "folder")
-                            .font(.system(size: 10.5))
+                            .font(DroppyUI.bodyFont())
                             .lineLimit(1)
                             .truncationMode(.middle)
                             .help(path)
@@ -2471,7 +2471,7 @@ struct DropRecipeTransferCard: View {
                         .disabled(!session.canDiscardTransfer)
                 }
             }
-            .font(.system(size: 11))
+            .font(DroppyUI.bodyFont())
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -2486,14 +2486,14 @@ struct DropRecipeSavedDraftCard: View {
         if session.stagedBatch?.origin.draft == nil, let state = session.draftState, state != .absent {
             DropRecipeWorkflowCard {
                 VStack(alignment: .leading, spacing: 7) {
-                    Text(L10n.s("Saved draft")).font(.system(size: 13, weight: .semibold))
+                    Text(L10n.s("Saved draft")).font(DroppyUI.emphasisFont(.semibold))
                     if case .saved(let draft) = state, let recipe = draft.recipe {
                         Text(L10n.f("Pending files: %lld · %@", draft.sources.count, recipe.name))
-                            .font(.system(size: 11, weight: .medium))
+                            .font(DroppyUI.bodyFont(.medium))
                             .fixedSize(horizontal: false, vertical: true)
                         if let path = recipe.destinationPath {
                             Label(path, systemImage: "folder")
-                                .font(.system(size: 10.5))
+                                .font(DroppyUI.bodyFont())
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                                 .help(path)
@@ -2516,7 +2516,7 @@ struct DropRecipeSavedDraftCard: View {
                             .disabled(!session.canDiscardDraft)
                     }
                 }
-                .font(.system(size: 11))
+                .font(DroppyUI.bodyFont())
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -2556,12 +2556,12 @@ struct DropRecipeRunningCard: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L10n.f("Running %@", job.recipe.name))
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                             .lineLimit(1)
                             .truncationMode(.middle)
                             .help(job.recipe.name)
                         Text(L10n.f("Processing %lld of %lld", job.progress.completed, job.progress.total))
-                            .font(.system(size: 11))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(Color.secondary)
                             .monospacedDigit()
                     }
@@ -2584,7 +2584,7 @@ struct DropRecipeRunningCard: View {
                             .accessibilityValue(fraction.map { "\(Int(($0 * 100).rounded()))%" } ?? "")
                         if let fraction {
                             Text("\(Int((min(max(fraction, 0), 1) * 100).rounded()))%")
-                                .font(.system(size: 10.5, weight: .semibold))
+                                .font(DroppyUI.bodyFont(.semibold))
                                 .foregroundStyle(Color.secondary)
                                 .monospacedDigit()
                                 .frame(width: 34, alignment: .trailing)
@@ -2598,7 +2598,7 @@ struct DropRecipeRunningCard: View {
                                 .foregroundStyle(Color.secondary)
                                 .accessibilityHidden(true)
                             Text(current)
-                                .font(.system(size: 11))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(Color.secondary)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
@@ -2613,7 +2613,7 @@ struct DropRecipeRunningCard: View {
                                 .foregroundStyle(.red)
                                 .accessibilityHidden(true)
                             Text(persistenceError)
-                                .font(.system(size: 11))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(.red)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -2623,7 +2623,7 @@ struct DropRecipeRunningCard: View {
                         .accessibilityElement(children: .combine)
                     } else {
                         Text(L10n.s("Closing this window keeps the job running while Droppy stays open."))
-                            .font(.system(size: 10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(Color.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -2635,7 +2635,7 @@ struct DropRecipeRunningCard: View {
                                 .foregroundStyle(DroppyUI.amber)
                                 .accessibilityHidden(true)
                             Text(L10n.s("Active job keeps its approved settings. Changes in Settings apply to future runs."))
-                                .font(.system(size: 11))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(DroppyUI.amber)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -2738,12 +2738,12 @@ struct DropRecipeSummaryCard: View {
                     .foregroundStyle(tint)
                     .accessibilityHidden(true)
                 Text(title)
-                    .font(.system(size: 9.5, weight: .semibold))
+                    .font(DroppyUI.captionFont(.semibold))
                     .foregroundStyle(Color.secondary)
                     .lineLimit(1)
             }
             Text(String(count))
-                .font(.system(size: 16, weight: .semibold))
+                .font(DroppyUI.font(16, .semibold))
                 .foregroundStyle(tint)
                 .monospacedDigit()
         }
@@ -2852,15 +2852,15 @@ struct DropRecipeSummaryCard: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(pendingPartCount > 0 && resultKind == .success ? L10n.s("Part complete") : resultKind.title)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                         Text(summary.recipeName)
-                            .font(.system(size: 11))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(Color.secondary)
                             .lineLimit(1)
                             .truncationMode(.middle)
                             .help(summary.recipeName)
                         Text(countsText)
-                            .font(.system(size: 10))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(Color.secondary)
                             .monospacedDigit()
                             .fixedSize(horizontal: false, vertical: true)
@@ -2880,7 +2880,7 @@ struct DropRecipeSummaryCard: View {
                                 .foregroundStyle(DroppyUI.amber)
                                 .accessibilityHidden(true)
                             Text(L10n.f("%lld unconfirmed", summary.unconfirmedCount))
-                                .font(.system(size: 11))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(DroppyUI.amber)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -2896,7 +2896,7 @@ struct DropRecipeSummaryCard: View {
                                 .foregroundStyle(.red)
                                 .accessibilityHidden(true)
                             Text(persistenceError)
-                                .font(.system(size: 11))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(.red)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -2908,7 +2908,7 @@ struct DropRecipeSummaryCard: View {
                     if let onPreviewNextPart {
                         VStack(alignment: .leading, spacing: 7) {
                             Text(L10n.f("Still staged this session: %lld. Nothing else runs without approval.", pendingPartCount))
-                                .font(.system(size: 11))
+                                .font(DroppyUI.bodyFont())
                                 .fixedSize(horizontal: false, vertical: true)
                             HStack(spacing: 8) {
                                 Button(L10n.s("Preview Next Part"), action: onPreviewNextPart)
@@ -2921,7 +2921,7 @@ struct DropRecipeSummaryCard: View {
                                         ProgressView()
                                             .controlSize(.small)
                                         Text(L10n.s("Checking files and output names…"))
-                                            .font(.system(size: 10.5))
+                                            .font(DroppyUI.bodyFont())
                                             .foregroundStyle(Color.secondary)
                                             .fixedSize(horizontal: false, vertical: true)
                                     }
@@ -2937,11 +2937,11 @@ struct DropRecipeSummaryCard: View {
                             }
                             if remainingIsSaved {
                                 Text(L10n.s("The remaining files are saved as a local draft."))
-                                    .font(.system(size: 10.5))
+                                    .font(DroppyUI.bodyFont())
                                     .foregroundStyle(Color.secondary)
                             } else if isSavingRemaining {
                                 Text(L10n.s("Updating saved draft…"))
-                                    .font(.system(size: 10.5))
+                                    .font(DroppyUI.bodyFont())
                                     .foregroundStyle(Color.secondary)
                             }
                         }
@@ -2972,7 +2972,7 @@ struct DropRecipeSummaryCard: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if let nextActionExplanation {
                         Text(nextActionExplanation)
-                            .font(.system(size: 10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(Color.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -3165,13 +3165,13 @@ struct DropRecipeRecentSearchView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             Text(L10n.s("Find in Recent"))
-                                .font(.system(size: 12.5, weight: .semibold))
+                                .font(DroppyUI.emphasisFont(.semibold))
                             if historyStore.isLoaded, !historyStore.batches.isEmpty {
                                 TagPill(text: String(historyStore.batches.count), tint: accentColor)
                             }
                         }
                         Text(L10n.s("Search retained original and output names without checking files."))
-                            .font(.system(size: 10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(Color.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -3197,9 +3197,9 @@ struct DropRecipeRecentSearchView: View {
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(L10n.s("Find in Recent"))
-                                .font(.system(size: 12.5, weight: .semibold))
+                                .font(DroppyUI.emphasisFont(.semibold))
                             Text(L10n.s("Names are search clues only. Reveal and recovery actions check the real files again."))
-                                .font(.system(size: 10))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(Color.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -3234,7 +3234,7 @@ struct DropRecipeRecentSearchView: View {
                     if let resultCount = resultCountSummary(searchResults) {
                         HStack(spacing: 6) {
                             Text(resultCount)
-                                .font(.system(size: 10, weight: .medium))
+                                .font(DroppyUI.bodyFont(.medium))
                                 .foregroundStyle(Color.secondary)
                                 .monospacedDigit()
                             if searchResults.omittedMatchCount > 0 {
@@ -3250,12 +3250,12 @@ struct DropRecipeRecentSearchView: View {
 
                     if session.hasUnresolvedTransfer {
                         Text(L10n.s("An interrupted saved part needs review before retry or remaining-file previews."))
-                            .font(.system(size: 10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(warningColor)
                             .fixedSize(horizontal: false, vertical: true)
                     } else if session.draftState == .unreadable {
                         Text(L10n.s("The saved remainder could not be read. Retry and remaining-file previews are unavailable."))
-                            .font(.system(size: 10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(warningColor)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -3264,14 +3264,14 @@ struct DropRecipeRecentSearchView: View {
                         HStack(spacing: 6) {
                             ProgressView().controlSize(.small)
                             Text(L10n.s("Loading recent batches…"))
-                                .font(.system(size: 10.5))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(Color.secondary)
                         }
                     } else if historyStore.isEditing {
                         HStack(spacing: 6) {
                             ProgressView().controlSize(.small)
                             Text(L10n.s("Updating recent batches… Results follow the latest finished write."))
-                                .font(.system(size: 10.5))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(Color.secondary)
                         }
                     }
@@ -3282,7 +3282,7 @@ struct DropRecipeRecentSearchView: View {
 
                     if let jobScopeNotice {
                         Text(jobScopeNotice)
-                            .font(.system(size: 10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(warningColor)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -3291,7 +3291,7 @@ struct DropRecipeRecentSearchView: View {
                         HStack(spacing: 6) {
                             ProgressView().controlSize(.small)
                             Text(L10n.s("Preparing the in-memory search index…"))
-                                .font(.system(size: 10.5))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(Color.secondary)
                         }
                     } else if !hasQuery && jobScope == nil {
@@ -3310,7 +3310,7 @@ struct DropRecipeRecentSearchView: View {
                         if searchResults.omittedMatchCount > 0 {
                             Text(L10n.f("Showing the first %lld of %lld matches. Narrow the search or outcome to see the rest.",
                                         searchResults.shownMatchCount, searchResults.totalMatchCount))
-                                .font(.system(size: 10.5))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(warningColor)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -3321,7 +3321,7 @@ struct DropRecipeRecentSearchView: View {
                         }
                         if searchResults.hasLegacyOmissionsInMatches {
                             Text(L10n.s("Some matching batches are incomplete. Files omitted by older records cannot be found or recovered here."))
-                                .font(.system(size: 10.5))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(warningColor)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -3500,16 +3500,16 @@ struct DropRecipeRecentSearchView: View {
                 .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             VStack(alignment: .leading, spacing: 4) {
                 Text(message)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(DroppyUI.bodyFont(.medium))
                     .foregroundStyle(Color.primary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(L10n.s("Search stays in memory. Files are checked only when you choose Reveal, retry, remaining files, or Check files now."))
-                    .font(.system(size: 10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if legacyNote {
                     Text(L10n.s("Some older records are incomplete. Files they omitted cannot be found or recovered here."))
-                        .font(.system(size: 10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(warningColor)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -3539,7 +3539,7 @@ struct DropRecipeRecentSearchView: View {
                     .background(accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                     .accessibilityHidden(true)
                 Text(L10n.s("Job results"))
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                 TagPill(text: scope.isComplete ? L10n.s("Complete") : L10n.s("Incomplete"),
                         tint: scope.isComplete ? accentColor : warningColor)
                 Spacer(minLength: 4)
@@ -3548,7 +3548,7 @@ struct DropRecipeRecentSearchView: View {
                     .controlSize(.small)
             }
             Text(jobScopeSummary(scope))
-                .font(.system(size: 10.5))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(Color.secondary)
                 .monospacedDigit()
                 .fixedSize(horizontal: false, vertical: true)
@@ -3558,10 +3558,10 @@ struct DropRecipeRecentSearchView: View {
                     if let label = scope.partLabel(for: member) {
                         if let total = label.total {
                             Text(L10n.f("Part %lld of %lld", label.index, total))
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(DroppyUI.bodyFont(.semibold))
                         } else {
                             Text(L10n.f("Part %lld", label.index))
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(DroppyUI.bodyFont(.semibold))
                         }
                     }
                     if member.isInterrupted {
@@ -3569,7 +3569,7 @@ struct DropRecipeRecentSearchView: View {
                     }
                     Spacer(minLength: 4)
                     Text(groupContext(member))
-                        .font(.system(size: 10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                         .monospacedDigit()
                         .lineLimit(1)
@@ -3580,7 +3580,7 @@ struct DropRecipeRecentSearchView: View {
                 ForEach(missing, id: \.self) { index in
                     HStack(spacing: 6) {
                         Text(L10n.f("Part %lld", index))
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(DroppyUI.bodyFont(.semibold))
                             .foregroundStyle(Color.secondary)
                         TagPill(text: L10n.s("Missing"), tint: warningColor)
                         Spacer(minLength: 4)
@@ -3589,12 +3589,12 @@ struct DropRecipeRecentSearchView: View {
             }
             if !scope.coverageProven {
                 Text(L10n.s("This job's approved parts aren't all accounted for in history."))
-                    .font(.system(size: 10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text(L10n.s("Only batches proven to belong to this job are shown. Older records without job links remain separate."))
-                .font(.system(size: 10))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -3621,7 +3621,7 @@ struct DropRecipeRecentSearchView: View {
             }
             if handoff.records.isEmpty {
                 Text(jobRemainderUnavailableText(handoff.unavailable))
-                    .font(.system(size: 10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -3630,7 +3630,7 @@ struct DropRecipeRecentSearchView: View {
                 }
                 if !handoff.records.contains(where: { jobRemainderCanOpen($0) }) {
                     Text(L10n.s("Finish or clear the open preview or running job before reviewing the saved remainder."))
-                        .font(.system(size: 10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(warningColor)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -3654,11 +3654,11 @@ struct DropRecipeRecentSearchView: View {
         return VStack(alignment: .leading, spacing: 4) {
             if let recipe = record.recipe {
                 Text(L10n.f("Pending files: %lld · %@", record.pendingCount, recipe.name))
-                    .font(.system(size: 11, weight: .medium))
+                    .font(DroppyUI.bodyFont(.medium))
                     .fixedSize(horizontal: false, vertical: true)
                 if let path = recipe.destinationPath {
                     Label(path, systemImage: "folder")
-                        .font(.system(size: 10.5))
+                        .font(DroppyUI.bodyFont())
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .help(path)
@@ -3666,13 +3666,13 @@ struct DropRecipeRecentSearchView: View {
             }
             if overlapsDraft {
                 Text(L10n.s("The same files are also still in the saved draft."))
-                    .font(.system(size: 10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if alreadyStaged {
                 Text(L10n.s("This remainder is already staged for review."))
-                    .font(.system(size: 10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -3683,7 +3683,7 @@ struct DropRecipeRecentSearchView: View {
                         .controlSize(.small)
                         .disabled(!jobRemainderCanOpen(record))
                     Text(L10n.s("Reviewing checks the originals and destination. Nothing runs until you confirm."))
-                        .font(.system(size: 10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -3760,7 +3760,7 @@ struct DropRecipeRecentSearchView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Text(group.batch.recipe.name)
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                             .foregroundStyle(Color.primary)
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -3775,10 +3775,10 @@ struct DropRecipeRecentSearchView: View {
                         }
                     }
                     Text(group.batch.finishedAt.formatted(date: .abbreviated, time: .shortened))
-                        .font(.system(size: 10.5))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                     Text(groupContext(group.batch))
-                        .font(.system(size: 10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                         .monospacedDigit()
                         .lineLimit(1)
@@ -3822,7 +3822,7 @@ struct DropRecipeRecentSearchView: View {
                               group.batch.reports.count, group.batch.inputCount ?? group.batch.reports.count)
                      : L10n.f("This older record may be incomplete. History previously kept at most %lld files.",
                               DropRecipeHistoryStore.maxReportsPerBatch))
-                    .font(.system(size: 10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(warningColor)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -3887,7 +3887,7 @@ struct DropRecipeRecentSearchView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(report.sourceName)
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                             .foregroundStyle(Color.primary)
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -3937,7 +3937,7 @@ struct DropRecipeRecentSearchView: View {
                         }
                     }
                     Text(rowContext(batch: batch, report: report))
-                        .font(.system(size: 9.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -3956,7 +3956,7 @@ struct DropRecipeRecentSearchView: View {
                     .controlSize(.small)
                     .disabled(historyStore.isEditing)
                     Text(L10n.s("Revalidated before opening"))
-                        .font(.system(size: 9.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -3988,7 +3988,7 @@ struct DropRecipeRecentSearchView: View {
                 .padding(.leading, compact ? 22 : 28)
             case .unconfirmed:
                 Text(L10n.s("Stopped before a durable receipt. Kept separate; never revealed or retried as saved."))
-                    .font(.system(size: 9.5))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(warningColor)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, compact ? 22 : 28)
@@ -4047,10 +4047,10 @@ struct DropRecipeRecentSearchView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(selectionSummary)
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .fixedSize(horizontal: false, vertical: true)
                     Text(L10n.s("Only completed rows can be selected. Files are checked again at the moment they enter Basket."))
-                        .font(.system(size: 10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -4058,7 +4058,7 @@ struct DropRecipeRecentSearchView: View {
             }
             if !selectedOutputs.isEmpty {
                 Text(L10n.f("Selected outputs: %@", selectionSummaryNames))
-                    .font(.system(size: 10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .lineLimit(2)
                     .truncationMode(.middle)
@@ -4069,7 +4069,7 @@ struct DropRecipeRecentSearchView: View {
             Divider().opacity(0.25)
             HStack(alignment: .center, spacing: 8) {
                 Text(L10n.s("Choose Basket destination"))
-                    .font(.system(size: 10, weight: .medium))
+                    .font(DroppyUI.bodyFont(.medium))
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
@@ -4105,16 +4105,16 @@ struct DropRecipeRecentSearchView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     if basketFeedback.destinationRequiresReselection {
                         Text(L10n.s("Destination unavailable. Choose a Basket again."))
-                            .font(.system(size: 10.5, weight: .semibold))
+                            .font(DroppyUI.bodyFont(.semibold))
                             .foregroundStyle(warningColor)
                             .fixedSize(horizontal: false, vertical: true)
                     } else if basketFeedback.slot >= 0 {
                         Text(L10n.f("Destination: %@", BasketSlots.label(forSlot: basketFeedback.slot)))
-                            .font(.system(size: 10, weight: .medium))
+                            .font(DroppyUI.bodyFont(.medium))
                             .foregroundStyle(Color.secondary)
                     }
                     Text(basketFeedbackSummary(basketFeedback))
-                        .font(.system(size: 10.5, weight: .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(basketFeedback.missingCount == 0 && basketFeedback.changedCount == 0
                                          && !basketFeedback.destinationRequiresReselection
                                          ? accentColor : warningColor)
@@ -4122,13 +4122,13 @@ struct DropRecipeRecentSearchView: View {
                         .accessibilityLabel(basketFeedbackSummary(basketFeedback))
                     if basketFeedback.changedCount > 0 {
                         Text(L10n.s("Changed files were not copied. Review them again to park their current contents."))
-                            .font(.system(size: 9.5))
+                            .font(DroppyUI.captionFont())
                             .foregroundStyle(DroppyUI.amber)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     ForEach(basketFeedback.duplicateLocations) { location in
                         Text(L10n.f("%@ already in %@", duplicateName(for: location.reportID), BasketSlots.label(forSlot: location.slot)))
-                            .font(.system(size: 9.5))
+                            .font(DroppyUI.captionFont())
                             .foregroundStyle(Color.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -4359,7 +4359,7 @@ struct DropRecipeReportList: View {
                 VStack(alignment: .leading, spacing: 2) {
                     nameText(url.lastPathComponent, tint: Color.primary)
                     Text(url.deletingLastPathComponent().lastPathComponent)
-                        .font(.system(size: 9.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -4372,7 +4372,7 @@ struct DropRecipeReportList: View {
                     TagPill(text: L10n.s("Replaced"), tint: .red)
                 } else {
                     Text(L10n.f("%lld \u{00D7} %lld", w, h))
-                        .font(.system(size: 10.5))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                         .monospacedDigit()
                 }
@@ -4382,7 +4382,7 @@ struct DropRecipeReportList: View {
                 VStack(alignment: .leading, spacing: 2) {
                     nameText(report.sourceName, tint: Color.primary)
                     Text(reason)
-                        .font(.system(size: 9.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(.red)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -4398,7 +4398,7 @@ struct DropRecipeReportList: View {
                 VStack(alignment: .leading, spacing: 2) {
                     nameText(report.sourceName, tint: Color.primary)
                     Text(reason)
-                        .font(.system(size: 9.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(DroppyUI.amber)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -4409,7 +4409,7 @@ struct DropRecipeReportList: View {
                 nameText(report.sourceName, tint: Color.secondary)
                 Spacer(minLength: 4)
                 Text(L10n.s("Cancelled"))
-                    .font(.system(size: 10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
             case .notAttempted:
                 let sourceStatus = liveSnapshot?.notAttemptedSourceStatuses[report.id]
@@ -4422,7 +4422,7 @@ struct DropRecipeReportList: View {
                     TagPill(text: L10n.s("Source replaced"), tint: .red)
                 } else {
                     Text(L10n.s("Not run"))
-                        .font(.system(size: 10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                 }
             case .unconfirmed, .inProgress:
@@ -4443,7 +4443,7 @@ struct DropRecipeReportList: View {
 
     private func nameText(_ name: String, tint: Color) -> some View {
         Text(name)
-            .font(.system(size: 11.5, weight: .medium))
+            .font(DroppyUI.bodyFont(.medium))
             .foregroundStyle(tint)
             .lineLimit(1)
             .truncationMode(.middle)
@@ -4517,9 +4517,9 @@ struct DropRecipesSection: View {
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(L10n.s("No saved recipes yet"))
-                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .font(DroppyUI.emphasisFont(.semibold))
                                 Text(L10n.s("Save your resize limit, output format, suffix, and destination folder in Settings → Converter, then run batches here anytime."))
-                                    .font(.system(size: 11))
+                                    .font(DroppyUI.bodyFont())
                                     .foregroundStyle(SettingsMetrics.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -4549,7 +4549,7 @@ struct DropRecipesSection: View {
 
                             if let recipe = session.selectedRecipe {
                                 Text(recipe.shortSummary)
-                                    .font(.system(size: 11))
+                                    .font(DroppyUI.bodyFont())
                                     .monospacedDigit()
                                     .foregroundStyle(SettingsMetrics.secondary)
                                     .lineLimit(1)
@@ -4672,12 +4672,12 @@ struct DropRecipesSection: View {
         HStack(alignment: .center, spacing: 9) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(recipe.name)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(recipe.name)
                 Text(recipe.shortSummary)
-                    .font(.system(size: 10.5))
+                    .font(DroppyUI.bodyFont())
                     .monospacedDigit()
                     .foregroundStyle(SettingsMetrics.secondary)
                     .lineLimit(1)
@@ -4701,7 +4701,7 @@ struct DropRecipesSection: View {
                                           @ViewBuilder content: () -> Content) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Text(String(number))
-                .font(.system(size: 10.5, weight: .bold))
+                .font(DroppyUI.bodyFont(.bold))
                 .foregroundStyle(DropRecipeWorkflowUI.accent)
                 .frame(width: 20, height: 20)
                 .background(DropRecipeWorkflowUI.accent.opacity(0.13), in: Circle())
@@ -4709,10 +4709,10 @@ struct DropRecipesSection: View {
             VStack(alignment: .leading, spacing: 7) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 13, weight: .medium))
+                        .font(DroppyUI.emphasisFont(.medium))
                     if let subtitle {
                         Text(subtitle)
-                            .font(.system(size: 11))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(Color.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -4767,7 +4767,7 @@ struct DropRecipesSection: View {
             if recipe.outputFormat == .jpeg || recipe.outputFormat == .heic {
                 HStack(spacing: 8) {
                     Text(L10n.s("Quality"))
-                        .font(.system(size: 11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                     Slider(value: Binding(
                         get: { recipe.quality },
@@ -4779,7 +4779,7 @@ struct DropRecipesSection: View {
                     .accessibilityValue(L10n.f("%lld percent", Int((recipe.quality * 100).rounded())))
                     .frame(maxWidth: 180)
                     Text("\(Int((recipe.quality * 100).rounded()))%")
-                        .font(.system(size: 11))
+                        .font(DroppyUI.bodyFont())
                         .monospacedDigit()
                         .foregroundStyle(Color.secondary)
                         .frame(width: 38, alignment: .trailing)
@@ -4808,13 +4808,13 @@ struct DropRecipesSection: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(recipe.destinationURL?.lastPathComponent ?? L10n.s("Not selected"))
-                    .font(.system(size: 12, weight: .medium))
+                    .font(DroppyUI.emphasisFont(.medium))
                     .foregroundStyle(recipe.destinationURL == nil ? DroppyUI.amber : Color.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if let path = recipe.destinationURL?.deletingLastPathComponent().path, !path.isEmpty {
                     Text(path)
-                        .font(.system(size: 10.5))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -4836,7 +4836,7 @@ struct DropRecipesSection: View {
                     .foregroundStyle(DroppyUI.amber)
                     .accessibilityHidden(true)
                 Text(L10n.s("Recipe configuration is not valid."))
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(DroppyUI.amber)
                 Spacer(minLength: 4)
                 TagPill(text: String(issues.count), tint: DroppyUI.amber)
@@ -4849,7 +4849,7 @@ struct DropRecipesSection: View {
                         .padding(.top, 5)
                         .accessibilityHidden(true)
                     Text(issue.message)
-                        .font(.system(size: 11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.amber)
                         .fixedSize(horizontal: false, vertical: true)
                 }

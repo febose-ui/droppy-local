@@ -131,7 +131,7 @@ struct IslandAgentsView: View {
     private var newButton: some View {
         Button { withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { showsLaunch = true } } label: {
             Label(L10n.s("New"), systemImage: "plus")
-                .font(DroppyUI.font(11, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(DroppyUI.text.opacity(0.9))
                 .lineLimit(1)
                 .padding(.horizontal, DroppyUI.Space.m)
@@ -336,12 +336,12 @@ struct IslandAgentsView: View {
                 AgentToolTile(tool: agent.displayName, size: 24)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(status?.installed == true || status?.stale == true ? L10n.f("%@ needs a repair", agent.displayName) : L10n.f("%@ isn't connected", agent.displayName))
-                        .font(DroppyUI.font(12.5, .medium))
+                        .font(DroppyUI.emphasisFont(.medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                         .allowsTightening(true)
                     Text(L10n.s("Approvals show up here once it is"))
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                 }
@@ -351,7 +351,7 @@ struct IslandAgentsView: View {
                 } else {
                     Button(status?.installed == true || status?.stale == true ? L10n.s("Repair") : L10n.s("Connect")) { hooks.connect(agent) }
                         .buttonStyle(.plain)
-                        .font(DroppyUI.font(11, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, DroppyUI.Space.m)
                         .frame(height: 24)
@@ -365,7 +365,7 @@ struct IslandAgentsView: View {
         }
         if let message = hooks.message, hooks.busy == nil, needs.isEmpty == false || message.contains("connected") {
             Text(message)
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -583,11 +583,11 @@ private struct AgentsEmptyState: View {
                 AgentOrb(state: .observing, size: 9, breathes: false)
                     .accessibilityHidden(true)
                 Text(L10n.s("No agents running"))
-                    .font(DroppyUI.font(12.5, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(DroppyUI.text.opacity(0.9))
                 Button(action: start) {
                     Label(L10n.s("Start an agent"), systemImage: "plus")
-                        .font(DroppyUI.font(11, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, DroppyUI.Space.l)
                         .frame(height: 28)
@@ -629,10 +629,10 @@ private struct AgentHowToRow: View {
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                    .font(DroppyUI.font(11.5, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(DroppyUI.text)
                 Text(detail)
-                    .font(DroppyUI.font(10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -698,7 +698,7 @@ private struct AgentSectionHeading: View {
     var body: some View {
         HStack(spacing: DroppyUI.Space.s) {
             Text(title)
-                .font(DroppyUI.font(11, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(tint)
                 .lineLimit(1)
                 .allowsTightening(true)
@@ -715,7 +715,7 @@ private struct AgentSectionHeading: View {
             if let actionTitle, let onAction {
                 Button(actionTitle, action: onAction)
                     .buttonStyle(.plain)
-                    .font(DroppyUI.font(10.5, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(AgentInk.onBright)
                     .lineLimit(1)
                     .padding(.horizontal, DroppyUI.Space.s + 2)
@@ -767,7 +767,7 @@ struct AgentRowSummary: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: DroppyUI.Space.s) {
                     Text(row.headline)
-                        .font(DroppyUI.font(12.5, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(DroppyUI.text.opacity(quiet ? 0.7 : 1))
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -785,7 +785,7 @@ struct AgentRowSummary: View {
                         .padding(.leading, -3)
                         .accessibilityHidden(true)
                     Text(status)
-                        .font(DroppyUI.font(11, .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(row.state.tint.opacity(quiet ? 0.85 : 1))
                         .lineLimit(1)
                         .allowsTightening(true)
@@ -794,7 +794,7 @@ struct AgentRowSummary: View {
                 }
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: status)
                 Text(last)
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -1086,7 +1086,7 @@ private struct ConfirmationLine: View {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 11, weight: .semibold))
             Text(confirmation.text)
-                .font(DroppyUI.font(11, .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .lineLimit(1)
             Spacer(minLength: 0)
         }
@@ -1115,12 +1115,12 @@ struct ApprovalCard: View {
                 AgentToolTile(tool: request.agentType.displayName, size: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.f("%@ wants to run", request.agentType.shortName))
-                        .font(DroppyUI.font(12.5, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                         .allowsTightening(true)
                     Text(URL(fileURLWithPath: request.repoPath).lastPathComponent)
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -1154,7 +1154,7 @@ private struct ChoiceButton: View {
         Button(action: action) {
             HStack(spacing: DroppyUI.Space.xs + 1) {
                 Text(title)
-                    .font(DroppyUI.font(11, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                     .allowsTightening(true)

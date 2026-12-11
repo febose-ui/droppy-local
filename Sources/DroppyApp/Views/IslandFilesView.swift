@@ -120,7 +120,7 @@ struct IslandFilesView: View {
                         Image(systemName: "doc.on.clipboard")
                             .font(.system(size: 14, weight: .semibold))
                         Text(L10n.s("Drops go to Clips"))
-                            .font(DroppyUI.font(11, .semibold))
+                            .font(DroppyUI.bodyFont(.semibold))
                     }
                     .foregroundStyle(Self.tint)
                     .padding(.horizontal, 14)
@@ -158,7 +158,7 @@ struct IslandFilesView: View {
                 Image(systemName: "tray.and.arrow.down.fill")
                     .font(.system(size: 9.5, weight: .semibold))
                 Text(L10n.s("Tray"))
-                    .font(DroppyUI.font(9.5, .semibold))
+                    .font(DroppyUI.captionFont(.semibold))
                     .lineLimit(1)
             }
             .foregroundStyle(Self.tint)
@@ -289,7 +289,7 @@ struct IslandFilesView: View {
             Image(systemName: symbol)
                 .font(.system(size: 8, weight: .semibold))
             Text(text)
-                .font(DroppyUI.font(9.5, .medium))
+                .font(DroppyUI.captionFont(.medium))
                 .lineLimit(1)
         }
         .foregroundStyle(DroppyUI.textTertiary)
@@ -299,7 +299,7 @@ struct IslandFilesView: View {
         VStack(spacing: 3) {
             HStack(spacing: 6) {
                 Text(L10n.f("%lld selected", selectedFiles.count))
-                    .font(DroppyUI.font(9, .semibold))
+                    .font(DroppyUI.captionFont(.semibold))
                     .foregroundStyle(DroppyUI.textSecondary)
                     .lineLimit(1)
                     .fixedSize()
@@ -309,7 +309,7 @@ struct IslandFilesView: View {
                         recipeMenuItems
                     } label: {
                         Label(L10n.s("Choose recipe"), systemImage: "wand.and.sparkles")
-                            .font(DroppyUI.font(9, .semibold))
+                            .font(DroppyUI.captionFont(.semibold))
                             .foregroundStyle(Color(hex: "#BF5AF2"))
                             .lineLimit(1)
                     }
@@ -322,7 +322,7 @@ struct IslandFilesView: View {
                     startReview(selectedFiles)
                 } label: {
                     Text(L10n.s("Review in Drop Recipes"))
-                        .font(DroppyUI.font(9, .semibold))
+                        .font(DroppyUI.captionFont(.semibold))
                         .lineLimit(1)
                 }
                 .buttonStyle(DroppyPressStyle())
@@ -335,19 +335,19 @@ struct IslandFilesView: View {
                     reviewFeedback = nil
                 }
                 .buttonStyle(DroppyPressStyle())
-                .font(DroppyUI.font(9))
+                .font(DroppyUI.captionFont())
                 .fixedSize()
             }
             if let recipe = chosenRecipe {
                 Text(L10n.f("Recipe: %@ · %@", recipe.name, recipe.destinationURL?.path ?? L10n.s("No destination folder")))
-                    .font(DroppyUI.font(8))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(DroppyUI.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
             if let reviewFeedback {
                 Text(reviewFeedback)
-                    .font(DroppyUI.font(8))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(DroppyUI.textTertiary)
                     .lineLimit(2)
             }
@@ -433,19 +433,19 @@ struct IslandFilesView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(name)
-                    .font(DroppyUI.font(11, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(Color.primary.opacity(missing ? 0.6 : 1))
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(name)
                 HStack(spacing: 5) {
                     Text(item.timeFormatted)
-                        .font(DroppyUI.font(9.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(DroppyUI.textTertiary)
                         .monospacedDigit()
                     if missing {
                         Label(L10n.s("Missing"), systemImage: "exclamationmark.triangle.fill")
-                            .font(DroppyUI.font(9.5, .semibold))
+                            .font(DroppyUI.captionFont(.semibold))
                             .foregroundStyle(DroppyUI.amber)
                             .labelStyle(.titleAndIcon)
                             .fixedSize()

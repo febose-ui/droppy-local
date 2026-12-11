@@ -393,7 +393,7 @@ struct ShelfPanel: View {
                     }
                     .foregroundStyle(isActive ? tint : .white.opacity(0.62))
                 Text(caption)
-                    .font(.system(size: PagerStyle.captionSize, weight: isActive ? .semibold : .medium))
+                    .font(DroppyUI.font(PagerStyle.captionSize, isActive ? .semibold : .medium))
                     .lineLimit(1)
                     .minimumScaleFactor(0.82)
                     .truncationMode(.tail)

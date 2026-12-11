@@ -62,7 +62,7 @@ struct TransformSheet: View {
                     .font(DroppyUI.display(16, .semibold))
                     .foregroundStyle(DroppyUI.text)
                 Text(subtitle)
-                    .font(DroppyUI.font(10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -117,7 +117,7 @@ struct TransformSheet: View {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(spacing: 8) {
                                 Text(L10n.s(section).uppercased())
-                                    .font(DroppyUI.font(9.5, .semibold))
+                                    .font(DroppyUI.captionFont(.semibold))
                                     .foregroundStyle(DroppyUI.textTertiary)
                                     .accessibilityAddTraits(.isHeader)
                                 Rectangle()
@@ -152,12 +152,12 @@ struct TransformSheet: View {
                     )
                 VStack(alignment: .leading, spacing: 2) {
                     Text(kind.title)
-                        .font(DroppyUI.font(10.5, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(reason == nil ? DroppyUI.text : DroppyUI.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     Text(reason ?? kind.detail)
-                        .font(DroppyUI.font(9.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(reason == nil ? DroppyUI.textTertiary : DroppyUI.textSecondary)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
@@ -199,7 +199,7 @@ struct TransformSheet: View {
                             .font(DroppyUI.display(14, .semibold))
                             .foregroundStyle(DroppyUI.text)
                         Text(kind.detail)
-                            .font(DroppyUI.font(10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(DroppyUI.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -212,11 +212,11 @@ struct TransformSheet: View {
                 if hasOptions(for: kind) {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(L10n.s("Details").uppercased())
-                            .font(DroppyUI.font(9.5, .semibold))
+                            .font(DroppyUI.captionFont(.semibold))
                             .foregroundStyle(DroppyUI.textTertiary)
                             .accessibilityAddTraits(.isHeader)
                         controls(for: kind)
-                            .font(DroppyUI.font(11))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(DroppyUI.text)
                     }
                     .padding(12)
@@ -226,12 +226,12 @@ struct TransformSheet: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     Toggle(L10n.s("Choose a destination folder"), isOn: $usesCustomFolder)
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .toggleStyle(DroppySwitchStyle())
                     if usesCustomFolder {
                         HStack(spacing: 8) {
                             Label(destination?.lastPathComponent ?? L10n.s("Same folder as the original"), systemImage: "folder")
-                                .font(DroppyUI.font(10.5))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(DroppyUI.textSecondary)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
@@ -361,7 +361,7 @@ struct TransformSheet: View {
                     .accessibilityLabel(L10n.s("Working on your files…"))
             }
             Text(urls.count == 1 ? urls[0].lastPathComponent : L10n.f("%lld files selected", urls.count))
-                .font(DroppyUI.font(10.5))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textTertiary)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -386,12 +386,12 @@ struct TransformSheet: View {
                         .foregroundStyle(DroppyUI.text)
                     if let note = result.note {
                         Text(note)
-                            .font(DroppyUI.font(10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(DroppyUI.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
                         Text(L10n.s("Keep originals — every result gets a new name. Your input files are never changed."))
-                            .font(DroppyUI.font(10))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(DroppyUI.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -403,7 +403,7 @@ struct TransformSheet: View {
 
             if result.outputs.isEmpty {
                 Text(L10n.s("No current result"))
-                    .font(DroppyUI.font(10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .padding(.top, 12)
             } else {
@@ -418,14 +418,14 @@ struct TransformSheet: View {
                                         .font(.system(size: 11))
                                         .foregroundStyle(DroppyUI.mint)
                                     Text(output.lastPathComponent)
-                                        .font(DroppyUI.font(11))
+                                        .font(DroppyUI.bodyFont())
                                         .foregroundStyle(DroppyUI.text)
                                         .lineLimit(1)
                                         .truncationMode(.middle)
                                         .help(output.path)
                                     Spacer(minLength: 6)
                                     Text(L10n.s("Reveal in Finder"))
-                                        .font(DroppyUI.font(9.5))
+                                        .font(DroppyUI.captionFont())
                                         .foregroundStyle(DroppyUI.textTertiary)
                                     Image(systemName: "arrow.right")
                                         .font(.system(size: 9, weight: .semibold))

@@ -196,13 +196,13 @@ struct SettingsUsagePane: View {
     private func quotaStatusHeadline(now: Date) -> some View {
         if cliProxy.isLoading {
             Text(quotaLoadingText)
-                .font(.system(size: 12, weight: .medium))
+                .font(DroppyUI.emphasisFont(.medium))
                 .foregroundStyle(SettingsMetrics.secondary)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
         } else if cliProxy.isQuotaRefreshCoolingDown {
             Text(cooldownText(now: now))
-                .font(.system(size: 12, weight: .medium))
+                .font(DroppyUI.emphasisFont(.medium))
                 .foregroundStyle(Color(hex: "#FBBF24"))
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -210,11 +210,11 @@ struct SettingsUsagePane: View {
             quotaSnapshotStatus(snap, now: now)
         } else if cliProxy.errorMessage != nil {
             Text(L10n.s("Failed"))
-                .font(.system(size: 12, weight: .medium))
+                .font(DroppyUI.emphasisFont(.medium))
                 .foregroundStyle(Color(hex: "#FF6B6B"))
         } else {
             Text(L10n.s("Quotas haven’t been fetched yet. Use Refresh quotas when you want them."))
-                .font(.system(size: 12))
+                .font(DroppyUI.emphasisFont())
                 .foregroundStyle(SettingsMetrics.tertiary)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -225,7 +225,7 @@ struct SettingsUsagePane: View {
     private func quotaStatusDetail() -> some View {
         if !cliProxy.isLoading, let error = cliProxy.errorMessage {
             Text(error)
-                .font(.system(size: 11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(Color(hex: "#FF8A8A"))
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
@@ -238,7 +238,7 @@ struct SettingsUsagePane: View {
         return Text(stale
                     ? L10n.f("Stale · fetched %@ ago · quotas update only when you ask", age)
                     : L10n.f("Fetched %@ ago · quotas update only when you ask", age))
-            .font(.system(size: 12, weight: stale ? .medium : .regular))
+            .font(DroppyUI.emphasisFont(stale ? .medium : .regular))
             .foregroundStyle(stale ? Color(hex: "#FBBF24") : SettingsMetrics.secondary)
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
@@ -316,7 +316,7 @@ struct SettingsUsagePane: View {
                         if canRefreshQuotas {
                             Button(L10n.s("Refresh quotas")) { refreshQuotas() }
                                 .buttonStyle(.plain)
-                                .font(.system(size: 11, weight: .medium))
+                                .font(DroppyUI.bodyFont(.medium))
                                 .foregroundStyle(Color(hex: "#5B8DF6"))
                                 .padding(.horizontal, 14)
                                 .padding(.bottom, 12)
@@ -343,7 +343,7 @@ struct SettingsUsagePane: View {
         }
         return HStack(spacing: 10) {
             Text(label)
-                .font(.system(size: 11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(SettingsMetrics.tertiary)
                 .lineLimit(1)
             Spacer()
@@ -352,7 +352,7 @@ struct SettingsUsagePane: View {
                 cliProxy.disconnect()
             }
             .buttonStyle(.plain)
-            .font(.system(size: 11, weight: .medium))
+            .font(DroppyUI.bodyFont(.medium))
             .foregroundStyle(SettingsMetrics.secondary)
             .fixedSize()
         }
@@ -465,11 +465,11 @@ struct SettingsUsagePane: View {
         HStack(spacing: 8) {
             AgentToolTile(tool: group.provider, size: 18)
             Text(group.provider)
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(DroppyUI.emphasisFont(.semibold))
                 .lineLimit(1)
             if group.accounts.count > 1 {
                 Text(L10n.f("%lld accounts", group.accounts.count))
-                    .font(.system(size: 10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(SettingsMetrics.tertiary)
                     .monospacedDigit()
             }
@@ -488,7 +488,7 @@ struct SettingsUsagePane: View {
         let pct = Int((clamped * 100).rounded())
         let tint = quotaBarColor(remainingFraction: clamped)
         return Text(L10n.f("%lld%% left", pct))
-            .font(.system(size: 10.5, weight: .bold))
+            .font(DroppyUI.bodyFont(.bold))
             .monospacedDigit()
             .foregroundStyle(tint)
             .padding(.horizontal, 7)
@@ -546,14 +546,14 @@ struct SettingsUsagePane: View {
 
             HStack(spacing: 6) {
                 Text(account.displayNameForDisplay)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(Color.white)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(account.displayNameForDisplay)
                 if let plan = account.plan, !plan.isEmpty {
                     Text(plan.uppercased())
-                        .font(.system(size: 9, weight: .bold))
+                        .font(DroppyUI.captionFont(.bold))
                         .tracking(0.4)
                         .foregroundStyle(providerAccent(account.provider))
                         .lineLimit(1)
@@ -581,7 +581,7 @@ struct SettingsUsagePane: View {
         HStack(spacing: 5) {
             ProgressView().controlSize(.mini)
             Text(L10n.s("Syncing"))
-                .font(.system(size: 11, weight: .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .foregroundStyle(Color(hex: "#64D2FF"))
         }
         .fixedSize()
@@ -589,7 +589,7 @@ struct SettingsUsagePane: View {
 
     private func statusBadge(_ label: String, tint: Color) -> some View {
         Text(label)
-            .font(.system(size: 10.5, weight: .semibold))
+            .font(DroppyUI.bodyFont(.semibold))
             .foregroundStyle(tint)
             .padding(.horizontal, 7)
             .padding(.vertical, 2.5)
@@ -603,7 +603,7 @@ struct SettingsUsagePane: View {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.mini)
                 Text(L10n.s("Loading quota…"))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(SettingsMetrics.tertiary)
             }
         } else if let error = account.quotaError {
@@ -611,10 +611,10 @@ struct SettingsUsagePane: View {
         } else if !hasStatusDetail {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.s("No quota windows reported for this account."))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(SettingsMetrics.tertiary)
                 Text(L10n.s("CLIProxyAPI may not expose limits for this provider."))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(SettingsMetrics.tertiary.opacity(0.8))
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -660,7 +660,7 @@ struct SettingsUsagePane: View {
                 .foregroundStyle(tint)
                 .accessibilityHidden(true)
             Text(text)
-                .font(.system(size: 11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(tint.opacity(0.92))
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
@@ -675,13 +675,13 @@ struct SettingsUsagePane: View {
         return VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(win.label)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(DroppyUI.bodyFont(.medium))
                     .foregroundStyle(SettingsMetrics.secondary)
                     .lineLimit(1)
                     .help(win.label)
                 Spacer(minLength: 4)
                 Text(L10n.f("%lld%% left", win.remainingPercent))
-                    .font(.system(size: 20, weight: .semibold, design: .rounded))
+                    .font(DroppyUI.font(20, .semibold, rounded: true))
                     .monospacedDigit()
                     .foregroundStyle(fraction <= 0.25 ? tint : Color.white)
                     .fixedSize()
@@ -689,7 +689,7 @@ struct SettingsUsagePane: View {
             CleanProgressBar(fraction: fraction, tint: tint, height: 6, trackOpacity: 0.12)
             if let countdown = win.resetCountdown(now: now) {
                 Text(L10n.f("Resets in %@", countdown))
-                    .font(.system(size: 10.5))
+                    .font(DroppyUI.bodyFont())
                     .monospacedDigit()
                     .foregroundStyle(SettingsMetrics.tertiary)
             }
@@ -712,20 +712,20 @@ struct SettingsUsagePane: View {
         let tint = quotaBarColor(remainingFraction: fraction)
         return HStack(spacing: 8) {
             Text(win.label)
-                .font(.system(size: 11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(SettingsMetrics.secondary)
                 .lineLimit(1)
                 .frame(width: 92, alignment: .leading)
                 .help(win.label)
             CleanProgressBar(fraction: fraction, tint: tint, height: 4, trackOpacity: 0.10)
             Text(L10n.f("%lld%% left", win.remainingPercent))
-                .font(.system(size: 10.5, weight: .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .monospacedDigit()
                 .foregroundStyle(SettingsMetrics.secondary)
                 .fixedSize()
             if let countdown = win.resetCountdown(now: now) {
                 Text(L10n.f("Resets in %@", countdown))
-                    .font(.system(size: 10))
+                    .font(DroppyUI.bodyFont())
                     .monospacedDigit()
                     .foregroundStyle(SettingsMetrics.tertiary)
                     .lineLimit(1)
@@ -758,10 +758,10 @@ struct SettingsUsagePane: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(L10n.s("Local activity"))
-                    .font(.system(size: 13, weight: .bold))
+                    .font(DroppyUI.emphasisFont(.bold))
                     .accessibilityAddTraits(.isHeader)
                 Text(L10n.s("Tokens, sessions and minutes from logs on this Mac. The time range applies here only."))
-                    .font(.system(size: 13))
+                    .font(DroppyUI.emphasisFont())
                     .foregroundStyle(SettingsMetrics.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -849,19 +849,19 @@ struct SettingsUsagePane: View {
 
             if previewReport != nil {
                 Text(L10n.s("Preview report · sample data"))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(SettingsMetrics.tertiary)
             } else if isLoading {
                 ProgressView()
                     .controlSize(.mini)
                 Text(L10n.s("Updating local report…"))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(SettingsMetrics.secondary)
             } else {
                 TimelineView(.periodic(from: .now, by: 60)) { context in
                     Text(L10n.f("Report updated %@ ago · local only",
                                 Self.compactAge(since: report.generatedAt, now: context.date)))
-                        .font(.system(size: 11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(SettingsMetrics.tertiary)
                 }
             }
@@ -981,11 +981,11 @@ struct SettingsUsagePane: View {
             if report.hiddenFolderCount > 0 {
                 HStack(spacing: 6) {
                     Text(L10n.f("%lld hidden folder(s) excluded from totals.", report.hiddenFolderCount))
-                        .font(.system(size: 11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(SettingsMetrics.tertiary)
                     Button(L10n.s("Manage")) { model.go(.liveActivities) }
                         .buttonStyle(.plain)
-                        .font(.system(size: 11, weight: .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(Color(hex: "#5B8DF6"))
                         .accessibilityHint(L10n.s("Opens the Hidden folders setting."))
                 }
@@ -1009,7 +1009,7 @@ struct SettingsUsagePane: View {
                 ) {
                     Button(L10n.s("Open")) { model.go(.clipboard) }
                         .buttonStyle(.plain)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(DroppyUI.emphasisFont(.medium))
                         .foregroundStyle(Color(hex: "#5B8DF6"))
                 }
 
@@ -1021,7 +1021,7 @@ struct SettingsUsagePane: View {
                 ) {
                     Button(L10n.s("Show")) { model.openIsland(.notes) }
                         .buttonStyle(.plain)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(DroppyUI.emphasisFont(.medium))
                         .foregroundStyle(Color(hex: "#5B8DF6"))
                 }
 
@@ -1033,7 +1033,7 @@ struct SettingsUsagePane: View {
                 ) {
                     Button(L10n.s("Open")) { model.go(.converter) }
                         .buttonStyle(.plain)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(DroppyUI.emphasisFont(.medium))
                         .foregroundStyle(Color(hex: "#5B8DF6"))
                 }
             }
@@ -1042,7 +1042,7 @@ struct SettingsUsagePane: View {
 
     private var footnote: some View {
         Text(L10n.s("Read locally from CLIProxyAPI, Claude Code, Codex, T3 Code logs, and Droppy storage on this Mac."))
-            .font(.system(size: 11))
+            .font(DroppyUI.bodyFont())
             .foregroundStyle(SettingsMetrics.tertiary)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 10)
@@ -1055,7 +1055,7 @@ struct SettingsUsagePane: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Text(title)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(DroppyUI.bodyFont(.medium))
                     .foregroundStyle(SettingsMetrics.secondary)
                     .lineLimit(1)
                 Spacer(minLength: 4)
@@ -1067,14 +1067,14 @@ struct SettingsUsagePane: View {
                     .accessibilityHidden(true)
             }
             Text(value)
-                .font(.system(size: 22, weight: .semibold, design: .rounded))
+                .font(DroppyUI.font(22, .semibold, rounded: true))
                 .monospacedDigit()
                 .foregroundStyle(Color.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .allowsTightening(true)
             Text(detail)
-                .font(.system(size: 11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(SettingsMetrics.tertiary)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1121,13 +1121,13 @@ struct SettingsUsagePane: View {
         ) {
             VStack(alignment: .trailing, spacing: 3) {
                 Text(tokenText)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(bucket.tokens.isEmpty ? SettingsMetrics.tertiary : Color.white)
                     .fixedSize(horizontal: true, vertical: false)
                 if showBreakdown, !bucket.tokens.isEmpty {
                     Text(breakdown)
-                        .font(.system(size: 10))
+                        .font(DroppyUI.bodyFont())
                         .monospacedDigit()
                         .foregroundStyle(SettingsMetrics.tertiary)
                         .lineLimit(1)
@@ -1142,11 +1142,11 @@ struct SettingsUsagePane: View {
     private func emptyRow(_ message: String, detail: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(message)
-                .font(.system(size: 12))
+                .font(DroppyUI.emphasisFont())
                 .foregroundStyle(SettingsMetrics.secondary)
             if let detail {
                 Text(detail)
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(SettingsMetrics.tertiary)
             }
         }
@@ -1163,7 +1163,7 @@ struct SettingsUsagePane: View {
                 .foregroundStyle(tint)
                 .accessibilityHidden(true)
             Text(text)
-                .font(.system(size: 11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(SettingsMetrics.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
@@ -1183,7 +1183,7 @@ struct SettingsUsagePane: View {
         } label: {
             HStack {
                 Text(showingAll ? L10n.s("Show fewer") : L10n.f("Show all (%lld)", total))
-                    .font(.system(size: 12, weight: .medium))
+                    .font(DroppyUI.emphasisFont(.medium))
                     .foregroundStyle(Color(hex: "#5B8DF6"))
                 Spacer()
                 Image(systemName: showingAll ? "chevron.up" : "chevron.down")

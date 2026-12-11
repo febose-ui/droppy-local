@@ -87,11 +87,11 @@ struct ObsidianDropletView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(note.name)
-                        .font(DroppyUI.font(11.5, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                     Text(note.relativePath)
-                        .font(DroppyUI.font(10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textTertiary)
                         .lineLimit(1)
                 }

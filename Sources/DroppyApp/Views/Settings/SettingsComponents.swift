@@ -51,7 +51,7 @@ struct SPinnedPage<Banner: View, Content: View>: View {
                     VStack(spacing: 9) {
                         banner()
                         Text(caption)
-                            .font(.system(size: 12, weight: .medium))
+                            .font(DroppyUI.emphasisFont(.medium))
                             .foregroundStyle(SettingsMetrics.secondary)
                     }
                     .padding(.bottom, 8)
@@ -74,7 +74,7 @@ struct SHero: View {
         VStack(spacing: 0) {
             SettingsTile(route: route, size: 64)
             Text(route.localizedTitle)
-                .font(.system(size: 24, weight: .bold))
+                .font(DroppyUI.font(24, .bold))
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -85,7 +85,7 @@ struct SHero: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let help { SInfo(help: help) }
             }
-            .font(.system(size: 13))
+            .font(DroppyUI.emphasisFont())
             .foregroundStyle(SettingsMetrics.secondary)
             .padding(.top, 5)
         }
@@ -108,12 +108,12 @@ struct SSection<Content: View>: View {
             if let title {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                        .font(.system(size: 13, weight: .bold))
+                        .font(DroppyUI.emphasisFont(.bold))
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     if let subtitle {
                         Text(subtitle)
-                            .font(.system(size: 13))
+                            .font(DroppyUI.emphasisFont())
                             .foregroundStyle(SettingsMetrics.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -156,9 +156,9 @@ struct SComingLaterNotice: View {
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 3) {
                 Text(L10n.s(notice.title))
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                 Text(L10n.s(notice.detail))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(SettingsMetrics.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -300,7 +300,7 @@ struct SCheck: View {
     var body: some View {
         Toggle(title, isOn: $isOn)
             .toggleStyle(.checkbox)
-            .font(.system(size: 13))
+            .font(DroppyUI.emphasisFont())
     }
 }
 
@@ -368,7 +368,7 @@ struct SFlatButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13, weight: prominent ? .semibold : .regular))
+            .font(DroppyUI.emphasisFont(prominent ? .semibold : .regular))
             .foregroundStyle(.white)
             .padding(.horizontal, prominent ? 14 : 12)
             .frame(height: prominent ? 26 : 25)
@@ -622,14 +622,14 @@ struct SSliderRow: View {
 
                 if chip {
                     Text(value(current))
-                        .font(.system(size: 13))
+                        .font(DroppyUI.emphasisFont())
                         .fixedSize()
                         .padding(.horizontal, 10)
                         .frame(height: 26)
                         .background(SettingsMetrics.chip, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 } else {
                     Text(value(current))
-                        .font(.system(size: 13))
+                        .font(DroppyUI.emphasisFont())
                         .fixedSize()
                         .foregroundStyle(SettingsMetrics.secondary)
                 }
@@ -699,12 +699,12 @@ struct SLinkRow: View {
                     if let iconRoute { SettingsTile(route: iconRoute, size: 28) }
                     VStack(alignment: .leading, spacing: 1) {
                         Text(title)
-                            .font(.system(size: 13, weight: iconRoute == nil ? .regular : .medium))
+                            .font(DroppyUI.emphasisFont(iconRoute == nil ? .regular : .medium))
                             .lineLimit(1)
                             .truncationMode(.tail)
                             .help(title)
                         Text(subtitle)
-                            .font(.system(size: 11))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(SettingsMetrics.secondary)
                             .lineLimit(1)
                             .truncationMode(.tail)
@@ -754,7 +754,7 @@ struct SThumbRow: View {
             HStack(alignment: .top) {
                 HStack(spacing: 7) {
                     Text(title)
-                        .font(.system(size: 13))
+                        .font(DroppyUI.emphasisFont())
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .help(title)
@@ -776,7 +776,7 @@ struct SThumbRow: View {
                                             .strokeBorder(selection == choice.id ? Color(hex: "#0A84FF") : .clear, lineWidth: 2.5)
                                     }
                                 Text(L10n.s(choice.id))
-                                    .font(.system(size: 11, weight: selection == choice.id ? .semibold : .regular))
+                                    .font(DroppyUI.bodyFont(selection == choice.id ? .semibold : .regular))
                                     .foregroundStyle(selection == choice.id ? .white : SettingsMetrics.secondary)
                                     .lineLimit(1)
                                     .truncationMode(.tail)
@@ -806,7 +806,7 @@ struct SBlockRow<Content: View>: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 7) {
                     Text(title)
-                        .font(.system(size: 13))
+                        .font(DroppyUI.emphasisFont())
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .help(title)
@@ -827,7 +827,7 @@ struct SToast: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 12, weight: .medium))
+            .font(DroppyUI.emphasisFont(.medium))
             .lineLimit(1)
             .truncationMode(.tail)
             .help(text)

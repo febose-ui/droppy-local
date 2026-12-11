@@ -67,7 +67,7 @@ struct NoteEditorCard: View {
                 .accessibilityLabel(IslandAccessibility.doneToggle(isDone: note.isCompleted, subject: title))
                 TextField(L10n.s("Title"), text: $title, prompt: Text(L10n.s("Title")).foregroundStyle(.white.opacity(0.3)))
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(DroppyUI.titleFont(.semibold))
                     .foregroundStyle(.white)
                     .focused(focus, equals: .title(note.id))
                     .onSubmit { focus.wrappedValue = .body(note.id) }
@@ -103,7 +103,7 @@ struct NoteEditorCard: View {
                     .allowsHitTesting(false)
                 if body_.isEmpty {
                     Text(L10n.s("Notes\u{2026}  (\u{201C}- [ ] item\u{201D} makes a checklist line)"))
-                        .font(.system(size: 12))
+                        .font(DroppyUI.emphasisFont())
                         .foregroundStyle(.white.opacity(0.28))
                         .lineLimit(2)
                         .padding(.leading, 6)
@@ -112,7 +112,7 @@ struct NoteEditorCard: View {
                         .accessibilityHidden(true)
                 }
                 TextEditor(text: $body_)
-                    .font(.system(size: 12))
+                    .font(DroppyUI.emphasisFont())
                     .foregroundStyle(.white.opacity(0.88))
                     .scrollContentBackground(.hidden)
                     .scrollIndicators(.never)
@@ -150,7 +150,7 @@ struct NoteEditorCard: View {
             HStack(spacing: 10) {
                 Button(action: addItem) {
                     Label(L10n.s("Add item"), systemImage: "plus")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(.white.opacity(0.55))
                         .frame(height: 20)
                         .contentShape(Rectangle())
@@ -159,12 +159,12 @@ struct NoteEditorCard: View {
                 if !note.isCompleted, let label = NoteDue.label(note) { DueChip(label: label, urgency: NoteDue.urgency(note)) }
                 if !note.checklist.isEmpty {
                     Text(L10n.f("%lld/%lld done", note.checklistDone, note.checklist.count))
-                        .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+                        .font(DroppyUI.bodyFont(.medium).monospacedDigit())
                         .foregroundStyle(.white.opacity(0.4))
                 }
                 Spacer(minLength: 6)
                 Text(L10n.s("Saved \u{00B7} Esc to close"))
-                    .font(.system(size: 10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(.white.opacity(0.3))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
@@ -220,7 +220,7 @@ struct NoteEditorCard: View {
                 set: { text in update { note in if let i = note.checklist.firstIndex(where: { $0.id == item.id }) { note.checklist[i].text = text } } }
             ), prompt: Text(L10n.s("Item")).foregroundStyle(.white.opacity(0.25)))
             .textFieldStyle(.plain)
-            .font(.system(size: 12))
+            .font(DroppyUI.emphasisFont())
             .strikethrough(item.done, color: .white.opacity(0.3))
             .foregroundStyle(.white.opacity(item.done ? 0.4 : 0.85))
             .focused(focus, equals: .item(item.id))
@@ -259,13 +259,13 @@ struct NoteEditorCard: View {
             Spacer(minLength: 0)
             Button(L10n.s("Keep"), action: keepNote)
                 .buttonStyle(DroppyPressStyle())
-                .font(.system(size: 12, weight: .medium))
+                .font(DroppyUI.emphasisFont(.medium))
                 .foregroundStyle(.white.opacity(0.7))
                 .frame(height: 26)
                 .contentShape(Rectangle())
             Button(action: confirmDelete) {
                 Text(L10n.s("Delete"))
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
                     .frame(height: 26)

@@ -98,12 +98,12 @@ struct SettingsRootView: View {
                         }
                     VStack(alignment: .leading, spacing: 0) {
                         Text(account.profile?.name ?? L10n.s("Droppy Local"))
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                             .lineLimit(1)
                             .truncationMode(.tail)
                             .help(account.profile?.name ?? L10n.s("Droppy Local"))
                         Text(account.profile == nil ? L10n.s("Create local account") : L10n.s("Local account"))
-                            .font(.system(size: 11))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(SettingsMetrics.secondary)
                             .lineLimit(1)
                     }
@@ -117,7 +117,7 @@ struct SettingsRootView: View {
             if showsNoSearchMatches {
                 Text(L10n.f("No matches for “%@”",
                             model.search.trimmingCharacters(in: .whitespacesAndNewlines)))
-                    .font(.system(size: 12))
+                    .font(DroppyUI.emphasisFont())
                     .foregroundStyle(SettingsMetrics.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 2)
@@ -160,7 +160,7 @@ struct SettingsRootView: View {
     private func row(_ route: SettingsRoute) -> some View {
         Label {
             Text(route.localizedTitle)
-                .font(.system(size: 13, weight: .medium))
+                .font(DroppyUI.emphasisFont(.medium))
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .help(route.localizedTitle)
@@ -224,7 +224,7 @@ struct SettingsRootView: View {
                 .accessibilityHidden(true)
             TextField(L10n.s("Search droplets"), text: $model.storeQuery)
                 .textFieldStyle(.plain)
-                .font(.system(size: 13))
+                .font(DroppyUI.emphasisFont())
                 .accessibilityLabel(L10n.s("Search droplets"))
         }
         .padding(.horizontal, 8)

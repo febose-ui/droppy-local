@@ -299,7 +299,7 @@ struct IslandClipboardView: View {
                 .foregroundStyle(Color.secondary)
             TextField(L10n.s("Search clips"), text: $clipboard.searchQuery)
                 .textFieldStyle(.plain)
-                .font(DroppyUI.font(9.5))
+                .font(DroppyUI.captionFont())
                 .foregroundStyle(Color.primary)
                 .focused($searchFocused)
                 // Escape clears the search before it leaves the field; a
@@ -337,9 +337,9 @@ struct IslandClipboardView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Text(type.rawValue.capitalized)
-                            .font(DroppyUI.font(8.5, isSelected ? .bold : .medium))
+                            .font(DroppyUI.captionFont(isSelected ? .bold : .medium))
                         Text("\(clipboard.count(for: type))")
-                            .font(DroppyUI.font(7.5, .bold))
+                            .font(DroppyUI.captionFont(.bold))
                             .foregroundStyle(isSelected ? Self.inverseInk.opacity(0.7) : Color.secondary)
                     }
                     .foregroundStyle(isSelected ? Self.inverseInk : Color.primary)
@@ -378,7 +378,7 @@ struct IslandClipboardView: View {
                     Image(systemName: "arrow.down.doc.fill")
                         .font(.system(size: 18, weight: .semibold))
                     Text(L10n.s("Drop to add to Clips"))
-                        .font(DroppyUI.font(10, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                 }
                 .foregroundStyle(Self.tint)
             }
@@ -453,10 +453,10 @@ struct IslandClipboardView: View {
                             .accessibilityHidden(true)
                     }
                     Text(showTags ? (item.tag ?? kind.label) : kind.label)
-                        .font(.system(size: 8.5, weight: .semibold))
+                        .font(DroppyUI.captionFont(.semibold))
                         .foregroundStyle(ink.opacity(onArt ? 1 : 0.85))
                     Text(L10n.f("\u{00B7} %@", ClipKind.ago(item.date)))
-                        .font(.system(size: 8.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(ink.opacity(onArt ? 0.58 : 0.45))
                 }
                 .lineLimit(1)
@@ -508,13 +508,13 @@ struct IslandClipboardView: View {
         if missing {
             VStack(alignment: .leading, spacing: 3) {
                 Text(ClipIntakePresentation.title(for: item))
-                    .font(DroppyUI.font(9.5, .semibold))
+                    .font(DroppyUI.captionFont(.semibold))
                     .foregroundStyle(Color.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if let context = ClipIntakePresentation.context(for: item, availability: .missing) {
                     Text(context)
-                        .font(DroppyUI.font(7.8))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(DroppyUI.amber)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -558,13 +558,13 @@ struct IslandClipboardView: View {
                     .padding(.top, 6)
             case .color(let hex):
                 Text(hex)
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .font(DroppyUI.font(DroppyUI.TextSize.emphasis, .bold, rounded: true))
                     .foregroundStyle(kind.swatchInk)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.top, 6)
             case .text, .code:
                 Text(item.previewText)
-                    .font(kind == .code ? Font.system(size: 9, design: .monospaced) : DroppyUI.font(9.5, .medium))
+                    .font(kind == .code ? DroppyUI.mono(9) : DroppyUI.captionFont(.medium))
                     .foregroundStyle(Color.primary)
                     .lineLimit(3)
                     .truncationMode(.tail)
@@ -643,7 +643,7 @@ struct IslandClipboardView: View {
                     .frame(maxWidth: .infinity, alignment: kind == .link ? .leading : .center)
             }
         }
-        .font(.system(size: 8.5, weight: .medium))
+        .font(DroppyUI.captionFont(.medium))
         .lineLimit(1)
         .padding(.horizontal, 8)
         .padding(.bottom, 6)
@@ -651,7 +651,7 @@ struct IslandClipboardView: View {
 
     private func footerPill(_ text: String, strong: Bool) -> some View {
         Text(text)
-            .font(.system(size: 8.5, weight: .semibold))
+            .font(DroppyUI.captionFont(.semibold))
             .foregroundStyle(strong ? .white : Color.primary)
             .padding(.horizontal, 6)
             .frame(height: 15)
@@ -736,7 +736,7 @@ struct IslandClipboardView: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
                     Text(title)
-                        .font(item.type == .code ? Font.system(size: 9, design: .monospaced) : DroppyUI.font(9.5, .semibold))
+                        .font(item.type == .code ? DroppyUI.mono(9) : DroppyUI.captionFont(.semibold))
                         .foregroundStyle(missing ? Color.secondary : Color.primary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -747,7 +747,7 @@ struct IslandClipboardView: View {
                 }
                 if let context {
                     Text(context)
-                        .font(DroppyUI.font(7.8))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(missing ? DroppyUI.amber : Color.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -761,7 +761,7 @@ struct IslandClipboardView: View {
                 if clipboard.canLocateOriginal(item) {
                     Button { performLocateOriginal(item) } label: {
                         Label(L10n.s("Locate…"), systemImage: "magnifyingglass")
-                            .font(.system(size: 8, weight: .semibold))
+                            .font(DroppyUI.captionFont(.semibold))
                             .foregroundStyle(DroppyUI.amber)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -782,7 +782,7 @@ struct IslandClipboardView: View {
             }
 
             Text(copied ? L10n.s("Copied") : item.timeFormatted)
-                .font(DroppyUI.font(7.5, copied ? .bold : .medium))
+                .font(DroppyUI.captionFont(copied ? .bold : .medium))
                 .foregroundStyle(copied ? Self.tint : Color.secondary)
                 .monospacedDigit()
 

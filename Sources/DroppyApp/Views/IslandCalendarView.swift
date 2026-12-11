@@ -116,7 +116,7 @@ struct IslandDayList: View {
                         .foregroundStyle(DroppyUI.amber)
                         .accessibilityHidden(true)
                     Text(L10n.f("No school on %@", day.formatted(.dateTime.weekday(.wide))))
-                        .font(DroppyUI.font(11.5, .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(.white.opacity(0.86))
                 }
                 .padding(.horizontal, 2)
@@ -132,7 +132,7 @@ struct IslandDayList: View {
                     .foregroundStyle(DroppyUI.textTertiary)
                     .accessibilityHidden(true)
                 Text(L10n.f("No schedule for %@", day.formatted(.dateTime.weekday(.wide))))
-                    .font(DroppyUI.font(12, .medium))
+                    .font(DroppyUI.emphasisFont(.medium))
                     .foregroundStyle(DroppyUI.textSecondary)
                 Spacer(minLength: 0)
             }
@@ -166,7 +166,7 @@ struct IslandDayList: View {
                 .foregroundStyle(DroppyUI.textTertiary)
                 .accessibilityHidden(true)
             Text(L10n.s("Loading your timetable…"))
-                .font(DroppyUI.font(11.5, .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .foregroundStyle(DroppyUI.textSecondary)
             Spacer(minLength: 0)
         }
@@ -182,10 +182,10 @@ struct IslandDayList: View {
                 .foregroundStyle(DroppyUI.textTertiary)
                 .accessibilityHidden(true)
             Text(L10n.s("No timetable yet"))
-                .font(DroppyUI.font(12, .semibold))
+                .font(DroppyUI.emphasisFont(.semibold))
                 .foregroundStyle(.white.opacity(0.86))
             Text(L10n.s("Set up your timetable, or allow calendar access in Settings › Permissions."))
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textSecondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 260)
@@ -211,7 +211,7 @@ struct IslandDayList: View {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 6) {
                     Text(name)
-                        .font(DroppyUI.font(11, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(Color(hex: "#78A6FF"))
                     Text(L10n.f("from %@", islandShortTime(first.start)))
                         .font(DroppyUI.number(10.5, .regular))
@@ -235,7 +235,7 @@ struct IslandDayList: View {
                                 .fill(Color(hex: lesson.colorHex ?? "#6E7BF2"))
                                 .frame(width: 2.5, height: 14)
                             Text(lesson.title)
-                                .font(DroppyUI.font(11.5, .medium))
+                                .font(DroppyUI.bodyFont(.medium))
                                 .foregroundStyle(.white.opacity(0.92))
                                 .lineLimit(1)
                                 .layoutPriority(1)
@@ -243,7 +243,7 @@ struct IslandDayList: View {
                             Spacer(minLength: 4)
                             if let room = Self.roomBadge(from: lesson.location) {
                                 Text(room)
-                                    .font(DroppyUI.font(10))
+                                    .font(DroppyUI.bodyFont())
                                     .foregroundStyle(DroppyUI.textTertiary)
                                     .lineLimit(1)
                                     .truncationMode(.tail)
@@ -256,7 +256,7 @@ struct IslandDayList: View {
 
                 if lessons.count > shown.count {
                     Text(L10n.f("+%lld more", lessons.count - shown.count))
-                        .font(DroppyUI.font(10, .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(DroppyUI.textTertiary)
                         .padding(.leading, Self.previewTextInset)
                 }
@@ -266,7 +266,7 @@ struct IslandDayList: View {
                         Text(due.count == 1
                              ? L10n.f("Due %@: %@", name, due[0].homeworkDisplayTitle)
                              : L10n.f("%lld homework due %@", due.count, name))
-                            .font(DroppyUI.font(10.5, .medium))
+                            .font(DroppyUI.bodyFont(.medium))
                             .lineLimit(1)
                             .help(due.count == 1 ? due[0].homeworkDisplayTitle : L10n.f("%lld homework due %@", due.count, name))
                     }
@@ -369,7 +369,7 @@ struct IslandDayList: View {
                         .accessibilityValue(L10n.s("To do"))
                         .help(L10n.s("Mark as done"))
                         Text(note.text)
-                            .font(DroppyUI.font(11, .medium))
+                            .font(DroppyUI.bodyFont(.medium))
                             .foregroundStyle(.white.opacity(0.9))
                             .lineLimit(1)
                             .help(note.text)
@@ -392,7 +392,7 @@ struct IslandDayList: View {
                             .foregroundStyle(DroppyUI.amber)
                             .accessibilityHidden(true)
                         Text(lead.text)
-                            .font(DroppyUI.font(11, .medium))
+                            .font(DroppyUI.bodyFont(.medium))
                             .foregroundStyle(.white.opacity(0.88))
                             .lineLimit(1)
                         if notes.count > 1 {
@@ -404,7 +404,7 @@ struct IslandDayList: View {
                         Spacer(minLength: 4)
                         if let label = NoteDue.label(lead, now: now) {
                             Text(label)
-                                .font(DroppyUI.font(10, .medium))
+                                .font(DroppyUI.bodyFont(.medium))
                                 .foregroundStyle(NoteDue.urgency(lead, now: now) == .overdue ? DroppyUI.test : DroppyUI.amber)
                                 .lineLimit(1)
                                 .fixedSize()
@@ -433,7 +433,7 @@ struct IslandDayList: View {
                 .font(.system(size: 9, weight: .medium))
                 .accessibilityHidden(true)
             Text(L10n.s("Notes due"))
-                .font(DroppyUI.font(10, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
             Text("\(notes.count)")
                 .font(DroppyUI.number(10, .medium))
                 .foregroundStyle(DroppyUI.amber.opacity(0.75))
@@ -478,14 +478,14 @@ struct IslandDayList: View {
                     .frame(width: 3, height: 14)
 
                 Text(current.title)
-                    .font(DroppyUI.font(12.5, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .layoutPriority(1)
 
                 if let room {
                     Text(room)
-                        .font(DroppyUI.font(10.5))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textTertiary)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -522,11 +522,11 @@ struct IslandDayList: View {
                     // Without a fixed size this label was compressed to a
                     // sliver by a long lesson name, which read as a stray bar.
                     Text(L10n.s("Next"))
-                        .font(DroppyUI.font(10, .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(DroppyUI.textTertiary)
                         .fixedSize()
                     Text(next.title)
-                        .font(DroppyUI.font(10.5, .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(.white.opacity(0.78))
                         .lineLimit(1)
                         .layoutPriority(1)
@@ -558,10 +558,10 @@ struct IslandDayList: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(L10n.s("Next"))
-                    .font(DroppyUI.font(9.5, .medium))
+                    .font(DroppyUI.captionFont(.medium))
                     .foregroundStyle(DroppyUI.textTertiary)
                 Text(next.title)
-                    .font(DroppyUI.font(12, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .layoutPriority(1)
@@ -593,10 +593,10 @@ struct IslandDayList: View {
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(L10n.s("Done for today"))
-                        .font(DroppyUI.font(10, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(DroppyUI.mint)
                     Text("\(first.title) · \(L10n.f("%@ \u{00B7} %@", name, islandShortTime(first.start)))")
-                        .font(DroppyUI.font(11.5, .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(.white.opacity(0.9))
                         .lineLimit(1)
                 }
@@ -649,7 +649,7 @@ struct IslandDayList: View {
                 Text("\(count)")
                     .foregroundStyle(isOn ? .white.opacity(0.72) : DroppyUI.textTertiary)
             }
-            .font(DroppyUI.font(10.5, isOn ? .semibold : .medium))
+            .font(DroppyUI.bodyFont(isOn ? .semibold : .medium))
             .monospacedDigit()
             .lineLimit(1)
             .fixedSize()
@@ -695,7 +695,7 @@ struct IslandDayList: View {
                             VStack(alignment: .leading, spacing: Self.rowSpacing) {
                                 if showsHeaders {
                                     Text(L10n.s(group.category.title))
-                                        .font(DroppyUI.font(10.5, .semibold))
+                                        .font(DroppyUI.bodyFont(.semibold))
                                         .foregroundStyle(tint(group.category))
                                         .frame(height: Self.headerHeight)
                                         .padding(.leading, 2)
@@ -777,7 +777,7 @@ struct IslandDayList: View {
                 .frame(width: Self.timeColumnWidth, alignment: .leading)
 
             Text(event.title)
-                .font(DroppyUI.font(11, .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .foregroundStyle(isNow ? .white : DroppyUI.textTertiary)
                 .lineLimit(1)
                 .help(event.title)
@@ -813,12 +813,12 @@ struct IslandDayList: View {
             VStack(alignment: .leading, spacing: 1) {
                 if event.isAllDay {
                     Text(L10n.s("All day"))
-                        .font(DroppyUI.font(9.5, .medium))
+                        .font(DroppyUI.captionFont(.medium))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                 } else if isDeadline {
                     Text(isLate ? L10n.s("Late") : L10n.s("Due"))
-                        .font(DroppyUI.font(9, .semibold))
+                        .font(DroppyUI.captionFont(.semibold))
                         .foregroundStyle(isLate ? DroppyUI.test : DroppyUI.amber)
                         .lineLimit(1)
                     Text(islandShortTime(event.start))
@@ -870,7 +870,7 @@ struct IslandDayList: View {
             // Title & calm secondary detail
             VStack(alignment: .leading, spacing: 1.5) {
                 Text(title)
-                    .font(DroppyUI.font(12, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .strikethrough(isDone)
                     .foregroundStyle(.white.opacity(0.95))
                     .lineLimit(1)
@@ -880,14 +880,14 @@ struct IslandDayList: View {
                     HStack(spacing: 5) {
                         if event.isAssessment {
                             Text(L10n.s("TEST"))
-                                .font(.system(size: 8.5, weight: .bold))
+                                .font(DroppyUI.captionFont(.bold))
                                 .tracking(0.5)
                                 .foregroundStyle(DroppyUI.test)
                                 .fixedSize()
                         }
                         if let detail, !detail.isEmpty {
                             Text(detail)
-                                .font(DroppyUI.font(10.5))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(DroppyUI.textSecondary)
                                 .lineLimit(1)
                                 .help(detail)
@@ -900,12 +900,12 @@ struct IslandDayList: View {
 
             if isNext {
                 Text(isNow ? L10n.s("Now") : L10n.s("Next"))
-                    .font(DroppyUI.font(10.5, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(isNow ? subjectTint : Color(hex: "#78A6FF"))
                     .fixedSize()
             } else if isLate {
                 Text(L10n.s("Overdue"))
-                    .font(DroppyUI.font(10, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(DroppyUI.test)
                     .fixedSize()
             }
@@ -913,7 +913,7 @@ struct IslandDayList: View {
             if let link = event.link, let provider = MeetingLinks.provider(for: link) {
                 Button { MeetingLinks.join(link) } label: {
                     Text(L10n.s("Join"))
-                        .font(DroppyUI.font(9.5, .semibold))
+                        .font(DroppyUI.captionFont(.semibold))
                         .foregroundStyle(DroppyUI.mint)
                         .padding(.horizontal, 7)
                         .frame(height: 19)

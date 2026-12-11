@@ -299,10 +299,10 @@ private struct ShortcutHero: View {
         VStack(spacing: 0) {
             SettingsTile(route: .shortcuts, size: 64)
             Text(SettingsRoute.shortcuts.localizedTitle)
-                .font(.system(size: 24, weight: .bold))
+                .font(DroppyUI.font(24, .bold))
                 .padding(.top, 13)
             Text(L10n.s("All of Droppy’s key combinations, together."))
-                .font(.system(size: 13))
+                .font(DroppyUI.emphasisFont())
                 .foregroundStyle(palette.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.top, 5)
@@ -325,9 +325,9 @@ private struct ShortcutRecorderGuide: View {
                 .background(palette.iconTile, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.s("Recording shortcuts"))
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                 Text(L10n.s("Click a key tile, then press the new combination. Delete clears it; Escape cancels."))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -358,11 +358,11 @@ private struct ShortcutSection<Content: View>: View {
             if let title {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                        .font(.system(size: 13, weight: .bold))
+                        .font(DroppyUI.emphasisFont(.bold))
                         .accessibilityAddTraits(.isHeader)
                     if let subtitle {
                         Text(subtitle)
-                            .font(.system(size: 13))
+                            .font(DroppyUI.emphasisFont())
                             .foregroundStyle(palette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -420,10 +420,10 @@ private struct ShortcutGroupButton: View {
                     .background(DroppyUI.accent, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ShortcutPanePresentation.groupTitle(group))
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .lineLimit(1)
                     Text(ShortcutPanePresentation.assignedSummary(assigned: assigned, total: total))
-                        .font(.system(size: 11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(palette.secondary)
                         .lineLimit(1)
                 }
@@ -461,11 +461,11 @@ private struct ShortcutActionGroupCard: View {
         ShortcutCard {
             HStack(spacing: 8) {
                 Text(ShortcutPanePresentation.groupTitle(group))
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 Text(ShortcutPanePresentation.assignedSummary(assigned: assigned, total: group.actions.count))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(palette.secondary)
                     .lineLimit(1)
             }
@@ -523,11 +523,11 @@ private struct ShortcutBindingRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(action.title)
-                    .font(.system(size: 13))
+                    .font(DroppyUI.emphasisFont())
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Text(presentation.statusText)
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(presentation.state == .assigned ? palette.secondary : status)
                     // Refusal copy can be two sentences; the row grows instead
                     // of clipping the reason at the fixed rhythm.
@@ -587,9 +587,9 @@ private struct ShortcutEmptyRow: View {
     var body: some View {
         let palette = ShortcutSettingsPalette(scheme: colorScheme)
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.system(size: 13))
+            Text(title).font(DroppyUI.emphasisFont())
             Text(subtitle)
-                .font(.system(size: 11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(palette.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -618,12 +618,12 @@ private struct ShortcutControlRow<Trailing: View>: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 13))
+                    .font(DroppyUI.emphasisFont())
                     .lineLimit(1)
                     .truncationMode(.tail)
                 if let subtitle {
                     Text(subtitle)
-                        .font(.system(size: 11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -654,9 +654,9 @@ private struct ShortcutStatusRow: View {
                 .padding(.top, 1)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 13))
+                Text(title).font(DroppyUI.emphasisFont())
                 Text(message)
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(palette.warning)
                     .fixedSize(horizontal: false, vertical: true)
             }

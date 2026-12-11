@@ -34,14 +34,14 @@ struct DropletHostView<Content: View>: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                    .font(DroppyUI.font(12.5, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(DroppyUI.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .accessibilityAddTraits(.isHeader)
                 if let subtitle, !subtitle.isEmpty {
                     Text(subtitle)
-                        .font(DroppyUI.font(10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(2)
                         .truncationMode(.tail)

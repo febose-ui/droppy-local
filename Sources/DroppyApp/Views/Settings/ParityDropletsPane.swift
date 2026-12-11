@@ -75,9 +75,9 @@ struct ParityDropletsPane: View {
                     .frame(width: 28)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(row.title).font(DroppyUI.font(12, .semibold)).foregroundStyle(DroppyUI.text)
+                    Text(row.title).font(DroppyUI.emphasisFont(.semibold)).foregroundStyle(DroppyUI.text)
                     Text(row.summary)
-                        .font(DroppyUI.font(10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if !row.available {

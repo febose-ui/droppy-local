@@ -74,6 +74,7 @@ enum DroppyUI {
         // quantize small steps away. The family boundary is a design decision,
         // so it compares the unscaled size.
         let snapped = snappedTextSize(size) * typeScale
+        if rounded { return .system(size: snapped, weight: weight, design: .rounded) }
         guard size < 13.5 else {
             return DroppyFonts.font(.interTight, size: snapped, weight: weight)
         }

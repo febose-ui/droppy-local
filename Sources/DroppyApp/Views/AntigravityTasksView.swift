@@ -122,14 +122,14 @@ struct AntigravityTasksView: View {
                     .foregroundStyle(DroppyUI.textSecondary)
                     .accessibilityHidden(true)
                 Text(L10n.s("No Antigravity tasks found"))
-                    .font(DroppyUI.font(12, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(DroppyUI.textSecondary)
                     .multilineTextAlignment(.center)
                 Button {
                     AgentLauncher.open(tool: .antigravity, fallback: {})
                 } label: {
                     Label(L10n.s("Open in Antigravity"), systemImage: "arrow.up.right.square")
-                        .font(DroppyUI.font(10.5, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(DroppyUI.textSecondary)
                         .frame(minHeight: 26)
                 }
@@ -164,7 +164,7 @@ struct AntigravityTasksView: View {
         return Button { selectedID = task.id } label: {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(DroppyUI.font(11.5, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(DroppyUI.text)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
@@ -175,7 +175,7 @@ struct AntigravityTasksView: View {
                         .frame(width: 5, height: 5)
                         .accessibilityHidden(true)
                     Text(status(task.session))
-                        .font(DroppyUI.font(9.5, .medium))
+                        .font(DroppyUI.captionFont(.medium))
                         .foregroundStyle(tint(task.session))
                         .lineLimit(1)
                 }
@@ -203,13 +203,13 @@ struct AntigravityTasksView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(DroppyUI.font(13, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                         .help(title)
                     Text(project)
-                        .font(DroppyUI.font(10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -250,7 +250,7 @@ struct AntigravityTasksView: View {
                 .frame(width: 5, height: 5)
                 .accessibilityHidden(true)
             Text(status(task.session))
-                .font(DroppyUI.font(11, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(tint(task.session))
                 .lineLimit(1)
             Spacer(minLength: 4)
@@ -326,7 +326,7 @@ struct AntigravityTasksView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.9)
         }
-        .font(DroppyUI.font(11, .medium))
+        .font(DroppyUI.bodyFont(.medium))
         .accessibilityElement(children: .combine)
     }
 

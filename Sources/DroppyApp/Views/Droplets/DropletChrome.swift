@@ -116,7 +116,7 @@ struct DropletStatusTag: View {
                 .fill(status.tone.color)
                 .frame(width: 4, height: 4)
             Text(status.text.uppercased())
-                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                .font(DroppyUI.mono(9, .semibold))
                 .tracking(0.7)
                 .lineLimit(1)
         }
@@ -162,7 +162,7 @@ struct DropletHeaderTextButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(DroppyUI.font(10.5, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
                 .foregroundStyle(DroppyUI.text)
@@ -258,7 +258,7 @@ struct DropletStatusLine: View {
                     .accessibilityHidden(true)
             }
             Text(text)
-                .font(DroppyUI.font(10))
+                .font(DroppyUI.bodyFont())
                 .lineLimit(2)
                 .truncationMode(.tail)
                 .fixedSize(horizontal: false, vertical: true)
@@ -301,14 +301,14 @@ struct DropletMessage: View {
                     .accessibilityHidden(true)
             }
             Text(title)
-                .font(DroppyUI.font(11.5, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(tone == .error ? DroppyUI.test : DroppyUI.text)
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
             if let detail, !detail.isEmpty {
                 Text(detail)
-                    .font(DroppyUI.font(10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .multilineTextAlignment(.center)
                     .lineLimit(4)
@@ -331,7 +331,7 @@ struct DropletFootnote: View {
 
     var body: some View {
         Text(text)
-            .font(DroppyUI.font(10))
+            .font(DroppyUI.bodyFont())
             .foregroundStyle(DroppyUI.textTertiary)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -344,7 +344,7 @@ struct DropletFactRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(label).font(DroppyUI.font(11)).foregroundStyle(DroppyUI.textSecondary)
+            Text(label).font(DroppyUI.bodyFont()).foregroundStyle(DroppyUI.textSecondary)
             Spacer(minLength: 8)
             Text(value).font(DroppyUI.number(11)).foregroundStyle(DroppyUI.text)
                 .multilineTextAlignment(.trailing)
@@ -366,7 +366,7 @@ struct DropletStepperRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(label)
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textSecondary)
                 .accessibilityHidden(true)
             Spacer(minLength: 4)
@@ -451,7 +451,7 @@ struct DropletActionButton: View {
                         .font(.system(size: 11, weight: .semibold))
                 }
                 Text(title)
-                    .font(DroppyUI.font(11, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }

@@ -204,14 +204,14 @@ struct IslandTodayView: View {
             ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
                 if index > 0 {
                     Text("·")
-                        .font(DroppyUI.font(9.5, .semibold))
+                        .font(DroppyUI.captionFont(.semibold))
                         .foregroundStyle(DroppyUI.textTertiary)
                 }
                 HStack(spacing: 3) {
                     Image(systemName: segment.icon)
                         .font(.system(size: 8, weight: .bold))
                     Text(segment.text)
-                        .font(DroppyUI.font(9.5, .semibold))
+                        .font(DroppyUI.captionFont(.semibold))
                 }
                 .foregroundStyle(segment.kind == .overdue ? DroppyUI.test : DroppyUI.amber)
             }
@@ -227,7 +227,7 @@ struct IslandTodayView: View {
         HStack(spacing: ScheduleDayNavigationLayout.spacing) {
             dayStepButton("chevron.left", days: -1)
             Text(selected.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                .font(DroppyUI.font(12.5, .semibold))
+                .font(DroppyUI.emphasisFont(.semibold))
                 .foregroundStyle(.white.opacity(0.95))
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
@@ -247,7 +247,7 @@ struct IslandTodayView: View {
     private func todayReturnButton(now: Date, isToday: Bool) -> some View {
         if isToday {
             Text(L10n.s("Today"))
-                .font(DroppyUI.font(10.5, .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .foregroundStyle(Color(hex: "#78A6FF").opacity(0.7))
                 .lineLimit(1)
                 .frame(width: ScheduleDayNavigationLayout.returnTargetWidth,
@@ -258,7 +258,7 @@ struct IslandTodayView: View {
                 go(to: now)
             } label: {
                 Text(L10n.s("Today"))
-                    .font(DroppyUI.font(10.5, .medium))
+                    .font(DroppyUI.bodyFont(.medium))
                     .foregroundStyle(Color(hex: "#78A6FF"))
                     .lineLimit(1)
                     .fixedSize()
@@ -295,7 +295,7 @@ struct IslandTodayView: View {
                     } label: {
                         VStack(spacing: 1.5) {
                             Text(weekdayLabel)
-                                .font(.system(size: 7.5, weight: .semibold))
+                                .font(DroppyUI.captionFont(.semibold))
                                 .tracking(0.3)
                                 .foregroundStyle(
                                     isSelected ? Color.white.opacity(0.82)

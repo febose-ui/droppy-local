@@ -237,7 +237,7 @@ struct CommandCenterBoard: View {
                         Image(systemName: page.symbol)
                             .font(DroppyUI.captionFont(.semibold))
                         Text(page.name)
-                            .font(DroppyUI.font(10, selected ? .semibold : .regular))
+                            .font(DroppyUI.bodyFont(selected ? .semibold : .regular))
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
                     }
@@ -400,7 +400,7 @@ struct CommandCenterBoard: View {
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
-            .font(DroppyUI.font(10))
+            .font(DroppyUI.bodyFont())
             .foregroundStyle(store.accentColor)
             .help(L10n.s("Add a tile"))
             .accessibilityLabel(L10n.s("Add a tile"))

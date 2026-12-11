@@ -85,7 +85,7 @@ public struct ScreenshotHUDView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Text(L10n.s("Screenshot"))
-                    .font(DroppyUI.font(13, .bold))
+                    .font(DroppyUI.emphasisFont(.bold))
                     .foregroundStyle(.white)
                     .fixedSize()
                     .layoutPriority(2)
@@ -93,7 +93,7 @@ public struct ScreenshotHUDView: View {
                 // A long file name, or copied text, gives way to the title
                 // instead of pushing the actions or the close button aside.
                 Text(detail)
-                    .font(DroppyUI.font(9))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(detailTint)
                     .lineLimit(1)
                     .truncationMode(.middle)

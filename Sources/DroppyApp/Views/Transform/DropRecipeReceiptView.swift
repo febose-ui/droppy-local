@@ -66,7 +66,7 @@ struct DropRecipeReceiptPreviewView: View {
             VStack(alignment: .leading, spacing: 10) {
                 if !isCurrent {
                     Text(L10n.s("This Recent record changed. Close and reopen the receipt."))
-                        .font(.system(size: 11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(warningColor)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -140,13 +140,13 @@ struct DropRecipeReceiptPreviewView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(L10n.s(isJob ? "Job receipt" : "Batch receipt"))
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(DroppyUI.titleFont(.semibold))
                         .foregroundStyle(Color.primary)
                 }
                 Text(focusedReceipt == nil
                      ? L10n.s("Preview the exact local record before copying or saving it.")
                      : L10n.s("The selected file is summarized first; the export still contains the whole receipt."))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -175,7 +175,7 @@ struct DropRecipeReceiptPreviewView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L10n.s("Selected file").uppercased())
-                        .font(.system(size: 9.5, weight: .semibold))
+                        .font(DroppyUI.captionFont(.semibold))
                         .foregroundStyle(Color.secondary)
                     Text(report.sourceName)
                         .font(DroppyUI.titleFont(.semibold))
@@ -216,10 +216,10 @@ struct DropRecipeReceiptPreviewView: View {
             if let rowText {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(L10n.s("Focused row"))
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(DroppyUI.captionFont(.semibold))
                         .foregroundStyle(Color.secondary)
                     Text(rowText)
-                        .font(.system(size: 9.5, design: .monospaced))
+                        .font(DroppyUI.mono(9.5))
                         .foregroundStyle(Color.primary)
                         .lineLimit(2)
                         .truncationMode(.middle)
@@ -228,7 +228,7 @@ struct DropRecipeReceiptPreviewView: View {
                         .help(rowText)
                     Spacer(minLength: 0)
                     Text(focused.row.key)
-                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .font(DroppyUI.mono(9, .semibold))
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                 }
@@ -251,11 +251,11 @@ struct DropRecipeReceiptPreviewView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Label(L10n.s("Full receipt"), systemImage: "doc.plaintext")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(Color.primary)
                 Spacer(minLength: 4)
                 Text(L10n.s("Exact export contents"))
-                    .font(.system(size: 9.5))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(Color.secondary)
                     .lineLimit(1)
             }
@@ -281,7 +281,7 @@ struct DropRecipeReceiptPreviewView: View {
             if let notice {
                 Label(notice, systemImage: notice == L10n.s("Receipt copied") || notice == L10n.s("Receipt saved")
                       ? "checkmark.circle.fill" : "info.circle.fill")
-                    .font(.system(size: 10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(notice == L10n.s("Receipt copied") || notice == L10n.s("Receipt saved")
                                      ? accentColor : Color.secondary)
                     .lineLimit(2)
@@ -289,7 +289,7 @@ struct DropRecipeReceiptPreviewView: View {
                     .accessibilityLabel(notice)
             } else {
                 Text(L10n.s(isJob ? "Exports the whole job receipt" : "Exports the whole batch receipt"))
-                    .font(.system(size: 10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .lineLimit(1)
                     .truncationMode(.tail)

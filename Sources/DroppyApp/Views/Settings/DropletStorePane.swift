@@ -71,7 +71,7 @@ struct DropletStorePane: View {    enum Filter: String, CaseIterable, Identifiab
             SettingsTile(route: .store, size: 64)
                 .accessibilityHidden(true)
             Text(L10n.s("Droplet Store"))
-                .font(.system(size: 24, weight: .bold))
+                .font(DroppyUI.font(24, .bold))
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, 13)
             Text(L10n.s("Pick the extras you want. Skip the rest."))
@@ -86,9 +86,9 @@ struct DropletStorePane: View {    enum Filter: String, CaseIterable, Identifiab
                         model.storeFilter = item
                     } label: {
                         HStack(spacing: 6) {
-                            Text(L10n.s(item.rawValue)).font(.system(size: 13, weight: .medium))
+                            Text(L10n.s(item.rawValue)).font(DroppyUI.emphasisFont(.medium))
                                 .lineLimit(1)
-                            Text("\(count(item))").font(.system(size: 13, weight: .medium))
+                            Text("\(count(item))").font(DroppyUI.emphasisFont(.medium))
                                 .monospacedDigit()
                                 .foregroundStyle(.white.opacity(0.8))
                         }
@@ -123,10 +123,10 @@ struct DropletStorePane: View {    enum Filter: String, CaseIterable, Identifiab
                 .foregroundStyle(SettingsMetrics.tertiary)
                 .accessibilityHidden(true)
             Text(L10n.f("No matches for “%@”", storeQuery))
-                .font(.system(size: 13, weight: .semibold))
+                .font(DroppyUI.emphasisFont(.semibold))
                 .multilineTextAlignment(.center)
             Text(L10n.s("Try another search or filter"))
-                .font(.system(size: 12))
+                .font(DroppyUI.emphasisFont())
                 .foregroundStyle(SettingsMetrics.secondary)
                 .multilineTextAlignment(.center)
         }
@@ -260,7 +260,7 @@ private struct DropletRow: View {
     private var trailingStatus: some View {
         if let reason = notOfferedReason {
             Text(reason)
-                .font(.system(size: 10.5, weight: .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .foregroundStyle(SettingsMetrics.tertiary)
                 .lineLimit(2)
                 .truncationMode(.tail)
@@ -275,7 +275,7 @@ private struct DropletRow: View {
                     .foregroundStyle(isInstalled ? Color(hex: "#34C759") : Color(hex: "#F08A24"))
                     .accessibilityHidden(true)
                 Text(actionLabel)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(DroppyUI.bodyFont(.medium))
                     .foregroundStyle(SettingsMetrics.secondary)
                     .fixedSize()
             }
@@ -308,7 +308,7 @@ private struct DropletRow: View {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 7) {
                         Text(item.name)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                             .lineLimit(1)
                             .truncationMode(.tail)
                         if item.isNew {

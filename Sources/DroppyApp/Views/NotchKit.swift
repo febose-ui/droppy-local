@@ -34,8 +34,8 @@ enum NotchMetrics {
 
 enum NotchType {
     /// Status tags, state lines and card titles: small, spaced, monospace.
-    static func caps(_ size: CGFloat = NotchMetrics.headerTagSize) -> Font { .system(size: size, weight: .regular, design: .monospaced) }
-    static func mono(_ size: CGFloat = 12, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight, design: .monospaced) }
+    static func caps(_ size: CGFloat = NotchMetrics.headerTagSize) -> Font { DroppyUI.mono(size) }
+    static func mono(_ size: CGFloat = 12, _ weight: Font.Weight = .regular) -> Font { DroppyUI.mono(size, weight) }
     static let capsTracking: CGFloat = 1.1
 }
 

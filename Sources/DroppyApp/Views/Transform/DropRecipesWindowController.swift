@@ -312,16 +312,16 @@ struct DropRecipesQuickView: View {
                 .background(DroppyUI.mint.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.s("Drop Recipes"))
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(DroppyUI.titleFont(.semibold))
                 Text(L10n.s("Run saved image batches without opening Settings."))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 6)
             Button(action: onOpenSettings) {
                 Label(L10n.s("Edit Recipes…"), systemImage: "slider.horizontal.3")
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(DroppyUI.bodyFont(.medium))
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
@@ -389,7 +389,7 @@ struct DropRecipesQuickView: View {
                 .frame(width: 6, height: 6)
                 .accessibilityHidden(true)
             Text(footerStatus.text)
-                .font(.system(size: 10.5))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(Color.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -510,7 +510,7 @@ struct DropRecipesQuickView: View {
     private func sectionHeader(_ title: String, tag: String? = nil, tint: Color = .secondary) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title)
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(DroppyUI.emphasisFont(.semibold))
                 .foregroundStyle(Color.primary)
             Spacer(minLength: 6)
             if let tag {
@@ -542,7 +542,7 @@ struct DropRecipesQuickView: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(L10n.s("Recent batches"))
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(Color.primary)
                     if !visibleRecentBatches.isEmpty {
                         TagPill(text: String(visibleRecentBatches.count), tint: DropRecipeWorkflowUI.accent)
@@ -551,12 +551,12 @@ struct DropRecipesQuickView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 Text(L10n.s("Clearing history never deletes exported files."))
-                    .font(.system(size: 10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if session.phase.isRunning {
                     Text(L10n.s("Clearing Recent keeps recovery for the active batch."))
-                        .font(.system(size: 10.5))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.amber)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -583,7 +583,7 @@ struct DropRecipesQuickView: View {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
                 Text(L10n.s("Loading recent batches…"))
-                    .font(.system(size: 10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
             }
             .accessibilityElement(children: .combine)
@@ -591,7 +591,7 @@ struct DropRecipesQuickView: View {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
                 Text(L10n.s("Updating recent batches…"))
-                    .font(.system(size: 10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
             }
             .accessibilityElement(children: .combine)
@@ -608,10 +608,10 @@ struct DropRecipesQuickView: View {
                             .background(DroppyUI.mint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                             .accessibilityHidden(true)
                         Text(L10n.s("No recent batches yet"))
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                     }
                     Text(L10n.s("Completed, cancelled, and interrupted runs appear here and stay available after Droppy relaunches."))
-                        .font(.system(size: 11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Button(L10n.s("Run")) { selectedTab = .run }
@@ -651,7 +651,7 @@ struct DropRecipesQuickView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack(spacing: 6) {
                                     Text(batch.recipe.name)
-                                        .font(.system(size: 12.5, weight: .semibold))
+                                        .font(DroppyUI.emphasisFont(.semibold))
                                         .foregroundStyle(Color.primary)
                                         .lineLimit(1)
                                         .truncationMode(.middle)
@@ -662,15 +662,15 @@ struct DropRecipesQuickView: View {
                                     }
                                 }
                                 Text(batchCountsText(batch))
-                                    .font(.system(size: 10.5))
+                                    .font(DroppyUI.bodyFont())
                                     .foregroundStyle(Color.secondary)
                                     .monospacedDigit()
                                     .fixedSize(horizontal: false, vertical: true)
                                 Text(batch.finishedAt.formatted(date: .abbreviated, time: .shortened))
-                                    .font(.system(size: 10))
+                                    .font(DroppyUI.bodyFont())
                                     .foregroundStyle(Color.secondary)
                                 Text(batch.recipe.shortSummary)
-                                    .font(.system(size: 10))
+                                    .font(DroppyUI.bodyFont())
                                     .foregroundStyle(Color.secondary)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
@@ -718,21 +718,21 @@ struct DropRecipesQuickView: View {
                                       batch.reports.count, batch.inputCount ?? batch.reports.count)
                              : L10n.f("This older record may be incomplete. History previously kept at most %lld files.",
                                       DropRecipeHistoryStore.maxReportsPerBatch))
-                            .font(.system(size: 10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(DroppyUI.amber)
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
                     if batch.summarizedSkipCount > 0 {
                         Text(L10n.f("Individual reports: %lld · Skips summarized: %lld", batch.reports.count, batch.summarizedSkipCount))
-                            .font(.system(size: 10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(Color.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
                     if let count = batch.unapprovedReadyCount, count > 0 {
                         Text(L10n.f("At approval, %lld other ready files were staged outside this part. Check Run for a saved draft.", count))
-                            .font(.system(size: 10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(Color.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -746,7 +746,7 @@ struct DropRecipesQuickView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         if batch.reports.isEmpty {
                             Text(L10n.s("No files can be reviewed."))
-                                .font(.system(size: 10.5))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(Color.secondary)
                         } else {
                             Group {
@@ -765,7 +765,7 @@ struct DropRecipesQuickView: View {
                             ForEach(DropRecipeSkipReason.allCases, id: \.self) { reason in
                                 if let count = skips[reason] {
                                     Text(L10n.f("%lld skipped: %@", count, reason.message))
-                                        .font(.system(size: 10.5))
+                                        .font(DroppyUI.bodyFont())
                                         .foregroundStyle(Color.secondary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
@@ -776,7 +776,7 @@ struct DropRecipesQuickView: View {
                             Text(batch.unconfirmedCount > 0
                                  ? L10n.s("This batch stopped before finishing. Unconfirmed files stopped mid-file and are never run or marked saved automatically.")
                                  : L10n.s("This batch stopped before finishing. Nothing resumes automatically; preview the remaining files when ready."))
-                                .font(.system(size: 10.5))
+                                .font(DroppyUI.bodyFont())
                                 .foregroundStyle(DroppyUI.amber)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -960,7 +960,7 @@ struct DropRecipesQuickView: View {
                     .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                     .accessibilityHidden(true)
                 Text(message)
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -982,7 +982,7 @@ struct DropRecipesQuickView: View {
                     .background(DroppyUI.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                     .accessibilityHidden(true)
                 Text(warning)
-                    .font(.system(size: 11.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.amber)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1004,12 +1004,12 @@ struct DropRecipesQuickView: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(recipe.name)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                             .lineLimit(1)
                             .truncationMode(.middle)
                             .help(recipe.name)
                         Text(recipe.shortSummary)
-                            .font(.system(size: 10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(Color.secondary)
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -1031,7 +1031,7 @@ struct DropRecipesQuickView: View {
                     } label: {
                         HStack(spacing: 4) {
                             Text(L10n.s("Choose recipe"))
-                                .font(.system(size: 10.5, weight: .medium))
+                                .font(DroppyUI.bodyFont(.medium))
                             Image(systemName: "chevron.up.chevron.down")
                                 .font(.system(size: 8, weight: .semibold))
                         }
@@ -1056,13 +1056,13 @@ struct DropRecipesQuickView: View {
                         .foregroundStyle(recipe.destinationURL == nil ? DroppyUI.amber : Color.secondary)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(recipe.destinationURL?.lastPathComponent ?? L10n.s("No destination selected"))
-                            .font(.system(size: 10.5, weight: .medium))
+                            .font(DroppyUI.bodyFont(.medium))
                             .foregroundStyle(recipe.destinationURL == nil ? DroppyUI.amber : Color.primary)
                             .lineLimit(1)
                             .truncationMode(.middle)
                         if let path = recipe.destinationURL?.deletingLastPathComponent().path, !path.isEmpty {
                             Text(path)
-                                .font(.system(size: 9.5))
+                                .font(DroppyUI.captionFont())
                                 .foregroundStyle(Color.secondary)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
@@ -1071,7 +1071,7 @@ struct DropRecipesQuickView: View {
                     Spacer(minLength: 4)
                     if recipe.destinationURL == nil {
                         Text(L10n.s("Not selected"))
-                            .font(.system(size: 10, weight: .medium))
+                            .font(DroppyUI.bodyFont(.medium))
                             .foregroundStyle(DroppyUI.amber)
                     }
                 }
@@ -1095,13 +1095,13 @@ struct DropRecipesQuickView: View {
                     Text(recipe.hasDestinationPath
                          ? L10n.s("Destination needs attention")
                          : L10n.s("Choose a destination folder to get started"))
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
                 if !recipe.hasDestinationPath {
                     Text(L10n.s("Set an output folder in Settings → Converter once. Then drop or pick screenshots here to preview names and export copies safely."))
-                        .font(.system(size: 11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
@@ -1113,7 +1113,7 @@ struct DropRecipesQuickView: View {
                                     .foregroundStyle(DroppyUI.amber)
                                     .padding(.top, 1)
                                 Text(issue.message)
-                                    .font(.system(size: 11))
+                                    .font(DroppyUI.bodyFont())
                                     .foregroundStyle(DroppyUI.amber)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -1143,10 +1143,10 @@ struct DropRecipesQuickView: View {
                         .background(DroppyUI.mint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .accessibilityHidden(true)
                     Text(L10n.s("Create your first Drop Recipe"))
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                 }
                 Text(L10n.s("Save your resize limit, output format, suffix, and destination folder in Settings → Converter, then run batches here anytime."))
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button(L10n.s("Open Recipe Editor…"), action: onOpenSettings)

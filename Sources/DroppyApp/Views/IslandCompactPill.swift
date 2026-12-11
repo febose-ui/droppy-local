@@ -464,7 +464,7 @@ struct LiveActivityDetail: View {
             HStack(spacing: 5) {
                 if let detail = activity.detail {
                     Text(detail)
-                        .font(DroppyUI.font(9, .medium))
+                        .font(DroppyUI.captionFont(.medium))
                         .foregroundStyle(.white.opacity(0.7))
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -477,7 +477,7 @@ struct LiveActivityDetail: View {
         } else if let volume = activity.ejectVolume {
             Button { LiveActivityCenter.shared.eject(volume) } label: {
                 Text(L10n.s("Eject"))
-                    .font(DroppyUI.font(9, .bold))
+                    .font(DroppyUI.captionFont(.bold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 7)
                     .frame(height: 16)
@@ -486,7 +486,7 @@ struct LiveActivityDetail: View {
             .buttonStyle(DroppyPressStyle())
         } else if let detail = activity.detail {
             Text(detail)
-                .font(DroppyUI.font(9, .medium))
+                .font(DroppyUI.captionFont(.medium))
                 .foregroundStyle(.white.opacity(0.7))
                 .lineLimit(1)
                 .truncationMode(.tail)

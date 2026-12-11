@@ -23,7 +23,7 @@ struct EmojiPickerView: View {
                             .accessibilityHidden(true)
                         TextField(L10n.s("Search emoji"), text: $query)
                             .textFieldStyle(.plain)
-                            .font(DroppyUI.font(11))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(DroppyUI.text)
                             .accessibilityLabel(Text(L10n.s("Search emoji")))
                     }
@@ -43,7 +43,7 @@ struct EmojiPickerView: View {
                             ForEach(results) { entry in
                                 Button { copy(entry) } label: {
                                     Text(tone.map { EmojiCatalog.applying($0, to: entry) } ?? entry.emoji)
-                                        .font(.system(size: 20))
+                                        .font(DroppyUI.font(20))
                                         .frame(maxWidth: .infinity, minHeight: 34)
                                         .background(
                                             .white.opacity(0.05),
@@ -74,13 +74,13 @@ struct EmojiPickerView: View {
     private var toneRow: some View {
         HStack(spacing: 5) {
             toneButton(selected: tone == nil, label: L10n.s("Default")) {
-                Text(L10n.s("Default")).font(DroppyUI.font(9.5, .semibold))
+                Text(L10n.s("Default")).font(DroppyUI.captionFont(.semibold))
             } action: {
                 tone = nil
             }
             ForEach(SkinTone.allCases, id: \.self) { skin in
                 toneButton(selected: tone == skin, label: skin.label) {
-                    Text(skin.modifier).font(.system(size: 14))
+                    Text(skin.modifier).font(DroppyUI.titleFont())
                 } action: {
                     tone = skin
                 }

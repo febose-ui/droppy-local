@@ -52,13 +52,13 @@ struct CallCard: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(session.title)
-                    .font(DroppyUI.font(12.5, .semibold))
+                    .font(DroppyUI.emphasisFont(.semibold))
                     .foregroundStyle(DroppyUI.text)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .help(session.title)
                 Text(session.providerName)
-                    .font(DroppyUI.font(9.5, .semibold))
+                    .font(DroppyUI.captionFont(.semibold))
                     .foregroundStyle(DroppyUI.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -102,7 +102,7 @@ struct CallCard: View {
                 Image(systemName: control.symbolName)
                     .font(DroppyUI.emphasisFont(.medium))
                 Text(control.label)
-                    .font(DroppyUI.font(9.5, .semibold))
+                    .font(DroppyUI.captionFont(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 if unavailable != nil {

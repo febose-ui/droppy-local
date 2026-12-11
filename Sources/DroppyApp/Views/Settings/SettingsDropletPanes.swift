@@ -77,9 +77,9 @@ struct ConverterPane: View {
                                 ProgressView()
                                     .controlSize(.small)
                                 Text(L10n.s("Working on your files…"))
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(DroppyUI.emphasisFont(.semibold))
                                 Text(L10n.s("The originals are left alone."))
-                                    .font(.system(size: 11))
+                                    .font(DroppyUI.bodyFont())
                                     .foregroundStyle(SettingsMetrics.secondary)
                             }
                         } else {

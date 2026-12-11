@@ -159,7 +159,7 @@ struct ShareSheet: View {
                     .font(DroppyUI.display(DroppyUI.TextSize.title))
                     .foregroundStyle(DroppyUI.text)
                 Text(L10n.s("One zip, copied, then send it your way."))
-                    .font(DroppyUI.font(11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -188,7 +188,7 @@ struct ShareSheet: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
-                    .font(DroppyUI.font(12, .medium))
+                    .font(DroppyUI.emphasisFont(.medium))
                     .foregroundStyle(DroppyUI.text)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -213,7 +213,7 @@ struct ShareSheet: View {
     private var totalRow: some View {
         HStack {
             Text(L10n.f(items.count == 1 ? "%lld item" : "%lld items", items.count))
-                .font(DroppyUI.font(11, .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .foregroundStyle(DroppyUI.textSecondary)
             Spacer()
             Text(ShareSize.formatted(totalSize))
@@ -237,7 +237,7 @@ struct ShareSheet: View {
                     .accessibilityHidden(true)
             }
             Text(text)
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(statusTone == .failure ? DroppyUI.amber : DroppyUI.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
@@ -260,7 +260,7 @@ struct ShareSheet: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                 }
-                .font(DroppyUI.font(12, .semibold))
+                .font(DroppyUI.emphasisFont(.semibold))
                 .foregroundStyle(DroppyUI.text)
                 .frame(maxWidth: .infinity)
                 .frame(height: 32)
@@ -283,7 +283,7 @@ struct ShareSheet: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {
                         Text(HostedShare.label)
-                            .font(DroppyUI.font(12, .medium))
+                            .font(DroppyUI.emphasisFont(.medium))
                             .foregroundStyle(DroppyUI.text)
                             .lineLimit(1)
                             .minimumScaleFactor(0.9)

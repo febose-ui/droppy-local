@@ -159,7 +159,7 @@ struct IslandUsageView: View {
                     .font(.system(size: 9.5, weight: .semibold))
             }
             Text(cooling ? L10n.s("Cooldown") : refreshButtonTitle)
-                .font(DroppyUI.font(10.5, .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .lineLimit(1)
         }
         .foregroundStyle(.white.opacity(cliProxy.isLoading ? 0.72 : 0.92))
@@ -331,7 +331,7 @@ struct IslandUsageView: View {
                     .lineLimit(1)
             }
         }
-        .font(DroppyUI.font(9.5, .medium))
+        .font(DroppyUI.captionFont(.medium))
     }
 
     private var liveProgressStrip: some View {
@@ -341,7 +341,7 @@ struct IslandUsageView: View {
 
         return HStack(spacing: 10) {
             Text(L10n.f("Fetching quotas · %lld of %lld", done, total))
-                .font(DroppyUI.font(10, .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .foregroundStyle(DroppyUI.textSecondary)
                 .lineLimit(1)
             CleanProgressBar(fraction: fraction, tint: Color(hex: "#38BDF8"), height: 3.5)
@@ -441,7 +441,7 @@ struct IslandUsageView: View {
                         .accessibilityHidden(true)
                 }
                 Text(title)
-                    .font(DroppyUI.font(10, isSelected ? .semibold : .medium))
+                    .font(DroppyUI.bodyFont(isSelected ? .semibold : .medium))
                     .foregroundStyle(isSelected ? .white : DroppyUI.textSecondary)
                     .lineLimit(1)
                 if let count {
@@ -515,10 +515,10 @@ struct IslandUsageView: View {
                 providerTiles
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.s("Connect CLIProxyAPI"))
-                        .font(DroppyUI.font(12, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(DroppyUI.text)
                     Text(L10n.s("Connect CLIProxyAPI to see remaining quotas for all your accounts."))
-                        .font(DroppyUI.font(10.5))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -553,12 +553,12 @@ struct IslandUsageView: View {
                 providerTiles
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.s("Quotas haven’t been fetched yet. Use Refresh quotas when you want them."))
-                        .font(DroppyUI.font(11, .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(L10n.s("Live quotas from your local CLIProxyAPI accounts."))
-                        .font(DroppyUI.font(10))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textTertiary)
                         .lineLimit(2)
                 }
@@ -610,7 +610,7 @@ struct IslandUsageView: View {
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(cooling ? L10n.s("Cooling down") : L10n.s("Ready to refresh"))
-                        .font(DroppyUI.font(10.5, .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(cooling ? DroppyUI.amber : DroppyUI.textSecondary)
                     if cooling {
                         Text(L10n.f(
@@ -618,12 +618,12 @@ struct IslandUsageView: View {
                             L10n.s("Retry"),
                             CLIProxyError.retryAfterLabel(remaining)
                         ))
-                        .font(DroppyUI.font(9.5))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(DroppyUI.textTertiary)
                         .lineLimit(1)
                     } else if let error = cliProxy.errorMessage {
                         Text(error)
-                            .font(DroppyUI.font(9.5))
+                            .font(DroppyUI.captionFont())
                             .foregroundStyle(DroppyUI.textTertiary)
                             .lineLimit(2)
                     }
@@ -638,7 +638,7 @@ struct IslandUsageView: View {
                         triggerManualRefresh()
                     }
                     .buttonStyle(DroppyPressStyle())
-                    .font(DroppyUI.font(10, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(DroppyUI.amber)
                     .disabled(previewMode)
                 }
@@ -658,12 +658,12 @@ struct IslandUsageView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(error)
-                    .font(DroppyUI.font(10.5))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(.white.opacity(0.86))
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(L10n.s("Refresh to update"))
-                    .font(DroppyUI.font(9.5))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(DroppyUI.amber.opacity(0.78))
             }
             Spacer(minLength: 4)
@@ -671,7 +671,7 @@ struct IslandUsageView: View {
                 triggerManualRefresh()
             }
             .buttonStyle(DroppyPressStyle())
-            .font(DroppyUI.font(10, .semibold))
+            .font(DroppyUI.bodyFont(.semibold))
             .foregroundStyle(DroppyUI.amber)
             .disabled(previewMode)
         }
@@ -685,12 +685,12 @@ struct IslandUsageView: View {
     private var emptyAccountsCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L10n.s("Connected to CLIProxyAPI, but no accounts are configured there yet."))
-                .font(DroppyUI.font(11))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 Text(L10n.s("Add an account in CLIProxyAPI, then refresh quotas."))
-                    .font(DroppyUI.font(10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textTertiary)
                     .lineLimit(2)
                 Spacer(minLength: 4)
@@ -714,11 +714,11 @@ struct IslandUsageView: View {
     private func emptyFilterCard(activeProvider: String?) -> some View {
         HStack(spacing: 8) {
             Text(activeProvider ?? "")
-                .font(DroppyUI.font(11, .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .foregroundStyle(DroppyUI.textSecondary)
                 .lineLimit(1)
             Text(L10n.s("Empty"))
-                .font(DroppyUI.font(10.5))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textTertiary)
             Spacer(minLength: 4)
             Button(L10n.s("Show all")) {
@@ -726,7 +726,7 @@ struct IslandUsageView: View {
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) { selectedProvider = nil }
             }
             .buttonStyle(DroppyPressStyle())
-            .font(DroppyUI.font(10, .semibold))
+            .font(DroppyUI.bodyFont(.semibold))
             .foregroundStyle(DroppyUI.accent)
         }
         .padding(11)
@@ -741,7 +741,7 @@ struct IslandUsageView: View {
             Text(title)
                 .lineLimit(1)
         }
-        .font(DroppyUI.font(10.5, .semibold))
+        .font(DroppyUI.bodyFont(.semibold))
         .foregroundStyle(.white.opacity(0.95))
         .padding(.horizontal, 11)
         .frame(height: 24)
@@ -858,7 +858,7 @@ struct IslandUsageView: View {
                 .frame(width: 5, height: 5)
                 .accessibilityHidden(true)
             Text(group.provider)
-                .font(DroppyUI.font(10.5, .semibold))
+                .font(DroppyUI.bodyFont(.semibold))
                 .foregroundStyle(.white.opacity(0.82))
                 .lineLimit(1)
             Text("\(group.accounts.count)")
@@ -932,11 +932,11 @@ struct IslandUsageView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 0) {
                     Text(handle.primary)
-                        .font(DroppyUI.font(12, .semibold))
+                        .font(DroppyUI.emphasisFont(.semibold))
                         .foregroundStyle(.white.opacity(0.95))
                     if let domain = handle.domain {
                         Text(domain)
-                            .font(DroppyUI.font(10.5))
+                            .font(DroppyUI.bodyFont())
                             .foregroundStyle(DroppyUI.textTertiary)
                     }
                 }
@@ -1007,7 +1007,7 @@ struct IslandUsageView: View {
             case .active:
                 if account.windows.isEmpty {
                     Text(L10n.s("Connected"))
-                        .font(DroppyUI.font(10, .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(DroppyUI.textTertiary)
                 }
             case .coolingDown:
@@ -1022,7 +1022,7 @@ struct IslandUsageView: View {
 
     private func statusBadge(_ text: String, tint: Color) -> some View {
         Text(text)
-            .font(DroppyUI.font(9.5, .semibold))
+            .font(DroppyUI.captionFont(.semibold))
             .foregroundStyle(tint)
             .lineLimit(1)
             .padding(.horizontal, 7)
@@ -1140,7 +1140,7 @@ struct IslandUsageView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Text(title)
-                        .font(DroppyUI.font(10, .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(level == .normal ? DroppyUI.textSecondary : numberColor.opacity(0.9))
                         .lineLimit(1)
                     Spacer(minLength: 2)
@@ -1175,7 +1175,7 @@ struct IslandUsageView: View {
 
         return HStack(spacing: 7) {
             Text(title)
-                .font(DroppyUI.font(10, .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .foregroundStyle(level == .normal ? DroppyUI.textSecondary : numberColor.opacity(0.9))
                 .lineLimit(1)
                 .frame(minWidth: 52, alignment: .leading)
@@ -1240,7 +1240,7 @@ struct IslandUsageView: View {
         HStack(spacing: 6) {
             ProgressView().controlSize(.mini)
             Text(L10n.s("Loading quota…"))
-                .font(DroppyUI.font(10))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textTertiary)
         }
         .padding(.horizontal, 8)
@@ -1252,7 +1252,7 @@ struct IslandUsageView: View {
     private func emptyWindowsRow(for account: CLIProxyAccountLimit, cooling: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(L10n.s("No quota windows reported for this account."))
-                .font(DroppyUI.font(10))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(DroppyUI.textSecondary)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1261,7 +1261,7 @@ struct IslandUsageView: View {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 8.5, weight: .semibold))
                     Text(L10n.s("Refresh to update"))
-                        .font(DroppyUI.font(9.5, .medium))
+                        .font(DroppyUI.captionFont(.medium))
                 }
                 .foregroundStyle(isCoolingDown(account.status) ? DroppyUI.amber.opacity(0.9) : DroppyUI.amber.opacity(0.78))
             }
@@ -1280,14 +1280,14 @@ struct IslandUsageView: View {
                     .foregroundStyle(DroppyUI.test)
                     .accessibilityHidden(true)
                 Text(message)
-                    .font(DroppyUI.font(10, .medium))
+                    .font(DroppyUI.bodyFont(.medium))
                     .foregroundStyle(DroppyUI.test.opacity(0.92))
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !cooling {
                 Text(L10n.s("Refresh to update"))
-                    .font(DroppyUI.font(9.5, .medium))
+                    .font(DroppyUI.captionFont(.medium))
                     .foregroundStyle(DroppyUI.textTertiary)
                     .padding(.leading, 14.5)
             }
@@ -1325,7 +1325,7 @@ struct IslandUsageView: View {
                 .foregroundStyle(tint)
                 .accessibilityHidden(true)
             Text(text)
-                .font(DroppyUI.font(10))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(tint.opacity(0.9))
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1347,7 +1347,7 @@ struct IslandUsageView: View {
                     .foregroundStyle(DroppyUI.textTertiary)
                     .accessibilityHidden(true)
                 Text(L10n.s("This Mac"))
-                    .font(DroppyUI.font(11, .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .foregroundStyle(.white.opacity(0.9))
                 Spacer(minLength: 4)
                 windowPills
@@ -1400,7 +1400,7 @@ struct IslandUsageView: View {
                     }
                 } label: {
                     Text(shortWindowLabel(option))
-                        .font(DroppyUI.font(9.5, isSelected ? .semibold : .regular))
+                        .font(DroppyUI.captionFont(isSelected ? .semibold : .regular))
                         .foregroundStyle(isSelected ? Color.white : DroppyUI.textTertiary)
                         .padding(.horizontal, 5.5)
                         .frame(height: 17)

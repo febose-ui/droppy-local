@@ -64,13 +64,13 @@ struct PlaybackCommandTile: View {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(trackName)
-                            .font(DroppyUI.font(11, .medium))
+                            .font(DroppyUI.bodyFont(.medium))
                             .foregroundStyle(DroppyUI.text)
                             .lineLimit(1)
                             .truncationMode(.tail)
                             .help(trackName)
                         Text(isPlaying ? (source ?? L10n.s("Playing")) : L10n.s("Paused"))
-                            .font(DroppyUI.font(9))
+                            .font(DroppyUI.captionFont())
                             .foregroundStyle(DroppyUI.textSecondary)
                             .lineLimit(1)
                             .help(isPlaying ? (source ?? L10n.s("Playing")) : L10n.s("Paused"))
@@ -115,13 +115,13 @@ struct StayAwakeCommandTile: View {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(awakePrimaryText)
-                        .font(DroppyUI.font(11, .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .help(awakePrimaryText)
                     Text(awakeIsActive ? L10n.s("Power assertion active") : L10n.s("No assertion"))
-                        .font(DroppyUI.font(9))
+                        .font(DroppyUI.captionFont())
                         .lineLimit(1)
                         .help(awakeIsActive ? L10n.s("Power assertion active") : L10n.s("No assertion"))
                 }
@@ -140,7 +140,7 @@ struct StayAwakeCommandTile: View {
                         }
                     } label: {
                         Text(StayAwakeDuration(minutes: store.stayAwakeDurationMinutes).title)
-                            .font(DroppyUI.font(8, .medium))
+                            .font(DroppyUI.captionFont(.medium))
                             .lineLimit(1)
                     }
                     .menuStyle(.borderlessButton)
@@ -185,7 +185,7 @@ struct ConnectivityCommandTile: View {
                         .font(.system(size: 11, weight: .semibold))
                         .accessibilityHidden(true)
                     Text(localizedNetworkName)
-                        .font(DroppyUI.font(11, .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                         .help(localizedNetworkName)
@@ -195,7 +195,7 @@ struct ConnectivityCommandTile: View {
                         .font(.system(size: 11, weight: .semibold))
                         .accessibilityHidden(true)
                     Text(L10n.s("Bluetooth needs a private API"))
-                        .font(DroppyUI.font(9))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(DroppyUI.textTertiary)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -250,7 +250,7 @@ struct BrightnessCommandTile: View {
                 }
                 .frame(height: 5)
                 Text(L10n.s("Adjusting needs a private API · coming later"))
-                    .font(DroppyUI.font(9))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(DroppyUI.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -311,7 +311,7 @@ struct OutputCommandTile: View {
                         .font(.system(size: 12, weight: .semibold))
                         .accessibilityHidden(true)
                     Text(statusText)
-                        .font(DroppyUI.font(11, .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -369,13 +369,13 @@ struct ScreenshotCommandTile: View {
             VStack(alignment: .leading, spacing: 6) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(headline)
-                        .font(DroppyUI.font(11, .medium))
+                        .font(DroppyUI.bodyFont(.medium))
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .help(headline)
                     Text(detail)
-                        .font(DroppyUI.font(9))
+                        .font(DroppyUI.captionFont())
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -449,7 +449,7 @@ struct LauncherCommandTile: View {
         } label: {
             CommandTileFrame(title: L10n.s("Pulse"), symbol: "bolt.fill", tint: DroppyUI.amber, badge: L10n.s("request")) {
                 Text(L10n.s("Quick launcher · open request sent"))
-                    .font(DroppyUI.font(10))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(DroppyUI.textSecondary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -484,7 +484,7 @@ struct TimersCommandTile: View {
                         .foregroundStyle(DroppyUI.text)
                         .lineLimit(1)
                     Text(phase.label)
-                        .font(DroppyUI.font(9))
+                        .font(DroppyUI.captionFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                         .lineLimit(1)
                         .truncationMode(.tail)

@@ -52,7 +52,7 @@ private struct TranslateFields: View {
 
                 DropletField(minHeight: 56) {
                     TextEditor(text: $service.inputText)
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.text)
                         .scrollContentBackground(.hidden)
                         .frame(height: 56)
@@ -78,7 +78,7 @@ private struct TranslateFields: View {
                 } else if !service.outputText.isEmpty {
                     DropletInset {
                         Text(service.outputText)
-                            .font(DroppyUI.font(12, .semibold))
+                            .font(DroppyUI.emphasisFont(.semibold))
                             .foregroundStyle(DroppyUI.text)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)

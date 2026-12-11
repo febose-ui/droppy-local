@@ -64,7 +64,7 @@ struct TeleprompterView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(L10n.s("Speed"))
-                        .font(DroppyUI.font(11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(DroppyUI.textSecondary)
                     Spacer()
                     Text(L10n.f("%lld words/min", service.wordsPerMinute))

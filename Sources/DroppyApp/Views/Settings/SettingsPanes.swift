@@ -15,10 +15,10 @@ private struct VisibilityChecks: View {
         HStack(spacing: 18) {
             Toggle(L10n.s("Menu bar icon"), isOn: menuBarBinding)
                 .toggleStyle(.checkbox)
-                .font(.system(size: 13))
+                .font(DroppyUI.emphasisFont())
             Toggle(L10n.s("Dock icon"), isOn: dockBinding)
                 .toggleStyle(.checkbox)
-                .font(.system(size: 13))
+                .font(DroppyUI.emphasisFont())
         }
     }
 
@@ -72,7 +72,7 @@ struct GeneralPane: View {
                             }
                         } label: {
                             Text(StayAwakeDuration(minutes: store.stayAwakeDurationMinutes).title)
-                                .font(.system(size: 13))
+                                .font(DroppyUI.emphasisFont())
                                 .lineLimit(1)
                         }
                         .accessibilityLabel(L10n.s("Duration"))

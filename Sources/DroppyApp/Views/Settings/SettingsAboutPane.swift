@@ -27,12 +27,12 @@ struct AboutPane: View {
                             }
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(AppIdentity.displayName)
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(DroppyUI.emphasisFont(.semibold))
                                     .lineLimit(1)
                                     .truncationMode(.tail)
                                     .help(AppIdentity.displayName)
                                 Text(L10n.f("Version %@", version))
-                                    .font(.system(size: 11))
+                                    .font(DroppyUI.bodyFont())
                                     .foregroundStyle(SettingsMetrics.secondary)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
@@ -87,7 +87,7 @@ struct AboutPane: View {
     private func value(_ title: String, _ detail: String, help: String) -> some View {
         SRow(title: L10n.s(title), help: help) {
             Text(L10n.s(detail))
-                .font(.system(size: 13))
+                .font(DroppyUI.emphasisFont())
                 .foregroundStyle(SettingsMetrics.secondary)
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)

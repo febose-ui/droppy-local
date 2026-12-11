@@ -679,7 +679,7 @@ private struct BasketContent: View {
                     .accessibilityHidden(true)
             }
             Text(String(store.items.count))
-                .font(.system(size: 10, weight: .bold))
+                .font(DroppyUI.bodyFont(.bold))
                 .foregroundStyle(.white)
                 .frame(minWidth: 16, minHeight: 16)
                 .background(Color(hex: "#1219ED"), in: Circle())
@@ -801,7 +801,7 @@ private struct BasketContent: View {
                     .accessibilityHidden(true)
             }
             Text(slotTitle)
-                .font(.system(size: 12, weight: .semibold))
+                .font(DroppyUI.emphasisFont(.semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.82)
                 .layoutPriority(1)
@@ -890,7 +890,7 @@ private struct BasketContent: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
         }
-        .font(.system(size: 10, weight: .medium))
+        .font(DroppyUI.bodyFont(.medium))
         .foregroundStyle(.white.opacity(0.72))
         .padding(.horizontal, 6)
         .padding(.vertical, 3)
@@ -979,7 +979,7 @@ private struct BasketContent: View {
                         .lineLimit(1)
                     Spacer()
                 }
-                .font(.system(size: 10, weight: .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .padding(.vertical, 3)
                 .padding(.horizontal, 5)
                 .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -990,7 +990,7 @@ private struct BasketContent: View {
                 startReview(items: store.items, scope: .basket, label: L10n.s("Whole Basket"))
             } label: {
                 Label(L10n.s("Review in Drop Recipes"), systemImage: "wand.and.sparkles")
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(DroppyUI.bodyFont(.semibold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)
                     .background(DroppyUI.mint.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -1005,14 +1005,14 @@ private struct BasketContent: View {
                     reviewFeedback = L10n.s("Review cancelled.")
                     reviewInProgress = false
                 }
-                .font(.system(size: 9, weight: .semibold))
+                .font(DroppyUI.captionFont(.semibold))
                 .buttonStyle(.plain)
                 .foregroundStyle(DroppyUI.amber)
                 .accessibilityLabel(L10n.s("Cancel review"))
             }
             if let reviewFeedback {
                 Text(reviewFeedback)
-                    .font(.system(size: 9))
+                    .font(DroppyUI.captionFont())
                     .foregroundStyle(.white.opacity(0.62))
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1090,7 +1090,7 @@ private struct BasketContent: View {
                 .font(.system(size: 12, weight: .semibold))
             if instantAppearEnabled {
                 Label(L10n.s("Instant appear"), systemImage: "bolt.fill")
-                    .font(.system(size: 9, weight: .medium))
+                    .font(DroppyUI.captionFont(.medium))
                     .opacity(isDropTargeted ? 0.95 : 0.6)
             }
         }
@@ -1109,7 +1109,7 @@ private struct BasketContent: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
         }
-        .font(.system(size: 9, weight: .semibold))
+        .font(DroppyUI.captionFont(.semibold))
         .foregroundStyle(tint)
         .padding(.horizontal, 7)
         .padding(.vertical, 3)
@@ -1182,7 +1182,7 @@ private struct BasketContent: View {
     private var selectionActions: some View {
         HStack(spacing: 6) {
             Text(L10n.f("%lld selected", selectedItems.count))
-                .font(.system(size: 9, weight: .medium))
+                .font(DroppyUI.captionFont(.medium))
                 .foregroundStyle(.white.opacity(0.55))
                 .lineLimit(1)
                 .fixedSize()
@@ -1202,7 +1202,7 @@ private struct BasketContent: View {
                 .keyboardShortcut("p", modifiers: [.command, .shift])
                 .disabled(actionBusy || selectionHasMissing)
             Button(L10n.s("Clear")) { selectedIDs.removeAll() }
-                .font(.system(size: 9, weight: .semibold))
+                .font(DroppyUI.captionFont(.semibold))
                 .buttonStyle(DroppyPressStyle())
                 .keyboardShortcut(.escape, modifiers: [])
                 .disabled(actionBusy)
@@ -1342,7 +1342,7 @@ private struct BasketContent: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
             Text(String(members))
-                .font(.system(size: 9))
+                .font(DroppyUI.captionFont())
                 .foregroundStyle(.white.opacity(0.45))
                 .fixedSize()
             Spacer()

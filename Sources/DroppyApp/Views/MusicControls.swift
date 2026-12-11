@@ -46,7 +46,7 @@ struct IslandVolumeSlider: View {
             }
 
             Text(isMuted ? L10n.s("Off") : "\(Int(percent.rounded()))")
-                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .font(DroppyUI.font(DroppyUI.TextSize.body, .semibold, rounded: true))
                 .monospacedDigit()
                 .foregroundStyle(isMuted ? DroppyUI.test : tint.opacity(0.8))
                 .frame(width: 24, alignment: .trailing)
@@ -127,7 +127,7 @@ private struct VolumeRuler: View {
                 VStack(spacing: 2) {
                     if numbered {
                         Text("\(Int(value))")
-                            .font(.system(size: 7, weight: .semibold, design: .rounded))
+                            .font(DroppyUI.font(DroppyUI.TextSize.caption, .semibold, rounded: true))
                             .foregroundStyle(tint.opacity(active ? 0.95 : 0.7))
                             // The pointer stands over this row; hide the number
                             // it would cut through instead of drawing both.

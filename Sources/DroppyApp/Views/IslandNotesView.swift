@@ -203,13 +203,13 @@ struct IslandNotesView: View {
                 .foregroundStyle(.white.opacity(0.55))
                 .accessibilityHidden(true)
             Text(store.noteRemovals.last?.label ?? L10n.s("Deleted"))
-                .font(.system(size: 12, weight: .medium))
+                .font(DroppyUI.emphasisFont(.medium))
                 .foregroundStyle(.white.opacity(0.85))
             Text("\u{00B7}").foregroundStyle(.white.opacity(0.3))
             Button(action: undo) {
                 HStack(spacing: 5) {
-                    Text(L10n.s("Undo")).font(.system(size: 12, weight: .semibold))
-                    Text("\u{2318}Z").font(.system(size: 10.5, weight: .medium).monospaced()).opacity(0.6)
+                    Text(L10n.s("Undo")).font(DroppyUI.emphasisFont(.semibold))
+                    Text("\u{2318}Z").font(DroppyUI.bodyFont(.medium).monospaced()).opacity(0.6)
                 }
                 .foregroundStyle(DroppyUI.amber)
             }
@@ -249,7 +249,7 @@ struct IslandNotesView: View {
                                 Text(tagFilter.map { tag in
                                     query.isEmpty ? L10n.f("No notes tagged #%@", tag) : L10n.f("No notes tagged #%@ match", tag)
                                 } ?? L10n.f("No notes match \u{201C}%@\u{201D}", query))
-                                    .font(.system(size: 12))
+                                    .font(DroppyUI.emphasisFont())
                                     .foregroundStyle(.white.opacity(0.45))
                                     .frame(maxWidth: .infinity)
                                     .padding(.top, 24)
@@ -369,7 +369,7 @@ struct IslandNotesView: View {
                         withAnimation(ListMotion.animation(reduceMotion: reduceMotion)) { doneExpanded.toggle() }
                     } label: {
                         Text(hidden > 0 ? L10n.f("Show %lld more", hidden) : L10n.s("Show less"))
-                            .font(.system(size: 11, weight: .medium))
+                            .font(DroppyUI.bodyFont(.medium))
                             .foregroundStyle(.white.opacity(0.5))
                     }
                     .buttonStyle(DroppyPressStyle())
@@ -388,10 +388,10 @@ struct IslandNotesView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Text(title)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(tint)
                     Text("\(total ?? notes.count)")
-                        .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                        .font(DroppyUI.bodyFont(.semibold).monospacedDigit())
                         .contentTransition(.numericText())
                         .foregroundStyle(.white.opacity(0.35))
                         .padding(.horizontal, 5)
@@ -461,7 +461,7 @@ struct IslandNotesView: View {
             TextField("", text: $draft, prompt: Text(L10n.s("Add a note or to-do\u{2026}")).foregroundStyle(.white.opacity(0.35)))
                 .accessibilityLabel(L10n.s("Add a note or to-do"))
                 .textFieldStyle(.plain)
-                .font(.system(size: 13))
+                .font(DroppyUI.emphasisFont())
                 .foregroundStyle(.white)
                 .focused($editing, equals: .draft)
                 .onSubmit(addNote)
@@ -548,7 +548,7 @@ struct IslandNotesView: View {
             TextField("", text: $query, prompt: Text(L10n.s("Search notes")).foregroundStyle(.white.opacity(0.3)))
                 .accessibilityLabel(L10n.s("Search notes"))
                 .textFieldStyle(.plain)
-                .font(.system(size: 12))
+                .font(DroppyUI.emphasisFont())
                 .foregroundStyle(.white)
                 .focused($editing, equals: .search)
                 .onExitCommand {
@@ -562,7 +562,7 @@ struct IslandNotesView: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text("#" + tagFilter).font(.system(size: 11, weight: .semibold))
+                        Text("#" + tagFilter).font(DroppyUI.bodyFont(.semibold))
                         Image(systemName: "xmark").font(.system(size: 8, weight: .bold))
                             .accessibilityHidden(true)
                     }
@@ -577,7 +577,7 @@ struct IslandNotesView: View {
             }
             if !query.isEmpty {
                 Text("\(ordered.pending.count + ordered.done.count)")
-                    .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                    .font(DroppyUI.bodyFont(.semibold).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.4))
                 Button { query = "" } label: {
                     Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(.white.opacity(0.35))
@@ -608,7 +608,7 @@ struct IslandNotesView: View {
             mutate { store.clearCompletedNotes() }
         } label: {
             Text(L10n.s("Clear"))
-                .font(.system(size: 11, weight: .medium))
+                .font(DroppyUI.bodyFont(.medium))
                 .foregroundStyle(.white.opacity(0.5))
         }
         .buttonStyle(DroppyPressStyle())
@@ -887,7 +887,7 @@ struct NoteRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(NoteText.displayTitle(note.text))
-                    .font(.system(size: 13))
+                    .font(DroppyUI.emphasisFont())
                     .strikethrough(note.isCompleted, color: .white.opacity(0.35))
                     .foregroundStyle(.white.opacity(note.isCompleted ? 0.4 : 0.95))
                     .lineLimit(2)
@@ -957,7 +957,7 @@ struct NoteRow: View {
             .lineLimit(1)
             if !isShown, note.attachments.isEmpty, let bodyPreview {
                 Text(bodyPreview)
-                    .font(.system(size: 11))
+                    .font(DroppyUI.bodyFont())
                     .foregroundStyle(.white.opacity(0.4))
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -973,7 +973,7 @@ struct NoteRow: View {
         HStack(spacing: 8) {
             if let doneAgo {
                 Label(doneAgo, systemImage: "checkmark")
-                    .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+                    .font(DroppyUI.bodyFont(.medium).monospacedDigit())
                     .foregroundStyle(Color(hex: "#5FD49A").opacity(0.75))
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
@@ -983,7 +983,7 @@ struct NoteRow: View {
             if !note.checklist.isEmpty {
                 let complete = note.checklistDone == note.checklist.count
                 Label("\(note.checklistDone)/\(note.checklist.count)", systemImage: complete ? "checklist.checked" : "checklist")
-                    .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                    .font(DroppyUI.bodyFont(.semibold).monospacedDigit())
                     .foregroundStyle(complete ? Color(hex: "#5FD49A") : .white.opacity(0.5))
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
@@ -1000,7 +1000,7 @@ struct NoteRow: View {
             }
             if isShown, showsNotchLabel {
                 Label(L10n.s("On the closed notch"), systemImage: "pin.fill")
-                    .font(.system(size: 10.5, weight: .medium))
+                    .font(DroppyUI.bodyFont(.medium))
                     .foregroundStyle(Color(hex: 0xFBBF24).opacity(0.85))
                     .labelStyle(.titleAndIcon)
                     .fixedSize()
@@ -1022,7 +1022,7 @@ struct NoteRow: View {
                 HStack(spacing: 4) {
                     AgentToolTile(tool: tool, size: 13)
                     Text(NoteHandoffs.label(status, tool: tool))
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .lineLimit(1)
                 }
                 .foregroundStyle(tint)
@@ -1033,7 +1033,7 @@ struct NoteRow: View {
             if status == .finished {
                 Button { act(.toggleDone) } label: {
                     Text(L10n.s("Mark done"))
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .font(DroppyUI.bodyFont(.semibold))
                         .foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, 7)
                         .frame(minHeight: 17 * DroppyUI.typeScale)
@@ -1154,7 +1154,7 @@ struct HandoffChooser: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(L10n.s("Hand to an agent")).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                Text(L10n.s("Hand to an agent")).font(DroppyUI.titleFont(.semibold)).foregroundStyle(.white)
                 Spacer()
                 Button(action: onCancel) {
                     Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.5))
@@ -1164,7 +1164,7 @@ struct HandoffChooser: View {
                 .accessibilityLabel(L10n.s("Close"))
             }
             Text(note.text)
-                .font(.system(size: 12))
+                .font(DroppyUI.emphasisFont())
                 .foregroundStyle(.white.opacity(0.7))
                 .lineLimit(2)
 
@@ -1174,7 +1174,7 @@ struct HandoffChooser: View {
                     Button { tool = candidate } label: {
                         HStack(spacing: 6) {
                             AgentToolTile(tool: candidate.rawValue, size: 16)
-                            Text(candidate.rawValue).font(.system(size: 11.5, weight: .semibold))
+                            Text(candidate.rawValue).font(DroppyUI.bodyFont(.semibold))
                         }
                         .foregroundStyle(.white.opacity(available ? 0.95 : 0.35))
                         .padding(.horizontal, 9)
@@ -1217,7 +1217,7 @@ struct HandoffChooser: View {
             .menuIndicator(.hidden)
 
             Text(L10n.f("Starts %@ in Terminal in that folder, with the note (body, checklist and links) as the task. The note follows the session.", tool.rawValue))
-                .font(.system(size: 10.5))
+                .font(DroppyUI.bodyFont())
                 .foregroundStyle(.white.opacity(0.4))
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -1225,12 +1225,12 @@ struct HandoffChooser: View {
                 Spacer()
                 Button(L10n.s("Cancel"), action: onCancel)
                     .buttonStyle(DroppyPressStyle())
-                    .font(.system(size: 12, weight: .medium))
+                    .font(DroppyUI.emphasisFont(.medium))
                     .foregroundStyle(.white.opacity(0.6))
                 Button {
                     if let folder { onStart(tool, URL(fileURLWithPath: folder)) }
                 } label: {
-                    Text(L10n.s("Start")).font(.system(size: 12, weight: .semibold)).foregroundStyle(AgentInk.onBright)
+                    Text(L10n.s("Start")).font(DroppyUI.emphasisFont(.semibold)).foregroundStyle(AgentInk.onBright)
                         .padding(.horizontal, 14).frame(height: 28)
                         .background(DroppyUI.amber.opacity(folder == nil || !installed.contains(tool) ? 0.35 : 1), in: Capsule())
                 }

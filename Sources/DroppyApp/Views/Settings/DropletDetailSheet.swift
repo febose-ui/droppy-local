@@ -21,7 +21,7 @@ struct DropletDetailSheet: View {
                         .truncationMode(.tail)
                         .help(detail.title)
                         .accessibilityAddTraits(.isHeader)
-                    Text(L10n.s("Droplet Store")).font(.system(size: 10, weight: .medium)).foregroundStyle(SettingsMetrics.tertiary)
+                    Text(L10n.s("Droplet Store")).font(DroppyUI.bodyFont(.medium)).foregroundStyle(SettingsMetrics.tertiary)
                 }
                 Spacer(minLength: 8)
                 Button { dismiss() } label: {
@@ -108,8 +108,8 @@ private struct AIStatsDetail: View {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                     ForEach(numbers, id: \.0) { label, value in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(label).font(.system(size: 10)).foregroundStyle(SettingsMetrics.tertiary)
-                            Text(value).font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.white)
+                            Text(label).font(DroppyUI.bodyFont()).foregroundStyle(SettingsMetrics.tertiary)
+                            Text(value).font(DroppyUI.font(16, .semibold)).foregroundStyle(Color.white)
                                 .monospacedDigit()
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -120,11 +120,11 @@ private struct AIStatsDetail: View {
                 }
                 if let leverage = summary.leverage {
                     Text(L10n.f("Leverage %.1f×  ·  %lld sessions in the last 7 days", leverage, summary.sessions))
-                        .font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                        .font(DroppyUI.bodyFont()).foregroundStyle(SettingsMetrics.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     Text(L10n.f("%lld sessions in the last 7 days · hands-on time was not measured", summary.sessions))
-                        .font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                        .font(DroppyUI.bodyFont()).foregroundStyle(SettingsMetrics.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Button(L10n.s("Open all Usage…")) {
@@ -132,7 +132,7 @@ private struct AIStatsDetail: View {
                     onOpenUsage()
                 }
                 .buttonStyle(.plain)
-                .font(.system(size: 12, weight: .medium))
+                .font(DroppyUI.emphasisFont(.medium))
                 .foregroundStyle(Color(hex: "#5B8DF6"))
             } else {
                 // The zeros are not a reading: keep the sheet blank until the
@@ -140,7 +140,7 @@ private struct AIStatsDetail: View {
                 VStack(spacing: 8) {
                     ProgressView().controlSize(.small)
                     Text(L10n.s("Reading…"))
-                        .font(.system(size: 11))
+                        .font(DroppyUI.bodyFont())
                         .foregroundStyle(SettingsMetrics.secondary)
                 }
                 .frame(maxWidth: .infinity, minHeight: 120, alignment: .center)
@@ -171,7 +171,7 @@ private struct MarketsDetail: View {
             if enabled {
                 if markets.quotes.isEmpty {
                     Text(markets.errorMessage ?? (markets.isFetching ? L10n.s("Loading quotes…") : L10n.s("No quotes yet.")))
-                        .font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary)
+                        .font(DroppyUI.bodyFont()).foregroundStyle(SettingsMetrics.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     ForEach(markets.quotes) { quote in
@@ -187,7 +187,7 @@ private struct MarketsDetail: View {
                         }
                     }
                     if let error = markets.errorMessage {
-                        Text(error).font(.system(size: 10)).foregroundStyle(SettingsMetrics.tertiary)
+                        Text(error).font(DroppyUI.bodyFont()).foregroundStyle(SettingsMetrics.tertiary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -375,7 +375,7 @@ private struct WindowListDetail: View {
                         Text(window.owner).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.white)
                             .lineLimit(1)
                             .help(window.owner)
-                        Text(window.title).font(.system(size: 11)).foregroundStyle(SettingsMetrics.secondary).lineLimit(1)
+                        Text(window.title).font(DroppyUI.bodyFont()).foregroundStyle(SettingsMetrics.secondary).lineLimit(1)
                             .truncationMode(.tail)
                             .help(window.title)
                     }
@@ -412,7 +412,7 @@ private struct NearbyShareDetail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(L10n.s("Select a file clip in Clips and choose Nearby share to send it with AirDrop — no account, no server."))
-                .font(.system(size: 12)).foregroundStyle(SettingsMetrics.secondary)
+                .font(DroppyUI.emphasisFont()).foregroundStyle(SettingsMetrics.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button(L10n.s("Open Clips")) {
                 NotificationCenter.default.post(name: .droppyOpenPage, object: nil, userInfo: ["tab": "clipboard"])
