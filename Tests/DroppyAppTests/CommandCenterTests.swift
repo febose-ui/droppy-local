@@ -66,6 +66,8 @@ final class CommandCenterTests: XCTestCase {
             tiles: base.tiles.filter { $0.page != .tools }
         )
         XCTAssertEqual(hidden.adding(.timers, to: .tools), hidden)
+        XCTAssertEqual(hidden.moving(.playback, to: .tools), hidden,
+                       "moving onto a hidden page is a no-op too")
     }
 
     func testMovingPageOnlySwapsNeighbours() {
