@@ -10,14 +10,19 @@ public struct ScreenshotItem: Identifiable, Equatable {
     public var url: URL?
     public let timestamp: Date
     public let image: NSImage?
+    /// True when `image` is only the bounded HUD thumbnail and the original
+    /// remains at `url` for explicit full-resolution actions.
+    public let imageIsPreview: Bool
     public var extractedText: String?
 
-    public init(id: UUID = UUID(), filename: String, url: URL? = nil, timestamp: Date = Date(), image: NSImage? = nil, extractedText: String? = nil) {
+    public init(id: UUID = UUID(), filename: String, url: URL? = nil, timestamp: Date = Date(), image: NSImage? = nil,
+                imageIsPreview: Bool = false, extractedText: String? = nil) {
         self.id = id
         self.filename = filename
         self.url = url
         self.timestamp = timestamp
         self.image = image
+        self.imageIsPreview = imageIsPreview
         self.extractedText = extractedText
     }
 }
@@ -94,13 +99,13 @@ public final class ScreenshotMonitorService: ObservableObject {
         source?.cancel()
     }
 
-    public func triggerHUD(filename: String, url: URL? = nil, image: NSImage? = nil) {
+    public func triggerHUD(filename: String, url: URL? = nil, image: NSImage? = nil, imageIsPreview: Bool = false) {
         // Invalidate any recognition still running for the previous card. Its
         // completion must not write into this one's HUD or the clipboard.
         extractionGeneration &+= 1
         isExtractingText = false
         annotationNotice = nil
-        latestScreenshot = ScreenshotItem(filename: filename, url: url, timestamp: Date(), image: image)
+        latestScreenshot = ScreenshotItem(filename: filename, url: url, timestamp: Date(), image: image, imageIsPreview: imageIsPreview)
         withAnimation(IslandMotion.hudAnimation(reduceMotion: IslandMotion.systemReduceMotion)) {
             isHUDVisible = true
         }
@@ -132,17 +137,44 @@ public final class ScreenshotMonitorService: ObservableObject {
 
     public func copyToPasteboard() {
         guard let item = latestScreenshot else { return }
+        guard item.imageIsPreview, item.url != nil else {
+            writeCopyToPasteboard(item, image: item.image, dismissIfCurrent: true)
+            return
+        }
+        // The card only retains its thumbnail. Resolve the original off the
+        // main actor now that the user explicitly asked for the screenshot;
+        // do not decode multi-megabyte pixels merely because the HUD appeared.
+        Task { [weak self] in
+            guard let self else { return }
+            let image = await fullResolutionImage(for: item)
+            writeCopyToPasteboard(item, image: image, dismissIfCurrent: true)
+        }
+    }
+
+    private func writeCopyToPasteboard(_ item: ScreenshotItem, image: NSImage?, dismissIfCurrent: Bool) {
         let pb = AppRuntime.clipboard
         pb.clearContents()
-        if let url = item.url, let img = item.image {
-            pb.writeObjects([url as NSURL, img])
-        } else if let img = item.image {
-            pb.writeObjects([img])
+        if let url = item.url, let image {
+            pb.writeObjects([url as NSURL, image])
+        } else if let image {
+            pb.writeObjects([image])
         } else {
             pb.setString(item.filename, forType: .string)
         }
-        dismiss()
+        if dismissIfCurrent, latestScreenshot?.id == item.id { dismiss() }
     }
+
+    /// The original image for an explicit user action. The HUD thumbnail is
+    /// the fallback if the file has vanished since the preview was decoded.
+    @MainActor
+    public func fullResolutionImage(for item: ScreenshotItem) async -> NSImage? {
+        guard item.imageIsPreview, let url = item.url else { return item.image }
+        let decoded = await Task.detached(priority: .userInitiated) {
+            Self.decodeFullImage(url)
+        }.value
+        return decoded ?? item.image
+    }
+
 
     public func pinScreenshot() {
         guard let item = latestScreenshot else { return }
@@ -187,7 +219,22 @@ public final class ScreenshotMonitorService: ObservableObject {
     }
 
     public func extractText() {
-        guard let item = latestScreenshot, let image = item.image,
+        guard let item = latestScreenshot else { return }
+        let id = item.id
+        extractionGeneration &+= 1
+        let generation = extractionGeneration
+
+        if item.imageIsPreview, let url = item.url {
+            isExtractingText = true
+            Task.detached(priority: .userInitiated) { [weak self] in
+                let text = Self.fullCGImageForOCR(url).map { Self.recognizeText(in: $0) }
+                    ?? "Couldn't read this screenshot"
+                await self?.applyExtractedText(text, to: id, generation: generation)
+            }
+            return
+        }
+
+        guard let image = item.image,
               let tiffData = image.tiffRepresentation,
               let bitmap = NSBitmapImageRep(data: tiffData),
               let cgImage = bitmap.cgImage else {
@@ -195,23 +242,13 @@ public final class ScreenshotMonitorService: ObservableObject {
             return
         }
 
-        let id = item.id
-        extractionGeneration &+= 1
-        let generation = extractionGeneration
         isExtractingText = true
-        Task.detached { [weak self] in
-            let request = VNRecognizeTextRequest()
-            request.recognitionLevel = .accurate
-            let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
-            try? handler.perform([request])
-
-            let results = request.results ?? []
-            let recognizedStrings = results.compactMap { $0.topCandidates(1).first?.string }
-            let fullText = recognizedStrings.joined(separator: "\n")
-
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let fullText = Self.recognizeText(in: cgImage)
             await self?.applyExtractedText(fullText, to: id, generation: generation)
         }
     }
+
 
     /// Publishes a recognition result on the main actor only while it still
     /// belongs to the card on screen. Keeping this off the detached closure
@@ -356,12 +393,49 @@ public final class ScreenshotMonitorService: ObservableObject {
         ]
         guard let preview = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
               preview.width > 0,
-              preview.height > 0,
-              let image = NSImage(contentsOf: url),
-              image.isValid,
-              image.size.width > 0,
-              image.size.height > 0 else { return nil }
-        return image
+              preview.height > 0 else { return nil }
+        return NSImage(cgImage: preview, size: NSSize(width: preview.width, height: preview.height))
+    }
+
+    /// Full-resolution image data for Copy, OCR and Annotate. Callers keep this
+    /// off the main actor; it must never run merely to show the HUD card.
+    nonisolated static func decodeFullImage(_ url: URL) -> NSImage? {
+        guard let original = NSImage(contentsOf: url),
+              original.isValid,
+              original.size.width > 0,
+              original.size.height > 0,
+              let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+              CGImageSourceGetCount(source) > 0,
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              image.width > 0,
+              image.height > 0,
+              let context = CGContext(data: nil,
+                                      width: image.width,
+                                      height: image.height,
+                                      bitsPerComponent: 8,
+                                      bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        // ImageIO and NSImage both defer compressed pixel decoding. Drawing in
+        // this detached caller's bitmap context is what keeps that multi-
+        // megabyte decode off the main actor before Copy or Annotate continues.
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        guard let rendered = context.makeImage() else { return nil }
+        return NSImage(cgImage: rendered, size: original.size)
+    }
+
+    nonisolated static func fullCGImageForOCR(_ url: URL) -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+              CGImageSourceGetCount(source) > 0 else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+    }
+
+    nonisolated static func recognizeText(in cgImage: CGImage) -> String {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+        try? handler.perform([request])
+        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
     }
 
     nonisolated static func utilityRetryScheduler(delay: TimeInterval, work: @escaping RetryWork) {
@@ -431,7 +505,7 @@ public final class ScreenshotMonitorService: ObservableObject {
             return
         }
         lastShownURL = target.url
-        triggerHUD(filename: target.url.lastPathComponent, url: target.url, image: image)
+        triggerHUD(filename: target.url.lastPathComponent, url: target.url, image: image, imageIsPreview: true)
     }
 
     private func scheduleDecodeRetry(for target: ScanTarget, generation: UInt64, completedRetries: Int) {

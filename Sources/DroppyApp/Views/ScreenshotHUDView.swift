@@ -206,13 +206,16 @@ public struct ScreenshotHUDView: View {
     }
 
     private func annotate() {
-        guard let image = monitor.latestScreenshot?.image else { return }
-        MarkupEditorWindowController.shared.show(
-            image: image,
-            suggestedName: monitor.latestScreenshot?.filename ?? "Screenshot"
-        ) { annotated in
-            let url = monitor.saveAnnotatedCopy(annotated)
-            monitor.acceptAnnotation(annotated, url: url)
+        guard let item = monitor.latestScreenshot else { return }
+        Task { @MainActor in
+            guard let image = await monitor.fullResolutionImage(for: item) else { return }
+            MarkupEditorWindowController.shared.show(
+                image: image,
+                suggestedName: item.filename
+            ) { annotated in
+                let url = monitor.saveAnnotatedCopy(annotated)
+                monitor.acceptAnnotation(annotated, url: url)
+            }
         }
     }
 
