@@ -10,7 +10,11 @@ final class HitTargetTests: XCTestCase {
         for _ in 0..<6 {
             let candidate = directory.appendingPathComponent(relative)
             if FileManager.default.fileExists(atPath: candidate.path) {
-                return try String(contentsOf: candidate, encoding: .utf8)
+                let fileName = candidate.deletingPathExtension().lastPathComponent
+                let siblings = ((try? FileManager.default.contentsOfDirectory(at: candidate.deletingLastPathComponent(), includingPropertiesForKeys: nil)) ?? [])
+                    .filter { $0.lastPathComponent.hasPrefix(fileName + "+") && $0.pathExtension == "swift" }
+                    .sorted { $0.lastPathComponent < $1.lastPathComponent }
+                return try ([candidate] + siblings).map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
             }
             directory = directory.deletingLastPathComponent()
         }

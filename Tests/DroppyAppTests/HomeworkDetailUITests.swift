@@ -150,10 +150,19 @@ final class HomeworkDetailUITests: XCTestCase {
         XCTAssertTrue(view.contains(".frame(width: 28, height: 28)"), "row completion/delete controls keep 28 pt hit frames")
     }
 
-    /// Main consolidated the homework view; the wiring invariants scan the
-    /// merged file rather than relay's retired split layout.
+    /// Wiring invariants scan the whole split family rather than rewarding a
+    /// single consolidated file.
     private func homeworkViewSource() throws -> String {
-        try source("Sources/DroppyApp/Views/IslandHomeworkView.swift")
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let views = root.appendingPathComponent("Sources/DroppyApp/Views")
+        let base = views.appendingPathComponent("IslandHomeworkView.swift")
+        let siblings = ((try? FileManager.default.contentsOfDirectory(at: views, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("IslandHomeworkView+") && $0.pathExtension == "swift" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        return try ([base] + siblings).map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
     }
 
     private func source(_ relative: String) throws -> String {

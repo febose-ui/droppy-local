@@ -19,8 +19,8 @@ final class IslandPageStateConsistencyTests: XCTestCase {
     }
 
     private let pageFiles = [
-        "IslandClipboardView+List.swift", "IslandClipboardView.swift", "IslandFilesView.swift",
-        "IslandTodayView.swift", "IslandDayList.swift", "IslandDayList+Rows.swift", "IslandDayList+Strips.swift", "IslandHomeworkView.swift",
+        "IslandClipboardView+List.swift", "IslandClipboardView.swift", "IslandFilesView.swift", "IslandFilesView+Rows.swift",
+        "IslandTodayView.swift", "IslandDayList.swift", "IslandDayList+Rows.swift", "IslandDayList+Strips.swift", "IslandHomeworkView.swift", "IslandHomeworkView+Rows.swift",
         "IslandNotesView.swift", "IslandNotesView+Composer.swift", "IslandAgentsView.swift",
     ]
 
@@ -53,9 +53,9 @@ final class IslandPageStateConsistencyTests: XCTestCase {
         let views = projectRoot().appendingPathComponent("Sources/DroppyApp/Views")
         let required: [String: [String]] = [
             "Clips": ["IslandClipboardView.swift", "IslandClipboardView+Cards.swift", "IslandClipboardView+Rows.swift"],
-            "Files": ["IslandFilesView.swift"],
+            "Files": ["IslandFilesView.swift", "IslandFilesView+Rows.swift"],
             "Schedule": ["IslandTodayView.swift"],
-            "Homework": ["IslandHomeworkView.swift"],
+            "Homework": ["IslandHomeworkView.swift", "IslandHomeworkView+Rows.swift"],
             "Notes": ["IslandNotesView.swift", "IslandNotesView+Sections.swift", "IslandNotesView+Composer.swift"],
         ]
         for (page, files) in required {
@@ -66,7 +66,7 @@ final class IslandPageStateConsistencyTests: XCTestCase {
 
         let loadingFiles: [String: [String]] = [
             "Schedule": ["IslandTodayView.swift"],
-            "Homework": ["IslandHomeworkView.swift"],
+            "Homework": ["IslandHomeworkView.swift", "IslandHomeworkView+Rows.swift"],
             "Agents": ["IslandAgentsView.swift"],
         ]
         for (page, files) in loadingFiles {

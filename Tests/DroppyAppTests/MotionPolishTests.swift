@@ -42,7 +42,13 @@ final class MotionPolishTests: XCTestCase {
             "Sources/DroppyApp/Views/ClipArtwork.swift",
             "Sources/DroppyApp/Views/IslandCompactPill.swift",
         ] {
-            let source = try String(contentsOf: root.appendingPathComponent(relative))
+            let source: String
+            if relative.hasPrefix("Sources/DroppyApp/Views/") {
+                let baseName = URL(fileURLWithPath: relative).deletingPathExtension().lastPathComponent
+                source = try concatenatedSwiftSources(root: root, directory: "Sources/DroppyApp/Views", baseName: baseName)
+            } else {
+                source = try String(contentsOf: root.appendingPathComponent(relative))
+            }
             XCTAssertFalse(source.contains("withAnimation(."), "\(relative) has direct withAnimation motion")
             let directImplicit = source.split(separator: "\n").contains { line in
                 line.contains(".animation(") && !line.contains("ListMotion.animation(")
