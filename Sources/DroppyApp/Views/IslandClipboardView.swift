@@ -75,6 +75,30 @@ enum ClipIntakePresentation {
     }
 }
 
+
+/// Adaptive geometry for the card-grid Clips layout. Default type keeps the
+/// compact three-column mosaic; larger type trades columns for a readable
+/// measure, then grows the fixed card height so scaled text is truncated by
+/// design rather than clipped flush against the card edge.
+enum ClipboardCardLayout {
+    static func columnCount(scale: CGFloat) -> Int {
+        if scale >= 1.30 { return 1 }
+        if scale >= 1.20 { return 2 }
+        return 3
+    }
+
+    static func gridColumns(scale: CGFloat) -> [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 8), count: columnCount(scale: scale))
+    }
+
+    static func cardHeight(scale: CGFloat) -> CGFloat {
+        if scale >= 1.55 { return 148 }
+        if scale >= 1.30 { return 136 }
+        if scale >= 1.20 { return 122 }
+        return 108
+    }
+}
+
 /// The Clips tab: copy history and files on one card. Drop files anywhere on the
 /// page or pick them with +. Tap a clip to copy it again, and drag a file clip out
 /// to another app. Files are kept by path; one that has since moved shows as Missing.
@@ -134,7 +158,6 @@ struct IslandClipboardView: View {
     static func escapeAction(query: String) -> ClipSearchEscape {
         query.isEmpty ? .resignFocus : .clearQuery
     }
-    static let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
 
     init(clipboard: ClipboardService, island: IslandState, onBack: (() -> Void)? = nil, saveToNotes: ((ClipboardItem) -> Void)? = nil, availability: ClipAvailabilityStore? = nil, sourceIcons: ClipSourceIconCache? = nil, nearbyCapability: ClipNearbyCapability? = nil, layoutOverride: String? = nil, showSourceOverride: Bool? = nil, showFiltersOverride: Bool? = nil, announceFeedback: (@MainActor (String, String, String) -> Void)? = nil, pickOriginal: (@MainActor (ClipboardItem) -> URL?)? = nil) {
         _clipboard = ObservedObject(wrappedValue: clipboard)
@@ -271,7 +294,7 @@ struct IslandClipboardView: View {
             EmptyState(icon: "magnifyingglass", title: L10n.s("No matching clips"), subtitle: L10n.s("Try another search or filter"))
         } else if (layoutOverride ?? layout) == "New clipboard" {
             ScrollView(.vertical, showsIndicators: false) {
-                LazyVGrid(columns: Self.gridColumns, spacing: 8) {
+                LazyVGrid(columns: ClipboardCardLayout.gridColumns(scale: DroppyUI.typeScale), spacing: 8) {
                     ForEach(filtered) { clipCard($0) }
                 }
                 .padding(2)

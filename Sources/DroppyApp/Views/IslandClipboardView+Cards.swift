@@ -42,7 +42,7 @@ extension IslandClipboardView {
                 cardPreview(item, kind: kind, missing: missing, image: art.image)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .frame(height: 108)
+            .frame(height: ClipboardCardLayout.cardHeight(scale: DroppyUI.typeScale))
             .background(swatch.map { Color(nsColor: $0) } ?? DroppyUI.Palette.deepCardSurface, in: shape)
             .overlay(alignment: .bottom) {
                 cardFooter(item, kind: kind, missing: missing, copied: copied, pixelSize: art.pixelSize, swatch: swatch)
