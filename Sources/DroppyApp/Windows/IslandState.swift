@@ -33,7 +33,11 @@ final class IslandState: ObservableObject {
     var interactionDidChange: (@MainActor () -> Void)?
     /// True while a text field in the island (a note, or the Clips search) has focus.
     /// It keeps the island open while typing.
-    var isEditingText = false
+    var isEditingText = false {
+        didSet {
+            if oldValue != isEditingText { interactionDidChange?() }
+        }
+    }
     /// Gives the island the keyboard, for a field that focuses itself.
     var makeKey: () -> Void = {}
 }

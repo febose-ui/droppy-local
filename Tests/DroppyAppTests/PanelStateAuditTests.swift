@@ -43,4 +43,15 @@ final class PanelStateAuditTests: XCTestCase {
         monitor.apply([], announce: false)
         XCTAssertTrue(monitor.hasCompletedInitialScan)
     }
+
+    func testTextEditingChangesNotifyThePanelInteractionDeadline() {
+        let island = IslandState()
+        var notifications = 0
+        island.interactionDidChange = { notifications += 1 }
+
+        island.isEditingText = true
+        island.isEditingText = false
+
+        XCTAssertEqual(notifications, 2)
+    }
 }
