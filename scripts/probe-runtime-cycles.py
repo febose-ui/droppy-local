@@ -81,10 +81,14 @@ def cycle_probe(args):
                 if x is not None: close_lat.append(x)
             after_open=metric(meter,proc.pid)
             switch_lat=[]
-            # Keep the island open and alternate two ordinary pages.
-            rt.send_action(root,events_path,poster,'page:agents'); time.sleep(.5)
+            # Keep the island open and alternate two ordinary pages. Seed with
+            # Files because the opening page is Today/Schedule; a same-tab seed
+            # produces no commit by design.
+            ev=events_at(events_path); bc=count(ev,'page-switch-committed',tab='files')
+            rt.send_action(root,events_path,poster,'page:files')
+            wait_count(events_path,'page-switch-committed',bc,tab='files')
             for i in range(args.cycles):
-                tab='today' if i%2==0 else 'agents'; action='page:'+tab
+                tab='today' if i%2==0 else 'files'; action='page:'+tab
                 ev=events_at(events_path); bc=count(ev,'page-switch-committed',tab=tab)
                 rt.send_action(root,events_path,poster,action)
                 ev=wait_count(events_path,'page-switch-committed',bc,tab=tab)
