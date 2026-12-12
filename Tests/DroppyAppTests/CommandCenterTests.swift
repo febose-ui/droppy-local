@@ -474,7 +474,7 @@ final class CommandCenterTests: XCTestCase {
             let folder = directory.appendingPathComponent("Sources/DroppyApp/Views/CommandCenter")
             if FileManager.default.fileExists(atPath: folder.path) {
                 let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-                    .filter { $0.lastPathComponent.hasPrefix("CommandCenter") && $0.lastPathComponent.hasSuffix("Tiles.swift") }
+                    .filter { $0.lastPathComponent.hasPrefix("CommandCenterTiles") && $0.pathExtension == "swift" }
                     .sorted { $0.lastPathComponent < $1.lastPathComponent }
                 return try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
             }
