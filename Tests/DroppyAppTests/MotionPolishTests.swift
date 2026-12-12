@@ -36,8 +36,10 @@ final class MotionPolishTests: XCTestCase {
             .deletingLastPathComponent()
         for relative in [
             "Sources/DroppyApp/Views/IslandNotesView.swift",
+            "Sources/DroppyApp/Views/NoteRow.swift",
             "Sources/DroppyApp/Views/IslandHomeworkView.swift",
             "Sources/DroppyApp/Views/IslandClipboardView.swift",
+            "Sources/DroppyApp/Views/ClipArtwork.swift",
             "Sources/DroppyApp/Views/IslandCompactPill.swift",
         ] {
             let source = try String(contentsOf: root.appendingPathComponent(relative))

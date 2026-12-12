@@ -19,7 +19,7 @@ final class HitTargetTests: XCTestCase {
     }
 
     func testPrimaryRowTogglesHaveRealHitFrames() throws {
-        let notes = try source("Sources/DroppyApp/Views/IslandNotesView.swift")
+        let notes = try source("Sources/DroppyApp/Views/NoteRow.swift")
         let homework = try source("Sources/DroppyApp/Views/IslandHomeworkView.swift")
         XCTAssertTrue(notes.contains(".frame(width: 28, height: 28)"),
                       "note completion/star controls need a 28 pt hit frame")
@@ -40,7 +40,7 @@ final class HitTargetTests: XCTestCase {
     }
 
     func testInvisibleNoteMenuDoesNotInterceptClicksOrVoiceOver() throws {
-        let notes = try source("Sources/DroppyApp/Views/IslandNotesView.swift")
+        let notes = try source("Sources/DroppyApp/Views/NoteRow.swift")
         guard let range = notes.range(of: "            menu\n") else {
             XCTFail("note row menu placement missing")
             return
