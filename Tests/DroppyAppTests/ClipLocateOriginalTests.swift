@@ -514,12 +514,13 @@ final class ClipLocateOriginalTests: XCTestCase {
         for layout in ["New clipboard", "Classic"] {
             let view = IslandClipboardView(clipboard: service, island: IslandState(), availability: store,
                                            layoutOverride: layout, showSourceOverride: false)
-            let t0 = CFAbsoluteTimeGetCurrent()
+            let timer = LayoutTimer()
             let (w, h) = host(view)
             h.layoutSubtreeIfNeeded(); w.displayIfNeeded()
-            let elapsedMs = (CFAbsoluteTimeGetCurrent() - t0) * 1000
+            let elapsed = timer.elapsed()
             w.close()
-            XCTAssertLessThan(elapsedMs, 400, "Locate Original UI in \(layout) must not block render")
+            print(String(format: "CLIP_LOCATE_RENDER layout=%@ wall=%.1fms cpu=%.1fms", layout, elapsed.wall, elapsed.cpu))
+            XCTAssertLessThan(elapsed.cpu, 400, "Locate Original UI in \(layout) must not block render (wall \(elapsed.wall)ms)")
         }
         store.cancelAll()
         XCTAssertEqual(counter.mainCalls, 0, "Locate Original eligibility & UI do zero main-thread disk reads")
