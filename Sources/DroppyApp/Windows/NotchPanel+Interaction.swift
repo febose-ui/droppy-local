@@ -31,6 +31,7 @@ extension NotchPanel {
             schedulePointerTimer(every: Self.activePointerInterval)
             NotchFocus.isClosed = false
             waitingForPointerUntil = byPointer ? nil : Date().addingTimeInterval(Self.pointerGrace)
+            schedulePointerGraceFollowup()
             withAnimation(spring) {
                 island.isPanelMounted = true
                 island.isExpanded = true
@@ -59,6 +60,7 @@ extension NotchPanel {
             }
         } else {
             NotchFocus.isClosed = true
+            cancelPointerFollowups()
             waitingForPointerUntil = nil
             removeOutsideClickMonitor()
             withAnimation(spring) { island.isExpanded = false }

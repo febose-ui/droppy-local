@@ -23,6 +23,10 @@ final class NotchPanel: NSPanel {
     var pointerMonitors: [Any] = []
     var lastPointerEvent: TimeInterval = 0
     var hoverStartedAt: Date?
+    var hoverWorkItem: DispatchWorkItem?
+    var pointerGraceWorkItem: DispatchWorkItem?
+    var interactionRecheckWorkItem: DispatchWorkItem?
+    var defaultsObserver: Any?
     /// Opened by keyboard or menu, with the pointer elsewhere: wait for it.
     var waitingForPointerUntil: Date?
     var outsideClickMonitor: Any?
@@ -140,6 +144,12 @@ final class NotchPanel: NSPanel {
         initPhase("window-config")
 
         island.makeKey = { [weak self] in self?.makeKey() }
+        island.interactionDidChange = { [weak self] in self?.noteIslandInteraction() }
+        defaultsObserver = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.pointerMoved() }
+        }
 
         let hostingView = NotchHostingView(rootView: NotchHUDView(
             store: store,
@@ -194,6 +204,7 @@ final class NotchPanel: NSPanel {
             .sink { [weak self] _ in
                 guard let self, !self.island.isPanelMounted else { return }
                 self.updateGeometry(animated: false)
+                self.pointerMoved()
             }
 
         playerObserver = NowPlayingService.shared.$isPlaying
@@ -202,6 +213,7 @@ final class NotchPanel: NSPanel {
             .sink { [weak self] _ in
                 guard let self, !self.island.isPanelMounted else { return }
                 self.updateGeometry(animated: true)
+                self.pointerMoved()
             }
 
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -218,6 +230,7 @@ final class NotchPanel: NSPanel {
             .sink { [weak self] _ in
                 guard let self, !self.island.isPanelMounted else { return }
                 self.updateGeometry(animated: true)
+                self.pointerMoved()
             }
 
         liveObserver = LiveActivityCenter.shared.$current
@@ -227,6 +240,7 @@ final class NotchPanel: NSPanel {
             .sink { [weak self] _ in
                 guard let self, !self.island.isPanelMounted else { return }
                 self.updateGeometry(animated: true)
+                self.pointerMoved()
             }
 
         agentsObserver = AgentMonitor.shared.$summary
@@ -238,6 +252,7 @@ final class NotchPanel: NSPanel {
             .sink { [weak self] _ in
                 guard let self, !self.island.isPanelMounted else { return }
                 self.updateGeometry(animated: true)
+                self.pointerMoved()
             }
 
         // The pill measured what it shows; hug it.
@@ -255,6 +270,7 @@ final class NotchPanel: NSPanel {
             .sink { [weak self] _ in
                 guard let self, !self.island.isPanelMounted else { return }
                 self.updateGeometry(animated: true)
+                self.pointerMoved()
             }
         initPhase("observers")
     }
@@ -263,6 +279,7 @@ final class NotchPanel: NSPanel {
     /// and App Nap hold go with them.
     override func close() {
         compactWingGraceWorkItem?.cancel()
+        cancelPointerFollowups()
         pointerTimer?.invalidate()
         pointerTimer = nil
         pointerMonitors.forEach(NSEvent.removeMonitor)
@@ -272,8 +289,12 @@ final class NotchPanel: NSPanel {
     }
 
     deinit {
+        hoverWorkItem?.cancel()
+        pointerGraceWorkItem?.cancel()
+        interactionRecheckWorkItem?.cancel()
         pointerTimer?.invalidate()
         pointerMonitors.forEach(NSEvent.removeMonitor)
+        if let defaultsObserver { NotificationCenter.default.removeObserver(defaultsObserver) }
         if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)

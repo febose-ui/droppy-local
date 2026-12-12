@@ -155,4 +155,21 @@ final class PerfRuntimeEnergyProbeTests: XCTestCase {
             .deletingLastPathComponent()
             .appendingPathComponent(relative)
     }
+    /// Regression guard for the event-driven pointer followup design: active
+    /// tracking must not reinstall the old 25Hz repeating timer, and every
+    /// time-based behavior has a one-shot followup path.
+    func testActivePointerTrackingDoesNotInstallARepeatingTimer() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let source = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Windows/NotchPanel+Pointer.swift"), encoding: .utf8)
+        XCTAssertTrue(source.contains("guard interval == Self.idlePointerInterval else { return }"))
+        XCTAssertTrue(source.contains("scheduleHoverFollowup"))
+        XCTAssertTrue(source.contains("schedulePointerGraceFollowup"))
+        XCTAssertTrue(source.contains("scheduleInteractionRecheck"))
+        XCTAssertFalse(source.contains("Timer(timeInterval: Self.activePointerInterval"))
+        XCTAssertFalse(source.contains("repeating: Self.activePointerInterval"))
+    }
+
 }

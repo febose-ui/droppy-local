@@ -20,7 +20,12 @@ final class IslandState: ObservableObject {
     @Published var composeNote = false
     /// Timestamp of the last in-panel interaction. The panel shrinks when you
     /// switch tabs, so hold it open briefly instead of collapsing under the pointer.
-    var lastInteraction = Date.distantPast
+    var lastInteraction = Date.distantPast {
+        didSet { interactionDidChange?() }
+    }
+    /// Owned by the display's panel; lets interaction deadlines be rechecked
+    /// without a frame-rate polling timer.
+    var interactionDidChange: (@MainActor () -> Void)?
     /// True while a text field in the island (a note, or the Clips search) has focus.
     /// It keeps the island open while typing.
     var isEditingText = false
