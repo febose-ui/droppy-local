@@ -24,6 +24,7 @@ struct IslandNotesView: View {
     @State var draggingID: UUID?
     @State var isDropTargeted = false
     @State var query = ""
+    @State var searchIndex = NoteSearchIndex()
     @State var tagFilter: String?
     @State var searchShown = false
     /// The Done list shows its latest few until asked for the rest.
@@ -83,8 +84,8 @@ struct IslandNotesView: View {
     /// Overdue and dated soonest first, then starred, then hand order; finished newest first.
     /// Narrowed by the search and the tag filter.
     var ordered: (pending: [IslandNote], done: [IslandNote]) {
-        let shown = store.notes.filter { note in
-            (tagFilter.map { note.tags.contains($0) } ?? true) && NoteText.matches(note, query: query)
+        let shown = searchIndex.filter(store.notes, query: query).filter { note in
+            tagFilter.map { note.tags.contains($0) } ?? true
         }
         return NoteDue.ordered(shown)
     }

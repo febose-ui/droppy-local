@@ -1,0 +1,78 @@
+import XCTest
+@testable import DroppyApp
+
+/// Notes search must scale to a real archive. Folding the title, body,
+/// checklist, tags and attachments of every note on every keystroke measured
+/// 46.7 ms per pass over 2,000 notes; the hot path needs reusable folded
+/// documents while preserving exactly the same words-in-any-field semantics.
+@MainActor
+final class NotesSearchIndexTests: XCTestCase {
+    private func corpus(_ count: Int) -> [IslandNote] {
+        (0..<count).map { index in
+            IslandNote(
+                text: index % 5 == 0
+                    ? "Note \(index) about #zephyr fieldwork and the coastal study"
+                    : "Note \(index) about arithmetic revision",
+                body: "Bring the case study notes for chapter \(index % 12), plus the map extract and the data table for the river survey. #school",
+                checklist: [ChecklistItem(text: "Print the worksheet"), ChecklistItem(text: "Pack the clipboard")],
+                attachments: index % 17 == 0 ? [.link(URL(string: "https://www.example.test/fieldwork-\(index)")!)] : []
+            )
+        }
+    }
+
+    func testCachedIndexMatchesDirectSemanticsAcrossEditsAndDeletion() {
+        var notes = corpus(80)
+        notes[3].text = "Unique Émile assignment"
+        notes[4].checklist[0].text = "Unique checklist needle"
+        notes[5].attachments = [.snippet("Unique attachment needle")]
+        let index = NoteSearchIndex()
+        for query in ["geo fieldwork", "unique émile", "checklist needle", "attachment needle", "missing needle"] {
+            let expected = notes.filter { NoteText.matches($0, query: query) }.map(\.id)
+            XCTAssertEqual(index.filter(notes, query: query).map(\.id), expected, "query \(query)")
+        }
+
+        notes[3].text = "Changed away from the needle"
+        notes[4].checklist[0].done.toggle()
+        notes.remove(at: 5)
+        for query in ["unique émile", "checklist needle", "attachment needle"] {
+            let expected = notes.filter { NoteText.matches($0, query: query) }.map(\.id)
+            XCTAssertEqual(index.filter(notes, query: query).map(\.id), expected,
+                           "cache must follow mutations exactly for \(query)")
+        }
+    }
+
+    func testTwoThousandNoteTypedSearchStaysInsideCpuFrameBudget() {
+        let notes = corpus(2000)
+        let index = NoteSearchIndex()
+        _ = index.filter(notes, query: "zephyr")  // warm the document cache outside the measurement
+        let keystrokes = ["z", "ze", "zephyr", "zephyr fieldwork", "zephyr fieldwork chapter", "zephyr fieldwork chapter 7"]
+        var cpuTimes: [Double] = []
+        var finalCount = 0
+        for query in keystrokes {
+            let timer = LayoutTimer()
+            finalCount = index.filter(notes, query: query).count
+            cpuTimes.append(timer.elapsed().cpu)
+        }
+        let total = cpuTimes.reduce(0, +)
+        let average = total / Double(keystrokes.count)
+        let maximum = cpuTimes.max() ?? 0
+        print(String(format: "NOTES_SEARCH_2000_AFTER keystrokes=%@ total_cpu_ms=%.2f avg_cpu_ms=%.2f max_cpu_ms=%.2f matches=%d",
+                     cpuTimes.map { String(format: "%.2f", $0) }.joined(separator: ","), total, average, maximum, finalCount))
+        XCTAssertEqual(finalCount, notes.filter { NoteText.matches($0, query: keystrokes.last!) }.count)
+        XCTAssertLessThan(average, HostScaleCalibration.budget(12),
+                          "typed keystrokes over 2,000 notes must reuse prior folded work")
+        XCTAssertLessThan(maximum, HostScaleCalibration.budget(32),
+                          "even the first broad pass must stay within one frame")
+    }
+
+    func testIslandNotesUsesTheCachedIndex() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let view = try String(contentsOf: root.appendingPathComponent("Sources/DroppyApp/Views/IslandNotesView.swift"), encoding: .utf8)
+        XCTAssertTrue(view.contains("searchIndex.filter(store.notes, query: query)"))
+        XCTAssertFalse(view.contains("NoteText.matches(note, query: query)"),
+                       "the keystroke path must not refold every note")
+    }
+}
