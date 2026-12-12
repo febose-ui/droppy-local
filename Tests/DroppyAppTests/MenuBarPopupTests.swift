@@ -240,7 +240,11 @@ final class MenuBarPopupTests: XCTestCase {
         while directory.path != "/" {
             let candidate = directory.appendingPathComponent("Sources/DroppyApp/Views/MenuBarPopupView.swift")
             if FileManager.default.fileExists(atPath: candidate.path) {
-                return try String(contentsOf: candidate, encoding: .utf8)
+                let views = directory.appendingPathComponent("Sources/DroppyApp/Views")
+                let parts = ([candidate] + ((try? FileManager.default.contentsOfDirectory(at: views, includingPropertiesForKeys: nil)) ?? [])
+                    .filter { $0.lastPathComponent.hasPrefix("MenuBarPopupView+") && $0.pathExtension == "swift" }
+                    .sorted { $0.lastPathComponent < $1.lastPathComponent })
+                return try parts.map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
             }
             directory = directory.deletingLastPathComponent()
         }
