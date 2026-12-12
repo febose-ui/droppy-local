@@ -13,3 +13,5 @@ Items are numbered SW04-1, SW04-2, … with evidence.
 
 ## Items
 
+- **SW04-1: Music volume ruler is keyboard-operable.** Evidence first: the custom shape-based `VolumeRuler` in `Sources/DroppyApp/Views/MusicControls.swift` had drag and VoiceOver adjustable paths but no `.focusable` or arrow-key handling, so keyboard users could not change volume on the Music page. Added a failing compile/probe test (`MusicVolumeKeyboard` missing), then implemented one shared 5-point clamped adjustment seam for VoiceOver and Left/Right/Down/Up arrows. The ruler is focusable only while enabled. Verification: `swift test --no-parallel --filter MusicControlsKeyboardTests` **3 tests, 0 failures**; the hosted offscreen control materializes exactly two `KeyViewProxy` participants (mute + ruler), proving real key-loop reachability rather than only source shape. Logs: `/tmp/swarm-island-pages-music-keyboard-before.log`, `/tmp/swarm-island-pages-music-keyboard-after.log`, `/tmp/swarm-island-pages-music-keyboard-hosted.log`.
+
