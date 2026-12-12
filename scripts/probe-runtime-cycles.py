@@ -67,7 +67,7 @@ def cycle_probe(args):
                 rt.send_action(root,events_path,poster,'page:agents'); time.sleep(.12)
                 rt.send_action(root,events_path,poster,'collapse'); time.sleep(.45)
             start=metric(meter,proc.pid)
-            open_lat=[]; close_lat=[]
+            open_lat=[]; close_lat=[]; checkpoints={}
             for i in range(args.cycles):
                 ev=events_at(events_path); bc=count(ev,'island-open-committed')
                 rt.send_action(root,events_path,poster,'page:agents')
@@ -79,6 +79,7 @@ def cycle_probe(args):
                 ev=wait_count(events_path,'island-close-committed',bc)
                 x=pair_latency(ev,'collapse','island-close-committed')
                 if x is not None: close_lat.append(x)
+                if (i+1)%100==0: checkpoints['open_close_'+str(i+1)]=metric(meter,proc.pid)
             after_open=metric(meter,proc.pid)
             switch_lat=[]
             # Keep the island open and alternate two ordinary pages. Seed with
@@ -94,16 +95,18 @@ def cycle_probe(args):
                 ev=wait_count(events_path,'page-switch-committed',bc,tab=tab)
                 x=pair_latency(ev,action,'page-switch-committed')
                 if x is not None: switch_lat.append(x)
+                if (i+1)%100==0: checkpoints['page_switch_'+str(i+1)]=metric(meter,proc.pid)
             after_pages=metric(meter,proc.pid)
             rt.send_action(root,events_path,poster,'collapse'); time.sleep(.5)
             t0=time.monotonic()
             for i in range(args.cycles):
                 rt.send_action(root,events_path,poster,'basket'); time.sleep(args.basket_present_delay)
                 rt.send_action(root,events_path,poster,'basket-close'); time.sleep(args.basket_dismiss_delay)
+                if (i+1)%100==0: checkpoints['basket_'+str(i+1)]=metric(meter,proc.pid)
             basket_wall=time.monotonic()-t0
             end=metric(meter,proc.pid)
             def med(xs): return round(statistics.median(xs),3) if xs else None
-            row={'repetition':rep,'start':start,'after_open_close':after_open,'after_page_switches':after_pages,'end':end,'open_latency_ms_median':med(open_lat),'close_latency_ms_median':med(close_lat),'page_switch_latency_ms_median':med(switch_lat),'open_close_count':len(open_lat),'page_switch_count':len(switch_lat),'open_close_footprint_delta_mib':round(after_open['footprint_mib']-start['footprint_mib'],3),'page_switch_footprint_delta_mib':round(after_pages['footprint_mib']-after_open['footprint_mib'],3),'basket_footprint_delta_mib':round(end['footprint_mib']-after_pages['footprint_mib'],3),'total_footprint_delta_mib':round(end['footprint_mib']-start['footprint_mib'],3),'basket_wall_s':round(basket_wall,3),'latencies':{'open_ms':open_lat,'close_ms':close_lat,'page_ms':switch_lat}}
+            row={'repetition':rep,'start':start,'after_open_close':after_open,'after_page_switches':after_pages,'end':end,'open_latency_ms_median':med(open_lat),'close_latency_ms_median':med(close_lat),'page_switch_latency_ms_median':med(switch_lat),'open_close_count':len(open_lat),'page_switch_count':len(switch_lat),'open_close_footprint_delta_mib':round(after_open['footprint_mib']-start['footprint_mib'],3),'page_switch_footprint_delta_mib':round(after_pages['footprint_mib']-after_open['footprint_mib'],3),'basket_footprint_delta_mib':round(end['footprint_mib']-after_pages['footprint_mib'],3),'total_footprint_delta_mib':round(end['footprint_mib']-start['footprint_mib'],3),'basket_wall_s':round(basket_wall,3),'latencies':{'open_ms':open_lat,'close_ms':close_lat,'page_ms':switch_lat},'checkpoints':checkpoints}
             artifact['repetitions'].append(row); rt.write_json(args.out,artifact)
             print('rep',rep,'open',row['open_latency_ms_median'],'close',row['close_latency_ms_median'],'page',row['page_switch_latency_ms_median'],'footprint delta',row['total_footprint_delta_mib'],flush=True)
         finally: rt.stop_process(proc)
