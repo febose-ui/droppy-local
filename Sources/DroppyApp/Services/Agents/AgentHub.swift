@@ -87,15 +87,19 @@ struct SteerReceipt: Equatable {
 /// person; steers wait here for the agent's next hook event.
 @MainActor
 final class AgentHub: ObservableObject {
-    static let shared: AgentHub = {
-        let hub = AgentHub()
+    static let shared: AgentHub = AgentHub.makeShared()
+
+    private static func makeShared() -> AgentHub {
+        let hub = AgentHub(defaults: .droppy, now: Date.init)
         hub.awayLogReader = { since in
-            async let logs = SessionLapReader.shared.laps(since: since, hidden: LapPrivacy.hiddenFolders())
-            async let hosted = T3LapReader.shared.laps(since: since, hidden: LapPrivacy.hiddenFolders())
+            let hidden = LapPrivacy.hiddenFolders()
+            let now = Date()
+            async let logs = SessionLapReader.shared.laps(since: since, now: now, hidden: hidden, recordsSteps: true)
+            async let hosted = T3LapReader.shared.laps(since: since, now: now, hidden: hidden, recordsSteps: true)
             return LapBoard.merge(hook: [], log: await logs, hosted: await hosted)
         }
         return hub
-    }()
+    }
 
     @Published var pending: [PendingApproval] = []
     @Published private(set) var sessions: [String: HookSession] = [:]
