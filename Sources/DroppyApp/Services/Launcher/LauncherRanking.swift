@@ -31,14 +31,23 @@ enum LauncherRanking {
 
     /// Hot path: the candidate's folded fields were computed at construction.
     static func score(query: NormalizedQuery, candidate: LauncherCandidate) -> Int {
-        score(query: query,
+        var asciiFirstPrechecked = false
+        if let firstScalar = query.text.unicodeScalars.first,
+           firstScalar.isASCII,
+           let byte = UInt8(exactly: firstScalar.value) {
+            guard candidate.normalizedFieldsContainASCIIByte(byte) else { return 0 }
+            asciiFirstPrechecked = true
+        }
+        return score(query: query,
               normalizedTitle: candidate.normalizedTitle,
               normalizedSubtitle: candidate.normalizedSubtitle,
-              normalizedKeywords: candidate.normalizedKeywords)
+              normalizedKeywords: candidate.normalizedKeywords,
+              asciiFirstPrechecked: asciiFirstPrechecked)
     }
 
     private static func score(query: NormalizedQuery, normalizedTitle t: String,
-                              normalizedSubtitle s: String, normalizedKeywords k: String) -> Int {
+                              normalizedSubtitle s: String, normalizedKeywords k: String,
+                              asciiFirstPrechecked: Bool = false) -> Int {
         let q = query.text
         guard !q.isEmpty else { return 0 }
 
@@ -47,7 +56,7 @@ enum LauncherRanking {
         // query's first character, none of those probes can match. ASCII is
         // scanned at UTF-8 byte level, which is safe because ASCII bytes never
         // occur inside a multi-byte UTF-8 scalar.
-        if let firstScalar = q.unicodeScalars.first {
+        if !asciiFirstPrechecked, let firstScalar = q.unicodeScalars.first {
             if firstScalar.isASCII, let byte = UInt8(exactly: firstScalar.value) {
                 if !t.utf8.contains(byte), !s.utf8.contains(byte), !k.utf8.contains(byte) { return 0 }
             } else if let first = q.first, !t.contains(first), !s.contains(first), !k.contains(first) {
