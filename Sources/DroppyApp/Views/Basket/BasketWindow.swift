@@ -170,7 +170,7 @@ final class BasketPanel: LazyContentPanel {
         model.isTucked = false
         model.presentationScale = 1
         model.presentationOpacity = 1
-        setFrame(Self.frame(of: Self.fullSize, centredOn: point), display: false)
+        setFrame(Self.frame(of: Self.fullSize, centredOn: point, isolated: AppRuntime.isIsolated), display: false)
         if !isVisible { alphaValue = 0 }
         orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { context in
@@ -184,7 +184,7 @@ final class BasketPanel: LazyContentPanel {
     /// small beneath the camera. Reduce Motion skips the travel.
     func presentUnfolding(from notchFrame: NSRect, near point: NSPoint) {
         model.isTucked = false
-        let final = Self.frame(of: Self.fullSize, centredOn: point)
+        let final = Self.frame(of: Self.fullSize, centredOn: point, isolated: AppRuntime.isIsolated)
         setFrame(final, display: false)
         alphaValue = 1
         let reduce = IslandMotion.systemReduceMotion
@@ -235,7 +235,7 @@ final class BasketPanel: LazyContentPanel {
         guard tucked != model.isTucked else { return }
         let centre = NSPoint(x: frame.midX, y: frame.midY)
         model.isTucked = tucked
-        let target = Self.frame(of: tucked ? Self.tuckedSize : Self.fullSize, centredOn: centre)
+        let target = Self.frame(of: tucked ? Self.tuckedSize : Self.fullSize, centredOn: centre, isolated: AppRuntime.isIsolated)
         setFrame(target, display: false)
     }
 
@@ -247,18 +247,22 @@ final class BasketPanel: LazyContentPanel {
         NotchDetector.frameIndex(containing: point, in: frames)
     }
 
-    /// Centred on the point and kept fully on that display.
-    private static func frame(of size: NSSize, centredOn point: NSPoint) -> NSRect {
+    /// Centred on the point and kept fully on that display. Isolated reviews
+    /// use the same offscreen origin as the island: opening the real basket
+    /// path for measurement must never put a window over the owner's desktop.
+    static func frame(of size: NSSize, centredOn point: NSPoint, isolated: Bool = false) -> NSRect {
         let screens = NSScreen.screens
         let bounds = screenIndex(containing: point, in: screens.map(\.frame)).map { screens[$0].visibleFrame }
             ?? NSScreen.main?.visibleFrame
             ?? NSRect(origin: .zero, size: size)
-        return NSRect(
+        var frame = NSRect(
             x: min(max(point.x - size.width / 2, bounds.minX), bounds.maxX - size.width),
             y: min(max(point.y - size.height / 2, bounds.minY), bounds.maxY - size.height),
             width: size.width,
             height: size.height
         )
+        if isolated { frame.origin = NSPoint(x: -10000, y: -10000) }
+        return frame
     }
 }
 

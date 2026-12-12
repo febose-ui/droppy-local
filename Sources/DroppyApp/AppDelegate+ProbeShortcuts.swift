@@ -77,6 +77,59 @@ extension AppDelegate {
         }
     }
 
+    /// Isolated-review-only runtime energy probe. The notification is only a
+    /// wake-up; the allowlisted action itself is read from the isolated root.
+    func installRuntimeEnergyProbe() {
+        guard RuntimeEnergyProbe.isEnabled(
+            isolated: AppRuntime.isIsolated,
+            environment: ProcessInfo.processInfo.environment
+        ) else { return }
+        MainRunLoopActivityProbe.shared.start()
+        CFNotificationCenterAddObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            nil,
+            { _, _, _, _, _ in
+                onMain { NotificationCenter.default.post(name: .droppyProbeRuntimeEnergy, object: nil) }
+            },
+            RuntimeEnergyProbe.notificationName as CFString,
+            nil,
+            .deliverImmediately
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(probeRuntimeEnergy),
+            name: .droppyProbeRuntimeEnergy,
+            object: nil
+        )
+    }
+
+    @objc func probeRuntimeEnergy() {
+        guard let review = AppRuntime.review,
+              let data = try? Data(contentsOf: RuntimeEnergyProbe.actionURL(root: review.root)),
+              let raw = String(data: data, encoding: .utf8),
+              let action = RuntimeEnergyProbe.action(from: raw) else { return }
+        ValidationRecorder.event(RuntimeEnergyProbe.actionEvent, fields: ["action": action.logName])
+        switch action {
+        case .reset:
+            MainRunLoopActivityProbe.shared.reset()
+        case .snapshot(let state):
+            MainRunLoopActivityProbe.shared.snapshot(state: state)
+        case .collapse:
+            activeNotchPanel?.setExpanded(false)
+        case .page(let tab):
+            guard let panel = activeNotchPanel else { return }
+            if panel.island.isExpanded {
+                panel.island.destination = .page(tab)
+            } else {
+                panel.open(at: .page(tab))
+            }
+        case .presentBasket:
+            basket?.presentFromNotch()
+        case .dismissBasket:
+            basket?.putAway()
+        }
+    }
+
     /// `droppy-local:` URLs from Shortcuts, Alfred or the command line. The
     /// router validates every command; nothing here opens arbitrary files or
     /// runs arbitrary code.

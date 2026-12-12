@@ -162,6 +162,19 @@ struct NotchHUDView: View {
             onPreferredWidth?(460)
         }
         .onChange(of: tab) { _, new in
+            if ValidationRecorder.isEnabled {
+                // Like the open probe's committed stop signal: a main-queue block
+                // can still precede Core Animation's commit, so observe the first
+                // beforeWaiting pass after the transaction instead. This is only
+                // installed for explicitly opted-in validation launches.
+                let switchedTab = new.rawValue
+                let observer = CFRunLoopObserverCreateWithHandler(
+                    kCFAllocatorDefault, CFRunLoopActivity.beforeWaiting.rawValue, false, 2_000_001
+                ) { _, _ in
+                    ValidationRecorder.pageSwitchCommitted(tab: switchedTab)
+                }
+                CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+            }
             onPreferredWidth?(460)
             island.lastInteraction = Date()
             // The school pages read the timetable, so landing on one checks it

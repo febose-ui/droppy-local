@@ -285,6 +285,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // this is a no-op; see OpenLatencyProbe for the gate.
         installOpenProbe()
         installPageProbe()
+        installRuntimeEnergyProbe()
         startupPhase("observers-probe")
         startupPhase("hotkeys-deferred")
         startDisplaySync()
@@ -330,6 +331,8 @@ extension Notification.Name {
     static let droppyProbeOpenIsland = Notification.Name("droppy.probeOpenIsland")
     /// Isolated-review-only hop for the page-switch probe.
     static let droppyProbePageSwitch = Notification.Name("droppy.probePageSwitch")
+    /// Isolated-review-only hop for the runtime energy probe.
+    static let droppyProbeRuntimeEnergy = Notification.Name("droppy.probeRuntimeEnergy")
 }
 
 /// Gate and naming for the scripted island-open probe. Kept as a pure helper so
